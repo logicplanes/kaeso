@@ -19,10 +19,17 @@ def client(url: str) -> openai.OpenAI:
     return openai.OpenAI(base_url=url + "/v1", api_key="test", max_retries=0)
 
 
+def arguments(text: str | None):
+    try:
+        return json.loads(text or "null")
+    except json.JSONDecodeError:
+        return text
+
+
 def chat_view(completion) -> dict:
     message = completion.choices[0].message
     tools = [
-        {"name": t.function.name, "arguments": json.loads(t.function.arguments or "null")}
+        {"name": t.function.name, "arguments": arguments(t.function.arguments)}
         for t in (message.tool_calls or [])
         if t.type == "function"
     ]
@@ -36,7 +43,7 @@ def reasoning_text(item) -> str:
 
 def responses_view(response) -> dict:
     tools = [
-        {"name": item.name, "arguments": json.loads(item.arguments or "null")}
+        {"name": item.name, "arguments": arguments(item.arguments)}
         for item in response.output
         if item.type == "function_call"
     ]

@@ -13,6 +13,8 @@ pub const VIEW: &str = "ui://kaeso/stats";
 // The MIME type of an MCP App's HTML resource, from the MCP Apps extension (SEP-1865):
 // https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx#ui-resource-format
 pub const MIME: &str = "text/html;profile=mcp-app";
+// Only a release writes this page, from its own sources (apps/mcp-views/scripts/view.mjs): between releases it is the last
+// one's.
 pub const HTML: &str = include_str!("../../assets/mcp-stats.html");
 pub const TOP: usize = 8;
 

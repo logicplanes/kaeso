@@ -125,12 +125,26 @@ const loading = new Map<DocsLang, Promise<void>>();
 const listeners = new Set<() => void>();
 let current: Snapshot = ENGLISH;
 
+type Texts = { default: Record<string, string> };
+
+// The server writes whole pages. The browser only needs what the interactive parts show, and waits for it before they work.
+const pageTexts = (lang: Exclude<DocsLang, "en">): Promise<Texts> =>
+  import.meta.env.SSR ? import(`../i18n/${lang}.json`) : import(`../generated/interface/${lang}.json`);
+
+/** Every text of a language, for the search. */
+export async function loadDocsTexts(lang: DocsLang): Promise<void> {
+  if (lang === "en") return;
+  const [all] = await Promise.all([import(`../i18n/${lang}.json`) as Promise<Texts>, loadDocsLang(lang)]);
+  const catalog = loaded.get(lang);
+  if (catalog) catalog.text = all.default;
+}
+
 export function loadDocsLang(lang: DocsLang): Promise<void> {
-  if (loaded.has(lang)) return Promise.resolve();
+  if (lang === "en" || loaded.has(lang)) return Promise.resolve();
   let p = loading.get(lang);
   if (!p) {
-    p = Promise.all([loadUiMessages(lang), import(`../i18n/${lang}.json`).then((m: { default: Record<string, string> }) => m.default)]).then(
-      ([messages, text]) => void loaded.set(lang, { messages, text }),
+    p = Promise.all([loadUiMessages(lang), pageTexts(lang)]).then(
+      ([messages, text]) => void loaded.set(lang, { messages, text: text.default }),
       (error: unknown) => {
         loading.delete(lang);
         throw error;

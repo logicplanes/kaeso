@@ -1388,9 +1388,10 @@ fn cached_image_and_audio_tokens_are_not_uncached_input_too() {
         (
             u.input_image_tokens,
             u.cache_read_image_tokens,
-            u.input_audio_tokens
+            u.input_audio_tokens,
+            u.cache_read_audio_tokens
         ),
-        (Some(0), Some(66), Some(200))
+        (Some(0), Some(66), Some(200), Some(120))
     );
 
     let mut other = r.clone();
@@ -1399,16 +1400,16 @@ fn cached_image_and_audio_tokens_are_not_uncached_input_too() {
     assert_eq!(
         v["usage"]["input_tokens_by_modality"],
         json!([
-            {"modality": "text", "tokens": 151},
+            {"modality": "text", "tokens": 31},
             {"modality": "image", "tokens": 66},
-            {"modality": "audio", "tokens": 200}
+            {"modality": "audio", "tokens": 320}
         ])
     );
     assert_eq!(
         v["usage"]["cached_tokens_by_modality"],
         json!([
-            {"modality": "text", "tokens": 120},
-            {"modality": "image", "tokens": 66}
+            {"modality": "image", "tokens": 66},
+            {"modality": "audio", "tokens": 120}
         ])
     );
 }

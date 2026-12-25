@@ -60,6 +60,14 @@ def expected(url: str, s: dict):
     return fetch_json(f"{url}/_expected?{query}")
 
 
+def called(want: dict, cut_off) -> list[dict]:
+    """The expected calls, with `cut_off(text)` as the arguments of one the reply broke off in."""
+    return [
+        {**call, "arguments": cut_off(call["arguments"])} if isinstance(call["arguments"], str) else call
+        for call in want["tool_calls"]
+    ]
+
+
 GENERATION = ("anthropic_messages", "openai_chat", "openai_responses", "gemini", "bedrock_converse")
 
 # Video fixtures of providers that keep them beside other fixtures, by the folder they are in.

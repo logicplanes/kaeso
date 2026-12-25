@@ -724,6 +724,12 @@ pub fn decode_video_poll(
     dispatch!(dialect, decode_video_poll(status, headers, body, ctx))?
 }
 
+/// Whether the provider bills a video job that ended: a completed one, and at SpaceX also one it
+/// made and withheld.
+pub fn video_billed(dialect: DialectId, job: &kaeso_kpp::VideoJob) -> bool {
+    dispatch!(dialect, video_billed(job)).unwrap_or(job.status == kaeso_kpp::VideoStatus::Completed)
+}
+
 /// What the provider says a finished video job cost, in US dollars, when its answer says.
 pub fn video_cost(dialect: DialectId, job: &kaeso_kpp::VideoJob) -> Option<crate::Amount> {
     dispatch!(dialect, video_cost(job)).ok().flatten()

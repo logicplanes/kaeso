@@ -57,3 +57,49 @@ export function matchReason(label: string, entry: SearchEntry, query: string, t:
   }
   return best;
 }
+
+const joined = (text: string) => text.toLowerCase().replace(/[\s.-]+/g, "");
+const wordsOf = (text: string) => text.split(/[\s-]+/);
+
+/**
+ * How near a page is to a query, nearest first, or null when it holds nothing of it: its name, what others call it, its
+ * parts, its props, its description, a word somewhere in its examples or its section's name. What others call a page counts from the start of
+ * a word: "win" is not "tailwind".
+ */
+export function nearness(label: string, entry: SearchEntry | undefined, also: string[], query: string, t: Translate, section = ""): number | null {
+  const q = joined(query);
+  if (!q) return 0;
+  const starts = (names: string[]) => names.some((n) => joined(n).startsWith(q));
+  const name = joined(label);
+  if (name === q) return 0;
+  if (also.some((n) => joined(n) === q)) return 1;
+  if (name.startsWith(q)) return 2;
+  if (starts(label.split(/(?=[A-Z][a-z])/).slice(1))) return 3;
+  if (name.includes(q)) return 4;
+  if (starts(also) || starts(also.flatMap(wordsOf))) return 5;
+  if (!entry) return null;
+  if (starts(entry.parts.flatMap((p) => [p, ...p.split(".")]))) return 6;
+  if (starts(entry.props)) return 7;
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const holds = (texts: string[]) => {
+    const text = texts.join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  };
+  if (holds([entry.description, t(entry.description)])) return 8;
+  return holds([section, label, name, ...also, ...searchKeywords(entry, t)]) ? 9 : null;
+}
+
+/** The sections with what a query finds, the section with the nearest page first and in each the nearest pages first. */
+export function ranked<T, S extends { items: T[] }>(sections: S[], near: (item: T, section: S) => number | null): (S & { items: T[] })[] {
+  return sections
+    .map((section) => {
+      const found = section.items
+        .map((item) => ({ item, at: near(item, section) }))
+        .filter((x): x is { item: T; at: number } => x.at !== null)
+        .sort((a, b) => a.at - b.at);
+      return { section: { ...section, items: found.map((x) => x.item) }, at: found[0]?.at ?? Infinity };
+    })
+    .filter((x) => x.section.items.length > 0)
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.section);
+}

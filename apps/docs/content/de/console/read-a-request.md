@@ -39,13 +39,13 @@ Eine Medienanfrage zeigt, was sie gesendet und erzeugt hat, etwa die Bilder, die
 
 Rechnet ein Anbieter Audio nach seiner Länge ab, meldet aber keine, liest Kaeso die Länge aus dem Header der Datei. Die Kosten sagen das dann, und `cost_basis` im Export ist `measured` ([Audio](../api/audio.md#kosten-und-logs)).
 
-Eine Anfrage, die Kaeso vor dem Senden abgelehnt hat oder die ihr Anbieter abgelehnt hat oder an der er gescheitert ist, kostet 0 $ und zählt nicht zur Nutzung; ihr Log zeigt trotzdem, was sie angefragt hat. Eine App, die die Verbindung trennt, zahlt für das, was ihr Anbieter schon erhalten hat, und eine Echtzeitsitzung für das, was sie bis zu ihrem Ende gesprochen oder gehört hat.
+Eine Anfrage, die Kaeso vor dem Senden abgelehnt hat oder die ihr Anbieter mit einem Fehler beantwortet hat, kostet 0 $; ihr Log zeigt trotzdem, was sie angefragt hat. Eine Anfrage, die vorzeitig endete, kostet, was ihr Anbieter bis dahin getan hatte ([gescheiterte Streams und Verbindungsabbrüche](../concepts/request-flow.md#verbindungsabbrüche)), ob die App ging, der Anbieter abbrach, ein Timeout ablief oder jemand die Sitzung stoppte. Das gilt auch für eine Antwort, die eine Guardrail blockiert hat; eine Echtzeitsitzung kostet, was sie bis zu ihrem Ende gesprochen oder gehört hat.
 
 `cost_basis` im Export sagt, worauf die Kosten beruhen:
 
-- `none`: Nichts wurde abgerechnet. Das ist eine abgelehnte oder gescheiterte Anfrage, ein Treffer im Antwort-Cache oder der Start eines Jobs, der bei seinem Ende abgerechnet wird.
+- `none`: Nichts wurde abgerechnet. Das ist eine Anfrage, die abgelehnt oder mit einem Fehler beantwortet wurde, ein Treffer im Antwort-Cache oder der Start eines Jobs, der bei seinem Ende abgerechnet wird.
 - `measured`: Kaeso hat die Länge aus dem Header der Datei gelesen.
-- `estimated`: Kaeso hat die Tokens geschätzt, etwa nachdem die App gegangen war.
+- `estimated`: Kaeso hat die Tokens geschätzt, etwa nachdem die App gegangen oder der Stream abgebrochen war.
 - `source`: Kaeso hat keinen passenden Preis. Es berechnet, was die Quelle einer beobachteten Anfrage oder der Anbieter eines Videojobs als Kosten genannt hat ([Videos](../api/videos.md)).
 - `reported`: die Nutzung des Anbieters selbst.
 
