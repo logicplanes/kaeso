@@ -40,5 +40,5 @@ jobs:
           persist-credentials: false
       - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
         with:
-          tool: osv-scanner@2.7.1
+          tool: osv-scanner@2.8.0
       - run: osv-scanner scan source --recursive .

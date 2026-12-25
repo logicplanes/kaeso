@@ -26,6 +26,15 @@ function fromDockerfile(file, text) {
   return found;
 }
 
+function dockerfiles() {
+  return [
+    ...readdirSync(join(root, "deploy"))
+      .filter((n) => n.endsWith("Dockerfile"))
+      .map((n) => `deploy/${n}`),
+    ".oss-scanner/Dockerfile",
+  ].filter((file) => existsSync(join(root, file)));
+}
+
 function scripts() {
   const found = [];
   for (const name of readdirSync(join(root, ".github/workflows")).filter((n) => /\.ya?ml$/.test(n))) {
@@ -37,13 +46,7 @@ function scripts() {
     const runs = parse(read(file)).runs;
     if (runs.using === "composite") found.push(...fromSteps(file, runs.steps));
   }
-  const dockerfiles = [
-    ...readdirSync(join(root, "deploy"))
-      .filter((n) => n.endsWith("Dockerfile"))
-      .map((n) => `deploy/${n}`),
-    ".oss-scanner/Dockerfile",
-  ].filter((file) => existsSync(join(root, file)));
-  for (const file of dockerfiles) found.push(...fromDockerfile(file, read(file)));
+  for (const file of dockerfiles()) found.push(...fromDockerfile(file, read(file)));
   return found;
 }
 
@@ -76,6 +79,7 @@ function loose({ where, text }) {
     if (/^pnpm\b(?:\s+(?:--filter|-F|-C|--dir)\s+\S+)*\s+(install|i|fetch|add|update|up)\b/.test(command) && !/--frozen-lockfile/.test(command)) {
       bad("pnpm may change the lockfile");
     }
+    if (/--trust-lockfile/.test(command) && !/--offline/.test(command)) bad("pnpm doesn't check the lockfile against its supply-chain rules");
     if (/^pnpm\s+dlx\b|^npx\b|^npm\s+(install|i|add|exec|x)\b/.test(command)) bad("installs or runs a package without a lockfile");
     if (/^pip\s+install\b/.test(command) && !/--require-hashes/.test(command)) bad("pip doesn't check hashes");
   }
@@ -84,6 +88,15 @@ function loose({ where, text }) {
 
 test("every command that installs or builds takes the committed lockfile as it is", () => {
   assert.deepEqual(scripts().flatMap(loose), []);
+});
+
+test("an image that trusts its lockfile offline has fetched with the same one before", () => {
+  for (const { file, runs } of dockerfiles().map((file) => ({ file, runs: fromDockerfile(file, read(file)).flatMap((r) => commands(r.text)) }))) {
+    const trusts = runs.findIndex((c) => /--trust-lockfile/.test(c));
+    if (trusts < 0) continue;
+    const fetches = runs.findIndex((c) => /^pnpm fetch\b/.test(c));
+    assert.ok(fetches >= 0 && fetches < trusts, `${file}: no pnpm fetch before --trust-lockfile`);
+  }
 });
 
 test("the check finds an unlocked command wherever it is written", () => {
@@ -101,6 +114,7 @@ test("the check finds an unlocked command wherever it is written", () => {
     "gateway-profile cargo build -p kaeso",
     "pnpm install",
     "pnpm --filter kaeso-console install",
+    "pnpm install --frozen-lockfile --trust-lockfile",
     "python -m pip install -r e2e/requirements.txt",
     "uv pip install pytest",
     "npx some-tool",
@@ -113,6 +127,7 @@ test("the check finds an unlocked command wherever it is written", () => {
     "cargo fmt --all --check",
     "cargo llvm-cov report --summary-only",
     "pnpm install --frozen-lockfile",
+    "pnpm install --offline --frozen-lockfile --trust-lockfile",
     "npm ci",
   ]) {
     assert.equal(finds(steps(good)), 0, good);
