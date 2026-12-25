@@ -8,6 +8,7 @@ import { usePhoneLayer } from "../../utils/phone-layer.js";
 import { useLastLook } from "../../utils/last-look.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { useRestoreFocus } from "../../utils/restore-focus.js";
+import { useArrives } from "../../hooks/use-arrives.js";
 import { useScopedDialog } from "../../utils/dialog-scope.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
@@ -122,6 +123,7 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
   const phone = usePhone();
   const container = usePortalContainer();
   const settled = useScopedDialog(inline ? false : open);
+  const shown = useArrives(open);
   const look = useLastLook();
   const layer = usePhoneLayer<HTMLDivElement>(side === "bottom");
   const refs = useMemo(() => mergeRefs(ref, look, layer.ref), [ref, look, layer.ref]);
@@ -133,7 +135,7 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
     );
   return (
     <BaseDialog.Root
-      {...(open !== undefined ? { open } : {})}
+      {...(shown !== undefined ? { open: shown } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       {...(onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {})}
       modal={modal}

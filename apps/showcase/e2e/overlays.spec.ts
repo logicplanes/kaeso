@@ -75,3 +75,19 @@ test("a layer dialog's title keeps its line when the second layer opens, behind 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+for (const width of [700, 600]) {
+  test(`a dialog wider than a window of ${width}px gives way whole: nothing of it is cut at its edges`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, "/components/dialog/examples");
+    await page.getByRole("button", { name: "Open large dialog" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "720 pixels wide" });
+    await expect(dialog).toBeVisible();
+    const at = await dialog.evaluate((box) => {
+      const plate = box.getBoundingClientRect();
+      const inside = [...box.querySelectorAll("[data-dialog-frame], h2, [data-dialog-close]")].map((el) => el.getBoundingClientRect());
+      return { width: plate.width, cut: inside.filter((r) => r.left < plate.left - 0.5 || r.right > plate.right + 0.5).length };
+    });
+    expect(at).toEqual({ width: width - 32, cut: 0 });
+  });
+}

@@ -59,7 +59,7 @@ window.kaesoResize = {
     const samples = [];
     this.samples = samples;
     this.duration = box ? parseFloat(getComputedStyle(box).getPropertyValue("--k-duration-dialog")) : 0;
-    this.easing = box ? getComputedStyle(box).getPropertyValue("--k-ease-move").trim() : "";
+    this.easing = box ? getComputedStyle(box).getPropertyValue("--k-ease-drawer").trim() : "";
     this.recording = true;
     const painted = new MessageChannel();
     const sample = () => {
@@ -149,7 +149,9 @@ function timeToReach(easing: string, progress: number) {
 function travelTime({ samples }: Motion, key: "h" | "w") {
   const from = samples[0]?.[key] ?? 0;
   const to = samples.at(-1)?.[key] ?? 0;
-  const left = samples.findLast((s) => Math.abs(s[key] - from) <= 1)?.t ?? 0;
+  // From the last frame before the one that moved: a runner that stalls paints none for a while, and the motion runs on.
+  const moving = samples.find((s) => Math.abs(s[key] - from) > 1)?.t ?? 0;
+  const left = samples.findLast((s) => s.t < moving)?.t ?? 0;
   const arrived = samples.find((s) => Math.abs(s[key] - to) <= 1)?.t ?? 0;
   return arrived - left;
 }
