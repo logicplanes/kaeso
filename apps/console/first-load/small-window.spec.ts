@@ -13,6 +13,20 @@ const heading = (tab: Page, name: string) => tab.getByRole("heading", { level: 1
 const layer = (tab: Page) => tab.locator("[data-phone-layer][data-open]");
 const number = (el: Locator, read: string) => el.evaluate((node, name) => (node as unknown as Record<string, number>)[name] ?? 0, read);
 
+/** A measure once there is one: the page may draw an element anew at any moment, and one that has just gone measures nothing. */
+async function measured(read: () => Promise<number>): Promise<number> {
+  let found = 0;
+  await expect.poll(async () => (found = await read())).toBeGreaterThan(0);
+  return found;
+}
+
+/** How far a text runs over its box, both read in one go; without a box, as in the moment it is drawn anew, there is no answer yet. */
+const overflow = (el: Locator) =>
+  el.evaluate((node) => {
+    const { isConnected, clientWidth, scrollWidth } = node as unknown as { isConnected: boolean; clientWidth: number; scrollWidth: number };
+    return isConnected && clientWidth > 0 ? Math.max(0, scrollWidth - clientWidth) : null;
+  });
+
 /** What an app for Mac from the time its window had tabs puts into the page before the console runs. */
 const MAC = `
   window.kaesoShell = Object.freeze({ platform: "macos", tabs: { saved: null }, post: () => {} });
@@ -84,7 +98,7 @@ test("a page has one bar of 48px, in the browser and in the app for Windows and 
     await expect(heading(tab, "API keys")).toBeVisible();
     await expect(tab.locator("[data-phone-bar]")).toBeHidden();
     await expect(tab.getByRole("button", { name: "Open navigation" })).toHaveCount(1);
-    expect(await bar(tab).boundingBox()).toMatchObject({ y: 0, height: 48 });
+    await expect.poll(() => bar(tab).boundingBox()).toMatchObject({ y: 0, height: 48 });
     await tab.context().close();
   }
 });
@@ -332,16 +346,16 @@ test("the failed requests keep their place when the most common errors arrive af
     const top = async () => (await row.boundingBox())?.y ?? 0;
     if (late === "errors") {
       await expect(row).toContainText("gpt-5.4-mini");
-      const before = await top();
+      const before = await measured(top);
       arrive();
       await expect(errors.getByRole("listitem")).toHaveCount(1);
-      expect(await top(), "drawn first").toBe(before);
+      expect(await measured(top), "drawn first").toBe(before);
     } else {
       await expect(errors.getByRole("listitem")).toHaveCount(1);
       arrive();
       await expect(row).toContainText("gpt-5.4-mini");
     }
-    places.push(await top());
+    places.push(await measured(top));
     await context.close();
   }
   const [held = 0, close = 0] = places;
@@ -366,10 +380,11 @@ test("rows keep their height when their figures arrive after them", async ({ bro
     const row = tab.getByRole("row", { name }).first();
     await expect(row).toBeVisible();
     await expect(row).not.toContainText("$0.00");
-    const before = (await row.boundingBox())?.height;
+    const height = async () => (await row.boundingBox())?.height ?? 0;
+    const before = await measured(height);
     arrive();
     await expect(row).toContainText("$0.00");
-    expect((await row.boundingBox())?.height, path).toBe(before);
+    expect(await measured(height), path).toBe(before);
     await context.close();
   }
 });
@@ -402,8 +417,9 @@ test("a provider key's name of 16 letters stands whole in a window 1280px wide, 
     await expect(tab.getByRole("columnheader", { name: used })).toBeVisible();
     const text = tab.getByText(name, { exact: true });
     await expect(text).toBeVisible();
-    expect(await number(text, "scrollWidth"), locale).toBeLessThanOrEqual(await number(text, "clientWidth"));
     await expect(tab.getByRole("row", { name })).toContainText(standard);
+    await expect(tab.locator("html")).toHaveAttribute("lang", locale);
+    await expect.poll(() => overflow(text), { message: `${locale}: pixels of the name that are cut` }).toBe(0);
     await context.close();
   }
 });
@@ -417,11 +433,11 @@ test("a dialog of pages keeps one height on a phone while its rows change", asyn
     .tap();
   const dialog = tab.getByRole("dialog");
   const height = () => number(dialog, "offsetHeight");
-  await expect.poll(height).toBeGreaterThan(400);
-  const before = await height();
+  let before = 0;
+  await expect.poll(async () => (before = await height())).toBeGreaterThan(400);
   await dialog.locator("input:visible").first().fill("nothing has this name");
   await expect(dialog.getByText("Try another name, or include deprecated models.")).toBeVisible();
-  expect(await height()).toBe(before);
+  expect(await measured(height)).toBe(before);
   await tab.context().close();
 });
 
