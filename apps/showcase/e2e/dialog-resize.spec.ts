@@ -350,26 +350,36 @@ for (const viewport of [
       const dialog = await openExample(page, "result");
       await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
       await record(page, () => press(dialog, "Continue"));
-      // Slow enough that the pointer meets the button on its way, however busy the machine is.
-      await page.evaluate(() => document.documentElement.style.setProperty("--k-duration-dialog", "20s"));
-      await press(dialog, "Create key");
-      const done = dialog.getByRole("button", { name: "Done" });
-      const at = () => done.evaluate((b) => b.getBoundingClientRect().y);
-      const point = await done.evaluate((b) => {
-        const r = b.getBoundingClientRect();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      // Slow enough that the pointer meets the button on its way, however busy the machine is; after the press, or the step's
+      // own arrival would begin again and its button wait for it.
+      const point = await dialog.evaluate(async (box) => {
+        const button = (name: string) => [...box.querySelectorAll<HTMLElement>("[data-dialog-footer] button")].find((b) => b.innerText.trim() === name);
+        button("Create key")?.click();
+        document.documentElement.style.setProperty("--k-duration-dialog", "14s");
+        for (;;) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const done = button("Done");
+          const r = done?.getBoundingClientRect();
+          const at = r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          if (done && at && done.contains(document.elementFromPoint(at.x, at.y))) return box.hasAttribute("data-resizing") ? at : null;
+        }
       });
-      await expect(dialog).toHaveAttribute("data-resizing");
-      await page.mouse.move(point.x, point.y);
+      expect(point, "Done could be pressed only after the dialog had stopped growing").not.toBeNull();
+      const at = () =>
+        dialog.getByRole("button", { name: "Done" }).evaluate((b) => {
+          const { x, y } = b.getBoundingClientRect();
+          return { x, y };
+        });
+      await page.mouse.move(point!.x, point!.y);
       await page.mouse.down();
       const pressed = await at();
       await page.evaluate(async () => {
         for (let i = 0; i < 12; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
       });
-      expect(await at(), "it doesn't slide away from under the press").toBe(pressed);
+      expect(await at(), "it doesn't slide away from under the press").toEqual(pressed);
       await expect(dialog).toHaveAttribute("data-resizing");
       await page.mouse.up();
-      await expect(dialog).toBeHidden();
+      await expect(page.locator("[role=dialog][data-open]")).toHaveCount(0);
     });
   });
 }

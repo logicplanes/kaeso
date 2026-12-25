@@ -42,13 +42,13 @@ test("a popover stays beside its button in a small window with a mouse, and insi
 });
 
 test("a single-line tooltip too long for the screen wraps inside it", async ({ page }) => {
-  await page.setViewportSize({ width: 200, height: 600 });
+  await page.setViewportSize({ width: 160, height: 600 });
   await open(page, "/components/tooltip/examples");
   const tip = page.getByRole("tooltip").filter({ hasText: "Go to request logs" });
   await expect(tip).toBeVisible();
   const box = (await tip.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(8);
-  expect(box.x + box.width).toBeLessThanOrEqual(192);
+  expect(box.x + box.width).toBeLessThanOrEqual(152);
   expect(box.height).toBeGreaterThan(28);
 });
 
