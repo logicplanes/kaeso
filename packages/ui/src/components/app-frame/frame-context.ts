@@ -59,6 +59,8 @@ export interface FrameContext {
   openNav: () => void;
   /** The button that opened the navigation, which gets the focus back when it closes. */
   toggle: RefObject<HTMLButtonElement | null>;
+  /** Builds a phone's menu before the finger that opens it has lifted. */
+  prepareNav: () => void;
   navOpen: boolean;
   embedded: boolean;
   sheetReady: RefObject<boolean>;
@@ -70,6 +72,7 @@ export interface FrameContext {
 export const FrameCtx = createContext<FrameContext>({
   openNav: () => undefined,
   toggle: { current: null },
+  prepareNav: () => undefined,
   navOpen: false,
   embedded: false,
   sheetReady: { current: false },

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ORG, PROJECT, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
@@ -476,6 +476,16 @@ describe("ModelsPage", () => {
     expect(screen.queryByRole("toolbar", { name: "Filter models" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Read about models/ })).toHaveAttribute("href", "https://docs.kaeso.app/console/models-and-aliases");
     void user;
+  });
+
+  it("opens the form when a link asks for it from another tab of the page", async () => {
+    signedIn();
+    projectData();
+    modelsApi();
+    const { router } = await renderApp(projectPath("models?tab=aliases"));
+    await screen.findByRole("tab", { name: /^Aliases/, selected: true });
+    await act(() => router.navigate({ href: projectPath("models?add=true") }));
+    expect(await screen.findByRole("dialog", { name: "Add models" })).toBeInTheDocument();
   });
 
   it("offers no adding without Manage models", async () => {

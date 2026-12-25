@@ -158,7 +158,7 @@ export function org(overrides: Partial<OrgView> = {}): OrgView {
   };
 }
 
-function myRights(rights: readonly string[] = ALL_PROJECT_RIGHTS, project = PROJECT): ProjectRightsView {
+export function myRights(rights: readonly string[] = ALL_PROJECT_RIGHTS, project = PROJECT): ProjectRightsView {
   return {
     project_id: project,
     user_id: USER,

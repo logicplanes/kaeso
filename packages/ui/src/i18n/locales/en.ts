@@ -489,6 +489,8 @@ const en: Readonly<Record<string, string>> = {
   "sidebar.loading": "Loading navigation",
   "sidebar.main": "Main",
   "sidebar.resizeOrCollapse": "Resize sidebar; press Enter to collapse",
+  "sidebar.marked": "{name}: {mark}",
+  "sidebar.rowMenu": "More for {name}",
   "sidebar.switchOrOpenSettings": "Switch or open settings",
   "sidebar.switchPlace": "Switch project",
   "skeleton.loading": "Loading",

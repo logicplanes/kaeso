@@ -37,7 +37,9 @@
 @custom-variant dialog-narrow (@container (width < 24rem));
 @custom-variant subtitle-sliver (@container subtitle (width < 4rem));
 @custom-variant row-gives (:where([data-row]:has([data-badge-shrink])) &);
-@custom-variant row-menu-open (:where([data-row]:has([aria-haspopup][aria-expanded="true"])) &);
+/* Inside :has(), an attribute that any menu or dialog of the page changes, such as aria-expanded or aria-hidden, makes the
+   browser work out every element's style again: 5ms on a computer, 20ms and more on a phone. */
+@custom-variant row-menu-open (:where([data-row]:has([data-popup-open])) &);
 @custom-variant ghost-start {
   @variant @max-settings-row {
     [data-row-control] > &.material-ghost:first-child,
@@ -47,7 +49,7 @@
   }
 }
 /* A select's hidden form input follows its trigger, so the trigger is the last thing that shows. */
-@custom-variant ghost-end ([data-row-control] > &.material-ghost:is(:last-child, :has(+ input[aria-hidden="true"]:last-child)), [data-row-control] > :last-child > &.material-ghost:last-child);
+@custom-variant ghost-end ([data-row-control] > &.material-ghost:is(:last-child, :has(+ input[tabindex="-1"]:last-child)), [data-row-control] > :last-child > &.material-ghost:last-child);
 
 @utility focus-ring {
   outline: 2px solid transparent;
@@ -1389,11 +1391,17 @@
     border-block-start: 1px solid CanvasText;
   }
 }
-/* The page is a panel 8px inside the frame, beside the sidebar on the frame's ground; with no sidebar docked it keeps the same 8px on that side. */
+/* The page is a panel 8px inside the frame, beside the sidebar on the frame's ground; with no sidebar docked it keeps the same 8px on that side.
+   Beside an app sidebar's panel the two are one card, so the page is square where they meet. Important, so the card stays one in an app for Mac
+   that rounds the page itself. */
 @utility frame-panel {
   @media (width >= 64rem) {
     [data-app-frame]:not(:has(.sidebar-motion:not([data-collapsed]))) > & {
       margin-left: 8px;
+    }
+    [data-app-frame]:has([data-sidebar-panel]:not([data-panel-hidden])) > & {
+      border-start-start-radius: 0 !important;
+      border-end-start-radius: 0 !important;
     }
   }
 }
@@ -1782,10 +1790,10 @@
    and a field takes a line of its own, edge to edge. */
 @utility row-field {
   @variant @max-settings-row {
-    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [aria-hidden="true"]), textarea) {
+    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [tabindex="-1"]), textarea) {
       flex: 1 0 100%;
     }
-    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [aria-hidden="true"]), textarea) > * {
+    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [tabindex="-1"]), textarea) > * {
       flex-grow: 1;
     }
   }
@@ -2619,6 +2627,238 @@
   overflow: clip;
   &[data-sliding] {
     overflow: visible;
+  }
+}
+/* A phone's navigation: the whole screen, from the left, on the page's own ground; in a wider window as wide as a hand. */
+@utility phone-screen {
+  width: 100vw;
+  max-width: 420px;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  @media (width <= 420px) {
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  @media (420px < width < 40rem) {
+    max-width: none;
+  }
+  box-shadow: 1px 0 0 var(--k-line);
+  will-change: transform;
+  @apply phone-screen-motion;
+  &[data-waiting]:not([data-entering]),
+  /* Built before, it moves from where it waits, a frame sooner than from a starting style. */
+  &[data-starting-style]:not([data-built]),
+  &[data-ending-style] {
+    transform: translateX(-100%);
+  }
+  /* Waiting beside the screen it is already painted; only its edge would still show. */
+  &[data-waiting]:not([data-entering]) {
+    box-shadow: none;
+  }
+  /* The keyboard leaves it the part of the screen above, and the search's results need all of that. */
+  :root[data-k-keyboard] & {
+    top: var(--k-view-top);
+    bottom: auto;
+    height: var(--k-view-height);
+    padding-bottom: 0;
+    & [data-phone-nav-areas] {
+      display: none;
+    }
+  }
+}
+@utility phone-screen-motion {
+  transition-property: transform;
+  transition-duration: var(--k-duration-screen);
+  transition-timing-function: var(--k-ease-drawer);
+  &[data-ending-style] {
+    transition-duration: var(--k-duration-close-screen);
+    pointer-events: none;
+  }
+  :root:not([data-k-pointer]) &,
+  &[data-swiping] {
+    transition-duration: 0ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms;
+  }
+}
+/* The page behind moves a little along with it. */
+@media (width < 64rem) {
+  [data-app-frame] > :is([data-phone-bar], [data-sidebar-follows]) {
+    transition: transform var(--k-duration-close-screen) var(--k-ease-drawer);
+  }
+  [data-app-frame][data-nav-open] > :is([data-phone-bar], [data-sidebar-follows]) {
+    transform: translateX(calc(56px * (1 - var(--k-nav-out, 0))));
+    transition-duration: var(--k-duration-screen);
+  }
+  [data-app-frame][data-nav-dragged] > :is([data-phone-bar], [data-sidebar-follows]) {
+    transition: none;
+  }
+  :root:not([data-k-pointer]) [data-app-frame] > :is([data-phone-bar], [data-sidebar-follows]) {
+    transition-duration: 0ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-app-frame] > :is([data-phone-bar], [data-sidebar-follows]) {
+      transform: none !important;
+      transition: none;
+    }
+  }
+}
+@utility phone-nav-group {
+  & + & {
+    margin-top: 16px;
+  }
+}
+/* The words under the areas' pictures: each whole on one line, or, where larger text leaves no room for that, none of them. */
+@utility phone-area-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  [data-pictures-only] & {
+    height: 0;
+    visibility: hidden;
+  }
+}
+
+/* A name too long for its tile takes a second line, at a syllable. */
+@utility phone-tile-name {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 18px;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@utility phone-nav-field {
+  appearance: none;
+  &::-webkit-search-cancel-button,
+  &::-webkit-search-decoration {
+    display: none;
+  }
+}
+
+/* The app sidebar's measures, each in this one place. Internal, for the app for Mac alone, which sets them on <html> for the room
+   of its window's buttons: the rail's width, and the height and the room at the right of the panel's first line,
+   [data-sidebar-head]. It also finds what dims the page by [data-backdrop], as well as by .fixed.bg-overlay. */
+:root {
+  --k-rail-width: 52px;
+  --k-panel-head-height: 52px;
+  --k-panel-head-end: 8px;
+}
+@utility app-rail {
+  width: var(--k-rail-width);
+}
+@utility app-panel-head {
+  height: var(--k-panel-head-height);
+  padding-inline: 8px var(--k-panel-head-end);
+}
+@media (width >= 64rem) {
+  /* Beside a rail the page keeps its place while the panel is hidden, and the button that brings the panel back stands with its
+     picture, not its box, on the edge of the page's content. */
+  [data-app-frame]:has([data-sidebar-rail]) > [data-sidebar-follows] {
+    margin-left: 0 !important;
+  }
+  [data-app-frame]:has([data-sidebar-rail]) [data-sidebar-expand] {
+    margin-left: -8px;
+  }
+}
+/* Apps for Mac from before the rail draw the glass style's pane with room of its own at the sides and the foot, which would
+   part the panel from the page and leave the rail too narrow a pane. The app from the rail on says so with data-shell-rail. */
+:root[data-shell-sidebar="glass"]:not([data-shell-rail]) {
+  & .sidebar-motion [data-sidebar-root]:has(> [data-sidebar-rail]) {
+    padding-right: 0 !important;
+    padding-bottom: 0 !important;
+    padding-left: 8px !important;
+  }
+  & .sidebar-motion:has([data-panel-hidden]) {
+    min-width: 68px !important;
+  }
+  & [data-panel-hidden]:not([data-panel-over]) {
+    visibility: hidden !important;
+  }
+}
+
+/* An app sidebar's panel slides in and out at the rail's edge, never under or over the rail. */
+@utility app-sidebar-panel {
+  clip-path: inset(-1px -100vw -1px -1px);
+}
+/* A hidden panel shown over the page reaches past its column. */
+@utility app-sidebar-over {
+  overflow: visible !important;
+}
+/* The panel's edge, on the line between panel and page and as tall as the card: 6px to grab, and a quiet line once the pointer has rested there. */
+@utility app-sidebar-edge {
+  top: 8px;
+  bottom: 8px;
+  right: -3px;
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 2px;
+    width: 1px;
+    background-color: var(--k-text-tertiary);
+    opacity: 0;
+    transition: opacity var(--k-duration-fast) var(--k-ease-standard);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:where(:hover)::after {
+      opacity: 1;
+      transition-delay: var(--k-skeleton-delay);
+    }
+  }
+  &[data-dragging]::after {
+    opacity: 1;
+    transition-duration: 0ms;
+  }
+}
+/* Another area's pages arrive in the card, which stands still. */
+@utility area-motion {
+  animation: k-area-in var(--k-duration-fast) var(--k-ease-standard);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes k-area-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+@utility press-tile {
+  @media (prefers-reduced-motion: no-preference) {
+    transition-property: color, background-color, box-shadow, opacity, transform;
+    &:active {
+      transform: scale(0.98);
+    }
+  }
+}
+/* A row's own menu stands at its end under the pointer, in focus and while it is open, and on a touch screen always. */
+@utility row-menu {
+  opacity: 0;
+  :where(li:focus-within) > &,
+  &[aria-expanded="true"] {
+    opacity: 1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :where(li:hover) > & {
+      opacity: 1;
+    }
+  }
+  @media (pointer: coarse) {
+    opacity: 1;
+  }
+}
+@utility row-menu-room {
+  :where(li:focus-within) > & {
+    padding-right: 32px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :where(li:hover) > & {
+      padding-right: 32px;
+    }
+  }
+  @media (pointer: coarse) {
+    padding-right: 44px;
   }
 }
 /* The sidebar's foot mirrors its head; when the row is tight the last control (a language name) truncates first. */

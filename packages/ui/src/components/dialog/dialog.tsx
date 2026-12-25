@@ -284,7 +284,7 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
     >
       {trigger && <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal container={container}>
-        <BaseDialog.Backdrop className={BACKDROP} forceRender={overSheet} />
+        <BaseDialog.Backdrop data-backdrop="" className={BACKDROP} forceRender={overSheet} />
         <BaseDialog.Viewport className={cn(DIALOG_VIEWPORT, KAESO_DIALOG_VARIANTS.anchor[anchor].classes)} onMouseDown={keepFocusOnBackdrop}>
           <BaseDialog.Popup
             ref={popupRef}
@@ -460,7 +460,7 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
     >
       {trigger && <BaseAlertDialog.Trigger render={trigger} />}
       <BaseAlertDialog.Portal container={container}>
-        <BaseAlertDialog.Backdrop className={BACKDROP} forceRender={overSheet} />
+        <BaseAlertDialog.Backdrop data-backdrop="" className={BACKDROP} forceRender={overSheet} />
         <BaseAlertDialog.Viewport className={cn(DIALOG_VIEWPORT, KAESO_DIALOG_VARIANTS.anchor.center.classes)} onMouseDown={keepFocusOnBackdrop}>
           <BaseAlertDialog.Popup
             ref={popupRef}

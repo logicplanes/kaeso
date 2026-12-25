@@ -19,11 +19,27 @@ export const ORG_AREA_PAGES: OrgAreaPage[] = [
   { id: "mcp-servers", label: () => t("shell.page.mcpServers", "MCP servers"), icon: icons.instance, path: "mcp-servers", right: "mcp_servers.view" },
 ];
 
+/** The settings most used of the organization, its general ones first: where Settings leads, and the icons of a window's tabs. */
 export const ORG_ADMINISTRATION_PAGES: OrgAreaPage[] = [
+  { id: "general", label: () => t("common.settings", "Settings"), icon: icons.settings, path: "general", right: "org.view" },
   { id: "members", label: () => t("common.members", "Members"), icon: icons.members, path: "members", right: "members.view" },
   { id: "limits", label: () => t("shell.settings.limits", "Limits"), icon: icons.limit, path: "limits", right: "org.limits.view" },
   { id: "audit-log", label: () => t("shell.page.auditLog", "Audit log"), icon: icons.audit, path: "audit-log", right: "audit_log.view" },
-  { id: "general", label: () => t("common.settings", "Settings"), icon: icons.settings, path: "general", right: "org.view" },
+];
+
+/**
+ * Each page of the organization's settings by its path, with the right that opens it, in the order Settings leads to them.
+ * The pages themselves are in `settings-pages.ts`, which the first load leaves out.
+ */
+export const ORG_SETTINGS_RIGHTS: readonly (readonly [path: string, right: string])[] = [
+  ["general", "org.view"],
+  ["members", "members.view"],
+  ["limits", "org.limits.view"],
+  ["audit-log", "audit_log.view"],
+  ["guardrails", "guardrails.view"],
+  ["platform-keys", "platform_keys.view"],
+  ["webhooks", "webhooks.view"],
+  ["shared-links", "usage.share"],
 ];
 
 export const orgPath = (org: string) => `/orgs/${org}`;

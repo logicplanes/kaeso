@@ -107,7 +107,14 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
   const phone = usePhone();
   const ownPrices = useQuery({ ...projectPricesQuery(org, project), enabled: phone && tab === "prices" });
   const [pricing, setPricing] = useState(false);
-  const [adding, setAdding] = useState(!!search.add && tab === "catalogue");
+  const asks = !!search.add && tab === "catalogue";
+  const [adding, setAdding] = useState(asks);
+  // Asked for from another tab, the page is already there and only its address changes.
+  const [asked, setAsked] = useState(asks);
+  if (asked !== asks) {
+    setAsked(asks);
+    if (asks) setAdding(true);
+  }
   const catalogue = useQuery(catalogueQuery(org, project));
   const aliases = useQuery(aliasesQuery(org, project));
   const retiring = useQuery(retiringQuery(org, project));

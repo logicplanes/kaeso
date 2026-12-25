@@ -93,6 +93,7 @@ On a phone menus, selects and popovers come from the foot of the screen; `<Theme
 | Job                                      | Use                                                                                         |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
 | App layout                               | `AppFrame` with `Sidebar`, `PageHeader`, `AppFrame.Body`                                    |
+| An app with several areas                | `AppSidebar`: a rail of the areas and a panel of their pages; on a phone a `PhoneNav`       |
 | Settings page or form                    | `AppFrame.Settings` (a column centred beside the sidebar), `SettingsGroup`, `SettingsRow`   |
 | A collection people scan and act on      | `List` with group headers                                                                   |
 | A collection people compare by column    | `DataTable` (virtualized, sortable)                                                         |

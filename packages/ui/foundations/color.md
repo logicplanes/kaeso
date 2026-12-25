@@ -10,6 +10,7 @@ Two tint-free ramps. Components use the role names, never a step, so both themes
 | ---------------- | ------------------------------------------------------------------------------------- |
 | `bg-panel`       | The brightest surface: pure white, pure black. Content lives here.                    |
 | `bg-chrome`      | A quiet band beside the panel where a page needs one; the frame itself is one ground. |
+| `bg-side`        | The panel of an app sidebar, between the frame's ground and the page.                 |
 | `bg-raised`      | Controls, menus, popovers: a surface above the panel.                                 |
 | `raised-hover`   | A raised control under the pointer: secondary buttons, list items.                    |
 | `raised-pressed` | A raised control while it is pressed.                                                 |

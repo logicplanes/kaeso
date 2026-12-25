@@ -16,7 +16,7 @@ import { cn } from "../../utils/cn.js";
 import { usePhone } from "../../hooks/use-phone.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button, buttonClasses } from "../button/button.js";
-import { useSidebar, BrandWordmark, PhoneBarLead } from "../sidebar/sidebar.js";
+import { useSidebar, BrandWordmark, PhoneBarLead } from "../sidebar/sidebar-state.js";
 import { PortalContainer } from "../../utils/portal-context.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { whenIdle } from "../../utils/when-idle.js";
@@ -24,6 +24,7 @@ import { useUiText } from "../../i18n/context.js";
 import { watchKeyboard } from "../../utils/keyboard.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { PageHeader } from "../page-header/page-header.js";
+import type { FrameBandProps } from "./frame-band.js";
 import { createTops, FrameCtx, useAppFrame, useWide } from "./frame-context.js";
 
 export const KAESO_APP_FRAME_VARIANTS = {
@@ -35,6 +36,8 @@ export const KAESO_APP_FRAME_VARIANTS = {
 export const KAESO_APP_FRAME_DEFAULT_VARIANTS = { fill: "screen" } as const;
 
 export interface AppFrameProps {
+  /** On a phone the sidebar draws a `PhoneNav`, a menu that fills the screen. */
+  phoneScreen?: boolean | undefined;
   sidebar: ReactNode;
   children: ReactNode;
   corner?: ReactNode | undefined;
@@ -52,12 +55,23 @@ export interface AppFrameProps {
 }
 
 const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
-  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneLead, phoneActions, band, bandStart = 0, className },
+  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneLead, phoneActions, band, bandStart = 0, phoneScreen, className },
   ref,
 ) {
   const wide = useWide();
   const card = useRef<HTMLElement | null>(null);
   const [navOpen, setNavOpen] = useState(false);
+  const [navBuilt, setNavBuilt] = useState(false);
+  // Once the page has long been drawn, or with the first touch of the button.
+  useEffect(() => {
+    if (!phoneScreen || wide || navBuilt) return;
+    let idle: (() => void) | undefined;
+    const timer = setTimeout(() => (idle = whenIdle(() => setNavBuilt(true))), BUILD_AFTER);
+    return () => {
+      clearTimeout(timer);
+      idle?.();
+    };
+  }, [phoneScreen, wide, navBuilt]);
   const toggle = useRef<HTMLButtonElement | null>(null);
   const sheetReady = useRef(false);
   const mainId = `k-main-${useId().replace(/[^\w-]/g, "")}`;
@@ -67,18 +81,21 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   const left = useRef(0);
   const frame = useMemo(
     () => ({
-      openNav: () => setNavOpen(true),
+      openNav: () => {
+        if (!phoneScreen || fill === "parent" || !sendIn(() => setNavOpen(true))) setNavOpen(true);
+      },
       toggle,
+      prepareNav: () => setNavBuilt(true),
       navOpen,
       embedded: fill === "parent",
       sheetReady,
       tops,
       left,
     }),
-    [fill, navOpen, tops],
+    [fill, navOpen, phoneScreen, tops],
   );
   const sheet = (
-    <FrameSheet wide={wide} navOpen={navOpen} setNavOpen={setNavOpen} toggle={toggle} ready={sheetReady}>
+    <FrameSheet screen={phoneScreen} built={navBuilt && !wide} wide={wide} navOpen={navOpen} setNavOpen={setNavOpen} toggle={toggle} ready={sheetReady}>
       {sidebar}
     </FrameSheet>
   );
@@ -89,6 +106,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         data-app-frame={fill}
         // What only the frame's bar can show keeps that bar on every page.
         {...(phoneLead || phoneActions ? { "data-keeps-bar": "" } : {})}
+        {...(phoneScreen && navOpen ? { "data-nav-open": "" } : {})}
         className={cn(
           "relative isolate flex w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row lg:bg-chrome",
           KAESO_APP_FRAME_VARIANTS.fill[fill].classes,
@@ -121,9 +139,9 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           {children}
         </Main>
         {band && wide && (
-          <FrameBand card={card} start={bandStart}>
+          <Band card={card} start={bandStart}>
             {band}
-          </FrameBand>
+          </Band>
         )}
         {corner && <div className={cn(fill === "parent" ? "absolute" : "fixed", "right-16 bottom-16 z-10 flex items-center gap-8")}>{corner}</div>}
         {fill === "parent" ? <PortalContainer className="contents">{sheet}</PortalContainer> : sheet}
@@ -132,6 +150,18 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   );
 });
 Root.displayName = "AppFrame";
+
+// A phone's menu that waits beside the screen starts to move with the tap, and React opens it on the way: its work takes a
+// slow phone longer than a finger should wait for an answer. Says whether there was one to send.
+function sendIn(open: () => void): boolean {
+  const menu = document.querySelector<HTMLElement>("[data-nav-sheet][data-built][data-waiting]");
+  if (!menu) return false;
+  menu.style.transform = "";
+  menu.setAttribute("data-entering", "");
+  // Not in the same frame, which would then be painted only after that work.
+  requestAnimationFrame(() => setTimeout(open));
+  return true;
+}
 
 function SkipLink({ target }: { target: string }) {
   const t = useUiText();
@@ -153,44 +183,6 @@ function SkipLink({ target }: { target: string }) {
   );
 }
 SkipLink.displayName = "AppFrame.SkipLink";
-
-// The band above the card, where a desktop app's window keeps its title bar: as wide as the card and starting no further
-// left than `start`, clear of the window's own buttons. It follows the card as the sidebar slides, so it is measured, not laid out.
-function FrameBand({ card, start, children }: { card: RefObject<HTMLElement | null>; start: number; children: ReactNode }) {
-  const band = useRef<HTMLDivElement | null>(null);
-  // What the band holds mounts once the band is placed, so it measures the band's real width at once: in a window that
-  // starts behind others, a resize observer's frame wouldn't come until the window is shown.
-  const [placed, setPlaced] = useState(false);
-  useLayoutEffect(() => {
-    setPlaced(true);
-    const main = card.current;
-    const el = band.current;
-    if (!main || !el) return;
-    const place = () => {
-      const left = main.offsetLeft;
-      el.style.left = `${left}px`;
-      el.style.width = `${main.offsetWidth}px`;
-      el.style.height = `${main.offsetTop}px`;
-      el.style.paddingLeft = `${Math.max(0, start - left)}px`;
-    };
-    place();
-    const sizes = new ResizeObserver(place);
-    sizes.observe(main);
-    const root = main.ownerDocument.documentElement;
-    const variables = new MutationObserver(place);
-    variables.observe(root, { attributes: true, attributeFilter: ["style", "class"] });
-    return () => {
-      sizes.disconnect();
-      variables.disconnect();
-    };
-  }, [card, start]);
-  return (
-    <div ref={band} data-frame-band="" className="absolute top-0 flex items-center">
-      {placed && children}
-    </div>
-  );
-}
-FrameBand.displayName = "AppFrame.Band";
 
 function PhoneBar({
   banner,
@@ -224,7 +216,7 @@ function PhoneBar({
         variant="ghost"
         size="sm"
         ref={toggleRef}
-        icon={icons.sidebar}
+        icon={icons.menu}
         aria-label={t("appFrame.openNavigation", "Open navigation")}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -261,12 +253,22 @@ function PhoneBar({
 }
 PhoneBar.displayName = "AppFrame.PhoneBar";
 
+const BUILD_AFTER = 1500;
 export const PEEK_DELAY = 750;
 const PEEK_LEAVE = 160;
+
+const frameBand = lazyModule(() => import("./frame-band.js"), { base: () => import.meta.url });
+
+function Band(props: FrameBandProps) {
+  const FrameBand = useLazyModule(frameBand, true, () => undefined)?.FrameBand;
+  return FrameBand ? <FrameBand {...props} /> : null;
+}
 
 const navSheet = lazyModule(() => import("./nav-sheet.js"), { base: () => import.meta.url });
 
 function FrameSheet({
+  screen,
+  built,
   wide,
   navOpen,
   setNavOpen,
@@ -274,6 +276,8 @@ function FrameSheet({
   ready,
   children,
 }: {
+  screen: boolean | undefined;
+  built: boolean;
   wide: boolean;
   navOpen: boolean;
   setNavOpen: (o: boolean) => void;
@@ -281,7 +285,8 @@ function FrameSheet({
   ready: RefObject<boolean>;
   children: ReactNode;
 }) {
-  const { peeking, setPeeking } = useSidebar();
+  const { peeking: peeked, setPeeking, railed } = useSidebar();
+  const peeking = peeked && !railed;
   const [idle, setIdle] = useState(false);
   // In a small window the sheet is the way to every other page, and a phone that still draws isn't idle for seconds.
   useEffect(() => (wide ? whenIdle(() => setIdle(true)) : setIdle(true)), [wide]);
@@ -306,6 +311,8 @@ function FrameSheet({
     <NavSheet
       open={navOpen || peeking}
       peek={peeking && !navOpen}
+      screen={screen}
+      built={built}
       {...(asked ? { returnFocus: toggle } : {})}
       onOpenChange={(o) => {
         if (!o) dismiss();
@@ -341,7 +348,7 @@ function usePendingDismiss(pending: boolean, toggle: RefObject<HTMLElement | nul
 const HANDOVER = 10_000;
 
 const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function AppFrameMenuButton({ className }, ref) {
-  const { openNav, toggle, navOpen, sheetReady, left } = useAppFrame();
+  const { openNav, prepareNav, toggle, navOpen, sheetReady, left } = useAppFrame();
   const wide = useWide();
   const own = useRef<HTMLButtonElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
@@ -358,7 +365,7 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
       if (el.ownerDocument.activeElement === el) left.current = performance.now();
     };
   }, [toggle, left]);
-  const { collapsed, setCollapsed, peeking, setPeeking, shortcut } = useSidebar();
+  const { collapsed, setCollapsed, peeking, setPeeking, shortcut, railed } = useSidebar();
   const intent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(intent.current), []);
   const t = useUiText();
@@ -367,16 +374,17 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
       variant="ghost"
       size="sm"
       ref={refs}
+      onPointerDown={wide ? undefined : prepareNav}
       onPointerEnter={() => {
         clearTimeout(intent.current);
         if (collapsed && wide && !peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
       }}
       onPointerLeave={(e) => {
         clearTimeout(intent.current);
-        if (!sheetReady.current || !peeking) return setPeeking(false);
+        if ((!railed && !sheetReady.current) || !peeking) return setPeeking(false);
         const doc = e.currentTarget.ownerDocument;
         intent.current = setTimeout(() => {
-          if (!doc.querySelector("[data-nav-sheet]")?.matches(":hover")) setPeeking(false);
+          if (!doc.querySelector("[data-nav-sheet], [data-panel-over]")?.matches(":hover")) setPeeking(false);
         }, PEEK_LEAVE);
       }}
       icon={wide ? icons.sidebar : icons.menu}

@@ -489,6 +489,8 @@ const zhCN: Readonly<Record<string, string>> = {
   "sidebar.loading": "正在加载导航",
   "sidebar.main": "主导航",
   "sidebar.resizeOrCollapse": "调整侧边栏宽度；按 Enter 收起",
+  "sidebar.marked": "{name}：{mark}",
+  "sidebar.rowMenu": "{name} 的更多操作",
   "sidebar.switchOrOpenSettings": "切换或打开设置",
   "sidebar.switchPlace": "切换项目",
   "skeleton.loading": "加载中",

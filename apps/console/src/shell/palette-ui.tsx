@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { CommandPalette, icons, useTheme, type CommandGroup, type CommandItem } from "@logicplanes/kaeso-ui";
+import { copyText } from "@logicplanes/kaeso-ui/utils";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { KeyView } from "~/api/generated/types";
 import { withoutSecret } from "~/format/key-secret";
@@ -14,6 +15,7 @@ import { orgMembersQuery, platformKeysQuery } from "~/api/queries/orgs";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { useMemberships, useOrgRights, useRequestLogs, useSession } from "~/auth/session";
 import { openDocs } from "~/format/docs";
+import { useViewAs } from "~/auth/view-as";
 import { t } from "~/i18n";
 import { useCreateAction } from "./create-action";
 import { openFeedback } from "./feedback-host";
@@ -21,6 +23,7 @@ import { readLast } from "./last";
 import { ORG_AREA_PAGES, orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
 import { readRecent, recentHint, type RecentIcons } from "./recent";
+import { samePage } from "./same-page";
 import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages } from "./settings-pages";
 import { openShortcutSheet } from "./shortcuts-store";
 import { useProjectRights } from "~/auth/rights";
@@ -286,17 +289,7 @@ function useOrgFindGroup(org: string, query: string, enabled: boolean, close: ()
   };
 }
 
-const PERIOD = ["period", "from", "to", "by", "metric"];
-
-function samePage(org: string, from: string, to: string, at: { pathname: string; search: string }): string {
-  const tail = at.pathname.slice(projectPath(org, from).length);
-  const section = tail.split("/")[1] ?? "";
-  if (section !== "analytics") return `${projectPath(org, to)}${section ? `/${section}` : ""}`;
-  const kept = new URLSearchParams([...new URLSearchParams(at.search)].filter(([k]) => PERIOD.includes(k))).toString();
-  return `${projectPath(org, to)}${tail}${kept ? `?${kept}` : ""}`;
-}
-
-function usePaletteGroups(close: () => void, open: boolean, query: string): { groups: CommandGroup[]; orgContext: boolean; incomplete: boolean } {
+export function usePaletteGroups(close: () => void, open: boolean, query: string): { groups: CommandGroup[]; orgContext: boolean; incomplete: boolean } {
   const navigate = useNavigate();
   const params = useShellParams();
   const session = useSession();
@@ -311,6 +304,8 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
   const create = useCreateAction();
   const { setTheme } = useTheme();
   const orgContext = !!params.org && !params.project;
+  // What one opened oneself isn't what the person or role would find.
+  const viewAs = !!useViewAs();
   const projectFind = useFindGroup(org, project, query, open && !orgContext, close);
   const orgFind = useOrgFindGroup(org, query, open && orgContext, close);
 
@@ -376,7 +371,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
       })),
     ];
     const groups: CommandGroup[] = [];
-    const recent = open ? readRecent() : [];
+    const recent = open && !viewAs ? readRecent() : [];
     if (find) groups.push(find);
     if (recent.length)
       groups.push({
@@ -442,7 +437,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
             keywords: [t("shell.keyword.mcp", "MCP"), t("shell.keyword.tools", "tools")],
             onSelect: () => {
               close();
-              void navigator.clipboard.writeText(portalUrl(project)).then(() => toast(t("shell.palette.portalCopied", "Portal address copied")));
+              void copyText(portalUrl(project)).then((copied) => copied && toast(t("shell.palette.portalCopied", "Portal address copied")));
             },
           },
         ],
@@ -539,6 +534,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
     projectRights,
     projects.data,
     session.feedback,
+    viewAs,
     session.user.is_instance_admin,
     setTheme,
   ]);

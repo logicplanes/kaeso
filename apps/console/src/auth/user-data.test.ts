@@ -9,6 +9,7 @@ describe("forgetting a person's data", () => {
       "kaeso:sidebar-projects": "6",
       "kaeso:recent-projects": '["proj_checkout"]',
       "kaeso:last": JSON.stringify({ org: "org_northwind" }),
+      "kaeso:areas": JSON.stringify({ org_northwind: { home: "analytics", projects: ["proj_checkout"] } }),
       [playgroundDraftKey("proj_checkout")]: "Summarise order 4471",
       [playgroundDraftKey("proj_search")]: "Rank these results",
       "kaeso:theme": "dark",
@@ -27,7 +28,13 @@ describe("forgetting a person's data", () => {
     forgetUserData();
 
     expect(recall([...PLAYGROUND_CONVERSATION, "proj_checkout"])).toBeUndefined();
-    expect(Object.keys(window.localStorage).sort()).toEqual(["kaeso:locale", "kaeso:logs-columns", "kaeso:sidebar:width", "kaeso:theme"]);
+    expect(Object.keys(window.localStorage).sort()).toEqual([
+      "kaeso:kaeso:sidebar:collapsed",
+      "kaeso:locale",
+      "kaeso:logs-columns",
+      "kaeso:sidebar:width",
+      "kaeso:theme",
+    ]);
     expect(window.sessionStorage.length).toBe(0);
   });
 });

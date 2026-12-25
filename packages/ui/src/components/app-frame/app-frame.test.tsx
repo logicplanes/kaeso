@@ -4,6 +4,7 @@ import { createRef, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { AppFrame } from "./app-frame.js";
 import { useAppFrame } from "./frame-context.js";
 import { NavSheet } from "./nav-sheet.js";
@@ -747,6 +748,32 @@ describe("the page's own bar in a small window", () => {
     expect(screen.getByRole("tablist").closest("[data-page-bar]")).not.toBeNull();
   });
 
+  it("sends in a menu that waits beside the screen with the tap, and opens it on the way", async () => {
+    phone();
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <AppFrame phoneScreen sidebar={<nav aria-label="Console">Pages</nav>}>
+          <PageHeader start={<AppFrame.MenuButton />} title="API keys" />
+        </AppFrame>
+      </Sidebar.Provider>,
+    );
+    const button = within(document.querySelector<HTMLElement>("[data-page-bar]")!).getByRole("button", { name: "Open navigation" });
+    fireEvent.pointerDown(button);
+    await act(() => lazyModulesSettled());
+    const menu = await waitFor(() => document.querySelector<HTMLElement>("[data-nav-sheet][data-waiting]") ?? Promise.reject(new Error("not built")));
+    expect(menu).not.toHaveAttribute("role");
+    expect(menu).not.toHaveAttribute("aria-label");
+    menu.style.transform = "translateX(-390px)";
+    fireEvent.click(button);
+    expect(menu).toHaveAttribute("data-entering");
+    expect(menu.style.transform).toBe("");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(button).toHaveAttribute("aria-expanded", "true"));
+    expect(menu).not.toHaveAttribute("data-entering");
+    expect(menu).not.toHaveAttribute("data-waiting");
+    expect(await screen.findByRole("dialog", { name: "Navigation" })).toBe(menu);
+  });
+
   it("draws the sidebar only beside a wide window's page, and in a small one only when asked", async () => {
     phone();
     render(<Shell />);
@@ -757,7 +784,7 @@ describe("the page's own bar in a small window", () => {
 });
 
 describe("AppFrame's band", () => {
-  it("lies over the card above its top edge in a wide window, starting clear of the window's own buttons", () => {
+  it("lies over the card above its top edge in a wide window, starting clear of the window's own buttons", async () => {
     setViewport(1280);
     const card = (left: number, top: number, width: number) => ({ offsetLeft: left, offsetTop: top, offsetWidth: width });
     const measured = card(240, 40, 1032);
@@ -766,6 +793,7 @@ describe("AppFrame's band", () => {
         return this.tagName === "MAIN" ? measured[name] : 0;
       });
     render(<Shell band={<span>Tabs here</span>} bandStart={300} />);
+    await act(() => lazyModulesSettled());
     const band = screen.getByText("Tabs here").closest<HTMLElement>("[data-frame-band]")!;
     expect(band.closest("[data-phone-bar]")).toBeNull();
     expect(band.style.left).toBe("240px");
@@ -775,7 +803,7 @@ describe("AppFrame's band", () => {
     vi.restoreAllMocks();
   });
 
-  it("is placed before what it holds first measures it, so a window that opens behind others draws its tabs right", () => {
+  it("is placed before what it holds first measures it, so a window that opens behind others draws its tabs right", async () => {
     setViewport(1280);
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
       return this.tagName === "MAIN" ? 1032 : 0;
@@ -789,6 +817,7 @@ describe("AppFrame's band", () => {
       return <span ref={ref}>Tabs here</span>;
     }
     render(<Shell band={<Measures />} />);
+    await act(() => lazyModulesSettled());
     expect(seen).toEqual(["1032px"]);
     vi.restoreAllMocks();
   });
