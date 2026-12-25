@@ -1,12 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { LinkProvider, ThemeProvider } from "@logicplanes/kaeso-ui";
+import { highlight, LinkProvider, ThemeProvider } from "@logicplanes/kaeso-ui";
 import { LOCALE_STORAGE_KEY } from "~/i18n/locales";
+import { loadPage } from "~/page/load";
 import { createDocsRouter } from "~/router";
 import { RouterLink } from "~/shell/router-link";
 import { listenForSearchKey, setSearchOpen } from "~/shell/search-store";
+import { loadLocaleData } from "~/site/data";
 
 const searchIndex = vi.hoisted(() => ({ hold: null as Promise<void> | null }));
 const built = vi.hoisted(() => ({ stars: null as number | null }));
@@ -24,6 +26,17 @@ vi.mock("~/site/data", async (importOriginal) => {
       return actual.loadSearchIndex(locale);
     },
   };
+});
+
+// A page loads its menus after its text, and colours its code once the highlighter has compiled the languages. The first time, that blocks the
+// thread for longer than most tests here take, and started by one test, it would count against the next.
+beforeAll(async () => {
+  await import("~/shell/menus");
+  const { content } = await loadPage((await loadLocaleData("en")).site, "/guides/keys-and-limits");
+  for (const block of content.blocks) {
+    const shown = block.t === "code" ? [block] : block.t === "codegroup" ? block.tabs : [];
+    for (const { code, lang } of shown) await highlight(code, lang);
+  }
 });
 
 let stopListening: () => void = () => undefined;
@@ -92,7 +105,9 @@ describe("the site", () => {
     await waitFor(() => expect(document.title).toBe("Keys and limits · Kaeso documentation"));
   });
 
-  it("opens the same page in another language from the language menu, and remembers the choice", async () => {
+  // Two whole pages and two menus, where most tests here draw one page: on a runner six times slower than usual that alone takes close to the usual
+  // five seconds. Each wait in it still gives up after one.
+  it("opens the same page in another language from the language menu, and remembers the choice", { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
     const router = app("/guides/keys-and-limits");
     await screen.findByRole("heading", { level: 1, name: "Keys and limits" });

@@ -1,10 +1,11 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+use std::fs::File;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::Mutex;
 
 use axum::Router;
 use axum::http::StatusCode;
@@ -345,10 +346,28 @@ impl Machine {
         }
     }
 
+    // Without --port, `kaeso up` looks for a free one from 8080 on, and looking binds it for a
+    // moment. Two tests that do so at once can each take the port for taken, so a new install gets a
+    // port of its own here.
+    fn own_port(&self, args: &[&str]) -> Vec<String> {
+        let ["up", rest @ ..] = args else {
+            return Vec::new();
+        };
+        let name = rest
+            .first()
+            .filter(|name| !name.starts_with('-'))
+            .unwrap_or(&"local");
+        if rest.contains(&"--port") || self.install(name).join(".env").exists() {
+            return Vec::new();
+        }
+        vec!["--port".to_owned(), free_port().to_string()]
+    }
+
     fn command(&self, args: &[&str]) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_kaeso"));
         command
             .args(args)
+            .args(self.own_port(args))
             .env_clear()
             .env("KAESO_CONFIG_DIR", &self.config)
             .env("KAESO_CREDENTIAL_STORE", "file")
@@ -400,16 +419,26 @@ impl Machine {
     }
 }
 
-// Below the ports the system hands out by itself (from 32768 on Linux, from 49152 on macOS), so no
-// socket of a test beside this one takes the port before `kaeso up` does. nextest runs every test in
-// a process of its own and numbers the ones that run at the same time; cargo test runs them in one.
-// The port is asked and never bound: a program another test starts at that moment would inherit it.
+// A port no other test has, in this run or another one on this machine: a lock on a file named after
+// it holds it until this process ends. Below the ports the system hands out by itself (from 32768 on
+// Linux, from 49152 on macOS), so no socket of a test beside this one takes it either. It is asked
+// and never bound: a program another test starts at that moment would inherit it.
 fn free_port() -> u16 {
-    static NEXT: AtomicU16 = AtomicU16::new(0);
-    let slot: u16 =
-        std::env::var("NEXTEST_TEST_GLOBAL_SLOT").map_or(0, |slot| slot.parse().unwrap());
-    std::iter::repeat_with(|| 20_000 + slot * 40 + NEXT.fetch_add(1, Ordering::Relaxed))
-        .find(|port| std::net::TcpStream::connect(("127.0.0.1", *port)).is_err())
+    static HELD: Mutex<Vec<File>> = Mutex::new(Vec::new());
+    let locks = std::env::temp_dir().join("kaeso-test-ports");
+    std::fs::create_dir_all(&locks).unwrap();
+    (20_000..32_000)
+        .find(|port| {
+            let Ok(lock) = File::create(locks.join(port.to_string())) else {
+                return false;
+            };
+            let free = lock.try_lock().is_ok()
+                && std::net::TcpStream::connect(("127.0.0.1", *port)).is_err();
+            if free {
+                HELD.lock().unwrap().push(lock);
+            }
+            free
+        })
         .unwrap()
 }
 
