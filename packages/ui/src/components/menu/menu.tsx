@@ -300,6 +300,8 @@ const LinkItem = forwardRef<HTMLAnchorElement, MenuLinkItemProps>(function MenuL
       ref={ref}
       {...(shortcut || hint ? { "aria-describedby": hintId } : {})}
       href={href}
+      // What holds the menu may stay on the next page, and the menu would stay open over it.
+      closeOnClick
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : { render: <LinkComp href={href} /> })}
       className={cn(MENU_ITEM, "no-underline", className)}
     >

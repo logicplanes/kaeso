@@ -127,7 +127,8 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
       page.getByRole("dialog"),
     ],
     ["back from the request", async () => void (await page.goBack()), heading(page, "Overview")],
-    ["home", () => nav(page).getByRole("link", { name: "Home", exact: true }).click(), heading(page, "Overview")],
+    // An area opens where it was left.
+    ["home", () => nav(page).getByRole("link", { name: "Home", exact: true }).click(), heading(page, "Analytics")],
     ["all projects", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["providers", () => nav(page).getByRole("link", { name: "Providers", exact: true }).click(), heading(page, "Providers")],
     ["settings", () => nav(page).getByRole("link", { name: "Organization settings" }).click(), heading(page, "General")],
@@ -163,7 +164,7 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
     ["its request logs again", () => link(`/orgs/${org}/projects/${project}/logs`).click(), rows(page).nth(2)],
     ["back", async () => void (await page.goBack()), heading(page, "Overview")],
     ["forward", async () => void (await page.goForward()), rows(page).nth(2)],
-    ["home again", () => nav(page).getByRole("link", { name: "Home", exact: true }).click(), heading(page, "Overview")],
+    ["home again", () => nav(page).getByRole("link", { name: "Home", exact: true }).click(), heading(page, "Providers")],
     ["all projects again", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["analytics again", () => nav(page).getByRole("link", { name: "Analytics", exact: true }).click(), heading(page, "Analytics")],
     [

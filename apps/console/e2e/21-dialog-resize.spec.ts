@@ -231,6 +231,7 @@ for (const viewport of [
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await page.goto(`${new URL(page.url()).pathname}/keys`);
         await page
+          .getByRole("main")
           .getByRole("button", { name: /^Create( key)?$/ })
           .first()
           .click();
@@ -276,6 +277,7 @@ test("a dialog that jumps to its new size in one frame fails the smoothness chec
   await openFirstProject(page);
   await page.goto(`${new URL(page.url()).pathname}/keys`);
   await page
+    .getByRole("main")
     .getByRole("button", { name: /^Create( key)?$/ })
     .first()
     .click();
