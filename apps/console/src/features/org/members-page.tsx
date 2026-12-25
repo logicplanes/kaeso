@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Badge, Button, Empty, FilterRow, List, Input, Select, Tabs, icons } from "@logicplanes/kaeso-ui";
+import { Avatar, Badge, Button, Empty, List, Input, Select, Tabs, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { orgMembersQuery } from "~/api/queries/orgs";
 import { useMembership, useOrgRights, useSession } from "~/auth/session";
@@ -22,6 +22,7 @@ import { phoneLines } from "~/kaeso/two-lines";
 import { usePageCreateAction } from "~/shell/create-action";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
+import { PageFilters } from "~/shell/settings-page";
 import { patchSearch, type SearchPatch } from "~/search";
 
 type OrgMembersTab = "members" | "groups" | "invites" | "roles";
@@ -56,8 +57,6 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
       title={common.members()}
       hidden={t("org.members.hidden", "You can't see the members here")}
       right="members.view"
-      plain
-      description={t("org.members.description", "Who is in the organization, who is invited, and what each role can do.")}
       actions={
         can ? (
           <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={run}>
@@ -67,6 +66,7 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
       }
     >
       <Tabs
+        className="mt-16"
         value={tab}
         onValueChange={(next) =>
           void navigate({
@@ -173,7 +173,7 @@ function MembersPanel({
 
   return (
     <>
-      <FilterRow>
+      <PageFilters>
         <Select
           aria-label={common.role()}
           size="sm"
@@ -192,7 +192,7 @@ function MembersPanel({
             ...(role && !roles.some((r) => r.id === role) ? [{ value: role, label: role }] : []),
           ]}
         />
-        <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
+        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
           <Input
             type="search"
             size="sm"
@@ -203,7 +203,7 @@ function MembersPanel({
             onClear={() => setQuery("")}
           />
         </div>
-      </FilterRow>
+      </PageFilters>
       <List
         density="comfortable"
         aria-label={common.members()}

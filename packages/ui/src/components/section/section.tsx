@@ -7,7 +7,7 @@ export const KAESO_SECTION_VARIANTS = {
   spacing: {
     default: { classes: "mt-48 first:mt-0", description: "48px between sections (default)" },
     settings: {
-      classes: "mt-40 first:mt-32",
+      classes: "mt-40 first:mt-16",
       description: "A section of a settings page: 40px between sections, its heading close above its rows without a rule and its actions on the heading's line",
     },
     none: { classes: "", description: "No outer spacing" },

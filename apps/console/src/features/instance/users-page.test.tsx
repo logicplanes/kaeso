@@ -123,13 +123,13 @@ describe("instance users list", () => {
     expect(row?.style.gridTemplateColumns.split(" ").at(-2)).toBe("144px");
   });
 
-  it("lets the search fill the line on a phone and keeps it 240px wide beside the tabs", async () => {
+  it("lets the search fill the line on a phone and keeps it at most 240px wide beside the tabs", async () => {
     signedIn();
     users();
     await renderApp(PATH);
     await within(table()).findByText("Grace Hopper");
-    const field = screen.getByRole("searchbox", { name: "Search users" }).closest(".sm\\:w-240");
-    expect(field).toHaveClass("min-w-0", "flex-1", "sm:flex-none");
+    const field = screen.getByRole("searchbox", { name: "Search users" }).closest(".sm\\:max-w-240");
+    expect(field).toHaveClass("min-w-0", "flex-1", "basis-160");
     expect(field).not.toHaveClass("w-240");
   });
 

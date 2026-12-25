@@ -511,31 +511,23 @@ Body.displayName = "AppFrame.Body";
 export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   title: ReactNode;
   place?: ReactNode | undefined;
-  description?: ReactNode | undefined;
   actions?: ReactNode | undefined;
 }
 
-const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings(
-  { title, place, description, actions, className, children, ...props },
-  ref,
-) {
+const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings({ title, place, actions, className, children, ...props }, ref) {
   const phone = usePhoneSheet();
   const wide = useWide();
-  const about = description && <p className={cn("basis-full text-fg-secondary", wide ? "text-body-lg font-regular" : "text-body")}>{description}</p>;
   const page = (
     <Body ref={ref} className="relative">
       {wide && <MenuButton className="absolute top-10 left-gutter z-10" />}
       <div className={cn("settings-column w-full px-gutter pb-96", wide ? "pt-56" : "pt-8", className)} {...props}>
-        {wide ? (
-          <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
+        {wide && (
+          <header data-settings-head="" className="flex flex-wrap items-start gap-x-16 gap-y-8">
             <h1 className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</h1>
             {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
-            {about}
           </header>
-        ) : (
-          about
         )}
-        <div className={wide ? "mt-24" : about ? "mt-8" : "-mt-16"}>
+        <div className={wide ? "pt-16" : undefined}>
           {/* On a phone a list runs from edge to edge here too; a settings' rows keep their card. */}
           <InsetContent inset={!phone}>
             <GutterContent>{children}</GutterContent>

@@ -23,63 +23,61 @@ export function SessionsPage() {
     setEndOpen(true);
   };
   const list = [...(sessions.data ?? [])].sort(
-    (a, b) =>
-      Number(b.current) - Number(a.current) ||
-      Date.parse(b.last_used_at) - Date.parse(a.last_used_at) ||
-      Date.parse(b.signed_in_at) - Date.parse(a.signed_in_at),
+    (a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at) || Date.parse(b.signed_in_at) - Date.parse(a.signed_in_at),
   );
-  const others = list.filter((s) => !s.current).length;
-  return (
-    <SettingsPage
-      title={t("account.sessions", "Sessions")}
-      context={t("account.title", "Account")}
-      plain
-      description={t("account.sessionsHint", "Browsers signed in to your account.")}
-      actions={
-        <Button
-          size="sm"
-          disabled={!others}
-          {...(others || sessions.isPending ? {} : { disabledReason: t("account.noOtherSessions", "No other browser is signed in") })}
-          onClick={() => setAll(true)}
-        >
-          {t("account.signOutEverywhere", "Sign out everywhere")}
-        </Button>
+  const here = list.find((s) => s.current);
+  const others = list.filter((s) => !s.current);
+  const row = (s: SessionListItem) => (
+    <SettingsRow
+      key={s.id}
+      title={
+        <span className="flex flex-wrap items-center gap-8">
+          {describeUserAgent(s.user_agent)}
+          <Badge>{sessionMethodLabel(s.method)}</Badge>
+          {s.second_factor && <Badge>{t("account.twoFactorBadge", "Two-factor")}</Badge>}
+        </span>
       }
-    >
+      description={t("account.sessionDetail", "{address}\u00a0· signed in {signedIn}\u00a0· used {used}", {
+        address: s.ip ?? t("account.unknownAddress", "Unknown address"),
+        signedIn: formatRelative(s.signed_in_at),
+        used: formatRelative(s.last_used_at),
+      })}
+      control={
+        s.current ? undefined : (
+          <Button size="sm" variant="ghost" onClick={() => end(s)}>
+            {t("account.endSession", "End session")}
+          </Button>
+        )
+      }
+    />
+  );
+  return (
+    <SettingsPage title={t("account.sessions", "Sessions")} context={t("account.title", "Account")}>
       {sessions.isError ? (
         <LoadFailed query={sessions} title={t("account.sessionsFailed", "Your sessions couldn't load")} />
       ) : sessions.isPending ? (
         <SettingsLoading rows={3} />
       ) : (
-        <Section spacing="settings">
-          <SettingsGroup>
-            {list.map((s) => (
-              <SettingsRow
-                key={s.id}
-                title={
-                  <span className="flex flex-wrap items-center gap-8">
-                    {describeUserAgent(s.user_agent)}
-                    {s.current && <Badge tone="success">{t("account.thisDevice", "This device")}</Badge>}
-                    <Badge>{sessionMethodLabel(s.method)}</Badge>
-                    {s.second_factor && <Badge>{t("account.twoFactorBadge", "Two-factor")}</Badge>}
-                  </span>
-                }
-                description={t("account.sessionDetail", "{address}\u00a0· signed in {signedIn}\u00a0· used {used}", {
-                  address: s.ip ?? t("account.unknownAddress", "Unknown address"),
-                  signedIn: formatRelative(s.signed_in_at),
-                  used: formatRelative(s.last_used_at),
-                })}
-                control={
-                  s.current ? undefined : (
-                    <Button size="sm" variant="ghost" onClick={() => end(s)}>
-                      {t("account.endSession", "End session")}
-                    </Button>
-                  )
-                }
-              />
-            ))}
-          </SettingsGroup>
-        </Section>
+        <>
+          {here && (
+            <Section spacing="settings" title={t("account.thisDevice", "This device")}>
+              <SettingsGroup>{row(here)}</SettingsGroup>
+            </Section>
+          )}
+          {others.length > 0 && (
+            <Section
+              spacing="settings"
+              title={t("account.otherSessions", "Other sessions")}
+              actions={
+                <Button size="sm" onClick={() => setAll(true)}>
+                  {t("account.signOutAll", "Sign out all")}
+                </Button>
+              }
+            >
+              <SettingsGroup>{others.map(row)}</SettingsGroup>
+            </Section>
+          )}
+        </>
       )}
       {ending && (
         <DialogScope open={endOpen}>
@@ -134,7 +132,7 @@ function SignOutEverywhereDialog({ open, onOpenChange }: { open: boolean; onOpen
       tone="danger"
       title={t("account.signOutEverywhereConfirm", "Sign out everywhere else?")}
       description={t("account.signOutEverywhereConfirmHint", "Every other browser signed in to your account is signed out; this one stays signed in.")}
-      confirmLabel={t("account.signOutEverywhere", "Sign out everywhere")}
+      confirmLabel={t("account.signOutAll", "Sign out all")}
       loading={revokeAll.isPending}
       onConfirm={() => revokeAll.mutateAsync()}
     />

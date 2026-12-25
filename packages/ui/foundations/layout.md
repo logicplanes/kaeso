@@ -7,7 +7,7 @@ One edge per page. The components bring their own insets, so a page composed of 
 | Page                                                                                      | Its edge                                                                                                                                                                                                             |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Collections, tables, logs, dashboards, the playground (`PageHeader` over `AppFrame.Body`) | The panel's gutter. They fill the panel beside the sidebar at every width.                                                                                                                                           |
-| Settings and forms (`AppFrame.Settings`)                                                  | The gutter of a 760px column centred in the panel beside the sidebar, open or collapsed. The title, its actions and description, and every section move with the column, so the page keeps one left edge, inside it. |
+| Settings and forms (`AppFrame.Settings`)                                                  | The gutter of a 760px column centred in the panel beside the sidebar, open or collapsed. The title and every section move with the column, so the page keeps one left edge, inside it. |
 
 The column centres in the panel, never in the window, and only beside the sidebar: where the sidebar gives way to the page's bar, it fills the panel on the panel's gutter, as a full-width page does. A settings page or a form never sits under a `PageHeader`: the header's title would stay on the panel's gutter while the form moves away from it, and the page would have two edges.
 
@@ -67,6 +67,7 @@ The components do this by themselves; a page chooses what goes into a row and wh
 - A list or table starts 8px under the toolbar (`AppFrame.Body padding="list"`); a content page 16px under the header (`padding="page"`).
 - List rows are 44px (36px compact, 56px with a second line); table rows 40px; group headers 36px, with 16px above every one after the first.
 - A row's height never depends on its content: badges, pills and avatars fit inside it.
+- A settings page begins with its content, 32px under its title: no sentence stands between them, and what adds to a list stands at the right end of the row above that list (`FilterRow`'s `action`, or a `Section`'s `actions`).
 - On a settings page a heading stands 12px above its rows, at every width, and 40px part one section from the next, without lines between them. A row is 48px with a title alone and 60px with a description, and every control ends on one line at the right.
 - An action on a section's rows stands on the heading's line at the right, as a quiet icon; one that belongs to a single row stands in that row.
 

@@ -17,11 +17,7 @@ export function AgentsPage() {
   const grantable = useQuery(grantableQuery);
   const list = agents.data ?? [];
   return (
-    <SettingsPage
-      title={t("account.agents", "Agents")}
-      context={t("account.title", "Account")}
-      description={t("account.agentsHint", "Manage the access you give Kaeso CLI and MCP clients.")}
-    >
+    <SettingsPage title={t("account.agents", "Agents")} context={t("account.title", "Account")}>
       <Section spacing="settings">
         <SettingsGroup>
           <CopyRow title={t("account.mcpServer", "MCP server")} value={mcpUrl()} label={t("account.copyMcpUrl", "Copy the MCP server address")}>
@@ -36,7 +32,7 @@ export function AgentsPage() {
         <SettingsLoading rows={2} />
       ) : list.length === 0 ? (
         <Section spacing="settings">
-          <EmptyRow>{t("account.noAgents", "No agents yet; sign in from Kaeso CLI or connect an MCP client.")}</EmptyRow>
+          <EmptyRow>{t("account.noAgents", "None yet; agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")}</EmptyRow>
         </Section>
       ) : (
         <Section spacing="settings">

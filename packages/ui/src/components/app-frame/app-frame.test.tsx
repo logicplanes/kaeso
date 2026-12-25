@@ -29,7 +29,7 @@ const setViewport = (width: number) =>
 beforeEach(() => setViewport(1280));
 afterEach(() => void vi.restoreAllMocks());
 
-function Page({ children = <p>Rows</p>, ...props }: { description?: string; place?: string; children?: ReactNode }) {
+function Page({ children = <p>Rows</p>, ...props }: { place?: string; children?: ReactNode }) {
   return (
     <Sidebar.Provider shortcut={false}>
       <AppFrame.Settings title="Members" actions={<Button size="sm">Invite member</Button>} {...props}>
@@ -48,14 +48,13 @@ describe("AppFrame.Settings", () => {
     expect(screen.getByText("Rows").closest("[data-frame-body]")).toHaveClass("overflow-y-auto", "overscroll-contain");
   });
 
-  it("puts the actions on the title's line and the description below both", () => {
-    render(<Page description="People in the organization and their rights in it." />);
-    const title = screen.getByRole("heading", { level: 1, name: "Members" });
-    const actions = screen.getByRole("button", { name: "Invite member" }).parentElement!;
-    const description = screen.getByText("People in the organization and their rights in it.");
-    expect(title.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(actions.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(description).toHaveClass("basis-full");
+  it("marks the head, which holds the title and the actions beside it and nothing under them", () => {
+    render(<Page />);
+    const head = document.querySelector<HTMLElement>("[data-settings-head]")!;
+    expect([...head.children]).toEqual([
+      screen.getByRole("heading", { level: 1, name: "Members" }),
+      screen.getByRole("button", { name: "Invite member" }).parentElement,
+    ]);
   });
   it("lets a long title take the room beside the actions instead of wrapping onto a line of its own above them", () => {
     render(<Page />);
@@ -63,25 +62,20 @@ describe("AppFrame.Settings", () => {
     expect(title).toHaveClass("flex-1", "min-w-0");
   });
   it("makes the actions' line no taller than the title's, so a header with actions is as tall as one without", () => {
-    render(<Page description="People in the organization and their rights in it." />);
+    render(<Page />);
     const actions = screen.getByRole("button", { name: "Invite member" }).parentElement!;
     expect(actions).toHaveClass("min-h-32");
     expect(actions.className.split(" ")).not.toContain("h-34");
   });
-  it("keeps the actions on the title's line without a description", () => {
-    render(<Page />);
-    const line = screen.getByRole("heading", { level: 1, name: "Members" }).parentElement!;
-    expect(line).toContainElement(screen.getByRole("button", { name: "Invite member" }));
-  });
-  it("on a phone, puts the title over its place and the actions in the page's bar, and starts the page with the description", () => {
+  it("on a phone, puts the title over its place and the actions in the page's bar", () => {
     phone();
-    render(<Page description="People in the organization and their rights in it." place="Northwind Labs" />);
+    render(<Page place="Northwind Labs" />);
     const bar = screen.getByRole("heading", { level: 1, name: "Members" }).closest<HTMLElement>("[data-page-bar]")!;
     expect(within(bar).getByText("Northwind Labs")).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Invite member" })).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByText("People in the organization and their rights in it.").closest("[data-frame-body]")).not.toBeNull();
+    expect(document.querySelector("[data-settings-head]")).toBeNull();
   });
   it("on a phone, runs a list from edge to edge instead of in a card", () => {
     const list = <List aria-label="Members" items={[{ id: "a", title: "Ada Okafor" }]} />;

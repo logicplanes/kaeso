@@ -1095,6 +1095,7 @@
   "Keeps the button still when pressed, for a control whose 0.97 press would distract; it still darkens.": "按下时按钮保持不动，用于按下缩小到 0.97 会分散注意力的控件；颜色仍会变深。",
   "A status word in its tone's color, with an optional icon. Status is never color alone.": "以其色调颜色显示的状态词，可带一个图标。状态从不只靠颜色表达。",
   "Makes it the select-all box of a `CheckboxGroup`: checked when every value in the group's `allValues` is, a dash when some are, and checking it checks them all.": "使其成为 `CheckboxGroup` 的全选框：组内 `allValues` 中的每个值都选中时它被选中，部分选中时显示横线，勾选它会选中全部。",
+  "What adds to the list below, at the right end of the row. The filters shrink first; where that isn't enough for one line, a `Button` with a `leadingIcon` keeps its icon alone, its name as its tooltip.": "向下方列表添加内容的操作，位于行的右端。筛选先变窄；仍放不进一行时，带 `leadingIcon` 的 `Button` 只保留图标，名称显示为工具提示。",
   "Pill tabs at the start of the row (`Tabs variant=\"pill\"`). In a settings column their first label lines up with the title.": "行首的胶囊标签页（`Tabs variant=\"pill\"`）。在设置栏中，第一个标签与标题对齐。",
   "A key name (`mod`, `shift`, `k`, `enter`) or any text, for one key.": "单个按键的键名（`mod`、`shift`、`k`、`enter`）或任意文本。",
   "A whole shortcut instead of one key. Chords are arrays pressed together, and the outer list is pressed in order: `[[\"g\"], [\"l\"]]` is G then L.": "整个快捷键，而不是单个按键。和弦是同时按下的数组，外层列表按顺序按下：`[[\"g\"], [\"l\"]]` 表示先按 G 再按 L。",

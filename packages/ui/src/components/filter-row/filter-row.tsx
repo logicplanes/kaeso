@@ -1,9 +1,22 @@
-import { forwardRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import {
+  cloneElement,
+  forwardRef,
+  isValidElement,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { useCompact } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { useGutterPadded, useInset } from "../../utils/inset.js";
+import { observeResize } from "../../utils/observe-resize.js";
 import { arrowFocus } from "../../utils/arrow-focus.js";
 import { useUiText } from "../../i18n/context.js";
+import type { PillButtonProps } from "../button/button.js";
 
 export const KAESO_FILTER_ROW_VARIANTS = {
   size: {
@@ -13,21 +26,52 @@ export const KAESO_FILTER_ROW_VARIANTS = {
     },
     inset: {
       classes: "pt-16 pb-16",
-      description: "In a settings column: 24px under the header (with the column's 8px), 16px above the list or table (chosen automatically)",
+      description: "In a settings column: 32px under the title (with the column's 16px), 16px above the list or table (chosen automatically)",
     },
   },
 } as const;
 export const KAESO_FILTER_ROW_DEFAULT_VARIANTS = { size: "md" } as const;
 
+// Two lines of 32px controls are taller than this, one never is.
+const ONE_LINE = 44;
+
+interface Fit {
+  width: number;
+  /** What the row was too narrow for with the whole action: its filters' line, or its tabs, which then scroll. */
+  crowded: "line" | "tabs" | null;
+  short: boolean;
+}
+
+function crowding(el: HTMLElement): Fit["crowded"] {
+  const tabs = el.querySelector("[role=tablist]");
+  if (tabs && tabs.scrollWidth > tabs.clientWidth + 1) return "tabs";
+  return el.offsetHeight > ONE_LINE ? "line" : null;
+}
+
+/** The same button as its icon alone, where it has one and a plain name. */
+function shortened(action: ReactNode): ReactNode {
+  if (!isValidElement<Pick<PillButtonProps, "leadingIcon" | "children">>(action)) return null;
+  const { leadingIcon, children } = action.props;
+  if (!leadingIcon || typeof children !== "string") return null;
+  return cloneElement(action as ReactElement<Record<string, unknown>>, {
+    icon: leadingIcon,
+    "aria-label": children,
+    leadingIcon: undefined,
+    children: undefined,
+  });
+}
+
 export interface FilterRowProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   tabs?: ReactNode | undefined;
   children?: ReactNode | undefined;
   filtersLabel?: string | undefined;
+  /** What adds to the list below, at the right end of the row; the filters give way to it, never the other way round. */
+  action?: ReactNode | undefined;
   size?: keyof typeof KAESO_FILTER_ROW_VARIANTS.size | undefined;
 }
 
 export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function FilterRow(
-  { tabs, children, filtersLabel, size: sizeProp, className, ...props },
+  { tabs, children, filtersLabel, action, size: sizeProp, className, ...props },
   ref,
 ) {
   const inset = useInset();
@@ -36,24 +80,40 @@ export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function Fil
   const padded = useGutterPadded() && phone;
   const t = useUiText();
   const size = sizeProp ?? (inset || padded ? "inset" : "md");
+  const left = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<Fit>({ width: 0, crowded: null, short: false });
+  const short = shortened(action);
+  // The fields shrink first. Where that isn't enough, the action keeps its icon alone, with its name as its tooltip; it
+  // stays whole beside filters that take a second line either way.
+  useLayoutEffect(() => {
+    const crowded = short && left.current && crowding(left.current);
+    if (!crowded) return;
+    if (!fit.crowded) setFit({ ...fit, crowded, short: true });
+    else if (fit.short && fit.crowded === "line") setFit({ ...fit, short: false });
+  });
+  const acts = !!action;
+  useLayoutEffect(() => {
+    const line = left.current?.parentElement;
+    if (!acts || !line) return;
+    return observeResize([line], () => setFit((f) => (f.width === line.offsetWidth ? f : { width: line.offsetWidth, crowded: null, short: false })));
+  }, [acts]);
   return (
-    <div
-      ref={ref}
-      className={cn("flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-16 gap-y-12", KAESO_FILTER_ROW_VARIANTS.size[size].classes, className)}
-      {...props}
-    >
-      {tabs && <div className="flex max-w-full min-w-0">{tabs}</div>}
-      {children && (
-        <div
-          role="toolbar"
-          aria-label={filtersLabel ?? t("filterRow.filters", "Filters")}
-          aria-orientation="horizontal"
-          className="phone-controls-soft flex max-w-full min-w-0 flex-wrap items-center gap-8 max-sm:w-full"
-          onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => arrowFocus(e, { byItem: true })}
-        >
-          {children}
-        </div>
-      )}
+    <div ref={ref} className={cn("flex min-w-0 shrink-0 items-start gap-8", KAESO_FILTER_ROW_VARIANTS.size[size].classes, className)} {...props}>
+      <div ref={left} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-16 gap-y-12">
+        {tabs && <div className="flex max-w-full min-w-0">{tabs}</div>}
+        {children && (
+          <div
+            role="toolbar"
+            aria-label={filtersLabel ?? t("filterRow.filters", "Filters")}
+            aria-orientation="horizontal"
+            className="phone-controls-soft flex max-w-full min-w-0 flex-wrap items-center gap-8 max-sm:w-full"
+            onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => arrowFocus(e, { byItem: true })}
+          >
+            {children}
+          </div>
+        )}
+      </div>
+      {action && <div className="shrink-0">{fit.short ? short : action}</div>}
     </div>
   );
 });

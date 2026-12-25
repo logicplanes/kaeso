@@ -21,12 +21,7 @@ export function ProfilePage() {
   const me = useQuery(meQuery);
   const m = me.data;
   return (
-    <SettingsPage
-      title={t("account.profile", "Profile")}
-      context={t("account.title", "Account")}
-      plain
-      description={t("account.profileHint", "Your name, picture and email address, as the people you work with see them.")}
-    >
+    <SettingsPage title={t("account.profile", "Profile")} context={t("account.title", "Account")}>
       {me.isError ? (
         <LoadFailed query={me} title={t("account.profileFailed", "Your profile couldn't load")} />
       ) : !m ? (

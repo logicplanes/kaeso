@@ -9,7 +9,6 @@ import {
   DataTable,
   Dialog,
   Empty,
-  FilterRow,
   Input,
   Menu,
   Select,
@@ -34,6 +33,7 @@ import { DeleteNowDialog, useRestoreOrg } from "./org-deletion";
 import { t } from "~/i18n";
 import { dayWithinYear } from "~/format/short-date";
 import { cellWidth, columnWidth } from "~/format/text-width";
+import { PageFilters } from "~/shell/settings-page";
 
 const STATE_MAX = 208;
 const BADGE_PADDING = 16;
@@ -140,14 +140,13 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
   return (
     <InstancePage
       title={t("instance.orgs", "Organizations")}
-      description={t("instance.orgsHint", "Every organization on this install: metadata only, not keys or logs.")}
       actions={
         <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
           {t("instance.createOrg", "Create organization")}
         </Button>
       }
     >
-      <FilterRow
+      <PageFilters
         tabs={
           <Tabs variant="pill" value={byDeletion ? "deletion" : "created"} onValueChange={(v) => show({ sort: v === "deletion" ? "deletion" : undefined })}>
             <Tabs.List aria-label={t("instance.orgOrder", "Order")}>
@@ -157,7 +156,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
           </Tabs>
         }
       >
-        <div className="min-w-0 flex-1 sm:w-240 sm:flex-none">
+        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
           <Input
             type="search"
             size="sm"
@@ -185,7 +184,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
             { value: "without", label: t("instance.ssoWithout", "Without single sign-on") },
           ]}
         />
-      </FilterRow>
+      </PageFilters>
       <DataTable
         aria-label={t("instance.orgs", "Organizations")}
         data={rows}

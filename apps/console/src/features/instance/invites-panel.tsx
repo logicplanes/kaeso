@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, DialogScope, Empty, FilterRow, List, Menu, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, DialogScope, Empty, List, Menu, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { InviteView } from "~/api/generated/types";
@@ -12,6 +12,7 @@ import { inviteStateLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
 import { toast } from "~/shell/toast";
+import { PageFilters } from "~/shell/settings-page";
 
 const INVITES = [["instance", "users", "invites"]];
 
@@ -87,7 +88,7 @@ export function InstanceInvitesPanel() {
 
   return (
     <>
-      <FilterRow
+      <PageFilters
         tabs={
           <ScopeTabs
             label={t("org.invites.title", "Invitations")}

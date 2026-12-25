@@ -37,12 +37,7 @@ export function SecurityPage() {
   const me = useQuery(meQuery);
   const m = me.data;
   return (
-    <SettingsPage
-      title={t("account.security", "Security")}
-      context={t("account.title", "Account")}
-      plain
-      description={t("account.securityHint", "How you sign in: your password, a second factor and single sign-on.")}
-    >
+    <SettingsPage title={t("account.security", "Security")} context={t("account.title", "Account")}>
       {me.isError ? (
         <LoadFailed query={me} title={t("account.securityFailed", "Your security settings couldn't load")} />
       ) : !m ? (
