@@ -331,6 +331,24 @@ describe("the project overview", () => {
     expect(await screen.findByText("No requests yet; they show here as they arrive")).toBeInTheDocument();
   });
 
+  it("proposes no next step before the models are in, nor to someone who can't see the keys", async () => {
+    signedIn({ projectRights: without("keys.all.view") });
+    projectData({ keys: [] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: null, last_day: null });
+    usage({});
+    let come: (models: unknown) => void = () => {};
+    on("GET", "orgs/:org/projects/:project/models", () => new Promise((resolve) => (come = resolve)));
+    await renderApp(projectPath());
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests0/));
+    const chart = cell("Per day, UTC");
+    expect(within(chart).getAllByRole("heading")).toHaveLength(1);
+    expect(chart).not.toHaveTextContent("No requests");
+    await act(async () => come(listed([catalogueModel()])));
+    await waitFor(() => expect(chart).toHaveTextContent("No requests"));
+    expect(within(chart).getAllByRole("heading")).toHaveLength(1);
+  });
+
   it("never draws rows for models and keys a new project doesn't have", async () => {
     signedIn();
     projectData();
