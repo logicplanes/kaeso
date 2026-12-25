@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Button, CellInset, Dashboard, DashboardCell, MetricTabs, RankList, Section, Skeleton, Text } from "@logicplanes/kaeso-ui";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { Button, CellInset, Dashboard, DashboardCell, RankList, Section, Skeleton, Text } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { bucketLabel, spansYears } from "~/format/buckets";
 import { utcDay } from "~/format/period";
@@ -8,7 +8,8 @@ import { tRich } from "~/i18n/rich";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
-import { METRICS, metricTotal, rankedBy, type MetricId, type Ranked } from "./metrics";
+import { Figures } from "./figures";
+import { METRICS, rankedBy, type MetricId, type Ranked } from "./metrics";
 import { ChartActions, DayContext, hourLabel, MetricChart, perBucket, rank, tabRange, useOpenRow, type ChartView } from "./parts";
 import { RatesNote } from "~/kaeso/rates-note";
 
@@ -66,6 +67,8 @@ export function ChartCell({ o, metric, lead }: { o: Overview; metric: MetricId; 
 
 const DIM_VIEW: Record<Ranked, string> = { project: "projects", model: "models", key: "keys" };
 
+const showAll = (count: ReactElement | string) => tRich("kaeso.overview.showAllCount", "Show all {count}", { count });
+
 function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricId }) {
   const r = rank(o, dim, metric, TOP);
   const title = rankedBy(dim, metric);
@@ -76,12 +79,15 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
       className="@dashboard-2:col-span-1"
       title={title}
       actions={
+        // The count is what the view lists, every row of the period, not only those the metric ranks. The button keeps room for
+        // two figures before the sentence, loading or not, so nothing moves when the rows arrive and its end stays on the numbers' edge.
         <Button size="sm" variant="quiet" href={`${base}/${DIM_VIEW[dim]}?${tabRange(o)}`}>
-          {/* The count is what the view lists, every row of the period, not only those the metric ranks. It sits in a slot
-              two figures wide, loading or not, so the button keeps its width when the rows arrive. */}
-          {tRich("kaeso.overview.showAllCount", "Show all {count}", {
-            count: <span className="inline-flex min-w-18 justify-end">{r.loading ? <Skeleton shape="word" className="w-16" /> : formatNumber(r.listed)}</span>,
-          })}
+          <span className="inline-grid justify-items-end">
+            <span className="col-start-1 row-start-1">{showAll(r.loading ? <Skeleton shape="word" className="w-16" /> : formatNumber(r.listed))}</span>
+            <span aria-hidden className="invisible col-start-1 row-start-1">
+              {showAll(formatNumber(88))}
+            </span>
+          </span>
         </Button>
       }
     >
@@ -101,28 +107,17 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
 /** The period's figures, each a tab that charts it. */
 export function UsageTabs({ o, ids, metric, onMetric }: { o: Overview; ids: MetricId[]; metric: MetricId; onMetric: (metric: MetricId) => void }) {
   return (
-    <MetricTabs
-      aria-label={t("kaeso.overview.metric", "Metric to chart")}
-      controls="overview-chart"
+    <Figures
+      ids={ids}
+      rows={o.rows}
+      money={o.money}
+      against={o.against}
+      note={o.single && o.live ? t("kaeso.overview.soFarToday", "So far today") : undefined}
       loading={o.loading}
+      failed={o.daily.isError}
+      controls="overview-chart"
       value={metric}
-      onValueChange={(v) => onMetric(v as MetricId)}
-      figures
-      items={ids.map((id) => {
-        const m = METRICS[id];
-        if (o.daily.isError) return { id, label: m.label(), value: "—", detail: t("kaeso.usage.tileFailed", "Couldn't load") };
-        return {
-          id,
-          label: m.label(),
-          value: m.format(metricTotal(id, o.rows), o.money),
-          detail:
-            id === "cost" && o.now.unpriced
-              ? t("kaeso.usage.unpriced", "{count, plural, one {# request} other {# requests}} unknown", { count: o.now.unpriced })
-              : o.single && o.live
-                ? t("kaeso.overview.soFarToday", "So far today")
-                : undefined,
-        };
-      })}
+      onChange={onMetric}
     />
   );
 }

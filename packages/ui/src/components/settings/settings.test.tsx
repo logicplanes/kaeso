@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import userEvent from "@testing-library/user-event";
 import { SettingsGroup, SettingsRow } from "./settings.js";
 import { Section } from "../section/section.js";
 import { Switch } from "../switch/switch.js";
 import { Button } from "../button/button.js";
+import { Combobox } from "../combobox/combobox.js";
+import { Select } from "../select/select.js";
 import { icons } from "../../icons/vocabulary.js";
 
 describe("Settings", () => {
@@ -55,6 +59,23 @@ describe("Settings", () => {
     expect(end.parentElement).toHaveClass("row-field");
     expect(end).toHaveClass("ghost-end:-mr-12");
     expect(screen.getByText("3 active").parentElement).not.toHaveAttribute("data-row-control");
+  });
+
+  it("gives a field a line of its own on a phone, whether one types in it or chooses from a list", () => {
+    const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+    const rule = css.slice(css.indexOf("@utility row-field {"), css.indexOf("@utility grid-cols-row-actions"));
+    const fields = /&:has\(([\s\S]*?)\) \{\s*flex: 1 0 100%;/.exec(rule)?.[1] ?? "none";
+    render(
+      <SettingsGroup aria-label="Currency and time zone">
+        <SettingsRow title="Currency" control={<Select aria-label="Currency" size="sm" value="USD" options={[{ value: "USD", label: "USD" }]} />} />
+        <SettingsRow title="Time zone" control={<Combobox aria-label="Time zone" size="sm" value="UTC" options={[{ value: "UTC", label: "UTC" }]} />} />
+        <SettingsRow title="Exchange rates" control={<Button size="sm">Read again</Button>} />
+      </SettingsGroup>,
+    );
+    const slot = (role: string, name: string) => screen.getByRole(role, { name }).closest("[data-row-control]");
+    expect(slot("combobox", "Currency")?.querySelector(fields)).not.toBeNull();
+    expect(slot("combobox", "Time zone")?.querySelector(fields)).not.toBeNull();
+    expect(slot("button", "Read again")?.querySelector(fields)).toBeNull();
   });
 
   it("keeps a switch at the row's end on a phone, where a field takes a line of its own", () => {

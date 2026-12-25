@@ -45,6 +45,20 @@ export const auditLogQuery = (scope: AuditScope, filters: AuditFilters) =>
     refetchOnWindowFocus: refetchOnFocusWhileOnePage,
   });
 
+/** The newest events alone, for an overview that shows a few of them. */
+export const latestAuditEventsQuery = (scope: { org: string; project?: string | undefined }, limit: number) =>
+  queryOptions({
+    queryKey: ["audit-log", ...scopeKey(scope), "latest", limit],
+    staleTime: fresh.moving,
+    queryFn: async ({ signal }): Promise<AuditEventView[]> => {
+      const { org, project } = scope;
+      const page = project
+        ? data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/audit-log", { params: { path: { org, project }, query: { limit } }, signal }))
+        : data(await api.GET("/platform/v1/orgs/{org}/audit-log", { params: { path: { org }, query: { limit } }, signal }));
+      return page.data;
+    },
+  });
+
 export const auditEventQuery = (scope: AuditScope, event: string) =>
   queryOptions({
     queryKey: ["audit-log", ...scopeKey(scope), "one", event],

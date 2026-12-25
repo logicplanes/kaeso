@@ -17,19 +17,19 @@ function points(face: string): Set<number> {
 }
 
 describe("the font text is drawn in until Inter arrives", () => {
-  const stand = of("Inter Fallback");
+  const arial = of("Inter Fallback");
+  const roboto = of("Inter Fallback Roboto");
+  const stand = [...arial, ...roboto];
 
   it("comes right after Inter, so whoever has Inter never sees it, and before the device's own", () => {
-    const [first, second, third] = font.sans.split(", ");
-    expect([first, second, third]).toEqual(['"Inter Variable"', "Inter", '"Inter Fallback"']);
+    expect(font.sans.split(", ").slice(0, 5)).toEqual(['"Inter Variable"', "Inter", '"Inter Fallback"', '"Inter Fallback Roboto"', "ui-sans-serif"]);
   });
 
   it("is a font the device has, with nothing to download, for every weight", () => {
-    expect(stand.map((face) => /font-weight: ([\d ]+);/.exec(face)?.[1])).toEqual(["100 400", "500", "600 900"]);
-    for (const face of stand) {
-      expect(face).toMatch(/src: local\("Arial[^"]*"\), local\("Liberation Sans[^"]*"\);/);
-      expect(face).not.toContain("url(");
-    }
+    for (const faces of [arial, roboto]) expect(faces.map((face) => /font-weight: ([\d ]+);/.exec(face)?.[1])).toEqual(["100 400", "500", "600 900"]);
+    for (const face of arial) expect(face).toMatch(/src: local\("Arial[^"]*"\), local\("Liberation Sans[^"]*"\);/);
+    for (const face of roboto) expect(face).toMatch(/src: (local\("Roboto (Medium|Bold)"\), )?local\("Roboto"\), local\("Roboto Regular"\);/);
+    for (const face of stand) expect(face).not.toContain("url(");
   });
 
   it("is as high as Inter at every weight, whatever its scale", () => {

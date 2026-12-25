@@ -213,7 +213,7 @@ function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (r
           control={
             <div className="flex min-w-0 flex-wrap items-center gap-8">
               <Button size="sm" variant="ghost" onClick={showWhatsNew}>
-                {t("instance.updates.whatsNew", "See what's new")}
+                {t("instance.updates.whatsNew", "What's new")}
               </Button>
               {status}
               {!running && latest && u.can_apply && (
@@ -420,7 +420,7 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
           title={t("instance.updates.channel", "Releases")}
           description={t("instance.updates.channelHint", "Which releases this install is offered.")}
           control={
-            <div className="w-240">
+            <div className="w-full sm:w-240">
               <Select
                 aria-label={t("instance.updates.channel", "Releases")}
                 size="sm"
@@ -466,7 +466,7 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
                 : t("instance.updates.manualHint", "You start each update on this page once one is out.")
             }
             control={
-              <div className="w-240">
+              <div className="w-full sm:w-240">
                 <Select
                   aria-label={t("instance.updates.mode", "How updates install")}
                   size="sm"

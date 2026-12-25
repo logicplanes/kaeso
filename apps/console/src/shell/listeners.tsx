@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { closeTopLayer, hasTopLayer } from "@logicplanes/kaeso-ui/utils";
@@ -12,6 +12,9 @@ import { ShortcutsHost } from "./shortcuts";
 import { usePhone } from "./use-phone";
 import { FeedbackHost } from "./feedback-host";
 import { LocaleSync } from "~/i18n/sync";
+import { t } from "~/i18n";
+import { Late, onPartMissing } from "~/shell/late";
+import { toast } from "./toast";
 
 export { openFeedback } from "./feedback-host";
 
@@ -137,7 +140,8 @@ function BackClosesLayers() {
     // While the router undoes a back that a layer refused, the browser stands on the entry before for a moment, which may be
     // the first one; the page that shows is still the one after it.
     const onFirst = () => first() && !(router.history.location.state as { __TSR_index?: number }).__TSR_index;
-    const look = () => void (!held && onFirst() && hasTopLayer() && hold("pushState"));
+    // Not while the browser is on its way forward either: a new entry there takes the way from it, and the back is lost.
+    const look = () => void (!held && !returning && onFirst() && hasTopLayer() && hold("pushState"));
     const layers = new MutationObserver(look);
     layers.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-open"] });
     look();
@@ -164,10 +168,27 @@ function BackClosesLayers() {
     const moved = router.history.subscribe(({ action }) => {
       // A page that changes its address in place writes the entry anew, once this call is over.
       if (action.type === "REPLACE" && held) setTimeout(() => first() && !state().held && hold("replaceState"));
-      if (action.type === "PUSH") held = false;
+      // A new page takes the way forward from the browser too, so nothing is waited for any more.
+      if (action.type === "PUSH") held = returning = false;
     });
     return () => (layers.disconnect(), popped(), moved());
   }, [router, phone]);
+  return null;
+}
+
+function MissingPartNotice() {
+  useEffect(
+    () =>
+      onPartMissing(() =>
+        toast.warning(t("shell.late.title", "Part of the console couldn't load"), {
+          id: "late-part",
+          description: t("shell.late.description", "Kaeso may have been updated since you opened it."),
+          timeout: 0,
+          action: { label: t("shell.late.reload", "Reload"), onClick: () => window.location.reload() },
+        }),
+      ),
+    [],
+  );
   return null;
 }
 
@@ -183,9 +204,9 @@ function UsageReportNoticeHost() {
   const [closed, setClosed] = useState(false);
   if (!pending || closed || !news.data || news.data.releases.length > 0 || asked > askedBefore) return null;
   return (
-    <Suspense fallback={null}>
+    <Late>
       <UsageReportNotice onClose={() => setClosed(true)} />
-    </Suspense>
+    </Late>
   );
 }
 
@@ -194,6 +215,7 @@ export default function ShellListeners() {
     <>
       <SignInWhenSessionEnds />
       <ConnectionToast />
+      <MissingPartNotice />
       <ShortcutsHost />
       <BackScroll />
       <BackClosesLayers />

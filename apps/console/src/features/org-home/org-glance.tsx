@@ -89,10 +89,12 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
     .filter((p) => !p.archived_at)
     .sort((a, b) => rankOf(b.id) - rankOf(a.id) || a.name.localeCompare(b.name))
     .slice(0, LEAD_ROWS);
+  // Which projects stand here is settled by their usage; before it, the trends would be asked for the first ones by name.
+  const settled = !byProject.isPending;
   const daily = useQueries({
     queries: shown.map((p) => {
       const q = projectUsageQuery(org, p.id, from, today, "day");
-      return { ...q, enabled: canUsage && trends, refetchInterval: REFRESH, retry: false };
+      return { ...q, enabled: canUsage && trends && settled, refetchInterval: REFRESH, retry: false };
     }),
   });
   const items: RankItem[] = shown.map((p, i) => {

@@ -1864,7 +1864,11 @@ fn view(r: &LogRow) -> LogView {
         price_id: (!r.price_id.is_nil())
             .then(|| kaeso_core::id::ProjectPriceId::from_uuid(r.price_id)),
         prices: (!r.prices.is_empty())
-            .then(|| serde_json::from_str(&r.prices).ok())
+            .then(|| {
+                crate::services::catalogue::stored_prices(
+                    serde_json::from_str(&r.prices).ok().as_ref(),
+                )
+            })
             .flatten(),
         user_agent: r.user_agent.clone(),
         client_ip: r.client_ip.clone(),

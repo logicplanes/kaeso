@@ -60,6 +60,18 @@ describe("model retirement settings", () => {
     expect(screen.getByRole("switch", { name: SERVE })).not.toHaveAttribute("aria-busy");
   });
 
+  it("keeps the first change when the other switch is pressed while it is saved", async () => {
+    setUp();
+    on("GET", LIFECYCLE, { move_on_shutdown: false, serve_replacement: false });
+    on("PUT", LIFECYCLE, () => new Promise(() => undefined));
+    const { user } = await renderApp(projectPath("settings"));
+    await user.click(await screen.findByRole("switch", { name: MOVE }));
+    await waitFor(() => expect(requests("PUT", LIFECYCLE)).toHaveLength(1));
+    await user.click(screen.getByRole("switch", { name: SERVE }));
+    await waitFor(() => expect(requests("PUT", LIFECYCLE).at(-1)?.body).toEqual({ move_on_shutdown: true, serve_replacement: true }));
+    expect(screen.getByRole("switch", { name: MOVE })).toHaveAttribute("data-saving", "on");
+  });
+
   it("can't change in an archived project", async () => {
     setUp({ archived: true });
     const { user } = await renderApp(projectPath("settings"));

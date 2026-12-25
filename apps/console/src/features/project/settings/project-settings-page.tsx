@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Button, DialogScope, Input, NumberInput, SettingsGroup, SettingsRow, Section, Switch, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, Input, NumberInput, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { awaitingFirst } from "~/api/first-answer";
 import { toast } from "~/shell/toast";
@@ -35,6 +35,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
@@ -346,6 +347,7 @@ function KeyLifetime({ org, project, days, archived }: { org: string; project: s
       data(
         await api.PUT("/platform/v1/orgs/{org}/projects/{project}/key-policy", { params: { path: { org, project } }, body: { max_key_lifetime_days: next } }),
       ),
+    answers: projectQuery(org, project),
     invalidates: [projectViewKey(org, project)],
     onSuccess: () => toast.success(t("project.settings.lifetimeSaved", "Key lifetime saved")),
   });
@@ -367,15 +369,15 @@ function KeyLifetime({ org, project, days, archived }: { org: string; project: s
             : t("project.settings.atMost", "At most {days, plural, one {# day} other {# days}}.", { days: orgMax })
         }
         control={
-          <Switch
+          <SavedSwitch
             aria-label={t("project.settings.useOrgLimit", "Use the organization's key lifetime")}
             checked={inherit}
             disabled={archived}
             {...(archived ? { disabledReason: archivedReadOnly() } : {})}
-            onCheckedChange={(on) => {
+            save={(on) => {
               const next = on ? null : (orgMax ?? 90);
               draft.reset();
-              save.mutate(next);
+              return save.mutateAsync(next);
             }}
           />
         }
@@ -428,6 +430,7 @@ function ContentLogging({ org, project, canChange, archived }: { org: string; pr
   const toggle = useApiMutation({
     mutationFn: async (on: boolean) =>
       data(await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/logs/settings", { params: { path: { org, project } }, body: { content_logging: on } })),
+    answers: projectLogSettingsQuery(org, project),
     invalidates: [projectViewKey(org, project), projectLogSettingsQuery(org, project).queryKey],
     onSuccess: (s) =>
       toast.success(
@@ -437,6 +440,7 @@ function ContentLogging({ org, project, canChange, archived }: { org: string; pr
   const media = useApiMutation({
     mutationFn: async (on: boolean) =>
       data(await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/logs/settings", { params: { path: { org, project } }, body: { keep_media: on } })),
+    answers: projectLogSettingsQuery(org, project),
     invalidates: [projectLogSettingsQuery(org, project).queryKey],
     onSuccess: (s) =>
       toast.success(s.keep_media ? t("project.settings.mediaOn", "Media is kept from now on") : t("project.settings.mediaOff", "Media is no longer kept")),
@@ -458,12 +462,12 @@ function ContentLogging({ org, project, canChange, archived }: { org: string; pr
                 : t("project.settings.loggingMetadata", "Only metadata is kept: timing, tokens, cost and errors.")
           }
           control={
-            <Switch
+            <SavedSwitch
               aria-label={t("project.settings.logContent", "Log request content")}
               checked={!!s?.effective_content_logging}
               disabled={!s || orgOff || !canChange || archived}
               {...(!canChange ? { disabledReason: needs("logs.content.manage") } : archived ? { disabledReason: archivedReadOnly() } : {})}
-              onCheckedChange={(on) => toggle.mutate(on)}
+              save={(on) => toggle.mutateAsync(on)}
             />
           }
         />
@@ -479,13 +483,12 @@ function ContentLogging({ org, project, canChange, archived }: { org: string; pr
                   : t("project.settings.mediaLeftOut", "Media is logged as its type and size only.")
           }
           control={
-            <Switch
+            <SavedSwitch
               aria-label={t("project.settings.keepMedia", "Keep media")}
               checked={!!s?.effective_keep_media}
               disabled={!logged || orgMediaOff || !canChange || archived}
               {...(!canChange ? { disabledReason: needs("logs.content.manage") } : archived ? { disabledReason: archivedReadOnly() } : {})}
-              loading={media.isPending}
-              onCheckedChange={(on) => media.mutate(on)}
+              save={(on) => media.mutateAsync(on)}
             />
           }
         />

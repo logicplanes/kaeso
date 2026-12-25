@@ -96,7 +96,7 @@ describe("the organization overview", () => {
     expect(news).toHaveTextContent("Running now");
     expect(news).toHaveTextContent("Kaeso 40.4.2");
     expect(news).not.toHaveTextContent("Search on every list.");
-    await user.click(within(news).getByRole("button", { name: "Read what's new" }));
+    await user.click(within(news).getByRole("button", { name: "What's new" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("40.4.2");
   });
 
@@ -264,6 +264,35 @@ describe("the organization overview", () => {
     await waitFor(() => expect(within(onPhone).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
     expect(within(onPhone).queryByRole("img", { name: /per day$/ })).not.toBeInTheDocument();
     expect(trends()).toBe(drawn);
+  });
+
+  it("asks for the trends of the projects it shows, once their usage says which those are", async () => {
+    const many = Array.from({ length: 12 }, (_, i) => project({ id: `proj_${i}`, name: `Project ${String(i).padStart(2, "0")}` }));
+    signedIn({ projects: many });
+    let answer: () => void = () => undefined;
+    const known = new Promise<void>((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/usage", async ({ query }: { query: URLSearchParams }) => {
+      if (query.get("group_by") !== "project") return { data: [] };
+      await known;
+      return { data: many.map((p, i) => usageRow(p.id, { requests: i + 1 })) };
+    });
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [usageRow("2026-10-15", { requests: 3 })] });
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    await screen.findByRole("list", { name: "Projects" });
+    const asked = () => requests("GET", "orgs/:org/projects/:project/usage").map((r) => r.params.project);
+    expect(asked()).toEqual([]);
+    answer();
+    expect(await screen.findByRole("img", { name: "Project 11: Requests per day" })).toBeInTheDocument();
+    const shown = within(screen.getByRole("list", { name: "Projects" })).getAllByRole("button").length;
+    expect(shown).toBeLessThan(many.length);
+    expect(asked()).toEqual(
+      many
+        .map((p) => p.id)
+        .reverse()
+        .slice(0, shown),
+    );
   });
 
   it("ranks the projects by the chosen metric over the chosen period, the one the figures count", async () => {
@@ -687,6 +716,8 @@ describe("the organization overview", () => {
     expect(within(list).getAllByRole("button")[1]).toHaveTextContent("Service account · Key created");
     await user.click(within(list).getAllByRole("button")[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/audit-log`));
+    // The overview shows four changes and asks for no more.
+    expect(requests("GET", "orgs/:org/audit-log")[0]?.query.get("limit")).toBe("4");
     expect(router.state.location.searchStr).toBe("?event=evt_1");
   });
 
@@ -752,7 +783,7 @@ describe("the organization overview", () => {
     });
     await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
-    await waitFor(() => expect(news).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowRead what's new"));
+    await waitFor(() => expect(news).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowWhat's new"));
     expect(news).not.toHaveTextContent("Faster lists.");
   });
 

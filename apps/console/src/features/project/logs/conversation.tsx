@@ -83,13 +83,16 @@ function Blocks({ blocks }: { blocks: LogBlock[] }) {
             return (
               <div key={i} className="flex flex-col gap-8">
                 <Text variant="small" weight="medium" tone="secondary" className="flex min-w-0 flex-wrap items-baseline gap-x-8 mx-12">
-                  {tRich("logs.conversation.called", "Called {tool}", {
-                    tool: (
-                      <Text as="span" variant="small" mono>
-                        {b.name}
-                      </Text>
-                    ),
-                  })}
+                  {/* One element: the space between the words is the sentence's own, not the row's gap. */}
+                  <span>
+                    {tRich("logs.conversation.called", "Called {tool}", {
+                      tool: (
+                        <Text as="span" variant="small" mono>
+                          {b.name}
+                        </Text>
+                      ),
+                    })}
+                  </span>
                   {b.id && (
                     <Text as="span" variant="small" mono tone="tertiary">
                       {b.id}

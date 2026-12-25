@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { SettingsRow, Switch } from "@logicplanes/kaeso-ui";
+import { SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectUsageCostQuery } from "~/api/queries/project-settings";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function UsageCostRow({ org, project, canChange, archived }: { org: string; project: string; canChange: boolean; archived: boolean }) {
   const needs = useNeedsRight(org, project);
@@ -14,6 +15,7 @@ export function UsageCostRow({ org, project, canChange, archived }: { org: strin
   const save = useApiMutation({
     mutationFn: async (enabled: boolean) =>
       data(await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/usage-cost", { params: { path: { org, project } }, body: { enabled } })),
+    answers: query,
     invalidates: [query.queryKey],
     onSuccess: (s) =>
       toast.success(s.enabled ? t("project.usageCost.on", "Cost in replies turned on") : t("project.usageCost.off", "Cost in replies turned off")),
@@ -25,13 +27,12 @@ export function UsageCostRow({ org, project, canChange, archived }: { org: strin
       title={t("project.usageCost.title", "Cost in replies")}
       description={t("project.usageCost.hint", "Adds usage.cost for keys whose owner may view costs.")}
       control={
-        <Switch
+        <SavedSwitch
           aria-label={t("project.usageCost.title", "Cost in replies")}
           checked={!!s?.enabled}
           disabled={!s || !!locked}
           {...(locked ? { disabledReason: locked } : {})}
-          loading={save.isPending}
-          onCheckedChange={(on) => save.mutate(on)}
+          save={(on) => save.mutateAsync(on)}
         />
       }
     />

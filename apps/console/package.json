@@ -46,7 +46,7 @@
     "@anthropic-ai/sdk": "1.22.0",
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-generator": "1.169.1",
     "@tanstack/router-plugin": "1.170.1",
