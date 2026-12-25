@@ -260,13 +260,13 @@ describe("DatasetsPage", () => {
     let dialog = await screen.findByRole("dialog", { name: "Add item" });
     const add = within(dialog).getByRole("button", { name: "Add item" });
     await hoverReason(user, add, /Write the message/);
-    await user.type(within(dialog).getByRole("textbox", { name: "System message" }), "Be brief.");
+    await user.type(within(dialog).getByRole("textbox", { name: /^System message/ }), "Be brief.");
     await user.type(within(dialog).getByRole("textbox", { name: "Message" }), "When?");
-    await user.type(within(dialog).getByRole("textbox", { name: "Prompt variables" }), "[[1]");
+    await user.type(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }), "[[1]");
     expect(within(dialog).getByText(/Write a JSON object/)).toBeInTheDocument();
     await hoverReason(user, add, /Write a JSON object/);
-    await user.clear(within(dialog).getByRole("textbox", { name: "Prompt variables" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Prompt variables" }), '{{"company": "Acme"}');
+    await user.clear(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }));
+    await user.type(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }), '{{"company": "Acme"}');
     await user.type(within(dialog).getByRole("textbox", { name: /^Expected reply/ }), '{{"when": "tomorrow"}');
     await user.click(add);
     expect(await within(dialog).findByText(/can't read this as a Chat Completions request/)).toBeInTheDocument();
@@ -281,8 +281,8 @@ describe("DatasetsPage", () => {
       variables: { company: "Acme" },
     });
     on("POST", ITEMS, item({ id: "ditem_3" }));
-    await user.clear(within(dialog).getByRole("textbox", { name: "System message" }));
-    await user.clear(within(dialog).getByRole("textbox", { name: "Prompt variables" }));
+    await user.clear(within(dialog).getByRole("textbox", { name: /^System message/ }));
+    await user.clear(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }));
     await user.clear(within(dialog).getByRole("textbox", { name: /^Expected reply/ }));
     await user.type(within(dialog).getByRole("textbox", { name: /^Expected reply/ }), "42");
     await user.click(add);
@@ -296,9 +296,9 @@ describe("DatasetsPage", () => {
     const expected = within(dialog).getByRole("textbox", { name: /^Expected reply/ });
     expect(expected).toHaveValue("It arrives tomorrow.");
     await user.clear(expected);
-    await user.type(within(dialog).getByRole("textbox", { name: "Prompt variables" }), "x");
+    await user.type(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }), "x");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Save" }), /Write a JSON object/);
-    await user.clear(within(dialog).getByRole("textbox", { name: "Prompt variables" }));
+    await user.clear(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("Item saved")).toBeInTheDocument();
     expect(body("PATCH", ITEM)).toEqual({ expected: null, variables: {} });
@@ -306,7 +306,7 @@ describe("DatasetsPage", () => {
     await user.click(within(sheet).getByText("Refund?"));
     dialog = await screen.findByRole("dialog", { name: "Edit item" });
     expect(within(dialog).getByRole("textbox", { name: /^Expected reply/ })).toHaveValue('{\n  "refund": true\n}');
-    expect(within(dialog).getByRole("textbox", { name: "Prompt variables" })).toHaveValue("");
+    expect(within(dialog).getByRole("textbox", { name: /^Prompt variables/ })).toHaveValue("");
     await user.click(within(dialog).getByRole("button", { name: "Remove item" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Remove this item?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove item" }));
@@ -650,11 +650,11 @@ describe("the dataset dialogs", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit item" })).not.toBeInTheDocument());
     await user.click(within(sheet).getByText("Where is my parcel?"));
     dialog = await screen.findByRole("dialog", { name: "Edit item" });
-    await user.clear(within(dialog).getByRole("textbox", { name: "Prompt variables" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Prompt variables" }), "x");
+    await user.clear(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }));
+    await user.type(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }), "x");
     await user.keyboard(ctrlEnter);
     expect(requests("PATCH", ITEM)).toHaveLength(0);
-    await user.clear(within(dialog).getByRole("textbox", { name: "Prompt variables" }));
+    await user.clear(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }));
     await user.keyboard(ctrlEnter);
     expect(await notifications().findByText("Item saved")).toBeInTheDocument();
 
