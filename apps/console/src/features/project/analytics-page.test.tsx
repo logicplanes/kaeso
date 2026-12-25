@@ -1280,6 +1280,9 @@ describe("the analytics views", () => {
       seen.push(order().join(" "));
     }
     expect(seen.sort()).toEqual(["down up new", "up down new"]);
+    // A share orders as its requests do.
+    await user.click(within(table).getByRole("button", { name: "Share" }));
+    expect(["new up down", "down up new"]).toContain(order().join(" "));
   });
 
   it("on a phone, puts a model's id under its name", async () => {

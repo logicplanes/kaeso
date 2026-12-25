@@ -5,7 +5,18 @@ import type { TimelineBucket, UsageRow } from "~/api/generated/types";
 import { atFixtureTime } from "~/test/clock";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, whoAmI, withRights, without } from "~/test/fixtures";
 import { member, usageRow as orgRow } from "~/test/fixtures/org";
-import { apiKey, catalogueModel, externalSource, limit, listed, projectData, projectPath, serviceAccount, usageRow } from "~/test/fixtures/project";
+import {
+  apiKey,
+  catalogueModel,
+  externalSource,
+  limit,
+  listed,
+  projectData,
+  projectMember,
+  projectPath,
+  serviceAccount,
+  usageRow,
+} from "~/test/fixtures/project";
 import { PROJECT_SERVERS, projectServer } from "~/test/fixtures/mcp";
 import { apiError, on, page, requests } from "~/test/network";
 import { chosenFigure } from "~/test/charted";
@@ -1425,6 +1436,100 @@ describe("the analytics views", () => {
     expect(await within(table).findByRole("columnheader", { name: /^Trend/ })).toBeInTheDocument();
     expect(within(table).queryByText("Änderung")).not.toBeInTheDocument();
     wide.mockRestore();
+  });
+
+  describe("the file with every row", () => {
+    async function saved(address: string, wait: string) {
+      const files: Blob[] = [];
+      const made = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (files.push(b as Blob), "blob:csv"));
+      const names: string[] = [];
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+      onTestFinished(() => {
+        made.mockRestore();
+        click.mockRestore();
+      });
+      const { user } = await renderApp(address);
+      await waitFor(() => expect(screen.getAllByText(wait).length).toBeGreaterThan(0));
+      await user.click(screen.getByRole("button", { name: "Download CSV" }));
+      await waitFor(() => expect(files).toHaveLength(1));
+      const lines = (await (files[0] as Blob).text()).trimEnd().split("\r\n");
+      return { file: names[0], header: lines[0], rows: lines.slice(1).map((l) => l.split(",").slice(0, 3).join(",")) };
+    }
+
+    it("names a project's keys, an identity provider's entry, the playground and a source as its table does", async () => {
+      signedIn();
+      projectData({ keys: [apiKey()] });
+      on("GET", "orgs/:org/projects/:project/identity-provider-tokens", {
+        issuer: "https://sso.example.com",
+        items: [
+          { id: "key_owui", name: "open-webui", issuer: "https://sso.example.com", audience: "kaeso", enabled: true, last_used_at: null, archived_at: null },
+        ],
+      });
+      usage(USAGE, {
+        key: [
+          usageRow({ key: "key_web", requests: 9 }),
+          usageRow({ key: "key_owui", requests: 8 }),
+          usageRow({ key: "playground", requests: 7 }),
+          usageRow({ key: "key_gone", requests: 5 }),
+        ],
+      });
+      const { file, header, rows } = await saved(projectPath(`analytics/keys?${PERIOD}`), "open-webui");
+      expect(file).toBe("usage-key-2026-10-01-2026-10-14.csv");
+      expect(header).toMatch(/^Keys,Id,Requests,Failed,Tokens,Cache hit,Cost \(USD\),Change,/);
+      expect(rows).toEqual(["checkout-web,key_web,9", "open-webui,key_owui,8", "Playground,playground,7", "key_gone,key_gone,5"]);
+    });
+
+    it("names a project's members and service accounts", async () => {
+      signedIn();
+      projectData({ members: [projectMember()], accounts: [serviceAccount()] });
+      usage(USAGE, { member: [usageRow({ key: "user:usr_grace", requests: 9 }), usageRow({ key: "service_account:sa_deploy", requests: 8 })] });
+      const { rows } = await saved(projectPath(`analytics/members?${PERIOD}`), "Grace Hopper");
+      expect(rows).toEqual(["Grace Hopper,user:usr_grace,9", "ci-deploy (service account),service_account:sa_deploy,8"]);
+    });
+
+    it("names an organization's members without calling its reader you, and has the cache hit after the cost", async () => {
+      signedIn();
+      on("GET", "orgs/:org/members", listed([member(), member({ user: { id: "usr_grace", name: "Grace Hopper" } })]));
+      usage(ORG_USAGE, {
+        member: [orgRow("user:usr_ada", { requests: 9 }), orgRow("user:usr_grace", { requests: 8 }), orgRow("service_account:sa_ci", { requests: 7 })],
+      });
+      const { header, rows } = await saved(`/orgs/${ORG}/analytics/members?${PERIOD}`, "Grace Hopper");
+      expect(header).toMatch(/^Members,Id,Requests,Failed,Tokens,Cost \(USD\),Cache hit,/);
+      expect(rows).toEqual(["Ada Okafor,user:usr_ada,9", "Grace Hopper,user:usr_grace,8", "Service account,service_account:sa_ci,7"]);
+    });
+
+    it("names an organization's projects, one that's gone by its id", async () => {
+      signedIn();
+      usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 9 }), orgRow("proj_gone", { requests: 8 })] });
+      const { file, rows } = await saved(`/orgs/${ORG}/analytics/projects?${PERIOD}`, "Checkout assistant");
+      expect(file).toBe("usage-project-2026-10-01-2026-10-14.csv");
+      expect(rows).toEqual([`Checkout assistant,${PROJECT},9`, "proj_gone,proj_gone,8"]);
+    });
+  });
+
+  it("opens the request logs for a key from a card too, and gives a phone's table its name whole", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, { key: [usageRow({ key: "key_web", requests: 30 })] });
+    const { user, router } = await renderApp(projectPath(`analytics/keys?${PERIOD}`));
+    const table = await screen.findByRole("grid", { name: "Keys in the period" });
+    await waitFor(() => expect(within(table).getByText("checkout-web")).toHaveClass("line-clamp-2"));
+    await user.click(within(screen.getByRole("list", { name: "Share of requests" })).getByRole("button", { name: /checkout-web/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
+    expect(router.state.location.search).toMatchObject({ key: "key_web", from: "2026-10-01", to: "2026-10-14" });
+  });
+
+  it("gives a phone's projects their names whole", async () => {
+    asPhone();
+    signedIn();
+    usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 9 })] });
+    await renderApp(`/orgs/${ORG}/analytics/projects?${PERIOD}`);
+    const table = await screen.findByRole("grid", { name: "Projects in the period" });
+    await waitFor(() => expect(within(table).getByText("Checkout assistant")).toHaveClass("line-clamp-2"));
   });
 
   it("opens the request logs for a key from a project's keys", async () => {

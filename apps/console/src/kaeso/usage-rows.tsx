@@ -42,7 +42,7 @@ export interface UsageTableProps {
   name: (r: UsageRow) => ReactNode;
   nameText: (r: UsageRow) => string;
   /** Names every row for the CSV, also those the page never drew. */
-  loadNames?: ((rows: UsageRow[]) => Promise<(r: UsageRow) => string>) | undefined;
+  loadNames: (rows: UsageRow[]) => Promise<(r: UsageRow) => string>;
   /** How the rows changed against the days before; leave it out where that isn't asked for. */
   changes?: RowChanges | undefined;
   /** Whether a row's share of all requests says something, as it doesn't of a day. */
@@ -242,7 +242,7 @@ export function UsageTable({
 
   const requests = rows.reduce((a, r) => a + r.requests, 0) || 1;
   const download = async () => {
-    const named = loadNames ? await loadNames(shown) : nameText;
+    const named = await loadNames(shown);
     const cache: CsvColumn = { header: heads.cache, value: inputCached };
     saveCsv(
       file,
