@@ -212,7 +212,7 @@ export function deleteConsequence(p: CustomProviderView): ReactNode {
   if (!keys && !models) return tRich("orgHome.custom.deleteUnused", "Nothing uses {name} yet; requests are not affected.", { name });
   return tRich(
     "orgHome.custom.deleteUsed",
-    "{name} goes with {keys, plural, one {# key} other {# keys}} and {models, plural, one {# model} other {# models}} in {projects, plural, one {# project} other {# projects}}; requests to them fail.",
+    "{name} is deleted with its {keys, plural, one {# key} other {# keys}} and {models, plural, one {# model} other {# models}} in {projects, plural, one {# project} other {# projects}}; requests to them fail.",
     { name, keys, models, projects },
   );
 }

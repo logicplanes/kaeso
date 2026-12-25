@@ -1,5 +1,6 @@
 import type { AnyRoute, AnyRouter } from "@tanstack/react-router";
 import { locale, missing, showAgain, t, twice, type Loaded, type Locale } from "./index";
+import { lateWindows } from "./late";
 import { LocaleProvider, loadUiMessages } from "./library";
 
 export type Catalog = typeof import("virtual:kaeso-catalog/de");
@@ -13,8 +14,8 @@ interface Language {
 }
 
 const languages = new Map<Locale, Language>();
-// Once an error, or a late window of the frame, needed its texts, a change of language brings them along.
-const used = { errors: false, late: false };
+// Once an error needed its texts, a change of language brings them along.
+let errorsUsed = false;
 const following = new WeakSet<AnyRoute>();
 const followed = new WeakSet<AnyRouter>();
 
@@ -37,7 +38,7 @@ function routeTexts(of: Locale, id: string): Promise<boolean> | undefined {
 
 // Merged into its language's messages as a route's texts are; whether they are in.
 function partOf(language: Language, part: "errors" | "late"): Promise<boolean> {
-  language[part] ??= language.catalog[part]().then(
+  language[part] ??= twice(language.catalog[part]).then(
     (texts) => {
       Object.assign(language.messages, texts.default);
       return true;
@@ -51,13 +52,15 @@ function partOf(language: Language, part: "errors" | "late"): Promise<boolean> {
 }
 
 async function partTexts(part: "errors" | "late"): Promise<boolean> {
-  used[part] = true;
   const language = languages.get(locale());
   return language ? partOf(language, part) : false;
 }
 
 /** Loads the texts of the gateway's errors, which only an error needs, in the console's language; whether they are in. */
-export const errorTexts = (): Promise<boolean> => partTexts("errors");
+export const errorTexts = (): Promise<boolean> => {
+  errorsUsed = true;
+  return partTexts("errors");
+};
 
 /** Loads the texts of the frame's windows that open late, in the console's language; whether they are in. */
 export const lateTexts = (): Promise<boolean> => partTexts("late");
@@ -136,7 +139,7 @@ async function withRoutes(next: Locale, catalog: Catalog, router: AnyRouter | un
     language = { catalog, messages: { ...catalog.shell }, routes: new Map(), errors: undefined, late: undefined };
     languages.set(next, language);
   }
-  await Promise.all([used.errors && partOf(language, "errors"), used.late && partOf(language, "late"), pageTexts(next, router)]);
+  await Promise.all([errorsUsed && partOf(language, "errors"), lateWindows.opened && partOf(language, "late"), pageTexts(next, router)]);
   return language.messages;
 }
 

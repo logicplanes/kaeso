@@ -72,7 +72,7 @@
   "orgHome.custom.delete": "Delete provider",
   "orgHome.custom.deleteQuestion": "Delete custom provider?",
   "orgHome.custom.deleteUnused": "Nothing uses {name} yet; requests are not affected.",
-  "orgHome.custom.deleteUsed": "{name} goes with {keys, plural, one {# key} other {# keys}} and {models, plural, one {# model} other {# models}} in {projects, plural, one {# project} other {# projects}}; requests to them fail.",
+  "orgHome.custom.deleteUsed": "{name} is deleted with its {keys, plural, one {# key} other {# keys}} and {models, plural, one {# model} other {# models}} in {projects, plural, one {# project} other {# projects}}; requests to them fail.",
   "orgHome.custom.deleted": "{name} deleted",
   "orgHome.custom.detect": "Detect settings",
   "orgHome.custom.editHint": "Kaeso calls it with these settings; a new address, key style or format marks its models unchecked.",

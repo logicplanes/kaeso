@@ -510,6 +510,38 @@ describe("CreateKeyDialog", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["In 1 day", "In 7 days", "On a date"]);
   });
 
+  it("creates nothing before the longest a key may live is known, and then keeps to it", async () => {
+    signedIn({ projects: [project({ max_key_lifetime_days: 90 })] });
+    let answer: (view: unknown) => void = () => undefined;
+    on("GET", "orgs/:org", () => new Promise((resolve) => (answer = resolve)));
+    projectData();
+    on("POST", KEYS, createdKey());
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short");
+    const create = within(dialog).getByRole("button", { name: "Create key" });
+    await hoverReason(user, create, "Reading how long a key may live");
+    await user.click(create);
+    expect(requests("POST", KEYS)).toHaveLength(0);
+    answer(org({ max_key_lifetime_days: 7 }));
+    await waitFor(() => expect(create).not.toHaveAttribute("aria-disabled", "true"));
+    await user.click(create);
+    await screen.findByRole("dialog", { name: "Key created" });
+    expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "short", access: "inference", expires_in_days: 7 }]);
+  });
+
+  it("leaves the longest lifetime to the gateway when it can't be read", async () => {
+    signedIn();
+    on("GET", "orgs/:org", apiError(503, "unavailable", "The gateway failed."));
+    projectData();
+    on("POST", KEYS, createdKey());
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short");
+    const create = within(dialog).getByRole("button", { name: "Create key" });
+    await waitFor(() => expect(create).not.toHaveAttribute("aria-disabled", "true"));
+    await user.click(create);
+    await screen.findByRole("dialog", { name: "Key created" });
+  });
+
   it("falls back to the organization's key lifetime and asks for a day", async () => {
     signedIn();
     on("GET", "orgs/:org", org({ max_key_lifetime_days: 0.5 }));
@@ -532,6 +564,9 @@ describe("CreateKeyDialog", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "ops");
     await user.click(within(dialog).getByRole("checkbox", { name: "Models" }));
     await hoverReason(user, within(dialog).getByRole("button", { name: "Create key" }), "Choose at least one API");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Tools" }));
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Create key" }), "Choose Models or Platform API");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Tools" }));
     await user.click(within(dialog).getByRole("checkbox", { name: "Platform API" }));
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     await waitFor(() => expect(requests("POST", KEYS).at(-1)?.body).toMatchObject({ name: "ops", access: "platform" }));

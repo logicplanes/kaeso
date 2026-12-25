@@ -275,7 +275,7 @@ describe("AliasesTab", () => {
     await user.click(screen.getByRole("button", { name: "Actions for Opus_5.5" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
-    expect(confirm).toHaveTextContent("Requests for this name then reach opus-5.5, which differs only in case, _ or -.");
+    expect(confirm).toHaveTextContent("Requests that send Opus_5.5 then reach opus-5.5: only case, underscores or hyphens differ.");
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 

@@ -286,7 +286,7 @@ test("custom providers: one is detected from its base URL and key, added with th
   await page.getByRole("button", { name: "Actions for Research vLLM" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Delete custom provider?" });
-  await expect(confirm.getByText("Research vLLM goes with 1 key and 1 model in 1 project; requests to them fail.")).toBeVisible();
+  await expect(confirm.getByText("Research vLLM is deleted with its 1 key and 1 model in 1 project; requests to them fail.")).toBeVisible();
   await confirm.getByRole("button", { name: "Delete provider" }).click();
   await expect(toastText(page, "Research vLLM deleted")).toBeVisible();
   await expect(page.getByText("No custom providers yet")).toBeVisible();

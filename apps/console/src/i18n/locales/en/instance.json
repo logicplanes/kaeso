@@ -86,7 +86,7 @@
   "instance.dataInUse": "Data in use",
   "instance.daysUnit": "days",
   "instance.deactivate": "Deactivate",
-  "instance.deactivateConfirmHint": "{name} can't sign in, and their sessions and keys stop until you reactivate them.",
+  "instance.deactivateConfirmHint": "{name} can't sign in, their sessions end, and their keys stop until you reactivate them.",
   "instance.deactivateHint": "Blocks sign-in and disables their keys until reactivated.",
   "instance.deactivateQuestion": "Deactivate user?",
   "instance.degraded": "Degraded",

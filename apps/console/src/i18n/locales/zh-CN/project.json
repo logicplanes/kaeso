@@ -276,7 +276,7 @@
   "project.sources.refusedTitle": "Kaeso 拒绝了它发送的内容",
   "project.sources.renameFirst": "请先输入新名称。",
   "project.sources.requests": "请求",
-  "project.sources.rotateConfirmHint": "{name} 的旧密钥立即停用：在客户端获得新密钥之前，其事件会被拒绝。",
+  "project.sources.rotateConfirmHint": "{name} 的旧密钥会立即停用：在客户端获得新密钥之前，其事件会被拒绝。",
   "project.sources.rotateHint": "新密钥会立即使旧密钥失效；归档是永久的，历史记录会保留。",
   "project.sources.rotateTitle": "轮换密钥？",
   "project.sources.rotated": "密钥已轮换",

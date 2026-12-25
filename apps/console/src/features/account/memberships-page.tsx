@@ -5,7 +5,7 @@ import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { MyMembership } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
-import { membershipsQuery, useMemberships } from "~/auth/session";
+import { everyProjectRights, membershipsQuery, useMemberships, useSession } from "~/auth/session";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { projectPath } from "~/shell/pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
@@ -86,6 +86,8 @@ export function MembershipsPage() {
 
 function LeaveDialog({ membership, open, onOpenChange }: { membership: MyMembership; open: boolean; onOpenChange: (open: boolean) => void }) {
   const queryClient = useQueryClient();
+  // The membership lists the projects joined by name; a role or a group can reach every other one too.
+  const everyProject = everyProjectRights(useSession(), membership.org_id).size > 0;
   const leave = useApiMutation({
     mutationFn: async () => {
       await api.DELETE("/platform/v1/me/memberships/{org}", { params: { path: { org: membership.org_id } } });
@@ -107,7 +109,7 @@ function LeaveDialog({ membership, open, onOpenChange }: { membership: MyMembers
       description={tRich(
         "account.leaveConfirmHint",
         "You leave {org} and {count, plural, =0 {its projects} one {# project} other {# projects}}; your keys there are archived.",
-        { org: <Named>{membership.org_name}</Named>, count: membership.projects.length },
+        { org: <Named>{membership.org_name}</Named>, count: everyProject ? 0 : membership.projects.length },
       )}
       confirmLabel={t("account.leaveOrg", "Leave organization")}
       loading={leave.isPending}

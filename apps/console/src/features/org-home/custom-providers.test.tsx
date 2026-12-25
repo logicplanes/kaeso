@@ -751,7 +751,7 @@ describe("custom providers", () => {
     await user.click(await screen.findByRole("button", { name: "Actions for Research vLLM" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete custom provider?" });
-    expect(confirm).toHaveTextContent("Research vLLM goes with 1 key and 3 models in 2 projects; requests to them fail.");
+    expect(confirm).toHaveTextContent("Research vLLM is deleted with its 1 key and 3 models in 2 projects; requests to them fail.");
     await user.click(within(confirm).getByRole("button", { name: "Delete provider" }));
 
     expect(await notifications().findByText("Research vLLM deleted")).toBeInTheDocument();

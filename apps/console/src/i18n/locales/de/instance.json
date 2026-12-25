@@ -64,7 +64,7 @@
   "instance.dataInUse": "Verwendete Daten",
   "instance.daysUnit": "Tage",
   "instance.deactivate": "Deaktivieren",
-  "instance.deactivateConfirmHint": "{name} kann sich nicht anmelden, und Sitzungen und Schlüssel ruhen, bis Sie das Konto reaktivieren.",
+  "instance.deactivateConfirmHint": "{name} kann sich nicht anmelden, die Sitzungen enden, und die Schlüssel ruhen, bis Sie das Konto reaktivieren.",
   "instance.deactivateHint": "Sperrt Anmeldung und Schlüssel bis zur Reaktivierung.",
   "instance.deactivateQuestion": "Benutzer deaktivieren?",
   "instance.degraded": "Eingeschränkt",

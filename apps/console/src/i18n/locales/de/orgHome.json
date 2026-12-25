@@ -120,7 +120,7 @@
   "orgHome.custom.unused": "Noch nicht genutzt",
   "orgHome.custom.usage": "{keys, plural, one {# Schlüssel} other {# Schlüssel}} · {models, plural, one {# Modell} other {# Modelle}}",
   "orgHome.custom.deleteUnused": "Noch nutzt nichts {name}; Anfragen sind nicht betroffen.",
-  "orgHome.custom.deleteUsed": "{name} geht mit {keys, plural, one {# Schlüssel} other {# Schlüsseln}} und {models, plural, one {# Modell} other {# Modellen}} in {projects, plural, one {# Projekt} other {# Projekten}}; Anfragen dorthin scheitern.",
+  "orgHome.custom.deleteUsed": "{name} wird mit {keys, plural, one {# Schlüssel} other {# Schlüsseln}} und {models, plural, one {# Modell} other {# Modellen}} in {projects, plural, one {# Projekt} other {# Projekten}} gelöscht; Anfragen dorthin scheitern.",
   "orgHome.custom.deleted": "{name} gelöscht",
   "orgHome.custom.actionsFor": "Aktionen für {name}",
   "orgHome.custom.hidesHint": "Kaeso hat jetzt einen eingebauten Anbieter {name} mit dieser ID; diese Organisation nutzt weiter ihren eigenen.",

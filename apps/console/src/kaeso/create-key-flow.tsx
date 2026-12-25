@@ -140,10 +140,13 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
   const keptLimits = limits.map((l) => (l.models.every((m) => allowed.has(m)) ? l : { ...l, models: l.models.filter((m) => allowed.has(m)) }));
   const longest = longestLifetime(projectView.data, orgView.data);
   const maxDays = longest ?? null;
+  // Until both are read the default could outlive what is allowed; where one can't be read, the gateway decides.
+  const reading = longest === undefined && !projectView.isError && !orgView.isError;
   const expiry: Expiry = picked ?? defaultExpiry(maxDays);
 
   const problems = keptLimits.map((l) => limitProblem(l, currency)).filter(Boolean);
-  const ready = name.trim().length > 0 && owner !== "" && (!!forMember || access !== null) && (expiry !== "date" || date !== null) && problems.length === 0;
+  const ready =
+    name.trim().length > 0 && owner !== "" && (!!forMember || access !== null) && !reading && (expiry !== "date" || date !== null) && problems.length === 0;
 
   const narrowed =
     keptModels.length || keptLimits.length
@@ -242,10 +245,14 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
               : owner === ""
                 ? t("kaeso.createKey.choosePrincipal", "Choose who the key is for")
                 : !forMember && !access
-                  ? t("kaeso.createKey.chooseApi", "Choose at least one API")
-                  : expiry === "date" && !date
-                    ? t("kaeso.createKey.pickDay", "Pick the day it expires")
-                    : (problems[0] ?? undefined),
+                  ? tools
+                    ? t("kaeso.createKey.chooseModelsOrPlatform", "Choose Models or Platform API")
+                    : t("kaeso.createKey.chooseApi", "Choose at least one API")
+                  : reading
+                    ? t("kaeso.createKey.readingLifetime", "Reading how long a key may live")
+                    : expiry === "date" && !date
+                      ? t("kaeso.createKey.pickDay", "Pick the day it expires")
+                      : (problems[0] ?? undefined),
             content: (
               <div className="flex flex-col gap-16">
                 <Input

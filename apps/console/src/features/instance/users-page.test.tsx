@@ -383,6 +383,7 @@ describe("a user's sheet", () => {
     const { user, sheet } = await openUser(GRACE);
     await user.click(within(sheet).getByRole("button", { name: "Deactivate" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Deactivate user?" });
+    expect(confirm).toHaveTextContent("Grace Hopper can't sign in, their sessions end, and their keys stop until you reactivate them.");
     await user.click(within(confirm).getByRole("button", { name: "Deactivate" }));
     expect(await notifications().findByText("Grace Hopper deactivated")).toBeInTheDocument();
     expect(requests("POST", "instance/users/:user/deactivate").map((r) => r.params)).toEqual([{ user: "usr_grace" }]);

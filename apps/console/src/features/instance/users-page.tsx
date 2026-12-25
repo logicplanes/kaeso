@@ -448,7 +448,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
           {...confirming("deactivate")}
           tone="warning"
           title={t("instance.deactivateQuestion", "Deactivate user?")}
-          description={tRich("instance.deactivateConfirmHint", "{name} can't sign in, and their sessions and keys stop until you reactivate them.", {
+          description={tRich("instance.deactivateConfirmHint", "{name} can't sign in, their sessions end, and their keys stop until you reactivate them.", {
             name: <Named>{u.name}</Named>,
           })}
           confirmLabel={t("instance.deactivate", "Deactivate")}

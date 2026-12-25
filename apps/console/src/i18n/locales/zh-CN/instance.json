@@ -64,7 +64,7 @@
   "instance.dataInUse": "当前数据",
   "instance.daysUnit": "天",
   "instance.deactivate": "停用",
-  "instance.deactivateConfirmHint": "{name} 将无法登录，其会话和密钥在您重新启用之前停止。",
+  "instance.deactivateConfirmHint": "{name} 将无法登录，其会话会结束，密钥在您重新启用之前停用。",
   "instance.deactivateHint": "在重新启用前禁止登录并停用其密钥。",
   "instance.deactivateQuestion": "停用用户？",
   "instance.degraded": "降级",

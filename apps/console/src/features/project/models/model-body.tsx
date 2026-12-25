@@ -335,7 +335,7 @@ function RemoveModelDialog({
       title={t("models.removeTitle", "Remove model?")}
       description={tRich(
         "models.removeHint",
-        "Requests that name {model} are refused; {count, plural, =0 {model lists} one {# alias and model lists} other {# aliases and model lists}} that name it lose it.",
+        "Requests that name {model} are refused. Model lists lose it{count, plural, =0 {.} other {; aliases for it alone are deleted.}}",
         { model: <Named>{modelName(model)}</Named>, count: model.aliases.length },
       )}
       confirmLabel={t("models.removeConfirm", "Remove model")}

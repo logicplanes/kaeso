@@ -646,7 +646,7 @@ describe("ModelSheet", () => {
     await user.click(await within(s).findByRole("button", { name: "Model actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove from catalogue" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Remove model?" });
-    expect(confirm).toHaveTextContent(/Requests that name .+ are refused/);
+    expect(confirm).toHaveTextContent("Requests that name Sonnet are refused. Model lists lose it; aliases for it alone are deleted.");
     await user.click(within(confirm).getByRole("button", { name: "Remove model" }));
     expect(await notifications().findByText("Model removed from the catalogue")).toBeInTheDocument();
     expect(requests("DELETE", ONE_MODEL).map((r) => [r.params.model, r.headers.get("if-match")])).toEqual([["cm_sonnet", '"1"']]);

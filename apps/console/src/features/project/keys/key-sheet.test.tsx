@@ -212,7 +212,9 @@ describe("KeySheet", () => {
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
-    expect(confirm).toHaveTextContent("This can't be undone; its history stays.");
+    expect(confirm).toHaveTextContent(
+      "No use of checkout-web is recorded yet; apps that use it stop working at once. This can't be undone; its history stays.",
+    );
     await user.click(within(confirm).getByRole("button", { name: "Archive key" }));
     expect(await notifications().findByText("Key archived")).toBeInTheDocument();
     expect(requests("POST", `${KEY}/archive`)).toHaveLength(1);
@@ -231,7 +233,6 @@ describe("KeySheet", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
     expect(confirm).toHaveTextContent(/checkout-web was used 2 .*ago; apps that use it stop working at once\. This can't be undone; its history stays\./);
-    expect(confirm).not.toHaveTextContent("never used");
   });
 
   it("renames a key, through the person's own endpoint for their own key", async () => {

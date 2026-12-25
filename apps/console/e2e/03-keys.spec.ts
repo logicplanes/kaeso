@@ -139,7 +139,7 @@ test("archiving says what happens and moves the key out of the list", async ({ p
   await sheet.getByRole("button", { name: "Key actions" }).click();
   await page.getByRole("menuitem", { name: "Archive" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Archive key?" });
-  await expect(confirm.getByText(/apps that use it stop working at once|was never used/)).toBeVisible();
+  await expect(confirm.getByText(/apps that use it stop working at once/)).toBeVisible();
   await confirm.getByRole("button", { name: "Archive key" }).click();
   await expect(page.getByText("Key archived")).toBeVisible();
   await expect(row(page, "checkout-web")).toHaveCount(0);

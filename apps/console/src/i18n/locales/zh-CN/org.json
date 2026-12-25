@@ -514,7 +514,7 @@
   "org.webhooks.project": "事件来源",
   "org.webhooks.receives": "接收",
   "org.webhooks.rotate": "轮换密钥",
-  "org.webhooks.rotateConfirmHint": "旧密钥立即停用：在获得新密钥之前，{name} 的接收方会拒绝投递。",
+  "org.webhooks.rotateConfirmHint": "旧密钥会立即停用：在获得新密钥之前，{name} 的接收方会拒绝投递。",
   "org.webhooks.rotateTitle": "轮换签名密钥？",
   "org.webhooks.rotated": "新的签名密钥",
   "org.webhooks.rotatedHint": "今后的投递都用它签名；请更新您的接收方。",
