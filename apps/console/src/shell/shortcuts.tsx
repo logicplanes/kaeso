@@ -95,7 +95,7 @@ function ShortcutSheetHost() {
   );
   if (!loaded) return null;
   return (
-    <Late resetKey={String(open)} onFail={() => setOpen(false)}>
+    <Late asked={open} onFail={() => setOpen(false)}>
       <ShortcutSheet open={open} onOpenChange={setOpen} />
     </Late>
   );

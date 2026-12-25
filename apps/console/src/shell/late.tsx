@@ -25,18 +25,18 @@ interface ContainedProps {
   /** Says nothing: for a part nobody misses, or the notices themselves. */
   quiet?: boolean;
   onFail?: () => void;
-  /** Another value shows the part again, so that asking for one that is missing is answered every time. */
-  resetKey?: string;
+  /** Whether the part is asked for: each time it is, one that is missing says so again. */
+  asked?: boolean;
 }
 
 /**
  * Keeps a part's failure in its own place. Without it, code that can't be loaded, as in a tab that was open during an update,
  * takes the page or the whole console with it.
  */
-export function Contained({ children, failed = null, quiet = false, onFail, resetKey = "" }: ContainedProps) {
+export function Contained({ children, failed, quiet, onFail, asked }: ContainedProps) {
   return (
     <CatchBoundary
-      getResetKey={() => resetKey}
+      getResetKey={() => String(asked)}
       errorComponent={() => failed}
       onCatch={() => {
         if (!quiet) sayPartIsMissing();
@@ -48,10 +48,10 @@ export function Contained({ children, failed = null, quiet = false, onFail, rese
   );
 }
 
-/** A `Suspense` for a part whose code comes after its page's, which also keeps its failure to itself. */
-export function Late({ children, fallback = null, ...contained }: ContainedProps & { fallback?: ReactNode }) {
+/** A `Suspense` for a part whose code comes after its page's, which also keeps its failure to itself; `stays` keeps the fallback then. */
+export function Late({ children, fallback, stays, ...contained }: ContainedProps & { fallback?: ReactNode; stays?: boolean }) {
   return (
-    <Contained {...contained}>
+    <Contained {...(stays ? { failed: fallback } : {})} {...contained}>
       <Suspense fallback={fallback}>{children}</Suspense>
     </Contained>
   );

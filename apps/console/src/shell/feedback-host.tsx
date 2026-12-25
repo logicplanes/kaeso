@@ -28,7 +28,7 @@ export function FeedbackHost() {
   }, []);
   if (open === null) return null;
   return (
-    <Late resetKey={String(open)} onFail={() => setOpen(false)}>
+    <Late asked={open} onFail={() => setOpen(false)}>
       <FeedbackDialog open={open} onClose={() => setOpen(false)} />
     </Late>
   );

@@ -57,7 +57,7 @@ export function CommandPaletteHost() {
   }, [open, show]);
   if (!loaded) return null;
   return (
-    <Late resetKey={String(open)} onFail={() => setOpen(false)}>
+    <Late asked={open} onFail={() => setOpen(false)}>
       <PaletteUI open={open} onOpenChange={show} query={query} onQueryChange={setQuery} />
     </Late>
   );

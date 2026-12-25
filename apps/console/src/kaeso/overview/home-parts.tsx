@@ -24,12 +24,7 @@ export function PeriodSwitch({ home }: { home: Home }) {
   const [open, setOpen] = useState(false);
   if (useBar())
     return (
-      <Late
-        fallback={periodButton(home, () => setOpen(true))}
-        failed={periodButton(home, () => setOpen(true))}
-        resetKey={String(open)}
-        onFail={() => setOpen(false)}
-      >
+      <Late stays fallback={periodButton(home, () => setOpen(true))} asked={open} onFail={() => setOpen(false)}>
         <PeriodMenu home={home} open={open} onOpenChange={setOpen} />
       </Late>
     );
