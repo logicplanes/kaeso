@@ -29,6 +29,8 @@ const VALUE_MAX = 168;
 // One failure in twenty is worth a look.
 const NOTABLE = 0.05;
 const fit = (header: string, values: string[], min: number) => columnWidth(header, values, { min, max: VALUE_MAX });
+// What is worked out here, without the digits only a computer means.
+const plain = (v: number | null) => (v === null ? null : Number(v.toPrecision(6)));
 const Dash = () => <Text tone="secondary">—</Text>;
 
 export interface UsageTableProps {
@@ -238,6 +240,7 @@ export function UsageTable({
     ),
   ].map((c) => ({ ...c, enableSorting: sortsUsage(String(c.id)), enableResizing: false }));
 
+  const requests = rows.reduce((a, r) => a + r.requests, 0) || 1;
   const download = async () => {
     const named = loadNames ? await loadNames(shown) : nameText;
     const cache: CsvColumn = { header: heads.cache, value: inputCached };
@@ -260,15 +263,15 @@ export function UsageTable({
                   header: heads.change,
                   value: (r: UsageRow) => {
                     const c = changed(r);
-                    return typeof c === "object" ? c.value : c;
+                    return typeof c === "object" ? plain(c.value) : c;
                   },
                 },
               ]
             : []),
-          ...(shares ? [{ header: heads.share, value: (r: UsageRow) => share.get(r.key) }] : []),
-          { header: heads.rate, value: failureRate },
-          { header: heads.per, value: tokensEach },
-          ...(showCost ? [{ header: heads.unit, value: costEach }] : []),
+          ...(shares ? [{ header: heads.share, value: (r: UsageRow) => plain(r.requests / requests) }] : []),
+          { header: heads.rate, value: (r) => plain(failureRate(r)) },
+          { header: heads.per, value: (r) => plain(tokensEach(r)) },
+          ...(showCost ? [{ header: heads.unit, value: (r: UsageRow) => plain(costEach(r)) }] : []),
         ],
         shown,
       ),
@@ -277,15 +280,15 @@ export function UsageTable({
 
   return (
     <section className="mt-48">
-      <div className="mb-8 flex items-center justify-between gap-12">
-        <Text as="h2" variant="small" tone="secondary">
+      {/* The count starts where the names do and the button's words end where the numbers do: a phone's table has no inset. */}
+      <div className={`mb-8 flex items-center justify-between gap-12 ${phone ? "" : "pl-12"}`}>
+        <Text as="p" variant="small" tone="secondary">
           {p.loading ? (
             <Skeleton shape="word" className="w-48" />
           ) : (
             t("kaeso.usage.rows", "{count, plural, one {# row} other {# rows}}", { count: rows.length })
           )}
         </Text>
-        {/* Its words end where the table's numbers do: a phone's table has no inset. */}
         <span className={phone ? "-mx-12" : undefined}>
           <Tooltip content={t("kaeso.usage.csvAll", "Every row with every column, also those without room here")}>
             <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={p.loading || rows.length === 0} onClick={() => void download()}>

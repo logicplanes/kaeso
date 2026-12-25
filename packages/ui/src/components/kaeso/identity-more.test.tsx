@@ -176,6 +176,20 @@ describe("identity parts", () => {
     rerender(<ModelLabel provider="openai" model="text-embedding-3-large" mark={false} wrap />);
     expect(screen.getByText("text-embedding-3-large")).toHaveClass("line-clamp-2", "mono");
   });
+  it("wrapped and stacked, keeps the id in the name's second line, and lets a long name have it", () => {
+    render(<ModelLabel provider="openai" model="gpt-5.4-mini" name="GPT-5.4 mini" mark={false} wrap stacked />);
+    const id = screen.getByText("gpt-5.4-mini");
+    const box = screen.getByText("GPT-5.4 mini").parentElement;
+    expect(id.parentElement).toBe(box);
+    expect(box).toHaveStyle({ maxHeight: "2lh" });
+    expect(box).toHaveClass("overflow-hidden");
+  });
+
+  it("wrapped, breaks an id anywhere, so two lines hold what a break at its hyphens would cut", () => {
+    render(<ModelLabel provider="openai" model="text-embedding-3-small" mark={false} wrap stacked />);
+    expect(screen.getByText("text-embedding-3-small")).toHaveClass("break-all");
+  });
+
   it("stacked, puts the whole model id on its own line under the name", () => {
     render(<ModelLabel provider="openai" model="gpt-daybreak-blue-latest" name="Daybreak Blue" mark={false} stacked />);
     const id = screen.getByText("gpt-daybreak-blue-latest");
