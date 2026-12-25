@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ORG, signedIn } from "~/test/fixtures";
 import { renderApp } from "~/test/render";
@@ -54,5 +54,23 @@ describe("the command palette before it has loaded", () => {
     expect(input).toHaveValue("k");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", cancelable: true }));
     expect(input).toHaveValue("");
+  });
+
+  it("takes every letter after a click on Search in the sidebar, whose own rows a letter leads to", async () => {
+    signedIn();
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    const rail = await screen.findByRole("navigation", { name: "Console" });
+    const search = within(rail).getByRole("button", { name: "Search" });
+    search.focus();
+    // The sidebar's keys arrive once the page rests.
+    await waitFor(() => {
+      fireEvent.keyDown(search, { key: "p" });
+      expect(search).not.toHaveFocus();
+    });
+    fireEvent.click(search);
+    search.focus();
+    for (const key of "providers") fireEvent.keyDown(document.activeElement ?? search, { key });
+    await user.keyboard("{Shift}");
+    expect(await screen.findByPlaceholderText(PLACEHOLDER)).toHaveValue("providers");
   });
 });

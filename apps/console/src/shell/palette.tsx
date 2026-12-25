@@ -20,14 +20,17 @@ export function CommandPaletteHost() {
       if (e.metaKey || e.ctrlKey || e.altKey || typesIntoPalette(e.target)) return;
       if (e.key.length === 1) {
         e.preventDefault();
+        e.stopPropagation();
         type((q) => q + e.key);
       } else if (e.key === "Backspace") {
         e.preventDefault();
+        e.stopPropagation();
         type((q) => q.slice(0, -1));
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Before anything else hears it: the focus may still be in the sidebar, where a letter leads to the row it begins.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open]);
   const show = useCallback((o: boolean) => {
     if (o) {
