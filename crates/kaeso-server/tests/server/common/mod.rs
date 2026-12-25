@@ -91,6 +91,17 @@ pub fn manual_clock() -> (ManualClock, SharedClock) {
     (clock.clone(), Arc::new(clock))
 }
 
+/// As once KPMR has answered at the gateway's `now` and said that it is `at`.
+pub fn kpmr_says(state: &AppState, at: time::OffsetDateTime) {
+    let date = at
+        .format(&time::format_description::well_known::Rfc2822)
+        .unwrap();
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert("date", date.parse().unwrap());
+    let now = state.clock.now();
+    state.server_clock.heard("kpmr.example.com", now, &headers);
+}
+
 pub async fn eventually<F, Fut>(what: &str, mut check: F)
 where
     F: FnMut() -> Fut,

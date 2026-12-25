@@ -89,6 +89,9 @@ async fn job_runs_that_find_nothing_to_do_log_at_debug_and_runs_that_do_somethin
         .with_max_level(tracing::Level::DEBUG)
         .with_writer(logs.clone())
         .finish();
+    // With a single subscriber, a job another test runs at the same time could switch these lines
+    // off for every thread; a second one keeps them on.
+    let _second = tracing::Dispatch::new(tracing_subscriber::registry());
     let _logging = tracing::subscriber::set_default(subscriber);
     let s = TestServices::start().await;
     let app = App::start(&s).await;
@@ -346,17 +349,6 @@ async fn a_wrong_clock_deletes_nothing() {
         .unwrap();
     let soon = std::time::Duration::from_secs(300);
     let hundred = time::Duration::days(100);
-    let said = |at: time::OffsetDateTime| {
-        let date = at
-            .format(&time::format_description::well_known::Rfc2822)
-            .unwrap();
-        let mut headers = axum::http::HeaderMap::new();
-        headers.insert("date", date.parse().unwrap());
-        state
-            .server_clock
-            .heard("kpmr.example.com", right, &headers);
-    };
-
     // PostgreSQL's server has another date.
     env.app.clock.set(right + hundred);
     assert_eq!(kaeso_server::jobs::turn(state, cleanup).await, soon);
@@ -367,10 +359,10 @@ async fn a_wrong_clock_deletes_nothing() {
     assert_eq!(kaeso_server::jobs::turn(state, cleanup).await, soon);
 
     // It agrees, and KPMR says that both are wrong.
-    said(right - hundred);
+    common::kpmr_says(state, right - hundred);
     assert_eq!(kaeso_server::jobs::turn(state, cleanup).await, soon);
 
-    said(right);
+    common::kpmr_says(state, right);
     assert_eq!(
         kaeso_server::jobs::turn(state, cleanup).await,
         cleanup.every

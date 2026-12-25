@@ -160,7 +160,7 @@ docker compose exec gateway kaeso-instance setup-link
 1. 在服务器上运行 `timedatectl`，查看是否有 `System clock synchronized: yes`。
 2. 如果显示 `no`，请运行 `sudo timedatectl set-ntp true`。如果时钟仍不准确，请放行 UDP 123 端口的出站流量，或指定您网络中的时间服务器。
 
-时钟偏差超过一天期间，Kaeso 不会删除任何看似已到期的内容，例如宽限期过后的组织数据，日志中也会说明这一点。
+时钟偏差超过一天期间，Kaeso 会推迟那些按日期执行且无法撤销的操作：不会删除宽限期已过的组织，也不会把项目从看似已停用的模型上迁走。日志中会说明这一点。请求日志除外：ClickHouse 按其所在服务器的时钟删除日志，如果该时钟超前的时间超过日志的保留期，日志就会被过早删除。
 
 容器使用服务器的时钟，因此无需重启。既无法访问 KPMR 也无法获取版本信息的实例，无法发现时钟不准确。
 

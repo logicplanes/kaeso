@@ -158,7 +158,7 @@ Jedes Gateway führt die Jobs in `crates/kaeso-server/src/jobs/mod.rs` aus, jede
 | `exchange_rates` | 5 Minuten | Holt die Referenzkurse der EZB 6 Stunden nach dem letzten erfolgreichen Abruf oder 15 Minuten nach einem fehlgeschlagenen ([Währungen](../../concepts/currencies.md)) |
 | `model_lines` | 10 Minuten | Stellt die Modelllinien jedes Projekts nach ihrer Richtlinie auf das neueste Modell des Anbieters um |
 | `org_deletion` | 10 Minuten | Löscht die Organisationen, deren Löschung fällig ist |
-| `cleanup` | 1 Stunde | Löscht abgelaufene Sitzungen, Tokens und Einladungen, alte Aktivität von Agenten und Webhook-Zustellungen sowie nach 30 Tagen die IDs von Schreibvorgängen der Nutzung, und widerruft ungenutzte Agenten |
+| `cleanup` | 1 Stunde | Löscht abgelaufene Sitzungen, Tokens und Einladungen, alte Aktivität von Agenten und Webhook-Zustellungen sowie nach 30 Tagen die IDs von Schreibvorgängen der Nutzung und die Einträge zu gespeicherten Antworten, und widerruft ungenutzte Agenten |
 | `key_expiry_warnings` | 1 Stunde | Sendet 7 Tage und 1 Tag vor dem Ablauf eines API-Schlüssels oder Plattform-Schlüssels eine E-Mail |
 | `model_lifecycle` | 1 Stunde | Sendet Ankündigungen und Warnungen zur Abschaltung von Modellen und stellt am Tag der Abschaltung auf den Ersatz um oder fügt ihn hinzu ([Modell-Lebenszyklus](../../concepts/model-lifecycle.md)) |
 

@@ -603,18 +603,14 @@ async fn settle(
 pub(crate) async fn look_after(
     state: &AppState,
 ) -> Result<(usize, usize), kaeso_store::StoreError> {
-    use super::media::{ASK_TIMEOUT, ASKED_AFTER, ASKED_AT_ONCE, ASKED_PER_RUN, GIVEN_UP_AFTER};
+    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN};
     use futures::stream::{self, StreamExt as _};
-    let now = state.clock.now();
-    super::media::renew_holds(
-        state,
-        store::unsettled_requests(&state.pg, now - GIVEN_UP_AFTER).await?,
-    )
-    .await;
+    let given_up = super::media::given_up_before(state);
+    super::media::renew_holds(state, store::unsettled_requests(&state.pg, given_up).await?).await;
     let rows = store::unsettled(
         &state.pg,
-        now - GIVEN_UP_AFTER,
-        now - ASKED_AFTER,
+        given_up,
+        super::media::asked_again(state),
         ASKED_PER_RUN,
     )
     .await?;
@@ -629,7 +625,7 @@ pub(crate) async fn look_after(
         .collect()
         .await;
     let done = billed.iter().filter(|b| **b).count();
-    let ended = end_overdue(state, now).await?;
+    let ended = end_overdue(state, given_up).await?;
     Ok((done + ended, billed.len() - done))
 }
 
@@ -638,11 +634,11 @@ pub(crate) async fn look_after(
 /// and one it still makes, or can't be asked about, ends as failed. Returns how many it ended.
 async fn end_overdue(
     state: &AppState,
-    now: time::OffsetDateTime,
+    given_up: time::OffsetDateTime,
 ) -> Result<usize, kaeso_store::StoreError> {
-    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN, GIVEN_UP_AFTER};
+    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN};
     use futures::stream::{self, StreamExt as _};
-    let rows = store::overdue(&state.pg, now - GIVEN_UP_AFTER, ASKED_PER_RUN).await?;
+    let rows = store::overdue(&state.pg, given_up, ASKED_PER_RUN).await?;
     let ended: Vec<bool> = stream::iter(rows)
         .map(|row| async move {
             let heard = tokio::time::timeout(ASK_TIMEOUT, last_word(state, &row))

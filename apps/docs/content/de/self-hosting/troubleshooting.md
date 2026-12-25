@@ -160,7 +160,7 @@ Jeder Code aus einer Authenticator-App wird abgelehnt, Single Sign-on schlägt f
 1. Führen Sie auf dem Server `timedatectl` aus und suchen Sie nach `System clock synchronized: yes`.
 2. Steht dort `no`, führen Sie `sudo timedatectl set-ntp true` aus. Bleibt die Uhr falsch, erlauben Sie ausgehendes UDP auf Port 123 oder tragen Sie einen Zeitserver Ihres Netzwerks ein.
 
-Solange die Uhr mehr als einen Tag abweicht, löscht Kaeso nichts, dessen Zeit scheinbar abgelaufen ist, etwa die Daten einer Organisation nach ihrer Frist. Das steht dann auch im Log.
+Solange die Uhr mehr als einen Tag abweicht, verschiebt Kaeso, was es nach dem Datum tut und nicht zurücknehmen kann: Es löscht keine Organisation nach ihrer Frist und stellt kein Projekt von einem Modell um, das scheinbar abgeschaltet ist. Das steht dann auch im Log. Anfrageprotokolle sind die Ausnahme: ClickHouse löscht sie nach der Uhr seines eigenen Servers. Geht sie um mehr als deren Aufbewahrungsdauer vor, löscht es sie zu früh.
 
 Container nutzen die Uhr des Servers, ein Neustart ist also nicht nötig. Eine Installation, die weder KPMR noch die Releases erreicht, kann eine falsche Uhr nicht bemerken.
 

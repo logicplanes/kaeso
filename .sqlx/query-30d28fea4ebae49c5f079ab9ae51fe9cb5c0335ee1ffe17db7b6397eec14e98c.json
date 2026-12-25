@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, request_id, params, prices, price_origin, status, progress, error, remixed_from, units, cost, created_at, completed_at, expires_at, accounted_at, tags, user_agent, alias, line, playground FROM videos WHERE accounted_at IS NULL AND created_at > $1 AND created_at <= $2 AND (checked_at IS NULL OR checked_at <= $2) ORDER BY checked_at NULLS FIRST, created_at, id LIMIT $3",
+  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, request_id, params, prices, price_origin, status, progress, error, remixed_from, units, cost, created_at, completed_at, expires_at, accounted_at, tags, user_agent, alias, line, playground FROM videos WHERE accounted_at IS NULL AND created_at > $1 AND (created_at <= $2 OR created_at > $4) AND (checked_at IS NULL OR checked_at <= $2 OR checked_at > $4) ORDER BY checked_at NULLS FIRST, created_at, id LIMIT $3",
   "describe": {
     "columns": [
       {
@@ -360,7 +360,8 @@
       "Left": [
         "Timestamptz",
         "Timestamptz",
-        "Int8"
+        "Int8",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -398,5 +399,5 @@
       false
     ]
   },
-  "hash": "268c5abed0b6d0c945f1380719673ae497543c7c512e939ddfcab5eb2c31a323"
+  "hash": "30d28fea4ebae49c5f079ab9ae51fe9cb5c0335ee1ffe17db7b6397eec14e98c"
 }

@@ -1,5 +1,4 @@
 pub mod cleanup;
-mod clock_check;
 pub mod key_expiry;
 pub mod kpmr;
 pub mod mcp_sync;
@@ -17,6 +16,7 @@ use kaeso_store::pg::{locks, try_with_advisory_lock};
 use tokio_util::sync::CancellationToken;
 
 use crate::services::kpmr::SyncError;
+use crate::services::server_clock::Doubt;
 use crate::state::AppState;
 
 #[derive(Debug, thiserror::Error)]
@@ -83,8 +83,37 @@ impl Ran {
     }
 }
 
-// How soon a job that deletes asks again whether the clock is right.
+/// The jobs whose work can't be taken back, or not without someone noticing, and is due by the
+/// date: they delete what was kept for its time, move projects off a model on its last day and
+/// warn of an expiry once.
+const BY_DATE: [&str; 5] = [
+    "cleanup",
+    "org_deletion",
+    "key_expiry_warnings",
+    "model_lifecycle",
+    "model_lines",
+];
+
+// The shortest time any of them goes by is a day.
+const CLOCK_TOLERATED: time::Duration = time::Duration::days(1);
+
+// How soon such a job asks again whether the clock is right.
 const CLOCK_RETRY: Duration = Duration::from_secs(300);
+
+// Why `job` must not run now. PostgreSQL often runs on the same server, so its clock alone proves
+// nothing.
+async fn doubt(state: &AppState, job: &str) -> Option<Doubt> {
+    if !BY_DATE.contains(&job) {
+        return None;
+    }
+    if let Ok(theirs) = kaeso_store::pg::now(&state.pg).await {
+        let off = state.clock.now() - theirs;
+        if off.abs() > CLOCK_TOLERATED {
+            return Some(Doubt::Off("PostgreSQL", off));
+        }
+    }
+    state.server_clock.doubt(CLOCK_TOLERATED)
+}
 
 #[derive(Clone, Copy)]
 pub struct Job {
@@ -309,20 +338,20 @@ pub async fn tick(state: &AppState, job: Job) -> Option<Duration> {
     None
 }
 
-/// One turn of a job's loop: a [`tick`], unless the job deletes for good and this server's clock
+/// One turn of a job's loop: a [`tick`], unless the job goes by the date and this server's clock
 /// may be wrong. Returns how long to wait for the next.
 pub async fn turn(state: &AppState, job: Job) -> Duration {
-    if let Some(doubt) = clock_check::doubt(state, job.name).await {
+    if let Some(doubt) = doubt(state, job.name).await {
         metrics::counter!(crate::metrics::JOB_RUNS, "job" => job.name, "outcome" => "skipped")
             .increment(1);
         match doubt {
-            clock_check::Doubt::Off(server, off) => tracing::warn!(
+            Doubt::Off(server, off) => tracing::warn!(
                 job = job.name,
                 compared_with = server,
                 days = off.whole_days(),
-                "this server's clock is more than a day off; the job deletes nothing until it is right"
+                "this server's clock is more than a day off; the job waits until it is right"
             ),
-            clock_check::Doubt::Unchecked => {
+            Doubt::Unchecked => {
                 tracing::debug!(
                     job = job.name,
                     "the job waits until another server has said the time"
