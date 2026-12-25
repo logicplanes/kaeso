@@ -1418,5 +1418,6 @@
   "The area the page is in, by the `area` of its item in the rail: marked there, and pressing it hides or shows the panel.": "Der Bereich, in dem die Seite liegt, nach dem `area` seines Eintrags in der Leiste: dort markiert, und ein Druck darauf blendet die Seiten aus oder ein.",
   "Names the navigation for screen readers.": "Benennt die Navigation für Screenreader.",
   "The panel of an area: its `AppSidebar.Title`, then `AppSidebar.Content`. It is asked for the area the pointer rests on, too.": "Die Seiten eines Bereichs: sein `AppSidebar.Title`, dann `AppSidebar.Content`. Auch nach dem Bereich, auf dem der Mauszeiger ruht, wird gefragt.",
-  "The app's areas, as an `AppSidebar.Rail`.": "Die Bereiche der App, als `AppSidebar.Rail`."
+  "The app's areas, as an `AppSidebar.Rail`.": "Die Bereiche der App, als `AppSidebar.Rail`.",
+  "Keeps the bar and the kinds of `tokens` in their places while the counts load, with a placeholder for each.": "Hält den Balken und die Arten aus `tokens` an ihrem Platz, während die Zahlen laden, mit einem Platzhalter für jede."
 }

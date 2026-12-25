@@ -70,7 +70,8 @@ function FailedCell({ o }: { o: Overview }) {
               loading={o.pointsLoading}
               error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
               onRetry={() => void o.daily.refetch()}
-              empty={!o.daily.isPending && o.now.errors === 0}
+              // Without its days it is a plain plate: they would stand at zero.
+              empty={o.pointsLoading || o.now.errors === 0}
               emptyText={t("project.overview.noErrors", "No failed requests")}
             />
           </div>
@@ -258,6 +259,7 @@ function TokenCell({ o }: { o: Overview }) {
           <div className="flex flex-col">
             <div className="mt-20">
               <UsageBreakdown
+                loading={o.loading}
                 tokens={{
                   input: sum((r) => r.input_tokens),
                   cacheRead: sum((r) => r.cache_read_tokens),

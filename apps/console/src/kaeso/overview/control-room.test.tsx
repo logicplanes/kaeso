@@ -322,6 +322,7 @@ describe("the analytics control room", () => {
       expect(main).not.toHaveTextContent(/\b300\b/);
       expect(main).not.toHaveTextContent("on average");
       expect(main).not.toHaveTextContent("No requests in this period");
+      expect(main.querySelector("path[data-partial], [data-latest]")).toBeNull();
       answer();
       await waitFor(() => expect(rows().getAllByRole("listitem")[0]).toHaveTextContent(/900$/));
       expect(main).not.toHaveTextContent(/\b300\b/);

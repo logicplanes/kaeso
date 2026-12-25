@@ -1418,5 +1418,6 @@
   "The area the page is in, by the `area` of its item in the rail: marked there, and pressing it hides or shows the panel.": "页面所在的区域，对应窄栏中条目的 `area`：该条目会被标记，点按它可隐藏或显示面板。",
   "Names the navigation for screen readers.": "为屏幕阅读器命名该导航。",
   "The panel of an area: its `AppSidebar.Title`, then `AppSidebar.Content`. It is asked for the area the pointer rests on, too.": "某个区域的面板：先是 `AppSidebar.Title`，然后是 `AppSidebar.Content`。指针所停区域的内容也会被请求。",
-  "The app's areas, as an `AppSidebar.Rail`.": "应用的各个区域，使用 `AppSidebar.Rail`。"
+  "The app's areas, as an `AppSidebar.Rail`.": "应用的各个区域，使用 `AppSidebar.Rail`。",
+  "Keeps the bar and the kinds of `tokens` in their places while the counts load, with a placeholder for each.": "在数字加载期间，让条形图和 `tokens` 中的各个类型保持原位，每个数字处显示占位符。"
 }
