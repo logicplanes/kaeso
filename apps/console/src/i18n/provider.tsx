@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { apply, load, resolve, storeChoice, storedChoice, type Loaded, type LocaleChoice } from "./index";
+import { apply, load, resolve, showsWith, storeChoice, storedChoice, type Loaded, type Locale, type LocaleChoice } from "./index";
 
 const Change = createContext<(choice: LocaleChoice) => Promise<void>>(async () => undefined);
 
@@ -9,11 +9,10 @@ export function I18nProvider({ initial, children }: { initial: Loaded; children:
   const shown = useRef(initial.locale);
   const latest = useRef(0);
   const queryClient = useQueryClient();
-  const change = useCallback(
-    async (choice: LocaleChoice) => {
-      storeChoice(choice);
+  const show = useCallback(
+    async (locale: Locale, instead?: "en") => {
       const ask = ++latest.current;
-      const next = await load(resolve(choice));
+      const next = await load(locale, instead);
       if (ask !== latest.current) return;
       apply(next);
       if (shown.current === next.locale) return;
@@ -23,6 +22,15 @@ export function I18nProvider({ initial, children }: { initial: Loaded; children:
     },
     [queryClient],
   );
+  const change = useCallback(
+    (choice: LocaleChoice) => {
+      storeChoice(choice);
+      return show(resolve(choice));
+    },
+    [show],
+  );
+
+  useEffect(() => showsWith(show), [show]);
 
   useEffect(() => {
     const follow = () => {
