@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Section, SettingsGroup, SettingsRow, Switch } from "@logicplanes/kaeso-ui";
+import { Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { ModelLifecycleSettings } from "~/api/generated/types";
 import { modelLifecycleQuery } from "~/api/queries/project-settings";
@@ -7,6 +7,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function ModelLifecycleSection({ org, project, canChange, archived }: { org: string; project: string; canChange: boolean; archived: boolean }) {
   const needs = useNeedsRight(org, project);
@@ -15,6 +16,7 @@ export function ModelLifecycleSection({ org, project, canChange, archived }: { o
   const save = useApiMutation({
     mutationFn: async (body: ModelLifecycleSettings) =>
       data(await api.PUT("/platform/v1/orgs/{org}/projects/{project}/model-lifecycle", { params: { path: { org, project } }, body })),
+    answers: query,
     invalidates: [query.queryKey],
     onSuccess: () => toast.success(t("project.lifecycle.saved", "Model retirement settings saved")),
   });
@@ -25,13 +27,12 @@ export function ModelLifecycleSection({ org, project, canChange, archived }: { o
       title={title}
       description={description}
       control={
-        <Switch
+        <SavedSwitch
           aria-label={title}
           checked={!!s?.[key]}
           disabled={!s || !!locked}
           {...(locked ? { disabledReason: locked } : {})}
-          loading={save.isPending && save.variables?.[key] !== s?.[key]}
-          onCheckedChange={(v) => s && save.mutate({ ...s, [key]: v })}
+          save={(v) => (s ? save.mutateAsync({ ...s, ...(save.isPending ? save.variables : {}), [key]: v }) : undefined)}
         />
       }
     />

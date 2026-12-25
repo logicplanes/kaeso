@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CodeBlock, Link, Section, SettingsGroup, SettingsRow, Skeleton, Status, Switch } from "@logicplanes/kaeso-ui";
+import { CodeBlock, Link, Section, SettingsGroup, SettingsRow, Skeleton, Status } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { UsageReportView } from "~/api/generated/types";
@@ -10,6 +10,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { RowsLoading } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export const USAGE_REPORT_DOCS = "/self-hosting/usage-report";
 
@@ -90,6 +91,7 @@ export function UsageReportSettings() {
 function UsageReportRows({ r }: { r: UsageReportView }) {
   const save = useApiMutation({
     mutationFn: async (enabled: boolean) => data(await api.PATCH("/platform/v1/instance/usage-report", { body: { enabled } })),
+    answers: usageReportQuery,
     invalidates: [["instance", "usage-report"]],
     onSuccess: (v) =>
       toast.success(
@@ -98,7 +100,6 @@ function UsageReportRows({ r }: { r: UsageReportView }) {
           : t("instance.usageReport.turnedOff", "Kaeso doesn't send the usage report"),
       ),
   });
-  const on = save.isPending && save.variables !== undefined ? save.variables : r.enabled;
   const stopped = r.stopped_by !== null;
   const byConfig = r.config === true && !stopped;
   return (
@@ -108,12 +109,12 @@ function UsageReportRows({ r }: { r: UsageReportView }) {
           title={t("instance.usageReport.send", "Send the usage report")}
           description={switchText(r)}
           control={
-            <Switch
+            <SavedSwitch
               aria-label={t("instance.usageReport.send", "Send the usage report")}
-              checked={byConfig || (on && !stopped)}
-              disabled={stopped || byConfig || save.isPending}
+              checked={byConfig || (r.enabled && !stopped)}
+              disabled={stopped || byConfig}
               {...(r.stopped_by ? { disabledReason: stoppedText(r.stopped_by) } : byConfig ? { disabledReason: onInConfig() } : {})}
-              onCheckedChange={(next) => save.mutate(next)}
+              save={(next) => save.mutateAsync(next)}
             />
           }
         />

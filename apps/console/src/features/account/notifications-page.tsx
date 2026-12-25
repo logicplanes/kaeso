@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banner, Section, Select, SettingsGroup, SettingsRow, Status, Switch } from "@logicplanes/kaeso-ui";
+import { Banner, Section, Select, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { NotificationDelivery } from "~/api/generated/types";
@@ -9,6 +9,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { areaName, deliveryOptions, kindWords } from "~/kaeso/notification-kinds";
 import { SettingsLoading, headingLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 type Change = { kind: string; delivery: NotificationDelivery };
 
@@ -58,11 +59,11 @@ export function NotificationsPage() {
                         kind.always ? (
                           <Status tone="neutral">{t("account.alwaysSent", "Always sent")}</Status>
                         ) : kind.scheduled ? (
-                          <Switch
+                          <SavedSwitch
                             aria-label={words.name}
-                            checked={value !== "off"}
-                            disabled={!sends || save.isPending}
-                            onCheckedChange={(on) => save.mutate({ kind: kind.kind, delivery: on ? "now" : "off" })}
+                            checked={kind.delivery !== "off"}
+                            disabled={!sends}
+                            save={(on) => save.mutateAsync({ kind: kind.kind, delivery: on ? "now" : "off" })}
                           />
                         ) : (
                           <Select

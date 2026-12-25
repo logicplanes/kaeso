@@ -12,7 +12,6 @@ import {
   Link,
   List,
   Status,
-  Switch,
   Text,
   Select,
   Toolbar,
@@ -34,6 +33,7 @@ import { toast } from "~/shell/toast";
 import { PhoneFilters } from "~/kaeso/phone-filters";
 import { usePhone } from "~/shell/use-phone";
 import type { ToolState, ToolsSearch } from "./tools-page";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const STATES: ToolState[] = ["on", "off", "changed"];
 
@@ -170,7 +170,7 @@ export function ToolsTab({
             id: x.id,
             textValue: x.exposed_name,
             leading: (
-              <Switch
+              <SavedSwitch
                 size="sm"
                 aria-label={t("project.tools.offer", "Offer {tool}", { tool: x.exposed_name })}
                 checked={x.enabled}
@@ -180,7 +180,7 @@ export function ToolsTab({
                   : x.state !== "active"
                     ? { disabledReason: t("project.tools.waitsForReview", "Waits for review") }
                     : {})}
-                onCheckedChange={(enabled) => toggle.mutate({ tool: x, enabled })}
+                save={(enabled) => toggle.mutateAsync({ tool: x, enabled })}
               />
             ),
             title: <Code>{x.exposed_name}</Code>,
