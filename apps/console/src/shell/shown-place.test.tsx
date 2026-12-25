@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ORG, PROJECT, project, signedIn } from "~/test/fixtures";
 import { apiKey, projectData } from "~/test/fixtures/project";
 import { on, page, type ApiRequest } from "~/test/network";
 import { renderApp } from "~/test/render";
-import { pageShape } from "./shown-place";
+import { createAppRouter } from "~/router";
+import { PagePending } from "./route-pending-load";
+import { KEEPS } from "./shown-place";
 
 const OTHER = "proj_01J9Z8QK3V5T7X9B1D3F5H7K9Q";
 const at = (id: string, path = "limits") => `/orgs/${ORG}/projects/${id}/${path}`;
@@ -30,6 +33,11 @@ function twoProjects() {
 }
 
 describe("the page and the name beside it while another project loads", () => {
+  it("shows the shape's bars when the router shows them on any other way, so an ordinary answer flashes none", () => {
+    const later = /\[data-bars-later\] \{\s*--k-skeleton-delay: (\d+)ms;/.exec(readFileSync("src/styles.css", "utf8"))?.[1];
+    expect(KEEPS + Number(later)).toBe(createAppRouter().options.defaultPendingMs);
+  });
+
   it("change together: the last page is gone, with its buttons, before the next name stands there", async () => {
     const arrive = twoProjects();
     const { router } = await renderApp(at(PROJECT));
@@ -53,7 +61,10 @@ describe("the page and the name beside it while another project loads", () => {
     // In the same moment, never an empty page.
     expect(main().getByRole("heading", { name: "Limits", level: 1 })).toBeInTheDocument();
     expect(empty).toBe(0);
-    expect(await main().findByLabelText("Loading")).toBeInTheDocument();
+    // Its bars come no sooner than on any other way, which the stylesheet says.
+    const shape = await main().findByLabelText("Loading");
+    expect(shape.closest("[data-bars-later]")).toBeInTheDocument();
+    expect(shape.closest("[data-bars-at-once]")).toBeNull();
     // Past the second after which the router shows a slow page's shape itself.
     await wait(1100);
     expect(named()).toBe("Search ranking");
@@ -85,7 +96,7 @@ describe("the page and the name beside it while another project loads", () => {
   }, 15_000);
 
   it("keeps both the last page's when the shape can't be loaded, until the next page is there", async () => {
-    const load = vi.spyOn(pageShape, "load").mockRejectedValue(new Error("offline"));
+    const load = vi.spyOn(PagePending, "preload").mockRejectedValue(new Error("offline"));
     onTestFinished(() => load.mockRestore());
     const arrive = twoProjects();
     const { router } = await renderApp(at(PROJECT));

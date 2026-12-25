@@ -1,16 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Outlet, useLocation, useRouterState } from "@tanstack/react-router";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { placeOf } from "./areas";
-
-/** The page's shape, which the sidebar's menus load ahead. */
-export const pageShape = lazyModule(() => import("./page-pending"), { base: () => import.meta.url });
+import { PagePending } from "./route-pending-load";
 
 /**
  * So long the last page may stay while the next place's loads: a page that is there at once then follows without a shape between
- * them. Under the 150 ms of the router's own shape in a small window, whose code comes only then and leaves the page empty first.
+ * them. The names must not wait longer than that; the shape's bars do, as long as on every other way (styles.css).
  */
-const KEEPS = 100;
+export const KEEPS = 100;
 
 interface Shown {
   /** The address of what is on screen, which the sidebar speaks of. */
@@ -43,7 +40,7 @@ export function ShownPlace({ children }: { children: ReactNode }) {
     let live = true;
     // The last page leaves for the next one's shape, never for an empty page: without it both stay until the next page is there.
     const leave = () =>
-      pageShape.load().then(
+      PagePending.preload().then(
         () => live && setLeftFor(next),
         () => undefined,
       );
@@ -65,6 +62,5 @@ export const useShown = (): Shown => useContext(ShownContext);
 /** The page of the place the sidebar names. */
 export function ShownPage() {
   const { between } = useShown();
-  const Shape = pageShape.current()?.PagePending;
-  return between && Shape ? <Shape /> : <Outlet />;
+  return between ? <PagePending early /> : <Outlet />;
 }
