@@ -1730,7 +1730,7 @@
     content: attr(data-char);
   }
 }
-/* A character that joins a rolling number, such as the fifth digit of 10,000: it widens in from nothing. */
+/* A character that joins a rolling number, such as the fifth digit of 10,000: it drops in as it fades in. */
 @utility digit-enter {
   transition-property: opacity, translate;
   transition-duration: var(--k-duration-roll);
