@@ -52,7 +52,7 @@ export const KAESO_DIALOG_DEFAULT_VARIANTS = { size: "md", anchor: "top" } as co
 const BACKDROP = "fixed inset-0 z-50 bg-overlay backdrop-motion away";
 const DIALOG_VIEWPORT = "foot:phone-dialog-room fixed inset-0 z-50 flex flex-col items-center px-16 py-24";
 const DIALOG_POPUP =
-  "relative flex dialog-limits shrink-0 flex-col overflow-hidden rounded-dialog layer-tone bg-raised text-fg shadow-dialog outline-none dialog-motion away foot:phone-dialog foot:phone-plate foot:w-full";
+  "relative flex dialog-limits min-h-0 flex-col overflow-hidden rounded-dialog layer-tone bg-raised text-fg shadow-dialog outline-none dialog-motion away foot:phone-dialog foot:phone-plate foot:w-full";
 
 const DialogBusy = createContext(false);
 const LayerSlots = createContext({ toolbar: true, footerStart: true });

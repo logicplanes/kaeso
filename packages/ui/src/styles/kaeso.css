@@ -2486,11 +2486,16 @@
   max-height: calc(100dvh - 48px);
   max-width: calc(100vw - 32px);
 }
-/* Every dialog's head stands on one line, a sixth down the window; one too tall for that rises until it fits. */
+/* Every dialog's head stands on one line, a sixth down the window, and its foot at least 24px above the window's; between them
+   the body scrolls. Only a window too low for that has it at the top, in the app for Mac under the line of its buttons. */
 @utility dialog-line {
   &::before {
     content: "";
-    flex: 0 1 calc(16vh - 24px);
+    flex: none;
+    height: calc(16vh - 24px);
+    @media (height < 560px) {
+      height: max(0px, var(--k-shell-titlebar, 0px) - 24px);
+    }
   }
 }
 

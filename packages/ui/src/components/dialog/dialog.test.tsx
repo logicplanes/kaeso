@@ -1000,9 +1000,9 @@ describe("StepDialog", () => {
       expect(shownStep(dialog)).toHaveAttribute("data-enter", "back");
       expect(screen.getByRole("textbox", { name: "Field 1" })).toHaveFocus();
     });
-    it("lets the room above a tall step give way, and never less than 24px of it", () => {
+    it("keeps the room above a tall step, and gives it up only in a low window", () => {
       const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
-      expect(css).toMatch(/@utility dialog-line \{\s*&::before \{\s*content: "";\s*flex: 0 1 calc\(16vh - 24px\);/);
+      expect(css).toMatch(/@utility dialog-line \{\s*&::before \{\s*content: "";\s*flex: none;\s*height: calc\(16vh - 24px\);\s*@media \(height < 560px\)/);
       expect(css).toMatch(/@utility dialog-limits \{\s*max-height: calc\(100dvh - 48px\);/);
     });
     it("keeps its top edge between steps: the popup hangs from the line all dialogs share, its frame fills it and nothing else pins it", async () => {
@@ -1011,7 +1011,7 @@ describe("StepDialog", () => {
       const dialog = screen.getByRole("dialog");
       expect(dialog.parentElement).toHaveClass("fixed", "inset-0", "flex", "flex-col", "items-center", "dialog-line", "py-24");
       expect(dialog.parentElement).not.toHaveClass("justify-center");
-      expect(dialog).toHaveClass("dialog-limits", "shrink-0");
+      expect(dialog).toHaveClass("dialog-limits", "min-h-0");
       expect(dialog.querySelector("[data-dialog-frame]")).toHaveClass("flex-1", "min-h-0");
       await userEvent.click(screen.getByRole("button", { name: "Continue" }));
       expect(dialog.getAttributeNames().filter((n) => n.startsWith("data-step"))).toEqual([]);
@@ -1473,6 +1473,30 @@ describe("what leaves and what stays", () => {
     expect(cancel).toHaveFocus();
     expect(cancel).toHaveClass("focus-ring");
     expect(cancel.className).not.toMatch(/(^| )focus:/);
+  });
+  it("takes two quick presses on Continue for one: until the next step has arrived, its button and Enter wait", async () => {
+    const steps = ["one", "two", "three"].map((id) => ({ id, title: `Step ${id}`, content: <input aria-label={id} /> }));
+    render(<StepDialog open title="Create key" submitLabel="Create key" onSubmit={vi.fn()} steps={steps} />);
+    await frames();
+    let arrived = () => {};
+    const arrival = { playState: "running", finished: new Promise<void>((resolve) => (arrived = resolve)) };
+    const playing = vi
+      .spyOn(Element.prototype, "getAnimations")
+      .mockImplementation(() => (arrival.playState === "running" ? [arrival as unknown as Animation] : []));
+    const foot = () => screen.getByRole("dialog").querySelector<HTMLElement>("[data-dialog-footer]")!;
+    arrival.playState = "finished";
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    arrival.playState = "running";
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "two" }), { key: "Enter" });
+    expect(screen.getByRole("heading", { name: "Step two" })).toBeVisible();
+    arrival.playState = "finished";
+    arrived();
+    await frames();
+    expect(foot().style.pointerEvents).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("heading", { name: "Step three" })).toBeVisible();
+    playing.mockRestore();
   });
   it("counts the steps beside the task and makes the question the headline", async () => {
     render(

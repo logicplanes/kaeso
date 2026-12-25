@@ -115,13 +115,32 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
     moved.current = false;
     focusDialogSection(sections.current[index]);
   }, [index]);
+  // Two quick presses are one: until a step has arrived, neither its main button nor Enter takes the second for an answer to it.
+  const arriving = () => !!sections.current[index]?.getAnimations?.().some((a) => a.playState === "running");
+  useLayoutEffect(() => {
+    const section = sections.current[index];
+    const arrival = section?.getAnimations?.()[0];
+    const frame = section?.closest<HTMLElement>("[data-dialog-frame]");
+    const foot = frame?.querySelector<HTMLElement>("[data-dialog-footer]");
+    if (!arrival || !frame || !foot) return;
+    // The press falls through to the frame then, which would take the focus from the step's first field.
+    const keep = (e: globalThis.MouseEvent) => void (e.target === frame && e.preventDefault());
+    const free = () => {
+      foot.style.pointerEvents = "";
+      frame.removeEventListener("mousedown", keep);
+    };
+    foot.style.pointerEvents = "none";
+    frame.addEventListener("mousedown", keep);
+    arrival.finished.then(free, free);
+    return free;
+  }, [index]);
   const step = steps[Math.min(index, steps.length - 1)];
   const last = index >= steps.length - 1;
   const blocked = step?.blockedReason;
   if (refused && refused !== blocked) setRefused(null);
   const next = () => {
     if (blocked) return setRefused(blocked);
-    if (submitting || continuing) return;
+    if (submitting || continuing || arriving()) return;
     if (last) return onSubmit();
     const check = step?.onContinue;
     if (!check) return go(index + 1);

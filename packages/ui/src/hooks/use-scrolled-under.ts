@@ -7,7 +7,8 @@ export function useScrolledUnder<T extends HTMLElement>() {
   const check = useCallback(() => {
     const el = ref.current;
     if (!el || el.closest("[data-resizing]")) return;
-    setUnder(el.scrollHeight - el.scrollTop - el.clientHeight > 1);
+    // A few pixels are the underline of a last link or a rounded edge, not more to read.
+    setUnder(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
     setScrolled(el.scrollTop > 0);
   }, []);
   useEffect(() => {
