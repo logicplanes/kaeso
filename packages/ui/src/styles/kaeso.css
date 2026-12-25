@@ -697,8 +697,10 @@
   :root:not([data-shell]) [data-app-frame]:has([data-page-bar]):not(:has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] {
     padding-top: env(safe-area-inset-top, 0px);
   }
-  /* A window's tabs keep the button that opens the navigation beside them. */
-  [data-app-frame]:has(> [data-phone-bar] [data-frame-band]) [data-sidebar-expand] {
+  /* A window's tabs keep the button that opens the navigation beside them, and so does the frame's bar on a page whose
+     header doesn't start with one. */
+  [data-app-frame]:has(> [data-phone-bar] [data-frame-band]) [data-sidebar-expand],
+  [data-sidebar-expand]:not([data-page-bar] *) {
     display: none;
   }
 }

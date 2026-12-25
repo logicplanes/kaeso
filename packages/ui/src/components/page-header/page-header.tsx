@@ -30,7 +30,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
   const Heading = useAppFrame().embedded ? "h2" : "h1";
   const wide = useWide();
   return (
-    <header ref={ref} data-page-bar="" className={cn("flex shrink-0 items-center", KAESO_PAGE_HEADER_VARIANTS.size.md.classes, className)}>
+    <header ref={ref} {...(start ? { "data-page-bar": "" } : {})} className={cn("flex shrink-0 items-center", KAESO_PAGE_HEADER_VARIANTS.size.md.classes, className)}>
       {start}
       {title && (
         <div className="flex min-w-0 flex-auto flex-col lg:contents">
