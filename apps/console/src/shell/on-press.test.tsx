@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { useQuery } from "@tanstack/react-query";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { Button, Dialog } from "@logicplanes/kaeso-ui";
@@ -141,6 +141,17 @@ describe("a part whose code comes with the first press", () => {
     await answer("arrive");
     expect(screen.getByRole("dialog", { name: "checkout-web" })).toBeInTheDocument();
     expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives the focus back to the button when it closes, also when its code came after the press", async () => {
+    const { load, answer } = late();
+    const Page = page(load);
+    const { user } = await renderUi(<Page />);
+    await user.click(button());
+    await answer("arrive");
+    expect(screen.getByRole("dialog", { name: "checkout-web" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(button()).toHaveFocus());
   });
 
   it("stays quiet when only the early fetch failed", async () => {
