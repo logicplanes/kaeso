@@ -272,6 +272,82 @@ async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: n
   return box;
 }
 
+test("every window with a mouse has the sidebar's rail, and the panel comes over the page of a small one", async ({ page }) => {
+  await signInAsOwner(page);
+  const org = orgOf(page);
+  await page.goto(`/orgs/${org}/projects`);
+  const name = page.getByRole("heading", { level: 1, name: "Projects" });
+  const rail = page.locator("[data-sidebar-rail]");
+  const panel = page.locator("[data-sidebar-panel]");
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [959, 700],
+    [700, 700],
+    [639, 479],
+    [480, 400],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(name).toBeVisible();
+    expect(await boxOf(rail), `the rail at ${width}px`).toMatchObject({ x: 0, width: 52 });
+    expect((await boxOf(page.locator("[data-page-bar]"))).height, `the header at ${width}px`).toBe(52);
+    await expect(page.locator("[data-phone-nav], [data-nav-sheet]")).toHaveCount(0);
+  }
+
+  await page.setViewportSize({ width: 700, height: 700 });
+  const main = await boxOf(page.locator("[data-sidebar-follows]"));
+  await page.keyboard.press("[");
+  await expect(panel).toHaveAttribute("data-panel-over");
+  expect(await boxOf(page.locator("[data-sidebar-follows]")), "the page stays where it is").toEqual(main);
+  await page.keyboard.press("Escape");
+  await expect(panel).not.toHaveAttribute("data-panel-over");
+  const button = page.getByRole("button", { name: "Expand sidebar" });
+  await button.click();
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await button.click();
+  await panel.getByRole("link", { name: "Providers" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Providers" })).toBeVisible();
+  await expect(panel).not.toHaveAttribute("data-panel-over");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(panel).not.toHaveAttribute("data-panel-hidden");
+});
+
+test("on a tablet held upright, the first press on an area shows its pages, the next one opens it, and one beside them only closes them", async ({ page }) => {
+  await signInAsOwner(page);
+  const org = orgOf(page);
+  const browser = page.context().browser();
+  if (!browser) throw new Error("no browser");
+  const context = await browser.newContext({
+    viewport: { width: 820, height: 1180 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: "reduce",
+    storageState: await page.context().storageState(),
+  });
+  const tablet = await context.newPage();
+  await tablet.goto(`/orgs/${org}/projects`);
+  await expect(tablet.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
+  const panel = tablet.locator("[data-sidebar-panel]");
+  const settings = tablet.locator("[data-sidebar-rail] [data-area=settings]");
+  expect(await boxOf(settings)).toMatchObject({ width: 44, height: 44 });
+  // The part of the sidebar that listens to the page arrives once the page is idle.
+  await tablet.waitForLoadState("networkidle");
+  await settings.tap();
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await expect(tablet).toHaveURL(/\/projects$/);
+  await tablet.touchscreen.tap(760, 1100);
+  await expect(panel).not.toHaveAttribute("data-panel-over");
+  await expect(tablet).toHaveURL(/\/projects$/);
+  await settings.tap();
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await settings.tap();
+  await expect(tablet).toHaveURL(/\/settings\//);
+  await expect(panel).not.toHaveAttribute("data-panel-over");
+  await context.close();
+});
+
 test("on a phone, one bar of 48px holds the menu button, the page's name over where it is, and stays while the tabs scroll away", async ({ page }) => {
   await signInAsOwner(page);
   const org = orgOf(page);
