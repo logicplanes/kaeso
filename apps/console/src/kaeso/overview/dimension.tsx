@@ -214,11 +214,14 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const beforeLogged = before.to > shiftDay(utcDay(new Date()), -LOG_DAYS);
   const openMover = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key, active.has(key) ? o : before)}` }) : open;
   const nothing = (r: UsageRow): UsageRow => ({ ...r, requests: 0 });
-  const moved = [
-    ...entities.flatMap((e) => (e.delta ? [{ row: e.row, delta: e.delta, change: e.change }] : [])),
-    ...stopped.map((row) => ({ row, delta: -row.requests, change: changes.of("requests", nothing(row)) })),
-  ]
-    .filter(() => !changes.tooNew)
+  const moved = (
+    changes.tooNew
+      ? []
+      : [
+          ...entities.flatMap((e) => (e.delta ? [{ row: e.row, delta: e.delta, change: e.change }] : [])),
+          ...stopped.map((row) => ({ row, delta: -row.requests, change: changes.of("requests", nothing(row)) })),
+        ]
+  )
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
     .slice(0, TOP);
   const mover = (e: (typeof moved)[number]): RankItem => ({

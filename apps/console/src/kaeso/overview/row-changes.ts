@@ -44,7 +44,7 @@ export function useRowChanges(c: Comparison, by: GroupBy, { enabled = true, stal
   return {
     ready,
     tooNew: c.tooNew === true,
-    pending: on && (c.tooNew === undefined || asked.some((q) => q.isPending)),
+    pending: on && (stale || c.tooNew === undefined || asked.some((q) => q.isPending)),
     failed: asked.some((q) => q.isError),
     refetch: () => void asked.filter((q) => q.isError).forEach((q) => void q.refetch()),
     /** The rows of the days before. */
