@@ -259,15 +259,13 @@ describe("the organization's limits", () => {
     expect(requests("GET", "orgs/:org/groups")).toHaveLength(0);
   });
 
-  it("changes a limit's projects and removes one", async () => {
+  it("opens a limit from its row, changes its projects and removes it", async () => {
     signedIn();
     stub([orgLimit()]);
     on("PATCH", ONE, ({ body }: { body: Record<string, unknown> }) => orgLimit({ ...(body as Partial<OrgLimitView>), revision: 3 }));
     on("DELETE", ONE, () => new Response(null, { status: 204 }));
     const { user } = await renderApp(PATH);
-    await cell(/^Spend budget/);
-    await user.click(screen.getByRole("button", { name: "Actions for the monthly spend budget of 200 USD" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    await user.click(await cell(/^Spend budget/));
     const dialog = await screen.findByRole("dialog", { name: "Edit limit" });
     await user.click(within(dialog).getByRole("combobox", { name: "Counts requests in" }));
     await user.click(await screen.findByRole("option", { name: "Checkout assistant" }));

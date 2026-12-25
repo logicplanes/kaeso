@@ -124,7 +124,7 @@
   "Authenticator setup": "身份验证器设置",
   "Balances the lines of a heading that wraps.": "让换行标题的各行长度均衡。",
   "Basic": "基础",
-  "Before everything: AppFrame.MenuButton, which shows while a wide screen's sidebar is collapsed (on a phone the frame's phone bar opens the navigation).": "位于最前：AppFrame.MenuButton，在宽屏侧边栏收起时显示（手机上由框架的顶栏打开导航）。",
+  "Before everything: AppFrame.MenuButton, which opens the navigation under 1024px and shows beside a wide window only while its sidebar is collapsed; an editor puts its way back there instead.": "位于最前：AppFrame.MenuButton，在 1024px 以下打开导航，在宽窗口中仅当侧边栏收起时显示；编辑器则在此处放置返回按钮。",
   "Below 1024px, wraps onto at most two lines and always keeps their room, so a line that arrives late, such as a chart's note, moves nothing under it; from 1024px it keeps one.": "在 1024px 以下最多换成两行，并始终保留两行的空间，这样稍后才到的一行文字（例如图表的说明）不会推动下方的内容；从 1024px 起保持一行。",
   "Blocks the rest of the page while the menu is open.": "菜单打开时阻止与页面其余部分交互。",
   "Budget": "预算",
@@ -1396,5 +1396,6 @@
   "On a phone the column headings are read only by screen readers, for a table whose cells there hold two lines that need no heading, such as a request over its time. Its columns can't be sorted there, so offer the order elsewhere.": "在手机上，列标题仅供屏幕阅读器朗读，用于单元格以两行显示且无需标题的表格，例如请求及其下方的时间。此时无法按列排序，请在别处提供排序。",
   "On a phone the metadata takes a line of its own under the text, for a meter or several badges that need the row's width.": "在手机上，元数据在文本下方单独占一行，用于需要整行宽度的计量条或多个徽章。",
   "Where the values stand: `beside` the plot on its right, or `inside` it on their lines, so the plot takes the whole width and names three or four dates. By default `inside` on a phone and `beside` elsewhere.": "数值的位置：`beside` 在绘图区右侧，`inside` 在绘图区内的刻度线上，这样绘图区占满整个宽度，并标出三到四个日期。默认在手机上为 `inside`，其他情况为 `beside`。",
-  "Where the values stand: `beside` the plot on its right, or `inside` it, where the bars leave room only for the values of the highest and the lowest line. By default `inside` on a phone and `beside` elsewhere; horizontal bars always name their values beside them.": "数值的位置：`beside` 在绘图区右侧，`inside` 在绘图区内，此时柱形只为最高和最低刻度线的数值留出空间。默认在手机上为 `inside`，其他情况为 `beside`；横向柱形始终在旁边标出数值。"
+  "Where the values stand: `beside` the plot on its right, or `inside` it, where the bars leave room only for the values of the highest and the lowest line. By default `inside` on a phone and `beside` elsewhere; horizontal bars always name their values beside them.": "数值的位置：`beside` 在绘图区右侧，`inside` 在绘图区内，此时柱形只为最高和最低刻度线的数值留出空间。默认在手机上为 `inside`，其他情况为 `beside`；横向柱形始终在旁边标出数值。",
+  "Under the title, 12px and quiet, in the bar of a small window: the project or area the page belongs to, which the sidebar says beside a wide one.": "在小窗口的顶栏中位于标题下方，12px，颜色较浅：页面所属的项目或区域；在宽窗口中由侧边栏说明。"
 }

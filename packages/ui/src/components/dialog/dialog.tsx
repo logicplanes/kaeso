@@ -598,6 +598,7 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
       >
         {stack.map((l, i) => (
           <div
+            data-dialog-layer=""
             key={i}
             ref={(el) => {
               sections.current[i] = el;

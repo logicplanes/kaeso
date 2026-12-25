@@ -1529,6 +1529,10 @@
 @utility phone-dialog-frame {
   width: 100%;
   max-width: none;
+  /* One whose pages take each other's place keeps one height, so neither a page nor its rows' arrival moves its head. */
+  &:has([data-dialog-layer]) {
+    height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
+  }
   max-height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
