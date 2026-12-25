@@ -122,18 +122,7 @@ async function atTheFoot(dialog: Locator) {
   return g;
 }
 
-async function centredAtNaturalSize(dialog: Locator) {
-  if (await onPhone(dialog.page())) return atTheFoot(dialog);
-  await expect(dialog).not.toHaveAttribute("data-resizing");
-  const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
-  expect(Math.abs(g.cy)).toBeLessThanOrEqual(1);
-  expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
-  expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
-  expect(g.fixed).toBe("");
-  return g;
-}
-
-const anchorTop = async (page: Page) => Number(await page.evaluate("Math.max(16, innerHeight * 0.12)"));
+const anchorTop = async (page: Page) => Number(await page.evaluate("innerHeight * 0.16"));
 const heldTop = async (page: Page) => ((await onPhone(page)) ? null : anchorTop(page));
 
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
@@ -185,12 +174,6 @@ const footHeld = ({ samples }: Motion) => {
   const foot = (samples[0]?.top ?? 0) + (samples[0]?.h ?? 0);
   return samples.every((s) => Math.abs(s.top + s.h - foot) <= 1);
 };
-
-function expectCentredAndSmooth(motion: Motion, phone: boolean, key: "h" | "w" = "h") {
-  if (phone) expect(footHeld(motion)).toBe(true);
-  else for (const s of motion.samples) expect(Math.abs(s.cy)).toBeLessThanOrEqual(1);
-  expectSmooth(motion, key);
-}
 
 /** `top` is where the dialog's top edge stays; null on a phone, where its foot does. */
 function expectAnchoredAndSmooth(motion: Motion, top: number | null, key: "h" | "w" = "h") {
@@ -310,7 +293,7 @@ for (const [viewport, colorScheme] of [
 ] as const) {
   test.describe(() => {
     test.use({ hasTouch: viewport.width < 640 });
-  test(`two-factor setup turns into the recovery codes in the same dialog, centered or on a phone at the foot (${viewport.width}px, ${colorScheme})`, async ({
+  test(`two-factor setup turns into the recovery codes in the same dialog, its head held or on a phone its foot (${viewport.width}px, ${colorScheme})`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme });
@@ -321,17 +304,17 @@ for (const [viewport, colorScheme] of [
     await page.getByRole("button", { name: "Set up" }).click();
     const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
     await expect(dialog.getByRole("img", { name: "QR code to add Kaeso to an authenticator app" })).toBeVisible();
-    await centredAtNaturalSize(dialog);
+    await anchoredAtNaturalSize(page, dialog);
     const secret = ((await dialog.locator("code").first().textContent()) ?? "").replace(/ /g, "");
     const motion = await record(page, async () => {
       await dialog.getByRole("textbox", { name: "Code from the app" }).fill(totp(secret));
       await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();
     });
     const codes = page.getByRole("dialog", { name: "Store your recovery codes" });
-    if (viewport.width < 640) expect(footHeld(motion)).toBe(true);
-    else for (const s of motion.samples) expect(Math.abs(s.cy)).toBeLessThanOrEqual(1);
-    if (moved(motion)) expectCentredAndSmooth(motion, viewport.width < 640);
-    await centredAtNaturalSize(codes);
+    const top = await heldTop(page);
+    expect(top === null ? footHeld(motion) : motion.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
+    if (moved(motion)) expectAnchoredAndSmooth(motion, top);
+    await anchoredAtNaturalSize(page, codes);
     await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();
     const recovery = (await codes.locator("pre").first().innerText()).trim().split(/\s+/)[0] ?? "";
     await codes.getByRole("checkbox", { name: "I stored these codes" }).click();

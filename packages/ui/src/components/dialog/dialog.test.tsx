@@ -984,7 +984,24 @@ describe("StepDialog", () => {
     const fixedSizes = (dialog: HTMLElement) =>
       [dialog, ...dialog.querySelectorAll<HTMLElement>("*")].filter((el) => el.style.height || el.style.minHeight || el.style.maxHeight || el.style.width);
 
+    const byPointer = () => document.documentElement.setAttribute("data-k-pointer", "");
+    afterEach(() => document.documentElement.removeAttribute("data-k-pointer"));
+
+    it("is there at once after a key, so whoever types ahead of it is not kept waiting, and a key held down answers one step", async () => {
+      render(<Heights heights={[40, 300, 40]} />);
+      await frames();
+      const dialog = screen.getByRole("dialog");
+      const field = (name: string) => screen.getByRole("textbox", { name });
+      fireEvent.keyDown(field("Field 1"), { key: "Enter" });
+      expect(shownStep(dialog)).not.toHaveAttribute("data-enter");
+      expect(fireEvent.keyDown(field("Field 2"), { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "Continue" }), { key: "Enter", repeat: true })).toBe(false);
+      expect(field("Field 2")).toBeVisible();
+      fireEvent.keyDown(field("Field 2"), { key: "Enter", metaKey: true });
+      expect(field("Field 3")).toBeVisible();
+    });
     it("leaves every step at its own height: no fixed height, shorter and taller, and the drift on step changes only", async () => {
+      byPointer();
       render(<Heights heights={[40, 300, 40]} />);
       await frames();
       const dialog = screen.getByRole("dialog");

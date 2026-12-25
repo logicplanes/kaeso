@@ -105,6 +105,8 @@ describe("a layer its owner removes while it is open", () => {
     await remove();
     expect(copy()).not.toBeNull();
     expect(copy()!.querySelectorAll("[name], [form], [for], [aria-live]")).toHaveLength(0);
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(screen.getByLabelText("On the page")).toBeChecked();
   });
 });

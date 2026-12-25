@@ -169,6 +169,8 @@ function DialogFrame({
             className,
           )}
           onKeyDown={(e: KeyboardEvent) => {
+            // A key held down answers one question, not the next ones too.
+            if (e.key === "Enter" && e.repeat && !(e.target as HTMLElement).matches("textarea, [contenteditable]")) return e.preventDefault();
             if (onSubmit && !busy && submitsOnEnter(e)) {
               e.preventDefault();
               onSubmit();
