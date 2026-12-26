@@ -1,0 +1,38 @@
+name: Try installs
+on:
+  push:
+    branches: [try/installs]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        what: [updates, systems]
+    env:
+      TO: "0.11.6"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache; df -h /; docker version --format '{{.Server.Version}}'
+      - if: matrix.what == 'updates'
+        run: |
+          mkdir -p ~/w && cd ~/w && export OUT=$PWD/out
+          bash "$GITHUB_WORKSPACE/try/updates.sh" 0.9.0 $TO updater backup || true
+          bash "$GITHUB_WORKSPACE/try/updates.sh" 0.11.2 $TO updater installer || true
+          bash "$GITHUB_WORKSPACE/try/updates.sh" 0.10.7 $TO installer || true
+      - if: matrix.what == 'systems'
+        run: |
+          mkdir -p ~/w && cd ~/w && export OUT=$PWD/out
+          bash "$GITHUB_WORKSPACE/try/fresh.sh" $TO 0.11.2 || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.what }}
+          path: ~/w/out
+          retention-days: 3
