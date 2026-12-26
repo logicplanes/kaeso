@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, CodeBlock, Empty, Skeleton, Text, sdkSnippets } from "@logicplanes/kaeso-ui";
+import { Button, CodeBlock, Empty, Text, sdkSnippets } from "@logicplanes/kaeso-ui";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { allKeysQuery } from "~/api/queries/keys";
 import { catalogueQuery } from "~/api/queries/models";
@@ -16,9 +16,7 @@ import { orgPath, projectPath } from "~/shell/pages";
 function ChartRoom({ children }: { children?: ReactNode }) {
   return (
     <div className="grid">
-      <div aria-hidden className="invisible col-start-1 row-start-1">
-        <Skeleton shape="chart" />
-      </div>
+      <div aria-hidden className="col-start-1 row-start-1 mt-220" />
       <div className="col-start-1 row-start-1 flex min-w-0 items-center justify-center">{children}</div>
     </div>
   );
