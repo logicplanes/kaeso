@@ -859,7 +859,7 @@
   "The artwork's aspect ratio.": "图像的宽高比。",
   "Large text on the artwork, e.g. the version number; a glow sets it after the eyebrow on one centred line.": "图像上的大字，例如版本号；glow 风格把它放在小字之后，居中成一行。",
   "A mark before the word in the same color, e.g. `icons.success` for “Up to date”.": "文字前同色的标记，例如“已是最新”使用 `icons.success`。",
-  "Where it sits: in the middle of the window (default), where its head stays while it grows downwards, or with its head a sixth down the window.": "显示位置：位于窗口正中（默认），内容增多时标题保持不动、对话框向下变高；或标题位于窗口高度的六分之一处。",
+  "Leave it out: every dialog stands in the middle of the window. The next minor release removes it.": "无需设置：所有对话框都位于窗口正中。下一个次要版本会移除它。",
   "A label, a control and its help, wired together; an error shows under the control.": "标签、控件及其帮助文字连接在一起；错误信息显示在控件下方。",
   "Return true for a valid tag, or a message saying what is wrong. Invalid tags stay, marked with a danger ring, and show the message as their tooltip; the first one also shows under the field.": "有效标签返回 true，否则返回说明问题的消息。无效标签会保留，以危险色描边标出，并在提示中显示消息；第一条消息也会显示在字段下方。",
   "The error message, shown under the control in the danger color: it marks the field invalid and is read out with the description. After a failed submit, move focus to the first invalid field so its error is heard.": "错误信息，以危险色显示在控件下方：它将字段标记为无效，并与描述一同朗读。提交失败后，请将焦点移到第一个无效字段，以便读出其错误。",
