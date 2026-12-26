@@ -633,7 +633,8 @@ describe("a subtitle beside its title", () => {
   it("stays whole when it must, and the title gives way", () => {
     render(<List aria-label="Keys" keepSubtitle items={[{ id: "a", title: "checkout-worker", subtitle: "KtppSv…KwKG" }]} />);
     const subtitle = screen.getByText("KtppSv…KwKG");
-    expect(subtitle).toHaveClass("shrink-0");
+    // Never narrower than what it holds, so the title is what shrinks.
+    expect(subtitle).toHaveClass("min-w-min", "whitespace-nowrap");
     expect(subtitle).not.toHaveClass("truncate");
     expect(screen.getByText("checkout-worker")).toHaveClass("min-w-0", "shrink", "truncate");
   });

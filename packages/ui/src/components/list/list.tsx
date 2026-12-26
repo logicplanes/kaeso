@@ -828,7 +828,9 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
                     {item.subtitle}
                   </TruncatedText>
                 ) : keepSubtitle ? (
-                  <span className={cn("shrink-0 text-small", off ? "text-fg-disabled" : "text-fg-secondary")}>{item.subtitle}</span>
+                  <span className={cn("min-w-min flex-1 basis-0 text-small whitespace-nowrap", off ? "text-fg-disabled" : "text-fg-secondary")}>
+                    {item.subtitle}
+                  </span>
                 ) : (
                   // Beside the title it takes the room the meta and the date leave; once that is too little to read (a lone
                   // "P", "To"), it steps aside, as a table drops a column, instead of showing a sliver.

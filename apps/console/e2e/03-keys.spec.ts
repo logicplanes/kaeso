@@ -133,6 +133,21 @@ test("disabling a key can be undone, and a disabled key is refused", async ({ pa
   expect((await request.get("/v1/models", { headers: { authorization: `Bearer ${secret}` } })).status()).toBe(200);
 });
 
+test("the list shows each key whole at every width, without the start they all share", async ({ page }) => {
+  await openKeys(page);
+  const key = row(page, "checkout-web").getByText(/^\w+…\w{4}$/);
+  for (const width of [1440, 1280, 1100, 1024, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(key).toBeVisible();
+    await expect(key).not.toHaveText(/^sk-kso-/);
+    const { scrollWidth, clientWidth } = await key.evaluate((el) => {
+      const { scrollWidth, clientWidth } = el as unknown as { scrollWidth: number; clientWidth: number };
+      return { scrollWidth, clientWidth };
+    });
+    expect(scrollWidth, `whole at ${width}px`).toBe(clientWidth);
+  }
+});
+
 test("a key's sheet lies flush in the page's card, its actions keep the edges of its text, and a question over it dims both once", async ({ page }) => {
   await openKeys(page);
   await row(page, "checkout-web").click();

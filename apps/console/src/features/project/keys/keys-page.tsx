@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   AppFrame,
   Avatar,
+  Badge,
   Button,
   Combobox,
   Empty,
@@ -20,7 +21,7 @@ import {
 } from "@logicplanes/kaeso-ui";
 import { allKeysQuery, keyFilter } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
-import { keyStateLabel } from "~/format/labels";
+import { accessLabel, keyStateLabel } from "~/format/labels";
 import { expiryDue, expiryText } from "./expiry";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ScopeTabs } from "~/kaeso/scope-tabs";
@@ -134,13 +135,17 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 )}
               </span>
             ) : (
-              <KeyDisplay
-                redacted={tail}
-                state={asKeyState(k.state)}
-                stateBadge={false}
-                copy={false}
-                {...(k.access !== "inference" ? { access: k.access } : {})}
-              />
+              <span className="flex items-center gap-8">
+                <KeyDisplay redacted={tail} state={asKeyState(k.state)} stateBadge={false} copy={false} />
+                {/* It takes the room that the name and the key leave, and steps aside where that is too little to read. */}
+                {k.access !== "inference" && (
+                  <span className="w-0 flex-1 subtitle-room">
+                    <Badge tone="outline" className="subtitle-sliver:invisible">
+                      {accessLabel(k.access)}
+                    </Badge>
+                  </span>
+                )}
+              </span>
             ),
             meta: phone ? (
               usage.cells(k.id, k.name)
