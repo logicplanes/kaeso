@@ -615,8 +615,7 @@ pub async fn create(
     let key = match &ctx.caller {
         Caller::ProjectKey(k) if !k.inference => {
             return Err(ApiError::PermissionDenied(
-                "This key has no inference access; use a key with inference access to run evals."
-                    .into(),
+                "This key can't call models; use one that can to run evals.".into(),
             ));
         }
         Caller::ProjectKey(k) => Some(k.id),
