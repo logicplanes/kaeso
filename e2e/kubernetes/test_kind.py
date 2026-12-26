@@ -651,15 +651,20 @@ def test_only_the_gateway_and_the_migration_reach_the_bundled_stores(install):
 
 
 def test_the_edge_opens_connections_only_to_the_gateway_and_the_console(install):
+    """From an edge that serves, not from a new pod with its labels: kind's network plugin lets a pod it
+    doesn't know yet connect anywhere, so one that dials as it starts can slip past its own policy."""
     release = install["release"]
-    labels = f"app.kubernetes.io/name=kaeso,app.kubernetes.io/instance={release},app.kubernetes.io/component=edge"
+    pod = poll(lambda: ready_pod(NAMESPACE, release, "edge"), "a ready edge")
     for name, host, port, reached in (
         ("gateway", f"{release}-gateway", 8080, True),
         ("console", f"{release}-console", 3000, True),
         ("metrics", f"{release}-gateway-metrics", 9100, False),
         ("mock", f"mock.{STORES_NAMESPACE}", 8080, False),
     ):
-        assert connects(f"edge-to-{name}", host, port, labels) == reached, name
+        dial = ["kubectl", "--namespace", NAMESPACE, "exec", pod, "--", "nc", "-z", "-w", "5", host, str(port)]
+        r = subprocess.run(dial, capture_output=True, text=True)
+        assert (r.returncode == 0) == reached, (name, r.stderr)
+        assert reached or "command terminated with exit code 1" in r.stderr, f"nc didn't run: {r.stderr}"
         assert connects(f"any-to-{name}", host, port), f"{name} is there for other pods"
 
 
