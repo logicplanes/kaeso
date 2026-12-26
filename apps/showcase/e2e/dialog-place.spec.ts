@@ -112,18 +112,20 @@ for (const screen of [
       let opened = 0;
       for (const component of PAGES) {
         await open(page, `/components/${component}/examples`);
-        const triggers = page.locator(".pv-stage button");
-        for (let i = 0; i < (await triggers.count()); i++) {
-          await triggers.nth(i).scrollIntoViewIfNeeded();
-          await hydrated(page);
-          await triggers.nth(i).click();
-          const layer = box(page);
-          await stands(layer);
-          await page.waitForTimeout(300);
-          opened++;
-          await page.keyboard.press("Escape");
-          await expect(layer).toHaveCount(0);
-        }
+        const examples = await page.locator("[id^=ex-]:has(.pv-stage button)").evaluateAll((all) => all.map((el) => ({ id: el.id, buttons: el.querySelectorAll(".pv-stage button").length })));
+        // Counted before the first window opens: an example's window stands in its stage, with buttons of its own until it has closed.
+        for (const { id, buttons } of examples)
+          for (let i = 0; i < buttons; i++) {
+            const trigger = page.locator(`#${id} .pv-stage button`).nth(i);
+            await trigger.scrollIntoViewIfNeeded();
+            await hydrated(page);
+            await trigger.click();
+            await stands(box(page));
+            await page.waitForTimeout(300);
+            opened++;
+            await page.keyboard.press("Escape");
+            await expect(page.locator("[role=dialog], [role=alertdialog]"), `${component}, ${id}: closed and gone`).toHaveCount(0);
+          }
       }
       expect(opened).toBeGreaterThan(10);
       expect(off).toEqual([]);
