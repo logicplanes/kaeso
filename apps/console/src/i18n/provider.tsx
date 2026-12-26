@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { apply, change, load, showsWith, storedChoice, type Loaded, type Locale } from "./index";
 
 export function I18nProvider({ initial, children }: { initial: Loaded; children: ReactNode }) {
@@ -20,7 +20,9 @@ export function I18nProvider({ initial, children }: { initial: Loaded; children:
     },
     [queryClient],
   );
-  useEffect(() => showsWith(show), [show]);
+  // With the first commit: on a slow device the session can answer before an effect after the paint, and `change` would have
+  // stored the account's language by then without anything to show it.
+  useLayoutEffect(() => showsWith(show), [show]);
 
   useEffect(() => {
     const follow = () => {
