@@ -20,6 +20,20 @@ describe("the console's language", () => {
     expect(window.localStorage.getItem("kaeso:locale")).toBe("de");
   });
 
+  it("draws no page in another language before that of the account, nor asks for its data twice", async () => {
+    signedIn({ session: whoAmI({ locale: "de" }) });
+    const titles = new Set<string>();
+    const watch = new MutationObserver(() => {
+      for (const h of document.querySelectorAll("h1, h2")) titles.add(h.textContent ?? "");
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await renderApp("/settings/account/profile");
+    await screen.findByRole("heading", { name: "Profil", level: 1 });
+    watch.disconnect();
+    expect([...titles]).not.toContain("Profile");
+    expect(requests("GET", "me")).toHaveLength(1);
+  });
+
   it("loads the page's data again in the new language", async () => {
     signedIn();
     on("PATCH", "me", ({ body }: { body: Parameters<typeof me>[0] }) => {
