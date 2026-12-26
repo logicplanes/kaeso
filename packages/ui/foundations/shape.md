@@ -13,8 +13,8 @@ Kaeso Vanguard: pills for everything on one line, cut plates for everything that
 | `rounded-popover`                         | Popovers and hover cards                                                |
 | `rounded-dialog`                          | Dialogs and the command palette                                         |
 | `rounded-sheet`                           | Sheets                                                                  |
-| `rounded-group`                           | Settings groups                                                         |
-| `rounded-well`                            | Code wells, preview frames and image thumbnails                         |
+| `rounded-group`                           | What stands on the page: groups, cards, banners, code, figures          |
+| `rounded-well`                            | What lies in a plate, and pictures: thumbnails, a node of a route       |
 | `rounded-tooltip`                         | Tooltips that wrap; a single-line tooltip is a pill                     |
 | `rounded-palette`, `rounded-palette-item` | Not used any more; use `rounded-dialog` and `rounded-item`              |
 | `rounded-sidebar`                         | Sidebar rows and the sidebar's icon buttons: full-width rows are plates |
@@ -24,8 +24,8 @@ Kaeso Vanguard: pills for everything on one line, cut plates for everything that
 | `rounded-code`                            | Inline code                                                             |
 | `rounded-bar`, `rounded-cell`             | Bars in charts, heatmap cells                                           |
 | `rounded-avatar`                          | Small square marks                                                      |
-| `rounded-field`                           | Token fields that wrap                                                  |
-| `rounded-textarea`                        | Textareas                                                               |
+| `rounded-field`                           | Fields that grow: textareas, tag fields, the prompt box                 |
+| `rounded-textarea`                        | A provider's tile at 40px                                               |
 | `rounded-cell-lg`                         | One-time code cells                                                     |
 | `rounded-tooltip-lg`                      | Not used by tooltips any more; use `rounded-tooltip`                    |
 | `rounded-frame`                           | An app frame embedded in a page                                         |

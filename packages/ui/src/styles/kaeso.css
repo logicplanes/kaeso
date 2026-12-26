@@ -11,10 +11,7 @@
   }
 }
 @custom-variant active {
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]) {
-    @slot;
-  }
-  &[data-pressed]:not([data-disabled]) {
+  &:is(:active:not(:disabled, [data-disabled], [aria-disabled="true"]), [data-pressed]:not([data-disabled])) {
     @slot;
   }
   &[data-force~="pressed"] {
@@ -22,14 +19,14 @@
   }
 }
 @custom-variant focus-visible (:root:not([data-k-pointer]) &:focus-visible, &[data-force~="focus"]);
-@custom-variant disabled (&:disabled, &[data-disabled], &[aria-disabled="true"], &[data-force~="disabled"]);
-@custom-variant open (&[data-popup-open], &[data-open], &[aria-expanded="true"], &[data-force~="open"]);
-@custom-variant checked (&[data-checked], &[aria-checked="true"], &[data-force~="checked"]);
-@custom-variant indeterminate (&[data-indeterminate], &[aria-checked="mixed"]);
-@custom-variant selected (&[data-selected], &[aria-selected="true"], &[aria-current="page"], &[data-active], &[data-force~="selected"]);
-@custom-variant highlighted (&[data-highlighted], &[data-force~="highlighted"]);
-@custom-variant invalid (&[aria-invalid="true"], &[data-invalid], &[data-force~="invalid"]);
-@custom-variant readonly (&[readonly], &[data-readonly], &[aria-readonly="true"]);
+@custom-variant disabled (&:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]));
+@custom-variant open (&:is([data-popup-open], [data-open], [aria-expanded="true"], [data-force~="open"]));
+@custom-variant checked (&:is([data-checked], [aria-checked="true"], [data-force~="checked"]));
+@custom-variant indeterminate (&:is([data-indeterminate], [aria-checked="mixed"]));
+@custom-variant selected (&:is([data-selected], [aria-selected="true"], [aria-current="page"], [data-active], [data-force~="selected"]));
+@custom-variant highlighted (&:is([data-highlighted], [data-force~="highlighted"]));
+@custom-variant invalid (&:is([aria-invalid="true"], [data-invalid], [data-force~="invalid"]));
+@custom-variant readonly (&:is([readonly], [data-readonly], [aria-readonly="true"]));
 @custom-variant coarse (@media (pointer: coarse));
 /* A phone, as hooks/use-phone.ts says it: a finger, and a screen narrower than 640px or, held sideways, lower than 480px. */
 @custom-variant phone {
@@ -72,7 +69,7 @@
     }
   }
 }
-@custom-variant dragging (&[data-dragging], &[data-force~="dragging"]);
+@custom-variant dragging (&:is([data-dragging], [data-force~="dragging"]));
 @custom-variant reduced (@media (prefers-reduced-motion: reduce));
 @custom-variant dialog-narrow (@container (width < 24rem));
 @custom-variant subtitle-sliver (@container subtitle (width < 4rem));
@@ -89,7 +86,7 @@
   }
 }
 /* A select's hidden form input follows its trigger, so the trigger is the last thing that shows. */
-@custom-variant ghost-end ([data-row-control] > &.material-ghost:is(:last-child, :has(+ input[tabindex="-1"]:last-child)), [data-row-control] > :last-child > &.material-ghost:last-child);
+@custom-variant ghost-end ([data-line-end] > &.material-ghost:is(:last-child, :has(+ input[tabindex="-1"]:last-child)), [data-line-end] > :last-child > &.material-ghost:last-child);
 
 @utility focus-ring {
   outline: 2px solid transparent;
@@ -217,8 +214,7 @@
   &:where([data-force~="hover"]) {
     background-color: var(--k-ink-hover);
   }
-  &[data-popup-open],
-  &[data-force~="open"] {
+  &:is([data-popup-open], [data-force~="open"]) {
     background-color: var(--k-ink-pressed);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
@@ -231,10 +227,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     background-color: var(--k-fill-2);
     color: var(--k-text-disabled);
     box-shadow: none;
@@ -255,8 +248,7 @@
   &:where([data-force~="hover"]) {
     filter: brightness(1.08);
   }
-  &[data-popup-open],
-  &[data-force~="open"] {
+  &:is([data-popup-open], [data-force~="open"]) {
     filter: brightness(0.94);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
@@ -269,10 +261,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     background-color: var(--k-fill-2);
     color: var(--k-text-disabled);
     box-shadow: none;
@@ -318,7 +307,8 @@
   }
 }
 
-/* On a phone the controls of a page's head and its toolbar carry a soft fill in place of a ring: a row of outlines there
+/* The controls of a page's head and of its bars are chosen now and then, not filled in: their rings are a button's weight, and
+   only a form's fields keep the strong one. On a phone they carry a soft fill in place of a ring: a row of outlines there
    weighs more than the page under it. Typing and errors still draw theirs. */
 @utility phone-controls-soft {
   @media (width < 40rem) and (forced-colors: none) {
@@ -363,11 +353,8 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
   }
@@ -396,10 +383,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     color: var(--k-text-disabled);
   }
 }
@@ -427,10 +411,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     color: var(--k-text-disabled);
   }
 }
@@ -461,11 +442,8 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
   }
@@ -504,7 +482,7 @@
   &[data-disabled],
   &:has(:is(input, textarea):disabled),
   &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
     & :where(*),
@@ -546,19 +524,15 @@
   &[data-force~="focus"] {
     box-shadow: inset 0 0 0 1.5px var(--k-ink);
   }
-  &[aria-invalid="true"],
-  &[data-force~="invalid"] {
+  &:is([aria-invalid="true"], [data-force~="invalid"]) {
     box-shadow: inset 0 0 0 1px var(--k-danger);
     &:is([data-popup-open], [data-force~="open"], [data-force~="focus"]),
     :root:not([data-k-pointer]) &:focus-visible {
       box-shadow: inset 0 0 0 1.5px var(--k-danger);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
   }
@@ -608,7 +582,7 @@
 }
 
 @utility markdown-text-inset {
-  & > :not(.rounded-well, :has(> table), :has(> button)) {
+  & > :not(.rounded-group, :has(> table), :has(> button)) {
     padding-inline: 12px;
   }
   /* A table's rules run the column's full width; its first and last cells hang 12px in, on the text's edge. */
@@ -910,9 +884,7 @@
 @utility away {
   transition-property: opacity, transform, filter;
   /* Next to nothing, but not nothing, and a surface of its own already: so Safari draws it before it moves (utils/arrive-drawn.ts). */
-  &[data-starting-style],
-  &[data-arriving],
-  &[data-ending-style] {
+  &:is([data-starting-style], [data-arriving], [data-ending-style]) {
     opacity: var(--k-gone, 0.01);
     transform: var(--k-away, none);
     will-change: opacity, transform;
@@ -1156,6 +1128,16 @@
 }
 
 @layer base {
+  /* On a card in dark the page's disabled fill is all but the card's own: the control's shape would be gone. */
+  :where(.bg-raised) {
+    @variant night {
+      --k-fill-disabled: var(--k-fill-2);
+    }
+  }
+  [data-theme="light"] {
+    --k-fill-disabled: initial;
+  }
+
   html {
     font-family: var(--k-font-sans);
     font-feature-settings: var(--k-font-features);
@@ -1826,15 +1808,21 @@
 }
 /* A settings row names its control, so a field or a select in it is ringed as quietly as the buttons beside it until it is
    pointed at, typed in or the person asks for more contrast. Selects under each other start on one line too. */
+/* No specificity, so a phone's soft fill on the same element wins. */
+@utility rings-quiet {
+  @media not (prefers-contrast: more) {
+    :where(&) {
+      --k-shadow-field: inset 0 0 0 1px var(--k-line-strong);
+      --k-shadow-field-hover: inset 0 0 0 1px var(--k-line-field);
+      --k-shadow-selector: inset 0 0 0 1px var(--k-line-strong);
+      --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
+    }
+  }
+}
 @utility controls-quiet {
+  @apply rings-quiet;
   & > [role="combobox"] {
     min-width: 120px;
-  }
-  @media not (prefers-contrast: more) {
-    --k-shadow-field: inset 0 0 0 1px var(--k-line-strong);
-    --k-shadow-field-hover: inset 0 0 0 1px var(--k-line-field);
-    --k-shadow-selector: inset 0 0 0 1px var(--k-line-strong);
-    --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
   }
 }
 /* A settings row's control on a phone: a switch or a button stays at the row's end, and a field takes a line of its own, edge to
@@ -2252,8 +2240,7 @@
   height: var(--collapsible-panel-height);
   transition: var(--k-duration-disclosure) var(--k-ease-drawer);
   transition-property: height, opacity;
-  &[data-starting-style],
-  &[data-ending-style] {
+  &:is([data-starting-style], [data-ending-style]) {
     height: 0;
     opacity: 0;
   }
@@ -2551,6 +2538,7 @@
   --k-shadow-control: inset 0 0 0 1px var(--k-line-strong);
   @variant night {
     --k-bg-raised: #1a1a1a;
+    --k-fill-disabled: var(--k-fill-1);
     --k-raised-hover: #242424;
     --k-item-hover: #282828;
     --k-item-chosen: #363636;

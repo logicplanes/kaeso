@@ -8,7 +8,7 @@ import { CodeBlock, type CodeTab } from "../code-block/code-block.js";
 import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_MOMENTS_VARIANTS = {
-  secret: { md: { classes: "rounded-well bg-fill-1 px-20 py-16", description: "The one-time secret on a well" } },
+  secret: { md: { classes: "rounded-group bg-fill-1 px-20 py-16", description: "The one-time secret on a well" } },
 } as const;
 export const KAESO_MOMENTS_DEFAULT_VARIANTS = { secret: "md" } as const;
 
@@ -81,7 +81,7 @@ export const SecretReveal = forwardRef<HTMLDivElement, SecretRevealProps>(functi
             selection?.removeAllRanges();
             selection?.addRange(range);
           }}
-          className="w-full cursor-text rounded-well bg-fill-1 px-20 py-16 mono text-body-lg leading-code break-all text-fg select-all focus-ring"
+          className="w-full cursor-text rounded-group bg-fill-1 px-20 py-16 mono text-body-lg leading-code break-all text-fg select-all focus-ring"
         >
           {secret}
         </div>

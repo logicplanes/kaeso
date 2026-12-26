@@ -16,5 +16,8 @@ export function ghostAround(rows: ReactNode[], message: ReactNode) {
   );
 }
 
+/** A page's list draws four, two on each side of the message; one in a card three. */
+export const ghostCount = (card: boolean) => (card ? 3 : 4);
+
 /** How faint the nth of a ghost's rows is: the two above its message as drawn, those below fading out. */
 export const ghostOpacity = (i: number, count: number) => (i < 2 ? 1 : (count - i) / (count - 1));

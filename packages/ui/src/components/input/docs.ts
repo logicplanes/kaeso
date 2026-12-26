@@ -87,7 +87,7 @@ export const docs = {
     },
   },
   Textarea: {
-    description: "A multi-line field: radius 14 (multi-line text cannot be a pill), the same material and states as Input.",
+    description: "A multi-line field: the corners of a one-line field, so it stands beside one as its larger form, and the same material and states as Input.",
     props: {
       description: "One sentence of help under the label.",
       invalid: "Shows it as invalid; pair it with a message that says what to fix.",

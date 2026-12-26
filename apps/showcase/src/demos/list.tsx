@@ -46,7 +46,7 @@ const groups: ListGroup[] = (["active", "disabled", "expired"] as const).map((st
 
 export const meta = {
   title: "List",
-  description: "44px rows on the panel, no lines, metadata on the right, group headers, keyboard first.",
+  description: "Things people look through and act on, one to a row: keys, limits, members.",
   group: "Components",
   entry: "list",
   import: "List",

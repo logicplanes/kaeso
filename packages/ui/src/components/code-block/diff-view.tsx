@@ -16,7 +16,7 @@ import { diffLines, diffStats, foldUnchanged, largestLineNumber, unifiedDiff, ty
 
 export const KAESO_DIFF_VIEW_VARIANTS = {
   surface: {
-    well: { classes: "rounded-well bg-fill-1", description: "A flat plate: cut corners (radius 6), fill, no ring (default)" },
+    well: { classes: "rounded-group bg-fill-1", description: "A flat plate: a fill, no ring (default)" },
     plain: { classes: "bg-transparent", description: "No surface, inside another plate" },
   },
 } as const;

@@ -2,7 +2,13 @@ import { Icon, Timeline, icons } from "@logicplanes/kaeso-ui";
 import { auditEvents } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
-export const meta = { title: "Timeline", description: "Events down a 1px line: the audit log.", group: "Components", entry: "timeline", import: "Timeline" };
+export const meta = {
+  title: "Timeline",
+  description: "What happened one after the other, such as the steps a request took.",
+  group: "Components",
+  entry: "timeline",
+  import: "Timeline",
+};
 export const examples = [{ id: "audit", title: "Audit log", fn: "Audit" }];
 export function Audit() {
   return <Timeline events={auditEvents} className="w-560" />;

@@ -18,7 +18,7 @@ import { whenIdle } from "../../utils/when-idle.js";
 
 export const KAESO_CODE_BLOCK_VARIANTS = {
   surface: {
-    well: { classes: "rounded-well bg-fill-1", description: "A flat plate: cut corners (radius 6), fill, no ring (default)" },
+    well: { classes: "rounded-group bg-fill-1", description: "A flat plate: a fill, no ring (default)" },
     plain: { classes: "bg-transparent", description: "No surface, inside another plate" },
   },
 } as const;
@@ -268,7 +268,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
                     key={item.label}
                     value={i}
                     className={cn(
-                      "relative inline-flex h-28 shrink-0 cursor-pointer items-center rounded-pill px-10 text-small font-medium whitespace-nowrap transition-control tap-target focus-ring",
+                      "relative inline-flex h-28 shrink-0 cursor-pointer items-center rounded-pill px-10 text-body font-medium whitespace-nowrap transition-control tap-target focus-ring",
                       i === tab ? "segment-indicator-raised text-fg shadow-segment" : "text-fg-secondary hover:text-fg active:bg-fill-2",
                     )}
                   >

@@ -72,6 +72,26 @@ describe("Section", () => {
   });
 });
 
+describe("Section's rule", () => {
+  it("parts sections by room alone, and heads a document's by a larger title on a line when asked", () => {
+    const { rerender } = render(
+      <Section title="Limits">
+        <p>rows</p>
+      </Section>,
+    );
+    const heading = () => screen.getByRole("heading", { name: "Limits" });
+    expect(heading()).toHaveClass("text-body-lg", "font-semibold");
+    expect(heading().closest("header")!.className).not.toMatch(/rule/);
+    rerender(
+      <Section title="Limits" rule>
+        <p>rows</p>
+      </Section>,
+    );
+    expect(heading()).toHaveClass("text-title-sm");
+    expect(heading().closest("header")).toHaveClass("rule-b");
+  });
+});
+
 describe("Section on a settings page", () => {
   it("heads its rows from above, with the actions on the heading's line and the description under both", () => {
     render(

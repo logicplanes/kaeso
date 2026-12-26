@@ -4,7 +4,7 @@ import { FIELD_STATES, StateGrid } from "~/lib/state-grid";
 
 export const meta = {
   title: "Input",
-  description: "A pill text field with the secondary material and a soft focus halo.",
+  description: "One line to type into: a name, an address, a key, a search.",
   group: "Components",
   entry: "input",
   import: "Input",

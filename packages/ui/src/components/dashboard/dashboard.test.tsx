@@ -106,32 +106,28 @@ describe("MetricTabs, with their figures", () => {
     { ...tabs[2]!, trendColor: "var(--k-viz-4)" },
   ];
   const under = (tab: HTMLElement) => tab.querySelector<HTMLElement>("[data-line]");
-  it("tells the chosen one by its strength and a line in its curve's colour, and by its role, not by colour alone", () => {
+  it("tells the chosen one by its strength and a line in ink, and by its role, whatever colour its curve has", () => {
     show({ items: coloured });
     const [requests, tokens] = screen.getAllByRole("tab");
     expect(requests).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("59,415").closest(".text-title")).toHaveClass("text-fg");
     expect(screen.getByText("Requests")).toHaveClass("text-fg");
     expect(screen.getByText("137.1M").closest(".text-title")).toHaveClass("text-fg-secondary", "group-hover:text-fg");
-    expect(under(requests!)?.style.backgroundColor).toBe("var(--k-viz-1)");
+    expect(under(requests!)?.style.backgroundColor).toBe("var(--k-ink)");
     expect(under(tokens!)?.style.backgroundColor).toBe("transparent");
     for (const tab of screen.getAllByRole("tab")) expect(tab.className, "no plate, chosen or under the pointer").not.toMatch(/(^|[\s:])bg-(fill|raised)/);
   });
-  it("slides one line along a single row in the next one's colour, and lets two rows' lines fade instead", () => {
+  it("slides one line in ink along a single row, and lets two rows' lines fade instead", () => {
     const { container, rerender } = show({ items: coloured });
     const sliding = () => [...container.querySelectorAll<HTMLElement>("[data-line]")].find((line) => !line.closest("[role=tab]"));
     expect(sliding()).toHaveClass("@max-figures:hidden");
-    expect(sliding()?.style.backgroundColor).toBe("var(--k-viz-1)");
+    expect(sliding()).toHaveClass("bg-ink");
     const before = sliding();
     rerender(<MetricTabs figures aria-label="Metric to chart" items={coloured} value="errors" onValueChange={() => {}} />);
     expect(sliding(), "the same line").toBe(before);
-    expect(sliding()?.style.backgroundColor).toBe("var(--k-viz-4)");
+    expect(sliding()?.style.backgroundColor).toBe("");
     for (const tab of screen.getAllByRole("tab")) expect(under(tab), "fades by its colour").toHaveClass("@figures:hidden", "transition-control");
-    expect(under(screen.getByRole("tab", { name: /Error rate/ }))?.style.backgroundColor).toBe("var(--k-viz-4)");
-  });
-  it("keeps to ink where a figure names no colour", () => {
-    show();
-    expect(under(screen.getByRole("tab", { name: /Requests/ }))?.style.backgroundColor).toBe("var(--k-text)");
+    expect(under(screen.getByRole("tab", { name: /Error rate/ }))?.style.backgroundColor).toBe("var(--k-ink)");
   });
   it("gives an odd number's last the form of the others, in a row whose rule runs across", () => {
     const { container } = show();
@@ -143,7 +139,7 @@ describe("MetricTabs, with their figures", () => {
   it("has its line under the chosen one while the totals load, over bars in one colour", () => {
     show({ items: coloured, loading: true });
     const [requests, tokens] = screen.getAllByRole("tab");
-    expect(under(requests!)?.style.backgroundColor).toBe("var(--k-viz-1)");
+    expect(under(requests!)?.style.backgroundColor).toBe("var(--k-ink)");
     const bar = (tab: HTMLElement) => tab.querySelector(".animate-skeleton")?.className;
     expect(bar(requests!)).toBe(bar(tokens!));
   });

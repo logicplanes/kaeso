@@ -16,8 +16,8 @@ export const KAESO_BANNER_VARIANTS = {
   },
   layout: {
     inline: {
-      classes: "flex min-h-56 flex-col justify-center rounded-well px-12 py-12",
-      description: "Inside content: a cut plate, radius 6, its icon 12px in, at least 56px tall with or without actions (default)",
+      classes: "flex min-h-56 flex-col justify-center rounded-group px-12 py-12",
+      description: "Inside content: a flat plate, its icon 12px in, at least 56px tall with or without actions (default)",
     },
     full: {
       classes: "rounded-none px-gutter py-10 hairline-b-strong",

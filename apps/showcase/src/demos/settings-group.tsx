@@ -120,6 +120,11 @@ export function States() {
               <SettingsRow title="Focus" value="Value" href="#" data-force="focus" />
               <SettingsRow title="Pressed" value="Value" href="#" data-force="pressed" />
               <SettingsRow
+                title="Budget alerts"
+                description="This install sends no email."
+                control={<Select size="sm" aria-label="Budget alerts" options={[{ value: "now", label: "Now" }]} defaultValue="now" disabled />}
+              />
+              <SettingsRow
                 title="Organization id"
                 description="Used by the Platform API."
                 control={<CopyButton display="inline" value="org_01m5btmm86ee096rh834eenxs1" label="Copy organization id" />}

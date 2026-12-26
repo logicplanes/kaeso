@@ -18,7 +18,7 @@ export const KAESO_SIDEBAR_VARIANTS = {
       classes: "text-fg-secondary hover:bg-fill-2 hover:text-fg active:bg-fill-3",
       description: "A navigation item: a quiet rounded row that darkens and fills under the pointer",
     },
-    active: { classes: "bg-raised text-fg shadow-xs forced-line", description: "The current page, a raised plate on the frame" },
+    active: { classes: "bg-fill-3 text-fg forced-line", description: "The current page, filled one step more than a row under the pointer" },
   },
   caption: {
     secondary: { classes: "text-fg-secondary", description: "A quiet second line under the switcher's label (default)" },

@@ -143,13 +143,7 @@ export function ControlRoom({ o, initial = "requests" }: { o: Overview; initial?
         </div>
       )}
       {/* On a phone the rankings' own titles say it; one more above them only pushes them down. */}
-      {phone ? (
-        <div className="mt-32">{tops}</div>
-      ) : (
-        <Section title={t("kaeso.overview.top", "Top usage")} rule={false}>
-          {tops}
-        </Section>
-      )}
+      {phone ? <div className="mt-32">{tops}</div> : <Section title={t("kaeso.overview.top", "Top usage")}>{tops}</Section>}
     </>
   );
 }

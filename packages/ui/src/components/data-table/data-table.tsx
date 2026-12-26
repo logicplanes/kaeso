@@ -19,7 +19,7 @@ import { Icon } from "../icon/icon.js";
 import { CheckboxBox } from "../checkbox/checkbox.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Empty } from "../empty/empty.js";
-import { ghostAround, ghostOpacity } from "../empty/ghost.js";
+import { ghostAround, ghostCount, ghostOpacity } from "../empty/ghost.js";
 import { Button } from "../button/button.js";
 import { Pagination } from "../pagination/pagination.js";
 import { ContextMenu } from "../menu/menu.js";
@@ -164,7 +164,7 @@ function rowTone(raised: boolean, on: boolean) {
   return raised ? "hover:bg-raised-hover active:bg-raised-pressed hover:controls-on-fill" : "hover:bg-fill-1 active:bg-fill-2 hover:controls-on-fill";
 }
 
-const GHOST_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const GHOST_ROWS = [0, 1, 2, 3];
 
 const growMin = (c: { size: number; minWidth: number | undefined }) => Math.min(c.size, c.minWidth ?? DATA_TABLE_GROW_MIN);
 
@@ -838,7 +838,7 @@ function DataTableInner<T>(
                 <GutterContent>
                   {inset || !padded
                     ? ghostAround(
-                        GHOST_ROWS.slice(0, inset ? 3 : 10).map((r, _, all) => (
+                        GHOST_ROWS.slice(0, ghostCount(inset)).map((r, _, all) => (
                           <div
                             key={r}
                             aria-hidden

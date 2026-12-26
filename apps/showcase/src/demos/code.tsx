@@ -3,7 +3,7 @@ import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "Code",
-  description: "Inline code: Geist Mono 13 on a soft fill, radius 6 in running text.",
+  description: "A name or a value inside a sentence, written exactly as it is typed: a model, a header, a setting.",
   group: "Components",
   entry: "code",
   import: "Code",

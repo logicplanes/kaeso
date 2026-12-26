@@ -22,10 +22,10 @@ import { Attachments, type Attachment } from "./attachments.js";
 export const KAESO_COMPOSER_VARIANTS = {
   size: {
     md: {
-      classes: "rounded-frame",
-      description: "Text 14/20 starting two lines tall, 8px around the buttons; the outline concentric with them (16 + 8) (default)",
+      classes: "rounded-field",
+      description: "Text 14/20 starting two lines tall, with room around the buttons (default)",
     },
-    sm: { classes: "rounded-frame", description: "The same box starting one line tall: a chat's prompt box, a follow-up field under a thread" },
+    sm: { classes: "rounded-field", description: "The same box starting one line tall: a chat's prompt box, a follow-up field under a thread" },
   },
 } as const;
 export const KAESO_COMPOSER_DEFAULT_VARIANTS = { size: "md" } as const;

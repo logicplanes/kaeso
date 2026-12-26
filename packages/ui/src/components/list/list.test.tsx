@@ -206,20 +206,16 @@ describe("List", () => {
     expect(screen.getByRole("grid", { name: "Invitations" })).toHaveClass("rounded-group");
     expect(within(screen.getByRole("grid", { name: "Invitations" })).getByText("No invitations yet")).toBeInTheDocument();
   });
-  it("draws ten faint, still rows of its own shape around an empty list's message on a page, three in a card, none in a sheet", () => {
+  it("draws four faint, still rows of its own shape around an empty list's message on a page, three in a card, none in a sheet", () => {
     const faint = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>("[role=gridcell] > [aria-hidden]")];
     const empty = <Empty title="No keys yet" description="Apps send a key with every request." />;
     const { container, rerender } = render(<List aria-label="Keys" items={[]} empty={empty} />);
-    expect(faint(container)).toHaveLength(10);
+    expect(faint(container)).toHaveLength(4);
     const cell = screen.getByRole("heading", { name: "No keys yet" }).closest("[role=gridcell]")!;
     expect([...cell.children].findIndex((c) => !c.hasAttribute("aria-hidden"))).toBe(2);
     expect(faint(container)[0]).toHaveClass("px-gutter");
     expect(faint(container)[0]!.firstElementChild).toHaveClass("h-44", "row-rule");
-    expect(
-      faint(container)
-        .map((r) => r.style.opacity)
-        .slice(0, 3),
-    ).toEqual(["1", "1", String(8 / 9)]);
+    expect(faint(container).map((r) => r.style.opacity)).toEqual(["1", "1", String(2 / 3), String(1 / 3)]);
     expect(container.querySelector(".animate-skeleton")).toBeNull();
     expect(screen.getByRole("grid", { name: "Keys" })).not.toHaveAttribute("aria-busy");
     rerender(
