@@ -37,19 +37,20 @@ flowchart LR
 | 网关 Deployment 和 Service | `kaeso-gateway` 镜像，2 个副本，在端口 8080 上通过 `/readyz` 判断就绪、通过 `/healthz` 判断存活。它以非 root 用户运行，根文件系统只读，不带任何 capability，也不允许提权，与 Compose 安装包的运行方式相同 |
 | 指标 Service | 只有端口 9100，因此任何 Ingress 或路由都不会触及指标。可选为 Prometheus Operator 创建 `ServiceMonitor` |
 | 控制台 Deployment 和 Service | 端口 3000 上的 `kaeso-console` 镜像，只读，并为 Caddy 提供临时目录 |
+| 边缘服务 Deployment 和 Service | 可选，用于不识别路径的隧道或负载均衡器：端口 8080 上的一个地址，把每个路径发往网关或控制台（[不使用 Ingress](#不使用-ingress)） |
 | 迁移 Job | 作为 Helm hook 运行 `kaeso-instance migrate`，在安装或升级到达网关之前执行，使网关永远不会同时迁移；如果它启动了内置的 PostgreSQL 或 ClickHouse，则在之后执行。它会为每个数据存储的启动等待最多一分钟 |
 | Ingress 或 HTTPRoute | 在同一主机名上，把 API 发往网关，其他所有路径发往控制台；设置 `apiUrl` 时，还有第二个用于[模型 API 的独立主机名](../domains-and-tls.md#使用-helm-chart) |
-| PodDisruptionBudget、HorizontalPodAutoscaler | 同一时间最多有一个网关和一个控制台不可用；可选按 CPU 扩缩网关 |
+| PodDisruptionBudget、HorizontalPodAutoscaler | 同一时间最多有一个网关、一个控制台和一个边缘服务不可用；可选按 CPU 扩缩网关 |
 | Secret `<release>-generated` | chart 生成的主密钥，以及内置数据存储的密码 |
 | 内置数据存储 | 可选的 PostgreSQL、ClickHouse 和 Valkey 各一个 StatefulSet，每个都可单独启用，使用 Compose 安装包固定的镜像 |
-| NetworkPolicy | 可选，每个内置数据存储一个：只有网关（对 PostgreSQL 和 ClickHouse 还有迁移 Job）能访问它，数据存储自身不发起任何连接 |
+| NetworkPolicy | 可选，每个内置数据存储一个：只有网关（对 PostgreSQL 和 ClickHouse 还有迁移 Job）能访问它，数据存储自身不发起任何连接。边缘服务的策略只允许它连接网关、控制台和 DNS |
 
 [更新器](../upgrades.md#更新器)通过 Docker 工作，不属于 chart；Helm 安装通过 `helm upgrade` 更新。
 
 ## 开始之前
 
 - Kubernetes 1.30 或更高版本的集群，以及 Helm 3.14 或更高版本。
-- 一个 Ingress 控制器或 Gateway API 的实现，以及该域名的证书，例如由 cert-manager 签发。
+- 一个 Ingress 控制器、Gateway API 的实现，或者[隧道或负载均衡器](#不使用-ingress)，以及该域名的证书，例如由 cert-manager 签发。
 - PostgreSQL、设置了 `maxmemory-policy noeviction` 的 Valkey 或 Redis，以及在保留[请求日志](../installation.md#选择请求日志的保存方式)时所需的 ClickHouse。生产集群使用托管服务或 operator；内置数据存储仅用于试用。
 - 一台 SMTP 服务器（[电子邮件](../email.md)）。
 
@@ -184,13 +185,53 @@ Ingress 把 `/v1`、`/v1beta`、`/v2`、`/platform`、`/mcp`、`/oauth`、`/inge
 
 使用 Gateway API 时，请设置 `httpRoute.enabled`，把 `httpRoute.parentRefs` 指向您的 Gateway，并把 `ingress.enabled` 设为 false。在实现支持的情况下，`httpRoute.timeouts`（例如 `{ request: "0s" }`）会关闭路由的超时。
 
+## 不使用 Ingress
+
+隧道，或不识别路径的负载均衡器，会把一个主机名转发到一个地址。如果它指向控制台的 Service，登录页可以打开，但对 `/platform` 或 `/v1` 的每次调用得到的都是控制台的页面，而不是应答。`edge.enabled: true` 会添加它所需的那一个地址：Service `<release>-edge`，其 Pod 运行控制台镜像中的 `kaeso-edge`。它与 Ingress 一样，把每个路径发往网关或控制台，不缓冲地传递流，也为 `apiUrl` 的主机名提供服务。使用 Ingress 或 HTTPRoute 时不需要它，但它也可以与二者同时运行。
+
+以下示例用于 Cloudflare Tunnel，其 `cloudflared` Pod 运行在命名空间 `cloudflared` 中：
+
+```yaml title="values.yaml"
+ingress:
+  enabled: false
+edge:
+  enabled: true
+  trustedProxies: 10.244.0.0/16 # 您的 Pod 网络
+  clientIpHeaders: CF-Connecting-IP
+networkPolicy:
+  enabled: true
+  edgeClients:
+    - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cloudflared } }
+```
+
+在隧道中，把公共主机名 `kaeso.example.com` 的服务设为 `http://kaeso-edge.kaeso:8080`，`apiUrl` 的主机名也设为同一地址。边缘服务使用 HTTP：TLS 在 Cloudflare 或您的负载均衡器处终止。
+
+### 客户端地址
+
+[允许的网络](../../console/api-keys.md#允许的网络)、按地址的限制和日志都以客户端地址为准，而只有边缘服务前面的代理知道这个地址。
+
+- **未做任何设置：** 边缘服务不相信任何请求头，无论由谁发送。此时每个请求都算作来自隧道的 Pod，因此允许的网络会拒绝所有人，而一个客户端使用错误的密钥会使所有客户端受到限流。
+- **`edge.trustedProxies`** 指定边缘服务信任的网络，例如您的 Pod 网络。能从这些网络连接到边缘服务的任何一方都可以声称任意地址，因此请只允许隧道连接：在网络插件会强制执行策略的集群中，上面的 `networkPolicy.edgeClients` 就起这个作用。chart 会拒绝包含所有地址的网络。
+- **`edge.clientIpHeaders`** 指定请求头，默认为 `X-Forwarded-For`。请选择代理始终自行设置的请求头：Cloudflare 会把客户端写入 `CF-Connecting-IP`。边缘服务从右向左读取 `X-Forwarded-For`，因此客户端自己写入其中的内容同样不算数（[边缘服务的设置](index.md#边缘服务的设置)）。
+- **`gateway.trustedProxies`** 必须涵盖边缘服务的 Pod，否则网关会把边缘服务当作客户端。默认值在大多数集群中已经涵盖；如果 Pod 网络使用公网地址，请把它加入。
+
+使用云负载均衡器时，请设置 `edge.service.type: LoadBalancer`，并按需设置 `annotations`、`loadBalancerClass` 和 `loadBalancerSourceRanges`。如果它直接转发连接，`edge.service.externalTrafficPolicy: Local` 会保留客户端地址，`trustedProxies` 则留空。如果它是会写入 `X-Forwarded-For` 的 HTTP 代理，请填写它所在的网络。
+
+### 升级与多个网关
+
+升级会逐个替换边缘服务的 Pod，正在停止的 Pod 会让其中的流继续运行，最长到 `edge.terminationGracePeriodSeconds`。打开的 WebSocket（例如 Realtime 会话）会在 Pod 收到停止指令后经过 `edge.preStopSeconds` 结束，默认为 5 秒，最长 60 秒。边缘服务通过网关的 Service 访问网关，每个新连接都会交给一个已就绪的网关。如果某个网关拒绝连接，边缘服务会在一秒多的时间内重试。可能已经到达网关的模型请求绝不会被重新发送。
+
+### 自行设置路径规则
+
+支持路径规则的隧道或代理可以不使用边缘服务。请把 `/v1`、`/v1beta`、`/v2`、`/platform`、`/mcp`、`/oauth`、`/ingest`、`/.well-known/oauth-authorization-server` 和 `/.well-known/oauth-protected-resource` 及其下的所有路径发往 `<release>-gateway:8080`，其他所有路径发往 `<release>-console:3000`。升级时请与本页核对这份列表，因为新版本可能会增加路径。网关只从 `X-Forwarded-For` 读取客户端，并且只信任 `gateway.trustedProxies` 中的网络。
+
 ## 设置
 
 chart 设置由 Kubernetes 决定的部分，其余由您设置：
 
 - `gateway.env` 以变量形式接收[设置](../configuration.md#设置)，例如 `KAESO_CORS_ALLOWED_ORIGINS`；`gateway.extraEnv` 和 `gateway.extraEnvFrom` 以 Kubernetes 自身的形式接收，例如来自 Secret。
 - `gateway.config` 以配置文件的形式接收设置，例如 `{ upstream: { request_timeout: 900s } }`。chart 会把它渲染为 TOML 文件，并在其变化时重启网关。
-- `gateway.trustedProxies` 指定网关信任其 `X-Forwarded-For` 的网络。默认值涵盖大多数 Pod 网络使用的私有地址段；如需精确，请填写您的 Ingress 控制器所在的 Pod 网络。
+- `gateway.trustedProxies` 指定网关信任其 `X-Forwarded-For` 的网络。默认值涵盖大多数 Pod 网络使用的私有地址段；如需精确，请填写您的 Ingress 控制器所在的 Pod 网络；使用[边缘服务](#不使用-ingress)时，还要填写其 Pod 所在的网络。
 - `searchEngines: true` 允许搜索引擎和 AI 爬虫将登录页面编入索引（[搜索引擎](../domains-and-tls.md#搜索引擎)）。chart 会把它传给网关和控制台，并拒绝 `gateway.env` 中的 `KAESO_SEARCH_ENGINES` 和 `gateway.config` 中的 `search_engines`，因为它们只会到达网关。
 - `serviceAccount.annotations` 为 Pod 提供云身份，例如 `eks.amazonaws.com/role-arn`。
 
@@ -222,7 +263,7 @@ migrations:
     create: true
 ```
 
-下面的 Istio 策略会拒绝命名空间 `kaeso` 中的一切访问，只放行 release `kaeso` 所需的访问。网关和 Job 能访问内置数据存储，命名空间 `ingress` 中的 Ingress 控制器能访问网关和控制台，`monitoring` 中的 Prometheus 能访问指标。这两者同样需要 sidecar，因为 Istio 只能从证书得知调用方的命名空间：
+下面的 Istio 策略会拒绝命名空间 `kaeso` 中的一切访问，只放行 release `kaeso` 所需的访问。网关和 Job 能访问内置数据存储，命名空间 `ingress` 中的 Ingress 控制器能访问网关和控制台，`monitoring` 中的 Prometheus 能访问指标。使用[边缘服务](#不使用-ingress)时，请把它所在的命名空间 `kaeso` 和隧道的命名空间加入能访问端口 3000 和 8080 的命名空间。它们同样都需要 sidecar，因为 Istio 只能从证书得知调用方的命名空间：
 
 ```yaml title="policies.yaml"
 apiVersion: security.istio.io/v1
@@ -330,7 +371,7 @@ helm rollback kaeso --namespace kaeso
 
 ## 已验证的内容
 
-CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败。启用 NetworkPolicy 后，它会检查带有网关标签的 Pod 能访问每个内置数据存储，带有迁移 Job 标签的 Pod 能访问 PostgreSQL 和 ClickHouse，而没有这些标签的 Pod，或在其他命名空间中带有这些标签的 Pod，都无法访问。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码，再把内置的 ClickHouse 关闭后重新启用，并在其中找到之前的请求。第二次安装只内置 Valkey 并启用其 NetworkPolicy，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。它的迁移以自己的服务账号运行。第三次安装在数据存储就绪之前就启动迁移 Job，并使用首次启动被中断过的 ClickHouse 卷，然后处理一个请求并将其记入日志。[服务网格](#服务网格)中的策略已在 kind 集群上用 Istio 1.32 手动验证过。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
+CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续发往网关并经过边缘服务时升级，并检查没有任何请求失败。它还会通过边缘服务打开控制台、读取一个流，并检查调用方无法自行选择地址。启用 NetworkPolicy 后，它会检查带有网关标签的 Pod 能访问每个内置数据存储，带有迁移 Job 标签的 Pod 能访问 PostgreSQL 和 ClickHouse，而没有这些标签的 Pod，或在其他命名空间中带有这些标签的 Pod，都无法访问。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码，再把内置的 ClickHouse 关闭后重新启用，并在其中找到之前的请求。第二次安装只内置 Valkey 并启用其 NetworkPolicy，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。它的迁移以自己的服务账号运行。第三次安装在数据存储就绪之前就启动迁移 Job，并使用首次启动被中断过的 ClickHouse 卷，然后处理一个请求并将其记入日志。[服务网格](#服务网格)中的策略已在 kind 集群上用 Istio 1.32 手动验证过。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
 
 ## 下一步
 

@@ -36,4 +36,45 @@ spec:
         - port: {{ $port }}
           protocol: TCP
 {{- end }}
+{{- if (.Values.edge).enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kaeso.fullname" . }}-edge
+  labels:
+    {{- include "kaeso.labels" . | nindent 4 }}
+    app.kubernetes.io/component: edge
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "kaeso.selector" (dict "root" . "component" "edge") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - port: 8080
+          protocol: TCP
+      {{- with .Values.networkPolicy.edgeClients }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  egress:
+    {{- range $component, $port := dict "gateway" 8080 "console" 3000 }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "kaeso.selector" (dict "root" $ "component" $component) | nindent 14 }}
+      ports:
+        - port: {{ $port }}
+          protocol: TCP
+    {{- end }}
+    # The cluster's DNS, wherever it runs.
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+{{- end }}
 {{- end }}

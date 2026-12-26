@@ -37,19 +37,20 @@ flowchart LR
 | Gateway-Deployment und -Service | Das Image `kaeso-gateway`, 2 Replikate, bereit über `/readyz` und lebendig über `/healthz` auf Port 8080. Es läuft als Nicht-Root-Benutzer mit schreibgeschütztem Root-Dateisystem, ohne Capabilities und ohne Rechteausweitung, wie das Compose-Paket es betreibt |
 | Metrik-Service | Nur Port 9100, sodass kein Ingress und keine Route je die Metriken erreicht. Ein `ServiceMonitor` für den Prometheus Operator ist optional |
 | Konsolen-Deployment und -Service | Das Image `kaeso-console` auf Port 3000, schreibgeschützt, mit Arbeitsverzeichnissen für Caddy |
+| Edge-Deployment und -Service | Optional, für einen Tunnel oder Load Balancer, der keine Pfade kennt: eine Adresse auf Port 8080, die jeden Pfad zum Gateway oder zur Konsole schickt ([ohne Ingress](#ohne-ingress)) |
 | Migrations-Job | `kaeso-instance migrate` als Helm-Hook, bevor eine Installation oder ein Upgrade die Gateways erreicht, damit sie nie nebeneinander migrieren, oder danach, wenn sie ein mitgeliefertes PostgreSQL oder ClickHouse startet. Er wartet bis zu einer Minute auf den Start von jedem |
 | Ingress oder HTTPRoute | Die APIs zum Gateway und jeder andere Pfad zur Konsole, auf einem Host; mit `apiUrl` ein zweites für [den eigenen Hostnamen der Modell-API](../domains-and-tls.md#mit-dem-helm-chart) |
-| PodDisruptionBudgets, HorizontalPodAutoscaler | Höchstens ein Gateway und eine Konsole gleichzeitig nicht verfügbar; Gateways nach CPU zu skalieren ist optional |
+| PodDisruptionBudgets, HorizontalPodAutoscaler | Höchstens ein Gateway, eine Konsole und ein Edge gleichzeitig nicht verfügbar; Gateways nach CPU zu skalieren ist optional |
 | Secret `<release>-generated` | Die Master-Keys, die das Chart erzeugt hat, und die Passwörter der mitgelieferten Datenspeicher |
 | Mitgelieferte Datenspeicher | Optional je ein StatefulSet für PostgreSQL, ClickHouse und Valkey, jeder für sich, mit den Images, die das Compose-Paket pinnt |
-| NetworkPolicies | Optional, eine für jeden mitgelieferten Datenspeicher: Nur das Gateway und bei PostgreSQL und ClickHouse der Migrations-Job erreichen ihn, und er selbst baut keine Verbindung auf |
+| NetworkPolicies | Optional, eine für jeden mitgelieferten Datenspeicher: Nur das Gateway und bei PostgreSQL und ClickHouse der Migrations-Job erreichen ihn, und er selbst baut keine Verbindung auf. Die des Edge lässt ihn nur das Gateway, die Konsole und DNS erreichen |
 
 Der [Updater](../upgrades.md#der-updater) steuert Docker und gehört nicht zum Chart; eine Helm-Installation aktualisiert mit `helm upgrade`.
 
 ## Bevor Sie beginnen
 
 - Ein Cluster mit Kubernetes 1.30 oder neuer und Helm 3.14 oder neuer.
-- Ein Ingress-Controller oder eine Implementierung der Gateway API und ein Zertifikat für die Domain, etwa eines von cert-manager.
+- Ein Ingress-Controller, eine Implementierung der Gateway API oder [ein Tunnel oder Load Balancer](#ohne-ingress) und ein Zertifikat für die Domain, etwa eines von cert-manager.
 - PostgreSQL, Valkey oder Redis mit `maxmemory-policy noeviction` und ClickHouse, wenn Sie [Anfrageprotokolle](../installation.md#festlegen-wie-anfrageprotokolle-gespeichert-werden) behalten. Produktive Cluster nutzen verwaltete Dienste oder Operatoren; die mitgelieferten Datenspeicher sind zum Ausprobieren.
 - Einen SMTP-Server ([E-Mail](../email.md)).
 
@@ -184,13 +185,53 @@ Streams können minutenlang still sein, und Bild- und Audio-Uploads reichen bis 
 
 Für die Gateway API setzen Sie `httpRoute.enabled` und `httpRoute.parentRefs` auf Ihr Gateway und `ingress.enabled` auf false. `httpRoute.timeouts`, etwa `{ request: "0s" }`, schaltet das Timeout der Route ab, wo Ihre Implementierung es unterstützt.
 
+## Ohne Ingress
+
+Ein Tunnel oder ein Load Balancer, der keine Pfade kennt, leitet einen Hostnamen an eine Adresse weiter. Zeigt er auf den Service der Konsole, erscheint zwar die Anmeldeseite, aber jeder Aufruf von `/platform` oder `/v1` bekommt die Seite der Konsole statt einer Antwort. `edge.enabled: true` ergänzt die eine Adresse, die er braucht: den Service `<release>-edge`, dessen Pods `kaeso-edge` aus dem Image der Konsole ausführen. Er schickt jeden Pfad zum Gateway oder zur Konsole wie das Ingress, reicht Streams ungepuffert weiter und bedient auch den Host von `apiUrl`. Mit einem Ingress oder einer HTTPRoute brauchen Sie ihn nicht; er kann aber auch daneben laufen.
+
+Für einen Cloudflare Tunnel, dessen `cloudflared`-Pods im Namespace `cloudflared` laufen:
+
+```yaml title="values.yaml"
+ingress:
+  enabled: false
+edge:
+  enabled: true
+  trustedProxies: 10.244.0.0/16 # Ihr Pod-Netz
+  clientIpHeaders: CF-Connecting-IP
+networkPolicy:
+  enabled: true
+  edgeClients:
+    - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cloudflared } }
+```
+
+Setzen Sie im Tunnel den Service des öffentlichen Hostnamens `kaeso.example.com` auf `http://kaeso-edge.kaeso:8080` und den des Hosts von `apiUrl` ebenso. Der Edge spricht HTTP: TLS endet bei Cloudflare oder Ihrem Load Balancer.
+
+### Die Adresse des Clients
+
+[Erlaubte Netzwerke](../../console/api-keys.md#erlaubte-netzwerke), Limits nach Adresse und die Protokolle richten sich nach der Adresse des Clients, und die kennt nur der Proxy vor dem Edge.
+
+- **Nichts gesetzt:** Der Edge glaubt keinem Header, egal von wem er kommt. Jede Anfrage zählt dann als Anfrage vom Pod des Tunnels. Erlaubte Netzwerke weisen deshalb alle ab, und falsche Schlüssel eines Clients drosseln alle.
+- **`edge.trustedProxies`** nennt die Netze, denen der Edge glaubt, etwa Ihr Pod-Netz. Wer den Edge von dort erreicht, kann jede Adresse nennen. Lassen Sie deshalb nur den Tunnel zu: `networkPolicy.edgeClients` oben tut das, wo das Netzwerk-Plugin NetworkPolicies durchsetzt. Ein Netz aus allen Adressen lehnt das Chart ab.
+- **`edge.clientIpHeaders`** nennt den Header, standardmäßig `X-Forwarded-For`. Nehmen Sie einen, den der Proxy immer selbst setzt: Cloudflare schreibt den Client in `CF-Connecting-IP`. `X-Forwarded-For` liest der Edge von rechts, sodass auch dort nicht zählt, was ein Client selbst hineingeschrieben hat ([Einstellungen des Edge](index.md#einstellungen-des-edge)).
+- **`gateway.trustedProxies`** muss die Pods des Edge abdecken, sonst hält das Gateway den Edge für den Client. Der Standard tut das in den meisten Clustern; ergänzen Sie Ihr Pod-Netz, wenn es öffentliche Adressen hat.
+
+Für einen Load Balancer der Cloud setzen Sie `edge.service.type: LoadBalancer`, dazu `annotations`, `loadBalancerClass` und `loadBalancerSourceRanges`. Reicht er Verbindungen durch, erhält `edge.service.externalTrafficPolicy: Local` die Adresse des Clients, und `trustedProxies` bleibt leer. Ist er ein HTTP-Proxy, der `X-Forwarded-For` schreibt, nennen Sie sein Netz.
+
+### Updates und mehrere Gateways
+
+Ein Upgrade ersetzt die Pods des Edge einzeln, und ein Pod, der stoppt, lässt seine Streams weiterlaufen, höchstens bis `edge.terminationGracePeriodSeconds`. Ein offener WebSocket, etwa eine Realtime-Sitzung, endet, sobald `edge.preStopSeconds` nach dem Stoppbefehl vergangen sind: standardmäßig 5, höchstens 60 Sekunden. Der Edge erreicht die Gateways über ihren Service, der jede neue Verbindung an eines gibt, das bereit ist. Weist ein Gateway eine Verbindung ab, versucht es der Edge gut eine Sekunde lang erneut. Eine Modellanfrage, die ein Gateway schon erreicht haben kann, sendet er nie noch einmal.
+
+### Eigene Pfadregeln
+
+Ein Tunnel oder Proxy mit Pfadregeln kommt ohne den Edge aus. Schicken Sie `/v1`, `/v1beta`, `/v2`, `/platform`, `/mcp`, `/oauth`, `/ingest`, `/.well-known/oauth-authorization-server` und `/.well-known/oauth-protected-resource`, jeweils mit allem darunter, an `<release>-gateway:8080` und jeden anderen Pfad an `<release>-console:3000`. Vergleichen Sie die Liste bei jedem Upgrade mit dieser Seite, denn ein Release kann einen Pfad ergänzen. Das Gateway liest den Client nur aus `X-Forwarded-For` und nur von den Netzen in `gateway.trustedProxies`.
+
 ## Einstellungen
 
 Das Chart setzt, was Kubernetes bestimmt, und Sie setzen den Rest:
 
 - `gateway.env` nimmt [Einstellungen](../configuration.md#einstellungen) als Variablen, etwa `KAESO_CORS_ALLOWED_ORIGINS`; `gateway.extraEnv` und `gateway.extraEnvFrom` nehmen sie in der Form von Kubernetes, etwa aus einem Secret.
 - `gateway.config` nimmt Einstellungen in der Form der Konfigurationsdatei, etwa `{ upstream: { request_timeout: 900s } }`. Das Chart rendert sie in eine TOML-Datei und startet die Gateways neu, wenn sie sich ändert.
-- `gateway.trustedProxies` nennt die Netze, deren `X-Forwarded-For` das Gateway glaubt. Sein Standard deckt die privaten Bereiche ab, die die meisten Pod-Netze nutzen; nennen Sie das Pod-Netz Ihres Ingress-Controllers, um genau zu sein.
+- `gateway.trustedProxies` nennt die Netze, deren `X-Forwarded-For` das Gateway glaubt. Sein Standard deckt die privaten Bereiche ab, die die meisten Pod-Netze nutzen; nennen Sie das Pod-Netz Ihres Ingress-Controllers, um genau zu sein, und mit [dem Edge](#ohne-ingress) das seiner Pods.
 - `searchEngines: true` lässt Suchmaschinen und KI-Crawler die Anmeldeseite indexieren ([Suchmaschinen](../domains-and-tls.md#suchmaschinen)). Das Chart gibt den Wert an Gateway und Konsole weiter und weist `KAESO_SEARCH_ENGINES` in `gateway.env` und `search_engines` in `gateway.config` zurück, weil sie allein das Gateway erreichen würden.
 - `serviceAccount.annotations` gibt den Pods eine Cloud-Identität, etwa `eks.amazonaws.com/role-arn`.
 
@@ -222,7 +263,7 @@ migrations:
     create: true
 ```
 
-Diese Istio-Richtlinien weisen im Namespace `kaeso` alles ab, was das Release `kaeso` nicht braucht. Das Gateway und der Job erreichen die mitgelieferten Datenspeicher, der Ingress-Controller im Namespace `ingress` erreicht das Gateway und die Konsole, und Prometheus in `monitoring` erreicht die Metriken. Auch diese beiden brauchen einen Sidecar, denn Istio kennt den Namespace eines Aufrufers nur aus dessen Zertifikat:
+Diese Istio-Richtlinien weisen im Namespace `kaeso` alles ab, was das Release `kaeso` nicht braucht. Das Gateway und der Job erreichen die mitgelieferten Datenspeicher, der Ingress-Controller im Namespace `ingress` erreicht das Gateway und die Konsole, und Prometheus in `monitoring` erreicht die Metriken. Mit [dem Edge](#ohne-ingress) nehmen Sie seinen Namespace `kaeso` und den Ihres Tunnels zu denen auf, die die Ports 3000 und 8080 erreichen. Auch sie alle brauchen einen Sidecar, denn Istio kennt den Namespace eines Aufrufers nur aus dessen Zertifikat:
 
 ```yaml title="policies.yaml"
 apiVersion: security.istio.io/v1
@@ -330,7 +371,7 @@ helm rollback kaeso --namespace kaeso
 
 ## Was geprüft wurde
 
-CI rendert das Chart mit seinen Standardwerten, mit den mitgelieferten Datenspeichern und mit jeder Mischung aus mitgelieferten und eigenen Datenspeichern und prüft die Manifeste gegen die Schemas von Kubernetes. Auf einem kind-Cluster installiert es das Chart mit den mitgelieferten Datenspeichern und den Images der Änderung, öffnet den Einrichtungslink, schickt eine Anfrage an einen Mock-Anbieter und findet sie im Anfrageprotokoll, upgradet dann, während Anfragen weiterlaufen, und prüft, dass keine scheiterte. Mit eingeschalteten NetworkPolicies prüft es, dass ein Pod mit den Labels des Gateways jeden mitgelieferten Datenspeicher erreicht und einer mit denen der Migration PostgreSQL und ClickHouse, während ein Pod ohne diese Labels oder mit ihnen in einem anderen Namespace keinen erreicht. Danach stellt es Valkey auf ein eigenes um und prüft, dass die anderen Datenspeicher ihre Daten und Passwörter behalten haben, schaltet das mitgelieferte ClickHouse aus und wieder ein und findet darin die früheren Anfragen. Eine zweite Installation liefert nur Valkey mit, mit seiner NetworkPolicy, in einem Namespace, der den Pod Security Standard „restricted“ durchsetzt, und bedient eine Anfrage mit eigenem PostgreSQL und ClickHouse (`e2e/kubernetes`). Ihre Migration läuft unter einem eigenen Service-Account. Eine dritte Installation startet den Migrations-Job, bevor die Datenspeicher bereit sind, auf einem ClickHouse-Volume, dessen erster Start unterbrochen wurde, und bedient und protokolliert eine Anfrage. Die Richtlinien unter [Service Mesh](#service-mesh) wurden von Hand mit Istio 1.32 auf einem kind-Cluster ausprobiert. Auf einem verwalteten Cluster wie EKS, GKE oder AKS wurde das Chart noch nicht installiert.
+CI rendert das Chart mit seinen Standardwerten, mit den mitgelieferten Datenspeichern und mit jeder Mischung aus mitgelieferten und eigenen Datenspeichern und prüft die Manifeste gegen die Schemas von Kubernetes. Auf einem kind-Cluster installiert es das Chart mit den mitgelieferten Datenspeichern und den Images der Änderung, öffnet den Einrichtungslink, schickt eine Anfrage an einen Mock-Anbieter und findet sie im Anfrageprotokoll, upgradet dann, während Anfragen weiterlaufen, ans Gateway und durch den Edge, und prüft, dass keine scheiterte. Durch den Edge öffnet es auch die Konsole, liest einen Stream und prüft, dass ein Aufrufer seine Adresse nicht selbst wählen kann. Mit eingeschalteten NetworkPolicies prüft es, dass ein Pod mit den Labels des Gateways jeden mitgelieferten Datenspeicher erreicht und einer mit denen der Migration PostgreSQL und ClickHouse, während ein Pod ohne diese Labels oder mit ihnen in einem anderen Namespace keinen erreicht. Danach stellt es Valkey auf ein eigenes um und prüft, dass die anderen Datenspeicher ihre Daten und Passwörter behalten haben, schaltet das mitgelieferte ClickHouse aus und wieder ein und findet darin die früheren Anfragen. Eine zweite Installation liefert nur Valkey mit, mit seiner NetworkPolicy, in einem Namespace, der den Pod Security Standard „restricted“ durchsetzt, und bedient eine Anfrage mit eigenem PostgreSQL und ClickHouse (`e2e/kubernetes`). Ihre Migration läuft unter einem eigenen Service-Account. Eine dritte Installation startet den Migrations-Job, bevor die Datenspeicher bereit sind, auf einem ClickHouse-Volume, dessen erster Start unterbrochen wurde, und bedient und protokolliert eine Anfrage. Die Richtlinien unter [Service Mesh](#service-mesh) wurden von Hand mit Istio 1.32 auf einem kind-Cluster ausprobiert. Auf einem verwalteten Cluster wie EKS, GKE oder AKS wurde das Chart noch nicht installiert.
 
 ## Nächste Schritte
 
