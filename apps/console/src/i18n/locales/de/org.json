@@ -58,6 +58,7 @@
   "org.invite.notEmails": "{count, plural, one {{addresses} ist keine E-Mail-Adresse} other {{addresses} sind keine E-Mail-Adressen}}",
   "org.invite.orgRole": "Rolle in der Organisation",
   "org.invite.projectRole": "Rolle im Projekt",
+  "org.invite.rolesFailed": "Die Rollen konnten nicht geladen werden",
   "org.invite.projects": "Projekte",
   "org.invite.removeProject": "Dieses Projekt entfernen",
   "org.invite.send": "Einladung senden",

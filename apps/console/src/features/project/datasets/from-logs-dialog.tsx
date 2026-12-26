@@ -103,7 +103,7 @@ export function FromLogsDialog({
       ) : datasets.isError ? (
         <LoadFailed size="sm" query={datasets} title={t("project.datasets.listFailed", "The datasets couldn't load")} />
       ) : (
-        <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-16">
           <Select
             fullWidth
             label={t("project.datasets.one", "Dataset")}

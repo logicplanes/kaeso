@@ -480,7 +480,7 @@ function DecisionsFields({ draft, set, error }: { draft: Draft; set: (patch: Par
   const d = draft.decisions;
   const change = (patch: Partial<Draft["decisions"]>) => set({ decisions: { ...d, ...patch } });
   return (
-    <div className="flex flex-col gap-20">
+    <div className="flex flex-col gap-16">
       <Select
         label={t("orgHome.custom.decisions.format", "Decisions format")}
         description={
@@ -539,7 +539,7 @@ function SettingsFields({
   const counts = COUNTING.has(draft.generation);
   const keysLeft = editing && draft.auth === "none" && editing.auth !== "none" && editing.in_use.keys > 0;
   return (
-    <div className="flex flex-col gap-20">
+    <div className="flex flex-col gap-16">
       <ServerSoftware servers={servers} server={draft.server} />
       <Input
         label={t("common.name", "Name")}
@@ -794,7 +794,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
           continueLabel: t("orgHome.custom.detect", "Detect settings"),
           onContinue: runDetection,
           content: (
-            <div className="flex flex-col gap-20">
+            <div className="flex flex-col gap-16">
               <ServerSoftware servers={servers} server={software} />
               <Input
                 label={t("orgHome.custom.baseUrl", "Base URL")}
@@ -829,7 +829,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
           description: t("orgHome.custom.foundHint", "Change anything that's wrong; Kaeso checks your changes with the server before adding it."),
           blockedReason: draftProblem(draft),
           content: (
-            <div className="flex flex-col gap-20">
+            <div className="flex flex-col gap-16">
               <Banner tone="info">{modelsFound(found)}</Banner>
               <SettingsFields draft={draft} set={set} error={save.error} servers={servers} />
             </div>

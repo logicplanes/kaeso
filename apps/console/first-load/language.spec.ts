@@ -31,8 +31,8 @@ const watch = `
 
 interface Visit {
   locale: "de" | "zh-CN";
-  /** Whether this browser has been in the account's language before. */
-  known: boolean;
+  /** Whether this browser has been in the account's language before; `open`: it stands in English, and the account follows the browser. */
+  known: boolean | "open";
   files?: Record<string, (route: Route) => Promise<void>>;
 }
 
@@ -45,14 +45,15 @@ async function visit(browser: Browser, answers: Answers, { locale, known, files 
   await served(tab, answers);
   await context.route(/\/auth\/session(\?|$)/, async (route) => {
     const answer = await answers.answer(route.request().url(), "GET", null);
-    await route.fulfill({ ...answer, body: JSON.stringify({ ...(JSON.parse(answer.body) as object), locale }) });
+    await route.fulfill({ ...answer, body: JSON.stringify({ ...(JSON.parse(answer.body) as object), locale: known === "open" ? "auto" : locale }) });
   });
   const late = async () => {
     for (const [file, run] of Object.entries(files)) await context.route(`${ORIGIN}/${file}`, run);
   };
   if (!known) await late();
-  await tab.goto(`${ORIGIN}${org}/providers`);
-  if (known) {
+  // A file held back holds the page's `load` back too, in WebKit.
+  await tab.goto(`${ORIGIN}${org}/providers`, { waitUntil: known ? "load" : "commit" });
+  if (known === true) {
     // The console itself keeps the language: WebKit now and then loses what a script stores in a new browser's first document.
     await expect(heading(tab, WORDS[locale].providers)).toBeVisible(BUSY);
     await late();
@@ -61,6 +62,9 @@ async function visit(browser: Browser, answers: Answers, { locale, known, files 
   return tab;
 }
 
+// The browser's language changes while the console is open.
+const changeTo = (tab: Page, locale: string) =>
+  tab.evaluate(`Object.defineProperty(navigator, "languages", { configurable: true, get: () => ["${locale}"] }); dispatchEvent(new Event("languagechange"));`);
 const press = (tab: Page, name: string) => tab.locator(`a[href="${org}/${name}"]`).first().click();
 // A pair stays in the list, so waiting for the last one lets no wrong one pass.
 const pairs = (tab: Page) => tab.evaluate<string[]>("window.pairs");
@@ -89,17 +93,21 @@ for (const locale of ["de", "zh-CN"] as const) {
       ["the texts every page needs", shell],
       ["its own texts", providers],
     ] as const)
-      test(`waits for ${name} where they arrive last`, async ({ browser, answers }) => {
-        const late = gate();
-        const tab = await visit(browser, answers, { locale, known: true, files: { [last]: late.run } });
-        await late.asked;
-        await tab.waitForTimeout(500);
-        expect(await pairs(tab)).toEqual([]);
-        late.open();
-        await expect(heading(tab, words.providers)).toBeVisible(BUSY);
-        await expect.poll(() => pairs(tab)).toEqual([`${locale} ${locale}`]);
-        await tab.context().close();
-      });
+      for (const known of [true, false])
+        test(`waits for ${name} where they arrive last, in a browser ${known ? "that knows the language" : "new to the console"}`, async ({
+          browser,
+          answers,
+        }) => {
+          const late = gate();
+          const tab = await visit(browser, answers, { locale, known, files: { [last]: late.run } });
+          await late.asked;
+          await tab.waitForTimeout(500);
+          expect(await pairs(tab)).toEqual([]);
+          late.open();
+          await expect(heading(tab, words.providers)).toBeVisible(BUSY);
+          await expect.poll(() => pairs(tab)).toEqual([`${locale} ${locale}`]);
+          await tab.context().close();
+        });
 
     for (const [name, last] of [
       ["the texts every page needs", shell],
@@ -107,8 +115,10 @@ for (const locale of ["de", "zh-CN"] as const) {
     ] as const)
       test(`has its texts where it was opened while the language still waited for ${name}`, async ({ browser, answers }) => {
         const late = gate();
-        const tab = await visit(browser, answers, { locale, known: false, files: { [last]: late.run } });
+        const tab = await visit(browser, answers, { locale, known: "open" });
         await expect(heading(tab, "Providers")).toBeVisible(BUSY);
+        await tab.context().route(`${ORIGIN}/${last}`, late.run);
+        await changeTo(tab, locale);
         await late.asked;
         await press(tab, "mcp-servers");
         await tab.waitForTimeout(500);

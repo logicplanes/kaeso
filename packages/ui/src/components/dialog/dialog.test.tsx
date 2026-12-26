@@ -522,7 +522,7 @@ describe("Dialog content that changes", () => {
 });
 
 describe("busy dialogs", () => {
-  it("stay open on a press outside when persistent, as every step dialog does, and still close with Escape", async () => {
+  it("stay open on a press outside when persistent, as a dialog with steps does, and still close with Escape", async () => {
     const onOpenChange = vi.fn();
     const { rerender } = render(<Dialog open persistent onOpenChange={onOpenChange} title="Create key" />);
     await frames();
@@ -550,6 +550,25 @@ describe("busy dialogs", () => {
     expect(screen.getByRole("button", { name: "Continue" }).textContent).toBe("Continue");
   });
 
+  it.each([
+    ["closes, when it says that nothing would be lost", null, {}, true],
+    ["asks, when it says what would be", { title: "Leave?", description: "It is lost.", confirmLabel: "Leave", cancelLabel: "Go back" }, {}, "asks"],
+    ["stays, when it says neither", undefined, {}, false],
+    ["stays, when it deletes something", null, { tone: "danger" as const }, false],
+    ["stays, with what was just made", null, { result: { title: "Key created", content: <p>sk-1</p>, footer: null } }, false],
+  ])("a step dialog with one step, pressed outside, %s", async (_, unsaved, more, closes) => {
+    const onOpenChange = vi.fn();
+    const steps = [{ id: "name", content: <input aria-label="Name" /> }];
+    const { rerender } = render(<p />);
+    rerender(
+      <StepDialog open onOpenChange={onOpenChange} title="Create key" submitLabel="Create" onSubmit={() => {}} steps={steps} unsaved={unsaved} {...more} />,
+    );
+    await frames();
+    await userEvent.click(document.querySelector<HTMLElement>(".bg-overlay")!);
+    await frames();
+    expect(onOpenChange.mock.calls).toEqual(closes === true ? [[false]] : []);
+    expect(screen.queryAllByRole("alertdialog")).toHaveLength(closes === "asks" ? 1 : 0);
+  });
   it("stay open while their work is underway: Escape, a press outside, the close circle, Cancel and ⌘Enter do nothing", async () => {
     const onOpenChange = vi.fn();
     const onSubmit = vi.fn();

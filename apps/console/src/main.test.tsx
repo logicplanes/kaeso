@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, screen } from "@testing-library/react";
 import type { Root } from "react-dom/client";
-import { signedIn } from "~/test/fixtures";
+import { signedIn, whoAmI } from "~/test/fixtures";
 import account from "~/i18n/locales/de/account.json";
 
 // The console starts itself, so nothing here holds its root: left running, it would draw on after the test's window is gone.
@@ -29,7 +29,7 @@ afterEach(() => {
 // either, and its back and forward buttons follow the web view's own history.
 describe("the console at start in an app that still offers tabs", () => {
   it("draws the page alone, in the person's language, and tells the app nothing about tabs", async () => {
-    signedIn();
+    signedIn({ session: whoAmI({ locale: "de" }) });
     localStorage.setItem("kaeso:locale", "de");
     window.history.replaceState(null, "", "/settings/account/profile");
     const post = vi.fn<(message: { type?: string }) => void>();

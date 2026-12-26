@@ -230,7 +230,7 @@ export function ModelForm({
     />
   );
   return (
-    <div className="flex flex-col gap-20">
+    <div className="flex flex-col gap-16">
       <Input
         label={t("models.field.displayName", "Display name")}
         value={value.display_name}

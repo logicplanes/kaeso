@@ -38,6 +38,8 @@ pub enum Fault {
     NoEmail,
     SignedOut,
     Down,
+    /// Down, and slow to say so.
+    DownSlowly,
     RevokeDown,
 }
 
@@ -226,6 +228,13 @@ impl MockOAuth {
         locked(&self.inner.sessions).clear();
     }
 
+    /// Access tokens run out; their refresh tokens still work.
+    pub fn end_access_tokens(&self) {
+        for session in locked(&self.inner.sessions).iter_mut() {
+            session.access = String::from("run out");
+        }
+    }
+
     pub fn approve(&self, authorize_url: &str, subject: &str, email: &str) -> String {
         let (q, redirect) = self.authorized(authorize_url);
         let requested = &q["client_id"];
@@ -397,6 +406,9 @@ async fn token(
                 hold.wait().await;
             }
             inner.refreshes.fetch_add(1, Ordering::SeqCst);
+            if *locked(&inner.fault) == Fault::DownSlowly {
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            }
             refresh_grant(&inner, &field("client_id"), &field("refresh_token"))
         }
         _ => oauth_error(StatusCode::BAD_REQUEST, "unsupported_grant_type"),
@@ -449,7 +461,7 @@ fn code_grant(inner: &Inner, form: &HashMap<String, String>) -> Response {
 fn refresh_grant(inner: &Inner, client_id: &str, refresh: &str) -> Response {
     match *locked(&inner.fault) {
         Fault::SignedOut => return oauth_error(StatusCode::BAD_REQUEST, "invalid_grant"),
-        Fault::Down => {
+        Fault::Down | Fault::DownSlowly => {
             return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "temporarily_unavailable");
         }
         _ => {}

@@ -282,7 +282,10 @@ async fn account_tokens_never_reach_the_log_the_audit_trail_or_clickhouse() {
     assert_eq!(ask(key.clone()).await.status, StatusCode::OK);
     oauth.reply_with(Reply::UsageLimit);
     assert_eq!(ask(key.clone()).await.status, StatusCode::TOO_MANY_REQUESTS);
-    oauth.end_sessions();
+    // Refused and renewed, then the new token is refused as well.
+    oauth.end_access_tokens();
+    assert_eq!(ask(key.clone()).await.status, StatusCode::TOO_MANY_REQUESTS);
+    oauth.end_access_tokens();
     assert_eq!(ask(key.clone()).await.status, StatusCode::BAD_GATEWAY);
     app.clock.advance(time::Duration::minutes(56));
     oauth.set_fault(Fault::SignedOut);
@@ -303,7 +306,7 @@ async fn account_tokens_never_reach_the_log_the_audit_trail_or_clickhouse() {
     let listed = app.get(&format!("{base}/logs"), &owner.cookie).await;
     assert_eq!(
         listed.body["data"].as_array().unwrap().len(),
-        4,
+        5,
         "{:?}",
         listed.body
     );
@@ -313,6 +316,8 @@ async fn account_tokens_never_reach_the_log_the_audit_trail_or_clickhouse() {
     secrets.extend(oauth.issued());
     assert!(secrets.len() >= 6);
     let logged = logs.text();
+    assert!(logged.contains("renewed an account's access token the provider refused"));
+    assert!(logged.contains("the provider refused the project's provider key"));
     assert!(logged.contains("the provider ended an account's session"));
     for secret in &secrets {
         assert!(!logged.contains(secret.as_str()), "{secret} is in the log");
@@ -407,8 +412,11 @@ async fn grok_device_codes_and_tokens_never_reach_the_log_the_audit_trail_or_cli
     app.clock.advance(time::Duration::minutes(29));
     assert_eq!(ask().await.status, StatusCode::OK);
     assert_eq!(grok.refreshes(), 1);
-    grok.end_sessions();
-    assert_ne!(ask().await.status, StatusCode::OK);
+    // Refused and renewed, then the new token is refused as well.
+    grok.end_access_tokens();
+    assert_eq!(ask().await.status, StatusCode::OK);
+    grok.end_access_tokens();
+    assert_eq!(ask().await.status, StatusCode::BAD_GATEWAY);
     app.clock.advance(time::Duration::minutes(29));
     grok.set_fault(GrokFault::NoApiAccess);
     assert_eq!(ask().await.status, StatusCode::BAD_GATEWAY);
@@ -428,7 +436,7 @@ async fn grok_device_codes_and_tokens_never_reach_the_log_the_audit_trail_or_cli
     let listed = app.get(&format!("{base}/logs"), &owner.cookie).await;
     assert_eq!(
         listed.body["data"].as_array().unwrap().len(),
-        4,
+        5,
         "{:?}",
         listed.body
     );
@@ -439,6 +447,8 @@ async fn grok_device_codes_and_tokens_never_reach_the_log_the_audit_trail_or_cli
     secrets.extend(device_codes);
     assert!(secrets.len() >= 8, "{}", secrets.len());
     let logged = logs.text();
+    assert!(logged.contains("renewed an account's access token the provider refused"));
+    assert!(logged.contains("the provider refused the project's provider key"));
     assert!(logged.contains("the provider refused an account's plan"));
     for secret in &secrets {
         assert!(!logged.contains(secret.as_str()), "{secret} is in the log");

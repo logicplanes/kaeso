@@ -90,7 +90,7 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
         </>
       }
     >
-      <div className="flex flex-col gap-24">
+      <div className="flex flex-col gap-16">
         <Input
           label={common.name()}
           value={name}
@@ -164,7 +164,7 @@ export function EditDatasetDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-24">
+      <div className="flex flex-col gap-16">
         <Input label={common.name()} value={name} onChange={(e) => setName(e.target.value)} error={fieldError(save.error, "name")} maxLength={100} autoFocus />
         <Input
           label={t("project.datasets.description", "Description")}
@@ -286,7 +286,7 @@ export function AddItemDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-24">
+      <div className="flex flex-col gap-16">
         <Textarea label={t("project.datasets.message", "Message")} value={message} onChange={(e) => setMessage(e.target.value)} error={inputError} autoFocus />
         <Textarea
           label={t("project.datasets.expected", "Expected reply")}
@@ -410,7 +410,7 @@ export function ItemDialog({
           </>
         }
       >
-        <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-16">
           <CodeBlock title={t("project.datasets.request", "Request")} lang="json" code={JSON.stringify(item.input, null, 2)} collapseAfter={12} />
           <Textarea
             label={t("project.datasets.expected", "Expected reply")}

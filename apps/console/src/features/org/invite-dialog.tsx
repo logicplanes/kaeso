@@ -4,6 +4,7 @@ import { Button, Field, RolePicker, Select, Skeleton, StepDialog, TagInput, Text
 import { api, data } from "~/api/client";
 import { isApiError, type ApiError } from "~/api/errors";
 import { orgProjectsQuery } from "~/api/queries/projects";
+import { rolesQuery } from "~/api/queries/rights";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgGiver } from "~/auth/givers";
 import { projectRightsQuery, useSession } from "~/auth/session";
@@ -11,8 +12,9 @@ import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
-import { roleOptions, rolesOfScope, useRoles } from "~/kaeso/roles";
+import { roleOptions, rolesOfScope } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
+import { LoadFailed } from "./load-failed";
 
 export type ProjectRole = { project_id: string; role: string };
 
@@ -33,7 +35,8 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
   const projects = useQuery(orgProjectsQuery(org));
   const session = useSession();
   const cat = useCatalogue(org);
-  const allRoles = useRoles(org);
+  const rolesLoad = useQuery(rolesQuery(org));
+  const allRoles = rolesLoad.data;
   const giver = useOrgGiver(org);
   const queryClient = useQueryClient();
   const [emails, setEmails] = useState<string[]>(from ? [from.email] : []);
@@ -86,6 +89,7 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
   const typed = [...new Set([...emails, ...draft.split(/[\s,;]+/).flatMap((e) => (e ? [e.toLowerCase()] : []))])];
   const invalid = typed.filter((e) => !looksLikeEmail(e));
   const nextProject = available.find((p) => !roles.some((r) => r.project_id === p.id));
+  const rolesFailed = t("org.invite.rolesFailed", "The roles couldn't load");
   const reason = !typed.length
     ? t("org.invite.addEmail", "Add at least one email address")
     : invalid.length
@@ -93,7 +97,9 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
           count: invalid.length,
           addresses: invalid.join(", "),
         })
-      : undefined;
+      : rolesLoad.isLoadingError
+        ? rolesFailed
+        : undefined;
 
   return (
     <StepDialog
@@ -127,91 +133,99 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
                   description={t("org.invite.emailsHint", "One or more, separated by commas or spaces.")}
                 />
               </div>
-              <div className="flex flex-col gap-6">
-                <RolePicker
-                  appearance="select"
-                  label={t("org.invite.orgRole", "Role in the organization")}
-                  fullWidth
-                  roles={allRoles ? roleOptions(cat, orgRoles, giver) : onTheirWay(role)}
-                  value={role}
-                  onValueChange={setRole}
-                />
-                {allRoles ? (
-                  chosen?.description && (
-                    <Text variant="small" tone="secondary">
-                      {chosen.description}
-                    </Text>
-                  )
-                ) : (
-                  // The lines of what Member says of itself, so nothing under it moves when the roles arrive.
-                  <Text variant="small">
-                    <Skeleton
-                      text={t("rights.role.org.member.description", "Sees the organization and its members; works in the projects they are added to.")}
-                    />
-                  </Text>
-                )}
-              </div>
-              <Field label={t("org.invite.projects", "Projects")} optional>
-                <div className="flex flex-col gap-12">
-                  {roles.map((pr, i) => (
-                    <div key={pr.project_id} className="flex flex-wrap items-center gap-8 sm:flex-nowrap">
-                      <div className="min-w-0 flex-1 basis-full sm:basis-140">
-                        <Select
-                          aria-label={common.project()}
-                          fullWidth
-                          value={pr.project_id}
-                          onValueChange={(project_id) => setRoles(roles.map((r, j) => (j === i ? { ...r, project_id } : r)))}
-                          options={
-                            projects.data
-                              ? available
-                                  .filter((p) => p.id === pr.project_id || !roles.some((r) => r.project_id === p.id))
-                                  .map((p) => ({ value: p.id, label: p.name }))
-                              : onTheirWay(pr.project_id)
-                          }
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1 basis-140">
-                        <RolePicker
-                          appearance="select"
-                          aria-label={t("org.invite.projectRole", "Role in the project")}
-                          fullWidth
-                          value={pr.role}
-                          onValueChange={(next) => setRoles(roles.map((r, j) => (j === i ? { ...r, role: next } : r)))}
-                          roles={
-                            allRoles
-                              ? roleOptions(cat, projectRoles, held[i]?.data ? { held: held[i].data.rights, isOwner: giver.isOwner } : null)
-                              : onTheirWay(pr.role)
-                          }
-                        />
-                      </div>
-                      <Button
-                        variant="ghost"
-                        icon={icons.close}
-                        aria-label={t("org.invite.removeProject", "Remove this project")}
-                        size="sm"
-                        onClick={() => setRoles(roles.filter((_, j) => j !== i))}
-                      />
-                    </div>
-                  ))}
-                  {nextProject || !projects.data ? (
-                    <div className="flex">
-                      <Button
-                        size="sm"
-                        leadingIcon={icons.add}
-                        disabled={!nextProject}
-                        onClick={() => nextProject && setRoles([...roles, { project_id: nextProject.id, role: "developer" }])}
-                      >
-                        {t("org.invite.addProject", "Add a project")}
-                      </Button>
-                    </div>
-                  ) : (
-                    roles.length === 0 && (
+              {rolesLoad.isLoadingError ? (
+                <LoadFailed size="sm" query={rolesLoad} title={rolesFailed} />
+              ) : (
+                <div className="flex flex-col gap-6">
+                  <RolePicker
+                    appearance="select"
+                    label={t("org.invite.orgRole", "Role in the organization")}
+                    fullWidth
+                    roles={allRoles ? roleOptions(cat, orgRoles, giver) : onTheirWay(role)}
+                    value={role}
+                    onValueChange={setRole}
+                  />
+                  {allRoles ? (
+                    chosen?.description && (
                       <Text variant="small" tone="secondary">
-                        {t("org.invite.noProjects", "The organization has no projects yet.")}
+                        {chosen.description}
                       </Text>
                     )
+                  ) : (
+                    // The lines of what Member says of itself, so nothing under it moves when the roles arrive.
+                    <Text variant="small">
+                      <Skeleton
+                        text={t("rights.role.org.member.description", "Sees the organization and its members; works in the projects they are added to.")}
+                      />
+                    </Text>
                   )}
                 </div>
+              )}
+              <Field label={t("org.invite.projects", "Projects")} optional>
+                {projects.isLoadingError ? (
+                  <LoadFailed size="sm" query={projects} title={t("orgHome.projectsFailed", "The projects couldn't load")} />
+                ) : (
+                  <div className="flex flex-col gap-12">
+                    {roles.map((pr, i) => (
+                      <div key={pr.project_id} className="flex flex-wrap items-center gap-8 sm:flex-nowrap">
+                        <div className="min-w-0 flex-1 basis-full sm:basis-140">
+                          <Select
+                            aria-label={common.project()}
+                            fullWidth
+                            value={pr.project_id}
+                            onValueChange={(project_id) => setRoles(roles.map((r, j) => (j === i ? { ...r, project_id } : r)))}
+                            options={
+                              projects.data
+                                ? available
+                                    .filter((p) => p.id === pr.project_id || !roles.some((r) => r.project_id === p.id))
+                                    .map((p) => ({ value: p.id, label: p.name }))
+                                : onTheirWay(pr.project_id)
+                            }
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1 basis-140">
+                          <RolePicker
+                            appearance="select"
+                            aria-label={t("org.invite.projectRole", "Role in the project")}
+                            fullWidth
+                            value={pr.role}
+                            onValueChange={(next) => setRoles(roles.map((r, j) => (j === i ? { ...r, role: next } : r)))}
+                            roles={
+                              allRoles
+                                ? roleOptions(cat, projectRoles, held[i]?.data ? { held: held[i].data.rights, isOwner: giver.isOwner } : null)
+                                : onTheirWay(pr.role)
+                            }
+                          />
+                        </div>
+                        <Button
+                          variant="ghost"
+                          icon={icons.close}
+                          aria-label={t("org.invite.removeProject", "Remove this project")}
+                          size="sm"
+                          onClick={() => setRoles(roles.filter((_, j) => j !== i))}
+                        />
+                      </div>
+                    ))}
+                    {nextProject || !projects.data ? (
+                      <div className="flex">
+                        <Button
+                          size="sm"
+                          leadingIcon={icons.add}
+                          disabled={!nextProject}
+                          onClick={() => nextProject && setRoles([...roles, { project_id: nextProject.id, role: "developer" }])}
+                        >
+                          {t("org.invite.addProject", "Add a project")}
+                        </Button>
+                      </div>
+                    ) : (
+                      roles.length === 0 && (
+                        <Text variant="small" tone="secondary">
+                          {t("org.invite.noProjects", "The organization has no projects yet.")}
+                        </Text>
+                      )
+                    )}
+                  </div>
+                )}
               </Field>
             </div>
           ),

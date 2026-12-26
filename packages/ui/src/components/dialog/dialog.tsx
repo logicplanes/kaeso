@@ -125,7 +125,7 @@ export interface DialogProps {
   className?: string | undefined;
   inline?: boolean | undefined;
   persistent?: boolean | undefined;
-  unsaved?: UnsavedQuestion | undefined;
+  unsaved?: UnsavedQuestion | null | undefined;
 }
 
 function DialogFrame({

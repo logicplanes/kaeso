@@ -792,7 +792,7 @@ function RenameKeyDialog({ org, credential, onClose }: { org: string; credential
         </>
       }
     >
-      <div className="flex flex-col gap-12">
+      <div className="flex flex-col gap-16">
         <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
         {location && regional && <RegionField provider={regional.provider} regions={regional.regions} region={location} onRegion={setLocation} />}
         {location && !regional && (

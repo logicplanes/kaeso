@@ -1,13 +1,12 @@
 import { useEffect } from "react";
 import { useSession } from "~/auth/session";
-import { storedChoice } from "./index";
-import { useChangeLocale } from "./provider";
+import { change, storedChoice } from "./index";
 
+/** Follows a language chosen elsewhere while the console is open; the first page waits for the account's (`routes/_app.tsx`). */
 export function LocaleSync() {
   const { locale } = useSession();
-  const change = useChangeLocale();
   useEffect(() => {
     if (locale !== storedChoice()) void change(locale);
-  }, [locale, change]);
+  }, [locale]);
   return null;
 }
