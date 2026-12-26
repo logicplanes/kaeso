@@ -2,7 +2,7 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { DocsApp } from "./app";
 import { restoreStyles } from "./page/prerender-style";
 import { createDocsRouter } from "./router";
-import { listenForSearchKey } from "./shell/search-store";
+import { listenForSearchKey, searchFromAddress } from "./shell/search-store";
 import "./styles.css";
 
 const address = (path: string) => path.replace(/\/+$/, "") || "/";
@@ -31,5 +31,6 @@ async function start(root: HTMLElement, stopListening: () => void) {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
+searchFromAddress();
 // The page is on screen before React takes it over: ⌘K, and what is typed after it, count from now.
 void start(root, listenForSearchKey());

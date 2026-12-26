@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CommandPalette, type CommandGroup } from "./command-palette.js";
+import { icons } from "../../icons/vocabulary.js";
+import { CommandPalette, type CommandGroup, type CommandItem } from "./command-palette.js";
+import { findCommands } from "./results.js";
 
 function groups(onSelect = vi.fn()): CommandGroup[] {
   return [
@@ -80,11 +84,10 @@ describe("CommandPalette", () => {
       />,
     );
     const option = screen.getByRole("option", { name: /^Rate.*Limits and budgets.*counts its requests/ });
-    expect(option).toHaveClass("py-8");
-    expect(option.parentElement).toHaveStyle({ height: "60px" });
-    const marked = [...option.querySelectorAll(".font-semibold")].map((m) => m.textContent);
+    expect(option.parentElement).toHaveStyle({ height: "52px" });
+    const marked = [...option.querySelectorAll("[data-found]")].map((m) => m.textContent);
     expect(marked).toEqual(["Rate", "limit", "rate", "limit"]);
-    expect(screen.getByRole("option", { name: "Budgets" }).parentElement).toHaveStyle({ height: "40px" });
+    expect(screen.getByRole("option", { name: "Budgets" }).parentElement).toHaveStyle({ height: "34px" });
   });
 
   it("shows the items as given, in their order, when it doesn't filter: the caller ranks them", () => {
@@ -129,17 +132,18 @@ describe("CommandPalette", () => {
     expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
     await userEvent.type(input, "{Backspace}{ArrowUp}{Enter}");
     expect(screen.getByRole("option", { name: "Checkout" })).toHaveAttribute("aria-selected", "true");
-    await userEvent.type(input, "{Backspace}");
-    expect(screen.getByRole("option", { name: /Request logs/ })).toHaveAttribute("aria-selected", "true");
+    await userEvent.type(input, "{Backspace}l");
+    expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
   });
 
   it("opens a nested page and goes back with Backspace on an empty query", async () => {
     render(<CommandPalette inline keyHints groups={groups()} />);
     await userEvent.click(screen.getByRole("option", { name: /Switch project/ }));
     expect(screen.getByRole("option", { name: "Checkout" })).toBeInTheDocument();
-    expect(screen.getByText("to go back")).toBeInTheDocument();
+    expect(screen.getByText("Back")).toBeInTheDocument();
     await userEvent.type(screen.getByRole("combobox"), "{Backspace}");
     expect(screen.getByRole("option", { name: /Request logs/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Switch project/ })).toHaveAttribute("aria-selected", "true");
   });
 
   it("says when nothing matches, and the arrows do nothing then", async () => {
@@ -170,12 +174,35 @@ describe("CommandPalette", () => {
     expect(screen.getByRole("option", { name: /API keys/ })).toBeInTheDocument();
   });
 
-  it("tells the host when entering a page clears the query", async () => {
+  it("tells the host when entering a page clears the query, which is there again on the way back", async () => {
     const onQueryChange = vi.fn();
     render(<CommandPalette inline groups={groups()} defaultQuery="swi" onQueryChange={onQueryChange} />);
     await userEvent.click(screen.getByRole("option", { name: /Switch project/ }));
     expect(onQueryChange).toHaveBeenLastCalledWith("");
     expect(screen.getByRole("combobox")).toHaveValue("");
+    await userEvent.type(screen.getByRole("combobox"), "{Backspace}");
+    expect(onQueryChange).toHaveBeenLastCalledWith("swi");
+    expect(screen.getByRole("combobox")).toHaveValue("swi");
+  });
+
+  it("stops at an empty field while Backspace is held down, and goes back at the next press", async () => {
+    render(<CommandPalette inline groups={groups()} />);
+    await userEvent.click(screen.getByRole("option", { name: /Switch project/ }));
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "Backspace", repeat: true });
+    expect(screen.getByRole("option", { name: "Checkout" })).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: "Backspace" });
+    expect(screen.queryByRole("option", { name: "Checkout" })).toBeNull();
+  });
+
+  it("leaves Enter and the arrows to an input method that is putting a word together", () => {
+    const onSelect = vi.fn();
+    render(<CommandPalette inline groups={groups(onSelect)} />);
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "ArrowDown", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
   });
 
   it("opens and closes with ⌘K and closes after running a command", async () => {
@@ -191,33 +218,15 @@ describe("CommandPalette", () => {
     expect(onOpenChange).toHaveBeenLastCalledWith(true);
   });
 
-  it("keeps its top while the results change, and watches its list so its height follows them smoothly", async () => {
-    const watched: Element[] = [];
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe(el: Element) {
-          watched.push(el);
-        }
-        unobserve(el: Element) {
-          watched.splice(watched.indexOf(el), 1);
-        }
-        disconnect() {
-          watched.length = 0;
-        }
-      },
-    );
+  it("stands in the middle of the window with one height, whatever a search leaves of its rows", async () => {
     render(<CommandPalette open groups={groups()} />);
     const palette = await screen.findByRole("dialog", { name: "Command palette" });
-    expect(palette.parentElement).toHaveClass("items-start", "pt-palette");
-    expect(palette).toHaveClass("flex", "flex-col");
-    const rows = screen.getByRole("listbox").firstElementChild;
-    expect(watched).toContain(rows);
-    await userEvent.type(screen.getByRole("combobox"), "keys");
-    expect(screen.getAllByRole("option").map((el) => el.textContent)).toEqual(["API keys"]);
-    expect(watched).toContain(screen.getByRole("listbox").firstElementChild);
-    vi.unstubAllGlobals();
+    expect(palette.parentElement).toHaveClass("fixed", "inset-0", "flex", "items-center", "justify-center");
+    expect(palette).toHaveClass("palette-room", "flex", "flex-col");
+    const css = readFileSync(join(import.meta.dirname, "../../styles/kaeso.css"), "utf8");
+    expect(css).toMatch(/@utility palette-room \{\s*height: min\(512px, /);
   });
+
   it("follows a controlled open and ignores the hotkey when it is turned off", () => {
     const onOpenChange = vi.fn();
     render(<CommandPalette open hotkey={false} groups={groups()} onOpenChange={onOpenChange} />);
@@ -226,7 +235,7 @@ describe("CommandPalette", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it("keeps its groups' order while filtering, marks its field and captions a group that is still loading", async () => {
+  it("puts the group with the best hit first, and captions one that is still loading only before anything is typed", async () => {
     render(
       <CommandPalette
         inline
@@ -241,14 +250,16 @@ describe("CommandPalette", () => {
     expect(input).toHaveAttribute("data-palette-input");
     expect(screen.getByText("Find")).toBeInTheDocument();
     await userEvent.type(input, "alias");
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Models", "Aliases"]);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Aliases", "Models"]);
     expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Find")).toBeInTheDocument();
+    expect(screen.queryByText("Find")).toBeNull();
+    await userEvent.type(input, "zzz");
+    expect(screen.getByRole("listbox")).toHaveTextContent("Loading…");
   });
 
   it("makes the hovered row active", () => {
     render(<CommandPalette inline groups={groups()} />);
-    fireEvent.mouseMove(screen.getByRole("option", { name: /API keys/ }));
+    fireEvent.mouseMove(screen.getByRole("option", { name: /API keys/ }), { screenX: 40, movementX: 4 });
     expect(screen.getByRole("option", { name: /API keys/ })).toHaveAttribute("aria-selected", "true");
   });
 
@@ -315,5 +326,158 @@ describe("CommandPalette pages", () => {
     const caption = screen.getByText("Logs");
     expect(caption.parentElement).toHaveTextContent(/^Logs$/);
     expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+});
+
+const plain = (label: string, more: Partial<CommandItem> = {}): CommandItem => ({ id: label, label, ...more });
+const labels = () => screen.getAllByRole("option").map((o) => o.textContent);
+
+describe("CommandPalette search", () => {
+  const install: CommandGroup[] = [
+    {
+      label: "Go to",
+      items: [
+        plain("All pages", {
+          children: [
+            {
+              label: "Pages",
+              items: [
+                plain("Request logs", { hint: "Checkout" }),
+                plain("Limits", { hint: "Checkout", keywords: ["budgets"] }),
+                plain("Logging", { hint: "Instance" }),
+                plain("API keys", { hint: "Checkout" }),
+              ],
+            },
+          ],
+        }),
+        plain("Switch project", { children: [{ items: [plain("Logistics", { action: "Switch" })] }] }),
+      ],
+    },
+  ];
+
+  it("finds what stands on nested pages from the first one, each under its page's caption, or its item's", async () => {
+    render(<CommandPalette inline groups={install} />);
+    expect(labels()).toEqual(["All pages", "Switch project"]);
+    await userEvent.type(screen.getByRole("combobox"), "log");
+    expect(within(screen.getByRole("group", { name: "Pages" })).getAllByRole("option")).toHaveLength(2);
+    expect(within(screen.getByRole("group", { name: "Switch project" })).getByRole("option")).toHaveTextContent("Logistics");
+  });
+
+  it("finds mistyped words, other words for a thing, and first letters, and marks the letters it found", async () => {
+    render(<CommandPalette inline groups={install} />);
+    const input = screen.getByRole("combobox");
+    for (const [typed, found] of [
+      ["reqest logs", "Request logs"],
+      ["budgte", "Limits"],
+      ["ak", "API keys"],
+    ] as const) {
+      await userEvent.clear(input);
+      await userEvent.type(input, typed);
+      expect(labels()).toEqual([expect.stringContaining(found)]);
+    }
+    expect([...document.querySelectorAll("[data-found]")].map((m) => m.textContent)).toEqual(["A", "k"]);
+  });
+
+  it("shows the first hits of a long group while others have some, and the rest at a press, starting at the first new one", async () => {
+    const many: CommandGroup[] = [
+      { label: "Models", items: Array.from({ length: 12 }, (_, i) => plain(`gpt-${i}`)) },
+      { label: "Projects", items: [plain("My gpt tests")] },
+    ];
+    render(<CommandPalette inline groups={many} counts />);
+    await userEvent.type(screen.getByRole("combobox"), "gpt");
+    expect(labels()).toEqual(["gpt-0", "gpt-1", "gpt-2", "gpt-3", "gpt-4", "7 more", "My gpt tests"]);
+    expect(screen.getByText("12")).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
+    expect(screen.getByText("Show")).toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    expect(labels()).toHaveLength(13);
+    expect(screen.getByRole("option", { name: "gpt-5" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.type(screen.getByRole("combobox"), "-");
+    expect(labels()).toHaveLength(12);
+  });
+
+  it("moves nothing that is there when more arrives for the same search", async () => {
+    const page = (late: CommandItem[], loading: boolean): CommandGroup[] => [
+      { label: "Keys", items: late, loading },
+      { label: "Pages", items: [plain("Checkout page")] },
+    ];
+    const { rerender } = render(<CommandPalette inline query="check" groups={page([], true)} />);
+    expect(labels()).toEqual(["Checkout page"]);
+    rerender(<CommandPalette inline query="check" groups={page([plain("my check")], true)} />);
+    rerender(<CommandPalette inline query="check" groups={page([plain("check"), plain("my check")], false)} />);
+    expect(labels()).toEqual(["Checkout page", "my check", "check"]);
+    rerender(<CommandPalette inline query="chec" groups={page([plain("check"), plain("my check")], false)} />);
+    expect(labels()).toEqual(["check", "my check", "Checkout page"]);
+  });
+
+  it("leads on from what it found, and from nothing, once everything has loaded", async () => {
+    const onSelect = vi.fn();
+    const elsewhere = [plain("Search the docs", { onSelect })];
+    const { rerender } = render(<CommandPalette inline groups={install} elsewhere={elsewhere} />);
+    expect(labels()).not.toContain("Search the docs");
+    await userEvent.type(screen.getByRole("combobox"), "limits");
+    expect(labels()).toEqual([expect.stringContaining("Limits"), "Search the docs"]);
+    await userEvent.clear(screen.getByRole("combobox"));
+    await userEvent.type(screen.getByRole("combobox"), "qqqq");
+    expect(within(screen.getByRole("group", { name: "No results for “qqqq”" })).getByRole("option")).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No results for “qqqq”"));
+    rerender(<CommandPalette inline groups={[...install, { label: "Keys", items: [], loading: true }]} elsewhere={elsewhere} />);
+    expect(screen.queryByRole("option", { name: "Search the docs" })).toBeNull();
+    rerender(<CommandPalette inline groups={install} elsewhere={elsewhere} emptyText="Nothing here" />);
+    expect(screen.getByRole("group", { name: "Nothing here" })).toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("says at its foot what Enter does with the chosen row, and what Escape does", async () => {
+    render(<CommandPalette inline groups={install} />);
+    expect(screen.getByText("Show")).toBeInTheDocument();
+    expect(screen.getByText("Close")).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(screen.getByText("Switch")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("combobox"), "zz");
+    expect(screen.queryByText("Switch")).toBeNull();
+    expect(screen.getByText("Clear")).toBeInTheDocument();
+  });
+
+  it("leaves the foot out when asked", () => {
+    render(<CommandPalette inline keyHints={false} groups={install} />);
+    expect(screen.queryByText("Close")).toBeNull();
+  });
+
+  it("shows a page's groups as they are now, also when they arrive after it was opened, and nothing once it is gone", async () => {
+    const page = (loaded: boolean): CommandGroup[] => [
+      { items: [plain("Projects", { children: [{ items: loaded ? [plain("Checkout")] : [], loading: !loaded }] }), plain("Other", { children: [] })] },
+    ];
+    const { rerender } = render(<CommandPalette inline groups={page(false)} />);
+    await userEvent.keyboard("{Enter}");
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    rerender(<CommandPalette inline groups={page(true)} />);
+    expect(labels()).toEqual(["Checkout"]);
+    rerender(<CommandPalette inline groups={[]} />);
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+  });
+
+  it("draws an item's own mark in place of an icon", () => {
+    render(<CommandPalette inline groups={[{ items: [plain("GPT-5", { leading: <i data-testid="mark" />, icon: icons.model })] }]} />);
+    expect(screen.getByTestId("mark")).toBeInTheDocument();
+    expect(screen.getByRole("option").querySelector("svg")).toBeNull();
+  });
+
+  it("leaves the chosen row alone while the rows move under a mouse that rests", () => {
+    render(<CommandPalette inline groups={install} />);
+    const [first, second] = screen.getAllByRole("option");
+    fireEvent.mouseMove(second!, { screenX: 40, screenY: 40 });
+    expect(first).toHaveAttribute("aria-selected", "true");
+    fireEvent.mouseMove(second!, { screenX: 40, screenY: 44 });
+    expect(second).toHaveAttribute("aria-selected", "true");
+    fireEvent.mouseMove(first!, { screenX: 40, screenY: 44 });
+    expect(second).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("gives a search with a look of its own the same results", () => {
+    expect(findCommands(install, " lgos ").map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([["Pages", ["Request logs"]]]);
+    expect(findCommands(install, "")).toHaveLength(1);
   });
 });

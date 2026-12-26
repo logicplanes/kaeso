@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { defaultRangeExtractor, observeElementRect, useVirtualizer, type Range, type Virtualizer } from "@tanstack/react-virtual";
@@ -37,19 +38,23 @@ export const KAESO_COMMAND_LIST_VARIANTS = {
   },
   size: {
     md: { classes: "", description: "A 44px search over 34px rows (default)" },
-    lg: { classes: "", description: "A 56px search over 40px rows, its icon on the rows' icon line and its text on their labels' line: the command palette" },
+    lg: {
+      classes: "",
+      description: "A 52px search over 34px rows (48px for a finger), its icon on the rows' icon line and its text on their labels' line: the command palette",
+    },
   },
 } as const;
 
 const SIZES = {
-  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 34, row2: 52, item: "", render: "gap-8", caption: "px-16", phone: "foot:mx-10" },
+  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 34, finger: 44, row2: 52, item: "", render: "gap-8", caption: "px-16", phone: "foot:mx-10" },
   lg: {
-    search: "h-56 gap-12 px-18",
+    search: "h-52 gap-10 px-18",
     input: "text-body-lg font-regular",
-    row: 40,
-    row2: 60,
-    item: "rounded-palette-item gap-12 px-12",
-    render: "gap-12",
+    row: 34,
+    finger: 48,
+    row2: 52,
+    item: "rounded-palette-item gap-10 px-12 coarse:min-h-48",
+    render: "gap-10",
     caption: "px-18",
     phone: "foot:mx-8",
   },
@@ -71,6 +76,10 @@ export interface CommandListItem {
   meta?: ReactNode | undefined;
   render?: ((state: CommandListRowState) => ReactNode) | undefined;
   disabled?: boolean | undefined;
+  /** What a screen reader says, for a row whose letters are parted by the marks of a search. */
+  spoken?: string | undefined;
+  /** Others come in its place once it is chosen, such as the rest of its group; the highlight goes to the first of them. */
+  yields?: boolean | undefined;
   lines?: 1 | 2 | undefined;
 }
 
@@ -79,6 +88,8 @@ export interface CommandListGroup {
   label?: string | undefined;
   leading?: ReactNode | undefined;
   count?: ReactNode | undefined;
+  /** How many a search found, where not all of them are shown. */
+  found?: number | undefined;
   loading?: boolean | undefined;
   items: CommandListItem[];
 }
@@ -95,17 +106,26 @@ export interface CommandListProps {
   placeholder?: string | undefined;
   emptyText?: ReactNode | undefined;
   toolbar?: ReactNode | undefined;
-  footer?: ReactNode | undefined;
+  /** What stands under the rows; a function hears which one is chosen. */
+  footer?: ReactNode | ((active: CommandListItem | undefined) => ReactNode) | undefined;
+  /** In the place of the search's icon. */
+  searchLead?: ReactNode | undefined;
   searchPrefix?: ReactNode | undefined;
   loading?: boolean | undefined;
   onInputKeyDown?: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
   size?: keyof typeof KAESO_COMMAND_LIST_VARIANTS.size | undefined;
   height?: CommandListHeight | undefined;
   autoFocus?: boolean | undefined;
+  /** Which page the rows are of; another one begins at its first row. */
+  page?: string | undefined;
+  /** The row chosen first, if it is there. */
+  startAt?: string | undefined;
   onEscape?: (() => void) | undefined;
   escapeClears?: boolean | undefined;
   match?: ((item: CommandListItem, query: string) => number) | undefined;
   counts?: boolean | undefined;
+  /** How many of the rows are results, where some only lead on from them. */
+  found?: number | undefined;
   inputProps?: { [attribute: `data-${string}`]: string } | undefined;
   className?: string | undefined;
   "data-force"?: string | undefined;
@@ -115,7 +135,7 @@ const HEADER = 28;
 const GROUP_GAP = 8;
 const EDGE = 6;
 const ANNOUNCE_AFTER = 500;
-const SEARCH = { md: 44, lg: 56 } as const;
+const SEARCH = { md: 44, lg: 52 } as const;
 const EMPTY = 80;
 const FALLBACK_VIEWPORT = 480;
 // A popover shows about 14 rows and the virtualizer draws 4 more on each side; past that, drawing every row
@@ -163,7 +183,10 @@ interface Heights {
   two: number;
 }
 const sizeOf = (row: Row | undefined, h: Heights) => (row?.kind === "header" ? HEADER : row?.kind === "item" && row.item.lines === 2 ? h.two : h.one);
-const gapAfter = (rows: Row[], i: number) => (rows[i + 1]?.kind === "header" ? GROUP_GAP : 0);
+const gapAfter = (rows: Row[], i: number) => {
+  const next = rows[i + 1];
+  return next && next.gi !== rows[i]?.gi ? GROUP_GAP : 0;
+};
 
 function rowOffsets(rows: Row[], h: Heights) {
   const out = [EDGE];
@@ -205,16 +228,20 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     emptyText,
     toolbar,
     footer,
+    searchLead,
     searchPrefix,
     loading,
     onInputKeyDown,
     size = "md",
     height: heightProp,
     autoFocus,
+    page,
+    startAt,
     onEscape,
     escapeClears = true,
     match = itemMatch,
     counts = true,
+    found,
     inputProps,
     className,
     "data-force": force,
@@ -230,7 +257,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const query = controlledQuery ?? ownQuery;
   const coarse = useCoarsePointer();
   const look = SIZES[size];
-  const rowHeight = coarse ? Math.max(44, look.row) : look.row;
+  const rowHeight = coarse ? look.finger : look.row;
   const heights = useMemo(() => ({ one: rowHeight, two: look.row2 }), [rowHeight, look.row2]);
   const commands = value === undefined && !multiple;
   const checks = !multiple && !commands;
@@ -266,15 +293,18 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     return chosen >= 0 ? chosen : firstEnabled(0, 1);
   };
   const [active, setActive] = useState(initialActive);
-  const signature = useMemo(() => `${query.trim()}\u0000${options.map((o) => o.item.value).join("\u0000")}`, [options, query]);
-  const [shownFor, setShownFor] = useState({ signature, query, options });
+  const signature = useMemo(() => `${page ?? ""}\u0000${query.trim()}\u0000${options.map((o) => o.item.value).join("\u0000")}`, [options, query, page]);
+  const [shownFor, setShownFor] = useState({ signature, query, page, options, list: 0 });
   if (shownFor.signature !== signature) {
-    setShownFor({ signature, query, options });
+    const sameList = shownFor.query.trim() === query.trim() && shownFor.page === page;
+    setShownFor({ signature, query, page, options, list: sameList ? shownFor.list : shownFor.list + 1 });
     // Results that arrive for the same search leave the highlight on the option someone moved it to.
-    const moved = shownFor.query.trim() === query.trim() && active > 0 ? shownFor.options[active]?.item.value : undefined;
+    const moved = sameList && active > 0 ? shownFor.options[active]?.item.value : undefined;
     const same = (all: typeof options) => all.flatMap((o, i) => (o.item.value === moved && !o.item.disabled ? [i] : []));
     const still = moved === undefined ? -1 : (same(options)[same(shownFor.options).indexOf(active)] ?? -1);
-    setActive(still >= 0 ? still : query.trim() ? firstEnabled(0, 1) : initialActive());
+    const instead = moved !== undefined && shownFor.options[active]?.item.yields ? firstEnabled(Math.min(active, options.length - 1), 1) : -1;
+    const back = startAt === undefined ? -1 : options.findIndex((o) => o.item.value === startAt);
+    setActive([still, instead, back].find((i) => i >= 0) ?? (query.trim() ? firstEnabled(0, 1) : initialActive()));
   }
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -303,6 +333,14 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   });
   const keyboardMove = useRef(false);
   const byKeyboard = useRef(false);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  // A browser also says the mouse moved when the rows moved under it. Only a hand chooses.
+  const moves = (e: MouseEvent) => {
+    const { screenX: x, screenY: y } = e;
+    const was = pointer.current;
+    pointer.current = { x, y };
+    return was ? was.x !== x || was.y !== y : e.movementX !== 0 || e.movementY !== 0;
+  };
   useLayoutEffect(() => {
     if (virtual) virtualizer.measure();
   }, [rowHeight, virtualizer, virtual]);
@@ -335,6 +373,14 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     const row = options[active]?.row;
     if (row !== undefined && row > 0) reveal(row, "center");
   });
+  const listShown = useRef(shownFor.list);
+  useLayoutEffect(() => {
+    if (listShown.current === shownFor.list) return;
+    listShown.current = shownFor.list;
+    // Another search or page begins at its first row, however far down the one before it was scrolled.
+    if (scroller.current) scroller.current.scrollTop = 0;
+    if (activeRow !== undefined) reveal(activeRow, "center");
+  });
 
   const setQuery = (next: string) => {
     if (controlledQuery === undefined) setOwnQuery(next);
@@ -346,7 +392,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     byKeyboard.current = true;
     setActive(to);
   };
-  const page = () => Math.max(1, Math.floor((scroller.current?.clientHeight || FALLBACK_VIEWPORT) / rowHeight) - 1);
+  const pageRows = () => Math.max(1, Math.floor((scroller.current?.clientHeight || FALLBACK_VIEWPORT) / rowHeight) - 1);
   const choose = (i: number) => {
     const o = options[i];
     if (!o || o.item.disabled) return;
@@ -354,6 +400,8 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     onSelect?.(o.item.value);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // Enter and the arrows belong to what an input method offers until a word is put together.
+    if (e.nativeEvent.isComposing) return;
     onInputKeyDown?.(e);
     if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return;
     const last = options.length - 1;
@@ -378,11 +426,11 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         break;
       case "PageDown":
         e.preventDefault();
-        move(firstEnabled(Math.min(last, Math.max(active, 0) + page()), -1));
+        move(firstEnabled(Math.min(last, Math.max(active, 0) + pageRows()), -1));
         break;
       case "PageUp":
         e.preventDefault();
-        move(firstEnabled(Math.max(0, active - page()), 1));
+        move(firstEnabled(Math.max(0, active - pageRows()), 1));
         break;
       case "Enter":
         if (active < 0) return;
@@ -407,7 +455,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const optionId = (i: number) => `${uid}-${i}-${(options[i]?.item.value ?? "").replace(/\s/g, "_")}`;
   const groupLabelId = (gi: number) => `${uid}-g-${gi}`;
   const header = (group: CommandListGroup, gi: number) => {
-    const count = !counts || group.loading ? undefined : query.trim() ? (shown[gi]?.items.length ?? 0) : group.count;
+    const count = !counts || group.loading ? undefined : query.trim() ? (group.found ?? shown[gi]?.items.length ?? 0) : group.count;
     return (
       <div aria-hidden className={cn(MENU_LABEL, "sticky top-0 z-10 gap-10 bg-raised forced-colors:mx-1", look.caption, edge)}>
         {group.leading}
@@ -428,13 +476,15 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
       <div
         id={optionId(i)}
         role="option"
+        {...(item.spoken ? { "aria-label": item.spoken } : {})}
         aria-selected={isSelected}
         aria-setsize={options.length}
         aria-posinset={i + 1}
         {...(item.disabled ? { "aria-disabled": true, "data-disabled": "" } : {})}
         {...(isActive ? { "data-highlighted": "" } : {})}
         {...(isSelected ? { "data-selected": "" } : {})}
-        onMouseMove={() => {
+        onMouseMove={(e) => {
+          if (!moves(e)) return;
           byKeyboard.current = false;
           if (!isActive && !item.disabled) setActive(i);
         }}
@@ -477,11 +527,13 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     : (emptyText ?? (trimmed ? t("commandList.noResultsFor", "No results for “{query}”", { query: trimmed }) : t("commandList.noResults", "No results")));
   const [heard, setHeard] = useState<{ query: string; count: number; empty: boolean } | null>(null);
   const typedFrom = useRef(query);
+  const count = found ?? options.length;
+  const nothing = found === undefined ? empty : found === 0;
   useEffect(() => {
     if (query === typedFrom.current) return;
-    const timer = setTimeout(() => setHeard({ query: trimmed, count: options.length, empty }), ANNOUNCE_AFTER);
+    const timer = setTimeout(() => setHeard({ query: trimmed, count, empty: nothing }), ANNOUNCE_AFTER);
     return () => clearTimeout(timer);
-  }, [query, trimmed, options.length, empty]);
+  }, [query, trimmed, count, nothing]);
   useLayoutEffect(() => {
     if (scroller.current) markEdges(scroller.current);
   });
@@ -508,7 +560,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         }}
         className={cn("flex shrink-0 cursor-text items-center hairline-b-strong", look.search, edge)}
       >
-        <Icon icon={icons.search} size={size === "lg" ? "md" : "sm"} className="text-fg-tertiary" />
+        {searchLead ?? <Icon icon={icons.search} size="sm" className="text-fg-tertiary" />}
         {searchPrefix}
         <input
           ref={ref}
@@ -598,7 +650,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
       <span role="status" className="sr-only">
         {heard && (heard.empty ? emptyMessage : t("commandList.results", "{count, plural, one {# result} other {# results}}", { count: heard.count }))}
       </span>
-      {footer}
+      {typeof footer === "function" ? footer(options[active]?.item) : footer}
     </div>
   );
 });

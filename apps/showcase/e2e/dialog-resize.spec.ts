@@ -375,7 +375,7 @@ for (const viewport of [
   });
 }
 
-test("the command palette keeps its top while its results shrink and grow smoothly, without a policy violation", async ({ page }) => {
+test("the command palette stands in the middle of the window and doesn't move while someone types", async ({ page }) => {
   await open(page, "/components/command-palette/examples");
   const trigger = page.locator("#ex-basic .pv-stage button").first();
   await trigger.scrollIntoViewIfNeeded();
@@ -384,18 +384,39 @@ test("the command palette keeps its top while its results shrink and grow smooth
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await expect(palette).toBeVisible();
   await atRest(page);
-  const top = async () => (await palette.boundingBox())?.y ?? 0;
-  const before = await top();
-  const tall = (await palette.boundingBox())?.height ?? 0;
-  const height = async () => (await palette.boundingBox())?.height ?? 0;
-  await palette.getByRole("combobox").pressSequentially("keys");
-  await expect.poll(height).toBeLessThan(tall - 40);
-  await expect(palette).not.toHaveAttribute("data-resizing");
-  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
-  await palette.getByRole("combobox").fill("");
-  await expect.poll(async () => Math.abs((await height()) - tall)).toBeLessThanOrEqual(1);
-  await expect(palette).not.toHaveAttribute("data-resizing");
-  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+  const box = async () => (await palette.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const before = await box();
+  const window = page.viewportSize() ?? { width: 0, height: 0 };
+  expect(Math.abs(before.x * 2 + before.width - window.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(before.y * 2 + before.height - window.height)).toBeLessThanOrEqual(1);
+  const search = palette.getByRole("combobox");
+  for (const typed of ["l", "log", "logging", "zzz", ""]) {
+    await search.fill(typed);
+    expect(await box()).toEqual(before);
+  }
+  await page.setViewportSize({ width: window.width, height: 420 });
+  const low = await box();
+  expect(low.y).toBeGreaterThanOrEqual(24);
+  expect(low.y + low.height).toBeLessThanOrEqual(396);
+});
+
+test("a mouse that rests over the command palette doesn't take the choice from the keyboard", async ({ page }) => {
+  await open(page, "/components/command-palette/examples");
+  const trigger = page.locator("#ex-basic .pv-stage button").first();
+  await trigger.scrollIntoViewIfNeeded();
+  await hydrated(page);
+  await trigger.click();
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox").fill("l");
+  await atRest(page);
+  await palette.getByRole("option").nth(3).hover();
+  const chosen = palette.locator("[role=option][aria-selected=true]");
+  await expect(chosen).toHaveId((await palette.getByRole("option").nth(3).getAttribute("id")) ?? "");
+  for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowDown");
+  const id = await chosen.getAttribute("id");
+  // Longer than a browser takes to say that the mouse is over another row now.
+  await page.waitForTimeout(300);
+  await expect(chosen).toHaveId(id ?? "");
 });
 
 test("a step left while its select is still closing comes back with the choice, at the same top edge and without a browser error", async ({ page }) => {

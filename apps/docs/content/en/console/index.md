@@ -24,11 +24,11 @@ On a phone, the button at the top left opens the same pages as a menu that fills
 
 A page's main button at the top is round there and shows only its picture, such as **+** for **Create key**. Several others stand behind **…**.
 
-Press ⌘K, or Ctrl+K, to search pages, keys, models and members, to create things, or to switch organization or project. Paste a request's id, `req_…` from its `kaeso-request-id` header, to open it in the current project's request log.
+Press ⌘K, or Ctrl+K, to search pages, keys, models and members, to create things, or to switch organization or project. It opens with what you used last. Type the first letters, a word with a mistake in it, or another word for the page: `budget` finds **Limits**. The arrow keys choose a row, Enter opens it, and Backspace in an empty field leads back from a list such as **Switch project**. The last row searches this documentation for what you typed. Paste a request's id, `req_…` from its `kaeso-request-id` header, to open it in the current project's request log.
 
 When no field has focus, single keys work too, such as `c` to create on the current page or `g` `k` to go to API keys. Every page of a project has its own `g` key, such as `g` `y` for the playground. Press `?` to list every shortcut that works where you are, with the keys of the request logs, tool calls and route editor.
 
-![The command palette open over a project's overview, listing the project's pages with their shortcuts](images/command-palette.webp "The command palette lists pages first; type to search keys, models and members.")
+![The command palette open in the middle of a project's overview, with what was opened last, what can be created and where to go](images/command-palette.webp "The command palette starts with what you opened last; type to search pages, keys, models and members.")
 
 A list, such as API keys or members, is a single Tab stop. Move between its rows with the arrow keys or `j` and `k`, and open one with Enter.
 

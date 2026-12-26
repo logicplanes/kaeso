@@ -29,7 +29,7 @@ const idOf = (o: Element) => o.id.replace(/^.*?-(?=[a-z-]+:)/, "");
 
 // The list draws only the rows in view, but the keyboard reaches every row and the active one is always drawn.
 async function walk(user: UserEvent, until?: string) {
-  const search = screen.getByPlaceholderText(/^Search pages, /);
+  const search = within(screen.getByRole("dialog", { name: "Command palette" })).getByRole("combobox");
   const active = () => document.getElementById(search.getAttribute("aria-activedescendant") ?? "");
   await user.keyboard("{Home}");
   const ids: string[] = [];
@@ -50,6 +50,13 @@ const option = (user: UserEvent, id: string) =>
 
 const optionIds = async (user: UserEvent) => (await walk(user)).ids;
 
+const onPage = async (user: UserEvent, id: string) => {
+  await user.click(await option(user, id));
+  return optionIds(user);
+};
+
+const group = (name: string | RegExp) => within(screen.getByRole("group", { name }));
+
 describe("the command palette", () => {
   it("offers the pages, actions and switches the person may use in a project", async () => {
     signedIn();
@@ -57,15 +64,20 @@ describe("the command palette", () => {
     const { user } = await renderApp(LIMITS);
     await openPalette(user);
     const ids = await optionIds(user);
-    expect(ids).toEqual(expect.arrayContaining(["page:keys", "org:providers", "org-settings:members", "account:profile", "instance:system"]));
-    expect(ids).toEqual(
-      expect.arrayContaining(["create:page", "create:key", "create:project", "create:invite", "switch:project", "theme:dark", "help:shortcuts"]),
-    );
-    expect(ids).not.toContain("create:limit");
+    expect(ids).toEqual(expect.arrayContaining(["page:overview", "create:page", "create:key", "go:pages", "switch:project", "go:theme", "help:shortcuts"]));
+    expect(ids.filter((id) => id.startsWith("create:"))).toHaveLength(3);
     expect(ids).not.toContain("switch:org");
     const create = await option(user, "create:page");
     expect(create).toHaveAccessibleName(/Add limit/);
     expect(create).toHaveTextContent("C");
+    expect(await onPage(user, "go:pages")).toEqual(
+      expect.arrayContaining(["page:keys", "org:providers", "org-settings:members", "account:profile", "instance:system"]),
+    );
+    await user.keyboard("{Escape}invite");
+    expect(await optionIds(user)).toContain("create:invite");
+    await user.clear(screen.getByPlaceholderText(PLACEHOLDER));
+    await user.keyboard("limit");
+    expect(await optionIds(user)).not.toContain("create:limit");
   });
 
   it("copies the project's portal address and adds an MCP server", async () => {
@@ -79,6 +91,7 @@ describe("the command palette", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/mcp/${PROJECT}`));
     expect(await screen.findByText("Portal address copied")).toBeInTheDocument();
     await openPalette(user);
+    await user.keyboard("add mcp");
     await user.click(await option(user, "create:mcp-server"));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/mcp-servers`));
     const dialog = await screen.findByRole("dialog", { name: "Add MCP server" });
@@ -91,6 +104,7 @@ describe("the command palette", () => {
     projectData();
     const { user, router } = await renderApp(LIMITS);
     await openPalette(user);
+    await user.keyboard("api keys");
     await user.click(await option(user, "page:keys"));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/keys`));
     expect(screen.queryByPlaceholderText(PLACEHOLDER)).not.toBeInTheDocument();
@@ -133,14 +147,13 @@ describe("the command palette", () => {
     const { user, router } = await renderApp(LIMITS);
     await openPalette(user);
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
-    const found = await screen.findByRole("option", { name: /north-batch/ });
-    const list = screen.getByRole("listbox", { name: "Results" });
-    expect(within(list).getByText("Find")).toBeInTheDocument();
-    expect(within(list).getByRole("option", { name: /north-web/ })).toHaveTextContent("Key");
-    expect(await within(list).findByRole("option", { name: /north-chat/ })).toHaveTextContent("Model");
-    expect(within(list).getByRole("option", { name: /Grace Hopper/ })).toHaveTextContent("Member");
-    expect(found).toHaveTextContent("Service account");
-    expect(within(list).queryByRole("option", { name: /billing/ })).not.toBeInTheDocument();
+    const found = await screen.findByRole("option", { name: "north-batch" });
+    expect(group("API keys").getByRole("option", { name: "north-web" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "North chat, OpenAI" })).toBeInTheDocument();
+    expect(group("Models").getAllByRole("option")).toHaveLength(1);
+    expect(group("Members").getByRole("option", { name: "Grace Hopper, grace@north.example" })).toBeInTheDocument();
+    expect(group("Service accounts").getByRole("option")).toBe(found);
+    expect(screen.queryByRole("option", { name: /billing/ })).not.toBeInTheDocument();
     await user.click(found);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/service-accounts`));
     expect(router.state.location.search).toMatchObject({ account: "sa_north" });
@@ -164,10 +177,11 @@ describe("the command palette", () => {
       await openPalette(user);
       await user.click(screen.getByPlaceholderText(PLACEHOLDER));
       await user.paste("north");
-      expect(await screen.findByRole("option", { name: /north-web/ })).toHaveTextContent("Key");
+      expect(await screen.findByRole("option", { name: /north-web/ })).toBeInTheDocument();
       await waitFor(() => expect(searched()).toEqual(["north"]));
       answer();
-      expect(await screen.findByRole("option", { name: /north-late/ })).toHaveTextContent("Key");
+      expect(await screen.findByRole("option", { name: /north-late/ })).toBeInTheDocument();
+      expect(group("API keys").getAllByRole("option")).toHaveLength(2);
     });
 
     it("says when there are more matches than it was given", async () => {
@@ -180,7 +194,7 @@ describe("the command palette", () => {
       const { user } = await renderApp(LIMITS);
       await openPalette(user);
       await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
-      expect(await screen.findByText("Find (20 of 100+; type more to narrow them down)")).toBeInTheDocument();
+      expect(await screen.findByText("API keys, the first 101; type more to narrow them down")).toBeInTheDocument();
     });
 
     it.each([
@@ -224,7 +238,7 @@ describe("the command palette", () => {
       const input = screen.getByPlaceholderText(PLACEHOLDER);
       const highlighted = () => document.getElementById(input.getAttribute("aria-activedescendant") ?? "")?.textContent;
       await waitFor(() => expect(searched()).toEqual(["north"]));
-      const projects = screen.getAllByRole("option", { name: /^north-\d+.*Project$/ });
+      const projects = group("Projects").getAllByRole("option", { name: /^north-\d+$/ });
       for (let i = 1; i < projects.length; i++) await user.keyboard("{ArrowDown}");
       const last = projects.at(-1)?.textContent;
       expect(highlighted()).toBe(last);
@@ -243,10 +257,11 @@ describe("the command palette", () => {
     const { user } = await renderApp(LIMITS);
     await openPalette(user);
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
-    expect(await screen.findByText("Find (20 of 61; type more to narrow them down)")).toBeInTheDocument();
-    const found = within(screen.getByRole("listbox", { name: "Results" })).getAllByRole("option", { name: /north/ });
-    const of = (kind: string) => found.filter((o) => o.textContent.endsWith(kind)).length;
-    expect([of("Project"), of("Key"), of("Service account")]).toEqual([10, 9, 1]);
+    await screen.findByRole("option", { name: "north-batch" });
+    const of = (kind: string) => group(kind).getAllByRole("option").length;
+    expect([of("Projects"), of("API keys"), of("Service accounts")]).toEqual([6, 6, 1]);
+    await user.click(group("Projects").getByRole("option", { name: "25 more" }));
+    expect(of("Projects")).toBeGreaterThan(6);
   });
 
   it("opens a pasted request id in the project's request log", async () => {
@@ -296,14 +311,17 @@ describe("the command palette", () => {
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     await openPalette(user);
     expect(screen.getByPlaceholderText("Search pages, projects and members")).toBeInTheDocument();
-    const ids = await optionIds(user);
+    const ids = await onPage(user, "go:pages");
     expect(ids).toEqual(expect.arrayContaining(["org:providers", "org-settings:members"]));
     expect(ids.filter((id) => id.startsWith("page:"))).toEqual([]);
+    await user.keyboard("{Escape}");
     await user.type(screen.getByPlaceholderText("Search pages, projects and members"), "Lin");
     const lin = await screen.findByRole("option", { name: /Lin Park/ });
-    expect(lin).toHaveTextContent("Member");
-    expect(await screen.findByRole("option", { name: /linter-ci/ })).toHaveTextContent("Platform key");
-    expect(await screen.findByRole("option", { name: /Lindy OpenAI/ })).toHaveTextContent("Provider key");
+    expect(group("Members").getAllByRole("option")).toContain(lin);
+    await screen.findByRole("option", { name: "linter-ci" });
+    expect(group("Platform keys").getByRole("option")).toHaveTextContent("linter-ci");
+    await screen.findByRole("option", { name: "Lindy OpenAI" });
+    expect(group("Provider keys").getByRole("option")).toHaveTextContent("Lindy OpenAI");
     await user.click(lin);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/members`));
     expect(router.state.location.search).toMatchObject({ member: "usr_lin" });
@@ -334,7 +352,7 @@ describe("the command palette", () => {
     const { user } = await renderApp(path);
     await openPalette(user);
     await user.type(screen.getByPlaceholderText(/^Search pages, /), "lin park");
-    expect(await screen.findByRole("option", { name: /Lin Park/ })).toHaveTextContent("Member");
+    expect(await screen.findByRole("option", { name: "Lin Park, lin@example.com" })).toBeInTheDocument();
   });
 
   it("finds another project by its name inside a project", async () => {
@@ -344,9 +362,9 @@ describe("the command palette", () => {
     await openPalette(user);
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "triage");
     const triage = await screen.findByRole("option", { name: /Support triage/ });
-    expect(triage).toHaveTextContent("Project");
+    expect(group("Projects").getByRole("option")).toBe(triage);
     await user.click(triage);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
   });
 
   it("tells recent requests apart by their project and time", async () => {
@@ -379,7 +397,6 @@ describe("the command palette", () => {
     await waitFor(() => expect(screen.queryByPlaceholderText(PLACEHOLDER)).not.toBeInTheDocument());
     const list = await openPalette(user);
     expect(screen.getByPlaceholderText(PLACEHOLDER)).toHaveValue("");
-    expect(within(list).queryByText("Find")).not.toBeInTheDocument();
     expect(within(list).queryByRole("option", { name: /north-web/ })).not.toBeInTheDocument();
   });
 
@@ -533,27 +550,31 @@ describe("the command palette", () => {
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     await openPalette(user);
     expect(await optionIds(user)).not.toContain("create:key");
-    expect((await optionIds(user)).filter((id) => id.startsWith("page:"))).toEqual([]);
+    expect((await onPage(user, "go:pages")).filter((id) => id.startsWith("page:"))).toEqual([]);
   });
 
   it("leaves out the instance for people who don't run it", async () => {
     signedIn({ session: whoAmI({ user: person({ is_instance_admin: false }) }) });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     await openPalette(user);
-    expect((await optionIds(user)).some((id) => id.startsWith("instance:"))).toBe(false);
-    expect(await optionIds(user)).toContain("account:profile");
+    const ids = await onPage(user, "go:pages");
+    expect(ids.some((id) => id.startsWith("instance:"))).toBe(false);
+    expect(ids).toContain("account:profile");
   });
 
   it("changes the theme", async () => {
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     await openPalette(user);
+    await user.click(await option(user, "go:theme"));
     await user.click(await option(user, "theme:dark"));
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "dark"));
     await openPalette(user);
+    await user.click(await option(user, "go:theme"));
     await user.click(await option(user, "theme:light"));
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "light"));
     await openPalette(user);
+    await user.click(await option(user, "go:theme"));
     await user.click(await option(user, "theme:system"));
     await waitFor(() => expect(document.documentElement).not.toHaveAttribute("data-theme"));
   });
@@ -601,7 +622,7 @@ describe("the command palette", () => {
     const { user } = await renderApp("/");
     await openPaletteIn(user, "Console");
     const ids = await optionIds(user);
-    expect(ids).toEqual(expect.arrayContaining(["account:profile", "theme:dark", "help:shortcuts"]));
+    expect(ids).toEqual(expect.arrayContaining(["account:profile", "go:theme", "help:shortcuts"]));
     expect(ids.some((id) => /^(page|org|org-settings|create|switch):/.test(id))).toBe(false);
     expect(requests("GET", "orgs/:org/projects")).toHaveLength(0);
   });
@@ -613,6 +634,7 @@ describe("the command palette", () => {
     window.localStorage.setItem("kaeso:last", JSON.stringify({ org: ORG, project: OTHER_PROJECT }));
     const { user, router } = await renderApp("/settings/account/profile");
     await openPaletteIn(user, "Settings");
+    await user.keyboard("api keys");
     await user.click(await option(user, "page:keys"));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/keys`));
   });
@@ -627,7 +649,7 @@ describe("the command palette", () => {
     on("GET", "me", me());
     const { user, router } = await renderApp("/settings/account/profile");
     await openPaletteIn(user, "Settings");
-    expect((await optionIds(user)).filter((id) => id.startsWith("page:"))).toEqual([]);
+    expect((await onPage(user, "go:pages")).filter((id) => id.startsWith("page:"))).toEqual([]);
     await user.click(await option(user, "org:providers"));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/providers`));
   });
@@ -643,8 +665,85 @@ describe("the command palette", () => {
     window.localStorage.setItem("kaeso:last", JSON.stringify({ org: "org_globex", project: "proj_globex" }));
     const { user, router } = await renderApp(`/settings/orgs/${ORG}/general`);
     await openPaletteIn(user, "Settings");
-    expect((await optionIds(user)).filter((id) => id.startsWith("page:"))).toEqual([]);
+    expect((await onPage(user, "go:pages")).filter((id) => id.startsWith("page:"))).toEqual([]);
     await user.click(await option(user, "org:providers"));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/providers`));
+  });
+
+  it("finds a page by another word for it, by a mistyped one, and by the project or area it is in", async () => {
+    signedIn();
+    projectData();
+    const { user } = await renderApp(LIMITS);
+    await openPalette(user);
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+    for (const [typed, id] of [
+      ["budget", "page:limits"],
+      ["team", "page:members"],
+      ["reqest logs", "page:logs"],
+    ] as const) {
+      await user.clear(input);
+      await user.type(input, typed);
+      const first = await option(user, id);
+      expect(group("Pages").getAllByRole("option").map(idOf)[0]).toBe(id);
+      expect(first).toHaveTextContent("Checkout");
+    }
+    await user.clear(input);
+    await user.type(input, "members organization settings");
+    expect(await optionIds(user)).toContain("org-settings:members");
+  });
+
+  it("starts with what was opened last, and finds only there what is in no list of this project", async () => {
+    signedIn();
+    projectData({ keys: [apiKey({ name: "north-web" })] });
+    const recent = (n: number, href: string) => ({ kind: "key", id: `key_${n}`, label: `north-${n}`, href });
+    window.localStorage.setItem(
+      "kaeso:recent",
+      JSON.stringify([1, 2, 3, 4, 5].map((n) => recent(n, `/orgs/${ORG}/projects/${n === 5 ? OTHER_PROJECT : PROJECT}/keys?key=key_${n}`))),
+    );
+    const { user } = await renderApp(LIMITS);
+    await openPalette(user);
+    expect(group("Recent").getAllByRole("option")).toHaveLength(4);
+    expect(await optionIds(user)).not.toContain("page:overview");
+    await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
+    await screen.findByRole("option", { name: "north-web" });
+    expect(group("Recent").getByRole("option")).toHaveTextContent("north-5");
+  });
+
+  it("goes on in the documentation with what was typed, but never with a secret or an id", async () => {
+    signedIn();
+    projectData();
+    const followed: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      followed.push(this.href);
+    });
+    const { user } = await renderApp(LIMITS);
+    await openPalette(user);
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+    for (const pasted of [`sk-kso-AbC123${"x".repeat(42)}`, "req_01m7g2tr3hegy8qg6fav4nea97"]) {
+      await user.clear(input);
+      await user.paste(pasted);
+      expect(screen.queryByRole("option", { name: /documentation/ })).not.toBeInTheDocument();
+    }
+    await user.clear(input);
+    await user.type(input, "zz & co");
+    expect(await screen.findByRole("group", { name: "No results for “zz & co”" })).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Search the documentation for “zz & co”" }));
+    expect(followed).toEqual(["https://docs.kaeso.app/?search=zz%20%26%20co"]);
+    click.mockRestore();
+  });
+
+  it("names a model once, with its provider, and its id only where that says something else", async () => {
+    signedIn();
+    projectData({
+      models: [
+        catalogueModel({ id: "cm_a", provider: "openai", model_id: "north-5", effective: { display_name: "North 5" } }),
+        catalogueModel({ id: "cm_b", provider: "openai", model_id: "vendor/north-oss", effective: { display_name: "North OSS 120B" } }),
+      ],
+    });
+    const { user } = await renderApp(LIMITS);
+    await openPalette(user);
+    await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
+    expect(await screen.findByRole("option", { name: "North 5, OpenAI" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "North OSS 120B, OpenAI · vendor/north-oss" })).toBeInTheDocument();
   });
 });

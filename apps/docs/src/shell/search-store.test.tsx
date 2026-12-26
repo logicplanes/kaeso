@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { listenForSearchKey, openSearch, setSearchOpen, setSearchQuery, useSearchOpen, useSearchQuery } from "./search-store";
+import { listenForSearchKey, openSearch, searchFromAddress, setSearchOpen, setSearchQuery, useSearchOpen, useSearchQuery } from "./search-store";
 
 const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = window) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
@@ -85,6 +85,19 @@ describe("the search shortcut", () => {
     listenForSearchKey()();
     const { result } = state();
     act(() => press("k", { metaKey: true }));
+    expect(result.current.open).toBe(false);
+  });
+});
+
+describe("an address that asks for a search", () => {
+  it("opens it with those words and leaves the address without them", () => {
+    history.replaceState(null, "", "/en/keys?search=%20rate%20limits%20&a=b#top");
+    const { result } = renderHook(() => ({ open: useSearchOpen(), query: useSearchQuery() }));
+    act(() => searchFromAddress());
+    expect(result.current).toEqual({ open: true, query: "rate limits" });
+    expect(location.pathname + location.search + location.hash).toBe("/en/keys?a=b#top");
+    act(() => setSearchOpen(false));
+    act(() => searchFromAddress());
     expect(result.current.open).toBe(false);
   });
 });

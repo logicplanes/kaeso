@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from "react";
-import { PhoneNav, type CommandGroup, type CommandItem } from "@logicplanes/kaeso-ui";
+import { findCommands, PhoneNav, type CommandGroup } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 import { usePaletteGroups } from "./palette-ui";
 
@@ -17,29 +17,24 @@ export interface PhoneSearchProps {
   onPlaces: () => void;
 }
 
-const has = (item: CommandItem, words: string[]) => {
-  const text = [item.label, ...(item.keywords ?? [])].join(" ").toLowerCase();
-  return words.every((w) => text.includes(w));
-};
+/** How many of one kind the menu draws; more letters narrow them down. */
+const MOST = 12;
 
-// What the palette opens on a page of its own, such as the other organizations, the menu has in its list of places; what
-// stands there is found by name, too.
-function matching(groups: CommandGroup[], words: string[], onPlaces: () => void): (CommandGroup & { stays?: boolean })[] {
-  return groups.flatMap((g) => {
-    const inner = g.items.flatMap((i) => i.children?.filter(() => i.id === "switch:org") ?? []);
-    return [
-      { ...g, items: g.items.filter((i) => i.onSelect && has(i, words)) },
-      { label: g.label, stays: true, items: g.items.filter((i) => i.children && has(i, words)).map((i) => ({ ...i, onSelect: onPlaces })) },
-      ...inner.map((c) => ({ ...c, items: c.items.filter((i) => has(i, words)) })),
-    ].filter((found) => found.items.length);
-  });
+// What the palette opens on a page of its own is found here by name; the menu has a list of places for the switches themselves.
+function matching(groups: CommandGroup[], query: string, onPlaces: () => void): (CommandGroup & { stays?: boolean })[] {
+  return findCommands(groups, query)
+    .flatMap((g) => [
+      { ...g, items: g.items.filter((i) => i.onSelect).slice(0, MOST) },
+      { ...g, stays: true, items: g.items.filter((i) => i.id.startsWith("switch:") && i.children).map((i) => ({ ...i, onSelect: onPlaces })) },
+    ])
+    .filter((found) => found.items.length);
 }
 
 /** What the command palette finds, as rows of the phone's menu. */
 export function PhoneSearch({ query, onFirst, onSaid, onPlaces }: PhoneSearchProps) {
   const close = useCallback(() => undefined, []);
   const { groups, incomplete } = usePaletteGroups(close, true, query.trim());
-  const found = matching(groups, query.trim().toLowerCase().split(/\s+/), onPlaces);
+  const found = matching(groups, query, onPlaces);
   const count = found.reduce((n, g) => n + g.items.length, 0);
   const first = found[0]?.items[0]?.onSelect;
   const stays = !!found[0]?.stays;
