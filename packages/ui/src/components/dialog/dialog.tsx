@@ -45,14 +45,14 @@ export const KAESO_DIALOG_VARIANTS = {
     lg: { classes: "w-720", description: "720px: two columns, previews" },
   },
   anchor: {
-    center: { classes: "dialog-middle", description: "It opens in the middle of the window; its head stays there and it grows downwards (default)" },
-    top: { classes: "dialog-middle dialog-line", description: "Its head a sixth down the window, whatever its height; it grows downwards" },
+    center: { classes: "dialog-middle", description: "The middle of the window (default)" },
+    top: { classes: "dialog-middle dialog-line", description: "Its head a sixth down the window. The next minor release removes it" },
   },
 } as const;
 export const KAESO_DIALOG_DEFAULT_VARIANTS = { size: "md", anchor: "center" } as const;
 
 const BACKDROP = "fixed inset-0 z-50 bg-overlay backdrop-motion away";
-const DIALOG_VIEWPORT = "foot:phone-dialog-room fixed inset-0 z-50 flex flex-col items-center px-16 py-24";
+const DIALOG_VIEWPORT = "foot:phone-dialog-room fixed inset-0 z-50 flex flex-col items-center px-16";
 const DIALOG_POPUP =
   "relative flex dialog-limits min-h-0 shrink-0 flex-col overflow-hidden rounded-dialog layer-tone bg-raised text-fg shadow-dialog outline-none dialog-motion away foot:phone-dialog foot:phone-plate foot:w-full";
 
@@ -116,6 +116,7 @@ export interface DialogProps {
   description?: ReactNode | undefined;
   busy?: boolean | undefined;
   size?: keyof typeof KAESO_DIALOG_VARIANTS.size | undefined;
+  /** @deprecated The next minor release removes it; leave it out, every dialog stands in the middle of the window. */
   anchor?: keyof typeof KAESO_DIALOG_VARIANTS.anchor | undefined;
   children?: ReactNode | undefined;
   toolbar?: ReactNode | undefined;

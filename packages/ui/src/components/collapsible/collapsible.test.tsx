@@ -27,6 +27,7 @@ describe("Collapsible", () => {
     await userEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(container.firstElementChild).toHaveClass("bg-fill-1");
+    expect(trigger, "it still answers the pointer on its own surface").toHaveClass("hover:bg-fill-2", "active:bg-fill-3");
     expect(container.firstElementChild).toContainElement(screen.getByText("View organization"));
   });
 

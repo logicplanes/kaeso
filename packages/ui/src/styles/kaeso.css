@@ -2563,13 +2563,14 @@
   }
 }
 @utility dialog-limits {
-  max-height: calc(100dvh - 24px - max(24px, var(--k-shell-titlebar, 0px)));
+  max-height: calc(100dvh - 2 * max(24px, var(--k-shell-titlebar, 0px)));
   max-width: calc(100vw - 32px);
 }
 /* A dialog opens in the middle of the window, between two rooms of one height. `--k-head` keeps the one above it as it was then
-   (utils/window-middle.ts), so it grows downwards; 24px over the window's foot that room gives way and the dialog
-   rises, up to 24px below the window's top, in the app for Mac to the line of its buttons. Then its body scrolls. */
+   (utils/window-middle.ts), so it grows downwards; 24px over the window's foot that room gives way and the dialog rises, and as
+   high as the window lets it, its body scrolls. The app for Mac has the line of its buttons above, and as much is free below. */
 @utility dialog-middle {
+  padding-block: max(24px, var(--k-shell-titlebar, 0px));
   &::before,
   &::after {
     content: "";
@@ -2577,7 +2578,6 @@
   }
   &::before {
     flex: var(--k-head, 1);
-    min-height: max(0px, var(--k-shell-titlebar, 0px) - 24px);
   }
 }
 /* The room over one that has its head a sixth down the window whatever its height. */

@@ -712,6 +712,36 @@ expression: outcomes
       "total_tokens": 77
     }
   },
+  "service-tier-flex": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "At 0:04.",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "dmlkZW8",
+    "model": "gemini-helium",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 40,
+      "completion_tokens_details": {
+        "reasoning_tokens": 30
+      },
+      "prompt_tokens": 4060,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 4100
+    }
+  },
   "unknown-parts": {
     "choices": [
       {

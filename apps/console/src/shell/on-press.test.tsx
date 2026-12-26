@@ -254,6 +254,18 @@ describe("a tab whose code comes when it is chosen", () => {
     expect(await screen.findByText("Prices of the project")).toBeInTheDocument();
   });
 
+  it("comes with another try, without leaving the tab", async () => {
+    const answers = [() => Promise.reject(new TypeError("Failed to fetch")), () => Promise.resolve(Prices)];
+    const Tab = onTab(
+      () => answers.shift()?.() ?? Promise.reject(new Error("asked too often")),
+      (Loaded) => Loaded,
+    );
+    const { user } = await renderUi(<Tab of="the project" />);
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Prices of the project")).toBeInTheDocument();
+    expect(screen.queryByText("Part of the console couldn't load")).not.toBeInTheDocument();
+  });
+
   it("is there at once when its code came before", async () => {
     const Tab = onTab(
       () => Promise.resolve(Prices),

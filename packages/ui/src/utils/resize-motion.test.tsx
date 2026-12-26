@@ -371,6 +371,7 @@ describe("a box that stands in the middle of the window", () => {
     size = { w: 560, h };
     view.rerender(<Box rows={["Name"]} page={page} />);
   };
+  const use = (event: "click" | "keydown" | "input") => act(() => void screen.getByTestId("frame").dispatchEvent(new Event(event, { bubbles: true })));
   const resizeWindow = (height: number) => {
     vi.stubGlobal("innerHeight", height);
     act(() => void window.dispatchEvent(new Event("resize")));
@@ -383,25 +384,67 @@ describe("a box that stands in the middle of the window", () => {
     vi.stubGlobal("innerHeight", 768);
   });
 
-  it("opens there, and keeps its head where it is while what it holds grows and shrinks", () => {
+  it("stays there while it loads, and keeps its head where it is once somebody pressed or typed in it", () => {
     open();
     expect(box().offsetTop).toBe((768 - 300) / 2);
     change({ h: 420 });
-    expect(box().offsetTop).toBe(234);
-    expect(runs[0]!.keyframes[0]).not.toHaveProperty("marginTop");
+    expect(box().offsetTop).toBe(174);
+    expect(runs[0]!.keyframes[0]).toHaveProperty("marginTop", "60px");
     finish(runs[0]!);
+    use("keydown");
+    change({ h: 500 });
+    expect(box().offsetTop).toBe(174);
+    expect(runs[1]!.keyframes[0]).not.toHaveProperty("marginTop");
+    finish(runs[1]!);
     change({ h: 200 });
+    expect(box().offsetTop).toBe(174);
+  });
+  it.each(["click", "keydown", "input"] as const)("counts a %s in it as its use", (event) => {
+    open();
+    use(event);
+    change({ h: 420 });
     expect(box().offsetTop).toBe(234);
   });
-  it("finds the middle again with another page, in one movement with its size, and stays where that is near", () => {
+  it("keeps its height while somebody searches in its list, until another page or a window of another size", () => {
+    const search = (type: string) => {
+      const field = Object.assign(document.createElement("input"), { type });
+      screen.getByTestId("frame").append(field);
+      act(() => void field.dispatchEvent(new Event("input", { bubbles: true })));
+      field.remove();
+    };
     const view = open();
-    turn(view, "1", 260);
-    expect(box().offsetTop, "20px off").toBe(234);
+    search("text");
+    expect(box().style.minHeight, "a field that filters nothing").toBe("");
+    search("search");
+    expect(box().style.minHeight).toBe("300px");
+    size = { w: 560, h: 340 };
+    search("search");
+    expect(box().style.minHeight, "as high as when the search began").toBe("300px");
+    turn(view, "1", 200);
+    expect(box().style.minHeight).toBe("");
+    search("search");
+    resizeWindow(1000);
+    expect(box().style.minHeight).toBe("");
+  });
+  it("leaves its height alone at a phone's foot, where the keyboard needs the room", () => {
+    above = "none";
+    open();
+    const field = Object.assign(document.createElement("input"), { type: "search" });
+    screen.getByTestId("frame").append(field);
+    act(() => void field.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(box().style.minHeight).toBe("");
+  });
+  it("finds the middle again with another page, in one movement with its size, however near it is", () => {
+    const view = open();
+    use("click");
+    turn(view, "1", 280);
+    expect(box().offsetTop).toBe(244);
+    expect(runs[0]!.keyframes[0]).toHaveProperty("marginTop", "-10px");
     finish(runs[0]!);
     turn(view, "2", 500);
     expect(box().offsetTop).toBe(134);
     expect(runs[1]!.keyframes).toEqual([
-      { width: "560px", height: "260px", marginTop: "100px" },
+      { width: "560px", height: "280px", marginTop: "110px" },
       { width: "560px", height: "500px", marginTop: "0px" },
     ]);
   });
@@ -457,6 +500,7 @@ describe("a box that stands in the middle of the window", () => {
   });
   it("starts anew from where it is when a page has the very height it was growing to, but another place", () => {
     const view = open();
+    use("click");
     change({ h: 500 });
     reached = { w: 560, h: 380 };
     turn(view, "1", 500);

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CellHeader, CellInset, Dashboard, DashboardCell, Readout } from "./dashboard.js";
 import { Legend } from "./legend.js";
 import { RankList } from "./rank-list.js";
+import { Dialog } from "../dialog/dialog.js";
 import { MetricTabs } from "./metric-tabs.js";
 import { Delta } from "../stat/delta.js";
 import { Stat, StatGroup } from "../stat/stat.js";
@@ -400,6 +401,17 @@ describe("Readout", () => {
 });
 
 describe("RankList", () => {
+  it("puts its words under a dialog's title, where the rows' own padding would push them in", () => {
+    const list = <RankList aria-label="Models" items={[{ id: "a", label: "Claude Opus 5.6" }]} />;
+    const { rerender } = render(list);
+    expect(screen.getByRole("list")).not.toHaveClass("-mx-12");
+    rerender(
+      <Dialog open title="New models">
+        {list}
+      </Dialog>,
+    );
+    expect(screen.getByRole("list")).toHaveClass("-mx-12", "foot:mx-0");
+  });
   const items = [
     { id: "a", label: "Claude Haiku 5.5", value: "31,629", secondary: "53%", share: 0.53 },
     { id: "b", label: "GPT-5.4 mini", value: "4,655", secondary: "8%", share: 0.08 },

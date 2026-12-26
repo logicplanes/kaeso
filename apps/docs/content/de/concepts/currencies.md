@@ -66,6 +66,8 @@ Manche Antworten sagen, dass der Anbieter sie zu einem anderen Satz als seiner P
 | `speed: "fast"` von Anthropic ([Fast Mode](https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing)) | Das 2-Fache des Preises |
 | `inference_geo: "us"` von Anthropic ([Datenresidenz](https://platform.claude.com/docs/en/about-claude/pricing#data-residency-pricing)) | Das 1,1-Fache des Preises |
 | `service_tier: "flex"` von OpenAI ([Flex Processing](https://developers.openai.com/api/docs/guides/flex-processing)) | Den halben Preis |
+| `serviceTier: "flex"` von Google AI Studio ([Flex-Inferenz](https://ai.google.dev/gemini-api/docs/flex-inference)) | Den halben Preis |
+| `serviceTier: "priority"` von Google AI Studio ([Priority-Inferenz](https://ai.google.dev/gemini-api/docs/priority-inference)) | Das 1,8-Fache des Preises |
 | Jeder andere `service_tier` von OpenAI mit eigenen Preisen, etwa `fast` oder `priority`, oder das Advisor-Tool von Anthropic, das ein anderes Modell beantwortet | Den Listenpreis, als **Unbekannt** markiert: Der Anbieter berechnet mehr, und KPMR listet keinen Preis dafür |
 
 Eine Komprimierung (Compaction) durch Claude zählt als eigener Aufruf, zum Preis für die Länge ihres eigenen Prompts.

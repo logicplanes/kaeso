@@ -251,7 +251,7 @@ describe("MemberSheet", () => {
       expect(rights).toHaveTextContent(source);
     await user.click(within(sheet).getByRole("button", { name: /Every right/ }));
     const [, every] = within(sheet).getAllByRole("group", { name: "Grace Hopper's rights in this project" });
-    expect(every).toHaveClass("-mx-12");
+    expect(every).toHaveTextContent("Developer");
   });
 
   it("changes the member's role and can discard the change", async () => {

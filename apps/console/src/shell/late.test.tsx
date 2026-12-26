@@ -65,6 +65,15 @@ describe("a part whose code comes late", () => {
     expect(said).toHaveBeenCalledOnce();
   });
 
+  it("says nothing any more where the part came before the notice did", async () => {
+    vi.resetModules();
+    const fresh = await import("./late");
+    fresh.sayPartIsMissing();
+    fresh.sayPartIsThere();
+    fresh.onPartMissing(said, unsaid);
+    expect(said).not.toHaveBeenCalled();
+  });
+
   it("says nothing where nobody misses it", async () => {
     const Part = lazy(gone);
     render(
