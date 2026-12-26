@@ -43,10 +43,10 @@ export function LimitPreviewLine({ preview, kind, measure }: { preview: LimitPre
   return (
     <Text variant="small" tone="secondary" aria-live="polite">
       {used === 0
-        ? t("kaeso.limitPreview.none", "Nothing used so far in this window.")
+        ? t("kaeso.limitPreview.none", "Nothing used so far in this period.")
         : share < 0.01
-          ? t("kaeso.limitPreview.usedLittle", "Used so far in this window: {used}, under 1% of this amount.", { used: said })
-          : t("kaeso.limitPreview.used", "Used so far in this window: {used}, {share} of this amount.", {
+          ? t("kaeso.limitPreview.usedLittle", "Used so far in this period: {used}, under 1% of this amount.", { used: said })
+          : t("kaeso.limitPreview.used", "Used so far in this period: {used}, {share} of this amount.", {
               used: said,
               share: formatNumber(share, { style: "percent", maximumFractionDigits: 0 }),
             })}

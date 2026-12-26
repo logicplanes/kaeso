@@ -7,9 +7,15 @@ export const DISCLOSURE_TRIGGER =
 
 export const DisclosureChevron = forwardRef<HTMLSpanElement>(function DisclosureChevron(_props, ref) {
   return (
-    // The glyph sits 6px inside its 16px box: pulling the box out by 6px puts the glyph itself 12px from the row's end, as the title is from its start.
-    <span ref={ref} className="-mx-6 flex shrink-0 text-fg-tertiary transition-control group-hover/dt:text-fg-secondary">
-      <Icon icon={icons.chevronRight} size="sm" className="transition-transform duration-180 ease-move group-data-panel-open/dt:rotate-90" />
+    // The glyph sits 5px inside its 16px box, so the box is pulled out by 5px: the glyph ends 12px from the row's end, as the title starts 12px in.
+    // Turned it is wider; turning around a point off its centre moves it 2px back, so it ends there open, too.
+    <span ref={ref} className="-mx-5 flex shrink-0 text-fg-tertiary transition-control group-hover/dt:text-fg-secondary">
+      <Icon
+        icon={icons.chevronRight}
+        size="sm"
+        style={{ transformOrigin: "44% 44%" }}
+        className="transition-transform duration-180 ease-move group-data-panel-open/dt:rotate-90"
+      />
     </span>
   );
 });

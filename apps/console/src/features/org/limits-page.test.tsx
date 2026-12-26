@@ -405,7 +405,7 @@ describe("the organization's limits", () => {
     await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
     await user.keyboard("{Escape}");
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "200");
-    expect(await within(dialog).findByText("Used so far in this window: $50.00, 25% of this amount.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Used so far in this period: $50.00, 25% of this amount.")).toBeInTheDocument();
     expect(requests("POST", `${LIST}/preview`).at(-1)?.body).toMatchObject({ providers: ["anthropic"], amount: "200", projects: [] });
     await user.click(within(dialog).getByRole("button", { name: "Add another provider" }));
     await user.type(within(dialog).getAllByRole("spinbutton", { name: "Amount" })[1] as HTMLElement, "100");
