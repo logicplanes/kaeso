@@ -113,8 +113,13 @@ describe("a part whose code comes late", () => {
     );
     for (const times of [1, 2]) {
       said.mockClear();
+      // Its code is asked for with the first key of the two, which says nothing by itself, not in the log either.
+      fireEvent.keyDown(window, { key: "Control" });
+      expect(said).not.toHaveBeenCalled();
       fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+      expect(screen.getByRole("dialog", { name: "Command palette" })).toHaveAttribute("aria-busy", "true");
       await waitFor(() => expect(said, `press ${times}`).toHaveBeenCalled());
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(screen.getByText("The page")).toBeInTheDocument();
     }
   });
