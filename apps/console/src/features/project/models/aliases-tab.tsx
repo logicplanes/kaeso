@@ -23,7 +23,7 @@ const listed = (names: string[]) => new Intl.ListFormat(locale(), { type: "conju
 const shadowText = (name: string) => t("models.alias.shadows", "Apps that send `{name}` get this alias, not the model with the same name.", { name });
 
 const unreadableText = (name: string) =>
-  t("models.alias.unreadableHint", "A newer version of Kaeso saved this alias; requests for `{name}` are refused until you update Kaeso.", { name });
+  t("models.alias.unreadableHint", "A newer version of Kaeso saved this alias; requests for `{name}` are refused until you update Kaeso or delete the alias.", { name });
 
 const clashText = (others: string[]) =>
   t("models.alias.nameClashHint", "Apps that send a display name can't tell this alias from {others}; only case, `_` or `-` differ, so rename one.", {

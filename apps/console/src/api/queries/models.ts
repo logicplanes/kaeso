@@ -37,7 +37,13 @@ export const offeredLinesQuery = (org: string, project: string, provider: string
 export const aliasListQuery = (org: string, project: string) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "aliases"],
-    queryFn: async (): Promise<AliasList> => data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/aliases", { params: { path: { org, project } } })),
+    queryFn: async (): Promise<AliasList> => {
+      // During an update a gateway that doesn't know `unreadable` yet may answer.
+      const list: Omit<AliasList, "unreadable"> & Partial<AliasList> = data(
+        await api.GET("/platform/v1/orgs/{org}/projects/{project}/aliases", { params: { path: { org, project } } }),
+      );
+      return { ...list, unreadable: list.unreadable ?? [] };
+    },
     staleTime: 60_000,
   });
 

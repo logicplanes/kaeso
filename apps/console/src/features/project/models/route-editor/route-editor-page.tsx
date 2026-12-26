@@ -1,14 +1,14 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, AppFrame, Button, DialogScope, Loader, Menu, PageHeader, Tabs, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, AppFrame, Button, DialogScope, Empty, Loader, Menu, PageHeader, Tabs, icons } from "@logicplanes/kaeso-ui";
 import { FlowCanvas, FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
 import { formatDuration } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
-import type { AliasView, CatalogueModelView, RouteStep } from "~/api/generated/types";
+import type { AliasView, CatalogueModelView, RouteStep, UnreadableAliasView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
-import { aliasQuery, aliasesQuery, catalogueQuery } from "~/api/queries/models";
+import { aliasListQuery, aliasQuery, aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { projectQuery } from "~/api/queries/projects";
 import { projectCatalogue } from "~/api/queries/invalidation";
 import { useApiMutation } from "~/auth/mutation";
@@ -112,13 +112,21 @@ export function RouteEditorPage({ org, project, alias, from }: { org: string; pr
   const one = useQuery({ ...aliasQuery(org, project, alias ?? ""), enabled: !!alias });
   const source = useQuery({ ...aliasQuery(org, project, from ?? ""), enabled: !!from, meta: { quiet: true } });
   const all = useQuery({ ...aliasesQuery(org, project), enabled: !!from });
+  const listed = useQuery({ ...aliasListQuery(org, project), enabled: !!alias && one.isError, meta: { quiet: true } });
+  const unreadable = one.data ? undefined : listed.data?.unreadable.find((a) => a.id === alias);
   const lost = !!from && source.isError;
   useEffect(() => {
     if (lost) toast.warning(t("models.route.copyGone", "That alias no longer exists; start a new one instead"));
   }, [lost]);
-  const title = alias ? (one.data?.name ?? t("models.aliases", "Aliases")) : t("models.route.newAlias", "New alias");
+  const title = alias ? (one.data?.name ?? unreadable?.name ?? t("models.aliases", "Aliases")) : t("models.route.newAlias", "New alias");
   usePageTitle(title, common.models());
-  if (catalogue.isError || one.isError)
+  if (unreadable)
+    return (
+      <Frame org={org} project={project} title={title}>
+        <Unreadable org={org} project={project} alias={unreadable} />
+      </Frame>
+    );
+  if (catalogue.isError || (one.isError && !listed.isLoading))
     return (
       <Frame org={org} project={project} title={title}>
         <LoadFailed
@@ -127,7 +135,7 @@ export function RouteEditorPage({ org, project, alias, from }: { org: string; pr
         />
       </Frame>
     );
-  if (catalogue.isPending || (alias && one.isPending) || (from && !lost && (source.isPending || all.isPending)))
+  if (catalogue.isPending || (alias && !one.isSuccess) || (from && !lost && (source.isPending || all.isPending)))
     return (
       <Frame org={org} project={project} title={title}>
         <div className="flex flex-1 items-center justify-center">
@@ -139,6 +147,41 @@ export function RouteEditorPage({ org, project, alias, from }: { org: string; pr
   // Without the list of aliases, the copy takes the first name and saving says if it is taken.
   const copy = source.data ? { name: copyName(source.data.name, new Set((all.data ?? []).map((a) => a.name))), route: source.data.route } : null;
   return <Editor key={saved?.id ?? "new"} org={org} project={project} catalogue={catalogue.data} initial={saved} copy={copy} view={one.data} />;
+}
+
+function Unreadable({ org, project, alias }: { org: string; project: string; alias: UnreadableAliasView }) {
+  const navigate = useNavigate();
+  const canManage = useProjectRights(org, project).has("models.manage");
+  const [deleting, setDeleting] = useState(false);
+  return (
+    <>
+      <Empty
+        size="lg"
+        tone="error"
+        icon={icons.warning}
+        title={t("models.route.unreadable", "This alias needs a newer Kaeso")}
+        description={t("models.route.unreadableHint", "A newer Kaeso saved it; requests are refused until you update Kaeso or delete the alias.")}
+        actions={
+          canManage ? (
+            <Button size="sm" leadingIcon={icons.delete} onClick={() => setDeleting(true)}>
+              {t("models.alias.delete", "Delete alias")}
+            </Button>
+          ) : undefined
+        }
+      />
+      <DialogScope open={deleting}>
+        <DeleteAliasDialog
+          org={org}
+          project={project}
+          alias={alias}
+          unreadable
+          open={deleting}
+          onOpenChange={setDeleting}
+          onDeleted={() => void navigate({ to: "/orgs/$org/projects/$project/models", params: { org, project }, search: { tab: "aliases" } })}
+        />
+      </DialogScope>
+    </>
+  );
 }
 
 function Frame({ org, project, title, children }: { org: string; project: string; title: string; children: React.ReactNode }) {
