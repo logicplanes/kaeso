@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { CommandPalettePending } from "@logicplanes/kaeso-ui";
 import { closeTopLayer, hasTopLayer } from "@logicplanes/kaeso-ui/utils";
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import { SignInWhenSessionEnds } from "~/auth/session-end";
@@ -8,6 +9,7 @@ import { useSession } from "~/auth/session";
 import { useWhatsNewAsked } from "./whats-new-request";
 import { ConnectionToast } from "./connection-banner";
 import { onFirstPop } from "./first-pop";
+import { waiting } from "./palette-store";
 import { ShortcutsHost } from "./shortcuts";
 import { useBar } from "./use-phone";
 import { FeedbackHost } from "./feedback-host";
@@ -22,6 +24,8 @@ import { reloadPage } from "~/kaeso/entered";
 import { toast } from "./toast";
 
 export { openFeedback } from "./feedback-host";
+
+waiting.Window = CommandPalettePending;
 
 const pageBody = () => document.querySelector<HTMLElement>("main [data-frame-body]");
 /** How long a list may take to come back before its place is given up. */

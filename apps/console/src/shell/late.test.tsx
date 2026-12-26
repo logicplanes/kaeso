@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Contained, Late, onPartMissing } from "./late";
 import { MissingPart } from "./missing-part";
 import { CommandPaletteHost } from "./palette";
+import "./listeners";
 
 // Every update names the files anew, so a tab that was open before asks for one that is gone.
 const gone = () => Promise.reject(new TypeError("Failed to fetch dynamically imported module"));

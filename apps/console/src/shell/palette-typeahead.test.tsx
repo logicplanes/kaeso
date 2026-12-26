@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ORG, signedIn } from "~/test/fixtures";
 import { renderApp } from "~/test/render";
+import { waiting } from "./palette-store";
 
 const PLACEHOLDER = "Search pages, projects and members";
 
@@ -10,6 +11,7 @@ describe("the command palette before it has loaded", () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/projects`);
     await screen.findByRole("navigation", { name: "Console" });
+    await waitFor(() => expect(waiting.Window).toBeDefined());
     fireEvent.keyDown(window, { key: "k", metaKey: true });
     const pending = screen.getByRole("dialog", { name: "Command palette" });
     expect(pending).toHaveAttribute("aria-busy", "true");
@@ -65,6 +67,7 @@ describe("the command palette before it has loaded", () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/projects`);
     const rail = await screen.findByRole("navigation", { name: "Console" });
+    await waitFor(() => expect(waiting.Window).toBeDefined());
     const keeps = (e: Event) => e.stopPropagation();
     rail.addEventListener("keydown", keeps);
     const search = within(rail).getByRole("button", { name: "Search" });

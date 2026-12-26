@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { CommandPalettePending } from "@logicplanes/kaeso-ui";
 import { later } from "./use-phone";
 import { Late } from "~/shell/late";
 import { lazyReady } from "./lazy-ready";
-import { onPaletteOpen, setPaletteShown } from "./palette-store";
+import { onPaletteOpen, setPaletteShown, waiting } from "./palette-store";
 
 const PaletteUI = lazyReady(() => import("./late-windows").then(async (late) => (await late.palette()).default));
 const preload = () => void Promise.allSettled([PaletteUI.preload()]);
@@ -53,7 +52,7 @@ export function CommandPaletteHost() {
   }, [open, show]);
   if (!loaded) return null;
   return (
-    <Late asked={open} onFail={() => setOpen(false)} fallback={open && <CommandPalettePending query={query} />}>
+    <Late asked={open} onFail={() => setOpen(false)} fallback={open && waiting.Window && <waiting.Window query={query} />}>
       <PaletteUI open={open} onOpenChange={show} query={query} onQueryChange={setQuery} />
     </Late>
   );
