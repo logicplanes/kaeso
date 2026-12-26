@@ -3,11 +3,11 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   ClientButton: {
     description:
-      "An agent client, such as Claude, Grok Build (formerly Cursor), GitHub Copilot or ChatGPT, as a button beside the other header buttons that opens how to connect it: its mark in a raised circle, or its name in a pill where Kaeso may not show the mark.",
+      "An agent client, such as Claude, Grok Build (formerly Cursor), GitHub Copilot or ChatGPT, as a pill beside the other header buttons that opens how to connect it: its name, with its owner's mark before it where Kaeso shows one.",
     props: {
-      "aria-label": "What the button does for the client, such as Add to Claude; also the tooltip.",
+      "aria-label": "What the button does for the client, such as Add to Claude; it holds the visible name.",
       client: "Which client it is; `cursor` is Grok Build, formerly Cursor.",
-      name: "The client's name, shown in the pill when Kaeso may not show the client's mark.",
+      name: "The client's name, beside its mark; its label by default.",
       onClick: "Opens how to connect the client.",
     },
   },
@@ -83,12 +83,12 @@ export const docs = {
   },
   ProviderBadge: {
     description:
-      "A provider on a quiet tile: the provider icon, or a mark Kaeso may show: Kaeso's own icons for Amazon Bedrock, fal and Baidu Qianfan, and the marks of the providers who allowed theirs, unchanged. A mark its owner wants larger or with more room around it, such as Docker's, is drawn only at the `page` size, whose tile grows to fit; every other size shows the provider icon. In a row about one model, the tile names the model's maker, read from the model id (a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows the maker's mark where Kaeso may show it. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama.",
+      "A provider on a quiet tile: its owner's own mark, which loads by need, or an icon of Kaeso's where it shows none. A mark its owner wants with more room around it, such as Docker's, is drawn only at the `page` size, whose tile grows to fit; every other size shows the provider icon. In a row about one model, the tile names the model's maker, read from the model id (a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows the maker's mark where Kaeso shows one. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama.",
     props: {
       icon: "An icon for the tile when there is no mark, instead of the provider icon: for a choice that isn't one provider, such as any other server.",
       mark: "The mark to show instead of the provider id's own or the one `ProviderMarksProvider` names, such as `vllm`.",
       model:
-        "The model the tile stands for, in a row about one model: its accessible name says the maker and the provider, and the tile shows the maker's mark where Kaeso may show it.",
+        "The model the tile stands for, in a row about one model: its accessible name says the maker and the provider, and the tile shows the maker's mark where Kaeso shows one.",
       name: "The provider's name from the gateway's provider list: the badge's accessible name and the text `withName` writes; the id without it.",
       provider: "The provider id, such as `openai` or `anthropic`.",
       size: "The badge's size.",
@@ -200,9 +200,9 @@ export const docs = {
   },
   SourceBadge: {
     description:
-      "A source's client, such as Claude Code, Codex or LiteLLM, as a tile the size of a provider's with its mark in its maker's colour, or the source icon where Kaeso may not show the mark, and its name beside it.",
+      "A source's client, such as Claude Code, Codex or LiteLLM, as a tile the size of a provider's with its owner's mark, or the source icon where Kaeso shows none, and its name beside it.",
     props: {
-      kind: "The source's kind, such as `claude_code`; a kind without a mark shows the source icon.",
+      kind: "The source's kind, such as `claude_code`, or a client app's id; one without a mark shows the source icon.",
       name: "The name beside the tile, or the tile's accessible name; the kind's product name by default.",
       size: "The tile's size, as a provider's tile.",
       withName: "Shows the name beside the tile.",

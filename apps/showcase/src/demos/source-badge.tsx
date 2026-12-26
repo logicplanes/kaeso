@@ -4,13 +4,13 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "SourceBadge",
   description:
-    "A source's client, such as Claude Code, Codex or LiteLLM, as a tile with its mark, or the source icon where Kaeso may not show the mark, and its name beside it.",
+    "A source's client, such as Claude Code, Codex or LiteLLM, as a tile with its owner's mark, or the source icon where Kaeso shows none, and its name beside it.",
   group: "Kaeso",
   entry: "kaeso",
   import: "SourceBadge",
   a11y: [
     "The tile is an image named after the source; beside its name it hides from assistive technology.",
-    "Marks keep their makers' colours, in shades that stay legible on the tile in light and dark; black-and-white marks take the text colour.",
+    "Each mark is its owner's own file in its own colours, with the owner's version for dark where there is one; the name beside it says the same in words.",
   ],
 };
 export const examples = [

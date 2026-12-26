@@ -1,17 +1,19 @@
-import { forwardRef, useId, useState } from "react";
+import { forwardRef } from "react";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { Badge } from "../badge/badge.js";
 import { CopyButton } from "../copy-button/copy-button.js";
-import { PROVIDER_MARKS, type ProviderMark } from "./provider-marks.js";
+import { OWN_ICONS } from "./own-drawings.js";
+import type { ProviderMark } from "./provider-marks.js";
 import { modelMaker } from "./model-makers.js";
-import { VENDOR_MARK_KEYS } from "./vendor-mark-keys.js";
-import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
+import { BrandPicture, coversEdge, fitting, hasBrandMark, tileFor, useBrandMark, type FoundBrandMark } from "./brand-mark.js";
 import { useProviderMarkOf } from "../../utils/provider-marks.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
+
+export { MarkGlyph } from "./mark-glyph.js";
 
 export const KAESO_IDENTITY_VARIANTS = {
   provider: {
@@ -26,69 +28,18 @@ export const KAESO_IDENTITY_DEFAULT_VARIANTS = { provider: "md" } as const;
 
 export const providerName = (id: string, name?: string | undefined) => name?.trim() || id;
 
-const MARK_SIZE = { sm: "size-10", md: "size-12", lg: "size-16", xl: "size-24", page: "size-24" } as const;
-// A mark twice as wide as tall looks smaller than the others in the same box, so its box is a step larger.
-const WIDE_MARK_SIZE = { sm: "size-12", md: "size-16", lg: "size-20", xl: "size-28", page: "size-28" } as const;
-
-/** A mark's glyph on its canvas: one path in the tile's colour, coloured parts, or the owner's picture. */
-export const MarkGlyph = forwardRef<SVGSVGElement, { mark: ProviderMark; className: string }>(function MarkGlyph({ mark, className }, ref) {
-  // useId's characters aren't all valid in a url(#…) reference.
-  const uid = useId().replace(/[^\w-]/g, "");
-  return (
-    <svg ref={ref} viewBox={mark.viewBox ?? "0 0 24 24"} fill="currentColor" fillRule="evenodd" aria-hidden focusable="false" className={className}>
-      {mark.image ? (
-        <image href={mark.image} width="100%" height="100%" />
-      ) : mark.parts ? (
-        <>
-          <defs>
-            {mark.parts.map((part, i) =>
-              part.gradient ? (
-                <linearGradient
-                  key={i}
-                  id={`${uid}-${i}`}
-                  gradientUnits={part.gradient.canvas ? "userSpaceOnUse" : undefined}
-                  gradientTransform={part.gradient.transform}
-                  x1={part.gradient.x1}
-                  y1={part.gradient.y1}
-                  x2={part.gradient.x2}
-                  y2={part.gradient.y2}
-                >
-                  {part.gradient.stops.map((stop) => (
-                    <stop key={stop.offset} offset={stop.offset} stopColor="currentColor" className={stop.color} />
-                  ))}
-                </linearGradient>
-              ) : null,
-            )}
-          </defs>
-          {mark.parts.map((part, i) =>
-            part.gradient ? <path key={i} d={part.d} fill={`url(#${uid}-${i})`} /> : <path key={i} d={part.d} className={part.color} />,
-          )}
-        </>
-      ) : (
-        <path d={mark.d} />
-      )}
-    </svg>
-  );
-});
-MarkGlyph.displayName = "MarkGlyph";
+const TILE = { sm: 16, md: 20, lg: 28, xl: 40, page: 40 } as const;
+const ICON_SIZE = { sm: "size-10", md: "size-12", lg: "size-16", xl: "size-24", page: "size-24" } as const;
 
 export interface ProviderTile {
   mark: ProviderMark | undefined;
   /** The tile's accessible name: the provider's, or the model's maker on the provider when the tile shows the maker's mark. */
   label: string;
-  /** The maker's mark is still loading: the tile stays empty rather than flash the provider's mark or a letter. */
+  /** The mark is still loading: the tile stays empty rather than flash another mark or an icon. */
   pending: boolean;
 }
 
-const vendorMarks = lazyModule(() => import("./vendor-marks.js"), { base: () => import.meta.url });
-const isVendorMark = (key: string) => VENDOR_MARK_KEYS.has(key);
-
-/**
- * The mark a provider's tile shows and what it is called. Given the `model` a row is about, the tile names the model's
- * maker, read from the model id (`openai.gpt-6.2-astra` on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows
- * the maker's mark where Kaeso may show it, else the provider's own.
- */
-export function useProviderTile({
+function useTile({
   provider,
   name,
   mark: chosen,
@@ -98,25 +49,39 @@ export function useProviderTile({
   name?: string | undefined;
   mark?: string | null | undefined;
   model?: string | undefined;
-}): ProviderTile {
+}): ProviderTile & { room: FoundBrandMark["room"]; onError: () => void } {
   const t = useUiText();
   const markOf = useProviderMarkOf();
-  const [failed, setFailed] = useState(false);
   const own = chosen ?? markOf(provider) ?? provider;
   const found = model ? modelMaker(model) : undefined;
   const maker = found && found.mark !== own ? found : undefined;
   const label = providerName(provider, name);
-  // A maker whose mark Kaeso may not show keeps its name; the tile shows the provider's mark.
-  const makerMark = maker && (PROVIDER_MARKS[maker.mark] || isVendorMark(maker.mark)) ? maker.mark : undefined;
-  const lost = failed && !!makerMark && isVendorMark(makerMark);
-  const shown = makerMark && !lost ? makerMark : own;
-  const wanted = isVendorMark(shown) && !failed;
-  const vendors = useLazyModule(vendorMarks, wanted, () => setFailed(true));
+  // A maker whose mark Kaeso doesn't show keeps its name; the tile shows the provider's mark.
+  const makers = useBrandMark(maker && hasBrandMark("maker", maker.mark) ? "maker" : "provider", maker?.mark);
+  const makerDrawing = maker && OWN_ICONS[maker.mark];
+  const ofMaker = !!makers.mark || makers.pending || !!makerDrawing;
+  const owns = useBrandMark("provider", ofMaker ? undefined : own);
+  const shown = ofMaker ? makers : owns;
   return {
-    mark: PROVIDER_MARKS[shown] ?? vendors?.VENDOR_MARKS[shown],
-    label: maker && !lost ? t("providerBadge.makerOnProvider", "{maker} model on {provider}", { maker: maker.name, provider: label }) : label,
-    pending: wanted && !vendors,
+    mark: shown.pending ? undefined : (shown.mark ?? (ofMaker ? makerDrawing : OWN_ICONS[own])),
+    label:
+      maker && (!makers.failed || makerDrawing)
+        ? t("providerBadge.makerOnProvider", "{maker} model on {provider}", { maker: maker.name, provider: label })
+        : label,
+    pending: shown.pending,
+    room: shown.room,
+    onError: shown.onError,
   };
+}
+
+/**
+ * The mark a provider's tile shows and what it is called. Given the `model` a row is about, the tile names the model's
+ * maker, read from the model id (`openai.gpt-6.2-astra` on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows
+ * the maker's mark where Kaeso shows it, else the provider's own.
+ */
+export function useProviderTile(about: Parameters<typeof useTile>[0]): ProviderTile {
+  const { mark, label, pending } = useTile(about);
+  return { mark, label, pending };
 }
 
 export const ProviderBadge = forwardRef<
@@ -132,26 +97,36 @@ export const ProviderBadge = forwardRef<
     className?: string | undefined;
   }
 >(function ProviderBadge({ provider, name, mark: chosen, model, icon, size = "md", withName, className }, ref) {
-  const { mark: found, label: tileLabel, pending } = useProviderTile({ provider, name, mark: chosen, model });
-  const room = size === "page" ? found?.room : undefined;
+  const { mark: found, label: tileLabel, pending, room: asked, onError } = useTile({ provider, name, mark: chosen, model });
+  const drawing = found?.d === undefined ? undefined : found;
+  const picture = found?.image === undefined ? undefined : found;
+  const room = size === "page" ? picture?.room : undefined;
   // A mark its owner wants larger than this tile, or with more room around it, isn't shrunk to fit.
-  const mark = found?.room && !room ? undefined : found;
+  const mark = room ? picture : fitting(picture, TILE[size]);
+  const space = size === "page" ? (room?.tile ?? asked) : undefined;
+  const { className: corners, style, ...theme } = tileFor(mark);
   const label = providerName(provider, name);
   const tile = (
     <span
       aria-hidden={withName || undefined}
       {...(!withName ? { role: "img", "aria-label": tileLabel } : {})}
+      {...theme}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center shadow-ring",
-        mark ? (mark.color ?? "text-fg") : "text-fg-secondary",
-        room ? cn("rounded-textarea", room.ground) : cn("bg-raised", KAESO_IDENTITY_VARIANTS.provider[size].classes),
+        "inline-flex shrink-0 items-center justify-center",
+        !coversEdge(mark) && "shadow-ring",
+        drawing ? drawing.color : "text-fg-secondary",
+        space ? cn("rounded-textarea", room?.ground ?? "bg-raised") : cn("bg-raised", KAESO_IDENTITY_VARIANTS.provider[size].classes, corners),
       )}
-      {...(room ? { style: room.tile } : {})}
+      style={{ ...style, ...space }}
     >
       {mark ? (
-        <MarkGlyph mark={mark} className={room ? "h-24 w-auto" : mark.wide ? WIDE_MARK_SIZE[size] : MARK_SIZE[size]} />
+        <BrandPicture mark={mark} tile={TILE[size]} height={room && 24} onError={onError} />
+      ) : drawing ? (
+        <svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden focusable="false" className={ICON_SIZE[size]}>
+          <path d={drawing.d} />
+        </svg>
       ) : pending ? null : (
-        <Icon icon={icon ?? icons.provider} className={MARK_SIZE[size]} />
+        <Icon icon={icon ?? icons.provider} className={ICON_SIZE[size]} />
       )}
     </span>
   );

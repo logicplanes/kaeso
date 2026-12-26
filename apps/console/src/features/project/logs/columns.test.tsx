@@ -1,8 +1,8 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { loadUiMessages } from "@logicplanes/kaeso-ui/i18n";
-import { DataTable, PROVIDER_MARKS, ProviderMarksProvider } from "@logicplanes/kaeso-ui";
+import { DataTable, ProviderMarksProvider } from "@logicplanes/kaeso-ui";
 import { logRow } from "~/test/fixtures/project-logs";
 import { externalSource } from "~/test/fixtures/project";
 import { applyLanguage } from "~/test/language";
@@ -11,12 +11,6 @@ import type { LiveRow } from "./running";
 
 const OPTIONAL = ["source", "request", "agent", "client", "alias", "formats", "cache", "fallbacks", "upstream"];
 const shown = COLUMNS.filter((c) => !OPTIONAL.includes(c));
-
-function drawingOf(id: string): string {
-  const d = PROVIDER_MARKS[id]?.d;
-  if (!d) throw new Error(`no drawing for ${id}`);
-  return d;
-}
 
 describe("logsLayout", () => {
   it("keeps the provider's name while the columns people compare fit, and its mark alone below that", () => {
@@ -105,15 +99,15 @@ describe("logColumns", () => {
     expect(screen.getByText("OpenAI")).toBeInTheDocument();
   });
 
-  it("shows the provider icon for a server that runs Docker Model Runner, never Docker's symbol, at every width", () => {
-    const symbol = drawingOf("docker-model-runner");
+  it("shows the provider icon for a server that runs Docker Model Runner, never Docker's symbol, at every width", async () => {
     for (const layout of ["wide", "medium", "narrow", "phone"] as const) {
       const { container } = render(
         <ProviderMarksProvider markOf={(id) => (id === "build-02" ? "docker-model-runner" : undefined)}>
           <LogTable layout={layout} row={logRow({ provider: "build-02", model: "ai/gemma4" })} />
         </ProviderMarksProvider>,
       );
-      expect(container.querySelector(`path[d="${symbol}"]`), layout).toBeNull();
+      await waitFor(() => expect(container.querySelector("[role=cell] svg"), layout).not.toBeNull());
+      expect(container.querySelector('img[src*="/brands/docker"]'), layout).toBeNull();
       cleanup();
     }
   });

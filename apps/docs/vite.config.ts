@@ -203,7 +203,7 @@ export default defineConfig({
   },
   build: {
     // A small file would go into the page's script and HTML, a diagram's light and dark drawing both; as files, a reader loads one.
-    assetsInlineLimit: (file) => (/[\\/]diagrams[\\/]/.test(file) ? false : undefined),
+    assetsInlineLimit: (file) => (/[\\/](diagrams|brands)[\\/]/.test(file) ? false : undefined),
     target: "es2023",
     sourcemap: true,
     manifest: true,

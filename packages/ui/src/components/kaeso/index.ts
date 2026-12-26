@@ -14,6 +14,7 @@ export {
 export type { Capability, KeyDisplayProps, KeyState, ModelLabelProps, ProviderTile } from "./identity.js";
 export { PROVIDER_MARKS } from "./provider-marks.js";
 export type { ProviderMark } from "./provider-marks.js";
+export type { BrandKind, BrandMark } from "./brand-mark.js";
 export { MODEL_MAKERS, modelMaker } from "./model-makers.js";
 export { MODEL_SERVER_SITES } from "./model-servers.js";
 export { VENDOR_MARK_KEYS } from "./vendor-mark-keys.js";

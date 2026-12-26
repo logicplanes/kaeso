@@ -1,72 +1,90 @@
-# Brand assets: legal research and decisions
+# Brand assets
 
-This is the research behind [`NOTICE.md`](NOTICE.md) and the registry [`packages/ui/brand-assets.json`](packages/ui/brand-assets.json): how Kaeso decides whether it may show another company's mark, logo or artwork, the law and terms it relied on, and the decision for every asset. It is the maintainer's own analysis, written for maintainers, contributors, redistributors and rights holders. It is not legal advice, and [Questions for counsel](#questions-for-counsel) lists what a qualified lawyer should confirm. Everything was retrieved and checked on 10 December 2026 unless a date says otherwise; the six providers' marks that ship were checked on 24 December 2026.
+How Kaeso shows other companies' marks, what law it relies on, and how a mark gets in or out. [`NOTICE.md`](NOTICE.md) lists the marks and says how an owner reaches the maintainer; [`packages/ui/brand-assets.json`](packages/ui/brand-assets.json) is the registry that decides what ships. This is the maintainer's own analysis, written for contributors, redistributors and rights holders. It is not legal advice. The law was checked on 10 December 2026.
 
 ## Contents
 
-- [The decision in short](#the-decision-in-short)
-- [Method](#method)
+- [In short](#in-short)
 - [The registry](#the-registry)
+- [Add a mark](#add-a-mark)
+- [Take a mark out](#take-a-mark-out)
+- [How Kaeso presents marks](#how-kaeso-presents-marks)
+- [Checks](#checks)
 - [Trade marks](#trade-marks)
 - [Copyright](#copyright)
-- [Contracts](#contracts)
+- [Terms and guidelines](#terms-and-guidelines)
 - [Open-source licences of drawings and fonts](#open-source-licences-of-drawings-and-fonts)
 - [AWS and Amazon Bedrock](#aws-and-amazon-bedrock)
-- [How Kaeso presents marks](#how-kaeso-presents-marks)
-- [Enforcement](#enforcement)
-- [Decisions by asset](#decisions-by-asset)
-- [Adversarial review](#adversarial-review)
-- [Rights-holder concerns](#rights-holder-concerns)
-- [Questions for the maintainer](#questions-for-the-maintainer)
-- [Questions for counsel](#questions-for-counsel)
-- [Decision history](#decision-history)
+- [When an owner writes](#when-an-owner-writes)
 
-## The decision in short
+## In short
 
-Kaeso shows another company's mark only inside its own interfaces, beside that company's name, to identify the company's own service, model or client. For each asset it asks four questions separately, and the asset ships only if all four clear:
-
-1. **Trade mark.** Is the use covered by the statutory limitation for referential use (§ 23 Abs. 1 Nr. 3 MarkenG, Art. 14(1)(c) EUTMR) and by honest practices, or by the owner's own permission?
-2. **Copyright.** Is the artwork licensed by its owner, published under an open licence that covers it, unprotected because it consists of letters or basic shapes, or Kaeso's own drawing? A trade mark limitation answers none of this.
-3. **Contract.** Do terms that bind the maintainer forbid using the owner's logos without consent?
-4. **Distribution.** Given 1–3, may the drawing be in the public source, the npm package and the container images?
-
-A provider's logo ships only with that provider's written permission. Cartesia, Docker, KoboldCpp, SiliconFlow, Standard Compute and Xinference have given it; every other provider logo is held back while Kaeso clarifies its use with the provider. Since 10 December 2026 no mark of a provider, a model maker or an AI company's client or source ships without its owner's permission on record, whatever the four questions found, and the checks refuse it without one.
-
-Of the 151 assets in the registry, 20 ship: the marks of the six providers above, the icons Kaeso drew itself for Amazon Bedrock, fal and Baidu Qianfan, OpenTelemetry's logo for its sources, GitHub's Invertocat for links to GitHub, six README buttons that Kaeso drew itself, the README's demo recording and two fonts. The other 131 are held back. Before provider logos were held back, the four questions had cleared 91 assets and held back 59: marks whose owners' terms bind the maintainer and forbid logo use without consent, among them Anthropic, SpaceX, Together AI, Mistral AI, Cohere, Alibaba Cloud, Z.ai, MiniMax, ElevenLabs, NVIDIA, IONOS, Tencent, Volcengine and AWS; illustrations and elaborate artwork without a licence; marks their owners have since changed, so that Kaeso's drawing no longer identifies them (Docker's former whale, Perplexity, TeleAI); icons under AGPL-3.0, which an MIT package can't carry without the owner's own permission (TabbyAPI, and KoboldCpp until its owner gave it); marks of model makers whose restrictive terms may bind the maintainer; the GitHub Copilot icon, which GitHub has retired; and the platform logos of the old README buttons. Each held-back asset keeps its provenance and the hashes of its drawing.
-
-## Method
-
-- **Primary sources first.** Statutes from gesetze-im-internet.de, the Bundesgesetzblatt, EUR-Lex/Cellar and legislation.gov.uk; judgments from EUR-Lex/Cellar, the BGH and the federal Rechtsinformationen portal, the Ninth Circuit, govinfo and the Supreme Court; and each owner's own brand pages, press kits, terms of service, licence files and repositories. Secondary sources were used only to find primary ones.
-- **Owners.** Fifteen research passes covered 125 owners: legal entity, brand guidelines, official assets and their licences, rules on modification, integration or developer permissions, the terms' logo clauses with governing law, and the official channel for permission requests. Every quote was checked against the fetched page. What couldn't be verified is recorded as a question in the registry rather than assumed.
-- **Facts from the maintainer.** On 10 December 2026 the maintainer confirmed that he holds personal subscriptions to Claude (including Claude Code), Grok (including Grok Build) and ChatGPT. Kaeso's codec fixtures hold live recordings from the APIs of the built-in providers, which shows that he accepted their API terms. He reported no account with the model makers named to him (Stability AI, Runway, Kling, Liquid AI, Nous Research, Reka, Meituan LongCat, Xiaomi, Topaz Labs, Moondream, Recraft, Ideogram, Black Forest Labs, Paper Instruments) and couldn't rule one out for other makers. Kaeso has no partnership, reseller, marketplace or co-marketing agreement with any provider.
-- **Not verified.** CURIA was unavailable, so CJEU texts come from EUR-Lex and the Publications Office's Cellar copies, spot-checked in a browser. US pin cites to F.3d were not verified; slip-opinion pages are given. The Microsoft Customer Agreement could not be read without choosing a purchase channel. Pages behind partner logins (AWS Partner Central, Google's Partner Marketing Hub brand pages) were not read. No trade mark register searches were run; registration status is taken from the owners' own statements.
+Kaeso shows a company's mark only inside its own interfaces and documentation, small and beside that company's name, to say whose service a key, a model, a request or a source belongs to. Each mark is the owner's own current file, unchanged. An owner who doesn't want its mark here has it taken out, and Kaeso then names it in words. Kaeso never uses a mark for advertising, on social pictures or in a wall of logos.
 
 ## The registry
 
-`packages/ui/brand-assets.json` holds one entry per asset: a drawing, a font, or a README button. It is the single source of truth: the code draws only what it lists as included, and the checks below fail when the two disagree. It ships in the npm package so that redistributors see the same record.
+`packages/ui/brand-assets.json` ships in the npm package and the console image, so whoever passes Kaeso on sees the same record. It has four lists:
 
-| Field                                               | Meaning                                                                                                                                                                                                                                                                                                           |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `kind`, `owner`, `product`, `rightsHolder`    | A stable id, the kind of asset, the company named, the service it identifies, and the legal entity that owns or controls the mark as far as its own pages say.                                                                                                                                                    |
-| `uses`                                              | Where Kaeso draws the asset (`module` and `key`, or a `file`), in which context, and the SHA-256 of the drawing as assessed: each path with its colours in both themes for code, the file's bytes for files. Any change to a path or colour changes the hash and fails the tests until the rights are reassessed. |
-| `contexts`                                          | Where the asset's rights allow it: `interface` (beside the owner's name inside Kaeso), `documentation` (screenshots of that interface), `deploy-button` (a README button naming the platform) and `promotional`. Promotional use needs the owner's own permission.                                                |
-| `source`                                            | Where the drawing comes from, when it was retrieved and, for an owner's official file, its address and the SHA-256 of the file as fetched (`sha256`).                                                                                                                                                             |
-| `modifications`                                     | Every change Kaeso made: scaling, a crop out of a wordmark, a colour adjusted for contrast.                                                                                                                                                                                                                       |
-| `trademark`, `copyright`, `contract`                | Each with a `status` and the `basis` for it, judged separately. Copyright also records `originality` (`simple`, `stylized`, `pictorial`) and, for open licences, the SPDX `license` and the `notice` it requires.                                                                                                 |
-| `distribution`                                      | `included` or `excluded`, why, what it means for downstream redistributors, and the geography assessed.                                                                                                                                                                                                           |
-| `permission`                                        | The state of any request to the owner and the kind of channel it goes through, never an address. Evidence of a written answer is a private reference, never its content.                                                                                                                                          |
-| `fallback`                                          | What Kaeso shows instead: the provider icon, the source icon, the client's name, a text button, or Kaeso's own drawing.                                                                                                                                                                                           |
-| `verified`, `nextReview`, `maintainer`, `questions` | When the entry was checked, when it is due again, who is responsible, and what is still open.                                                                                                                                                                                                                     |
-| `restore`, `fingerprints`                           | For a held-back drawing: the commit and file it can be restored from, and the SHA-256 of each of its paths, so it can't come back unnoticed.                                                                                                                                                                      |
+- `marks`: what Kaeso shows, one entry for each mark, with its files in `packages/ui/brands/<id>/`.
+- `named`: owners Kaeso names in words, with the fingerprints of any drawing it had before. An owner on this list has no mark, whatever else an entry says. Every entry reads the same.
+- `retired`: drawings that don't come back, such as a logo its owner has replaced.
+- `assets`: the fonts, the icon of another project, the README's buttons and recording, and Kaeso's own icons for providers.
 
-The states are:
+An entry in `marks`:
 
-- **Trade mark:** `expressly-authorized`, `authorized-with-conditions`, `statutory-basis`, `pending-review`, `permission-requested`, `permission-denied`, `permission-revoked`, `not-applicable`.
-- **Copyright:** the same, plus `open-license`, `no-protection-assessed` and `own-work`.
-- **Contract:** `not-applicable`, `no-restriction-found`, `permits`, `restricts-unconfirmed`, `restricts`.
-- **Permission:** `not-needed`, `not-requested`, `drafted`, `requested`, `granted`, `denied`, `revoked`.
+| Field                                    | What it says                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `owner`, `rightsHolder`, `product` | the mark's id, the name in words, the legal entity behind it, and the service it identifies                                                                                                                                                                                                                                                                                                             |
+| `shownFor`                               | the keys it is drawn by: `provider`, `maker` (of a model), `client`, `source`                                                                                                                                                                                                                                                                                                                           |
+| `files.light`, `files.dark`              | the file that ships and its SHA-256, and where the owner publishes it: the file's address, the page, the day and the SHA-256 of the original. `redraw` names the collection where the owner publishes no usable file. `size` is how large it stands on the tile, in percent, and how far it moves to stand in the middle: worked out from what the file draws, so every mark weighs the same to the eye |
+| `fit`                                    | `mark`: a symbol on the tile. `tile`: an app icon with its own background, which fills the tile                                                                                                                                                                                                                                                                                                         |
+| `ground`                                 | the background, `light` or `dark`, that an owner's only version needs. The tile takes it; the mark isn't touched                                                                                                                                                                                                                                                                                        |
+| `minimum`, `room`                        | the owner's smallest size, and the clear space it asks for on a page of its own. A tile that is too small shows the owner's site icon, `files.small`, where the owner has one, else Kaeso's icon                                                                                                                                                                                                        |
+| `basis`, `permitted`                     | why Kaeso shows it: with the owner's permission, recorded on that day, or to identify the owner's own service                                                                                                                                                                                                                                                                                           |
+| `guidelines`, `conditions`               | the owner's brand rules, and the conditions it publishes, word for word                                                                                                                                                                                                                                                                                                                                 |
+| `terms`                                  | the clause of the owner's published terms about its logos, and its address                                                                                                                                                                                                                                                                                                                              |
+| `licence`                                | an open licence of the file itself, with the notice it requires                                                                                                                                                                                                                                                                                                                                         |
+| `attribution`                            | the line an owner asks for wherever its mark appears; `NOTICE.md` carries it                                                                                                                                                                                                                                                                                                                            |
 
-The rules the checks enforce: a provider, model maker or client mark ships only with its owner's permission granted; an asset ships only with a trade mark status of `statutory-basis`, an owner's permission or `not-applicable`; a copyright status of an open licence, an owner's permission, `no-protection-assessed`, `own-work` or `not-applicable`; no contract that restricts it unless permission is granted; and no denied or revoked permission. A copyright basis may not cite trade mark law. Promotional use needs the owner's permission. An open licence names its SPDX identifier and notice, and `NOTICE.md` must carry that notice and name every owner whose asset ships. A held-back asset may not be drawn anywhere, and keeps a way back.
+The registry holds facts about the marks and their published rules. No letter to or from an owner is in it.
+
+## Add a mark
+
+1. Take the owner's own current file: from its brand or press page or its media kit, else the SVG its own site or repository serves. A redrawing by someone else only where the owner publishes no usable file, compared with the owner's site side by side.
+2. Read the owner's guidelines: the smallest size, the clear space, what it forbids. Where a symbol may not stand without its wordmark, take the app icon or the favicon.
+3. Change nothing. Metadata may go from an SVG if the picture stays the same pixel by pixel; colours, proportions and shapes stay.
+4. Put `light.svg` (or `.png`, `.webp`), `dark.svg` if the owner has a version for dark backgrounds, and a `source.json` with the fields above into a folder named after the mark, and run `node scripts/brand-assets.mjs --add <folder>`. It copies the files and writes the entry, the library's table and the table in `NOTICE.md`.
+5. Look at it on every tile size, in light and dark.
+
+An owner in `named` has to be brought back on purpose, with `--bring-back` in place of `--add`.
+
+## Take a mark out
+
+`node scripts/brand-assets.mjs --take-out <id or owner>` takes out every mark of that owner: the files go, an older drawing in the library's public API becomes a plain square, and their fingerprints stay in `named`, so that the checks find the mark if it comes back. The tables are written again. Wherever the mark stood, Kaeso's own icon and the owner's name stand. Then look for the owner in the running text of `NOTICE.md`.
+
+## How Kaeso presents marks
+
+These rules are what makes the use an honest one; changing one changes the analysis below.
+
+- **Identification only.** A mark stands for the owner's own service, model or client, and only where Kaeso works with it: a key's provider, a model's host or maker, a request's provider, a source's client, a client Kaeso can be added to. Never as decoration.
+- **Beside the name.** The name stands beside the tile or, where a tile stands alone, is its accessible name and its tooltip. The picture itself has no text alternative, so a screen reader says each name once.
+- **Small and even.** Every mark stands on the same neutral tile at 16, 20, 28 or 40px, smaller than Kaeso's own wordmark, and weighs the same as the others, so none stands out and none can be taken for Kaeso's brand.
+- **The owner's artwork.** The owner's file in the owner's colours, with its versions for light and dark where it has them. Kaeso never recolours, crops or stretches a mark. Where the only version can't be seen on a background, the tile changes, not the mark.
+- **The owner's room.** A mark is never drawn below its owner's smallest size: smaller tiles show the owner's own site icon, made for a browser's tab, or Kaeso's icon. Docker asks for a symbol at least 24px tall with half its width clear on every side: no square tile has that room, so lists, pickers and tables show Kaeso's provider icon for Docker, and only the card about the server itself draws the symbol, on a tile of 82 by 66px in a colourway Docker approves. This is deliberate, not a gap to repair.
+- **No affiliation.** No "partner", "official", "certified" or "powered by" anywhere.
+- **By need.** The pictures load after the page, each when it is drawn. Its tile is there from the start and stays empty until then, so nothing moves and nothing flashes.
+
+## Checks
+
+`scripts/brand-assets.mjs`, part of `pnpm licenses:check`, fails when:
+
+- an entry lacks its basis, the address of the owner's file or a hash, or names an owner Kaeso names in words;
+- a file is missing, changed or has no entry, or an SVG holds anything but a drawing: a script, an outside reference, live text, a rule that follows the computer's theme;
+- a drawing Kaeso doesn't show appears anywhere in the source or in a build of the library, the console, the showcase, the documentation or the apps, as code, as a picture or inside a data address;
+- a page loads a logo from a logo service;
+- the library's table or `NOTICE.md` differs from the registry, or `NOTICE.md` lacks a notice a licence requires.
+
+`scripts/brand-assets.test.mjs` holds each of these to a case that fails, and `packages/ui/src/components/kaeso/brand-assets.test.tsx` ties the components to the registry.
 
 ## Trade marks
 
@@ -116,11 +134,11 @@ No CJEU judgment after Audi (25 January 2024) that interprets Art. 14(1)(c) was 
 | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Kaeso's own name and logo                                                                                 | Kaeso's own marks; no third-party mark is used as Kaeso's identifier.                                                                                                                                                                                                                                                                                                                                                                                            |
 | A provider's tile beside its name in a provider list, picker, key, model list, request log or usage chart | Identifies the owner's own service as the owner's: within § 23 Abs. 1 Nr. 3 MarkenG / Art. 14(1)(c) EUTMR. Honest practices are met by the presentation rules below. The open question is proportionality of a logo where the name is also shown (Große Inspektion). Kaeso's answer: dense functional lists of more than 50 providers and 70 makers, where a mark beside the name speeds recognition; uniform tiles that never stand out; no promotional effect. |
-| A model maker's tile in a row about one of its models served by another host                              | Refers to the maker's own goods (the model) as the maker's: within the limitation, with the same safeguards. A maker whose mark is held back is still named in the tile's accessible name.                                                                                                                                                                                                                                                                       |
-| A client button ("Add to Claude") or a source's tile ("Claude Code")                                      | A compatibility statement about the owner's own client. The words carry it; the marks Kaeso may show (ChatGPT's Blossom) sit in a button named by its action.                                                                                                                                                                                                                                                                                                    |
-| A README deploy button                                                                                    | A compatibility statement about a platform. Since this change, only the platform's name in words.                                                                                                                                                                                                                                                                                                                                                                |
+| A model maker's tile in a row about one of its models served by another host                              | Refers to the maker's own goods (the model) as the maker's: within the limitation, with the same safeguards. A maker without a mark here is still named in the tile's accessible name.                                                                                                                                                                                                                                                                           |
+| A client button ("Add to Claude") or a source's tile ("Claude Code")                                      | A compatibility statement about the owner's own client. The words carry it; the mark sits beside the client's name in a button named by its action.                                                                                                                                                                                                                                                                                                              |
+| A README deploy button                                                                                    | A compatibility statement about a platform. Only the platform's name in words.                                                                                                                                                                                                                                                                                                                                                                                   |
 | Documentation and screenshots of the interface                                                            | The same use as the interface, recorded on video or in images.                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Advertising, a website's wall of logos, social images                                                     | Outside the basis: needs the owner's permission (`promotional` context).                                                                                                                                                                                                                                                                                                                                                                                         |
+| Advertising, a website's wall of logos, social images                                                     | Outside the basis: needs the owner's permission. Kaeso doesn't do it.                                                                                                                                                                                                                                                                                                                                                                                            |
 | Reproducing the artwork in distributed software                                                           | A copyright question, below; the trade mark limitation is no licence for it.                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ### United Kingdom
@@ -138,7 +156,7 @@ Trade Marks Act 1994 s. 11(2)(c), as amended by the Trade Marks Regulations 2018
 
 ### Other countries
 
-Trade marks are territorial. Kaeso is distributed worldwide and owners are based in the US, the EU, the UK, China, Japan, South Korea, Singapore, Canada, Saudi Arabia and elsewhere; their national laws on referential use differ and were not analysed one by one. Kaeso doesn't restrict distribution by country. Its safeguards (identification only, beside the name, no promotion, no endorsement cues, held back on request) are meant to hold under any honest-practices standard, and an owner's objection from any country is handled the same way.
+Trade marks are territorial. Kaeso is distributed worldwide and owners are based in the US, the EU, the UK, China, Japan, South Korea, Singapore, Canada, Saudi Arabia and elsewhere; their national laws on referential use differ and were not analysed one by one. Kaeso doesn't restrict distribution by country. Its safeguards (identification only, beside the name, no promotion, no endorsement cues, taken out on request) are meant to hold under any honest-practices standard, and an owner's objection from any country is handled the same way.
 
 ## Copyright
 
@@ -165,54 +183,34 @@ A trade mark limitation says nothing about copyright. A logo can be a protected 
 
 ### Applying it to logos
 
-Kaeso classifies each drawing by **originality**:
+- **Simple logos** made of letters, numerals or basic geometric shapes in a commonplace arrangement are unprotected with high confidence. The US Copyright Office takes the same line: it refuses "familiar symbols and designs", "common geometric shapes" and logos made of "mere scripting or lettering" (Compendium (Third) §§ 313.4(J), 906.1, 906.2, 914.1, current edition of 28 January 2021).
+- **Stylized logos**, designed symbols of basic shapes without pictorial content, are protected narrowly if at all (Geburtstagszug).
+- **Pictorial logos**, illustrations of a creature, person, object or scene, are likely protected.
+- **A redrawing carries the original's rights.** Simple Icons (CC0 1.0) and LobeHub Icons (MIT) redraw owners' logos; their licences cover their own contribution and leave the owner's copyright and trade marks untouched. This is one reason Kaeso takes the owner's own file.
+- **An owner's open licence counts.** Where an owner publishes its logo in its own repository under MIT, Apache-2.0 or CC0, that licence covers the drawing, and the registry and `NOTICE.md` carry it. It grants no trade mark rights (Apache-2.0 §6, CC0 §4(a)).
+- **A brand page's permission counts within its purpose** (§ 31 Abs. 5 UrhG). Where an owner's brand page lets others use its logo to refer to it, Kaeso follows its conditions.
 
-- **Simple:** letters, numerals or basic geometric shapes in a commonplace arrangement (Vercel's triangle, ElevenLabs' bars, Groq's bolt, a single letter). Assessed as unprotected with high confidence. The US Copyright Office takes the same line: it refuses "familiar symbols and designs", "common geometric shapes" and logos made of "mere scripting or lettering" (Compendium (Third) §§ 313.4(J), 906.1, 906.2, 914.1, current edition of 28 January 2021).
-- **Stylized:** a designed symbol made of basic shapes without pictorial content (Cloudflare's cloud, Cerebras's arcs, DeepInfra's rings). Assessed as unlikely to be protected, and protected only narrowly if it is (Geburtstagszug); confidence moderate. Under the EU standard these can meet the threshold, so they ship on this basis only where nothing else stands against them.
-- **Pictorial:** an illustration of a creature, person, object or scene, or an elaborate composition of many elements (Hugging Face's face, Ollama's llama, Moondream's moon, SDAIA's 55 triangles). Likely protected; these ship only with the owner's licence or permission.
+Kaeso claims no licence for a logo beyond those the registry records. The files stay their owners', none is under Kaeso's licence, and an owner who doesn't want its logo here has it taken out.
 
-Three points follow:
-
-- **Redrawings carry the original's rights.** Simple Icons (CC0 1.0) and LobeHub Icons (MIT) redraw owners' logos; their licences cover their own contribution, which for a faithful trace is usually none, and leave the owner's copyright and trade marks untouched. Simple Icons' [disclaimer](https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md) asks users to "seek the correct permissions". Tracing, recolouring or converting to SVG doesn't remove the underlying rights.
-- **An owner's own open licence counts.** Where an owner publishes its logo in its own repository under MIT, Apache-2.0 or CC0 (Ollama, llama.cpp, LocalAI before 14 November 2026, Xinference, LMDeploy, IBM's Carbon for IBM.com, Microsoft's Azure Quickstart Templates and Fluent Emoji, DeepSeek's brand assets, GitHub's Octicons), that licence covers the copyright. It still grants no trade mark rights (Apache-2.0 §6, CC0 §4(a)).
-- **A brand page's permission counts within its purpose.** Where an owner's brand page lets developers or integrators use its logo to refer to it (OpenAI, OpenRouter, Venice, Cartesia, Fish Audio, Ideogram, Black Forest Labs, Runway, Thinking Machines, Callstack, poolside, LM Studio, Vercel), Kaeso treats it as a licence for that purpose (§ 31 Abs. 5 UrhG) and follows its conditions; where Kaeso can't meet a condition, it relies on the other bases or holds the mark back.
-
-**Moral rights.** Kaeso names every owner (§ 13). Scaling a mark to a 24-unit grid, cropping a symbol out of a wordmark and adjusting a colour for contrast are recorded per asset; Kaeso doesn't consider them distortions that endanger an author's interests (§ 14), and where an owner forbids changes, Kaeso shows the mark unchanged or holds it back.
+**Moral rights.** Kaeso names every owner (§ 13) and changes no logo (§ 14).
 
 **United States.** Copyright arises only in original authorship; simple logos fall outside it (Compendium above). Fair use under 17 U.S.C. § 107 is weak for a logo copied to serve the same identifying purpose it was made for: _Andy Warhol Foundation v. Goldsmith_, 598 U.S. 508 (2023), at 532–533, weighs a shared purpose and commercial character against the user. Kaeso doesn't rely on fair use.
 
-## Contracts
+## Terms and guidelines
 
-A provider's terms bind the person who accepted them, not Kaeso's code. The analysis therefore asks whom each clause binds:
-
-- **The maintainer.** He accepted the API terms of the built-in providers whose integrations he built and tested, and the consumer terms of Claude, Grok and ChatGPT. A clause that forbids those account holders from using the owner's logos binds him personally, whatever the statutory position, so Kaeso holds those marks back until the owner agrees.
-- **Users who supply their own API keys.** They are bound by the same provider terms. A self-hoster running Kaeso in their business with Voyage AI keys, for example, is bound by Voyage AI's clause against displaying its marks for a commercial purpose. Holding such marks back protects them too.
-- **Distributors and forks.** They are bound only by terms they accepted themselves.
-- **Visitors of a website.** Terms on a public website don't bind someone who only reads it (browsewrap); Kaeso doesn't treat brand pages or website terms as accepted by visiting them.
-
-**Kinds of clause.** Kaeso distinguishes:
-
-- a **covenant** ("You may not use our name, logo or trademarks without our prior written consent": Together AI §14, Cohere §9, ElevenLabs §5(c), Mistral AI §14.4, Z.ai §V, MiniMax, Tencent Cloud §13(k), Volcengine §5.1, NVIDIA, Standard Compute §6, TypeSafe, IONOS's German terms, Anthropic's consumer terms §13), which blocks the mark;
-- a **non-grant** ("Nothing herein grants you any right to use our marks": Groq §8.1, DeepInfra §7(a), Cerebras, SambaNova §5.1, Nebius §2.3, SiliconFlow §2.3, Google APIs Terms §6), which leaves the statutory position untouched;
-- a **publicity clause** limited to announcing the relationship (OpenAI's Services Agreement §10, Particle AI), which doesn't reach functional identification in an interface but does reach promotional use;
-- a clause that only forbids **infringement** (Upstage Art. 23(2)), which adds nothing to the statute.
-
-**Enforceability.** Most of these terms choose the law of a US state, Singapore, England, Ireland, Norway, the PRC or South Korea. German standard-terms law (§§ 305 ff. BGB) applies to them only where German law governs or, for consumer contracts, through Art. 6 of the Rome I Regulation. Whether a covenant that excludes statutory referential use would survive § 307 BGB or the Unfair Terms Directive is uncertain, and a sole trader acting for his business may not count as a consumer. Kaeso doesn't rely on unenforceability.
+Many owners publish terms or brand guidelines that say how their logos may be used, and some ask for permission first. The registry gives the clause and its address as the owner publishes it, so that anyone who passes Kaeso on or shows its marks elsewhere can read it. Terms bind the people who accept them: whoever runs Kaeso with an account at a provider reads that provider's terms for their own use of its marks.
 
 ## Open-source licences of drawings and fonts
 
-- **MIT** (Ollama, llama.cpp, LocalAI, Fluent Emoji, Azure Quickstart Templates, Octicons, LobeHub Icons, models.dev): the copyright notice and permission notice must accompany all copies or substantial portions. `NOTICE.md` carries each, and it ships with the npm package and the console image.
-- **Apache-2.0** (Xinference, LMDeploy, Carbon for IBM.com): a copy of the licence must accompany redistribution (§4(a)); modified files must carry prominent notices of the change (§4(b)), which the headers of `provider-marks.ts` and `vendor-marks.ts` give; none of the three ships a NOTICE file, so §4(d) adds nothing; §6 grants no trade mark rights.
-- **CC0 1.0** (Simple Icons, DeepSeek's brand assets): waives copyright, not trade marks (§4(a)).
-- **CC BY 4.0**: Simple Icons records OpenTelemetry's icon under it; the CNCF artwork repository instead makes its logos available under The Linux Foundation's trademark usage guidelines. Kaeso shows the logo in its official colours under those guidelines and credits it in `NOTICE.md`.
-- **SIL OFL 1.1** (Inter, Geist Mono): the licence must accompany the fonts; subsetting counts as modification under the OFL FAQ, which matters only for Reserved Font Names, and neither font has one. The npm package and the console image ship the licence files.
-- **Licences Kaeso can't carry:** AGPL-3.0 (TabbyAPI's icon; KoboldCpp's ships with its owner's own permission, beside that licence and not under it), CC BY-NC-ND 4.0 (SGLang's logo), and "all rights reserved" (LocalAI's logo since 14 November 2026, llama.cpp's current brand under CC BY-NC 4.0 except its own grant for identification). Kaeso's LocalAI and llama.cpp drawings come from the earlier MIT-licensed files, whose licence stays valid for those copies; both owners are asked to confirm.
+- **MIT** (Octicons, models.dev and the marks whose entry says so): the copyright and permission notice accompany every copy. `NOTICE.md` carries each, and it ships with the npm package and the console image.
+- **Apache-2.0** (Xinference's icon and the marks whose entry says so): a copy of the licence accompanies redistribution (§4(a)); §6 grants no trade mark rights.
+- **CC0 1.0:** waives copyright, not trade marks (§4(a)).
+- **OpenTelemetry's logo:** the CNCF artwork repository makes its logos available under The Linux Foundation's trademark usage guidelines.
+- **SIL OFL 1.1** (Inter, Geist Mono): the licence accompanies the fonts; subsetting counts as modification under the OFL FAQ, which matters only for Reserved Font Names, and neither font has one. The npm package and the console image ship the licence files.
 
-`scripts/licenses.mjs` and `cargo deny` see only declared packages. Before this change no check saw vendored path data, fonts or data files, so a mark under an incompatible licence would have passed. `scripts/brand-assets.mjs` closes that gap for artwork.
+`scripts/licenses.mjs` and `cargo deny` see only declared packages; `scripts/brand-assets.mjs` covers the artwork.
 
 ## AWS and Amazon Bedrock
-
-**What Kaeso showed.** The Amazon Bedrock tile and Amazon's own models show a layered icon Kaeso drew itself (#1831); it copies no AWS artwork. The README's Launch on AWS button, however, showed the AWS logo (the "aws" letters and the smile) in squid ink on AWS orange, with no recorded source (#757). That was the only AWS artwork in the repository, and it contradicted the interface's own reasoning that AWS's guidelines allow its marks in plain text only.
 
 **What AWS says** ([AWS Trademark Guidelines & License Terms](https://aws.amazon.com/trademark-guidelines/), last updated 5 November 2026):
 
@@ -222,284 +220,12 @@ A provider's terms bind the person who accepted them, not Kaeso's code. The anal
 - The licensor is Amazon Web Services EMEA SARL for accounts in EMEA and Amazon Web Services, Inc. elsewhere. Questions go to AWS's trademark team (§16).
 - The [AWS Customer Agreement](https://aws.amazon.com/agreement/) (updated 29 October 2026) §6.4 applies the guidelines to AWS Marks, and §11.2 and §12 make them part of the agreement; for EMEA accounts it is with AWS EMEA SARL under Luxembourg law. The [AWS Site Terms](https://aws.amazon.com/terms/) add: "You may not use any AWS logo … as part of the link without express written permission."
 
-**Official assets.**
+So Kaeso names Amazon Bedrock in words, beside a layered icon it drew itself that copies no AWS artwork, and the README's Launch on AWS button is Kaeso's own text button.
 
-- **Amazon Bedrock service icon.** There is no standalone Bedrock logo. The icon exists only in the [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) package (release 24-2026.07.31, `Icon-package_07312026`, zip SHA-256 `d2d166c453526471749d520e0db022c459abef759d2946cf2dd1d1c992dc6526`) as `Arch_Amazon-Bedrock_{16,32,48,64}`, a white glyph on teal `#01A88D`; the 32px SVG's SHA-256 is `e6a57dfaed211b831f2fd9392a0b095dd444d2876931cb83239cb4b664538979`. Amazon Nova has icons in the same folder. The page lets customers and partners use the icons "to create architecture diagrams" and in "whitepapers, presentations, data sheets, and posters"; it says nothing about software interfaces, has no FAQ, and the zip contains no licence. The decks' usage slides forbid cropping, recolouring and changing the shapes. AWS's own `awslabs/aws-icons-for-plantuml` republishes the icons under CC BY-ND 2.0, which allows no derivatives and grants no trade mark rights.
-- **Launch Stack button.** AWS's documentation uses a "Launch Stack" image hosted at `s3.amazonaws.com/cloudformation-examples/`; it shows no AWS logo but carries no published licence either.
-- **Powered by AWS.** Kaeso would qualify only if the maintainer's account counts as "an AWS customer in good standing" and Kaeso is software "intended for use in connection with the Services". The licence is personal to the account holder, can't be sublicensed to Kaeso's users or forks, and forbids combining the logo with Kaeso's marks. It is a marketing badge, not an identifier for a provider tile.
-- **AWS Marketplace and Partner badges** need partner status, which Kaeso doesn't have.
+## When an owner writes
 
-**Assessment.** For the interface, the statutory limitation would cover AWS's mark beside "Amazon Bedrock" in the EU, but the maintainer holds an AWS account, so the Customer Agreement makes the plain-text-only rule a contract term he must keep. Architecture icons are licensed for diagrams, not for a product's interface, and the Bedrock icon is AWS trade dress. Copyright in the icon is likely (a designed glyph), and its terms allow no use beyond diagrams. Every dimension points the same way: no AWS artwork in Kaeso without AWS's written permission.
-
-**Decision.**
-
-- The Bedrock tile keeps Kaeso's own layered icon beside the words "Amazon Bedrock" (`bedrock-layers`, own work, ships).
-- The official Bedrock service icon is recorded as `bedrock-service-icon`, held back with its source, version and hashes, ready to add once AWS grants written permission for the provider tile, model list, request log, usage charts and connection settings of a redistributed open-source product.
-- The README button is now Kaeso's own text button, "Launch on AWS", which AWS's §13 allows (`readme-button-aws`). The old AWS logo is fingerprinted (`aws-smile`), so it can't come back unnoticed.
-- A permission request asks for exactly this: the Architecture Icons' Bedrock icon in those interface contexts, unaltered, at 16–40px on a neutral tile, in a public MIT-licensed repository, the npm package, container images and desktop apps, for commercial and non-commercial downstream use, worldwide and indefinitely, with whatever attribution AWS requires, and whether downstream redistributors need their own approval.
-
-## How Kaeso presents marks
-
-These rules are the honest-practices safeguards; changing one changes the analysis above. The interface shows OpenTelemetry's mark, the marks of the six providers whose permission is on record, and Kaeso's own drawings; the rules apply to every mark that comes back.
-
-- **Identification only.** A mark appears only to identify the owner's own service, model or client, and only where Kaeso actually integrates with it: a key's provider, a model's host or maker, a request's provider, a source's client, a client Kaeso can be added to. Never as decoration, filler or a wall of logos.
-- **Beside the name.** The owner's name is always shown next to the tile or, where space allows only the tile, is the tile's accessible name (`aria-label`) and tooltip, and where a card about a provider or a server names it, the name links to the owner's own site, so a screen reader announces "OpenAI" or "Meta model on Amazon Bedrock", never an unnamed image.
-- **Subordinate and uniform.** Every mark sits on the same neutral tile at 16, 20, 28 or 40px, smaller than Kaeso's own wordmark, with the same spacing and treatment for every owner, so none stands out and none can be mistaken for Kaeso's brand. SiliconFlow's mark, twice as wide as tall, is drawn a step larger on the same tile to look the size of the others. Kaeso's own mark is used alone in its interfaces and never combined with another's.
-- **The owner's room.** A mark is never shrunk below the size its owner asks for, and never crowded. Docker's guidelines ask for a symbol at least 24px tall with half its width clear on every side; no square tile has that room, so lists, pickers, tables, logs and analytics show the provider icon for Docker, and only the card about the server itself draws the symbol, on a tile of 82 by 66px in a colourway Docker approves. A test holds both: this is deliberate, not a gap to repair.
-- **No affiliation.** No "partner", "official", "certified" or "powered by" wording anywhere; `NOTICE.md` and the documentation state Kaeso's independence.
-- **The owner's artwork and colours.** Marks are drawn from the owner's own files where they exist, in the owner's colours, with the owner's light and dark variants where it publishes them. Where a colour would disappear on Kaeso's light or dark tile, Kaeso adjusts it only as far as 3:1 contrast needs, and records the change. Where an owner's permission forbids changes (OpenAI, OpenRouter, Cartesia, Docker, KoboldCpp, SiliconFlow, Standard Compute, Venice, Xinference, DeepSeek, OpenTelemetry), the mark is unchanged and the neutral tile provides the contrast. Kaeso never recolours a mark only to make the marks look alike.
-- **Light and dark, accessibility.** Each colour is defined for both themes and tested for 3:1 against its tile (WCAG 2 non-text contrast) and an APCA lightness threshold, except the unchanged marks above. Since the name is always present, no information depends on the mark.
-- **Held back means words.** A provider whose mark is held back shows Kaeso's provider icon and its name; a model row names the maker in its accessible name and shows the host's mark; a client button shows the client's name in a pill of the same height; a source shows the source icon and its name. Recognition in crowded lists is a design aim, not a measured result; Kaeso hasn't run a study on it.
-
-## Enforcement
-
-- **The registry** (`packages/ui/brand-assets.json`) is the single source of truth, shipped in the npm package.
-- **`scripts/brand-assets.mjs`**, run by `pnpm licenses:check` in CI's TypeScript build job after `pnpm build`:
-  - validates every entry: known states, a basis for each dimension, a provider, model maker or client mark only with its owner's permission granted, no address in a permission record, no copyright basis citing trade mark law, a statutory trade mark basis naming its provision, an open licence naming its SPDX identifier and notice, evidence for any recorded answer, the shipping rules above, a way back for every held-back asset;
-  - checks the hash of every file asset (the README buttons, the fonts);
-  - checks that `NOTICE.md` names every owner whose asset ships and carries every notice an open licence requires;
-  - scans every tracked file and the builds of the UI library, the console, the showcase, the documentation, the Windows and Linux app and the MCP views for any path whose hash matches a held-back drawing, and for logos loaded from logo services or CDNs.
-- **`packages/ui/src/components/kaeso/brand-assets.test.tsx`** ties the code to the registry: every drawn mark is listed and every listed use is drawn; each drawing matches the hash of the drawing as assessed, colours included; only included assets are drawn, only in the interface; no held-back fingerprint is drawn; held-back providers, makers, clients and sources fall back to icons and words.
-- **`scripts/brand-assets.test.mjs`** tests the checker itself, including that each rule fails when it should.
-- **The model maker and identity tests** read the held-back marks from the registry, so a mark can't be removed from the code without a registry entry or returned without one.
-- **Packaging.** `scripts/check-pack.mjs` requires `brand-assets.json` and `NOTICE.md` in the npm tarball. The console image ships `LICENSE`, `NOTICE.md`, the Apache License 2.0, the font licences and the registry in `/usr/share/doc/kaeso-console/`, and declares `MIT AND Apache-2.0 AND OFL-1.1`.
-- **Activating an asset.** A mark comes back once its owner's permission is recorded in the registry: its drawing is restored from git history at the commit in `restore`, checked against the SHA-256 of each path in `fingerprints`, and the entry is set to `included`. Record the state, the conditions and a private evidence reference; restore the drawing with its colour tokens (or add the official asset from `source`); list its use with the hash; and let the tests confirm that the drawing is the one assessed.
-- **Deactivating an asset.** Remove the drawing and its colour tokens, set the entry to excluded with the reason, keep its fingerprints and restore point, and update `NOTICE.md`. The scan then keeps it out of every build.
-
-A UI flag alone would not be enough: a held-back drawing is removed from the source, so it is in neither the npm package nor the images.
-
-## Decisions by asset
-
-Every asset, with each dimension's status. "Statutory" means the referential-use limitation; "not protected" means assessed as below the originality threshold; "restricts (unconfirmed)" means terms that restrict the mark and may bind the maintainer. The registry holds each basis, source and open question in full.
-
-| Owner                  | Asset                        | Trade mark       | Copyright (originality)      | Contract                | Outcome   |
-| ---------------------- | ---------------------------- | ---------------- | ---------------------------- | ----------------------- | --------- |
-| AionLabs               | `aionlabs-bust`              | statutory        | pending (pictorial)          | no restriction          | held back |
-| Alibaba Cloud          | `qwen-symbol`                | statutory        | pending (stylized)           | restricts               | held back |
-| Amazon Web Services    | `aws-smile`                  | statutory        | pending (stylized)           | restricts               | held back |
-| Amazon Web Services    | `bedrock-service-icon`       | pending          | pending (stylized)           | restricts               | held back |
-| Amazon Web Services    | `readme-button-aws`          | statutory        | own work                     | no restriction          | ships     |
-| Anthropic              | `anthropic-symbol`           | statutory        | not protected (simple)       | restricts               | held back |
-| Anthropic              | `claude-code-mark`           | statutory        | pending (pictorial)          | restricts               | held back |
-| Anthropic              | `claude-spark`               | statutory        | pending (stylized)           | restricts               | held back |
-| Apodex                 | `apodex-mountain`            | statutory        | not protected (simple)       | restricts (unconfirmed) | held back |
-| AssemblyAI             | `assemblyai-mark`            | statutory        | not protected (simple)       | no restriction          | held back |
-| BAAI                   | `baai-cube`                  | statutory        | not protected (stylized)     | n/a                     | held back |
-| Baichuan               | `baichuan-symbol`            | statutory        | not protected (simple)       | restricts (unconfirmed) | held back |
-| Baseten                | `baseten-squares`            | statutory        | not protected (simple)       | no restriction          | held back |
-| Black Forest Labs      | `bfl-symbol`                 | owner permission | not protected (simple)       | permits                 | held back |
-| ByteDance              | `bytedance-bars`             | statutory        | not protected (simple)       | restricts               | held back |
-| Callstack              | `callstack-ck`               | owner permission | not protected (simple)       | permits                 | held back |
-| Canopy Labs            | `canopylabs-triangle`        | statutory        | not protected (simple)       | n/a                     | held back |
-| Cartesia               | `cartesia-archie`            | owner permission | owner permission (stylized)  | permits                 | ships     |
-| Cerebras               | `cerebras-c`                 | statutory        | not protected (stylized)     | no restriction          | held back |
-| Cloudflare             | `cloudflare-cloud`           | statutory        | not protected (stylized)     | no restriction          | held back |
-| Cohere                 | `cohere-symbol`              | statutory        | pending (stylized)           | restricts               | held back |
-| Daily                  | `daily-bar`                  | statutory        | not protected (simple)       | no restriction          | held back |
-| Deepgram               | `deepgram-d`                 | statutory        | not protected (simple)       | no restriction          | held back |
-| DeepInfra              | `deepinfra-rings`            | statutory        | not protected (stylized)     | no restriction          | held back |
-| DeepSeek               | `deepseek-whale`             | owner permission | open licence (pictorial)     | permits                 | held back |
-| DigitalOcean           | `digitalocean-logo`          | statutory        | pending (stylized)           | no restriction          | held back |
-| DigitalOcean           | `readme-button-digitalocean` | statutory        | own work                     | no restriction          | ships     |
-| Docker                 | `docker-symbol`              | owner permission | owner permission (stylized)  | permits                 | ships     |
-| Docker                 | `docker-whale`               | statutory        | pending (pictorial)          | restricts               | held back |
-| Dolphin AI             | `dolphin-disc`               | statutory        | pending (pictorial)          | n/a                     | held back |
-| Dots Studio            | `dotsstudio-sail`            | statutory        | not protected (simple)       | restricts (unconfirmed) | held back |
-| ElevenLabs             | `elevenlabs-icon`            | statutory        | not protected (simple)       | restricts               | held back |
-| Elorian                | `elorian-mark`               | statutory        | pending (stylized)           | restricts (unconfirmed) | held back |
-| Essential AI           | `essentialai-symbol`         | statutory        | not protected (simple)       | n/a                     | held back |
-| Fireworks AI           | `fireworks-mark`             | statutory        | not protected (stylized)     | no restriction          | held back |
-| Fish Audio             | `fishaudio-fish`             | owner permission | owner permission (stylized)  | permits                 | held back |
-| Geist Mono             | `geist-mono-font`            | n/a              | open licence                 | n/a                     | ships     |
-| ggml                   | `llamacpp-llama`             | statutory        | open licence (pictorial)     | n/a                     | held back |
-| GitHub                 | `github-copilot-head`        | statutory        | pending (pictorial)          | permits                 | held back |
-| GitHub                 | `github-invertocat`          | owner permission | open licence (simple)        | permits                 | ships     |
-| Google                 | `ai-studio-icon`             | statutory        | not protected (stylized)     | no restriction          | held back |
-| Google                 | `antigravity-mark`           | statutory        | not protected (simple)       | no restriction          | held back |
-| Google                 | `gemini-cli-mark`            | statutory        | not protected (simple)       | no restriction          | held back |
-| Google                 | `gemini-icon`                | statutory        | not protected (simple)       | no restriction          | held back |
-| Google                 | `google-cloud-logo`          | statutory        | pending (stylized)           | no restriction          | held back |
-| Google                 | `readme-button-cloud-shell`  | statutory        | own work                     | no restriction          | ships     |
-| Grok Build             | `grok-build-cube`            | statutory        | not protected (simple)       | restricts               | held back |
-| Groq                   | `groq-bolt`                  | statutory        | not protected (simple)       | no restriction          | held back |
-| HeyGen                 | `heygen-symbol`              | statutory        | not protected (simple)       | restricts (unconfirmed) | held back |
-| Hugging Face           | `huggingface-logo`           | statutory        | pending (pictorial)          | restricts               | held back |
-| Humans&                | `humansand-ampersand`        | statutory        | not protected (simple)       | restricts (unconfirmed) | held back |
-| IBM                    | `ibm-8bar`                   | statutory        | open licence (simple)        | n/a                     | held back |
-| Ideogram               | `ideogram-symbol`            | owner permission | owner permission (stylized)  | permits                 | held back |
-| Inception              | `inception-sphere`           | statutory        | not protected (stylized)     | n/a                     | held back |
-| inclusionAI            | `inclusionai-ling`           | statutory        | not protected (simple)       | n/a                     | held back |
-| Inference.net          | `inference-net-bars`         | statutory        | not protected (simple)       | n/a                     | held back |
-| Inter                  | `inter-font`                 | n/a              | open licence                 | n/a                     | ships     |
-| Interfaze              | `interfaze-bars`             | statutory        | not protected (simple)       | n/a                     | held back |
-| IONOS                  | `ionos-wordmark`             | statutory        | not protected (simple)       | restricts               | held back |
-| Jina AI                | `jina-mark`                  | statutory        | not protected (simple)       | no restriction          | held back |
-| Kaeso                  | `bedrock-layers`             | n/a              | own work                     | n/a                     | ships     |
-| Kaeso                  | `fal-frame`                  | n/a              | own work                     | n/a                     | ships     |
-| Kaeso                  | `qianfan-sails`              | n/a              | own work                     | n/a                     | ships     |
-| Kaeso                  | `readme-demo-recording`      | owner permission | own work                     | permits                 | ships     |
-| Kling AI               | `kling-symbol`               | statutory        | pending (stylized)           | n/a                     | held back |
-| KoboldCpp              | `koboldcpp-niko`             | owner permission | owner permission (pictorial) | n/a                     | ships     |
-| KT                     | `kt-logo`                    | statutory        | not protected (simple)       | restricts (unconfirmed) | held back |
-| LightOn                | `lighton-star`               | statutory        | not protected (simple)       | restricts (unconfirmed) | held back |
-| Liquid AI              | `liquid-symbol`              | statutory        | not protected (simple)       | n/a                     | held back |
-| LM Studio              | `lmstudio-icon`              | owner permission | not protected (simple)       | permits                 | held back |
-| LocalAI                | `localai-llama`              | statutory        | open licence (pictorial)     | n/a                     | held back |
-| Meituan                | `longcat-cat`                | statutory        | pending (pictorial)          | n/a                     | held back |
-| Menlo Research         | `jan-hand`                   | statutory        | open licence (pictorial)     | n/a                     | held back |
-| Meta                   | `meta-infinity`              | statutory        | not protected (simple)       | no restriction          | held back |
-| Microsoft              | `azure-logo`                 | statutory        | open licence (stylized)      | no restriction          | held back |
-| Microsoft              | `microsoft-squares`          | statutory        | not protected (simple)       | no restriction          | held back |
-| Microsoft              | `readme-button-azure`        | statutory        | own work                     | no restriction          | ships     |
-| Mind Lab               | `mindlab-symbol`             | statutory        | not protected (stylized)     | restricts (unconfirmed) | held back |
-| MiniMax                | `minimax-symbol`             | statutory        | not protected (stylized)     | restricts               | held back |
-| Mistral AI             | `mistral-icon`               | statutory        | not protected (simple)       | restricts               | held back |
-| Mixedbread             | `mixedbread-logomark`        | statutory        | pending (pictorial)          | n/a                     | held back |
-| Moondream              | `moondream-moon`             | statutory        | pending (pictorial)          | n/a                     | held back |
-| Moonshot AI            | `kimi-k`                     | statutory        | not protected (simple)       | no restriction          | held back |
-| Morph                  | `morph-m`                    | statutory        | not protected (simple)       | n/a                     | held back |
-| Motif Technologies     | `motif-m`                    | statutory        | not protected (simple)       | n/a                     | held back |
-| Nace.AI                | `nace-cube`                  | statutory        | not protected (simple)       | n/a                     | held back |
-| Nebius                 | `nebius-n`                   | statutory        | not protected (simple)       | no restriction          | held back |
-| Nex AGI                | `nex-n`                      | statutory        | not protected (simple)       | n/a                     | held back |
-| Nomic AI               | `nomic-n`                    | statutory        | not protected (simple)       | n/a                     | held back |
-| Nous Research          | `nous-girl`                  | statutory        | pending (pictorial)          | n/a                     | held back |
-| Novita AI              | `novita-symbol`              | statutory        | not protected (simple)       | restricts               | held back |
-| NVIDIA                 | `nvidia-eye`                 | statutory        | pending (stylized)           | restricts               | held back |
-| Ollama                 | `ollama-llama`               | statutory        | open licence (pictorial)     | no restriction          | held back |
-| OpenAI                 | `codex-mark`                 | statutory        | pending (stylized)           | no restriction          | held back |
-| OpenAI                 | `openai-blossom`             | owner permission | owner permission (stylized)  | no restriction          | held back |
-| OpenRouter             | `openrouter-glyph`           | owner permission | owner permission (simple)    | permits                 | held back |
-| OVHcloud               | `ovhcloud-symbol`            | statutory        | not protected (stylized)     | no restriction          | held back |
-| Paper Instruments      | `paperinstruments-frames`    | statutory        | not protected (stylized)     | n/a                     | held back |
-| Parallel Web Systems   | `parallel-symbol`            | statutory        | not protected (simple)       | n/a                     | held back |
-| Particle AI            | `particle-sphere`            | statutory        | not protected (stylized)     | no restriction          | held back |
-| Perceptron             | `perceptron-ribbon`          | statutory        | not protected (stylized)     | n/a                     | held back |
-| Perplexity             | `perplexity-symbol`          | statutory        | pending (stylized)           | restricts (unconfirmed) | held back |
-| PixVerse               | `pixverse-symbol`            | statutory        | not protected (stylized)     | n/a                     | held back |
-| Poolside               | `poolside-mark`              | owner permission | not protected (simple)       | permits                 | held back |
-| Preferred Networks     | `pfnet-symbol`               | statutory        | pending (stylized)           | n/a                     | held back |
-| PrismML                | `prism-symbol`               | statutory        | not protected (simple)       | n/a                     | held back |
-| QuiverAI               | `quiver-arrow`               | statutory        | not protected (simple)       | n/a                     | held back |
-| Recraft                | `recraft-r`                  | statutory        | not protected (simple)       | n/a                     | held back |
-| Recursive              | `recursive-triangle`         | statutory        | not protected (simple)       | restricts (unconfirmed) | held back |
-| Reflection AI          | `reflection-glyph`           | statutory        | not protected (simple)       | n/a                     | held back |
-| Reka                   | `reka-icon`                  | statutory        | not protected (simple)       | n/a                     | held back |
-| Relace                 | `relace-square`              | statutory        | not protected (simple)       | n/a                     | held back |
-| Render                 | `readme-button-render`       | statutory        | own work                     | no restriction          | ships     |
-| Render                 | `render-logo`                | statutory        | pending (stylized)           | no restriction          | held back |
-| Replicate              | `replicate-corners`          | statutory        | not protected (simple)       | no restriction          | held back |
-| Respan                 | `respan-bracket`             | statutory        | not protected (simple)       | restricts (unconfirmed) | held back |
-| Ricursive Intelligence | `ricursive-symbol`           | statutory        | not protected (simple)       | n/a                     | held back |
-| Runway                 | `runway-symbol`              | owner permission | not protected (simple)       | permits                 | held back |
-| Sakana AI              | `sakana-fish`                | statutory        | pending (pictorial)          | n/a                     | held back |
-| SambaNova              | `sambanova-ribbon`           | statutory        | pending (pictorial)          | no restriction          | held back |
-| Scaleway               | `scaleway-mark`              | statutory        | not protected (simple)       | no restriction          | held back |
-| SDAIA                  | `sdaia-triangles`            | statutory        | pending (pictorial)          | n/a                     | held back |
-| Shanghai AI Laboratory | `lmdeploy-bolt`              | statutory        | open licence (stylized)      | n/a                     | held back |
-| SiliconFlow            | `siliconflow-mark`           | owner permission | owner permission (simple)    | permits                 | ships     |
-| SpaceX                 | `spacex-x`                   | statutory        | not protected (simple)       | restricts               | held back |
-| Stability AI           | `stability-s`                | statutory        | not protected (simple)       | n/a                     | held back |
-| Standard Compute       | `standardcompute-bar`        | owner permission | owner permission (simple)    | permits                 | ships     |
-| StepFun                | `stepfun-disc`               | statutory        | not protected (simple)       | no restriction          | held back |
-| Swiss AI Initiative    | `swiss-ai-mountains`         | statutory        | pending (pictorial)          | n/a                     | held back |
-| TabbyAPI               | `tabbyapi-cat`               | statutory        | pending (pictorial)          | n/a                     | held back |
-| TeleAI                 | `teleai-shield`              | statutory        | not protected (stylized)     | restricts (unconfirmed) | held back |
-| Tencent                | `hunyuan-symbol`             | statutory        | not protected (stylized)     | restricts               | held back |
-| Tencent                | `tencent-cloud-symbol`       | statutory        | not protected (stylized)     | restricts               | held back |
-| The Linux Foundation   | `opentelemetry-logo`         | owner permission | owner permission (pictorial) | n/a                     | ships     |
-| The Linux Foundation   | `readme-button-kubernetes`   | statutory        | own work                     | no restriction          | ships     |
-| Thinking Machines      | `thinkingmachines-wordmark`  | owner permission | not protected (simple)       | permits                 | held back |
-| Together AI            | `together-symbol`            | statutory        | pending (stylized)           | restricts               | held back |
-| Topaz Labs             | `topaz-squares`              | statutory        | not protected (simple)       | n/a                     | held back |
-| TypeSafe               | `typesafe-symbol`            | statutory        | pending (stylized)           | restricts               | held back |
-| Unbiased               | `unbiased-arcs`              | statutory        | not protected (simple)       | n/a                     | held back |
-| Upstage                | `upstage-bars`               | statutory        | not protected (simple)       | no restriction          | held back |
-| Venice                 | `venice-keys`                | owner permission | owner permission (pictorial) | permits                 | held back |
-| Vercel                 | `vercel-symbol`              | owner permission | not protected (simple)       | permits                 | held back |
-| Vidu                   | `vidu-logo`                  | statutory        | not protected (stylized)     | restricts (unconfirmed) | held back |
-| vLLM                   | `vllm-v`                     | statutory        | not protected (simple)       | n/a                     | held back |
-| Volcengine             | `volcengine-peaks`           | statutory        | not protected (simple)       | restricts               | held back |
-| Voyage AI              | `voyage-v`                   | statutory        | not protected (simple)       | restricts               | held back |
-| Writer                 | `writer-w`                   | statutory        | not protected (simple)       | n/a                     | held back |
-| Xiaomi                 | `xiaomi-mi`                  | statutory        | not protected (simple)       | n/a                     | held back |
-| Xinference             | `xinference-icon`            | owner permission | open licence (stylized)      | n/a                     | ships     |
-| Z.ai                   | `zai-z`                      | statutory        | not protected (simple)       | restricts               | held back |
-
-## Adversarial review
-
-The strongest objections a rights holder could raise, Kaeso's best answers, and what remains. The review was written while the marks it names shipped; since provider logos are held back, it is the analysis each of them is weighed against when it comes back. Ratings are qualitative (low, moderate, high) and rate the residual risk after the changes in this review; they are not probabilities.
-
-| Asset or group                                                                                                                                                                              | Strongest objection                                                                                                                                                                                                                                      | Kaeso's answer                                                                                                                                                                                                                                                               | Trade mark         | Copyright                                               | Contract                                            | Distribution               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------- | --------------------------------------------------- | -------------------------- |
-| Simple marks shipped on the statutory basis (Groq, Vercel, Nebius, Scaleway, Baseten, Replicate, Deepgram, Jina, Upstage, AssemblyAI, StepFun, Kimi, vLLM, LM Studio and most model makers) | "A logo is more than necessary; the name suffices" (Große Inspektion, New Kids fn. 7, Tabari). Some owners' guidelines ask for a licence for logos in a UI (Groq) or forbid separating a symbol (OVHcloud) or recolouring (Scaleway, Stability, Writer). | Post-2019 limb covers referential use generally (Inditex paras 45–54); small, uniform tiles beside the name in functional lists, no promotion, no endorsement cues; held back on request. Letters and basic shapes carry no copyright. No binding covenant found.            | Low to moderate    | Low                                                     | Low                                                 | Low                        |
-| Stylized marks shipped as not protected (Cloudflare, Cerebras, DeepInfra, OVHcloud, Fireworks, Google AI Studio, BAAI, Inception, Particle, Paper Instruments, Perceptron, PixVerse)        | "The symbol is a work under the low EU threshold (Cofemel, Mio/konektra); copying it into distributed software needs our licence."                                                                                                                       | Basic shapes without pictorial content; if protected, only narrowly (Geburtstagszug).                                                                                                                                                                                        | Low to moderate    | Moderate                                                | Low                                                 | Low to moderate            |
-| OpenAI's Blossom (provider and ChatGPT client)                                                                                                                                              | "Our Services Agreement §10 bars our logo on your websites and media without consent; our guidelines say don't use the logo without permission."                                                                                                         | The brand guidelines grant developers a permission for uses that directly relate to OpenAI services, exactly as provided; Kaeso's use is that, inside an interface, not on a website or in marketing.                                                                        | Low                | Low                                                     | Low to moderate                                     | Low                        |
-| DeepSeek's whale                                                                                                                                                                            | "Since November 2026 our guidelines are no licence and say trade mark use is prohibited; our terms §5.2 forbid logos without permission."                                                                                                                | The guidelines still allow integrators to identify DeepSeek with the unaltered asset; the file is CC0. Kaeso asks DeepSeek to confirm.                                                                                                                                       | Low to moderate    | Low                                                     | Moderate                                            | Low                        |
-| Ollama's llama, llama.cpp's and LocalAI's former icons, Xinference, LMDeploy, Jan's Fluent hand                                                                                             | "Our project's licence covers code, not our brand" (LocalAI's BRAND-USAGE since 14 November 2026); "that icon is retired" (llama.cpp).                                                                                                                   | The drawings come from files the owners published under MIT or Apache-2.0, whose licences stay valid for those copies; attribution and change notices are given; trade mark use rests on the statutory limitation. Both owners are asked to confirm or supply current marks. | Low to moderate    | Low to moderate (LocalAI moderate)                      | Low                                                 | Low                        |
-| Microsoft's Azure logo and four squares; IBM's 8-bar logo                                                                                                                                   | "Our logos are never to be used without a licence" (both had Simple Icons remove theirs); Microsoft wants its symbol with the wordmark and never boxed.                                                                                                  | Copyright licensed by the owners' own MIT and Apache-2.0 repositories (Azure, IBM) or absent (four squares); identification only; held back on request. The Microsoft Customer Agreement remains unreviewed.                                                                 | Moderate           | Low                                                     | Low to moderate (Microsoft unreviewed)              | Low                        |
-| Google's AI Studio, Gemini, Gemini CLI and Antigravity icons                                                                                                                                | "Brand features need approval through our Partner Marketing Hub."                                                                                                                                                                                        | The Google APIs Terms grant no brand rights but contain no covenant; the icons are simple shapes; identification only.                                                                                                                                                       | Moderate           | Low to moderate                                         | Low                                                 | Low                        |
-| OpenTelemetry's logo                                                                                                                                                                        | "Official versions only, no colour changes; promotional use needs written permission."                                                                                                                                                                   | Official colours restored; a source tile is a compatibility statement, which The Linux Foundation's guidelines allow.                                                                                                                                                        | Low                | Low to moderate (CC BY 4.0 rests on Simple Icons' data) | Low                                                 | Low                        |
-| Brand-page permissions (OpenRouter, Venice, Cartesia, Fish Audio, Ideogram, Black Forest Labs, Runway, Thinking Machines, Callstack, poolside, LM Studio, Vercel)                           | "You didn't meet our conditions" (minimum sizes at Runway and Scaleway, Fish Audio's colours, poolside's exact colours, Vercel's clause on software using its open-source code).                                                                         | Each condition is recorded; where one isn't met, the use rests on the statutory limitation and the copyright assessment; owners are asked to confirm.                                                                                                                        | Low                | Low to moderate                                         | Low                                                 | Low                        |
-| Kaeso's own icons for Amazon Bedrock, fal and Baidu Qianfan                                                                                                                                 | "Your icon looks like our logo or suggests it is ours."                                                                                                                                                                                                  | They are generic pictograms (layers, a focus frame, sails) that resemble none of the owners' marks, always beside the owner's name.                                                                                                                                          | Low                | Low                                                     | Low                                                 | Low                        |
-| Held-back marks (all)                                                                                                                                                                       | "Your earlier releases, npm versions and images still contain our logo."                                                                                                                                                                                 | They do, and published versions can't be withdrawn from every mirror; the next release and `dev` contain none, and the scan keeps them out. Git history isn't rewritten.                                                                                                     | —                  | Low to moderate for past releases                       | Moderate for past releases of covenant-bound owners | Moderate for past releases |
-| The README's demo recording                                                                                                                                                                 | Earlier recordings showed Anthropic's mark, and then OpenAI's Blossom, which the interface now holds back.                                                                                                                                               | Re-recorded with `pnpm demo` on 25 December 2026: each provider's name stands beside Kaeso's own icons, and Cartesia's beside its symbol, which it allowed in writing, in documentation too. The earlier recordings remain in git history and in past READMEs.               | Low                | Low                                                     | Low                                                 | Low                        |
-| The website's wall of provider marks (kaeso-website)                                                                                                                                        | "That is advertising with our logos" (Große Inspektion, New Kids, OpenAI §10 'websites').                                                                                                                                                                | Not covered by this repository; the website needs to show names in words or only marks whose owners permit promotional use.                                                                                                                                                  | High until changed | Moderate until changed                                  | Moderate until changed                              | Moderate until changed     |
-
-**International exposure.** Owners in the PRC, Korea, Japan and Saudi Arabia may assert rights under laws not analysed here; the marks of the owners whose terms explicitly restrict them (Alibaba Cloud, Baidu, Tencent, Volcengine, ByteDance, Z.ai, MiniMax, KT, SDAIA and others) are held back, which removes most of that exposure.
-
-## Rights-holder concerns
-
-The public process is in [`NOTICE.md`](NOTICE.md#concerns-about-a-mark-or-artwork): email devin@logicplanes.com, no form or particular wording needed. Internally:
-
-1. Read and reply personally. Ask for nothing an owner hasn't already given unless it is needed to find the asset.
-2. When an owner asks for its mark to go, take it out at once: set the registry entry to excluded with the reason, remove the drawing and its colour tokens, keep the fingerprints, and ship the change in the next release.
-3. Check the README, the documentation, the website, the npm package and the container images for the asset, and say so in the reply.
-4. Record the outcome in the registry as a state and a private evidence reference. Correspondence stays private.
-5. Escalate to a qualified lawyer, before answering on substance, any formal cease-and-desist letter, demand for a declaration with a penalty clause (Unterlassungserklärung), claim for damages or costs, or offer of a settlement. Sign nothing binding without that advice. Removing a mark on request is no admission that its use was unlawful.
-6. When an owner grants permission, record its conditions and activate the asset as above.
-
-## Questions for the maintainer
-
-- Re-record the README demo (`pnpm demo`) whenever the marks it shows change.
-- Change the kaeso-website's wall of provider marks to names in words, or to marks whose owners permit promotional use.
-- Confirm, owner by owner, which model makers' own services you have accounts with; their terms decide 13 held-back maker marks.
-- Confirm whether your Azure account is under the Microsoft Customer Agreement and read its trademark clause.
-- Send the prepared permission requests, record each answer in the registry, and bring back each mark whose owner allows it as **Activating an asset** describes.
-- Decide whether to switch llama.cpp's mark to the current `ggml-org/llama-brand` asset, and Thinking Machines' to its official logo kit.
-
-## Questions for counsel
-
-- Whether functional identification with a logo in a dense provider list meets honest practices under § 23 Abs. 2 MarkenG after 2019, given BGH "Große Inspektion für alle" and the CJEU's reading of Art. 14(1)(c) in Inditex.
-- Whether the stylized marks Kaeso assessed as unprotected meet the originality threshold under Cofemel and Mio/konektra.
-- Whether a covenant in a provider's standard terms that forbids any use of its logos binds a sole trader for uses the statutory limitation allows, under the chosen law, § 307 BGB or the Unfair Terms Directive.
-- Whether the MIT grants of LocalAI's and llama.cpp's former logo files remain a sufficient copyright basis after those projects changed their brand licences.
-- Whether publishing held-back marks in past releases creates continuing exposure, and whether anything beyond stopping further distribution is advisable.
-- Whether Kaeso's distribution amounts to use in the course of trade (Arsenal, Inter IKEA) given that it is free and earns nothing except a DigitalOcean referral credit.
-
-## Decision history
-
-- **#757** gave the README deploy buttons one design with the platforms' logos; the AWS logo's source wasn't recorded.
-- **#1451, #1457** settled several marks' sources and colours (SGLang's and MLX LM's held back, DeepSeek's published blue, xAI's square mark, Claude's colours).
-- **#1632** named Grok Build (formerly Cursor) and gave the Grok Build TUI source Cursor's cube.
-- **#1831** gave Amazon Bedrock, fal and Baidu Qianfan icons Kaeso drew itself.
-- **10 December 2026, this review:**
-  - Built the registry and its checks; separated third-party artwork into four files with licence headers.
-  - Held back 54 interface marks for the reasons in the table above, and redrew the README buttons without logos.
-  - Corrected `NOTICE.md`: OpenTelemetry's icon isn't CC0 and isn't shown unchanged; Fontsource's subsets aren't "unmodified"; the GitHub Copilot icon is MIT, not CC0, and retired; IBM restricts its logo; the copyright lines of Octicons (2026), IBM's logo (2020), Xinference (2022-2026) and models.dev ("Copyright (c) 2025 models.dev") follow their sources; and the sentence "Kaeso shows their marks anyway" is replaced by the four-question basis.
-  - Restored OpenTelemetry's official colours.
-  - Shipped the notices with the console image and the Windows and Linux app, and re-recorded the README demo.
-  - Added the rights-holder contact.
-- **10 December 2026, provider logos held back:**
-  - Provider logos are held back while Kaeso clarifies their use with each provider; more information follows soon.
-  - Held back the 34 provider marks, 41 model maker marks and the Gemini CLI and Antigravity source marks that shipped. Their tiles show the provider icon, a model's row names its maker, client buttons show the client's name, and sources show the source icon; the drawings and their colour tokens left the source, and each entry keeps its restore commit and fingerprints.
-  - The checks now refuse a provider, model maker or client mark without its owner's permission on record, and an address in a permission record.
-  - Kept Kaeso's own icons for Amazon Bedrock, fal and Baidu Qianfan, OpenTelemetry's logo, GitHub's Invertocat, the README buttons, the fonts and the demo recording.
-  - Re-recorded the README demo with `pnpm demo`, so it shows each provider's name beside Kaeso's provider icon and no provider logo.
-- **24 December 2026, six providers' marks:**
-  - Cartesia, Docker, KoboldCpp, SiliconFlow, Standard Compute and Xinference allowed a small mark beside their name in writing, only to identify them, in Kaeso and its published copies, and can withdraw it at any time. The registry holds a private reference to each permission.
-  - Each mark is now the owner's own file with its paths and colours as published, in place of Kaeso's earlier adapted drawings: no colour is adjusted for contrast, and the name beside the mark says the same in words.
-  - Added Docker's current symbol as `docker-symbol`; its former whale stays held back for good.
-  - Provider lists show every provider on a tile of 40px with the mark at 24px.
-- **25 December 2026, the README's demo:**
-  - Re-recorded it with `pnpm demo` after the console's redesign. Its provider picker shows Cartesia's symbol, so the entry names that permission; every other provider stands beside Kaeso's own icons.
+1. Read and answer personally. Ask for nothing that isn't needed to find the mark.
+2. When an owner wants its mark out, take it out at once and ship that with the next release. Versions that are already published stay as they are.
+3. Look through the README, the documentation, the website, the npm package and the container images for the mark, and say so in the answer.
+4. When an owner gives a permission or a newer file, record it: the conditions word for word, and the day. Letters stay private.
+5. Before answering a formal letter, a demand for a declaration with a penalty clause (Unterlassungserklärung) or a claim for costs, ask a lawyer. Taking a mark out is no admission that showing it was unlawful.

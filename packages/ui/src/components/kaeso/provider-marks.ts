@@ -1,7 +1,4 @@
-// The marks of Cartesia, Docker, SiliconFlow, Standard Compute and Xinference are their owners' trademarks and artwork, shown
-// with each owner's written permission, which Kaeso's MIT License doesn't pass on; see NOTICE.md and brand-assets.json. Each is
-// the owner's own file: its paths and colours as published, on a canvas that gives each the same weight on a tile. The icons of Amazon Bedrock, fal and Baidu Qianfan are
-// Kaeso's own drawings. Another owner's mark is added only once its owner allows it.
+import { BEDROCK_ICON, FAL_ICON, QIANFAN_ICON } from "./own-drawings.js";
 
 export interface ProviderMarkStop {
   offset: number;
@@ -38,39 +35,58 @@ interface ProviderMarkFrame {
   room?: ProviderMarkRoom | undefined;
 }
 
+type ProviderPictureSize = readonly [width: number, height: number, right?: number, down?: number];
+
+/** An owner's mark: its own file, unchanged, and how it stands on a tile. */
+interface ProviderPicture {
+  /** The picture's address, for light backgrounds where the owner has two versions. */
+  image: string;
+  /** The owner's version for dark backgrounds. */
+  dark?: string | undefined;
+  /** In percent of the tile, so every mark weighs the same to the eye: width, height, and how far it moves to stand in the middle. */
+  size?: ProviderPictureSize | undefined;
+  /** The same for the dark version, where its canvas differs. */
+  darkSize?: ProviderPictureSize | undefined;
+  /** An app icon with its own background: it fills the tile. */
+  fill?: true | undefined;
+  /** The owner's only version needs this theme's background, so the tile keeps it in both. */
+  on?: "light" | "dark" | undefined;
+  /** The smallest tile that keeps the owner's minimum size, 0 for none; smaller ones show Kaeso's icon. */
+  from?: number | undefined;
+  /** The owner's own site icon, which smaller tiles show where the owner has one. */
+  small?: { image: string; size?: ProviderPictureSize | undefined; fill?: true | undefined } | undefined;
+  d?: undefined;
+  color?: undefined;
+  parts?: undefined;
+}
+
 export type ProviderMark = ProviderMarkFrame &
   (
     | { d: string; color: string; parts?: undefined; image?: undefined }
     | { parts: readonly ProviderMarkPart[]; d?: undefined; color?: undefined; image?: undefined }
-    | { image: string; d?: undefined; color?: undefined; parts?: undefined }
+    | ProviderPicture
   );
 
+/**
+ * Kaeso's own icons for three providers, and drawings of six owners' marks. The library shows the owners' own files now, which
+ * load by need: use `ProviderBadge` or `useProviderTile`.
+ * @deprecated The owners' drawings go with the next minor release.
+ */
 export const PROVIDER_MARKS: Record<string, ProviderMark> = {
-  "amazon-bedrock": {
-    d: "M2 7.5 12 3l10 4.5L12 12 2 7.5ZM2 11l10 4.5L22 11v2.5L12 18 2 13.5V11Zm0 5.5L12 21l10-4.5V19l-10 4-10-4v-2.5Z",
-    color: "text-mark-amazon-bedrock-layers",
-  },
+  "amazon-bedrock": BEDROCK_ICON,
   cartesia: {
     viewBox: "-6.6 -10.1 102.3 102.3",
     d: "M89.1256 28.6346V51.252H77.9183L76.4474 49.2161L72.9215 44.3358L70.5208 41.0131L66.4165 35.3331L67.6578 41.0131L69.4514 49.2161L69.8956 51.252L71.245 57.4192L72.9215 65.092L73.0376 65.6225L74.8301 73.8241L76.6237 82.0274H51.3153L49.5216 73.8241L48.6137 69.6692L47.7291 65.6225L45.9355 57.4192L44.5874 51.252L43.2394 57.4192L41.4457 65.6225L40.5122 69.8934L39.6532 73.8241L37.8595 82.0274H12.5021L14.2958 73.8241L16.0393 65.8445V65.8435L16.2042 65.7215L16.339 65.6225L24.3069 59.7214L27.4162 57.4192L32.4095 53.7207L35.7439 51.252H0V28.6346H24.1731L24.3069 28.0255L25.0544 24.6081L26.8469 16.405L28.6406 8.2019L30.4331 0H58.6925L60.485 8.2019L60.8605 9.9186L56.7162 12.9875L52.1007 16.405L48.6137 18.9878L41.0246 24.6081L40.5122 24.987L35.5868 28.6346H89.1256Z",
     color: "text-mark-cartesia",
   },
-  // Docker asks for a symbol at least 24px tall with half its width clear on every side, on a background it approves. The tile
-  // keeps that room inside its 1px border.
   "docker-model-runner": {
     viewBox: "0 0 1251.74 754.66",
     room: { tile: { width: 82, height: 66 }, ground: "bg-mark-docker-model-runner-ground" },
     d: "M1077.76,0c-75.81,0-137.27,61.46-137.27,137.27-.01-75.81-61.47-137.27-137.28-137.27h-173.98v110.51c0,84.77,68.72,153.49,153.49,153.49h86.97v82.26h-84.37c-131.59,0-238.28-106.66-238.28-238.25V0H223.46C100.04,0,0,100.03,0,223.43v307.8c0,123.4,100.04,223.43,223.46,223.43h561.87c123.42,0,223.46-100.03,223.46-223.43v-267.23h89.46c84.77,0,153.49-68.72,153.49-153.49V0h-173.98Z",
     color: "text-mark-docker-model-runner",
   },
-  fal: {
-    d: "M2 9V2h7v2.5H4.5V9H2Zm13-7h7v7h-2.5V4.5H15V2Zm7 13v7h-7v-2.5h4.5V15H22ZM9 22H2v-7h2.5v4.5H9V22Zm3-15a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z",
-    color: "text-mark-fal-lens",
-  },
-  qianfan: {
-    d: "M11 2v13H3L11 2Zm2 3 6 10h-6V5ZM2 17h20l-3.5 4h-13L2 17Z",
-    color: "text-mark-qianfan-sails",
-  },
+  fal: FAL_ICON,
+  qianfan: QIANFAN_ICON,
   siliconflow: {
     viewBox: "25 22 142.22 68.01",
     wide: true,

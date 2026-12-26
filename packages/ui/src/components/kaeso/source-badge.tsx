@@ -2,11 +2,10 @@ import { forwardRef } from "react";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
-import { MarkGlyph } from "./identity.js";
-import type { ProviderMark } from "./provider-marks.js";
-import { SOURCE_MARK_LOOKS, SOURCE_MARKS } from "./source-marks.js";
+import { BrandPicture, coversEdge, fitting, hasBrandMark, tileFor, useBrandMark } from "./brand-mark.js";
+import { SOURCE_MARKS } from "./source-marks.js";
 
-export { SOURCE_MARK_LOOKS, SOURCE_MARKS };
+export { SOURCE_MARKS };
 
 /** The tile is a provider tile, in the same four sizes. */
 export const KAESO_SOURCE_BADGE_VARIANTS = {
@@ -38,10 +37,11 @@ export const SOURCE_NAMES: Readonly<Record<string, string>> = {
   grok: "Grok Build TUI",
 };
 
-const MARK_SIZE = { sm: "size-10", md: "size-12", lg: "size-16", xl: "size-24" } as const;
+const TILE = { sm: 16, md: 20, lg: 28, xl: 40 } as const;
+const ICON_SIZE = { sm: "size-10", md: "size-12", lg: "size-16", xl: "size-24" } as const;
 
 export interface SourceBadgeProps {
-  /** The source's kind, such as `claude_code`; a kind without a mark shows the source icon. */
+  /** The source's kind, such as `claude_code`, or a client app's id; one without a mark shows the source icon. */
   kind: string;
   /** The name beside the tile, or the tile's accessible name; the kind's product name by default. */
   name?: string | undefined;
@@ -53,25 +53,33 @@ export interface SourceBadgeProps {
   className?: string | undefined;
 }
 
-/** A source's client as a tile the size of a provider's, with its mark in its maker's colour or the source icon, and its name beside it. */
+/** A source's client as a tile the size of a provider's, with its owner's mark or the source icon, and its name beside it. */
 export const SourceBadge = forwardRef<HTMLSpanElement, SourceBadgeProps>(function SourceBadge(
   { kind, name, size = "md", withName, decorative, className },
   ref,
 ) {
   const label = name?.trim() || SOURCE_NAMES[kind] || kind;
-  const plain = SOURCE_MARKS[kind];
-  const mark: ProviderMark | undefined = SOURCE_MARK_LOOKS[kind] ?? (plain ? { d: plain, color: "text-fg" } : undefined);
+  const { mark: found, pending, onError } = useBrandMark(hasBrandMark("source", kind) ? "source" : "client", kind);
+  const mark = fitting(found, TILE[size]);
+  const { className: corners, ...theme } = tileFor(mark);
   const tile = (
     <span
       aria-hidden={withName || decorative || undefined}
       {...(!withName && !decorative ? { role: "img", "aria-label": label } : {})}
       data-source={kind}
-      className={cn("inline-flex shrink-0 items-center justify-center bg-raised text-fg shadow-ring", KAESO_SOURCE_BADGE_VARIANTS.size[size].classes)}
+      {...theme}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center text-fg",
+        !coversEdge(mark) && "shadow-ring",
+        "bg-raised",
+        KAESO_SOURCE_BADGE_VARIANTS.size[size].classes,
+        corners,
+      )}
     >
       {mark ? (
-        <MarkGlyph mark={mark} className={cn(MARK_SIZE[size], mark.color)} />
-      ) : (
-        <Icon icon={SOURCE_ICONS[kind] ?? icons.source} className={MARK_SIZE[size]} />
+        <BrandPicture mark={mark} tile={TILE[size]} onError={onError} />
+      ) : pending ? null : (
+        <Icon icon={SOURCE_ICONS[kind] ?? icons.source} className={ICON_SIZE[size]} />
       )}
     </span>
   );

@@ -1,0 +1,232 @@
+import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ClientButton } from "./client-button.js";
+import { KAESO_IDENTITY_VARIANTS, ProviderBadge } from "./identity.js";
+import { SourceBadge } from "./source-badge.js";
+import { lazyModulesSettled } from "../../utils/lazy-module.js";
+
+vi.mock("./brand-keys.js", () => ({
+  BRAND_ROOMS: { "provider roomy": { width: 82, height: 66 } },
+  BRAND_KEYS: { provider: " square pair app small own-icon roomy never ", maker: " meta ", client: " chatgpt claude ", source: " gemini_cli codex own-icon " },
+}));
+vi.mock("./brands.js", () => {
+  const plain = { image: "/square.svg", size: [70, 35] };
+  return {
+    brandMarks: () => ({
+      provider: {
+        square: plain,
+        pair: { image: "/light.svg", dark: "/dark.svg", size: [70, 70], darkSize: [140, 140, 10, -5] },
+        app: { image: "/app.png", fill: true },
+        "own-icon": { image: "/large.svg", size: [70, 80], from: 40, small: { image: "/favicon.png", size: [60, 68] } },
+        small: { image: "/small.svg", size: [70, 70], from: 28 },
+        roomy: { image: "/roomy.svg", size: [70, 42], from: 0, room: { tile: { width: 82, height: 66 }, ground: "bg-mark-docker-model-runner-ground" } },
+        never: { image: "/never.svg", size: [70, 70], on: "dark" },
+      },
+      maker: { meta: { image: "/meta.svg", size: [80, 54] } },
+      client: { chatgpt: plain, claude: { image: "/claude.svg", size: [70, 70], on: "light" } },
+      source: {
+        "own-icon": { image: "/large.svg", size: [70, 80], from: 40, small: { image: "/favicon.png", size: [60, 68] } },
+        gemini_cli: plain,
+        codex: { image: "/codex.svg", size: [70, 70], on: "light" },
+      },
+    }),
+  };
+});
+
+const loaded = () => act(() => lazyModulesSettled());
+const pictures = (root: ParentNode) => [...root.querySelectorAll("img")];
+
+describe("an owner's mark on a provider's tile", () => {
+  it("leaves the tile empty until the mark arrives, then draws the owner's file in the size that weighs the same as the others", async () => {
+    render(<ProviderBadge provider="square" name="Square" size="xl" />);
+    const tile = screen.getByRole("img", { name: "Square" });
+    expect(tile).toBeEmptyDOMElement();
+    expect(tile).toHaveClass("size-40", "bg-raised");
+    await loaded();
+    const [picture] = pictures(tile);
+    expect(picture).toHaveAttribute("src", "/square.svg");
+    expect(picture).toHaveStyle({ width: "28px", height: "14px" });
+  });
+
+  it("says nothing itself: the name beside the tile or the tile's own label does", async () => {
+    render(<ProviderBadge provider="square" name="Square" withName />);
+    await loaded();
+    const picture = document.querySelector("img")!;
+    expect(picture).toHaveAttribute("loading", "lazy");
+    expect(picture).toHaveAttribute("alt", "");
+    expect(picture).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByText("Square")).toBeVisible();
+  });
+
+  it("shows the owner's light version in light and its dark one in dark", async () => {
+    render(<ProviderBadge provider="pair" name="Pair" />);
+    await loaded();
+    expect(pictures(document).map((picture) => [picture.getAttribute("src"), picture.className.match(/theme-\w+-only/)?.[0]])).toEqual([
+      ["/light.svg", "theme-light-only"],
+      ["/dark.svg", "theme-dark-only"],
+    ]);
+    const [light, dark] = pictures(document);
+    expect(light).toHaveStyle({ width: "14px" });
+    expect(light!.style.translate).toBeFalsy();
+    expect(dark).toHaveStyle({ width: "28px", translate: "2px -1px" });
+  });
+
+  it("gives a mark with one version the background it needs in both themes", async () => {
+    render(
+      <>
+        <ProviderBadge provider="never" name="Dark" />
+        <SourceBadge kind="codex" />
+      </>,
+    );
+    await loaded();
+    expect(screen.getByRole("img", { name: "Dark" })).toHaveAttribute("data-theme", "dark");
+    const codex = screen.getByRole("img", { name: "Codex" });
+    expect(codex).toHaveAttribute("data-theme", "light");
+    expect(codex).not.toHaveClass("shadow-ring");
+    expect(codex.lastElementChild).toHaveClass("absolute", "inset-0");
+  });
+
+  it("fills the tile with an app icon, cut at the tile's corners and under its edge", async () => {
+    render(<ProviderBadge provider="app" name="App" size="lg" />);
+    await loaded();
+    const tile = screen.getByRole("img", { name: "App" });
+    expect(tile).toHaveClass("overflow-hidden", "rounded-org");
+    expect(pictures(tile)[0]).toHaveStyle({ width: "28px", height: "28px" });
+    expect(tile.lastElementChild).toHaveClass("absolute", "inset-0");
+  });
+
+  it.each(Object.keys(KAESO_IDENTITY_VARIANTS.provider))("draws no mark smaller than its owner allows on a %s tile", async (name) => {
+    const size = name as keyof typeof KAESO_IDENTITY_VARIANTS.provider;
+    render(<ProviderBadge provider="small" name="Small" size={size} />);
+    await loaded();
+    const tile = screen.getByRole("img", { name: "Small" });
+    const shown = size !== "sm" && size !== "md";
+    expect(pictures(tile)).toHaveLength(shown ? 1 : 0);
+    expect(tile.querySelectorAll("svg")).toHaveLength(shown ? 0 : 1);
+  });
+
+  it("draws an owner's site icon on the tiles below its minimum size", async () => {
+    render(
+      <>
+        <ProviderBadge provider="own-icon" name="List" size="md" />
+        <ProviderBadge provider="own-icon" name="Card" size="xl" />
+      </>,
+    );
+    await loaded();
+    const [small] = pictures(screen.getByRole("img", { name: "List" }));
+    expect(small).toHaveAttribute("src", "/favicon.png");
+    expect(small).toHaveStyle({ width: "12px", height: "14px" });
+    expect(pictures(screen.getByRole("img", { name: "Card" }))[0]).toHaveAttribute("src", "/large.svg");
+  });
+
+  it("keeps the clear space an owner asks for on a page of its own, and Kaeso's icon where there is no room", async () => {
+    render(
+      <>
+        <ProviderBadge provider="roomy" name="Page" size="page" />
+        <ProviderBadge provider="roomy" name="List" size="xl" />
+      </>,
+    );
+    await loaded();
+    const page = screen.getByRole("img", { name: "Page" });
+    expect(page).toHaveStyle({ width: "82px", height: "66px" });
+    expect(page).toHaveClass("bg-mark-docker-model-runner-ground");
+    expect(pictures(page)[0]).toHaveStyle({ height: "24px" });
+    expect(pictures(screen.getByRole("img", { name: "List" }))).toHaveLength(0);
+    expect(screen.getByRole("img", { name: "List" }).querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("never leaves one provider's picture beside another's name", async () => {
+    const { rerender } = render(<ProviderBadge provider="square" name="Square" />);
+    await loaded();
+    const before = document.querySelector("img");
+    rerender(<ProviderBadge provider="small" name="Small" size="lg" />);
+    expect(document.querySelector("img")).toHaveAttribute("src", "/small.svg");
+    expect(document.querySelector("img")).not.toBe(before);
+  });
+
+  it("tries the next provider's mark after one that couldn't load", async () => {
+    const { rerender } = render(<ProviderBadge provider="square" name="Square" size="lg" />);
+    await loaded();
+    fireEvent.error(document.querySelector("img")!);
+    expect(document.querySelector("img")).toBeNull();
+    rerender(<ProviderBadge provider="small" name="Small" size="lg" />);
+    expect(document.querySelector("img")).toHaveAttribute("src", "/small.svg");
+  });
+
+  it("keeps a tile's background in forced colors and in print, where a dark mark on black would vanish", async () => {
+    render(<ProviderBadge provider="square" name="Square" />);
+    await loaded();
+    expect(screen.getByRole("img", { name: "Square" }).getAttribute("style")).toMatch(/forced-color-adjust: none.*print-color-adjust: exact/);
+  });
+
+  it("shows Kaeso's icon when the picture can't load", async () => {
+    render(<ProviderBadge provider="square" name="Square" />);
+    await loaded();
+    const tile = screen.getByRole("img", { name: "Square" });
+    fireEvent.error(pictures(tile)[0]!);
+    expect(pictures(tile)).toHaveLength(0);
+    expect(tile.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("shows a maker's mark in a row about its model, and the provider's when that can't load", async () => {
+    render(<ProviderBadge provider="square" name="Square" model="meta-llama/llama-4-maverick" />);
+    await loaded();
+    const tile = screen.getByRole("img", { name: "Meta model on Square" });
+    expect(pictures(tile)[0]).toHaveAttribute("src", "/meta.svg");
+    fireEvent.error(pictures(tile)[0]!);
+    await loaded();
+    expect(pictures(screen.getByRole("img", { name: "Square" }))[0]).toHaveAttribute("src", "/square.svg");
+  });
+});
+
+describe("an owner's mark on a source and a client", () => {
+  it("draws a client app's mark on a source's tile by the client's id", async () => {
+    render(<SourceBadge kind="chatgpt" name="ChatGPT" />);
+    await loaded();
+    expect(pictures(screen.getByRole("img", { name: "ChatGPT" }))[0]).toHaveAttribute("src", "/square.svg");
+  });
+
+  it("draws a source's mark on the same tile as a provider's", async () => {
+    render(<SourceBadge kind="gemini_cli" />);
+    await loaded();
+    expect(pictures(screen.getByRole("img", { name: "Gemini CLI" }))[0]).toHaveAttribute("src", "/square.svg");
+  });
+
+  it("keeps a client's name beside its mark", async () => {
+    const onClick = vi.fn();
+    render(<ClientButton client="chatgpt" aria-label="Add to ChatGPT" name="ChatGPT" onClick={onClick} data-force="hover" />);
+    const button = screen.getByRole("button", { name: "Add to ChatGPT" });
+    const place = button.querySelector("[aria-hidden]")!;
+    expect(place).toHaveClass("size-20");
+    await loaded();
+    expect(pictures(place)).toHaveLength(1);
+    expect(button).toHaveTextContent(/^ChatGPT$/);
+    expect(button).toHaveClass("rounded-pill", "h-32", "tap-target");
+    expect(button).toHaveAttribute("data-force", "hover");
+    fireEvent.error(pictures(place)[0]!);
+    expect(button.querySelector("[aria-hidden]")).toBeNull();
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("gives a client's and a small source's mark what its owner asks for", async () => {
+    render(
+      <>
+        <ClientButton client="claude" aria-label="Add to Claude" name="Claude" />
+        <SourceBadge kind="own-icon" size="md" />
+      </>,
+    );
+    await loaded();
+    expect(screen.getByRole("button", { name: "Add to Claude" }).querySelector("[aria-hidden]")).toHaveAttribute("data-theme", "light");
+    expect(pictures(screen.getByRole("img", { name: "own-icon" }))[0]).toHaveAttribute("src", "/favicon.png");
+  });
+
+  it("shows only the name of a client without a mark", () => {
+    render(<ClientButton client="cursor" aria-label="Add to Grok Build" />);
+    const button = screen.getByRole("button", { name: "Add to Grok Build" });
+    expect(button).toHaveTextContent(/^Add to Grok Build$/);
+    expect(button.querySelector("[aria-hidden]")).toBeNull();
+  });
+});
