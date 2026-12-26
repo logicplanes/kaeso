@@ -46,8 +46,8 @@ describe("the agents tab", () => {
     signedIn();
     agentApi();
     await renderApp("/settings/account/agents");
-    expect(await screen.findByText("Release helper")).toBeInTheDocument();
-    expect(screen.getByText("Claude", { selector: "span" })).toBeInTheDocument();
+    const agent = await screen.findByRole("link", { name: /Release helper/ });
+    expect(within(agent).getByText("Claude")).toBeInTheDocument();
     expect(await screen.findByText(/^Manages .* in Northwind\.$/)).toBeInTheDocument();
     expect(screen.getByText(/^Added .* · used .+$/)).toBeInTheDocument();
     expect(screen.getByText(`${window.location.origin}/mcp`)).toBeInTheDocument();

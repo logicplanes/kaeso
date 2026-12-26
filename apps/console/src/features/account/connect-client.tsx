@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, ClientButton, CodeBlock, Dialog, Text, type ClientMark } from "@logicplanes/kaeso-ui";
+import { Button, ClientLogo, CodeBlock, Dialog, Text, useHasClientLogo, type ClientMark } from "@logicplanes/kaeso-ui";
 import { instanceOrigin } from "~/auth/addresses";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
@@ -65,23 +65,29 @@ function Steps({ client }: { client: ClientMark }) {
 }
 
 export function ConnectClients() {
+  // Two names beside one logo look as if a name had failed to load, so the row shows logos only when every client has one.
+  const showsLogos = CLIENTS.every(useHasClientLogo());
   const [client, setClient] = useState<ClientMark | null>(null);
   const [shown, setShown] = useState<ClientMark>("claude");
   return (
     <>
-      <span className="flex gap-8">
-        {CLIENTS.map((c) => (
-          <ClientButton
-            key={c}
-            client={c}
-            name={clientName(c)}
-            aria-label={t("account.connectClient", "Add to {client}", { client: clientName(c) })}
-            onClick={() => {
+      <span className={showsLogos ? "flex gap-8" : "flex min-w-0 flex-wrap gap-6"}>
+        {CLIENTS.map((c) => {
+          const add = {
+            "aria-label": t("account.connectClient", "Add to {client}", { client: clientName(c) }),
+            onClick: () => {
               setShown(c);
               setClient(c);
-            }}
-          />
-        ))}
+            },
+          } as const;
+          return showsLogos ? (
+            <Button key={c} {...add} size="sm" icon={<ClientLogo client={c} />} />
+          ) : (
+            <Button key={c} {...add} size="xs">
+              {clientName(c)}
+            </Button>
+          );
+        })}
       </span>
       <Dialog
         open={client !== null}
