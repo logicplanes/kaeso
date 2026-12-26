@@ -113,6 +113,7 @@ test("the sign-in stands before the names of the other pages' files are asked fo
   }
 });
 
-test("a page opens without the names of the pages' files, as after an update that took them away", async ({ browser, answers }) => {
-  for (const page of PAGES) expect((await load(browser, answers, page, { gone: pageFiles })).problems, page.name).toEqual([]);
-});
+for (const page of PAGES)
+  test(`${page.name}: opens without the names of the pages' files, as after an update that took them away`, async ({ browser, answers }) => {
+    expect((await load(browser, answers, page, { gone: pageFiles })).problems).toEqual([]);
+  });
