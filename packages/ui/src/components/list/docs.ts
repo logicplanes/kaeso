@@ -31,6 +31,7 @@ export const docs = {
       selectionBar:
         "The floating selection bar; off where the host shows the count itself, as in a dialog. Rows reached with the arrow keys scroll clear of it.",
       wrapSubtitle: "Lets a subtitle under its title wrap instead of ending with an ellipsis, for descriptions people read in full.",
+      keepSubtitle: "Keeps a subtitle beside its title whole, such as the end of a key; a title too long for the row ends with an ellipsis instead.",
       stackOnPhone: "On a phone the metadata takes a line of its own under the text, for a meter or several badges that need the row's width.",
       virtualizeAbove: "Virtualize above this many rows (100).",
     },

@@ -96,6 +96,7 @@ export function ModelBody({
     );
   }
   const m = model.data;
+  const inPlayground = playground.data?.some((p) => p.id === m.id);
   const shown = inUse(m);
   const base = editBase(shown, m.overrides);
   const provider = providers.name(m.provider);
@@ -154,8 +155,11 @@ export function ModelBody({
     <div className="flex flex-col gap-24">
       <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-4">
         <ModelLabel className="max-w-full shrink-0" provider={m.provider} providerName={provider} model={m.model_id} capabilities={capabilities(m.effective)} />
-        <span className="flex items-center gap-4">
-          {playground.data?.some((p) => p.id === m.id) && (
+        {/* On a phone they have a line of their own: the first begins with the text above it, the menu ends at the right. */}
+        <span
+          className={inPlayground ? "flex items-center gap-4 max-sm:-ml-10 max-sm:grow max-sm:basis-full max-sm:justify-between" : "flex items-center gap-4"}
+        >
+          {inPlayground && (
             <Button
               size="sm"
               variant="ghost"
@@ -200,7 +204,7 @@ export function ModelBody({
         spacing="none"
         description={t("models.priceOrder", "Prices are the project's own, else KPMR's.")}
         actions={
-          <span className="flex gap-4">
+          <span className="flex gap-4 max-sm:-ml-10">
             <Button size="sm" variant="ghost" leadingIcon={icons.budget} onClick={() => onPrices(`${m.provider}/${m.model_id}`, canPrice)}>
               {canPrice ? t("models.changePrice", "Change price") : t("models.prices.title", "Prices")}
             </Button>

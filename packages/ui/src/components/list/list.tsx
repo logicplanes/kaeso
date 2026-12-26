@@ -110,6 +110,7 @@ export interface ListProps {
   idWidth?: 48 | 64 | 80 | 96 | 120 | undefined;
   density?: keyof typeof KAESO_LIST_VARIANTS.density | undefined;
   wrapSubtitle?: boolean | undefined;
+  keepSubtitle?: boolean | undefined;
   stackOnPhone?: boolean | undefined;
   inset?: boolean | undefined;
   virtualizeAbove?: number | undefined;
@@ -155,6 +156,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     idWidth,
     density = "default",
     wrapSubtitle = false,
+    keepSubtitle = false,
     stackOnPhone = false,
     inset: insetProp,
     virtualizeAbove = 100,
@@ -415,6 +417,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         idWidth={idWidth}
         density={density}
         wrapSubtitle={wrapSubtitle}
+        keepSubtitle={keepSubtitle}
         narrow={narrow}
         phone={phone && !stackOnPhone}
         dated={dated}
@@ -647,6 +650,7 @@ export interface ListRowProps {
   idWidth?: keyof typeof ID_W | undefined;
   density?: keyof typeof KAESO_LIST_VARIANTS.density | undefined;
   wrapSubtitle?: boolean | undefined;
+  keepSubtitle?: boolean | undefined;
   narrow?: boolean | undefined;
   phone?: boolean | undefined;
   dated?: boolean | undefined;
@@ -671,6 +675,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     idWidth,
     density = "default",
     wrapSubtitle = false,
+    keepSubtitle = false,
     narrow = false,
     phone = false,
     dated = false,
@@ -822,6 +827,8 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
                   >
                     {item.subtitle}
                   </TruncatedText>
+                ) : keepSubtitle ? (
+                  <span className={cn("shrink-0 text-small", off ? "text-fg-disabled" : "text-fg-secondary")}>{item.subtitle}</span>
                 ) : (
                   // Beside the title it takes the room the meta and the date leave; once that is too little to read (a lone
                   // "P", "To"), it steps aside, as a table drops a column, instead of showing a sliver.

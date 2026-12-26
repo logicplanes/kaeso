@@ -29,7 +29,7 @@ export function SheetLinks({
   const history = target && rights.has("project.audit_log.view") ? `${base}/audit-log?${new URLSearchParams({ target }).toString()}` : undefined;
   if (!logs && !history && !more) return null;
   return (
-    <div className="flex flex-wrap gap-8 -ml-12 max-sm:gap-0">
+    <div className="flex flex-wrap gap-8 -ml-10 max-sm:gap-0">
       {logs && (
         <Button size="sm" variant="ghost" leadingIcon={icons.requestLog} href={`${base}/logs?${new URLSearchParams(requests).toString()}`}>
           {t("kaeso.sheet.seeRequests", "See requests")}

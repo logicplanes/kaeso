@@ -845,17 +845,6 @@
 @utility subtitle-room {
   container: subtitle / inline-size;
 }
-/* A key beside a row's name is never cut: with less room the start that every key shares gives way, then the key. */
-@utility key-start {
-  @container subtitle (width < 9rem) {
-    text-indent: -7ch;
-  }
-}
-@utility key-whole {
-  @container subtitle (width < 5.5rem) {
-    visibility: hidden;
-  }
-}
 
 @utility forced-line {
   @media (forced-colors: active) {

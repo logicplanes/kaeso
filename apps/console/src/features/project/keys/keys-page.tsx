@@ -107,6 +107,8 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
       items: list
         .filter((k) => k.state === state)
         .map((k) => {
+          // Every key starts alike: the row shows where they differ.
+          const tail = k.redacted.replace(/^sk-kso-/, "");
           const expiry = expiryText(k);
           const due = tight ? expiryDue(k) : null;
           const who = partyLabel(k.principal);
@@ -122,13 +124,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
             title: k.name,
             subtitle: phone ? (
               <span className="flex min-w-0 items-center gap-6">
-                <KeyDisplay
-                  // Every key starts alike: the row shows where they differ.
-                  redacted={k.redacted.replace(/^sk-kso-/, "")}
-                  state={asKeyState(k.state)}
-                  stateBadge={false}
-                  copy={false}
-                />
+                <KeyDisplay redacted={tail} state={asKeyState(k.state)} stateBadge={false} copy={false} />
                 {who.waits ? (
                   <NameOnItsWay />
                 ) : (
@@ -139,7 +135,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               </span>
             ) : (
               <KeyDisplay
-                redacted={k.redacted}
+                redacted={tail}
                 state={asKeyState(k.state)}
                 stateBadge={false}
                 copy={false}
@@ -312,6 +308,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               aria-label={t("keys.keys", "Keys")}
               {...(scope === "all" ? { groups } : { items: groups.flatMap((g) => g.items) })}
               loading={keys.isPending}
+              keepSubtitle
               onOpen={(item) => setSearch({ key: item.id })}
               headings={{
                 title: t("keys.heading.key", "Key"),

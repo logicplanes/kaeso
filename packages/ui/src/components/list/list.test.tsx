@@ -630,6 +630,14 @@ describe("a subtitle beside its title", () => {
     expect(css).toMatch(/@utility subtitle-room \{\s*container: subtitle \/ inline-size;/);
   });
 
+  it("stays whole when it must, and the title gives way", () => {
+    render(<List aria-label="Keys" keepSubtitle items={[{ id: "a", title: "checkout-worker", subtitle: "KtppSv…KwKG" }]} />);
+    const subtitle = screen.getByText("KtppSv…KwKG");
+    expect(subtitle).toHaveClass("shrink-0");
+    expect(subtitle).not.toHaveClass("truncate");
+    expect(screen.getByText("checkout-worker")).toHaveClass("min-w-0", "shrink", "truncate");
+  });
+
   it("draws its rows on a surface of their own when asked, outside a settings section too", () => {
     render(<List aria-label="Instances" inset items={[{ id: "a", title: "Work", subtitle: "kaeso.example.com" }]} />);
     expect(screen.getByRole("grid", { name: "Instances" })).toHaveClass("rounded-group", "shadow-xs");

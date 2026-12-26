@@ -887,6 +887,7 @@
   "Select only: the height of the pill.": "Nur als Auswahlfeld: die Höhe der Pill.",
   "The chosen provider's id, when you control it.": "Die ID des gewählten Anbieters, wenn sie gesteuert wird.",
   "Called with the ids of the columns left out at the table's width, so a kept column can show what they held.": "Wird mit den IDs der Spalten aufgerufen, die bei der Breite der Tabelle wegfallen, damit eine verbliebene Spalte ihren Inhalt zeigen kann.",
+  "Keeps a subtitle beside its title whole, such as the end of a key; a title too long for the row ends with an ellipsis instead.": "Lässt einen Untertitel neben seinem Titel ganz, etwa das Ende eines Schlüssels; ein Titel, der zu lang für die Zeile ist, endet stattdessen mit Auslassungspunkten.",
   "Lets a subtitle under its title wrap instead of ending with an ellipsis, for descriptions people read in full.": "Lässt einen Untertitel unter seinem Titel umbrechen, statt ihn mit Auslassungspunkten zu kürzen, für Beschreibungen, die man ganz liest.",
   "Called with the text typed but not added as a tag yet, so a form can count it before it is added.": "Wird mit dem Text aufgerufen, der getippt, aber noch nicht als Tag hinzugefügt ist, damit ein Formular ihn schon mitzählen kann.",
   "The properties shown for each item; `hidden` names those that are on but left out because they don't fit, such as table columns at a narrow width.": "Die für jedes Element angezeigten Eigenschaften; `hidden` nennt die eingeschalteten, die wegfallen, weil sie nicht passen, etwa Tabellenspalten bei geringer Breite.",
