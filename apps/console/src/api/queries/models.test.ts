@@ -3,7 +3,7 @@ import { queryClient } from "~/query";
 import { ORG, PROJECT } from "~/test/fixtures";
 import { preview, searchHit } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
-import { modelPreviewQuery, modelSearchQuery } from "./models";
+import { modelPreviewQuery, modelSearchQuery, newestModelsQuery } from "./models";
 
 describe("searching KPMR", () => {
   it("sends the words, provider and deprecated choice, and leaves out empty words", async () => {
@@ -14,6 +14,20 @@ describe("searching KPMR", () => {
       { q: "sonnet", provider: "anthropic", include_deprecated: "true", limit: "50" },
       { provider: "openai", include_deprecated: "false", limit: "50" },
     ]);
+  });
+});
+
+describe("the newest models", () => {
+  it("come first, and those without a release date last", async () => {
+    const hits = [
+      searchHit({ model_id: "undated", release_date: null }),
+      searchHit({ model_id: "older", release_date: "2025-08-07" }),
+      searchHit({ model_id: "undated-too", release_date: null }),
+      searchHit({ model_id: "newest", release_date: "2026-10-01" }),
+    ];
+    on("GET", "orgs/:org/projects/:project/models/search", { data: hits, has_more: false, total: 4, not_in_catalogue: 4 });
+    const found = await queryClient.fetchQuery(newestModelsQuery(ORG, PROJECT));
+    expect(found.map((m) => m.model_id)).toEqual(["newest", "older", "undated", "undated-too"]);
   });
 });
 
