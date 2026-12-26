@@ -1030,8 +1030,9 @@ start_services() {
   done
   # shellcheck disable=SC2086
   if docker compose up -d --wait --wait-timeout 900 $others; then
+    # With every service: since Compose 5, one that is left out keeps a network that changed as it was.
     # shellcheck disable=SC2086
-    [ -z "$caddy" ] || docker compose up -d --no-deps --wait --wait-timeout 900 $caddy || return
+    [ -z "$caddy" ] || docker compose up -d --wait --wait-timeout 900 $others $caddy || return
   else
     # A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too. Compose has taken the
     # others out of it already and fails when it does so again, unless their containers are gone. A service from

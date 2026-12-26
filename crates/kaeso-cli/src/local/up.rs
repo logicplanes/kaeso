@@ -366,11 +366,9 @@ async fn left_out(said: &str) -> Option<Failure> {
 async fn compose_up(
     install: &Install,
     progress: &Progress<'_>,
-    options: &[&str],
     services: &[String],
 ) -> Outcome<docker::Ran> {
     let mut args: Vec<String> = ["compose", "up", "--detach"].map(str::to_owned).into();
-    args.extend(options.iter().map(|option| (*option).to_owned()));
     args.extend(["--wait", "--wait-timeout", WAIT_SECONDS].map(str::to_owned));
     args.extend(services.iter().cloned());
     let up = docker::run_heard(&install.dir, &args, |line| progress.heard(line));
@@ -474,9 +472,12 @@ async fn all_up(install: &Install, progress: &Progress<'_>) -> Outcome<docker::R
         .into_iter()
         .filter(|name| !updater::starts_last(name))
         .partition(|name| CADDY.contains(&name.as_str()));
-    let mut ran = compose_up(install, progress, &[], &first).await?;
-    if ran.ok() && !caddy.is_empty() {
-        ran = compose_up(install, progress, &["--no-deps"], &caddy).await?;
+    let mut ran = compose_up(install, progress, &first).await?;
+    let all = [first, caddy].concat();
+    if ran.ok() {
+        // With every service: since Compose 5, one that is left out keeps a network that changed
+        // as it was.
+        ran = compose_up(install, progress, &all).await?;
     } else if ["has active endpoints", TAKEN_OUT]
         .iter()
         .any(|sign| ran.err.contains(sign))
@@ -485,7 +486,6 @@ async fn all_up(install: &Install, progress: &Progress<'_>) -> Outcome<docker::R
         // Compose has taken the others out of it already and fails when it does so again, unless
         // their containers are gone. A service from compose.override.yaml keeps its container: a
         // new one would start without the old one's anonymous volumes.
-        let all = [first, caddy].concat();
         let apart = all
             .iter()
             .filter(|name| CADDY.contains(&name.as_str()) || BEHIND_CADDY.contains(&name.as_str()));
@@ -493,14 +493,14 @@ async fn all_up(install: &Install, progress: &Progress<'_>) -> Outcome<docker::R
         args.extend(apart.map(String::as_str));
         ran = docker::run(Some(&install.dir), &args).await?;
         if ran.ok() {
-            ran = compose_up(install, progress, &[], &all).await?;
+            ran = compose_up(install, progress, &all).await?;
         }
     }
     if !ran.ok() || !has_updater {
         return Ok(ran);
     }
     refresh_proxy(install, has_filter).await?;
-    compose_up(install, progress, &[], &updater).await
+    compose_up(install, progress, &updater).await
 }
 
 // Brings every service up and waits until all of them are healthy.

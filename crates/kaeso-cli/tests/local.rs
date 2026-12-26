@@ -940,7 +940,9 @@ async fn update_moves_to_the_newest_release_and_keeps_the_one_before() {
     );
     assert!(
         position("compose up --detach --wait --wait-timeout 900 gateway postgres")
-            < position("compose up --detach --no-deps --wait --wait-timeout 900 caddy caddy-init"),
+            < position(
+                "compose up --detach --wait --wait-timeout 900 gateway postgres caddy caddy-init"
+            ),
         "Caddy answers until the new gateway runs"
     );
 
@@ -1247,7 +1249,7 @@ async fn a_slow_start_says_what_it_waits_for_as_that_changes() {
     let others = slowly(&SLOW[..2]);
     machine.set(
         "at-up",
-        &format!("case \"$*\" in *--no-deps*)\n{caddy};;\n*)\n{others};;\nesac\n"),
+        &format!("case \"$*\" in *caddy*)\n{caddy};;\n*)\n{others};;\nesac\n"),
     );
     let ran = machine.run(&["up", "--no-updater"]).await;
     assert_eq!(ran.code, 0, "{}", ran.err);

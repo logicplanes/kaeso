@@ -1434,7 +1434,7 @@ def test_caddy_answers_until_the_new_gateway_runs(with_updater):
     result = with_updater.run("--update")
     assert result.returncode == 0, result.stdout + result.stderr
     ups = [call for call in with_updater.calls() if call.startswith("compose up -d ")]
-    assert ups == [OTHERS_UP, "compose up -d --no-deps --wait --wait-timeout 900 caddy caddy-init", UPDATER_UP]
+    assert ups == [OTHERS_UP, f"{OTHERS_UP} caddy caddy-init", UPDATER_UP]
 
 
 def test_a_network_caddy_is_still_in_is_replaced_together_with_caddy(with_updater):
