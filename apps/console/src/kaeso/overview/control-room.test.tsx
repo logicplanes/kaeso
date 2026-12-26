@@ -1271,6 +1271,27 @@ describe("the analytics views", () => {
     expect(asked).toHaveLength(1);
   });
 
+  it.each(["analytics", "analytics/projects", "analytics/efficiency"])(
+    "asks once for a project list that fails, and names the rows by id on %s",
+    async (view) => {
+      signedIn();
+      on("GET", "orgs/:org/projects", ({ query }: { query: URLSearchParams }) =>
+        query.get("include_archived") === "true" ? apiError(429, "rate_limited", "Too many requests.") : listed([project()]),
+      );
+      usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 30, cost: "3" }), orgRow(OTHER_PROJECT, { requests: 20, cost: "1" })] });
+      on("GET", `${ORG_USAGE}/timeline`, { data: [] });
+      await renderApp(`/orgs/${ORG}/${view}?${PERIOD}`);
+      const lists = () => requests("GET", "orgs/:org/projects").filter((r) => r.query.get("include_archived") === "true").length;
+      await waitFor(() => expect(screen.getAllByText(PROJECT).length).toBeGreaterThan(0));
+      const asked = lists();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+      expect(screen.getAllByText(PROJECT).length).toBeGreaterThan(0);
+      // The page, and once more the pictures of its rows.
+      expect(lists()).toBe(asked);
+      expect(asked).toBeLessThanOrEqual(3);
+    },
+  );
+
   it("says when an organization's view doesn't exist", async () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/analytics/routes`);

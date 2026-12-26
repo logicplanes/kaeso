@@ -289,7 +289,8 @@ export function useOverview(scope: Scope, search: PeriodSearch, own?: GroupBy) {
     keyLabelled,
     memberLabelled,
     projectOf,
-    namesLoading: models.isLoading || projects.isLoading,
+    // Only until they first answer: another part of the page may ask again for a list that failed, and the rows stay then.
+    namesLoading: (models.isLoading && awaitingFirst(models)) || (projects.isLoading && awaitingFirst(projects)),
     live: to === utcDay(new Date()),
     forecast: month.data ? forecast(month.data, monthFrom, today) : undefined,
     forecastLoading: showCost && month.isPending,
