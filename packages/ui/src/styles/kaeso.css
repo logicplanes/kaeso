@@ -2356,7 +2356,7 @@
   .k-cal {
     isolation: isolate;
   }
-  .k-cal td:has(+ :is(.k-range-middle, .k-range-end))::after {
+  .k-cal td:has(+ :is(.k-range-middle, .k-range-end):not(.invisible))::after {
     position: absolute;
     z-index: -1;
     inset: 0 -2px 0 auto;
