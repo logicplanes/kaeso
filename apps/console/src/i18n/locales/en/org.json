@@ -250,6 +250,7 @@
   "org.invite.projectRole": "Role in the project",
   "org.invite.projects": "Projects",
   "org.invite.removeProject": "Remove this project",
+  "org.invite.rolesFailed": "The roles couldn't load",
   "org.invite.send": "Send invitation",
   "org.invite.sendMany": "{count, plural, one {Send # invitation} other {Send # invitations}}",
   "org.invite.sent": "Invitation sent to {email}",

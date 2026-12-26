@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { ORG, OTHER_PROJECT, PROJECT, project, signedIn } from "~/test/fixtures";
+import { ORG, OTHER_PROJECT, PROJECT, project, roles as allRoles, signedIn } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { hoverReason, invite, member, notifications, paged, fill } from "~/test/fixtures/org";
 import { signedInReply } from "~/test/fixtures/public";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const PATH = `/settings/orgs/${ORG}/members?invite=true`;
@@ -52,6 +52,27 @@ describe("inviting members", () => {
     await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
     expect(await notifications().findByText("Invitation sent to grace@example.com")).toBeInTheDocument();
     expect(requests("POST", "orgs/:org/invites").map((r) => (r.body as InviteBody).email)).toEqual(["grace@example.com"]);
+  });
+
+  it("says when roles and projects can't be loaded, and loads them again", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged([member()]));
+    const down = apiError(503, "unavailable", "The gateway is starting.");
+    on("GET", "orgs/:org/roles", down);
+    on("GET", "orgs/:org/projects", down);
+    const { user, dialog } = await openDialog();
+    expect(await within(dialog).findByText("The roles couldn't load")).toBeInTheDocument();
+    expect(await within(dialog).findByText("The projects couldn't load")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Loading…")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("The organization has no projects yet.")).not.toBeInTheDocument();
+    await user.type(within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Send invitation" }), "The roles couldn't load");
+
+    on("GET", "orgs/:org/roles", page(allRoles));
+    on("GET", "orgs/:org/projects", page([project()]));
+    for (const again of within(dialog).getAllByRole("button", { name: "Try again" })) await user.click(again);
+    expect(await within(dialog).findByRole("combobox", { name: "Role in the organization" })).toHaveTextContent("Member");
+    expect(await within(dialog).findByRole("button", { name: "Add a project" })).toBeInTheDocument();
   });
 
   it("adds a project and takes it out again", async () => {

@@ -58,6 +58,7 @@
   "org.invite.notEmails": "{count, plural, other {{addresses} 不是有效的邮箱地址}}",
   "org.invite.orgRole": "组织中的角色",
   "org.invite.projectRole": "项目中的角色",
+  "org.invite.rolesFailed": "角色加载失败",
   "org.invite.projects": "项目",
   "org.invite.removeProject": "移除此项目",
   "org.invite.send": "发送邀请",
