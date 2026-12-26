@@ -6,8 +6,7 @@ import { UI_LOCALE_NAMES, UI_LOCALES } from "@logicplanes/kaeso-ui/i18n";
 import { api, data } from "~/api/client";
 import { useApiMutation } from "~/auth/mutation";
 import { sessionQuery, useSession } from "~/auth/session";
-import { resolve, t, type LocaleChoice } from "~/i18n";
-import { useChangeLocale } from "~/i18n/provider";
+import { change, resolve, t, type LocaleChoice } from "~/i18n";
 import { chooseSidebar, chooseTransparency, useDesktopAppearance } from "~/shell/desktop";
 import { SettingsPage } from "~/shell/settings-page";
 
@@ -16,14 +15,13 @@ type Theme = "system" | "light" | "dark";
 export function AppearancePage() {
   const { theme, setTheme } = useTheme();
   const session = useSession();
-  const changeLocale = useChangeLocale();
   const queryClient = useQueryClient();
   const choose = useApiMutation({
     mutationFn: async (locale: LocaleChoice) => data(await api.PATCH("/platform/v1/me", { body: { locale } })).locale,
     invalidates: [["me"]],
     onSuccess: (locale) => {
       queryClient.setQueryData(sessionQuery.queryKey, (s) => (s ? { ...s, locale } : s));
-      return changeLocale(locale);
+      return change(locale);
     },
   });
   const choice = choose.isPending && choose.variables ? choose.variables : session.locale;
