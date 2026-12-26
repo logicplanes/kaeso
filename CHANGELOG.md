@@ -4,6 +4,26 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.11.7] - 2026-12-26
+
+Kaeso 0.11.7 fixes two multi-gateway problems: a rebuilt budget counter no longer misses what other gateways used, and stopping or restarting a gateway behind the Compose package's Caddy no longer loses a request. The console now asks before any window with fields closes on input, and the read-only demo shows a limit's usage preview. Nothing in this release is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.11.6...v0.11.7](https://github.com/logicplanes/kaeso/compare/v0.11.6...v0.11.7)
+
+### Changed
+
+- 26 windows that closed on a press outside or Escape whatever was in them, such as Change email, Change password, Rename, Create project, Invite user and Upload items, now ask "Close without saving?" like all others; Cancel still closes at once. Rotate key, Rotate platform key, Share and Export now close with a press outside and ask once something was changed, while a new key or link shown once stays. With only a question on the page, such as "End this session?", Back in the browser answers it with Cancel and the next Back leaves the page; it never confirms anything. The AlertDialog documentation now says a question ignores a press outside and that Escape and Back answer it with Cancel. ([#2287](https://github.com/logicplanes/kaeso/pull/2287))
+
+### Fixed
+
+- With two or more gateways, a budget's counter rebuilt after Valkey lost its data now includes what the other gateways used in the last 10 seconds; before, that stayed missing until the budget's period ended and the budget could let more through than it allows. Requests that find a counter missing wait for it, usually 15 to 30 ms more and up to about a second when another gateway doesn't answer, including each budget's first request of a new day, week or month. Usage and cost were right all along, and an install with one gateway sees no difference. ([#2278](https://github.com/logicplanes/kaeso/pull/2278))
+- With several gateways behind the Compose package's Caddy, stopping or restarting one no longer loses a request: Caddy tries another gateway, which takes about a quarter of a second longer for that request. Caddy tries again only while it has no connection, so a request that may have reached a gateway isn't sent again. With a single gateway, a request that finds it away waits up to 1.3 seconds for it to come back and then gets the same answer as before. ([#2290](https://github.com/logicplanes/kaeso/pull/2290))
+- In the read-only demo, typing a limit's amount shows what the limit would have used so far instead of "This demo is read-only", which on a phone covered Cancel and Add limit. Adding the limit is still refused. On every install, a limit preview that fails is left out and no notice covers the form; the same goes for an eval's cost estimate, where what is wrong with the eval is still said where the estimate stands. ([#2289](https://github.com/logicplanes/kaeso/pull/2289))
+- The sidebar no longer goes bare for a moment when a project opens or another area is chosen: the next pages now fade in over the ones before, and a row both have, such as Overview and Analytics, stands still. The project switcher keeps its order while it fades out, so a chosen project no longer jumps to the top until the next time the list opens. With reduced motion the pages change at once, as before. ([#2286](https://github.com/logicplanes/kaeso/pull/2286))
+- A limit's form says what was used "in this period" instead of "in this window", matching the field called Period, in English, German and Chinese. The arrow of a section that opens, such as More options, now ends where the fields end instead of sticking out by 1 px closed and 3 px open; the same arrow is used for rights, a key's options, a log's parts, a page's table of contents and the sidebar's groups. ([#2288](https://github.com/logicplanes/kaeso/pull/2288))
+
 ## [0.11.6] - 2026-12-26
 
 Kaeso 0.11.6 makes the gateway renew a ChatGPT or Grok account's token once when the provider refuses it before its noted date, instead of failing every request with that account. The console turns several multi-step dialogs into single forms, closes one-form windows on a press outside and on Back, and in a browser new to the console waits for the account's language before drawing the first page. The UI library gains `PhoneMarkup` for pages drawn on a server and a `note` on `List` items. Nothing in this release is labelled breaking.
@@ -3048,7 +3068,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.6...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.7...HEAD
+[0.11.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.7
 [0.11.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.6
 [0.11.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.5
 [0.11.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.4
