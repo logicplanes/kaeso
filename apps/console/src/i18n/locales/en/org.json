@@ -242,6 +242,7 @@
   "org.invite.emails": "Email addresses",
   "org.invite.emailsHint": "One or more, separated by commas or spaces.",
   "org.invite.failed": "{email}: {message}",
+  "org.invite.loading": "Loading…",
   "org.invite.noProjects": "The organization has no projects yet.",
   "org.invite.notAnEmail": "Not an email address; remove it or fix it",
   "org.invite.notEmails": "{count, plural, one {{addresses} isn't an email address} other {{addresses} aren't email addresses}}",

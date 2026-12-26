@@ -45,6 +45,8 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
   const orgRoles = rolesOfScope(allRoles, "org");
   const projectRoles = rolesOfScope(allRoles, "project");
   const available = projects.data ?? [];
+  // Until the names are here, an id would stand in the field.
+  const onTheirWay = (value: string) => [{ value, label: t("org.invite.loading", "Loading…") }];
   const chosen = orgRoles?.find((r) => r.id === role);
 
   const send = useApiMutation({
@@ -130,7 +132,7 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
                   appearance="select"
                   label={t("org.invite.orgRole", "Role in the organization")}
                   fullWidth
-                  roles={roleOptions(cat, orgRoles, giver)}
+                  roles={allRoles ? roleOptions(cat, orgRoles, giver) : onTheirWay(role)}
                   value={role}
                   onValueChange={setRole}
                 />
@@ -150,9 +152,13 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
                           fullWidth
                           value={pr.project_id}
                           onValueChange={(project_id) => setRoles(roles.map((r, j) => (j === i ? { ...r, project_id } : r)))}
-                          options={available
-                            .filter((p) => p.id === pr.project_id || !roles.some((r) => r.project_id === p.id))
-                            .map((p) => ({ value: p.id, label: p.name }))}
+                          options={
+                            projects.data
+                              ? available
+                                  .filter((p) => p.id === pr.project_id || !roles.some((r) => r.project_id === p.id))
+                                  .map((p) => ({ value: p.id, label: p.name }))
+                              : onTheirWay(pr.project_id)
+                          }
                         />
                       </div>
                       <div className="min-w-0 flex-1 basis-140">
@@ -162,7 +168,11 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
                           fullWidth
                           value={pr.role}
                           onValueChange={(next) => setRoles(roles.map((r, j) => (j === i ? { ...r, role: next } : r)))}
-                          roles={roleOptions(cat, projectRoles, held[i]?.data ? { held: held[i].data.rights, isOwner: giver.isOwner } : null)}
+                          roles={
+                            allRoles
+                              ? roleOptions(cat, projectRoles, held[i]?.data ? { held: held[i].data.rights, isOwner: giver.isOwner } : null)
+                              : onTheirWay(pr.role)
+                          }
                         />
                       </div>
                       <Button

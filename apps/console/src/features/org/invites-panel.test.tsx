@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
-import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { ORG, OTHER_PROJECT, PROJECT, project, roles, signedIn, withRights } from "~/test/fixtures";
 import { OTHER_USER, invite, member, notifications, paged } from "~/test/fixtures/org";
-import { apiError, noContent, on, requests } from "~/test/network";
+import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const PATH = `/settings/orgs/${ORG}/members?tab=invites`;
@@ -245,12 +245,17 @@ describe("organization invitations", () => {
       ]),
     );
     on("POST", "orgs/:org/invites", invite({ email: "revoked@example.com" }));
+    let arrive = () => {};
+    on("GET", "orgs/:org/roles", () => new Promise((resolve) => (arrive = () => resolve(page(roles)))));
     const { user } = await renderApp(PATH);
     await user.click(screen.getByRole("tab", { name: "All" }));
     await user.click(within(await cellOf("revoked@example.com")).getByRole("button", { name: "Invite again" }));
     const dialog = await screen.findByRole("dialog", { name: "Invite members" });
     expect(within(dialog).getByText("revoked@example.com")).toBeInTheDocument();
-    expect(within(dialog).getByRole("combobox", { name: "Role in the organization" })).toHaveTextContent("Developer");
+    const role = within(dialog).getByRole("combobox", { name: "Role in the organization" });
+    expect(role, "no id while the names are on their way").toHaveTextContent("Loading…");
+    act(() => arrive());
+    await waitFor(() => expect(role).toHaveTextContent("Developer"));
     expect(within(dialog).getAllByRole("combobox", { name: "Project" })).toHaveLength(1);
     await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
     expect(await notifications().findByText("Invitation sent to revoked@example.com")).toBeInTheDocument();
