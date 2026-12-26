@@ -92,11 +92,14 @@ test("a code block's tab shows its code in the frame after the press, in colour 
   await expect.poll(() => asked, { message: "the other tabs' languages load once the page is idle" }).toBeGreaterThan(0);
 
   const press = (...names: string[]) =>
-    block.evaluate((preview, labels) => {
+    block.evaluate(async (preview, labels) => {
       const tabs = [...preview.querySelectorAll<HTMLElement>("[role=tab]")];
       const below = document.querySelector("[data-toggle-code]")!;
       const before = below.getBoundingClientRect().top;
-      for (const label of labels) tabs.find((tab) => tab.textContent === label)!.click();
+      for (const label of labels) {
+        await new Promise((resolve) => setTimeout(resolve));
+        tabs.find((tab) => tab.textContent === label)!.click();
+      }
       return new Promise<{ tab: string | null | undefined; first: string | null | undefined; coloured: boolean; moved: number }>((done) =>
         requestAnimationFrame(() =>
           done({
