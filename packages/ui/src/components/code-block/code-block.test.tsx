@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import { CodeBlock } from "./code-block.js";
+import { highlightNow } from "./highlighter.js";
 
 const highlights = vi.hoisted(() => new Set<Promise<unknown>>());
 vi.mock("./highlighter.js", async (importOriginal) => {
@@ -83,6 +84,87 @@ describe("CodeBlock", () => {
     expect(within(container).getByText('"two"')).toHaveClass("text-code-string");
     act(() => root.unmount());
     container.remove();
+  });
+
+  describe("with tabs", () => {
+    const curl = { label: "curl", code: "curl https://kaeso.example.com/v1/models -H 'Accept: application/json'", lang: "bash" } as const;
+    const idle: (() => void)[] = [];
+    const colours = () => [...screen.getByRole("tabpanel").querySelectorAll("[class*=text-code-]")].map((el) => el.textContent);
+    beforeEach(() => {
+      idle.length = 0;
+      vi.stubGlobal("requestIdleCallback", (run: () => void) => idle.push(run));
+      vi.stubGlobal("cancelIdleCallback", () => undefined);
+    });
+    afterEach(() => {
+      cleanup();
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      ["the page is idle", "kotlin", () => idle.forEach((run) => run())],
+      ["the pointer reaches the tabs", "swift", () => fireEvent.pointerEnter(screen.getByRole("tablist"))],
+      ["the focus reaches the tabs", "php", () => act(() => screen.getByRole("tab", { name: "curl" }).focus())],
+    ] as const)("readies the other tabs when %s, so a press draws one in colour at once", async (_, lang, near) => {
+      render(<CodeBlock tabs={[curl, { label: "App", code: '"kaeso"', lang }]} />);
+      await highlighted();
+      near();
+      await vi.waitFor(() => expect(highlightNow('"kaeso"', lang)?.whole).toBe(true));
+      fireEvent.click(screen.getByRole("tab", { name: "App" }));
+      expect(colours().join("")).toBe('"kaeso"');
+      fireEvent.click(screen.getByRole("tab", { name: "curl" }));
+      expect(colours()).toContain("curl");
+    });
+
+    it("loads no language of a tab nobody opened before the page is idle", async () => {
+      render(<CodeBlock tabs={[curl, { label: "App", code: "x = 1", lang: "ruby" }]} />);
+      await highlighted();
+      expect(highlightNow("x = 1", "ruby")).toBeUndefined();
+    });
+
+    it("ends on the last tab when they are pressed quickly one after another", async () => {
+      const tabs = [curl, { label: "Java", code: 'String a = "one";', lang: "java" }, { label: "C#", code: 'string b = "two";', lang: "csharp" }] as const;
+      render(<CodeBlock tabs={[...tabs]} />);
+      for (const name of ["Java", "C#", "curl", "Java", "C#"]) fireEvent.click(screen.getByRole("tab", { name }));
+      expect(screen.getByRole("tabpanel", { name: "C#" })).toHaveTextContent('string b = "two";');
+      await highlighted();
+      expect(screen.getByRole("tab", { name: "C#" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("tabpanel")).toHaveTextContent('string b = "two";');
+      expect(colours()).toContain('"two"');
+    });
+
+    const lines = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n");
+    const block = (...counts: number[]) => <CodeBlock collapseAfter={0} tabs={counts.map((n) => ({ label: `${n}`, code: lines(n), lang: "text" }))} />;
+    const open = (count: number) => fireEvent.click(screen.getByRole("tab", { name: `${count}` }));
+    const height = () => {
+      const pre = screen.getByRole("tabpanel").querySelector("pre")!;
+      return Math.max(pre.querySelectorAll("code > span").length, pre.querySelector(":scope > [aria-hidden]")?.textContent?.split("\n").length ?? 0);
+    };
+
+    it("is as tall as its tallest tab from the start, so nothing below moves when the tab changes", () => {
+      render(block(13, 14, 7));
+      const heights = [13, 14, 7, 13].map((n) => (open(n), height()));
+      expect([...new Set(heights)]).toEqual([14]);
+      expect(screen.getByRole("tabpanel").querySelector("code")).toHaveTextContent("line 13");
+    });
+
+    it("starts at the height of a tab much shorter than the others, then grows once and never shrinks", () => {
+      render(block(4, 13, 12));
+      expect(height()).toBe(4);
+      expect([13, 4, 12, 4].map((n) => (open(n), height()))).toEqual([13, 13, 13, 13]);
+    });
+
+    it("gives a very long tab its height only while it is shown", () => {
+      render(block(12, 200, 10));
+      expect(height()).toBe(12);
+      expect([200, 10, 12].map((n) => (open(n), height()))).toEqual([200, 12, 12]);
+    });
+
+    it("lets go of the height when its code changes to shorter code", () => {
+      const { rerender } = render(block(4, 13));
+      open(13);
+      rerender(block(4, 5));
+      expect(height()).toBe(5);
+    });
   });
 
   it("switches between tabs", async () => {
