@@ -1543,9 +1543,7 @@ const messages = (): Rule[] => [
   rule("errors.modelApi.platformKey", () =>
     t("errors.modelApi.platformKey", "Org platform keys manage Kaeso through the Platform API and cannot call models. Use a project API key."),
   ),
-  rule("errors.modelApi.keyCallsNoModels", () =>
-    t("errors.modelApi.keyCallsNoModels", "This API key can't call models, only the Platform API. Create a key that calls models."),
-  ),
+  rule("errors.modelApi.keyCallsNoModels", () => t("errors.modelApi.keyCallsNoModels", "This API key can't call models. Create one that can.")),
   // An older gateway says it with these words.
   rule("errors.modelApi.platformOnly", () =>
     t("errors.modelApi.platformOnly", "This API key has Platform API access only. Create a key with inference access to call models."),

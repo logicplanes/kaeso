@@ -31,10 +31,7 @@ describe("a refusal that lists limits", () => {
 describe("a key that can't call models", () => {
   it.each([
     ["This key can't call models; use one that can to run evals.", "This key has no inference access; use a key with inference access to run evals."],
-    [
-      "This API key can't call models, only the Platform API. Create a key that calls models.",
-      "This API key has Platform API access only. Create a key with inference access to call models.",
-    ],
+    ["This API key can't call models. Create one that can.", "This API key has Platform API access only. Create a key with inference access to call models."],
   ])("is refused in the person's language, by this gateway and by an older one: %s", async (now, before) => {
     for (const language of ["de", "zh-CN"] as const) {
       await speak(language);

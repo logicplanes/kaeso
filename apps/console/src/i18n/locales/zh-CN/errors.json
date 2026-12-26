@@ -585,7 +585,7 @@
   "errors.modelApi.noSuchModel": "模型 `{model}` 不存在，或此密钥无权使用。",
   "errors.modelApi.spelledLike": "模型 `{model}` 不存在，或此密钥无权使用；可能是指 {aliases}。",
   "errors.modelApi.platformKey": "组织平台密钥通过 Platform API 管理 Kaeso，不能调用模型。请使用项目 API 密钥。",
-  "errors.modelApi.keyCallsNoModels": "此 API 密钥不能调用模型，只能访问 Platform API。请创建可以调用模型的密钥。",
+  "errors.modelApi.keyCallsNoModels": "此 API 密钥不能调用模型。请创建可以调用模型的密钥。",
   "errors.modelApi.platformOnly": "此 API 密钥只能访问 Platform API。要调用模型，请创建可以调用模型的密钥。",
   "errors.modelApi.prepare": "Kaeso 无法准备对服务商的调用。",
   "errors.modelApi.providerUnavailable": "服务商 `{provider}` 不可用。",

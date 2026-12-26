@@ -318,7 +318,7 @@ async fn identify_secret(
         return Err(error(
             ErrorKind::PermissionDenied,
             403,
-            "This API key can't call models, only the Platform API. Create a key that calls models.",
+            "This API key can't call models. Create one that can.",
         )
         .into());
     }

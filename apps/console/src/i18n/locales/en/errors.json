@@ -654,7 +654,7 @@
   "errors.modelApi.idNotInUrl": "An id in this request can't be part of the provider's URL; use the real id.",
   "errors.modelApi.itemReference": "`item_reference` items point to state Kaeso does not keep; send the items themselves in `input`, as SDKs do with `store: false`.",
   "errors.modelApi.keptTextOnly": "Kaeso keeps only the text before a tool call, not the message `{id}` points to; send the items themselves in `input`, as SDKs do with `store: false`.",
-  "errors.modelApi.keyCallsNoModels": "This API key can't call models, only the Platform API. Create a key that calls models.",
+  "errors.modelApi.keyCallsNoModels": "This API key can't call models. Create one that can.",
   "errors.modelApi.keyRefused": "The provider refused this project's provider key. Ask an organization admin to check it under Providers.",
   "errors.modelApi.keysUnavailable": "Kaeso cannot check API keys right now. Try again shortly.",
   "errors.modelApi.logContentHeader": "The header `kaeso-log-content` takes only `off`, which keeps this request's content out of the request log.",
