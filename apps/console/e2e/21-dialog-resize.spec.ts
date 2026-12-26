@@ -130,6 +130,8 @@ const heldTop = async (page: Page) => ((await onPhone(page)) ? null : anchorTop(
 
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   if (await onPhone(page)) return atTheFoot(dialog);
+  // A dialog just opened is still on its last pixels of the way, and says so by its motion, not by `data-resizing`.
+  await still(page);
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
   expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);

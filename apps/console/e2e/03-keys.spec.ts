@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test, signInToProject, submitSteps } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -136,39 +136,32 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
   await openKeys(page);
   await row(page, "checkout-web").click();
   const sheet = page.getByRole("dialog", { name: "checkout-web" });
+  const card = page.locator('[data-app-frame="screen"] main');
   await expect(sheet.getByRole("link", { name: "See requests" })).toBeVisible();
 
-  const corners = () =>
-    sheet.evaluate((el) => {
-      const round = (of: Element) => ((s) => [s.borderTopRightRadius, s.borderBottomRightRadius])(getComputedStyle(of));
-      const card = document.querySelector('[data-app-frame="screen"] main')!;
-      const [a, b] = [el.getBoundingClientRect(), card.getBoundingClientRect()];
-      return { flush: [a.top - b.top, a.right - b.right, a.bottom - b.bottom].map(Math.round), sheet: round(el), card: round(card) };
+  const place = (of: Locator) =>
+    of.evaluate((el) => {
+      const { top, right, bottom, left } = el.getBoundingClientRect();
+      return { top, right, bottom, left };
     });
-  const web = await corners();
-  expect(web.flush).toEqual([0, 0, 0]);
-  expect(web.sheet).toEqual(web.card);
-  await page.evaluate(() => document.documentElement.style.setProperty("--k-shell-corner", "18px"));
-  expect((await corners()).sheet, "in the app for Mac").toEqual(["18px", "18px"]);
-
-  const edges = await sheet.evaluate((el) => {
-    const icon = (name: string) => el.querySelector(`[aria-label="${name}"] svg`)!.getBoundingClientRect();
-    const link = [...el.querySelectorAll("a")].find((a) => a.textContent === "See requests")!;
-    return {
-      right: Math.abs(icon("Key actions").right - icon("Close").right),
-      left: Math.abs(link.querySelector("svg")!.getBoundingClientRect().left - el.querySelector("dt")!.getBoundingClientRect().left),
-    };
+  const corners = (of: Locator) => of.evaluate((el) => ((s) => [s.borderTopRightRadius, s.borderBottomRightRadius])(getComputedStyle(el)));
+  const [lies, under] = [await place(sheet), await place(card)];
+  expect([lies.top - under.top, lies.right - under.right, lies.bottom - under.bottom].map(Math.round)).toEqual([0, 0, 0]);
+  expect(await corners(sheet)).toEqual(await corners(card));
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--k-shell-corner", "18px");
   });
-  expect(edges.right, "Key actions under Close").toBeLessThanOrEqual(3);
-  expect(edges.left, "See requests under the labels").toBeLessThanOrEqual(3);
+  expect(await corners(sheet), "in the app for Mac").toEqual(["18px", "18px"]);
 
+  const icon = (name: string) => place(sheet.getByRole("button", { name, exact: true }).locator("svg"));
+  expect(Math.abs((await icon("Key actions")).right - (await icon("Close")).right), "Key actions under Close").toBeLessThanOrEqual(3);
+  const requests = await place(sheet.getByRole("link", { name: "See requests" }).locator("svg"));
+  expect(Math.abs(requests.left - (await place(sheet.locator("dt").first())).left), "See requests under the labels").toBeLessThanOrEqual(3);
+
+  /** How light one point of the page beside the sheet and one of the sheet are, 0 to 255. */
   const light = async () => {
-    const box = (await sheet.boundingBox())!;
-    const at = [
-      { x: 4, y: 450 },
-      { x: box.x + 6, y: 450 },
-    ];
     const shot = (await page.screenshot()).toString("base64");
+    const at = [4, lies.left + 6].map((x) => ({ x, y: 450 }));
     return page.evaluate(
       async ({ shot, at }) => {
         const image = new Image();
@@ -177,10 +170,10 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
         const canvas = document.createElement("canvas");
         canvas.width = image.width;
         canvas.height = image.height;
-        const drawing = canvas.getContext("2d")!;
-        drawing.drawImage(image, 0, 0);
+        const drawing = canvas.getContext("2d");
+        drawing?.drawImage(image, 0, 0);
         const scale = image.width / innerWidth;
-        return at.map(({ x, y }) => drawing.getImageData(x * scale, y * scale, 1, 1).data[1]!);
+        return at.map(({ x, y }) => drawing?.getImageData(x * scale, y * scale, 1, 1).data[1] ?? 0);
       },
       { shot, at },
     );
@@ -190,8 +183,9 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
   await page.getByRole("menuitem", { name: "Archive" }).click();
   const question = page.getByRole("alertdialog", { name: "Archive key?" });
   await expect(question).toBeVisible();
-  await expect.poll(async () => (await light())[0]! / before[0]!).toBeLessThan(0.95);
-  const [ground, plate] = (await light()).map((l, i) => l / before[i]!) as [number, number];
+  const kept = async () => (await light()).map((now, i) => now / (before[i] ?? 0));
+  await expect.poll(async () => (await kept())[0], "the page is dimmed").toBeLessThan(0.95);
+  const [ground = 0, plate = 0] = await kept();
   expect(Math.abs(plate - ground), `the sheet keeps ${plate} of its light, the page ${ground}`).toBeLessThan(0.02);
   await question.getByRole("button", { name: "Cancel" }).click();
 });

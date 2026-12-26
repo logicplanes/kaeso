@@ -348,7 +348,7 @@ export function formatPrice(amount: string): string {
   return plainFormatters().formatPrice(amount);
 }
 
-export function formatDuration(ms: number, options?: { precise?: boolean | undefined }): string {
+export function formatDuration(ms: number, options?: { precise?: boolean | undefined; decimals?: number | undefined }): string {
   return plainFormatters().formatDuration(ms, options);
 }
 

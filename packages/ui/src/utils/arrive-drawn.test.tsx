@@ -41,14 +41,19 @@ describe("arriveDrawn", () => {
     open();
     expect(dialog()).not.toHaveAttribute("data-arriving");
   });
-  it("holds neither a layer that comes at once nor one that is there already, and lets go of one that is taken away", () => {
+  it("holds neither a layer that is there already nor one that comes at once", () => {
     const el = document.createElement("div");
-    expect(arriveDrawn(el)).toBeUndefined();
+    document.body.append(el);
+    arriveDrawn(null);
+    arriveDrawn(el);
+    expect(el).not.toHaveAttribute("data-arriving");
     el.setAttribute("data-starting-style", "");
     el.setAttribute("data-instant", "click");
-    expect(arriveDrawn(el)).toBeUndefined();
-    el.removeAttribute("data-instant");
-    arriveDrawn(el)!();
+    arriveDrawn(el);
     expect(el).not.toHaveAttribute("data-arriving");
+    el.removeAttribute("data-instant");
+    arriveDrawn(el);
+    expect(el).toHaveAttribute("data-arriving");
+    el.remove();
   });
 });

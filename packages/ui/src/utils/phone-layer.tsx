@@ -37,7 +37,7 @@ export function usePhoneLayer<T extends HTMLElement>(enabled = true): { ref: (el
   const close = useCallback(() => {
     if (el) escape(el);
   }, [el]);
-  useLayoutEffect(() => (el ? arriveDrawn(el) : undefined), [el]);
+  useLayoutEffect(() => arriveDrawn(el), [el]);
   useSwipeDismiss(el, "bottom", close, phone, HANDLE);
   useEffect(() => (phone && el ? watchKeyboard() : undefined), [phone, el]);
   return { ref: setEl, phone };
