@@ -1,6 +1,7 @@
 use std::future::Future;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use axum::Router;
@@ -69,6 +70,8 @@ const REPLICA_LEAVE_WAIT: Duration = Duration::from_secs(10);
 const TRACE_FLUSH_SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
 const OVERDUE_ANSWER_WAIT: Duration = Duration::from_secs(1);
 const METRICS_MAX_CONNECTIONS: usize = 64;
+// How long a stopping gateway leaves an unused connection open for a request that is on its way.
+const LAST_REQUEST_WAIT: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Connections {
@@ -542,6 +545,22 @@ async fn accept_until(
     if limits.metered {
         metrics::gauge!(crate::metrics::CONNECTIONS_MAX).set(limits.max as f64);
     }
+    let serve = |(stream, peer): (tokio::net::TcpStream, SocketAddr)| {
+        if let Err(e) = stream.set_nodelay(true) {
+            tracing::debug!(error = %e, "cannot turn off Nagle's algorithm on a connection");
+        }
+        hold_little_unsent(&stream);
+        serve_connection(
+            builder.clone(),
+            (stream, peer),
+            router.clone(),
+            shutdown.clone(),
+            header_read_timeout,
+            idle.clone(),
+            kill.clone(),
+        )
+    };
+    let open = || limits.metered.then(OpenConnection::start);
     let mut full = false;
     loop {
         let slot = match slots.clone().try_acquire_owned() {
@@ -570,7 +589,7 @@ async fn accept_until(
             accepted = listener.accept() => accepted,
             () = shutdown.cancelled() => break,
         };
-        let (stream, peer) = match accepted {
+        let connection = match accepted {
             Ok(connection) => connection,
             Err(e) if is_connection_error(&e) => continue,
             Err(e) => {
@@ -579,26 +598,49 @@ async fn accept_until(
                 continue;
             }
         };
-        if let Err(e) = stream.set_nodelay(true) {
-            tracing::debug!(error = %e, "cannot turn off Nagle's algorithm on a connection");
-        }
-        hold_little_unsent(&stream);
-        let served = serve_connection(
-            builder.clone(),
-            (stream, peer),
-            router.clone(),
-            shutdown.clone(),
-            header_read_timeout,
-            idle.clone(),
-            kill.clone(),
-        );
-        let open = limits.metered.then(OpenConnection::start);
-        connections.spawn(connection_task(served, open, slot));
+        connections.spawn(connection_task(serve(connection), open(), slot));
     }
-    drop(listener);
+    // The kernel resets what still waits when the listener closes, and a proxy that had a connection
+    // doesn't send its request to another gateway: this one may have begun with it.
+    let taken = take_the_last(listener, |connection| {
+        let (served, open) = (serve(connection), open());
+        let (slots, kill) = (slots.clone(), kill.clone());
+        connections.spawn(async move {
+            let _open = open;
+            let _slot = tokio::select! {
+                slot = slots.acquire_owned() => slot,
+                () = kill.cancelled() => return,
+            };
+            served.await;
+        });
+    });
+    if let Err(e) = taken {
+        tracing::warn!(error = %e, "cannot take the connections that waited as the gateway stopped");
+    }
     connections.close();
     connections.wait().await;
     Ok(())
+}
+
+// Takes every connection that waits, straight from the kernel, as the runtime may not have heard of all
+// of them yet, and closes the listener at the first moment none does. What is still lost is a connection
+// whose handshake is under way at that moment: only the kernel could refuse it before the client has it.
+fn take_the_last(
+    listener: TcpListener,
+    mut serve: impl FnMut((tokio::net::TcpStream, SocketAddr)),
+) -> std::io::Result<()> {
+    let listener = listener.into_std()?;
+    loop {
+        match listener.accept() {
+            Ok((stream, peer)) => {
+                stream.set_nonblocking(true)?;
+                serve((tokio::net::TcpStream::from_std(stream)?, peer));
+            }
+            Err(e) if is_connection_error(&e) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return Ok(()),
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 // Not awaited inside an `async` block, which would keep a second copy of the connection's state in
@@ -635,6 +677,37 @@ fn is_connection_error(e: &std::io::Error) -> bool {
     )
 }
 
+// What a connection's requests tell the task that holds it.
+#[derive(Debug, Default)]
+struct Requests {
+    // The first one came, or one after the signal.
+    news: tokio::sync::Notify,
+    any: AtomicBool,
+    http2: AtomicBool,
+    unanswered: AtomicUsize,
+}
+
+struct Unanswered(Arc<Requests>);
+
+impl Unanswered {
+    fn start(requests: &Arc<Requests>, version: axum::http::Version, stopping: bool) -> Unanswered {
+        requests.unanswered.fetch_add(1, Ordering::AcqRel);
+        if version == axum::http::Version::HTTP_2 {
+            requests.http2.store(true, Ordering::Release);
+        }
+        if !requests.any.swap(true, Ordering::AcqRel) || stopping {
+            requests.news.notify_one();
+        }
+        Unanswered(requests.clone())
+    }
+}
+
+impl Drop for Unanswered {
+    fn drop(&mut self) {
+        self.0.unanswered.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 async fn serve_connection(
     builder: Arc<Builder<TokioExecutor>>,
     (stream, peer): (tokio::net::TcpStream, SocketAddr),
@@ -645,15 +718,22 @@ async fn serve_connection(
     kill: CancellationToken,
 ) {
     let (shutdown, kill) = (shutdown.child_token(), kill.child_token());
-    let first_request = CancellationToken::new();
-    let arrived = first_request.clone();
+    let requests = Arc::new(Requests::default());
+    let (asked, signal) = (requests.clone(), shutdown.clone());
     let service = service_fn(move |request: axum::http::Request<Incoming>| {
-        arrived.cancel();
+        let stopping = signal.is_cancelled();
+        let unanswered = Unanswered::start(&asked, request.version(), stopping);
         let router = router.clone();
         async move {
+            if stopping {
+                // The task below gets its turn before the answer, which then says that the connection closes.
+                tokio::task::yield_now().await;
+            }
             let mut request = request.map(Body::new);
             request.extensions_mut().insert(ConnectInfo(peer));
-            router.oneshot(request).await
+            let response = router.oneshot(request).await;
+            drop(unanswered);
+            response
         }
     });
     let mut builder = Builder::clone(&builder);
@@ -665,26 +745,48 @@ async fn serve_connection(
     let mut deadline = std::pin::pin!(deadline);
     let mut arrived = false;
     let mut stopping = false;
+    // hyper closes a connection between two requests at once when told to end it, even with a request
+    // in the socket. So one that is unused at the signal waits for a last request first; HTTP/2 has
+    // GOAWAY for that.
+    let mut ending = false;
     loop {
         tokio::select! {
+            // First, so a request that has arrived counts before the wait for it is over.
+            biased;
             result = connection.as_mut() => {
                 if let Err(e) = result {
                     tracing::debug!(error = %e, peer = %peer, "a connection ended with an error");
                 }
                 return;
             }
-            () = first_request.cancelled(), if !arrived => arrived = true,
-            () = deadline.as_mut(), if !arrived => {
-                tracing::debug!(peer = %peer, "no request arrived in time; closing the connection");
-                return;
-            }
-            () = shutdown.cancelled(), if !stopping => {
-                stopping = true;
-                connection.as_mut().graceful_shutdown();
-            }
             () = kill.cancelled() => {
                 tracing::debug!(peer = %peer, "closing a connection after the shutdown grace period");
                 return;
+            }
+            () = requests.news.notified() => {
+                arrived = true;
+                if shutdown.is_cancelled() && !ending {
+                    (stopping, ending) = (true, true);
+                    connection.as_mut().graceful_shutdown();
+                }
+            }
+            () = shutdown.cancelled(), if !stopping => {
+                stopping = true;
+                if requests.http2.load(Ordering::Acquire) || requests.unanswered.load(Ordering::Acquire) > 0 {
+                    ending = true;
+                    connection.as_mut().graceful_shutdown();
+                } else {
+                    let last = tokio::time::Instant::now() + LAST_REQUEST_WAIT;
+                    deadline.as_mut().reset(last);
+                }
+            }
+            () = deadline.as_mut(), if !ending && (stopping || !arrived) => {
+                if !stopping {
+                    tracing::debug!(peer = %peer, "no request arrived in time; closing the connection");
+                    return;
+                }
+                ending = true;
+                connection.as_mut().graceful_shutdown();
             }
         }
     }
