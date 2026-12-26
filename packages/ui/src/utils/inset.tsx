@@ -29,7 +29,9 @@ const DialogContext = createContext(false);
 export function RaisedContent({ children, dialog = false }: { children: ReactNode; dialog?: boolean | undefined }) {
   return (
     <RaisedContext.Provider value>
-      <DialogContext.Provider value={dialog}>{children}</DialogContext.Provider>
+      <DialogContext.Provider value={dialog}>
+        <PlateContext.Provider value={false}>{children}</PlateContext.Provider>
+      </DialogContext.Provider>
     </RaisedContext.Provider>
   );
 }
@@ -40,6 +42,17 @@ export function useInDialog(): boolean {
 
 export function useRaised(): boolean {
   return useContext(RaisedContext);
+}
+
+const PlateContext = createContext(false);
+
+/** What stands in here lies on a soft fill already, so code in it draws no second one. `on={false}`: a layer of its own, opened from there. */
+export function PlateContent({ children, on = true }: { children: ReactNode; on?: boolean | undefined }) {
+  return <PlateContext.Provider value={on}>{children}</PlateContext.Provider>;
+}
+
+export function useOnPlate(): boolean {
+  return useContext(PlateContext);
 }
 
 const GutterContext = createContext(false);

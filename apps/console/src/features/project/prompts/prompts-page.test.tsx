@@ -222,7 +222,7 @@ describe("PromptsPage", () => {
     await waitFor(() => expect(within(dialog).queryByRole("textbox", { name: "Temperature" })).not.toBeInTheDocument());
     await user.click(within(dialog).getByRole("button", { name: "Create prompt" }));
     expect(await within(dialog).findByText("A temperature is from 0 to 2.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("textbox", { name: "Temperature" })).toHaveValue("7");
+    expect(await within(dialog).findByRole("textbox", { name: "Temperature" })).toHaveValue("7");
   });
 
   it("offers no adding or changing a prompt without the right", async () => {

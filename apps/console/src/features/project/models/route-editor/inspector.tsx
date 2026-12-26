@@ -865,7 +865,7 @@ export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: Draf
         disabled={ctx.readOnly}
         onCheckedChange={(system: boolean) => set((s) => ({ ...s, system }))}
       />
-      <Collapsible title={t("models.route.classify.more", "Question and limits")}>
+      <Collapsible flush title={t("models.route.classify.more", "Question and limits")}>
         <div className="flex flex-col gap-16">
           <Textarea
             label={t("models.route.classify.question", "Question")}

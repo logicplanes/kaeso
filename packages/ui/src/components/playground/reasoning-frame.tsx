@@ -30,14 +30,11 @@ export const ReasoningFrame = forwardRef<HTMLDivElement, ReasoningFrameProps>(fu
       className={cn("flex min-w-0 flex-col", className)}
     >
       <BaseCollapsible.Trigger
+        data-part-head=""
         {...(force ? { "data-force": force } : {})}
         className="group/think flex h-32 min-w-0 cursor-pointer items-center gap-6 rounded-pill px-12 text-left text-small text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg active:bg-fill-2 focus-ring-inset coarse:h-44"
       >
-        <Icon
-          icon={icons.chevronRight}
-          size="xs"
-          className="shrink-0 text-fg-tertiary transition-transform duration-180 ease-move group-hover/think:text-fg-secondary group-data-panel-open/think:rotate-90"
-        />
+        <Icon icon={icons.chevronRight} size="xs" className="shrink-0 collapse-turn text-fg-tertiary group-hover/think:text-fg-secondary" />
         <span className={cn("shrink-0 font-medium", live && "animate-pulse-quiet reduced:animate-none")}>{heading}</span>
         <span aria-hidden={previewHidden || undefined} className="min-w-0 flex-1 truncate text-fg-tertiary group-data-panel-open/think:invisible">
           {preview}
