@@ -242,7 +242,6 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
       unsaved={unsaved}
       busy={create.isPending}
       size="lg"
-      anchor="top"
       title={t("project.prompts.create", "Create prompt")}
       description={
         <CodeText text={t("project.prompts.addHint", "Apps name it in a header or in the Responses `prompt` field; its first version starts here.")} />
@@ -329,7 +328,6 @@ export function NewVersionDialog({
       unsaved={unsaved}
       busy={create.isPending}
       size="lg"
-      anchor="top"
       title={t("project.prompts.addVersion", "Add version")}
       description={
         from

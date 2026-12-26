@@ -268,7 +268,6 @@ export function AddItemDialog({
       unsaved={unsaved}
       busy={add.isPending}
       size="lg"
-      anchor="top"
       title={t("project.datasets.addItem", "Add item")}
       description={t("project.datasets.addItemHint", "A request with one message; upload JSON Lines for whole conversations, tools or images.")}
       onSubmit={() => !reason && add.mutate()}
@@ -376,7 +375,6 @@ export function ItemDialog({
         unsaved={unsaved}
         busy={save.isPending}
         size="lg"
-        anchor="top"
         title={t("project.datasets.item", "Edit item")}
         onSubmit={() => !blocked && save.mutate()}
         footer={

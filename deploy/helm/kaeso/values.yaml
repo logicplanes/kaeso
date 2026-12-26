@@ -108,6 +108,58 @@ console:
   topologySpreadConstraints: []
   priorityClassName: ""
 
+# One Service, <release>-edge, that takes every path of Kaeso and sends each to the gateway or the
+# console, for a tunnel or a load balancer that forwards a hostname to one address. An Ingress or an
+# HTTPRoute splits the paths itself and doesn't need it; turn `ingress.enabled` off when nothing uses the
+# Ingress. The edge runs the console's image and speaks HTTP: TLS ends in front of it.
+# https://docs.kaeso.app/self-hosting/platforms/kubernetes#without-an-ingress
+edge:
+  enabled: false
+  replicaCount: 2
+  # Networks whose word on the client's address the edge takes, such as the pod network your tunnel's
+  # pods are in: "10.244.0.0/16". Empty, it believes nobody, and every request counts as coming from the
+  # tunnel or load balancer itself, in logs, throttles and allowed networks alike. Whoever can connect to
+  # the edge from these networks can name any address. gateway.trustedProxies has to cover the edge's own
+  # pods; its default does where pods have private addresses.
+  trustedProxies: ""
+  # The header they name it in, such as CF-Connecting-IP for a Cloudflare Tunnel; X-Forwarded-For when
+  # empty. Name only one that they always set themselves.
+  clientIpHeaders: ""
+  service:
+    # ClusterIP, NodePort or LoadBalancer.
+    type: ClusterIP
+    port: 8080
+    # For NodePort and LoadBalancer; the cluster picks one when null.
+    nodePort: null
+    annotations: {}
+    loadBalancerClass: ""
+    # Networks the load balancer takes connections from; all when empty.
+    loadBalancerSourceRanges: []
+    # Local keeps the client's address on its way to the edge, and trustedProxies stays empty then. The
+    # cluster's default replaces it with a node's.
+    externalTrafficPolicy: ""
+  # A stopping edge takes connections for this many seconds, until the Service has dropped it. Open
+  # WebSockets, such as Realtime sessions, end then; the edge itself ends with its last stream, at
+  # terminationGracePeriodSeconds at the latest. Keep that no shorter than the gateway's.
+  preStopSeconds: 5
+  terminationGracePeriodSeconds: 75
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+
 # Runs `kaeso-instance migrate` once before an install or an upgrade reaches the gateway pods, so they
 # never migrate side by side. Off, each gateway migrates as it starts.
 migrations:
@@ -233,12 +285,16 @@ securityContext:
 # and ClickHouse take connections only from the gateway and the migration job, Valkey only from the
 # gateway, each on its own port, and no store opens a connection itself. No other pod in the cluster,
 # in this namespace or another, can reach them. The gateway and the console are left open to whatever
-# routes to them.
+# routes to them. With `edge.enabled`, the edge gets one too: it opens connections only to the gateway,
+# the console and DNS, and takes them from `edgeClients`.
 networkPolicy:
   enabled: false
   # More NetworkPolicy peers that may reach the bundled stores, such as a backup job:
   # [{podSelector: {matchLabels: {app: backup}}}]
   storeClients: []
+  # NetworkPolicy peers that may reach the edge, such as the tunnel's pods; everyone when empty:
+  # [{podSelector: {matchLabels: {app: cloudflared}}}]
+  edgeClients: []
 
 # Single copies of PostgreSQL, ClickHouse and Valkey, with the images the Compose install pins,
 # for trying Kaeso out. Not for production: no replicas, no backups, no tuning. The bundled

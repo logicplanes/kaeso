@@ -18,6 +18,20 @@ Once the gateway is ready, print the one-time setup link and open it:
   kubectl --namespace {{ .Release.Namespace }} rollout status deployment/{{ include "kaeso.fullname" . }}-gateway
   kubectl --namespace {{ .Release.Namespace }} exec deployment/{{ include "kaeso.fullname" . }}-gateway -- kaeso-instance setup-link
 
+{{- if (.Values.edge).enabled }}
+{{- $port := ne (int .Values.edge.service.port) 80 | ternary (printf ":%d" (int .Values.edge.service.port)) "" }}
+
+Point your tunnel or load balancer at the edge, for every hostname of Kaeso. It speaks HTTP:
+
+  http://{{ include "kaeso.fullname" . }}-edge.{{ .Release.Namespace }}{{ $port }}
+{{- if not (include "kaeso.edgeTrustedProxies" .) }}
+
+It believes no header about the client's address, so requests count as coming from whatever connects
+to it. If that is a tunnel or proxy, name its network in edge.trustedProxies, or allowed networks and
+limits by address see one client.
+{{- end }}
+{{- end }}
+
 Kaeso answers at {{ .Values.publicUrl }}.
 {{- if include "kaeso.apiHost" . }}
 Apps reach the model API at {{ .Values.apiUrl }}{{ if ne (toString .Values.publicUrlServesApi) "false" }}, and still at the address above{{ end }}.
