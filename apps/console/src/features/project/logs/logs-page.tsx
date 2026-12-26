@@ -22,7 +22,7 @@ import { ENDPOINTS, logErrorsQuery, logsInfiniteQuery, type LogFilters } from "~
 import type { CatalogueModelView, ErrorGroupView, LogView } from "~/api/generated/types";
 import { CommonErrors, filtersOf, messagePrefix } from "./common-errors";
 import { SessionSummary, requestClassChoices, sessionAgentChoices, sessionChoices, sessionPromptChoices } from "./client-sessions";
-import { CLIENT_IDS, clientLabel } from "~/format/clients";
+import { clientLabel } from "~/format/clients";
 import { guardrailActionLabel } from "~/format/guardrails";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { formatDuration, formatISODate, formatNumber, formatTimeZone } from "@logicplanes/kaeso-ui/format";
@@ -49,16 +49,18 @@ import { PhoneActions } from "~/kaeso/phone-actions";
 import { useGroupNames } from "./groups";
 import { KindSwitch } from "./tool-calls";
 import {
+  ClientChoices,
+  type Density,
+  densityRow,
   FilterBar,
+  type FilterDef,
   IdSearch,
   LiveButton,
   RangeControls,
   useLoadMoreNearEnd,
   usePartyFilters,
   useRowStepping,
-  densityRow,
-  type Density,
-  type FilterDef,
+  type ValuesChip,
 } from "./toolbar";
 import { useGatewayErrors } from "./messages";
 import { useProjectRights } from "~/auth/rights";
@@ -441,49 +443,47 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                             ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
                             : id === "error_message"
                               ? messageChoices(commonErrors.data ?? [], filters.error_message)
-                              : id === "client"
-                                ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
-                                : id === "client_session"
-                                  ? sessionChoices(logged, filters.client_session)
-                                  : id === "client_prompt"
-                                    ? sessionPromptChoices(logged, filters.client_session, filters.client_prompt)
-                                    : id === "client_agent"
-                                      ? sessionAgentChoices(logged, filters.client_session, filters.client_agent)
-                                      : id === "client_request_class"
-                                        ? requestClassChoices(filters.client_request_class)
-                                        : id === "repository"
+                              : id === "client_session"
+                                ? sessionChoices(logged, filters.client_session)
+                                : id === "client_prompt"
+                                  ? sessionPromptChoices(logged, filters.client_session, filters.client_prompt)
+                                  : id === "client_agent"
+                                    ? sessionAgentChoices(logged, filters.client_session, filters.client_agent)
+                                    : id === "client_request_class"
+                                      ? requestClassChoices(filters.client_request_class)
+                                      : id === "repository"
+                                        ? valueChoices(
+                                            logged.map((r) => r.repository),
+                                            filters.repository,
+                                          )
+                                        : id === "branch"
                                           ? valueChoices(
-                                              logged.map((r) => r.repository),
-                                              filters.repository,
+                                              logged.map((r) => r.branch),
+                                              filters.branch,
                                             )
-                                          : id === "branch"
-                                            ? valueChoices(
-                                                logged.map((r) => r.branch),
-                                                filters.branch,
-                                              )
-                                            : id === "guardrail_action"
-                                              ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
-                                              : id === "endpoint"
-                                                ? ENDPOINTS.map((e) => ({ value: e, label: e }))
-                                                : id === "min_cost"
-                                                  ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
-                                                  : id === "failed"
-                                                    ? [
-                                                        { value: "true", label: outcomeLabel(true) },
-                                                        { value: "false", label: outcomeLabel(false) },
-                                                      ]
-                                                    : id === "response_cache"
-                                                      ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
-                                                      : id === "min_duration_ms"
-                                                        ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
-                                                        : id === "stream"
-                                                          ? [
-                                                              { value: "true", label: t("logs.filter.streamed", "Streamed") },
-                                                              { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
-                                                            ]
-                                                          : id === "source_id"
-                                                            ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
-                                                            : SOURCES.map((s) => ({ value: s, label: sourceLabel(s) }));
+                                          : id === "guardrail_action"
+                                            ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
+                                            : id === "endpoint"
+                                              ? ENDPOINTS.map((e) => ({ value: e, label: e }))
+                                              : id === "min_cost"
+                                                ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
+                                                : id === "failed"
+                                                  ? [
+                                                      { value: "true", label: outcomeLabel(true) },
+                                                      { value: "false", label: outcomeLabel(false) },
+                                                    ]
+                                                  : id === "response_cache"
+                                                    ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
+                                                    : id === "min_duration_ms"
+                                                      ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
+                                                      : id === "stream"
+                                                        ? [
+                                                            { value: "true", label: t("logs.filter.streamed", "Streamed") },
+                                                            { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
+                                                          ]
+                                                        : id === "source_id"
+                                                          ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
+                                                          : SOURCES.map((s) => ({ value: s, label: sourceLabel(s) }));
   const current = (id: ChoiceFilterId): string | undefined => {
     const v = filters[id];
     return v === undefined ? undefined : String(v);
@@ -502,7 +502,9 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               ? keyName(value)
               : id === "member"
                 ? memberName(value)
-                : (choice(id).find((c) => c.value === value)?.label ?? value);
+                : id === "client"
+                  ? clientLabel(value)
+                  : (choice(id).find((c) => c.value === value)?.label ?? value);
   // Reported by offers the project's sources, so it shows where there are some, or one is chosen.
   // A session's prompts and agents are offered once a session is chosen, as a prompt's versions are once a prompt is.
   const filterIds = FILTER_IDS.filter(
@@ -530,26 +532,32 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               ? { groups: providerGroups, width: "sm" as const }
               : id === "key" || id === "member"
                 ? { withValues: id === "key" ? keyChoices : memberChoices, searchable: true }
-                : {
-                    values: choice(id),
-                    searchable:
-                      id === "group" ||
-                      id === "alias" ||
-                      id === "endpoint" ||
-                      id === "requested_model" ||
-                      id === "tag" ||
-                      id === "route_label" ||
-                      id === "feedback" ||
-                      id === "prompt" ||
-                      id === "source_id" ||
-                      id === "client_session",
-                    ...(id === "error_message"
-                      ? {
-                          operator: t("logs.filter.contains", "contains"),
-                          freeText: (text: string) => t("logs.filter.containsTyped", "Contains “{text}”", { text }),
-                        }
-                      : {}),
-                  }),
+                : id === "client"
+                  ? {
+                      withValues: (chip: ValuesChip) => <ClientChoices org={org} project={project} period={filters} chip={chip} />,
+                      searchable: true,
+                      width: "md" as const,
+                    }
+                  : {
+                      values: choice(id),
+                      searchable:
+                        id === "group" ||
+                        id === "alias" ||
+                        id === "endpoint" ||
+                        id === "requested_model" ||
+                        id === "tag" ||
+                        id === "route_label" ||
+                        id === "feedback" ||
+                        id === "prompt" ||
+                        id === "source_id" ||
+                        id === "client_session",
+                      ...(id === "error_message"
+                        ? {
+                            operator: t("logs.filter.contains", "contains"),
+                            freeText: (text: string) => t("logs.filter.containsTyped", "Contains “{text}”", { text }),
+                          }
+                        : {}),
+                    }),
         },
   );
   // A message from the list is what the gateway stored; a typed one can hold a key, which mustn't get into the address.

@@ -24,6 +24,7 @@ tracing.workspace = true
 uuid.workspace = true
 time.workspace = true
 rust_decimal.workspace = true
+regex.workspace = true
 futures.workspace = true
 metrics.workspace = true
 secrecy.workspace = true

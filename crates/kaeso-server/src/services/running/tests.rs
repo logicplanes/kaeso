@@ -41,7 +41,14 @@ fn a_request_is_running_until_its_live_is_dropped_and_then_says_how_it_ended() {
         (s.phase, s.tries, s.status, s.elapsed_ms),
         (Phase::Starting, 0, None, 1500)
     );
-    assert_eq!(s.client, "claude-code");
+    assert_eq!(
+        (
+            s.client.as_str(),
+            s.client_name.as_deref(),
+            s.client_version.as_deref()
+        ),
+        ("claude-code", Some("Claude Code"), Some("2.1.30"))
+    );
     assert!(!running.is_empty());
 
     live.end(200);

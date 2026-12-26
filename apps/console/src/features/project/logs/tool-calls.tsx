@@ -56,6 +56,7 @@ import {
   type Density,
   type FilterDef,
 } from "./toolbar";
+import { toolClientLabel } from "~/format/clients";
 import { toolCallStatus as statusOf, toolErrorLabel as errorLabel, TOOL_CALL_STATUSES, TOOL_ERROR_TYPES } from "~/format/labels";
 
 // Each kind is a page of its own, so switching draws the switch anew; whoever had the focus on it gets it back
@@ -198,7 +199,9 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
             col.mono({ id: "tool", header: t("logs.tools.tool", "Tool"), size: 240, minWidth: 112, priority: 1 }, (r: ToolCallView) => r.tool),
             col.status({ id: "status", header: common.status(), size: 120, priority: 1 }, (r: ToolCallView) => statusOf(r.status)),
             col.text({ id: "caller", header: t("logs.tools.caller", "Caller"), size: 180, priority: 2 }, (r: ToolCallView) => partyName(r.caller)),
-            col.text({ id: "client", header: t("logs.tools.client", "Client"), size: 160, priority: 3 }, (r: ToolCallView) => r.client || "—"),
+            col.text({ id: "client", header: t("logs.tools.client", "Client"), size: 160, priority: 3 }, (r: ToolCallView) =>
+              r.client ? toolClientLabel(r.client) : "—",
+            ),
             // A call a source reported names its server as the client wrote it, with no server of Kaeso's.
             col.text({ id: "mcp_server", header: t("logs.tools.server", "MCP server"), size: 160, priority: 3 }, (r: ToolCallView) =>
               r.server ? serverName(r.server) : (r.server_name ?? "—"),
@@ -457,7 +460,7 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
             { label: t("logs.tools.caller", "Caller"), value: partyName(c.caller) },
             ...(c.source_id ? [{ label: t("logs.filter.reportedBy", "Reported by"), value: <ReportedBy source={sources.source(c.source_id)} /> }] : []),
             ...(!c.server && c.server_name ? [{ label: t("logs.tools.server", "MCP server"), value: c.server_name }] : []),
-            { label: t("logs.tools.client", "Client"), value: c.client || "—" },
+            { label: t("logs.tools.client", "Client"), value: c.client ? toolClientLabel(c.client) : "—" },
             { label: t("logs.tools.onServer", "Name on the server"), value: c.upstream_tool, mono: true },
             { label: t("logs.tools.protocol", "MCP version"), value: c.protocol_version, mono: true },
             { label: t("logs.tools.sizes", "Request and answer"), value: `${formatBytes(c.request_bytes)} · ${formatBytes(c.response_bytes)}` },

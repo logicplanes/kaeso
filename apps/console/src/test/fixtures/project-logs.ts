@@ -144,6 +144,7 @@ export function clientGroup(overrides: Partial<ClientGroupView> = {}): ClientGro
     request_classes: ["auxiliary", "main", "subagent"],
     models: ["claude-opus-4-1"],
     clients: ["claude-code"],
+    other_clients: [],
     repositories: [],
     branches: [],
     ...overrides,

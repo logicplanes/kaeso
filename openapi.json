@@ -40337,16 +40337,100 @@
         "enum": [
           "codex",
           "claude-code",
+          "grok-build",
+          "github-copilot",
           "opencode",
-          "openai-python",
-          "openai-js",
-          "anthropic-python",
-          "anthropic-js",
-          "ai-sdk",
-          "curl",
           "gemini-cli",
           "antigravity",
+          "qwen-code",
+          "kimi-code",
+          "mistral-vibe",
+          "kilo-code",
+          "roo-code",
+          "cline",
+          "continue",
+          "crush",
+          "goose",
+          "zed",
+          "pi",
+          "letta-code",
+          "gptme",
+          "openclaw",
+          "hermes-agent",
+          "open-webui",
+          "lobehub",
+          "anythingllm",
+          "jan",
+          "n8n",
           "litellm",
+          "bifrost",
+          "kaeso-gateway",
+          "kaeso",
+          "openai-agents-python",
+          "openai-agents-js",
+          "google-adk",
+          "langchain",
+          "langchain-js",
+          "langchain4j",
+          "pydantic-ai",
+          "dspy",
+          "mastra",
+          "instructor",
+          "autogen",
+          "semantic-kernel",
+          "agent-framework",
+          "spring-ai",
+          "fantasy",
+          "ai-sdk",
+          "openai-python",
+          "openai-js",
+          "openai-go",
+          "openai-java",
+          "openai-ruby",
+          "anthropic-python",
+          "anthropic-js",
+          "anthropic-go",
+          "anthropic-java",
+          "anthropic-ruby",
+          "anthropic-php",
+          "anthropic-csharp",
+          "google-genai",
+          "mistral-python",
+          "cohere-python",
+          "ollama-python",
+          "ollama-js",
+          "huggingface-hub",
+          "huggingface-inference",
+          "python-requests",
+          "httpx",
+          "aiohttp",
+          "urllib3",
+          "python-urllib",
+          "node",
+          "undici",
+          "node-fetch",
+          "axios",
+          "got",
+          "bun",
+          "deno",
+          "go-http",
+          "java-http",
+          "okhttp",
+          "apache-httpclient",
+          "faraday",
+          "guzzle",
+          "curl",
+          "wget",
+          "httpie",
+          "hurl",
+          "k6",
+          "postman",
+          "insomnia",
+          "bruno",
+          "chrome",
+          "safari",
+          "firefox",
+          "edge",
           "other"
         ],
         "examples": [
@@ -40376,7 +40460,8 @@
           "models",
           "clients",
           "repositories",
-          "branches"
+          "branches",
+          "other_clients"
         ],
         "properties": {
           "agent_type": {
@@ -40412,6 +40497,12 @@
               "$ref": "#/components/schemas/ClientApp"
             },
             "description": "Up to three of the client apps Kaeso knows that sent its requests, as the\n`client` filter names them, such as `opencode`, in alphabetical order."
+          },
+          "other_clients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "converted_cost": {
             "type": [
@@ -55142,6 +55233,12 @@
               }
             ]
           },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "client_ip": {
             "type": "string",
             "description": "Client address."
@@ -64134,6 +64231,18 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_version": {
+            "type": [
+              "string",
+              "null"
             ]
           },
           "client_session_id": {

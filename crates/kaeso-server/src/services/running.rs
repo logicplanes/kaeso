@@ -1,9 +1,10 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
+use kaeso_store::clickhouse::clients::{ClientSeen, client_seen};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
@@ -116,7 +117,8 @@ struct Entry {
     user: Option<Uuid>,
     service_account: Option<Uuid>,
     source: Source,
-    client: &'static str,
+    user_agent: Option<Box<str>>,
+    client: OnceLock<ClientSeen>,
     started_at: OffsetDateTime,
     started: Instant,
     facts: Mutex<Facts>,
@@ -149,6 +151,13 @@ impl Entry {
 
     fn snap(&self, now: Instant) -> Snap {
         let facts = self.facts().clone();
+        // Named when a console first looks, so a request nobody watches doesn't wait for it.
+        let client = self.client.get_or_init(|| {
+            client_seen(
+                self.user_agent.as_deref().unwrap_or_default(),
+                self.source.as_str(),
+            )
+        });
         let status = self.status.load(Ordering::Relaxed);
         let duration = known(self.duration_ms.load(Ordering::Relaxed));
         Snap {
@@ -164,7 +173,9 @@ impl Entry {
             user: self.user,
             service_account: self.service_account,
             source: self.source.as_str().to_owned(),
-            client: self.client.to_owned(),
+            client: client.id.to_owned(),
+            client_name: client.name.clone(),
+            client_version: client.version.clone(),
             endpoint: facts.endpoint.to_owned(),
             ingress: facts.ingress.to_owned(),
             egress: facts.egress.map(str::to_owned),
@@ -202,6 +213,12 @@ pub struct Snap {
     pub service_account: Option<Uuid>,
     pub source: String,
     pub client: String,
+    /// Left out by gateways of versions before it, which other replicas may still run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_name: Option<String>,
+    /// Left out by gateways of versions before it, which other replicas may still run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_version: Option<String>,
     pub endpoint: String,
     pub ingress: String,
     pub egress: Option<String>,
@@ -365,7 +382,8 @@ impl Running {
             user: caller.user_id,
             service_account: caller.service_account_id,
             source: o.source,
-            client: kaeso_store::clickhouse::logs::client_of(o.user_agent.as_deref().unwrap_or("")),
+            user_agent: o.user_agent.as_deref().map(Box::from),
+            client: OnceLock::new(),
             started_at: o.started_at,
             started,
             facts: Mutex::new(Facts::of(o)),
