@@ -15,6 +15,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from "react";
 import { cn } from "../../utils/cn.js";
 import { observeResize } from "../../utils/observe-resize.js";
@@ -54,6 +55,52 @@ export const KAESO_APP_SIDEBAR_DEFAULT_VARIANTS = { area: "default", item: "defa
 // The rail's width is `--k-rail-width`, which an app around the console may set.
 const withRail = (panel: number) => `calc(var(--k-rail-width) + ${panel}px)`;
 const noop = () => undefined;
+
+interface LeftArea {
+  /** The pages the picture is of. */
+  of: HTMLElement;
+  copy: HTMLElement;
+  scrolled: number;
+}
+const listOf = (pages: Element) => pages.querySelector("[data-sidebar-list]");
+
+/**
+ * The pages of one area. The next one's fade in over a still picture of them, so the panel is never bare in between and a row
+ * both have stands still. A picture, since the rows themselves would follow the next page and lose their mark.
+ */
+function Pages({ arrives, left, children }: { arrives: boolean; left: RefObject<LeftArea | null>; children: ReactNode }) {
+  const own = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const el = own.current!;
+    const was = left.current;
+    left.current = null;
+    const motion = el.getAnimations?.() ?? [];
+    // React runs this once more for pages that stay, in development and after hiding them: those have no pages before them. And
+    // bars of a sidebar that still loaded would only be there longer.
+    const under = was && was.of !== el && motion.length && !was.copy.querySelector(".animate-skeleton") ? was.copy : null;
+    if (under) {
+      under.className = "absolute inset-0 -z-10 flex flex-col";
+      under.inert = true;
+      under.setAttribute("aria-hidden", "true");
+      for (const named of under.querySelectorAll("[id]")) named.removeAttribute("id");
+      el.parentElement!.append(under);
+      const list = listOf(under);
+      if (list) list.scrollTop = was!.scrolled;
+      void Promise.allSettled(motion.map((m) => m.finished)).then(() => under.remove());
+    }
+    return () => {
+      // It goes with the pages it lies under, also when these leave before they have faded in.
+      under?.remove();
+      // They are still in the page here, as they were last seen.
+      left.current = { of: el, copy: el.cloneNode(true) as HTMLElement, scrolled: listOf(el)?.scrollTop ?? 0 };
+    };
+  }, [left]);
+  return (
+    <div ref={own} className={cn("flex min-h-0 flex-1 flex-col", arrives && "area-over")}>
+      {children}
+    </div>
+  );
+}
 
 /** Holds the sidebar's state: whether its panel is hidden, and its width. `hideBelow` hides the panel in a narrow window until the person chooses. */
 const Provider = (props: SidebarProviderProps) => <SidebarState railed {...props} />;
@@ -108,12 +155,13 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
     if (was.hidden !== hidden && animate && column.current && panel.current) mod?.slide(column.current, panel.current, was.shown, shown, hidden, width);
   }, [shown, hidden, slide, width, mod]);
   // The first area is simply there; the next ones arrive.
+  const left = useRef<LeftArea | null>(null);
   const [last, setLast] = useState({ area: shownArea, arrives: false });
   if (last.area !== shownArea) setLast({ area: shownArea, arrives: true });
   const pages = (
-    <div key={shownArea} className={cn("flex min-h-0 flex-1 flex-col", last.arrives && "area-motion")}>
+    <Pages key={shownArea} arrives={last.arrives} left={left}>
       {content(shownArea)}
-    </div>
+    </Pages>
   );
   const nav = (
     <AreaCtx.Provider value={areas}>
@@ -129,7 +177,7 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
         {rail}
         {/* Sections, not divs: older apps for Mac pad the div that holds the collapse button. */}
         {floating ? (
-          <section className="flex h-full w-(--k-sidebar-width) min-w-0 flex-col bg-side">{pages}</section>
+          <section className="relative isolate flex h-full w-(--k-sidebar-width) min-w-0 flex-col bg-side">{pages}</section>
         ) : (
           <section
             className="app-sidebar-panel relative my-8 flex min-w-0 flex-1"
@@ -140,7 +188,7 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
           >
             <div
               ref={panel}
-              className={cn("flex h-full shrink-0 flex-col bg-side", over ? "rounded-panel shadow-raised" : "rounded-l-panel shadow-panel")}
+              className={cn("relative isolate flex h-full shrink-0 flex-col bg-side", over ? "rounded-panel shadow-raised" : "rounded-l-panel shadow-panel")}
               style={{ width: hidden ? width : "100%" }}
             >
               {pages}

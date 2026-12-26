@@ -352,8 +352,10 @@ export function ProjectTitle({ org, project, name, action }: { org: string; proj
   const projects = useQuery({ ...orgProjectsQuery(org), enabled: open }).data;
   const navigate = useNavigate();
   const recentProjects = useRecentProjects();
-  // Last used first, then by name.
-  const list = projects && byUse(projects, [], recentProjects);
+  // Last used first, then by name, as it was when the list opened: a chosen project is the last used one at once, and would
+  // jump to the top while the list still fades.
+  const [asOpened, setAsOpened] = useState(recentProjects);
+  const list = projects && byUse(projects, [], asOpened);
   const go = useSwitchProject(org, project);
   return (
     <AppSidebar.Title
@@ -364,7 +366,10 @@ export function ProjectTitle({ org, project, name, action }: { org: string; proj
         options: list?.map((p) => ({ value: p.id, label: p.name, href: sameElsewhere(org, project, p.id), leading: <ProjectPicture org={org} project={p} /> })),
         value: project,
         onValueChange: go,
-        onOpenChange: setOpen,
+        onOpenChange: (next) => {
+          if (next) setAsOpened(recentProjects);
+          setOpen(next);
+        },
         all: { label: t("shell.allProjects", "All projects"), onSelect: () => void navigate({ href: `${orgPath(org)}/projects` }) },
       }}
     >
