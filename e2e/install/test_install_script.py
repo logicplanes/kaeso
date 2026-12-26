@@ -1315,6 +1315,7 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
     [ ! -f "$S/up-hangs" ] || { touch "$S/upping"; exec sleep 60; }
     ! grep -qE ' [0-9a-f]{12}_' "$S/containers" 2>/dev/null || { echo "dependency failed to start: container has no healthcheck configured" >&2; exit 1; }
     [ ! -f "$S/up-fails" ] || { cat "$S/up-fails" >&2; exit 1; }
+    case "$*" in *caddy*) ;; *) [ ! -f "$S/network-in-use" ] || { echo "network kaeso_edge has active endpoints" >&2; exit 1; } ;; esac
     sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
   "ps -a --filter label=com.docker.compose.project=kaeso --format {{.State}} {{.ID}} {{.Names}} {{.Label \\"com.docker.compose.service\\"}}") cat "$S/containers" 2>/dev/null || : ;;
   "ps --filter label=com.docker.compose.project=kaeso --filter label=com.docker.compose.service=docker-proxy --format {{.ID}} {{.Status}}") cat "$S/proxy" 2>/dev/null || : ;;
@@ -1416,6 +1417,15 @@ def test_caddy_answers_until_the_new_gateway_runs(with_updater):
     assert result.returncode == 0, result.stdout + result.stderr
     ups = [call for call in with_updater.calls() if call.startswith("compose up -d ")]
     assert ups == [OTHERS_UP, "compose up -d --no-deps --wait --wait-timeout 900 caddy caddy-init", UPDATER_UP]
+
+
+def test_a_network_caddy_is_still_in_is_replaced_together_with_caddy(with_updater):
+    (with_updater.state / "with-caddy").touch()
+    (with_updater.state / "network-in-use").touch()
+    result = with_updater.run()
+    assert result.returncode == 0, result.stdout + result.stderr
+    ups = [call for call in with_updater.calls() if call.startswith("compose up -d ")]
+    assert ups == [OTHERS_UP, f"{OTHERS_UP} caddy caddy-init", UPDATER_UP]
 
 
 def test_the_installer_waits_for_an_update_and_ends_well_when_it_installed_the_release(with_updater):

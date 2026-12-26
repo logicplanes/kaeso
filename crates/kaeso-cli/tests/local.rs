@@ -1174,6 +1174,29 @@ fn slowly(steps: &[&str]) -> String {
     script
 }
 
+#[tokio::test]
+async fn a_network_caddy_is_still_in_is_replaced_together_with_caddy() {
+    let machine = Machine::new("network").await;
+    machine.set(
+        "at-up",
+        "case \"$*\" in *caddy*) ;; *) echo 'network kaeso-local_edge has active endpoints' >&2; exit 1 ;; esac\n",
+    );
+    let ran = machine.run(&["up", "--no-updater"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let ups: Vec<String> = machine
+        .calls()
+        .into_iter()
+        .filter(|call| call.starts_with("compose up "))
+        .collect();
+    assert_eq!(
+        ups,
+        [
+            "compose up --detach --wait --wait-timeout 900 gateway postgres",
+            "compose up --detach --wait --wait-timeout 900 gateway postgres caddy caddy-init",
+        ]
+    );
+}
+
 const SLOW: [&str; 3] = [
     "postgres Up 1 second (health: starting), gateway Created, caddy Created",
     "postgres Up 9 seconds (healthy), gateway Up 1 second (health: starting), caddy Created",
@@ -1183,7 +1206,13 @@ const SLOW: [&str; 3] = [
 #[tokio::test]
 async fn a_slow_start_says_what_it_waits_for_as_that_changes() {
     let machine = Machine::new("slow").await;
-    machine.set("at-up", &slowly(&SLOW));
+    // Caddy starts on its own, once the others run.
+    let caddy = slowly(&SLOW[2..]);
+    let others = slowly(&SLOW[..2]);
+    machine.set(
+        "at-up",
+        &format!("case \"$*\" in *--no-deps*)\n{caddy};;\n*)\n{others};;\nesac\n"),
+    );
     let ran = machine.run(&["up", "--no-updater"]).await;
     assert_eq!(ran.code, 0, "{}", ran.err);
     let (_, waits) = ran.err.split_once("a few minutes…\n").unwrap();
@@ -1352,8 +1381,7 @@ mod beside_the_updater {
 
     use super::*;
 
-    const FIRST: &str =
-        "compose up --detach --wait --wait-timeout 900 caddy caddy-init gateway postgres";
+    const FIRST: &str = "compose up --detach --wait --wait-timeout 900 gateway postgres";
     const LAST: &str = "compose up --detach --wait --wait-timeout 900 updater";
     const FORGET: &str = "compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c";
 
@@ -1866,9 +1894,8 @@ mod beside_the_updater {
         std::fs::remove_file(machine.fake.join("updates-itself")).unwrap();
         let ran = machine.run(&["up"]).await;
         assert_eq!(ran.code, 0, "{}", ran.err);
-        let whole = "compose up --detach --wait --wait-timeout 900";
-        assert!(machine.calls().iter().any(|c| c == whole));
-        changed_only_while_it_stood_still(&machine, whole);
+        assert!(machine.calls().iter().any(|c| c == FIRST));
+        changed_only_while_it_stood_still(&machine, FIRST);
         assert_eq!(updater(&machine), "running");
     }
 }

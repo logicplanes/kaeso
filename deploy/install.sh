@@ -1026,9 +1026,15 @@ start_services() {
     esac
   done
   # shellcheck disable=SC2086
-  docker compose up -d --wait --wait-timeout 900 $others || return
-  # shellcheck disable=SC2086
-  [ -z "$caddy" ] || docker compose up -d --no-deps --wait --wait-timeout 900 $caddy || return
+  if docker compose up -d --wait --wait-timeout 900 $others; then
+    # shellcheck disable=SC2086
+    [ -z "$caddy" ] || docker compose up -d --no-deps --wait --wait-timeout 900 $caddy || return
+  else
+    # A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too.
+    grep -q 'has active endpoints' "$log" || return
+    # shellcheck disable=SC2086
+    docker compose up -d --wait --wait-timeout 900 $others $caddy || return
+  fi
   [ -n "$has_updater" ] || return 0
   refresh_proxy && docker compose up -d --wait --wait-timeout 900 updater && held=
 }

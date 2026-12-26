@@ -451,6 +451,9 @@ async fn all_up(install: &Install, progress: &Progress<'_>) -> Outcome<docker::R
     let mut ran = compose_up(install, progress, &[], &first).await?;
     if ran.ok() && !caddy.is_empty() {
         ran = compose_up(install, progress, &["--no-deps"], &caddy).await?;
+    } else if ran.err.contains("has active endpoints") {
+        // A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too.
+        ran = compose_up(install, progress, &[], &[first, caddy].concat()).await?;
     }
     if !ran.ok() || !has_updater {
         return Ok(ran);
