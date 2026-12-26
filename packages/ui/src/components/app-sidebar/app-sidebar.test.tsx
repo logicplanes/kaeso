@@ -1076,9 +1076,53 @@ it("lets another area's pages arrive while the first ones are simply there", () 
     </AppSidebar.Provider>
   );
   const { rerender } = render(app("home"));
-  expect(screen.getByText("home").parentElement).not.toHaveClass("area-motion");
+  expect(screen.getByText("home").parentElement).not.toHaveClass("area-over");
   rerender(app("settings"));
-  expect(screen.getByText("settings").parentElement).toHaveClass("area-motion");
+  expect(screen.getByText("settings").parentElement).toHaveClass("area-over");
+  expect(screen.queryByText("home"), "nothing stays where nothing moves").not.toBeInTheDocument();
+});
+
+it("keeps the pages before under the next ones until those have faded in, as they were seen and out of reach", async () => {
+  let done = () => {};
+  const finished = new Promise<void>((resolve) => (done = resolve));
+  const animated = Object.getOwnPropertyDescriptor(Element.prototype, "getAnimations");
+  Object.defineProperty(Element.prototype, "getAnimations", {
+    configurable: true,
+    value(this: Element) {
+      return this.classList.contains("area-over") ? [{ finished }] : [];
+    },
+  });
+  onTestFinished(() => {
+    if (animated) Object.defineProperty(Element.prototype, "getAnimations", animated);
+    else Reflect.deleteProperty(Element.prototype, "getAnimations");
+  });
+  const app = (area: string, page: string) => (
+    <AppSidebar.Provider>
+      <AppSidebar
+        area={area}
+        rail={<Rail />}
+        panel={(shown) => (
+          <AppSidebar.Content>
+            <p id={`${shown}-id`}>{`${shown} on ${page}`}</p>
+          </AppSidebar.Content>
+        )}
+      />
+    </AppSidebar.Provider>
+  );
+  const { rerender } = render(app("home", "home"));
+  screen.getByText("home on home").parentElement!.scrollTop = 40;
+  rerender(app("project", "project"));
+  const old = screen.getByText("home on home");
+  const copy = old.closest("[inert]") as HTMLElement;
+  expect(copy).toHaveAttribute("aria-hidden", "true");
+  expect(copy).toHaveClass("-z-10", "absolute");
+  expect(old.parentElement!.scrollTop).toBe(40);
+  expect(document.getElementById("home-id")).toBeNull();
+  const panel = document.querySelector("[data-sidebar-panel]")!;
+  expect(panel.querySelector("[data-sidebar-list]"), "the new ones come first").toContainElement(screen.getByText("project on project"));
+  done();
+  await waitFor(() => expect(screen.queryByText("home on home")).not.toBeInTheDocument());
+  expect(screen.getByText("project on project")).toBeInTheDocument();
 });
 
 it("gives each part's element to its ref", () => {

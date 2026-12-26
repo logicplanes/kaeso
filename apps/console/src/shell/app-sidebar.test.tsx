@@ -714,6 +714,31 @@ describe("the project's name", () => {
     expect(within(nav).queryByRole("link", { name: "Playground" })).not.toBeInTheDocument();
   });
 
+  it("keeps the order of the list while it closes after a choice, and has the new one the next time", async () => {
+    signedIn();
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const open = async (name: string) => user.click(await within(nav).findByRole("button", { name, description: "Switch project" }));
+    await open("Checkout assistant");
+    await screen.findByRole("option", { name: "Support triage" });
+    const order = () =>
+      [...document.querySelectorAll("[role=option]")]
+        .map((o) => o.textContent)
+        .filter((name) => /Checkout assistant|Support triage/.test(name ?? ""))
+        .join();
+    const orders = new Set([order()]);
+    const watch = new MutationObserver(() => order().includes(",") && orders.add(order()));
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    onTestFinished(() => watch.disconnect());
+    await user.click(screen.getByRole("option", { name: "Support triage" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
+    await waitFor(() => expect(screen.queryByRole("option")).not.toBeInTheDocument());
+    expect([...orders]).toHaveLength(1);
+    await open("Support triage");
+    await screen.findByRole("option", { name: "Checkout assistant" });
+    expect(order()).not.toBe([...orders][0]);
+  });
+
   it("switches project all the same when its rights can't be asked for, and leaves saying so to the page", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/limits", page([]));
