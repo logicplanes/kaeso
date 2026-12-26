@@ -50,18 +50,19 @@ describe("the sign-in address", () => {
 });
 
 describe("the public pages", () => {
-  it.each([
+  it.each<[path: string, title: string, install?: Parameters<typeof methods>[0]]>([
     ["/sign-up", "Create an account"],
-    ["/setup", "This page needs the setup link"],
+    ["/setup", "This page needs the setup link", { set_up: false }],
+    ["/setup", "Kaeso is set up"],
     ["/invite", "This page needs the invitation link"],
     ["/auth/magic-link", "This page needs the sign-in link"],
     ["/auth/password-reset", "Reset your password"],
     ["/auth/signup", "This page needs the sign-up link"],
     ["/me/email/confirm", "This page needs the confirmation link"],
     ["/unsubscribe", "This page needs the unsubscribe link"],
-  ])("open %s without a session", async (path, title) => {
+  ])("open %s without a session: %s", async (path, title, install) => {
     signedOut();
-    on("GET", "auth/methods", methods({ sign_up: true }));
+    on("GET", "auth/methods", methods({ sign_up: true, ...install }));
     await renderApp(path);
     expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeInTheDocument();
   });
