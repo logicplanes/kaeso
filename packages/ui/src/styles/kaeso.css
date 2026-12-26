@@ -1583,6 +1583,7 @@
 @utility phone-picker {
   position: fixed;
   width: auto;
+  height: auto;
   inset: calc(56px + env(safe-area-inset-top, 0px)) 8px var(--k-foot);
 }
 /* The grip a layer is dragged away by, at the middle of its head. */
@@ -2533,6 +2534,7 @@
     --k-bg-raised: #1a1a1a;
     --k-raised-hover: #242424;
     --k-item-hover: #282828;
+    --k-item-chosen: #363636;
     --k-fill-1: #212121;
     --k-fill-2: #2c2c2c;
     --k-fill-3: #363636;
@@ -2579,17 +2581,10 @@
 /* The search window: as high for one result as for many, so its head stands still in the middle of the window while someone types. */
 @utility palette-room {
   height: min(512px, calc(100dvh - 2 * max(24px, var(--k-shell-titlebar, 0px))));
-  @variant foot {
-    height: auto;
-  }
 }
 /* One of its rows is always chosen, and the eye has to land on it at once. */
 @utility palette-tone {
-  --k-item-hover: var(--k-fill-2);
-  --k-item-pressed: var(--k-fill-3);
-  @variant night {
-    --k-item-hover: var(--k-fill-3);
-  }
+  --k-item-hover: var(--k-item-chosen, var(--k-fill-2));
 }
 @utility picker-limits {
   max-height: min(480px, 70dvh);

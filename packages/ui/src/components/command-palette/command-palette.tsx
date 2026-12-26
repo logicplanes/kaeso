@@ -302,8 +302,8 @@ function Palette({
     <div
       ref={rootRef}
       className={cn(
-        "relative flex min-h-0 flex-col overflow-hidden palette-tone",
-        inline ? "w-640 max-w-full palette-room rounded-palette layer-tone bg-raised shadow-dialog" : "flex-1",
+        "relative flex min-h-0 flex-col overflow-hidden",
+        inline ? "w-640 max-w-full palette-room rounded-dialog layer-tone bg-raised shadow-dialog" : "flex-1",
       )}
     >
       <CommandList
@@ -312,6 +312,7 @@ function Palette({
         aria-label={t("commandPalette.results", "Results")}
         size="lg"
         height="fill"
+        className="palette-tone"
         match={everything}
         counts={counts}
         found={found}
@@ -427,7 +428,7 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(fu
             aria-label={t("commandPalette.label", "Command palette")}
             initialFocus={focus.initialFocus}
             finalFocus={focus.finalFocus}
-            className="flex w-640 max-w-full palette-room flex-col overflow-hidden rounded-palette layer-tone bg-raised text-fg shadow-dialog outline-none foot:phone-picker foot:phone-plate"
+            className="flex w-640 max-w-full palette-room flex-col overflow-hidden rounded-dialog layer-tone bg-raised text-fg shadow-dialog outline-none foot:phone-picker foot:phone-plate"
           >
             {layer.phone && <PhoneLayerHead />}
             <Palette key={session} {...props} close={() => setOpen(false)} />

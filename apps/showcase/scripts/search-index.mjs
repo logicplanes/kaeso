@@ -33,7 +33,9 @@ export function shownWords(code, skip = new Set()) {
 export function buildSearchIndex(pages, registry) {
   const all = registry.components.flatMap((e) => e.components.map((c) => ({ entry: e.entry, c })));
   const held = new Map(pages.map((p) => [p.slug, []]));
-  const claimed = new Set();
+  // What only stands in a component's place while it loads is a state of that component, found under its name alone.
+  const standIns = new Set(pages.map((p) => p.pending).filter(Boolean));
+  const claimed = new Set(all.filter((x) => standIns.has(x.c.name)).map((x) => x.c));
   for (const page of pages) {
     const names = (page.import ?? page.title.replace(/\s+/g, "")).split(",").map((n) => n.trim());
     const entry = page.entry ?? page.slug;

@@ -22,6 +22,8 @@ export interface DemoPage {
   group: string;
   entry?: string;
   import?: string;
+  /** What stands in the component's place while its code loads: a state of it, so it has no entry of its own. */
+  pending?: string;
   barrel?: boolean;
   source?: string;
   keyboard?: string[][];

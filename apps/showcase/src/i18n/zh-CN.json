@@ -482,7 +482,6 @@
   "Send a prompt to all columns: responses stream in, reasoning first. Add Claude Haiku 4.5 to see a rate-limit error and Retry.": "向所有列发送提示词：响应以流式返回，推理在前。添加 Claude Haiku 4.5 可查看速率限制错误和“重试”。",
   "Send and stop": "发送和停止",
   "Send budget alerts": "发送预算提醒",
-  "On a nested page, the button before the search goes back a page.": "在嵌套页面上，搜索框前的按钮返回上一页。",
   "Send with ⌘ Enter": "使用 ⌘ Enter 发送",
   "Send: the Send button, Enter in the text box (see `submitOn`), or ⌘ Enter (Ctrl Enter). Not called for a prompt that is empty or only spaces, while disabled, sending or streaming, or while an input method is composing.": "发送：点击发送按钮、在文本框中按 Enter（见 `submitOn`）或 ⌘ Enter（Ctrl Enter）。提示词为空或只有空格、处于禁用、发送中或流式输出中，以及输入法正在组字时不会调用。",
   "Sequences": "按键序列",
@@ -826,7 +825,6 @@
   "…rows under group headers.": "……分组标题下的行。",
   "Enter in a single-line field and ⌘/Ctrl+Enter call this on every layer; pass the action of the layer shown.": "在每一层上，在单行字段中按 Enter 或按 ⌘/Ctrl+Enter 时调用；传入当前显示层的操作。",
   "Enter in a single-line field and ⌘/Ctrl+Enter anywhere call this (usually the primary action); Enter in a text area, a search field, a combobox or a picker, and the Enter that confirms an input method's text, keep their own meaning.": "在单行字段中按 Enter 或在任意位置按 ⌘/Ctrl+Enter 时调用（通常是主要操作）；在多行文本框、搜索框、组合框或选择器中按 Enter，以及用于确认输入法文字的 Enter，都保留其自身的作用。",
-  "Search everything and do it from the keyboard, with ⌘K or Ctrl+K. It opens in the middle of the window and keeps one height, so nothing moves while someone types. A search finds what stands on nested pages, too, forgives typing mistakes and marks the letters it found; the group with the best hit comes first. Escape closes; on a nested page it clears the search, then goes back a page. ⌘K does nothing while another dialog is open.": "用键盘搜索一切并立即执行，按 ⌘K 或 Ctrl+K 打开。它在窗口中央打开并保持同一高度，因此输入时没有任何东西移动。搜索也会找到嵌套页面上的内容，容许输入错误，并标出找到的字母；最佳结果所在的分组排在最前。Escape 关闭；在嵌套页面上先清空搜索，再返回上一页。另一个对话框打开时，⌘K 不起作用。",
   "Called when the action is confirmed; return a promise to keep the dialog busy until it ends. It closes when the promise resolves and stays open for another try when it rejects, so toast the error there.": "确认操作时调用；返回一个 Promise，可让对话框在其结束前保持忙碌状态。Promise 完成时对话框关闭，被拒绝时保持打开以便重试，此时请用 toast 显示错误。",
   "The accessible name of the diagram: what it shows, such as \"Route of checkout requests\". Defaults to \"Flow diagram\"; screen readers hear each node and each connection after it.": "图表的无障碍名称：说明它展示的内容，例如“结账请求的路径”。默认为“流程图”；屏幕阅读器随后会读出每个节点和每条连接。",
   "A filled field (`default`), a quiet one for toolbars (`ghost`), or a quiet one in full text colour for column headers (`header`).": "填充字段（`default`）、用于工具栏的低调字段（`ghost`），或用于列标题、使用完整文字颜色的低调字段（`header`）。",
@@ -1435,7 +1433,6 @@
   "What follows shows: \"Per day, UTC\".": "下方内容所展示的是什么：“Per day, UTC”。",
   "The commands, in groups with a heading each. An item's `hint` says where it belongs, `keywords` what else people call it, `leading` draws a mark in place of its `icon`, `action` names what Enter does with it, and `children` open a page of their own.": "命令，按组排列，每组带一个标题。条目的 `hint` 说明它属于哪里，`keywords` 是人们对它的其他叫法，`leading` 用标志代替它的 `icon`，`action` 说明按 Enter 会做什么，`children` 打开它自己的页面。",
   "The line at the foot that says what Enter does with the chosen row and what Escape does (default true).": "底部的一行，说明按 Enter 会对所选行做什么，以及按 Escape 会做什么（默认 true）。",
-  "The window of a `CommandPalette` while its code loads, so it opens at the press and shows what is typed meanwhile.": "`CommandPalette` 的代码加载期间显示的窗口：按下按键即打开，并显示此时输入的内容。",
-  "What was typed so far.": "目前已输入的内容。",
-  "Where a search can go on, such as another site's search: rows under what it found, and in its place when it found nothing.": "搜索可以继续的去处，例如另一个网站的搜索：显示在结果下方；没有结果时显示在结果的位置。"
+  "Where a search can go on, such as another site's search: rows under what it found, and in its place when it found nothing.": "搜索可以继续的去处，例如另一个网站的搜索：显示在结果下方；没有结果时显示在结果的位置。",
+  "Where its code loads on demand, `CommandPalettePending` holds its place with what is typed meanwhile.": "代码按需加载时，`CommandPalettePending` 会先占住它的位置，并显示此时输入的内容。"
 }

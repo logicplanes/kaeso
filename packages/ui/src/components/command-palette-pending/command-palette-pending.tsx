@@ -27,7 +27,7 @@ export const CommandPalettePending = forwardRef<HTMLDivElement, CommandPalettePe
         aria-busy
         aria-label={t("commandPalette.label", "Command palette")}
         className={cn(
-          "palette-room max-w-full rounded-palette layer-tone bg-raised text-fg shadow-dialog foot:phone-picker foot:phone-plate foot:pt-20",
+          "palette-room max-w-full rounded-dialog layer-tone bg-raised text-fg shadow-dialog foot:phone-picker foot:phone-plate",
           KAESO_COMMAND_PALETTE_PENDING_VARIANTS.size.md.classes,
           className,
         )}

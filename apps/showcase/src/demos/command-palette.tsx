@@ -83,7 +83,8 @@ export const meta = {
   description: "One place to find a page, a person or a model and to do something about it, without leaving the keyboard.",
   group: "Components",
   entry: "command-palette",
-  import: "CommandPalette, CommandPalettePending",
+  import: "CommandPalette",
+  pending: "CommandPalettePending",
   keyboard: [
     ["mod K", "Opens"],
     ["Up Down", "Moves"],
@@ -98,7 +99,14 @@ export const meta = {
     "After typing pauses, a screen reader hears how many results match.",
   ],
 };
-export const examples = [{ id: "basic", title: "Basic", fn: "Basic" }];
+export const examples = [
+  {
+    id: "basic",
+    title: "Basic",
+    fn: "Basic",
+    description: "Where its code loads on demand, `CommandPalettePending` holds its place with what is typed meanwhile.",
+  },
+];
 export function Basic() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -143,7 +151,7 @@ export function States() {
           <CommandPalette inline groups={groups} defaultQuery="zzz" />
         </div>
       </StateSection>
-      <StateSection title="Loading, and while its code loads">
+      <StateSection title="Loading groups, and while its own code loads">
         <div className="flex flex-col gap-24">
           <CommandPalette inline groups={[{ label: "Keys", items: [], loading: true }, groups[1]!]} />
           <div className="relative h-560 overflow-hidden contain-layout">

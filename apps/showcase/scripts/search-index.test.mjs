@@ -40,6 +40,14 @@ test("a page holds what it imports and its parts, not the rest of a shared entry
   assert.deepEqual(index["dialog"], { parts: ["Dialog.Title"], props: ["open", "children"], description: "", examples: [] });
 });
 
+test("what stands in a component's place while it loads has no entry of its own, on its page or as one no page holds", () => {
+  const { index, missing } = buildSearchIndex([page("dialog", { title: "Dialog", pending: "Lonely" })], {
+    components: registry.components.filter((e) => ["dialog", "orphans"].includes(e.entry)),
+  });
+  assert.deepEqual(index["dialog"].parts, ["Dialog.Title"]);
+  assert.deepEqual(missing, []);
+});
+
 test("an import from another entry and a component nobody imports still reach a page; others are reported", () => {
   const { index, missing } = buildSearchIndex([page("toast", { import: "toast" }), page("date-picker", { import: "DatePicker, Calendar" })], registry);
   assert.ok(index["toast"].parts.includes("Toaster") && index["toast"].props.includes("timeout"));

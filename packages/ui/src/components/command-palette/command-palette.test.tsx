@@ -270,7 +270,7 @@ describe("CommandPalette", () => {
     expect(ref.current).toBe(screen.getByRole("dialog", { name: "Command palette" }));
     unmount();
     render(<CommandPalette ref={ref} inline groups={groups()} />);
-    expect(ref.current).toHaveClass("rounded-palette");
+    expect(ref.current).toHaveClass("rounded-dialog");
     expect(ref.current).toContainElement(screen.getByRole("combobox"));
   });
 });

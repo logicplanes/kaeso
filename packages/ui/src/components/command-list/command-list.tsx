@@ -53,7 +53,7 @@ const SIZES = {
     row: 34,
     finger: 48,
     row2: 52,
-    item: "rounded-palette-item gap-10 px-12 coarse:min-h-48",
+    item: "h-full gap-10 px-12",
     render: "gap-10",
     caption: "px-18",
     phone: "foot:mx-8",
