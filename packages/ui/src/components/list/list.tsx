@@ -53,6 +53,8 @@ export interface ListItemData {
   title: ReactNode;
   textValue?: string | undefined;
   subtitle?: ReactNode | undefined;
+  /** A quiet line under the title and the subtitle beside it, in a row no taller for it; a phone's row, which has its second line already, leaves it out. */
+  note?: ReactNode | undefined;
   glyph?: ReactNode | undefined;
   leading?: ReactNode | undefined;
   displayId?: string | undefined;
@@ -701,6 +703,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   const lines = narrow && !roomy && !!(item.meta || item.date);
   const stacked = (card || lines || roomy) && !!item.subtitle;
   const wraps = stacked && wrapSubtitle;
+  const noted = !!item.note && !stacked && !lines;
   const off = !!item.disabled;
   const leading = selectable && selectOnLeading === "instead" ? undefined : item.leading;
   const over = selectable && selectOnLeading === "over" && !!leading;
@@ -801,45 +804,48 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
               lines ? cn("grid min-w-0 items-start gap-y-2", item.actions || trailing ? "grid-cols-row-actions gap-x-8" : "grid-cols-1") : "contents",
             )}
           >
-            <span
-              className={cn(
-                lines && stacked
-                  ? "contents"
-                  : cn("flex min-w-0 flex-1", !lines && "row-gives:min-w-1/3", stacked ? "flex-col items-start gap-2" : "items-baseline gap-8"),
-              )}
-            >
-              {typeof item.title === "string" ? (
-                <Text truncate weight="medium" tone={off ? "inherit" : "default"} className={cn("min-w-0 shrink", stacked && "max-w-full")}>
-                  {item.title}
-                </Text>
-              ) : (
-                <span className={cn("min-w-0 truncate font-medium", off ? "text-inherit" : "text-fg", stacked && "max-w-full")}>{item.title}</span>
-              )}
-              {item.subtitle &&
-                (stacked ? (
-                  <TruncatedText
-                    wrap={wraps}
-                    className={cn(
-                      "min-w-0 max-w-full text-small",
-                      off ? "text-fg-disabled" : "text-fg-secondary",
-                      lines && (item.actions || trailing) && "col-span-2",
-                    )}
-                  >
-                    {item.subtitle}
-                  </TruncatedText>
-                ) : keepSubtitle ? (
-                  <span className={cn("min-w-min flex-1 basis-0 text-small whitespace-nowrap", off ? "text-fg-disabled" : "text-fg-secondary")}>
-                    {item.subtitle}
-                  </span>
+            <span className={noted ? "flex min-w-0 flex-1 flex-col" : "contents"}>
+              <span
+                className={cn(
+                  lines && stacked
+                    ? "contents"
+                    : cn("flex min-w-0", !noted && "flex-1", !lines && "row-gives:min-w-1/3", stacked ? "flex-col items-start gap-2" : "items-baseline gap-8"),
+                )}
+              >
+                {typeof item.title === "string" ? (
+                  <Text truncate weight="medium" tone={off ? "inherit" : "default"} className={cn("min-w-0 shrink", stacked && "max-w-full")}>
+                    {item.title}
+                  </Text>
                 ) : (
-                  // Beside the title it takes the room the meta and the date leave; once that is too little to read (a lone
-                  // "P", "To"), it steps aside, as a table drops a column, instead of showing a sliver.
-                  <span className="subtitle-room min-w-0 flex-1 basis-0">
-                    <TruncatedText className={cn("block subtitle-sliver:invisible", off ? "text-fg-disabled" : "text-fg-secondary")}>
+                  <span className={cn("min-w-0 truncate font-medium", off ? "text-inherit" : "text-fg", stacked && "max-w-full")}>{item.title}</span>
+                )}
+                {item.subtitle &&
+                  (stacked ? (
+                    <TruncatedText
+                      wrap={wraps}
+                      className={cn(
+                        "min-w-0 max-w-full text-small",
+                        off ? "text-fg-disabled" : "text-fg-secondary",
+                        lines && (item.actions || trailing) && "col-span-2",
+                      )}
+                    >
                       {item.subtitle}
                     </TruncatedText>
-                  </span>
-                ))}
+                  ) : keepSubtitle ? (
+                    <span className={cn("min-w-min flex-1 basis-0 text-small whitespace-nowrap", off ? "text-fg-disabled" : "text-fg-secondary")}>
+                      {item.subtitle}
+                    </span>
+                  ) : (
+                    // Beside the title it takes the room the meta and the date leave; once that is too little to read (a lone
+                    // "P", "To"), it steps aside, as a table drops a column, instead of showing a sliver.
+                    <span className="subtitle-room min-w-0 flex-1 basis-0">
+                      <TruncatedText className={cn("block subtitle-sliver:invisible", off ? "text-fg-disabled" : "text-fg-secondary")}>
+                        {item.subtitle}
+                      </TruncatedText>
+                    </span>
+                  ))}
+              </span>
+              {noted && <TruncatedText className={cn("text-caption font-regular", off ? "text-fg-disabled" : "text-fg-secondary")}>{item.note}</TruncatedText>}
             </span>
             {lines && (item.actions || trailing) && (
               <span className="col-start-2 row-start-1 flex h-24 shrink-0 items-center gap-2">
