@@ -43,6 +43,8 @@ Die Bibliothek ist mit `"use client"` gekennzeichnet. Eine Server-Komponente, et
 
 <CodeView code={clientComponent} />
 
+Ein Server kennt das Fenster nicht. `List`, `Toolbar` und andere Komponenten, die auf dem Smartphone anders aussehen, zeichnet er deshalb für ein breites Fenster, und sie ändern sich, sobald die Seite läuft. Wissen Sie, dass ein Teil für ein Smartphone ist, etwa weil Ihr Server beide Fassungen zeichnet und eine Media Query eine davon zeigt, umschließen Sie ihn mit `PhoneMarkup`: Dann hat er von Anfang an die Form fürs Smartphone.
+
 ## Sprachen
 
 Die Komponenten sprechen Englisch, Deutsch und vereinfachtes Chinesisch. Ohne `LocaleProvider` ist alles Englisch; mit einem folgen der eigene Text der Komponenten und die Formatierer seiner Sprache, und der Katalog lädt erst, wenn er gebraucht wird. Nehmen Sie die Formatierer in Ihren eigenen Komponenten aus `useFormatters()`, damit jede Seite in ihrer eigenen Sprache formatiert, auch wenn ein Server mehrere zugleich rendert.

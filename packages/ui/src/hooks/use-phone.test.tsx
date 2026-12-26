@@ -5,7 +5,9 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { screenOf } from "../../test/phone.js";
 import { matchesOn, type Screen } from "../../test/screen.js";
-import { isPhone, PHONE, useCompact, useMediaQuery, usePhone, usePhoneSheet } from "./use-phone.js";
+import { PhoneMarkup } from "../utils/phone-markup.js";
+import { useCompact, usePhone } from "./use-compact.js";
+import { isPhone, PHONE, useMediaQuery, usePhoneSheet } from "./use-phone.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -57,5 +59,16 @@ describe("what a phone is", () => {
     expect(renderToString(<Page />)).toContain("false true");
     render(<Page />);
     expect(screen.getByRole("paragraph")).toBeInTheDocument();
+  });
+
+  it("is one on a server that draws for a phone", () => {
+    const Page = () => <p>{[usePhone(), useCompact(), useMediaQuery("(min-width: 1024px)")].join(" ")}</p>;
+    expect(
+      renderToString(
+        <PhoneMarkup>
+          <Page />
+        </PhoneMarkup>,
+      ),
+    ).toContain("true true false");
   });
 });

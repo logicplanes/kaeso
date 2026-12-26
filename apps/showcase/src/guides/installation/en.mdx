@@ -43,6 +43,8 @@ The library is marked `"use client"`. A server component, as in Next.js, can ren
 
 <CodeView code={clientComponent} />
 
+A server doesn't know the window, so `List`, `Toolbar` and other components that look different on a phone are drawn there for a wide window, and change once the page runs. Where you know that markup is for a phone, for example because your server draws both and a media query shows one, wrap it in `PhoneMarkup`: it then has a phone's form from the start.
+
 ## Languages
 
 The components speak English, German and Simplified Chinese. Without a `LocaleProvider` everything is English; with one, the components' own text and the formatters follow its language, and the catalog loads only when it is needed. In your own components, take the formatters from `useFormatters()` so each page formats in its own language, also when a server renders several at once.

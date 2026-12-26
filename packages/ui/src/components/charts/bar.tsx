@@ -3,7 +3,7 @@ import { scaleBand } from "d3-scale";
 import { radius } from "@logicplanes/kaeso-tokens";
 import { scaleLinear } from "./linear-scale.js";
 import { cn } from "../../utils/cn.js";
-import { useCompact } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-compact.js";
 import { useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import {
