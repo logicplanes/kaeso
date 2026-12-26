@@ -17,6 +17,10 @@ pub const REFUSED: u8 = 3;
 const KEPT: [&str; 4] = ["updater", "updater-init", "docker-proxy", "docker-filter"];
 const PROXIES: [&str; 2] = ["docker-proxy", "docker-filter"];
 const SWITCHED: [&str; 2] = ["gateway", "console"];
+// Compose removes every container it replaces before it starts the first new one, and starts Caddy after the gateway.
+// Together with the others, Caddy would be away for as long as the gateway migrates, with nothing left to answer that
+// Kaeso is being updated. So the others come first, and then Caddy as at the end of every other update.
+const LAST: [&str; 2] = ["caddy", "caddy-init"];
 const KAESO_IMAGES: &str = "ghcr.io/logicplanes/kaeso-";
 
 fn say(text: &str) {
@@ -197,9 +201,20 @@ pub fn run(bin: &Path, args: &[String]) -> u8 {
                     REFUSED
                 }
                 Ok(Ok(names)) => {
+                    let (last, first): (Vec<String>, Vec<String>) = names
+                        .into_iter()
+                        .partition(|name| LAST.contains(&name.as_str()));
                     let mut call = owned(&["up", "--detach", "--wait", "--wait-timeout"]);
+                    call.push(wait.clone());
+                    call.extend(first);
+                    let code = compose(bin, &call);
+                    if code != DONE || last.is_empty() {
+                        return code;
+                    }
+                    let mut call =
+                        owned(&["up", "--detach", "--no-deps", "--wait", "--wait-timeout"]);
                     call.push(wait);
-                    call.extend(names);
+                    call.extend(last);
                     compose(bin, &call)
                 }
             }
@@ -416,6 +431,28 @@ mod tests {
         }
 
         #[test]
+        fn caddy_answers_until_the_new_gateway_runs_and_stays_when_it_does_not() {
+            let _turn = turn();
+            let image = format!("ghcr.io/logicplanes/kaeso-console:40.2.1@sha256:{D}");
+            let caddy = format!(
+                r#","caddy":{{"image":"{image}"}},"caddy-init":{{"image":"{image}"}},"console":{{"image":"{image}"}}"#
+            );
+            let others = "up --detach --wait --wait-timeout 600 console gateway";
+            let fake = Fake::new("caddy", &config(&caddy), 0);
+            assert_eq!(fake.run(&["up", "600"]), DONE);
+            assert_eq!(
+                fake.calls(),
+                [
+                    others,
+                    "up --detach --no-deps --wait --wait-timeout 600 caddy caddy-init"
+                ]
+            );
+            let failing = Fake::new("caddy-stays", &config(&caddy), 1);
+            assert_eq!(failing.run(&["up", "600"]), FAILED);
+            assert_eq!(failing.calls(), [others]);
+        }
+
+        #[test]
         fn an_unpinned_image_is_refused_before_compose_touches_anything() {
             let _turn = turn();
             let fake = Fake::new("unpinned", &config(r#","own":{"image":"example/own"}"#), 0);
@@ -443,7 +480,8 @@ mod tests {
             assert_eq!(
                 fake.calls(),
                 [
-                    "up --detach --wait --wait-timeout 600 caddy gateway",
+                    "up --detach --wait --wait-timeout 600 gateway",
+                    "up --detach --no-deps --wait --wait-timeout 600 caddy",
                     "up --detach --no-deps --wait --wait-timeout 60 caddy",
                 ],
                 "neither up nor replace checks a setting"
