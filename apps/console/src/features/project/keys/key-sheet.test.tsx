@@ -94,6 +94,8 @@ describe("KeySheet", () => {
 
     await user.click(screen.getByRole("gridcell", { name: /nightly-batch/ }));
     await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/limits").some((r) => r.query.get("key") === "key_batch")).toBe(true));
+    // An answer just behind any short deadline would make the sheet blink.
+    await new Promise((resolve) => setTimeout(resolve, 400));
     expect(dialog).toHaveAccessibleName("checkout-web");
     expect(dialog).toHaveTextContent("key_web");
     expect(within(dialog).queryByRole("status")).toBeNull();
@@ -103,7 +105,7 @@ describe("KeySheet", () => {
     expect(within(next).getByText(/^No limits on this key/)).toBeInTheDocument();
   });
 
-  it("shows that a key is on its way when it takes longer than goes unnoticed, instead of the one before it", async () => {
+  it("shows that a key is on its way when it takes long, instead of the one before it", async () => {
     signedIn();
     const batch = apiKey({ id: "key_batch", name: "nightly-batch" });
     projectData({ keys: [apiKey(), batch] });
@@ -112,7 +114,7 @@ describe("KeySheet", () => {
     const dialog = await sheet();
     await user.click(screen.getByRole("gridcell", { name: /nightly-batch/ }));
     expect(dialog).toHaveTextContent("key_web");
-    await waitFor(() => expect(dialog).toHaveAccessibleName("Key"));
+    await waitFor(() => expect(dialog).toHaveAccessibleName("Key"), { timeout: 5000 });
     expect(dialog).not.toHaveTextContent("key_web");
   });
 

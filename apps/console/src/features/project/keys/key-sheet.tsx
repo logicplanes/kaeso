@@ -22,8 +22,8 @@ export const keyQuery = (org: string, project: string, key: string) => ({
     data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/keys/{key}", { params: { path: { org, project, key } } })),
 });
 
-/** As long as a wait goes unnoticed: a key that takes longer shows that it is on its way instead of the one before it. */
-const UNNOTICED = 300;
+/** A key that takes longer than this shows that it is on its way; any sooner, and an answer just behind it would make the sheet blink. */
+const LONG_WAIT = 1000;
 
 /** The key the sheet shows: when another one is chosen, the one before it until all of the new one is there, so nothing blinks. */
 function useShownKey(org: string, project: string, chosen: string | undefined): string | undefined {
@@ -42,7 +42,7 @@ function useShownKey(org: string, project: string, chosen: string | undefined): 
   if (there !== shown) setShown(there);
   useEffect(() => {
     if (!chosen || shown === undefined || shown === chosen) return;
-    const timer = setTimeout(() => setShown(undefined), UNNOTICED);
+    const timer = setTimeout(() => setShown(undefined), LONG_WAIT);
     return () => clearTimeout(timer);
   }, [chosen, shown]);
   return chosen && (shown ?? chosen);
