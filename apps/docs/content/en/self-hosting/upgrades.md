@@ -275,7 +275,7 @@ Without a migration between the two releases, steps 3 and 4 alone are enough. Th
 
 Settings the older release doesn't know have to go first, because it doesn't start with an unknown one in its [configuration file](configuration.md#how-the-gateway-reads-settings). From 0.11.2 to 0.11.1, remove `idle_timeout` there and, in the console, every **Audio cache read price** a project has set: 0.11.1 can't load that project's models with one.
 
-Releases after 0.11.2 leave out a field a newer one stored that they don't know, and keep it when someone edits the rest, so it applies again after the next upgrade. An alias whose route has a rule or a step they don't know refuses requests until then, also when it has a model's name, and the console marks it **Needs a newer Kaeso**; until then it can only be deleted, and the models it uses can't be removed. A project whose guardrail has a detector they don't know refuses requests too, since neither can be applied in part. A provisioned key that asks for more than they know can't be claimed, and an eval with such a scorer waits.
+Releases after 0.11.2 leave out a field a newer one stored that they don't know, and keep it when someone edits the rest, so it applies again after the next upgrade. An alias whose route has a rule or a step they don't know refuses requests until then, also when it has a model's name, and the models it uses can't be removed. Releases after 0.11.4 list it in the console as **Needs a newer Kaeso**, where you can delete it. A project whose guardrail has a detector they don't know refuses requests too, since neither can be applied in part. A provisioned key that asks for more than they know can't be claimed, and an eval with such a scorer waits.
 
 ## Upgrading to 0.9.0
 
