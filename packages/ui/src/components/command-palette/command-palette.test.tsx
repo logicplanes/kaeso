@@ -6,6 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { icons } from "../../icons/vocabulary.js";
 import { CommandPalette, type CommandGroup, type CommandItem } from "./command-palette.js";
+import { CommandPalettePending } from "../command-palette-pending/command-palette-pending.js";
 import { findCommands } from "./results.js";
 
 function groups(onSelect = vi.fn()): CommandGroup[] {
@@ -479,5 +480,43 @@ describe("CommandPalette search", () => {
   it("gives a search with a look of its own the same results", () => {
     expect(findCommands(install, " lgos ").map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([["Pages", ["Request logs"]]]);
     expect(findCommands(install, "")).toHaveLength(1);
+  });
+
+  it("finds small and capital letters, accents, ß, joined words and Chinese the way people type them", () => {
+    const names = ["Schlüssel für Straße", "GPT-5 mini", "请求日志", "Émile Zola", "checkout"].map((n) => plain(n));
+    const found = (query: string) => findCommands([{ items: names }], query).flatMap((g) => g.items.map((i) => i.label));
+    expect(found("SCHLUSSEL fur")).toEqual(["Schlüssel für Straße"]);
+    expect(found("gpt5")).toEqual(["GPT-5 mini"]);
+    expect(found("pt5")).toEqual([]);
+    expect(found("日志")).toEqual(["请求日志"]);
+    expect(found("emile")).toEqual(["Émile Zola"]);
+    expect(found("kout")).toEqual(["checkout"]);
+    // One letter of four may be wrong, two of eight, and none of three.
+    expect(found("chekout")).toEqual(["checkout"]);
+    expect(found("cehckuot")).toEqual(["checkout"]);
+    expect(found("gtp")).toEqual([]);
+    expect(found("x".repeat(80))).toEqual([]);
+  });
+
+  it("puts what is named exactly so first, then what begins with it, then the order it was given in", () => {
+    const items = ["my logs", "log out", "logs", "Request logs", "catalogs"].map((n) => plain(n));
+    expect(findCommands([{ items }], "logs")[0]?.items.map((i) => i.label)).toEqual(["logs", "my logs", "Request logs", "catalogs"]);
+  });
+
+  it("marks words that lie over each other, and joined ones, as one", () => {
+    render(<CommandPalette inline defaultQuery="req request gpt5" groups={[{ items: [plain("Requests to GPT-5")] }]} />);
+    expect([...document.querySelectorAll("[data-found]")].map((m) => m.textContent)).toEqual(["Request", "GPT-5"]);
+  });
+});
+
+describe("CommandPalettePending", () => {
+  it("stands where the palette will, says that it loads and shows what is typed meanwhile", () => {
+    const ref = createRef<HTMLDivElement>();
+    render(<CommandPalettePending ref={ref} query="log" />);
+    const pending = screen.getByRole("dialog", { name: "Command palette" });
+    expect(ref.current).toBe(pending);
+    expect(pending).toHaveAttribute("aria-busy", "true");
+    expect(pending).toHaveClass("palette-room", "w-640");
+    expect(pending).toHaveTextContent("log");
   });
 });
