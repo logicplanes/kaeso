@@ -215,6 +215,22 @@ for (const viewport of [
       // A phone is a finger, too: a window this narrow with a mouse has its dialogs where every window has them.
       test.use({ colorScheme, hasTouch: viewport.name === "phone" });
 
+      test("a window with a field starts in it; on a phone no field takes the focus by itself, which would bring the keyboard up", async ({ page }) => {
+        await signInAsOwner(page);
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.goto("/settings/account/profile");
+        await page.evaluate(
+          `document.addEventListener("focusin", (e) => { if (e.target.matches("input, textarea")) document.documentElement.setAttribute("data-e2e-typed", ""); })`,
+        );
+        await page.getByRole("button", { name: "Change email" }).click();
+        const dialog = page.getByRole("dialog", { name: "Change email" });
+        const phone = viewport.name === "phone";
+        await expect(phone ? dialog : dialog.getByLabel("New email")).toBeFocused();
+        await expect(page.locator("html[data-e2e-typed]")).toHaveCount(phone ? 0 : 1);
+        await dialog.getByLabel("New email").fill("someone@example.com");
+        await expect(dialog.getByLabel("New email")).toBeFocused();
+      });
+
       test("connecting an identity provider: each step at its own height, there and back, with the dialog's top edge (on a phone its foot) held throughout", async ({ page }) => {
         await signInAsOwner(page);
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
