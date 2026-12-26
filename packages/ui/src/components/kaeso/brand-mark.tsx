@@ -1,6 +1,7 @@
 import { forwardRef, useState, type CSSProperties } from "react";
 import { cn } from "../../utils/cn.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
+import { useProviderMarkOf } from "../../utils/provider-marks.js";
 import { BRAND_KEYS, BRAND_ROOMS } from "./brand-keys.js";
 import type { ProviderMark } from "./provider-marks.js";
 
@@ -28,7 +29,10 @@ export interface FoundBrandMark {
 /** The owner's mark for a key, which loads the first time a tile wants one. */
 export function useBrandMark(kind: BrandKind, key: string | undefined): FoundBrandMark {
   const [failed, setFailed] = useState<string>();
-  const wanted = key !== undefined && failed !== key && hasBrandMark(kind, key);
+  const markOf = useProviderMarkOf();
+  // A provider's tile asks by the provider's id itself; here its key is already the name of a mark.
+  const held = (kind === "client" || kind === "source") && key !== undefined && markOf(key) === null;
+  const wanted = key !== undefined && !held && failed !== key && hasBrandMark(kind, key);
   const onError = () => setFailed(key);
   const table = useLazyModule(brands, wanted, onError);
   return {

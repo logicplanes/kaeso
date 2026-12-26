@@ -52,18 +52,20 @@ function useTile({
 }): ProviderTile & { room: FoundBrandMark["room"]; onError: () => void } {
   const t = useUiText();
   const markOf = useProviderMarkOf();
-  const own = chosen ?? markOf(provider) ?? provider;
+  const named = markOf(provider);
+  const held = named === null;
+  const own = chosen ?? named ?? provider;
   const found = model ? modelMaker(model) : undefined;
   const maker = found && found.mark !== own ? found : undefined;
   const label = providerName(provider, name);
   // A maker whose mark Kaeso doesn't show keeps its name; the tile shows the provider's mark.
-  const makers = useBrandMark(maker && hasBrandMark("maker", maker.mark) ? "maker" : "provider", maker?.mark);
-  const makerDrawing = maker && OWN_ICONS[maker.mark];
+  const makers = useBrandMark(maker && hasBrandMark("maker", maker.mark) ? "maker" : "provider", held ? undefined : maker?.mark);
+  const makerDrawing = maker && !held ? OWN_ICONS[maker.mark] : undefined;
   const ofMaker = !!makers.mark || makers.pending || !!makerDrawing;
-  const owns = useBrandMark("provider", ofMaker ? undefined : own);
+  const owns = useBrandMark("provider", ofMaker || held ? undefined : own);
   const shown = ofMaker ? makers : owns;
   return {
-    mark: shown.pending ? undefined : (shown.mark ?? (ofMaker ? makerDrawing : OWN_ICONS[own])),
+    mark: shown.pending || held ? undefined : (shown.mark ?? (ofMaker ? makerDrawing : OWN_ICONS[own])),
     label:
       maker && (!makers.failed || makerDrawing)
         ? t("providerBadge.makerOnProvider", "{maker} model on {provider}", { maker: maker.name, provider: label })

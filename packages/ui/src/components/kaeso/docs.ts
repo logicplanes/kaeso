@@ -83,7 +83,7 @@ export const docs = {
   },
   ProviderBadge: {
     description:
-      "A provider on a quiet tile: its owner's own mark, which loads by need, or an icon of Kaeso's where it shows none. A mark its owner wants with more room around it, such as Docker's, is drawn only at the `page` size, whose tile grows to fit; every other size shows the provider icon. In a row about one model, the tile names the model's maker, read from the model id (a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows the maker's mark where Kaeso shows one. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama.",
+      "A provider on a quiet tile: its owner's own mark, which loads by need, or an icon of Kaeso's where it shows none. A mark its owner wants with more room around it, such as Docker's, is drawn only at the `page` size, whose tile grows to fit; every other size shows the provider icon. In a row about one model, the tile names the model's maker, read from the model id (a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows the maker's mark where Kaeso shows one. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama; where its `markOf` answers `null`, no company's logo is shown or loaded, a maker's, a client's and a source's included.",
     props: {
       icon: "An icon for the tile when there is no mark, instead of the provider icon: for a choice that isn't one provider, such as any other server.",
       mark: "The mark to show instead of the provider id's own or the one `ProviderMarksProvider` names, such as `vllm`.",

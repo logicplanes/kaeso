@@ -5,15 +5,17 @@ import { ClientButton } from "./client-button.js";
 import { KAESO_IDENTITY_VARIANTS, ProviderBadge } from "./identity.js";
 import { SourceBadge } from "./source-badge.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 
 vi.mock("./brand-keys.js", () => ({
   BRAND_ROOMS: { "provider roomy": { width: 82, height: 66 } },
   BRAND_KEYS: { provider: " square pair app small own-icon roomy never ", maker: " meta ", client: " chatgpt claude ", source: " gemini_cli codex own-icon " },
 }));
+const brandMarks = vi.hoisted(() => vi.fn());
 vi.mock("./brands.js", () => {
   const plain = { image: "/square.svg", size: [70, 35] };
   return {
-    brandMarks: () => ({
+    brandMarks: brandMarks.mockImplementation(() => ({
       provider: {
         square: plain,
         pair: { image: "/light.svg", dark: "/dark.svg", size: [70, 70], darkSize: [140, 140, 10, -5] },
@@ -30,7 +32,7 @@ vi.mock("./brands.js", () => {
         gemini_cli: plain,
         codex: { image: "/codex.svg", size: [70, 70], on: "light" },
       },
-    }),
+    })),
   };
 });
 
@@ -178,6 +180,35 @@ describe("an owner's mark on a provider's tile", () => {
     fireEvent.error(pictures(tile)[0]!);
     await loaded();
     expect(pictures(screen.getByRole("img", { name: "Square" }))[0]).toHaveAttribute("src", "/square.svg");
+  });
+});
+
+describe("a site that shows no company's logo", () => {
+  const tiles = (
+    <>
+      <ProviderBadge provider="square" name="Square" />
+      <ProviderBadge provider="never" name="Chosen" mark="square" />
+      <ProviderBadge provider="square" name="Square" model="llama-4-maverick" />
+      <SourceBadge kind="gemini_cli" />
+      <ClientButton client="chatgpt" aria-label="Add to ChatGPT" name="ChatGPT" />
+    </>
+  );
+
+  it("draws the neutral icon at once where markOf answers null, asks for no file and still names the maker", async () => {
+    brandMarks.mockClear();
+    render(<ProviderMarksProvider markOf={() => null}>{tiles}</ProviderMarksProvider>);
+    for (const name of ["Square", "Chosen", "Meta model on Square", "Gemini CLI"])
+      expect(screen.getByRole("img", { name }).querySelector("svg")).not.toBeNull();
+    await loaded();
+    expect(pictures(document)).toEqual([]);
+    expect(brandMarks).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Add to ChatGPT" })).toHaveTextContent("ChatGPT");
+  });
+
+  it("shows every logo where markOf answers undefined, which is no opinion", async () => {
+    render(<ProviderMarksProvider markOf={() => undefined}>{tiles}</ProviderMarksProvider>);
+    await loaded();
+    expect(pictures(document)).toHaveLength(5);
   });
 });
 
