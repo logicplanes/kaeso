@@ -77,7 +77,7 @@ cargo run --release -p kaeso-bench --no-default-features -- \
 Jedes Szenario beginnt mit einem frischen Gateway:
 
 - **Baseline.** Die Clients senden nicht gestreamte Anfragen, so schnell das Gateway sie beantwortet, danach dieselben Anfragen direkt an den Mock.
-- **Gleichzeitige Streams.** Die Clients öffnen jede Anzahl Streams, lesen jeden Chunk und schließen. Dieselben Streams laufen auch gegen den Mock-Anbieter allein, ohne Kaeso.
+- **Gleichzeitige Streams.** Die Clients öffnen jede Anzahl Streams, lesen jeden Chunk und schließen. Sobald alle offen sind und bis der erste endet, öffnen sich daneben einzelne kurze Streams, einer alle 20 ms. Dieselben Streams laufen auch gegen den Mock-Anbieter allein, ohne Kaeso.
 - **Abbrüche.** Ein Anteil der Streams trennt die Verbindung an einer Stelle zwischen einem Fünftel und vier Fünfteln des Streams. Ihre Mock-Streams enden nie von selbst, sodass jeder Abbruch eine Anfrage beim Anbieter zu schließen hat. Die anderen lesen bis zum Ende.
 - **Langsame Clients.** Ein Anteil der Clients liest den ersten Chunk und hört dann auf, mit einem kleinen Empfangspuffer, während der Mock ohne Ende jede Millisekunde ein Text-Delta von 4 KiB schreibt. Sie nutzen ein zweites Projekt, das keine Inhalte protokolliert, sodass der Speicher des Gateways zeigt, was es für sie puffert, und nicht die Antwort, die es für das Protokoll behält. Die anderen lesen normal.
 - **Gemischt.** Streams, Abbrüche und langsame Clients zugleich, neben nicht gestreamten Anfragen, so schnell das Gateway sie beantwortet.
@@ -96,7 +96,7 @@ Jede Zeit erscheint als Perzentile über alle Anfragen oder Chunks eines Laufs:
 | Added latency | Ein Perzentil der Zeit des Clients für eine nicht gestreamte Anfrage über Kaeso, minus dasselbe Perzentil für dieselben Anfragen über ebenso viele Verbindungen direkt an den Mock. Das fügt der Aufruf eines Anbieters über Kaeso hinzu, die zusätzliche Verbindung eingeschlossen |
 | Latency | Die Zeit des Clients für eine ganze nicht gestreamte Anfrage |
 | Gateway CPU per request | Die CPU-Zeit, User und System, die der Gateway-Prozess während der Baseline verbraucht hat, geteilt durch ihre Anfragen, seine Hintergrundarbeit eingeschlossen. Das kostet jede Anfrage den Rechner, auf dem Kaeso läuft, ohne die Clients und den Mock |
-| Added time to first byte | Die Zeit des Clients bis zum ersten Chunk minus die Zeit des Anbieters bis zur Antwort, den Eintrag `upstream` von `server-timing`. Sie enthält den Overhead, die Arbeit von Kaeso am ersten Chunk und die zusätzliche Verbindung |
+| Added time to first byte | Die Zeit des Clients bis zum ersten Chunk minus die Zeit des Anbieters bis zur Antwort, den Eintrag `upstream` von `server-timing`. Sie enthält den Overhead, die Arbeit von Kaeso am ersten Chunk und die zusätzliche Verbindung. **All open** gilt für die einzelnen Streams, die sich öffnen, während alle anderen offen sind: So lange wartet ein neuer Stream an einem Gateway, das so viele bedient. **Opening** gilt für die Streams selbst, die sich alle auf einmal öffnen: Sie warten vor allem aufeinander, auf die Clients und auf den Mock, während die Maschine einen Moment lang ausgelastet ist. Der Wert schwankt deshalb stark von Lauf zu Lauf |
 | Added chunk gap | Ein Perzentil der Abstände zwischen den Lesevorgängen des Clients über Kaeso, minus dasselbe Perzentil mit dem Mock allein. Werte um null bedeuten, dass Kaeso zwischen Chunks keine Verzögerung hinzufügt |
 | Gateway memory | Der residente Speicher des Gateway-Prozesses, vom Betriebssystem gelesen: nach dem Aufwärmen, am Höchststand und als die meisten Streams offen waren |
 | Per open stream | Der Speicher mit den meisten offenen Streams, minus der Speicher nach dem Aufwärmen, geteilt durch die dann offenen Streams |
@@ -116,7 +116,7 @@ Der Bericht nennt auch die Version von Kaeso, den Commit und den Build, CPU, Ker
 
 Ein Lauf schlägt fehl, und der Befehl endet mit einem Fehler, wenn eine Prüfung fehlschlägt. Die Prüfungen gelten der Korrektheit, nie der Zeit:
 
-- Jede Anfrage und jeder Stream wurde abgeschlossen, außer denen, die die Verbindung trennten oder nicht mehr lasen.
+- Jede Anfrage und jeder Stream wurde abgeschlossen, auch die einzelnen neuen Streams, außer denen, die die Verbindung trennten oder nicht mehr lasen.
 - Jeder Abbruch erreichte den Mock-Anbieter als geschlossener Stream.
 - Jeder hängende Stream endete, und Kaeso protokollierte jeden als `client_stalled`.
 - Der Speicher des Gateways wuchs um weniger als 1 MiB pro Stream, während einige Clients nicht mehr lasen.
@@ -177,11 +177,19 @@ Es schreibt `benchmark.json`, `benchmark.md`, den Plan, die Maschine und den Ber
 
 ### Den Bericht lesen
 
-Die Tabelle des Berichts zeigt für jedes Szenario den Median der drei Läufe jedes Releases und die Änderung. Eine Änderung ist eine Regression, wenn sie mehr als 10 % schlechter ist und jeder Lauf des neuen Releases schlechter ist als jeder Lauf des Releases davor. Der Bericht nennt jede Regression.
+Die Tabelle des Berichts zeigt für jedes Szenario den Median der drei Läufe jedes Releases, in Klammern den niedrigsten und den höchsten, und die Änderung. Eine Änderung ist eine Regression, wenn alle drei Bedingungen zutreffen:
+
+- Sie ist mehr als 10 % schlechter.
+- Jeder Lauf des neuen Releases ist schlechter als jeder Lauf des Releases davor.
+- Die Mediane liegen weiter auseinander als die Läufe jedes der beiden Releases untereinander.
+
+Der Bericht nennt jede Regression.
 
 Absolute Zahlen hängen vom Host ab, auf dem ein Droplet landet. Vergleichen Sie die beiden Releases innerhalb eines Berichts: Sie liefen auf derselben Maschine, in derselben Stunde, abwechselnd. Der Bericht nennt das CPU-Modell, den Kernel, die Docker-Version, Größe, Region und Image des Droplets und beide Commits.
 
 **Berichte ab 0.10.7 messen die veröffentlichten Images.** Frühere Berichte maßen ein Gateway, das aus jedem Tag in `kaeso-bench` eingebaut war, mit anderen Compiler-Einstellungen als das Image, und durchsuchten den Text der eingebauten Regeln ohne das Gateway. Vergleichen Sie die beiden Releases innerhalb eines Berichts, und lesen Sie den Schritt von einem früheren zu einem späteren Bericht nicht als Änderung an Kaeso. Der Bericht nennt beide Images und den Commit von `kaeso-bench`.
+
+**Berichte nach 0.11.8 messen neue Streams, während alle offen sind.** Bis 0.11.8 war **Added time to first byte** die Zeit der Streams, während sie sich alle auf einmal öffneten. Sie schwankte von Lauf zu Lauf desselben Releases um etwa ein Viertel, und eine Regression musste nicht größer sein als eine solche Schwankung. Vergleichen Sie die alte Zahl nicht mit **Added time to first byte p50, all open**.
 
 Ein Lauf, dessen Gateway eine andere Version nennt als sein Release, zählt nicht. Ein Lauf, der eine Prüfung nicht besteht, behält seine Zahlen, und der Bericht nennt die Prüfung unter **Runs with problems**.
 

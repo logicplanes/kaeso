@@ -53,6 +53,7 @@ fn every_scenario_runs_at_small_sizes_without_leaks_or_unbounded_memory() {
     }
     for name in [
         "no upstream stream was left open",
+        "every new stream beside them completed",
         "every disconnect reached the mock provider",
         "memory stayed bounded",
         "Kaeso logged every stalled stream as client_stalled",

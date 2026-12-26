@@ -88,7 +88,10 @@ pub(crate) struct StreamsResult {
     pub(crate) upstream_ms: Summary,
     pub(crate) through_kaeso: Profile,
     pub(crate) mock_alone: Profile,
+    /// Of the streams themselves, which all open at once.
     pub(crate) added_ttfb_ms: Summary,
+    /// Of single new streams while all of them were open.
+    pub(crate) new_stream_added_ttfb_ms: Summary,
     pub(crate) added_chunk_gap_ms: Pair,
     pub(crate) memory: Memory,
     pub(crate) incomplete: usize,
@@ -567,8 +570,12 @@ impl Bench<'_> {
             self.plan.gap(),
             &format!("s{n}"),
         );
-        let (runs, memory) =
-            streams::run_all(&self.target(false), specs, Some(self.install.gateway.pid)).await;
+        let (runs, memory, new) = streams::run_beside_new_ones(
+            &self.target(false),
+            specs,
+            Some(self.install.gateway.pid),
+        )
+        .await;
         let left = upstream_left_open(&self.install.mock, LEAK_WAIT).await;
         let through = Profile::of(runs.iter());
         let incomplete = incomplete(runs.iter());
@@ -582,6 +589,17 @@ impl Bench<'_> {
                 first_error(&runs)
             ),
         );
+        let cut = self::incomplete(new.iter());
+        self.check(
+            &name,
+            "every new stream beside them completed",
+            cut == 0,
+            format!(
+                "{cut} of {} did not end with [DONE]{}",
+                new.len(),
+                first_error(&new)
+            ),
+        );
         self.check(
             &name,
             "no upstream stream was left open",
@@ -593,6 +611,7 @@ impl Bench<'_> {
             overhead_ms: Summary::of(&overheads(runs.iter())),
             upstream_ms: Summary::of(&upstreams(runs.iter())),
             added_ttfb_ms: added_ttfb(runs.iter()),
+            new_stream_added_ttfb_ms: added_ttfb(new.iter()),
             added_chunk_gap_ms: Pair::added(&through.chunk_gap_ms, &alone.chunk_gap_ms),
             through_kaeso: through,
             mock_alone: alone,
