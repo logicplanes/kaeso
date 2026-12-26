@@ -366,13 +366,17 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
     if (recent.length)
       groups.push({
         label: t("shell.palette.recent", "Recent"),
-        items: (searching ? recent : recent.slice(0, RECENT)).map((r) => ({
-          id: `recent:${r.kind}:${r.id}`,
-          label: r.label,
-          icon: RECENT_ICON[r.kind],
-          hint: r.detail ? t("shell.palette.recentDetail", "{kind} · {detail}", { kind: recentHint(r.kind), detail: r.detail }) : recentHint(r.kind),
-          onSelect: go(r.href),
-        })),
+        items: (searching ? recent : recent.slice(0, RECENT)).map((r) => {
+          const elsewhere = projectList?.find((p) => p.id !== project && r.href.startsWith(`${projectPath(org, p.id)}/`));
+          const detail = r.detail ?? elsewhere?.name;
+          return {
+            id: `recent:${r.kind}:${r.id}`,
+            label: r.label,
+            icon: RECENT_ICON[r.kind],
+            hint: detail ? t("shell.palette.recentDetail", "{kind} · {detail}", { kind: recentHint(r.kind), detail }) : recentHint(r.kind),
+            onSelect: go(r.href),
+          };
+        }),
       });
     const base = project ? projectPath(org, project) : "";
     const label = {
@@ -535,6 +539,7 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
     params.project,
     places,
     project,
+    projectList,
     projectRights,
     projectsLoading,
     run,

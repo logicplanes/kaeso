@@ -55,7 +55,7 @@ export function CommandPaletteHost() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The code is on its way before the second key of the two is down.
-      if (e.key === "Meta" || e.key === "Control") load().catch(() => undefined);
+      if (e.key === "Meta" || e.key === "Control") void load();
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         show(!open);

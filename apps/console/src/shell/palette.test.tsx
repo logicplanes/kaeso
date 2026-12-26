@@ -706,7 +706,7 @@ describe("the command palette", () => {
     expect(await optionIds(user)).not.toContain("page:overview");
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
     await screen.findByRole("option", { name: "north-web" });
-    expect(group("Recent").getByRole("option")).toHaveTextContent("north-5");
+    expect(group("Recent").getByRole("option", { name: "north-5, Key · Support triage" })).toBeInTheDocument();
   });
 
   it("goes on in the documentation with what was typed, but never with a secret or an id", async () => {
