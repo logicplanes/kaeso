@@ -146,7 +146,7 @@ main() {
     fi
     quiet=--quiet
     [ ! -t 2 ] || quiet=
-    docker compose pull $quiet </dev/null || fail "Couldn't download Kaeso's images. Check the connection and run the installer again."
+    docker compose pull $quiet </dev/null || download_again
   fi
 
   # Docker Desktop, Colima and OrbStack share only some folders, such as your home folder, with their Linux machine.
@@ -388,7 +388,7 @@ get_docker() {
   say "Installing Docker Engine with Docker's script from get.docker.com; this takes a minute"
   script="$(mktemp)"
   log="$(mktemp)"
-  download https://get.docker.com "$script" || fail "Couldn't download Docker's script from https://get.docker.com."
+  download https://get.docker.com "$script" || fail "Couldn't download Docker's script from https://get.docker.com. Check the connection and run the installer again, or install Docker Engine by hand: https://docs.docker.com/engine/install/"
   if ! $sudo sh "$script" </dev/null >"$log" 2>&1; then
     tail -n 20 "$log" >&2
     rm -f "$script" "$log"
@@ -1007,10 +1007,13 @@ refresh_proxy() {
   esac
 }
 
-# The updater starts once everything else is up: one that starts beside it could install a release into containers
-# Compose is still replacing.
+# Compose removes every container it replaces before it starts the first new one, and starts Caddy after the gateway. So
+# Caddy comes after the others: until then, the one that runs answers that Kaeso isn't back yet, however long the gateway
+# takes to update the database. The updater starts once everything else is up: one that starts beside it could install a
+# release into containers Compose is still replacing.
 start_services() {
   others=
+  caddy=
   has_updater=
   has_filter=
   for service in $(docker compose config --services 2>/dev/null); do
@@ -1018,15 +1021,22 @@ start_services() {
       updater) has_updater=yes ;;
       docker-filter) has_filter=yes ;;
       updater-init | docker-proxy) ;;
+      caddy | caddy-init) caddy="$caddy $service" ;;
       *) others="$others $service" ;;
     esac
   done
-  if [ -z "$has_updater" ]; then
-    docker compose up -d --wait --wait-timeout 900
-    return
-  fi
   # shellcheck disable=SC2086
-  docker compose up -d --wait --wait-timeout 900 $others && refresh_proxy && docker compose up -d --wait --wait-timeout 900 updater && held=
+  if docker compose up -d --wait --wait-timeout 900 $others; then
+    # shellcheck disable=SC2086
+    [ -z "$caddy" ] || docker compose up -d --no-deps --wait --wait-timeout 900 $caddy || return
+  else
+    # A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too.
+    grep -q 'has active endpoints' "$log" || return
+    # shellcheck disable=SC2086
+    docker compose up -d --wait --wait-timeout 900 $others $caddy || return
+  fi
+  [ -n "$has_updater" ] || return 0
+  refresh_proxy && docker compose up -d --wait --wait-timeout 900 updater && held=
 }
 
 # The new compose.yaml only replaces the install's once its hash matches the release's manifest. It is written in place,
@@ -1139,6 +1149,29 @@ check_settings() {
   fi
   printf '%s\n' "$checked" | tail -n 5 >&2
   fail "Kaeso $target refused this install's settings, so $stays. Correct them in .env, compose.override.yaml or the configuration file, then run the installer again; the release notes and https://docs.kaeso.app/self-hosting/upgrades say what changed."
+}
+
+# A download that failed may only have been cut off. What Docker says to the second one tells why it failed.
+download_again() {
+  said="$(docker compose pull --quiet </dev/null 2>&1)" && return 0
+  printf '%s\n' "$said" | tail -n 1 >&2
+  case "$said" in
+    *[Nn]"o space left on device"*) fail "$(disk_is_full) and run the installer again. Kaeso's images take about 5 GB." ;;
+    *oomanyrequests* | *"oo many requests"* | *"oo Many Requests"*)
+      fail "The registry takes no more downloads from this address for now, so Kaeso's images are incomplete. Wait an hour, or sign in with docker login, and run the installer again." ;;
+  esac
+  fail "Couldn't download Kaeso's images. Check that this machine reaches ghcr.io and Docker Hub on port 443, and run the installer again."
+}
+
+# Nothing where Docker's disk isn't this machine's, as with Docker Desktop.
+free_megabytes() {
+  root="$(docker info --format '{{.DockerRootDir}}' </dev/null 2>/dev/null)" || root=
+  [ ! -d "$root" ] || df -Pm "$root" 2>/dev/null | awk 'NR == 2 { print $4 }'
+}
+
+disk_is_full() {
+  free="$(free_megabytes)"
+  printf '%s' "Docker's disk is full${free:+ ($free MB free)}. Free some space, for example with docker image prune --all, which deletes the images no container uses,"
 }
 
 is_install() {
@@ -1565,6 +1598,11 @@ explain_failure() {
     printf '\n%s, the last lines of its log:\n' "$service" >&2
     docker compose logs --no-log-prefix --tail 15 "$service" </dev/null >&2 || true
   done
+  # A database without room often can't even log that.
+  free="$(free_megabytes)"
+  if [ "${free:-1000}" -lt 100 ] 2>/dev/null; then
+    fail "Kaeso didn't start. $(disk_is_full) and run the installer again."
+  fi
   if refuses_its_data; then
     fail "Kaeso didn't start: a newer release changed its database already, and an older one can't run on it. Run the installer again with --update, which brings Kaeso to the newest release."
   fi

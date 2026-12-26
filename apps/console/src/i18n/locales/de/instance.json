@@ -343,6 +343,7 @@
   "instance.updates.whatsNew": "Neuigkeiten",
   "instance.updates.when": "Wann",
   "instance.updates.whyCompose": "Ihre Compose-Dateien haben Änderungen, die der Updater nicht übernehmen kann; folgen Sie dem Hinweis oder aktualisieren Sie mit dem Installationsskript.",
+  "instance.updates.whyDiskFull": "Dockers Datenträger ist voll, daher konnte die neue Version nicht installiert werden. Schaffen Sie dort Platz, etwa mit docker image prune --all, das die Images löscht, die kein Container nutzt.",
   "instance.updates.whyDocker": "Der Updater erreichte Docker nicht.",
   "instance.updates.whyInstall": "Der Updater kennt den Ordner der Installation nicht; tragen Sie ihn in die .env ein.",
   "instance.updates.whyInterrupted": "Das Update wurde unterbrochen.",

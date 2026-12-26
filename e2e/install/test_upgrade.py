@@ -3,6 +3,8 @@ import json
 import os
 import shutil
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -188,10 +190,23 @@ def back_to_the_release(release: Release) -> None:
     runner(release.install, ("stop",), ("up", "300"))
 
 
+def order_of_events(project: str, since: str) -> list[str]:
+    """What happened to the project's containers, as `service action`, in order."""
+    listed = subprocess.check_output(
+        ["docker", "events", "--since", since, "--until", datetime.now(timezone.utc).isoformat(),
+         "--filter", f"label=com.docker.compose.project={project}", "--filter", "type=container",
+         "--format", '{{index .Actor.Attributes "com.docker.compose.service"}} {{.Action}}'],
+        text=True,
+    )
+    return listed.splitlines()
+
+
 class Switched(NamedTuple):
     release: Release
     events: list[str]
     back: bool
+    request: str
+    order: list[str] | None
 
     @property
     def install(self) -> Install:
@@ -221,7 +236,9 @@ def switched(request, tmp_path_factory, monkeypatch_module):
         started = datetime.now(timezone.utc).isoformat()
         this_build_written(release)
         request.param(release)
-        yield Switched(release, health_events(release, project, started), request.param is back_to_the_release)
+        order = order_of_events(project, started) if request.param is with_the_updater else None
+        how = request.param.__name__.replace("_", " ")
+        yield Switched(release, health_events(release, project, started), request.param is back_to_the_release, how, order)
 
 
 def in_gateway(install: Install, *command: str) -> subprocess.CompletedProcess:
@@ -238,6 +255,16 @@ def test_no_service_turns_unhealthy_while_the_release_is_switched(switched):
     states = {s["Name"]: (s["State"], s["Health"], s["ExitCode"]) for s in map(json.loads, listed.splitlines())}
     wrong = {name: state for name, state in states.items() if state not in (("running", "healthy", 0), ("running", "", 0), ("exited", "", 0))}
     assert wrong == {}
+
+
+def test_caddy_answers_until_the_new_gateways_run(switched):
+    """Nothing else can say meanwhile that Kaeso is being updated, however long the gateway migrates."""
+    if switched.order is None:
+        return
+    healthy = [i for i, event in enumerate(switched.order) if event == "gateway health_status: healthy"]
+    gone = [i for i, event in enumerate(switched.order) if event == "caddy die"]
+    assert len(healthy) >= 2 and gone, switched.order
+    assert healthy[1] < gone[0], switched.order
 
 
 def test_the_kaeso_services_run_the_expected_build_with_the_command_and_health_check_of_its_image(switched):
@@ -279,3 +306,33 @@ def test_the_session_the_key_and_the_logged_request_of_the_release_still_work(sw
         seconds=30,
         explain=lambda: what_was_logged(release.http, release.base, release.install),
     )
+
+
+def test_docker_compose_up_ends_well_when_a_gateway_finishes_a_long_request_meanwhile(switched):
+    """docker-filter is replaced with the gateway, and docker-proxy, which is not, can't reach it for as long as the gateway
+    takes to stop: more than the three checks after which it counts as unhealthy, and Compose gives up on such a one."""
+    if switched.request != "by hand":
+        return
+    install, client = switched.install, switched.release.client
+    before = {service: install.run("ps", "--quiet", service, capture_output=True).stdout.split() for service in ("docker-filter", "docker-proxy", "gateway")}
+    streamed = []
+
+    def stream() -> None:
+        messages = [{"role": "user", "content": "[mock:slow=6000] Hello"}]
+        for chunk in client.with_options(timeout=120).chat.completions.create(model="gpt-6-luna", messages=messages, stream=True):
+            streamed.append(chunk)
+
+    with ThreadPoolExecutor(1) as pool:
+        long = pool.submit(stream)
+        poll(lambda: streamed, "the stream to begin", seconds=40)
+        started = time.monotonic()
+        up = install.run(
+            "up", "-d", "--wait", "--wait-timeout", "300", "--force-recreate", "docker-filter", "gateway", "updater", check=False, capture_output=True,
+        )
+        assert time.monotonic() - started > 30, "the request held the gateway back"
+        assert up.returncode == 0, up.stdout + up.stderr
+        long.exception()
+    after = {service: install.run("ps", "--quiet", service, capture_output=True).stdout.split() for service in before}
+    assert after["docker-proxy"] == before["docker-proxy"], "it was started again, not replaced"
+    assert set(after["docker-filter"]).isdisjoint(before["docker-filter"]) and set(after["gateway"]).isdisjoint(before["gateway"])
+    assert install.run("ps", "--quiet", "--status", "running", "updater", capture_output=True).stdout.strip()

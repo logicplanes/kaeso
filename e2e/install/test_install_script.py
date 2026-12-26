@@ -1168,7 +1168,10 @@ case "$*" in
   "compose port caddy "*) cat "$S/port" 2>/dev/null || : ;;
   "compose config --images") sed -n 's/^ *image: //p' compose.yaml ;;
   "image inspect "*) grep -qxF "$3" "$S/pulled" ;;
+  "info --format {{{{.DockerRootDir}}}}") echo "$S" ;;
   "compose pull"*)
+    [ ! -f "$S/cut-off" ] || {{ rm "$S/cut-off"; echo "unexpected EOF" >&2; exit 1; }}
+    [ ! -s "$S/offline" ] || {{ cat "$S/offline" >&2; exit 1; }}
     [ ! -f "$S/offline" ] || {{ echo "Error response from daemon: Get https://ghcr.io/v2/: net/http: TLS handshake timeout" >&2; exit 1; }}
     sed -n 's/^ *image: //p' compose.yaml >>"$S/pulled" ;;
   "run --rm --user 0:0 -v "*) ;;
@@ -1184,6 +1187,54 @@ case "$*" in
   *) echo "unexpected: docker $*" >&2; exit 99 ;;
 esac''',
     )
+
+
+DISK_FULL = "failed to register layer: write /usr/bin/clickhouse: no space left on device"
+
+
+@pytest.mark.parametrize(
+    ("answer", "said"),
+    [
+        (DISK_FULL, "Docker's disk is full ("),
+        ("toomanyrequests: You have reached your pull rate limit.", "The registry takes no more downloads from this address for now"),
+        ("dial tcp: lookup ghcr.io: no such host", "Check that this machine reaches ghcr.io and Docker Hub on port 443"),
+    ],
+    ids=["disk", "limit", "network"],
+)
+def test_images_that_cannot_be_downloaded_are_told_apart(answer, said, tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "offline").write_text(f"{answer}\n")
+    result = run_part("download_again", tmp_path, docker_for_updates(tmp_path, state))
+    assert result.returncode == 1
+    assert said in result.stderr and "run the installer again" in result.stderr
+    assert answer in result.stderr, "what Docker said is there too"
+    assert ("connection" in result.stderr or "reaches" in result.stderr) == (answer not in (DISK_FULL, "toomanyrequests: You have reached your pull rate limit."))
+
+
+@pytest.mark.parametrize(("free", "full"), [("20", True), ("99", True), ("100", False), ("50000", False), ("", False)])
+def test_a_start_that_failed_names_a_full_disk(free, full, tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    env = {**docker_for_updates(tmp_path, state, '"compose ps -a --format {{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}" | "compose logs "*) ;;')}
+    stub(tmp_path, "df", f'printf "Filesystem 1048576-blocks Used Available Capacity Mounted on\\n/dev/a 5000 4900 {free} 99%% /\\n"')
+    (tmp_path / "log").write_text("dependency failed to start: container kaeso-postgres-1 is unhealthy\n")
+    result = run_part('here=/srv/kaeso; updated=; explain_failure log', tmp_path, env)
+    assert result.returncode == 1
+    assert "kaeso-postgres-1 is unhealthy" in result.stderr
+    assert (f"Docker's disk is full ({free} MB free)" in result.stderr) == full, result.stderr
+    assert ("Fix the cause above" in result.stderr) != full
+
+
+def test_a_download_that_was_cut_off_goes_on(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "cut-off").touch()
+    env = docker_for_updates(tmp_path, state)
+    (tmp_path / "compose.yaml").write_text(compose_with_console("40.7.0"))
+    result = run_part(f'cd "{tmp_path}"; docker compose pull --quiet </dev/null || download_again; echo went on', tmp_path, env)
+    assert result.returncode == 0, result.stderr
+    assert "went on" in result.stdout
 
 
 @pytest.mark.parametrize("again", [["--update"], []], ids=["update", "plain"])
@@ -1268,7 +1319,7 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
   "compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c "*)
     for script in "$@"; do :; done
     sh -c "$(printf '%s' "$script" | sed -e "s#/state#$S#" -e "s#/maintenance/active#$S/flag#" -e "s#/kaeso/compose.yaml#$PWD/compose.yaml#")" ;;
-  "compose config --services") printf 'gateway\\nconsole\\n'; [ ! -f "$S/clickhouse" ] || echo clickhouse; [ -f "$S/no-profile" ] || printf 'updater\\nupdater-init\\ndocker-proxy\\ndocker-filter\\n' ;;
+  "compose config --services") [ ! -f "$S/with-caddy" ] || printf 'caddy\\ncaddy-init\\n'; printf 'gateway\\nconsole\\n'; [ ! -f "$S/clickhouse" ] || echo clickhouse; [ -f "$S/no-profile" ] || printf 'updater\\nupdater-init\\ndocker-proxy\\ndocker-filter\\n' ;;
   "compose logs --no-log-prefix --tail 200 caddy") cat "$S/caddy-log" 2>/dev/null || : ;;
   "volume ls -q --filter name=kaeso_updater") echo kaeso_updater ;;
   "compose up -d --wait --wait-timeout 900 updater")
@@ -1278,6 +1329,7 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
     [ ! -f "$S/up-hangs" ] || { touch "$S/upping"; exec sleep 60; }
     ! grep -qE ' [0-9a-f]{12}_' "$S/containers" 2>/dev/null || { echo "dependency failed to start: container has no healthcheck configured" >&2; exit 1; }
     [ ! -f "$S/up-fails" ] || { cat "$S/up-fails" >&2; exit 1; }
+    case "$*" in *caddy*) ;; *) [ ! -f "$S/network-in-use" ] || { echo "network kaeso_edge has active endpoints" >&2; exit 1; } ;; esac
     sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
   "ps -a --filter label=com.docker.compose.project=kaeso --format {{.State}} {{.ID}} {{.Names}} {{.Label \\"com.docker.compose.service\\"}}") cat "$S/containers" 2>/dev/null || : ;;
   "ps --filter label=com.docker.compose.project=kaeso --filter label=com.docker.compose.service=docker-proxy --format {{.ID}} {{.Status}}") cat "$S/proxy" 2>/dev/null || : ;;
@@ -1371,6 +1423,23 @@ def test_the_updater_stands_still_while_the_installer_changes_the_install(args, 
     assert calls.index(UPDATER_UP) > calls.index(OTHERS_UP), "the updater starts last"
     assert "start updater1" not in calls
     assert with_updater.updater() == "running"
+
+
+def test_caddy_answers_until_the_new_gateway_runs(with_updater):
+    (with_updater.state / "with-caddy").touch()
+    result = with_updater.run("--update")
+    assert result.returncode == 0, result.stdout + result.stderr
+    ups = [call for call in with_updater.calls() if call.startswith("compose up -d ")]
+    assert ups == [OTHERS_UP, "compose up -d --no-deps --wait --wait-timeout 900 caddy caddy-init", UPDATER_UP]
+
+
+def test_a_network_caddy_is_still_in_is_replaced_together_with_caddy(with_updater):
+    (with_updater.state / "with-caddy").touch()
+    (with_updater.state / "network-in-use").touch()
+    result = with_updater.run()
+    assert result.returncode == 0, result.stdout + result.stderr
+    ups = [call for call in with_updater.calls() if call.startswith("compose up -d ")]
+    assert ups == [OTHERS_UP, f"{OTHERS_UP} caddy caddy-init", UPDATER_UP]
 
 
 def test_the_installer_waits_for_an_update_and_ends_well_when_it_installed_the_release(with_updater):
@@ -2107,7 +2176,7 @@ def test_an_updater_that_was_turned_off_in_env_runs_on_after_the_installer(with_
     (with_updater.state / "no-profile").touch()
     ran = with_updater.run()
     assert ran.returncode == 0, ran.stdout + ran.stderr
-    stood_still(with_updater, "compose up -d --wait --wait-timeout 900")
+    stood_still(with_updater, OTHERS_UP)
     assert with_updater.updater() == "running"
 
 

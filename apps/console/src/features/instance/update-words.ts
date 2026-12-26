@@ -34,6 +34,15 @@ export function stepLabel(step: string): string {
 
 const ANSWERS_AGAIN = /it answers again at (\d{4}-\d{2}-\d{2}T\S+)$/;
 
+// Docker says so when it pulls an image, and the updater when it writes down how far it is, whichever comes first.
+const diskFull = (detail?: string | null) => /no space left on device/i.test(detail ?? "");
+
+const diskFullText = () =>
+  t(
+    "instance.updates.whyDiskFull",
+    "Docker's disk is full, so the new version couldn't be installed. Free some space there, for example with docker image prune --all, which deletes the images no container uses.",
+  );
+
 export function reasonText(reason: string | null | undefined, detail?: string | null): string | null {
   switch (reason) {
     case null:
@@ -58,6 +67,7 @@ export function reasonText(reason: string | null | undefined, detail?: string | 
     case "services_not_found":
       return t("instance.updates.whyServices", "The updater couldn't find the gateway and console containers.");
     case "pull_failed":
+      if (diskFull(detail)) return diskFullText();
       return t("instance.updates.whyPull", "The new images couldn't be downloaded.");
     case "unverified":
       return t("instance.updates.whyUnverified", "The release's signatures didn't check out, so nothing was installed.");
@@ -84,6 +94,7 @@ export function reasonText(reason: string | null | undefined, detail?: string | 
     case "migrated":
       return t("instance.updates.whyMigrated", "The new gateway didn't start and may have migrated the database.");
     case "state_unwritable":
+      if (diskFull(detail)) return diskFullText();
       return t("instance.updates.whyState", "The updater couldn't save its progress, so it didn't start.");
     default:
       return reason;

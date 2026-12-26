@@ -132,7 +132,7 @@ An update takes about a minute. **Instance** › **Updates** shows it while it r
 
 1. **Check the release's signatures.** The updater checks that the release and every image were built by Kaeso's Release workflow. When any check fails, nothing is installed and Kaeso keeps running. GitHub answers 60 requests an hour from one address, and the check takes about five. When other programs behind the same address have used them up, the update ends **Not installed** and says when GitHub answers again; update after that. An automatic update tries again in its next window.
 2. **Download the images.** It pulls the new gateway, console and updater images. When the release changes `compose.yaml`, it writes the new file and keeps the old one. It then checks that the new gateway takes the install's settings, in `.env`, `compose.override.yaml` and the file `KAESO_CONFIG` names, and has Docker Compose pull the release's other images. When the new gateway would refuse a setting at startup, or the updater can't read that file from the install's folder, the update stops here with the reason, puts the old `compose.yaml` back and ends **Not installed**.
-3. **Switch to the new version.** It replaces the console, then the gateway, with containers from the new images, keeping their settings. When the release changes `compose.yaml`, Docker Compose stops both and then starts every service of the new file instead. Meanwhile, Caddy answers in their place ([while Kaeso updates](#while-kaeso-updates)).
+3. **Switch to the new version.** It replaces the console, then the gateway, with containers from the new images, keeping their settings. When the release changes `compose.yaml`, Docker Compose stops both and then starts every service of the new file instead, Caddy last. Until then, Caddy answers in their place ([while Kaeso updates](#while-kaeso-updates)).
 4. **Migrate the database.** The new gateway migrates the databases as it starts. The updater gives it up to 10 minutes to become healthy.
 5. **Back online.** The updater writes the new versions into `compose.yaml`, so a later `docker compose up -d --wait` starts the same images.
 
@@ -239,6 +239,8 @@ version={{version}}
 ```
 
 The commands stop at the first one that fails and leave the install as it was. Docker checks every image it pulls against the digest in `compose.yaml`. The last command returns once the new gateway and console are healthy, and fails if one isn't.
+
+With the `compose.yaml` of an older release, the last command can end with `dependency docker-proxy failed to start` when a request ran for longer than half a minute meanwhile. Kaeso itself runs on the new release then, and only the updater hasn't started. Run `docker compose up -d --wait` once more.
 
 The gateway migrates the databases when it starts. Migrations only move forward and run in order, so you can skip versions.
 

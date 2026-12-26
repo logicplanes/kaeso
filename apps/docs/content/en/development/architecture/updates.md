@@ -100,7 +100,7 @@ The release is created only when `release.json` and every image verify with `gh 
 | Field | Meaning |
 | --- | --- |
 | `commit` | The commit the Release workflow ran on, which the attestations name, not the release commit on top of it ([commits and attestations](../releasing.md#commits-and-attestations)) |
-| `manual` | True when the workflow's **manual** input says so, or when the `docker-proxy` or `docker-filter` service, apart from its image, the `docker_filter` volume or the `docker` network differs from the previous release's, as the `yaml` package parses both files |
+| `manual` | True when the workflow's **manual** input says so, or when the `docker-proxy` or `docker-filter` service, apart from its image and what it depends on, the `docker_filter` volume or the `docker` network differs from the previous release's, as the `yaml` package parses both files |
 | `updater_protocol` | The updater protocol the release needs. It is 2 for every release since the updater applies `compose.yaml` and replaces itself |
 | `manual_since` | The newest release up to this one with `manual: true`, carried over from the previous release's `release.json` |
 | `migrations` | The latest PostgreSQL and ClickHouse migration of the release |
@@ -183,7 +183,7 @@ The updater polls the runner until it exits, keeps the last lines of its log as 
 | --- | --- | --- |
 | `pull` | `pull --quiet --policy missing` | Every service but `updater`, `updater-init`, `docker-proxy` and `docker-filter`; it refuses an image not pinned by digest, which the proxy wouldn't let Compose inspect, and a gateway setting the new gateway would refuse at startup (`gateway_settings.rs`), read from the resolved environment and the file `KAESO_CONFIG` names, since a migrating release can't roll back once its gateway has started. `up` leaves the settings alone, so a rollback starts the previous release |
 | `stop` | `stop gateway console` | Every gateway replica and the console |
-| `up` | `up --detach --wait --wait-timeout 600` | The same as `pull` |
+| `up` | `up --detach --wait --wait-timeout 600`, then `up --detach --no-deps --wait --wait-timeout 600` | The same as `pull` without `caddy` and `caddy-init`, then those two: Compose removes every container it replaces before it starts the first new one, so together with the others Caddy would be away until the new gateway has migrated |
 | `replace` | `up --detach --no-deps --wait` | Every service with one of Kaeso's images but the gateway and console, such as the updater and Caddy |
 
 `replace` leaves the gateway and console out because they run already: an update that switched them created their containers itself, with the old configuration hash in their labels, so a later `docker compose up -d --wait` in the install's folder recreates them once. Containers that another version of Docker Compose created can carry a different configuration hash too, so the first `up` may recreate services whose definition didn't change.
@@ -213,7 +213,7 @@ The proxy reaches Docker only through `docker-filter`, which runs the updater im
 
 A refused call gets a `403` in Docker's error format, and the filter logs it. Inspecting a container of the install still shows its environment, so the updater can read the install's passwords. That is why the updater stays opt-in. A release that changes `compose.yaml` can configure the install as it likes within the filter's limits, so the release's signature is what an apply trusts.
 
-`docker-proxy` and `docker-filter` can't be recreated through the proxy, so `scripts/release-manifest.mjs` marks a release manual when either service, the `docker_filter` volume or the `docker` network changes. A new tag of the updater image alone doesn't count, so `docker-filter` keeps the version the installer last started.
+`docker-proxy` and `docker-filter` can't be recreated through the proxy, so `scripts/release-manifest.mjs` marks a release manual when either service, the `docker_filter` volume or the `docker` network changes. A new tag of the updater image alone doesn't count, nor does the order the two start in, which is no part of a container. So `docker-filter` keeps the version the installer last started.
 
 `guard.rs` checks every body before it goes out. A new container must take its name, and every `HostConfig` field that can widen a container, from the one it replaces. These fields cover:
 

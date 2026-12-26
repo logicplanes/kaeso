@@ -100,7 +100,7 @@ Das Release entsteht nur, wenn `release.json` und jedes Image mit `gh attestatio
 | Feld | Bedeutung |
 | --- | --- |
 | `commit` | Der Commit, auf dem der Release-Workflow lief und den die Attestierungen nennen, nicht der Release-Commit darüber ([Commits und Attestierungen](../releasing.md#commits-und-attestierungen)) |
-| `manual` | Wahr, wenn die Eingabe **manual** des Workflows es sagt oder wenn sich der Dienst `docker-proxy` oder `docker-filter`, abgesehen von seinem Image, das Volume `docker_filter` oder das Netz `docker` von denen des vorigen Releases unterscheiden, so wie das Paket `yaml` beide Dateien liest |
+| `manual` | Wahr, wenn die Eingabe **manual** des Workflows es sagt oder wenn sich der Dienst `docker-proxy` oder `docker-filter`, abgesehen von seinem Image und davon, wovon er abhängt, das Volume `docker_filter` oder das Netz `docker` von denen des vorigen Releases unterscheiden, so wie das Paket `yaml` beide Dateien liest |
 | `updater_protocol` | Das Updater-Protokoll, das das Release braucht. Es ist 2 für jedes Release, seit der Updater die `compose.yaml` einspielt und sich selbst ersetzt |
 | `manual_since` | Das neueste Release bis zu diesem mit `manual: true`, übernommen aus der `release.json` des vorigen Releases |
 | `migrations` | Die neueste PostgreSQL- und ClickHouse-Migration des Releases |
@@ -183,7 +183,7 @@ Der Updater fragt den Runner ab, bis er endet, behält die letzten Zeilen seines
 | --- | --- | --- |
 | `pull` | `pull --quiet --policy missing` | Jeder Dienst außer `updater`, `updater-init`, `docker-proxy` und `docker-filter`; ein Image, das nicht per Digest festgelegt ist, lehnt es ab, da der Proxy Compose es nicht inspizieren ließe, und ebenso eine Gateway-Einstellung, die das neue Gateway beim Start ablehnen würde (`gateway_settings.rs`), gelesen aus der aufgelösten Umgebung und der Datei, die `KAESO_CONFIG` nennt, weil ein migrierendes Release nicht zurücksetzen kann, sobald sein Gateway gestartet ist. `up` prüft die Einstellungen nicht, damit ein Zurücksetzen das vorherige Release startet |
 | `stop` | `stop gateway console` | Jedes Gateway-Replikat und die Konsole |
-| `up` | `up --detach --wait --wait-timeout 600` | Dieselben wie bei `pull` |
+| `up` | `up --detach --wait --wait-timeout 600`, dann `up --detach --no-deps --wait --wait-timeout 600` | Dieselben wie bei `pull` ohne `caddy` und `caddy-init`, dann diese beiden: Compose entfernt jeden Container, den es ersetzt, bevor es den ersten neuen startet. Zusammen mit den anderen fehlte Caddy, bis das neue Gateway migriert hat |
 | `replace` | `up --detach --no-deps --wait` | Jeder Dienst mit einem Image von Kaeso außer Gateway und Konsole, etwa der Updater und Caddy |
 
 `replace` lässt Gateway und Konsole aus, weil sie schon laufen: Ein Update, das sie ausgetauscht hat, hat ihre Container selbst angelegt, mit dem alten Konfigurations-Hash in ihren Labels, sodass ein späteres `docker compose up -d --wait` im Ordner der Installation sie einmal neu anlegt. Auch Container, die eine andere Version von Docker Compose angelegt hat, können einen anderen Konfigurations-Hash tragen, sodass das erste `up` Dienste neu anlegen kann, deren Definition sich nicht geändert hat.
@@ -213,7 +213,7 @@ Der Proxy erreicht Docker nur über `docker-filter`, der das Updater-Image als `
 
 Ein abgelehnter Aufruf bekommt ein `403` im Fehlerformat von Docker, und der Filter protokolliert ihn. Die Inspektion eines Containers der Installation zeigt weiterhin seine Umgebung, sodass der Updater die Passwörter der Installation lesen kann. Deshalb muss der Updater weiterhin ausdrücklich aktiviert werden. Ein Release, das die `compose.yaml` ändert, kann die Installation innerhalb der Grenzen des Filters beliebig konfigurieren, sodass das Einspielen der Signatur des Releases vertraut.
 
-`docker-proxy` und `docker-filter` lassen sich nicht über den Proxy neu anlegen, deshalb kennzeichnet `scripts/release-manifest.mjs` ein Release als manuell, wenn sich einer der beiden Dienste, das Volume `docker_filter` oder das Netz `docker` ändert. Ein neuer Tag des Updater-Images allein zählt nicht, sodass `docker-filter` die Version behält, die der Installer zuletzt gestartet hat.
+`docker-proxy` und `docker-filter` lassen sich nicht über den Proxy neu anlegen, deshalb kennzeichnet `scripts/release-manifest.mjs` ein Release als manuell, wenn sich einer der beiden Dienste, das Volume `docker_filter` oder das Netz `docker` ändert. Ein neuer Tag des Updater-Images allein zählt nicht, ebenso wenig die Reihenfolge, in der die beiden starten, denn sie ist kein Teil eines Containers. `docker-filter` behält also die Version, die der Installer zuletzt gestartet hat.
 
 `guard.rs` prüft jeden Body, bevor er hinausgeht. Ein neuer Container muss seinen Namen und jedes `HostConfig`-Feld, das einen Container erweitern kann, vom ersetzten übernehmen. Diese Felder umfassen:
 

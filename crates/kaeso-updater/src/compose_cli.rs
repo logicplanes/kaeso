@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -17,6 +17,10 @@ pub const REFUSED: u8 = 3;
 const KEPT: [&str; 4] = ["updater", "updater-init", "docker-proxy", "docker-filter"];
 const PROXIES: [&str; 2] = ["docker-proxy", "docker-filter"];
 const SWITCHED: [&str; 2] = ["gateway", "console"];
+// Compose removes every container it replaces before it starts the first new one, and starts Caddy after the gateway.
+// Together with the others, Caddy would be away for as long as the gateway migrates, with nothing left to answer that
+// Kaeso is being updated. So the others come first, and then Caddy as at the end of every other update.
+const LAST: [&str; 2] = ["caddy", "caddy-init"];
 const KAESO_IMAGES: &str = "ghcr.io/logicplanes/kaeso-";
 
 fn say(text: &str) {
@@ -109,6 +113,46 @@ fn compose(bin: &Path, args: &[String]) -> u8 {
     }
 }
 
+// What Docker says when Compose replaces a network that a container it wasn't given is still in.
+const NETWORK_IN_USE: &str = "has active endpoints";
+
+// Like `compose`, and tells whether it failed because a network is still in use.
+fn compose_unless_network_in_use(bin: &Path, args: &[String]) -> (u8, bool) {
+    say(&format!("docker compose {}", args.join(" ")));
+    let mut command = Command::new(bin);
+    let started = command
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn();
+    let mut child = match started {
+        Ok(child) => child,
+        Err(e) => {
+            say(&format!("docker compose cannot run: {e}"));
+            return (FAILED, false);
+        }
+    };
+    let mut in_use = false;
+    if let Some(stderr) = child.stderr.take() {
+        for line in BufReader::new(stderr).split(b'\n').map_while(Result::ok) {
+            let line = String::from_utf8_lossy(&line);
+            in_use |= line.contains(NETWORK_IN_USE);
+            say(&line);
+        }
+    }
+    match child.wait() {
+        Ok(status) if status.success() => (DONE, false),
+        Ok(status) => {
+            say(&format!("docker compose ended with {status}"));
+            (FAILED, in_use)
+        }
+        Err(e) => {
+            say(&format!("docker compose cannot be waited for: {e}"));
+            (FAILED, false)
+        }
+    }
+}
+
 fn config(bin: &Path) -> Result<(Vec<Service>, Value), u8> {
     let out = Command::new(bin)
         .args(["config", "--format", "json"])
@@ -197,9 +241,26 @@ pub fn run(bin: &Path, args: &[String]) -> u8 {
                     REFUSED
                 }
                 Ok(Ok(names)) => {
+                    let (last, first): (Vec<String>, Vec<String>) = names
+                        .into_iter()
+                        .partition(|name| LAST.contains(&name.as_str()));
                     let mut call = owned(&["up", "--detach", "--wait", "--wait-timeout"]);
+                    call.push(wait.clone());
+                    call.extend(first);
+                    let (code, in_use) = compose_unless_network_in_use(bin, &call);
+                    if in_use && !last.is_empty() {
+                        // A network that changed, such as by EDGE_SUBNET, is only replaced once
+                        // Caddy has left it, too.
+                        call.extend(last);
+                        return compose(bin, &call);
+                    }
+                    if code != DONE || last.is_empty() {
+                        return code;
+                    }
+                    let mut call =
+                        owned(&["up", "--detach", "--no-deps", "--wait", "--wait-timeout"]);
                     call.push(wait);
-                    call.extend(names);
+                    call.extend(last);
                     compose(bin, &call)
                 }
             }
@@ -416,6 +477,50 @@ mod tests {
         }
 
         #[test]
+        fn caddy_answers_until_the_new_gateway_runs_and_stays_when_it_does_not() {
+            let _turn = turn();
+            let image = format!("ghcr.io/logicplanes/kaeso-console:40.2.1@sha256:{D}");
+            let caddy = format!(
+                r#","caddy":{{"image":"{image}"}},"caddy-init":{{"image":"{image}"}},"console":{{"image":"{image}"}}"#
+            );
+            let others = "up --detach --wait --wait-timeout 600 console gateway";
+            let fake = Fake::new("caddy", &config(&caddy), 0);
+            assert_eq!(fake.run(&["up", "600"]), DONE);
+            assert_eq!(
+                fake.calls(),
+                [
+                    others,
+                    "up --detach --no-deps --wait --wait-timeout 600 caddy caddy-init"
+                ]
+            );
+            let failing = Fake::new("caddy-stays", &config(&caddy), 1);
+            assert_eq!(failing.run(&["up", "600"]), FAILED);
+            assert_eq!(failing.calls(), [others]);
+        }
+
+        #[test]
+        fn a_network_caddy_is_still_in_is_replaced_together_with_caddy() {
+            let _turn = turn();
+            let image = format!("ghcr.io/logicplanes/kaeso-console:40.2.1@sha256:{D}");
+            let caddy = format!(r#","caddy":{{"image":"{image}"}}"#);
+            let fake = Fake::new("network", &config(&caddy), 0);
+            let bin = fake.dir.join("docker-compose");
+            let script = std::fs::read_to_string(&bin).unwrap().replace(
+                "exit 0\n",
+                "case \"$*\" in *caddy*) ;; *) echo 'network kaeso_edge has active endpoints' >&2; exit 1 ;; esac\n",
+            );
+            std::fs::write(&bin, script).unwrap();
+            assert_eq!(fake.run(&["up", "600"]), DONE);
+            assert_eq!(
+                fake.calls(),
+                [
+                    "up --detach --wait --wait-timeout 600 gateway",
+                    "up --detach --wait --wait-timeout 600 gateway caddy",
+                ]
+            );
+        }
+
+        #[test]
         fn an_unpinned_image_is_refused_before_compose_touches_anything() {
             let _turn = turn();
             let fake = Fake::new("unpinned", &config(r#","own":{"image":"example/own"}"#), 0);
@@ -443,7 +548,8 @@ mod tests {
             assert_eq!(
                 fake.calls(),
                 [
-                    "up --detach --wait --wait-timeout 600 caddy gateway",
+                    "up --detach --wait --wait-timeout 600 gateway",
+                    "up --detach --no-deps --wait --wait-timeout 600 caddy",
                     "up --detach --no-deps --wait --wait-timeout 60 caddy",
                 ],
                 "neither up nor replace checks a setting"
