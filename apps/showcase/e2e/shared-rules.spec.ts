@@ -62,3 +62,29 @@ test("a quiet button at the end of a heading's line ends on the content's edge w
   const invite = page.getByRole("button", { name: "Invite member" }).first();
   expect(await right(invite), "a button with an edge of its own stays inside").toBeCloseTo(await right(page.locator("header").filter({ has: invite }).first()), 0);
 });
+
+test("a phone's soft fill wins over the quiet ring on one element, and a light region on a dark card has its own switched-off fill", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await open(page, "/components/filter-row/examples");
+  const read = () =>
+    page.evaluate(() => {
+      const of = (cls: string, name: string) => {
+        const el = document.createElement("div");
+        el.className = cls;
+        document.body.append(el);
+        const value = getComputedStyle(el).getPropertyValue(name).trim();
+        el.remove();
+        return value;
+      };
+      const card = document.createElement("div");
+      card.className = "bg-raised";
+      card.innerHTML = '<div data-theme="light"></div>';
+      document.body.append(card);
+      const light = getComputedStyle(card.firstElementChild!).getPropertyValue("--k-fill-disabled").trim();
+      card.remove();
+      return { bar: of("rings-quiet phone-controls-soft", "--k-shadow-field"), light };
+    });
+  expect(await read()).toEqual({ bar: expect.stringContaining("inset"), light: "" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await read()).bar).toBe("none");
+});

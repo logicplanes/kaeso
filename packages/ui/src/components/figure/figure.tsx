@@ -7,7 +7,7 @@ export const KAESO_FIGURE_VARIANTS = {
   surface: {
     well: {
       classes: "overflow-hidden rounded-group bg-fill-1",
-      description: "A flat plate like a code block's: cut corners, fill, no ring, the caption at its foot (default)",
+      description: "A flat plate like a code block's: a fill, no ring, the caption at its foot (default)",
     },
     plain: { classes: "", description: "No surface, for a figure that brings its own" },
   },

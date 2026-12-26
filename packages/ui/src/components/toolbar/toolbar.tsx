@@ -81,7 +81,7 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: s
       role="toolbar"
       aria-orientation="horizontal"
       className={cn(
-        "max-sm:phone-ends-flush rings-quiet bar-controls flex shrink-0 items-center",
+        "max-sm:phone-ends-flush rings-quiet phone-controls-soft flex shrink-0 items-center",
         KAESO_TOOLBAR_VARIANTS.size[size].classes,
         KAESO_TOOLBAR_VARIANTS.overflow[overflow].classes,
         className,
