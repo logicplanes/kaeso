@@ -7,7 +7,7 @@ test("the palette finds a key, opens it, and lists it under Recent", async ({ pa
   await expect(palette.getByRole("combobox")).toBeFocused();
   await page.keyboard.type("logs-test");
   await expect(palette.getByRole("group", { name: "API keys" })).toBeVisible();
-  await palette.getByRole("option", { name: /logs-test/ }).click();
+  await palette.getByRole("option", { name: /^logs-test/ }).click();
   await expect(page).toHaveURL(/\/keys\?key=/);
   await expect(page.getByRole("dialog", { name: "logs-test" })).toBeVisible();
 
@@ -34,7 +34,7 @@ test("the palette lists the organization's pages, and creating a project opens i
   await page.keyboard.press("ControlOrMeta+k");
   await expect(palette.getByRole("combobox")).toBeFocused();
   await page.keyboard.type("Create project");
-  await palette.getByRole("option", { name: /Create project/ }).click();
+  await palette.getByRole("option", { name: /^Create project/ }).click();
   await expect(page).toHaveURL(/\/orgs\/[^/]+\/projects\?create=true$/);
   await expect(page.getByRole("dialog", { name: "Create project" })).toBeVisible();
 });
