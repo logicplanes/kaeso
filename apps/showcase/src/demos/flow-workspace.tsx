@@ -6,7 +6,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "FlowWorkspace",
   description: "The body of a route editor: the canvas fills the panel under the page header, with an inspector on the right that edits what is selected.",
-  group: "Layout",
+  group: "Requests and routes",
   entry: "flow-canvas",
   import: "FlowWorkspace",
   barrel: false,

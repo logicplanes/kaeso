@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Code",
   description: "A name or a value inside a sentence, written exactly as it is typed: a model, a header, a setting.",
-  group: "Components",
+  group: "Small marks",
   entry: "code",
   import: "Code",
   a11y: ["Code is a <code> element; screen readers read it as text."],

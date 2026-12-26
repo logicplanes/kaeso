@@ -6,7 +6,7 @@ import { StateSection, forceIn } from "~/lib/states";
 export const meta = {
   title: "Sidebar",
   description: "The console navigation: the place it is in, 32px rows with softly rounded fills, groups that remember, a quiet resize edge, collapse and rail.",
-  group: "Layout",
+  group: "Frame",
   entry: "sidebar",
   import: "Sidebar",
   keyboard: [

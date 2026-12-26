@@ -25,7 +25,7 @@ export interface GrantSummaryProps {
   className?: string | undefined;
 }
 
-/** What an agent or a key may do, one short line per item after a check mark, on a group surface, with an optional note and action below. */
+/** What an agent or a key may do, one short line per item after a check mark, on a group surface, with an optional note and action below. Used inside Kaeso; no component to choose. */
 export const GrantSummary = forwardRef<HTMLDivElement, GrantSummaryProps>(function GrantSummary(
   { items = [], sections, footer, action, "aria-label": ariaLabel, className },
   ref,

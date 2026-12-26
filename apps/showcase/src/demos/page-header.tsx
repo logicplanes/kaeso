@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "PageHeader",
   description: "The 52px header: the page title, pill tabs, at most one ink button and round actions.",
-  group: "Layout",
+  group: "Bars over a list",
   entry: "page-header",
   import: "PageHeader",
 };

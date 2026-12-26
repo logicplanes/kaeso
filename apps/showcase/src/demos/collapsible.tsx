@@ -5,7 +5,7 @@ export const meta = {
   title: "Collapsible",
   description:
     "Keeps what few people need out of sight until they ask for it: the options of a form, the details of an entry. Closed it is one line that says what is inside; open, one soft surface holds the title and its content together.",
-  group: "Components",
+  group: "Structure",
   entry: "collapsible",
   import: "Collapsible",
   keyboard: [["Enter Space", "Opens and closes, at once"]],

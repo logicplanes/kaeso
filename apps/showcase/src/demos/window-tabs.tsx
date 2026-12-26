@@ -5,7 +5,10 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 export const meta = {
   title: "WindowTabs",
   description: "Deprecated: the next minor release removes it. The tabs of a desktop app window on its title band, every one as wide as the others.",
-  group: "Components",
+  moved: {
+    to: "tabs",
+    says: "WindowTabs is deprecated: the next minor release removes it. The pages of an app stand in its sidebar, the views of a page in Tabs.",
+  },
   entry: "window-tabs",
   import: "WindowTabs",
   keyboard: [

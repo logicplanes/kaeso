@@ -6,7 +6,7 @@ export const meta = {
   title: "Loader",
   description:
     "Kaeso's spinner: three routes on a ring, the lead in full color, advancing a third of a turn per 600ms beat. In controls it shows only once work has taken 300ms, then for at least 400ms.",
-  group: "Components",
+  group: "Small marks",
   entry: "loader",
   import: "Loader, Spinner, useDelayedLoading",
   a11y: [

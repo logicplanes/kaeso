@@ -4,7 +4,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "Radio",
   description: 'One of a few choices: an ink donut around a panel center; cards (`variant="cards"`) for choices with descriptions.',
-  group: "Components",
+  group: "Choosing one or some",
   entry: "radio",
   import: "Radio, RadioGroup",
   keyboard: [

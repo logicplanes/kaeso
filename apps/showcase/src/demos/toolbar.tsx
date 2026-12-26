@@ -5,7 +5,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Toolbar",
   description: "Filters, search and display options on one 48px row, with arrow-key focus across them.",
-  group: "Layout",
+  group: "Bars over a list",
   entry: "toolbar",
   import: "Toolbar",
   keyboard: [

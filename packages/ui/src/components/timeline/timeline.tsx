@@ -25,6 +25,7 @@ export interface TimelineEvent {
   marker?: ReactNode | undefined;
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const Timeline = forwardRef<HTMLOListElement, { events: TimelineEvent[]; className?: string | undefined }>(function Timeline(
   { events, className },
   ref,

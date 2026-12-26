@@ -149,6 +149,7 @@ function Rows<T>({
   );
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const QuestionEditor = forwardRef<HTMLDivElement, QuestionEditorProps>(function QuestionEditor(
   {
     value,

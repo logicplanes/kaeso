@@ -18,7 +18,7 @@ function useSeries() {
 export const meta = {
   title: "BarChart",
   description: "Grouped and stacked bars, slender with a 4px top radius and 2px gaps between stacked segments; horizontal for rankings.",
-  group: "Charts",
+  group: "Charts and numbers",
   entry: "charts",
   import: "BarChart",
   keyboard: [

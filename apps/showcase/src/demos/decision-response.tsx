@@ -6,7 +6,7 @@ export const meta = {
   title: "DecisionResponse",
   description:
     "A decision model's answers, one row per question: the answer, the confidence and a probability bar for every option or level; a box drawn on its image.",
-  group: "Playground",
+  moved: { to: "response-view", says: "DecisionResponse is a part of the Playground and the request log: what a decision model answered." },
   entry: "playground",
   import: "DecisionResponse",
   barrel: false,

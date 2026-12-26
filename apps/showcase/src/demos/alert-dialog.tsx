@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "AlertDialog",
   description: "Confirms an irreversible action: names it, says the consequence, can ask for typed confirmation.",
-  group: "Components",
+  group: "Layers",
   entry: "dialog",
   import: "AlertDialog",
   keyboard: [

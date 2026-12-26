@@ -41,20 +41,24 @@ test.describe("phone width", () => {
       return route.fulfill({ response });
     });
     await open(page, "/components/app-frame");
-    await expect.poll(() => asked, { message: "the sheet's code was preloaded once the page was idle" }).toEqual([""]);
+    await expect.poll(() => asked, { message: "the sheet's code was preloaded once the page was idle" }).toContain("");
     const toggle = phoneBar(page).getByRole("button", { name: "Open navigation" });
     await toggle.scrollIntoViewIfNeeded();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await settle(page);
 
+    // Every frame on the page asks for the code by itself; each tap then asks once more, under an address of its own.
+    const before = asked.length;
     await toggle.tap();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(sheet(page)).toHaveCount(0);
-    expect(asked).toEqual(["", "?retry=1"]);
+    expect(asked).toHaveLength(before + 1);
 
     offline = false;
     await toggle.tap();
     await expect(sheet(page).getByRole("button", { name: "Overview" })).toBeVisible();
-    expect(asked).toEqual(["", "?retry=1", "?retry=2"]);
+    expect(asked).toHaveLength(before + 2);
+    expect(new Set(asked).size, "a failed address is never asked again").toBe(asked.length);
   });
 
   test("a tap taken back with Escape before the sheet's code arrives never opens the sheet late", async ({ page }) => {

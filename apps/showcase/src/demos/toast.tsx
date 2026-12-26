@@ -5,7 +5,7 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 export const meta = {
   title: "Toast",
   description: "An ink capsule at the bottom center: brief, calm, at most three.",
-  group: "Components",
+  group: "Messages",
   entry: "toast",
   import: "toast",
   keyboard: [["Escape", "Dismisses the focused toast"]],

@@ -5,7 +5,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Tooltip",
   description: "A short label on hover and focus: a pill, with a shortcut when there is one.",
-  group: "Components",
+  group: "Layers",
   entry: "tooltip",
   import: "Tooltip",
   keyboard: [

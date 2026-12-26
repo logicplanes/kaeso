@@ -30,6 +30,7 @@ const COLUMN_GAP = 24;
 const FONT = 13;
 const width13 = (text: string) => labelWidth(text) * (FONT / 12);
 
+/** @deprecated The next minor release removes it; a `RankList` for each side. */
 export const Sankey = forwardRef<
   HTMLDivElement,
   {

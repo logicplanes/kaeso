@@ -5,7 +5,7 @@ import { FIELD_STATES, StateGrid } from "~/lib/state-grid";
 export const meta = {
   title: "Textarea",
   description: "Room for several lines, such as a system prompt: it grows with what is written, then scrolls.",
-  group: "Components",
+  group: "Fields",
   entry: "input",
   import: "Textarea",
   a11y: ["Takes label, description and error like Input."],

@@ -7,7 +7,7 @@ import { FIELD_STATES, StateGrid } from "~/lib/state-grid";
 export const meta = {
   title: "NumberInput",
   description: "Exact numbers: end-aligned tabular digits, a unit, quiet steppers, a decimal string value.",
-  group: "Components",
+  group: "Fields",
   entry: "input",
   import: "NumberInput",
   keyboard: [

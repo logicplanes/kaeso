@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "ProbabilityBar",
   description: "One probability as a bar beside its label and its value in percent, the chosen one marked; a value the provider left out reads “Not given”.",
-  group: "Playground",
+  moved: { to: "meter", says: "ProbabilityBar is a row of a decision model's answer; a share on its own is a Meter." },
   entry: "playground",
   import: "ProbabilityBar",
   barrel: false,

@@ -5,7 +5,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "SecretReveal",
   description: "The one-time key: calm, centered, certain. Copy it, store it, see how to use it.",
-  group: "Kaeso",
+  group: "Requests and routes",
   entry: "kaeso",
   import: "SecretReveal",
   variants: "MOMENTS",

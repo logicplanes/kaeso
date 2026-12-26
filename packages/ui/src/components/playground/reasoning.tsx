@@ -35,6 +35,7 @@ function lastLine(text: string) {
   return "";
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const Reasoning = forwardRef<HTMLDivElement, ReasoningProps>(function Reasoning(
   { text = "", live = false, duration, title, hint, open, defaultOpen, onOpenChange, children, className, "data-force": force },
   ref,

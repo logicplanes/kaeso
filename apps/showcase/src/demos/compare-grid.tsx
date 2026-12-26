@@ -8,7 +8,7 @@ export const meta = {
   title: "CompareGrid",
   description:
     "Models side by side: one to four equal columns, each with a header, a thread that scrolls on its own and a footer. One column per screen on a phone.",
-  group: "Playground",
+  moved: { to: "composer", says: "CompareGrid is a part of the Playground, where several models answer one prompt side by side." },
   entry: "playground",
   import: "CompareGrid",
   barrel: false,

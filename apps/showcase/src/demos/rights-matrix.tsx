@@ -6,7 +6,7 @@ import { PROJECT_GROUPS, withGrants } from "~/fixtures/rights";
 export const meta = {
   title: "RightsMatrix",
   description: "Rights by group: checkboxes that keep requirements, or marks with the roles that grant them.",
-  group: "Kaeso",
+  group: "Rows and tables",
   entry: "kaeso",
   import: "RightsMatrix",
   keyboard: [

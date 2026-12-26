@@ -81,7 +81,7 @@ const groups: CommandGroup[] = [
 export const meta = {
   title: "CommandPalette",
   description: "One place to find a page, a person or a model and to do something about it, without leaving the keyboard.",
-  group: "Components",
+  group: "Layers",
   entry: "command-palette",
   import: "CommandPalette",
   pending: "CommandPalettePending",

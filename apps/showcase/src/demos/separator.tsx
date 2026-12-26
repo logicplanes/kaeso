@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Separator",
   description: "A 1px line, for when space and tone cannot separate two regions.",
-  group: "Components",
+  group: "Structure",
   entry: "separator",
   import: "Separator",
   a11y: ["Renders role=separator with its orientation."],

@@ -7,7 +7,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Composer",
   description: "The prompt box: grows with what is written, then scrolls; Send, which becomes Stop while a response streams.",
-  group: "Playground",
+  group: "Requests and routes",
   entry: "playground",
   import: "Composer",
   barrel: false,

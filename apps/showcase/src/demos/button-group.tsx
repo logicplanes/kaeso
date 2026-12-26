@@ -5,7 +5,10 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 export const meta = {
   title: "ButtonGroup",
   description: "Related actions side by side: connected pills, or spaced.",
-  group: "Components",
+  moved: {
+    to: "segmented",
+    says: "ButtonGroup is deprecated: the next minor release removes it. A choice of one is a Segmented; two actions are two buttons side by side.",
+  },
   entry: "button-group",
   import: "ButtonGroup",
   keyboard: [

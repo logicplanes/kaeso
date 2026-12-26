@@ -209,6 +209,7 @@ export interface ConversationViewProps {
   footer?: ReactNode | undefined;
 }
 
+/** @deprecated The next minor release removes it; `ResponseView` draws a thread, `Markdown` and `JsonView` a logged request. */
 export const ConversationView = forwardRef<HTMLDivElement, ConversationViewProps>(function ConversationView(
   { messages, density = "default", markdown = false, className, footer },
   ref,

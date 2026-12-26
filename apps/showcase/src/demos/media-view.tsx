@@ -7,7 +7,7 @@ const SILENCE = `data:audio/wav;base64,UklGRkQfAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 export const meta = {
   title: "MediaView",
   description: "An image, an audio clip, a video or a file from a request, with a line that names it and a download.",
-  group: "Components",
+  group: "Requests and routes",
   entry: "thumbnail",
   import: "MediaView",
   a11y: [

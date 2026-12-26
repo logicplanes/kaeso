@@ -17,7 +17,7 @@ const presets: SelectOption[] = [
 export const meta = {
   title: "Select",
   description: "A pill that opens a list on the menu surface: a check on the selected item, groups, typeahead.",
-  group: "Components",
+  group: "Fields",
   entry: "select",
   import: "Select",
   keyboard: [

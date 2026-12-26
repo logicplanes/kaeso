@@ -4,7 +4,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "Link",
   description: "Links look like links: text color with a grey underline that takes the text color on hover.",
-  group: "Components",
+  group: "Buttons and links",
   entry: "link",
   import: "Link",
   keyboard: [["Enter", "Follows the link"]],

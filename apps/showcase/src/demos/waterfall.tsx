@@ -82,7 +82,7 @@ const day: WaterfallRow[] = [
 export const meta = {
   title: "Waterfall",
   description: "Spans of work on one time axis, nested under the span that started them: a session's prompts or its agents.",
-  group: "Components",
+  group: "Charts and numbers",
   entry: "waterfall",
   import: "Waterfall",
 };

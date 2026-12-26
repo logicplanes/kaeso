@@ -5,7 +5,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "FilterChip",
   description: "A filter as one pill, “Status is 2xx”: property, operator and value, each opening a menu.",
-  group: "Components",
+  group: "Bars over a list",
   entry: "filter-chip",
   import: "FilterChip",
   keyboard: [

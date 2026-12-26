@@ -6,14 +6,17 @@ import {
   PortalContainer,
   Toaster,
   Sidebar,
+  Segmented,
   ThemeProvider,
-  ThemeMenu,
+  useTheme,
+  type ThemePreference,
   Tooltip,
   TooltipProvider,
   Icon,
   icons,
   cn,
 } from "@logicplanes/kaeso-ui";
+import { useUiText } from "@logicplanes/kaeso-ui/i18n";
 import { NavSheet } from "@kaeso-ui-src/components/app-frame/nav-sheet";
 import type { NavSection } from "~/lib/nav";
 import { DocsSearch } from "./DocsSearch";
@@ -27,19 +30,31 @@ export default function DocsSidebar({ sections, path: initial }: { sections: Nav
   const [navOpen, setNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
+  const shown = useRef(initial);
   useEffect(() => {
     document.querySelectorAll("[data-open-nav]").forEach((b) => b.setAttribute("aria-expanded", String(navOpen)));
   }, [navOpen]);
   useEffect(() => {
     const onLoad = () => {
-      setPath(clean(location.pathname));
-      setNavOpen(false);
+      const now = clean(location.pathname);
+      setPath(now);
+      // The first page's own load comes late: a navigation opened before it stays.
+      if (now !== shown.current) setNavOpen(false);
+      shown.current = now;
     };
-    const onOpen = () => {
+    const onOpen = (e?: Event) => {
+      e?.preventDefault();
       opener.current = document.querySelector<HTMLElement>("[data-open-nav]");
       setNavOpen(true);
     };
-    const onSearch = () => setSearchOpen(true);
+    const onSearch = (e?: Event) => {
+      e?.preventDefault();
+      setSearchOpen(true);
+    };
+    const { asked } = document.documentElement.dataset;
+    delete document.documentElement.dataset.asked;
+    if (asked === "kaeso:open-nav") onOpen();
+    if (asked === "kaeso:open-search") onSearch();
     document.addEventListener("astro:page-load", onLoad);
     window.addEventListener("kaeso:open-nav", onOpen);
     window.addEventListener("kaeso:open-search", onSearch);
@@ -66,7 +81,13 @@ export default function DocsSidebar({ sections, path: initial }: { sections: Nav
       </Sidebar.Brand>
       <Sidebar.Content>
         {sections.map((s, i) => (
-          <Sidebar.Group key={s.title} label={i === 0 ? undefined : docsText(lang, s.title)} id={s.title.toLowerCase()} defaultOpen>
+          <Sidebar.Group
+            key={s.title}
+            label={i === 0 ? undefined : docsText(lang, s.title)}
+            id={s.title.toLowerCase()}
+            defaultOpen
+            current={s.items.some((it) => it.href === path)}
+          >
             {s.items.map((it) => (
               <Sidebar.Item
                 key={it.href}
@@ -81,7 +102,7 @@ export default function DocsSidebar({ sections, path: initial }: { sections: Nav
         ))}
       </Sidebar.Content>
       <Sidebar.Footer className="justify-between gap-8">
-        <ThemeMenu display="segmented" size="sm" />
+        <ThemeSwitch />
         <DocsLanguageMenu />
       </Sidebar.Footer>
     </Sidebar>
@@ -106,6 +127,24 @@ export default function DocsSidebar({ sections, path: initial }: { sections: Nav
         </PortalContainer>
       </ThemeProvider>
     </DocsLocale>
+  );
+}
+
+function ThemeSwitch() {
+  const t = useUiText();
+  const { theme, setTheme } = useTheme();
+  return (
+    <Segmented
+      aria-label={t("themeMenu.theme", "Theme")}
+      size="sm"
+      value={theme}
+      onValueChange={(value) => setTheme(value as ThemePreference)}
+      options={[
+        { value: "system", icon: icons.themeSystem, "aria-label": t("themeMenu.system", "System") },
+        { value: "light", icon: icons.themeLight, "aria-label": t("themeMenu.light", "Light") },
+        { value: "dark", icon: icons.themeDark, "aria-label": t("themeMenu.dark", "Dark") },
+      ]}
+    />
   );
 }
 

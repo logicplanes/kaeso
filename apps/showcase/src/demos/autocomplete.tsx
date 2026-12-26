@@ -4,7 +4,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "Autocomplete",
   description: "Free text with suggestions.",
-  group: "Components",
+  group: "Fields",
   entry: "combobox",
   import: "Autocomplete",
   keyboard: [

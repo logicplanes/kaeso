@@ -6,16 +6,18 @@ import type { DemoExample } from "~/lib/demos";
 interface Props {
   example: DemoExample;
   heading?: boolean;
+  level?: 2 | 3;
 }
-const { example, heading = false } = Astro.props;
+const { example, heading = false, level = 2 } = Astro.props;
+const Heading = `h${level}` as "h2" | "h3";
 const minH = example.minHeight ?? 200;
 const lang = docsLangOf(Astro.params.lang);
 ---
 
-<section data-preview id={`ex-${example.id}`} data-vr-section={example.id} data-vr-title={example.title} class:list={[heading && "mt-24"]}>
+<section data-preview id={`ex-${example.id}`} data-vr-section={example.id} data-vr-title={example.title} class:list={[heading && level === 2 && "mt-24"]}>
   {heading && (
     <div class="mb-16 flex flex-col gap-4">
-      <h2 class="text-body-lg font-semibold text-fg">{docsText(lang, example.title)}</h2>
+      <Heading class="text-body-lg font-semibold text-fg">{docsText(lang, example.title)}</Heading>
       {example.description && <p class="max-w-prose text-body text-fg-secondary text-pretty">{docsText(lang, example.description)}</p>}
     </div>
   )}

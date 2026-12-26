@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Section",
   description: "Section, SplitView and AuthLayout: page structure with space instead of boxes.",
-  group: "Layout",
+  group: "Rows and tables",
   entry: "section",
   import: "Section, SplitView, AuthLayout",
 };

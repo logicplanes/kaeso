@@ -274,6 +274,7 @@ function QuestionAnswer({
   );
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const DecisionResponse = forwardRef<HTMLElement, DecisionResponseProps>(function DecisionResponse(
   { questions, answers = [], status = "done", image, maxBars = 8, showInstructions = false, error, onRetry, footer, "aria-label": ariaLabelProp, className },
   ref,

@@ -5,7 +5,7 @@ export const meta = {
   title: "SourceBadge",
   description:
     "A source's client, such as Claude Code, Codex or LiteLLM, as a tile with its owner's mark, or the source icon where Kaeso shows none, and its name beside it.",
-  group: "Kaeso",
+  group: "Small marks",
   entry: "kaeso",
   import: "SourceBadge",
   a11y: [

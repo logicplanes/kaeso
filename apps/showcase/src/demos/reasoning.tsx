@@ -8,7 +8,7 @@ const REASONING =
 export const meta = {
   title: "Reasoning",
   description: "A model's reasoning behind a quiet disclosure: “Thought for 4.2 s” when it is done, “Thinking” with its latest line while it streams.",
-  group: "Playground",
+  moved: { to: "response-view", says: "Reasoning is a part of ResponseView: what a model thought before it answered." },
   entry: "playground",
   import: "Reasoning",
   barrel: false,

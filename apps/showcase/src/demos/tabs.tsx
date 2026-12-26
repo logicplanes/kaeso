@@ -5,7 +5,7 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 export const meta = {
   title: "Tabs",
   description: "Underline tabs for detail pages and pill tabs for page headers.",
-  group: "Components",
+  group: "Choosing one or some",
   entry: "tabs",
   import: "Tabs",
   keyboard: [

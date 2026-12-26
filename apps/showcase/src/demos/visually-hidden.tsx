@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "VisuallyHidden",
   description: "Text for assistive technology only, such as the rest of a short label.",
-  group: "Components",
+  moved: { says: "VisuallyHidden is a helper for screen readers: there is nothing to see, only words to hear." },
   entry: "visually-hidden",
   import: "VisuallyHidden",
 };

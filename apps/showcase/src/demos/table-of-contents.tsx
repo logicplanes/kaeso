@@ -4,7 +4,7 @@ import { StateSection, forceIn } from "~/lib/states";
 export const meta = {
   title: "TableOfContents",
   description: "“On this page”: one row per heading between hairlines; the heading in view in text color with an ink line above it, the others faded.",
-  group: "Components",
+  group: "Frame",
   entry: "toc",
   import: "TableOfContents",
   a11y: [

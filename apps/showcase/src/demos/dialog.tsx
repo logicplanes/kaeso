@@ -1,5 +1,18 @@
 import { useState } from "react";
-import { Button, Checkbox, CheckboxGroup, Dialog, Input, SecretReveal, Segmented, Select, StepDialog, toast, type DialogStep } from "@logicplanes/kaeso-ui";
+import {
+  Button,
+  Checkbox,
+  CheckboxGroup,
+  Dialog,
+  DialogScope,
+  Input,
+  SecretReveal,
+  Segmented,
+  Select,
+  StepDialog,
+  toast,
+  type DialogStep,
+} from "@logicplanes/kaeso-ui";
 import { SECRET, projects } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
@@ -7,7 +20,7 @@ export const meta = {
   title: "Dialog",
   description:
     "A modal dialog: 440, 560 or 720 wide, radius 20; title, description, body, actions. Enter in a field and ⌘Enter submit. Longer forms use StepDialog: one question per step.",
-  group: "Components",
+  group: "Layers",
   entry: "dialog",
   import: "Dialog",
   keyboard: [
@@ -28,7 +41,7 @@ export const examples = [
   { id: "form", title: "Create a key", fn: "Form" },
   { id: "steps", title: "In steps, one question at a time", fn: "Steps" },
   { id: "step-heights", title: "Steps of different heights", fn: "StepHeights" },
-  { id: "result", title: "The key, shown once after the last step", fn: "WithResult" },
+  { id: "result", title: "A key shown once; the next opening starts afresh", fn: "WithResult" },
   { id: "changing", title: "Content that grows and shrinks", fn: "Changing" },
   { id: "sizes", title: "Sizes", fn: "Sizes" },
 ];
@@ -188,53 +201,54 @@ export function StepHeights() {
     </>
   );
 }
-export function WithResult() {
-  const [open, setOpen] = useState(false);
+function KeyFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState("");
   const [created, setCreated] = useState(false);
-  const close = () => setOpen(false);
-  const start = () => {
-    setName("");
-    setCreated(false);
-    setOpen(true);
-  };
+  return (
+    <StepDialog
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title="Create key"
+      submitLabel="Create key"
+      onSubmit={() => setCreated(true)}
+      steps={[
+        {
+          id: "name",
+          title: "What is it for?",
+          description: "Shown in request logs and alerts.",
+          blockedReason: name.trim() ? undefined : "Enter a name",
+          content: <Input aria-label="Name" placeholder="checkout-web" value={name} onChange={(e) => setName(e.target.value)} autoFocus />,
+        },
+        {
+          id: "expiry",
+          title: "When does it expire?",
+          content: <Select aria-label="Expires" options={expiry} defaultValue="90" fullWidth />,
+        },
+      ]}
+      result={
+        created
+          ? {
+              title: "Key created",
+              description: "Copy the key now: it's shown once, and Kaeso keeps only a hash of it.",
+              size: "lg",
+              content: <SecretReveal secret={SECRET} name={name.trim()} baseUrl="https://kaeso.example.com" model="gpt-5-mini" />,
+              footer: <Button onClick={onClose}>Done</Button>,
+            }
+          : undefined
+      }
+    />
+  );
+}
+export function WithResult() {
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="primary" onClick={start}>
+      <Button variant="primary" onClick={() => setOpen(true)}>
         Create key
       </Button>
-      <StepDialog
-        open={open}
-        onOpenChange={(o) => !o && close()}
-        title="Create key"
-        submitLabel="Create key"
-        onSubmit={() => setCreated(true)}
-        steps={[
-          {
-            id: "name",
-            title: "What is it for?",
-            description: "Shown in request logs and alerts.",
-            blockedReason: name.trim() ? undefined : "Enter a name",
-            content: <Input aria-label="Name" placeholder="checkout-web" value={name} onChange={(e) => setName(e.target.value)} autoFocus />,
-          },
-          {
-            id: "expiry",
-            title: "When does it expire?",
-            content: <Select aria-label="Expires" options={expiry} defaultValue="90" fullWidth />,
-          },
-        ]}
-        result={
-          created
-            ? {
-                title: "Key created",
-                description: "Copy the key now: it's shown once, and Kaeso keeps only a hash of it.",
-                size: "lg",
-                content: <SecretReveal secret={SECRET} name={name.trim()} baseUrl="https://kaeso.example.com" model="gpt-5-mini" />,
-                footer: <Button onClick={close}>Done</Button>,
-              }
-            : undefined
-        }
-      />
+      <DialogScope open={open}>
+        <KeyFlow open={open} onClose={() => setOpen(false)} />
+      </DialogScope>
     </>
   );
 }

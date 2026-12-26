@@ -8,7 +8,7 @@ export const meta = {
   title: "ParameterPanel",
   description:
     "A request's parameters: system instructions, temperature, top P, max output tokens, and reasoning for models that reason. Unset is the model's default.",
-  group: "Playground",
+  moved: { to: "composer", says: "ParameterPanel is a part of the Playground: the settings a prompt is sent with." },
   entry: "playground",
   import: "ParameterPanel",
   barrel: false,

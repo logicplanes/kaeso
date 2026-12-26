@@ -6,7 +6,7 @@ import { ORG_ROLES } from "~/fixtures/rights";
 export const meta = {
   title: "RolePicker",
   description: "Choosing a role: built-in, then custom, each with one sentence; ungivable roles say why.",
-  group: "Kaeso",
+  group: "Choosing one or some",
   entry: "kaeso",
   import: "RolePicker",
   keyboard: [

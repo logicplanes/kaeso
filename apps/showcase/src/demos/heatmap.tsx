@@ -12,7 +12,10 @@ const values = days.map((_, d) =>
 export const meta = {
   title: "Heatmap",
   description: "Hour by weekday on a five-step ramp from fill to series 1; never a rainbow.",
-  group: "Charts",
+  moved: {
+    to: "bar-chart",
+    says: "Heatmap is deprecated: the next minor release removes it. When something happens is shown by a BarChart over the hours or days.",
+  },
   entry: "charts",
   import: "Heatmap",
 };

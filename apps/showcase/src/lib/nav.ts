@@ -1,4 +1,5 @@
 import { demos } from "./demos";
+import families from "./families.json";
 import { localizedPath, type DocsLang } from "./languages";
 
 export interface NavItem {
@@ -20,16 +21,17 @@ export const overview: NavItem[] = [
   { icon: "time", title: "Changelog", href: "/changelog", external: true },
 ];
 
-const pages = Object.values(demos);
+const pages = Object.values(demos)
+  .filter((p) => !p.moved)
+  .sort((a, b) => a.title.localeCompare(b.title));
+const itemOf = (p: (typeof pages)[number]): NavItem => ({ title: p.title, href: `/components/${p.slug}` });
 
-export const components: NavItem[] = pages.sort((a, b) => a.title.localeCompare(b.title)).map((p) => ({ title: p.title, href: `/components/${p.slug}` }));
+export const components: NavItem[] = pages.map(itemOf);
+const byFamily: NavSection[] = families.map((family) => ({ title: family, items: pages.filter((p) => p.group === family).map(itemOf) }));
 
 export function sections(lang: DocsLang): NavSection[] {
   const local = (items: NavItem[]) => items.map((it) => ({ ...it, href: it.external ? kaesoApp(lang, it.href) : localizedPath(lang, it.href) }));
-  return [
-    { title: "Overview", items: local(overview) },
-    { title: "Components", items: local(components) },
-  ];
+  return [{ title: "Overview", items: local(overview) }, ...byFamily.map((s) => ({ ...s, items: local(s.items) }))];
 }
 
 export const GITHUB = "https://github.com/logicplanes/kaeso";

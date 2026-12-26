@@ -8,7 +8,7 @@ const options: ComboboxOption[] = models.map((m) => ({ value: m.model, label: m.
 export const meta = {
   title: "Combobox",
   description: "A pill input with a filtered list: matches highlighted, async results, chips for many, create.",
-  group: "Components",
+  group: "Fields",
   entry: "combobox",
   import: "Combobox",
   keyboard: [

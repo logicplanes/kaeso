@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Skeleton",
   description: "Shapes of the content that is loading, with a quiet pulse, never a shimmer.",
-  group: "Components",
+  group: "Messages",
   entry: "skeleton",
   import: "Skeleton",
   a11y: [

@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Figure: {
     description:
-      "A diagram or image set apart from the text: centred on a flat plate, its caption hung from the plate's left edge under a hairline at its foot, scrolling sideways only when it can't shrink to fit.",
+      "Used inside Kaeso; no component to choose. A diagram or image set apart from the text: centred on a flat plate, its caption hung from the plate's left edge under a hairline at its foot, scrolling sideways only when it can't shrink to fit.",
     props: {
       caption: "A few words at the figure's foot that say what it shows, such as a diagram's title.",
       children: "What the figure shows, usually a ThemeImage.",

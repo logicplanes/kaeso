@@ -5,7 +5,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Table",
   description: "A plain hairline table for small static data.",
-  group: "Components",
+  group: "Rows and tables",
   entry: "table",
   import: "Table",
 };

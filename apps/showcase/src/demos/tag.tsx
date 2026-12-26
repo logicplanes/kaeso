@@ -5,7 +5,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "Tag",
   description: "Metadata pills: 28px, raised and ringed, with an optional icon and remove circle.",
-  group: "Components",
+  group: "Small marks",
   entry: "tag",
   import: "Tag",
   a11y: ["Clickable tags are buttons; toggle pills carry aria-pressed.", "Dots support the word; they never replace it."],

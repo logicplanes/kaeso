@@ -4,7 +4,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "DatePicker",
   description: "A pill showing the date; a calendar with circles, today ringed, and a typed ISO field.",
-  group: "Components",
+  group: "Fields",
   entry: "date-picker",
   import: "DatePicker, DateRangePicker, Calendar, TimeInput",
   keyboard: [

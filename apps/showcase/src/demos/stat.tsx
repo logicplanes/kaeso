@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Stat",
   description: "A big number followed by its word, no box, or a tile with its label, change and trend. StatGroup lines numbers up in a row or tiles in a grid.",
-  group: "Components",
+  group: "Charts and numbers",
   entry: "stat",
   import: "Stat, StatGroup",
 };

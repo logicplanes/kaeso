@@ -5,7 +5,7 @@ import { FIELD_STATES, StateGrid } from "~/lib/state-grid";
 export const meta = {
   title: "Input",
   description: "One line to type into: a name, an address, a key, a search.",
-  group: "Components",
+  group: "Fields",
   entry: "input",
   import: "Input",
   keyboard: [

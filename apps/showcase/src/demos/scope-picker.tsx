@@ -23,7 +23,7 @@ const models: ScopePickerModel[] = [
 export const meta = {
   title: "ScopePicker",
   description: "Choosing what a limit counts: every request, or any mix of providers and models, shown as removable chips.",
-  group: "Kaeso",
+  group: "Fields",
   entry: "kaeso",
   import: "ScopePicker",
   keyboard: [

@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Status",
   description: "A status word in its tone's color, with an optional icon. Status is never color alone.",
-  group: "Components",
+  group: "Small marks",
   entry: "status",
   import: "Status",
 };

@@ -7,7 +7,7 @@ const email = (t: string) => (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t) ? true : `“
 export const meta = {
   title: "TagInput",
   description: "Removable tags in a field: Enter, comma and paste split them; Backspace selects the last, a second press removes it.",
-  group: "Components",
+  group: "Fields",
   entry: "input",
   import: "TagInput",
   keyboard: [

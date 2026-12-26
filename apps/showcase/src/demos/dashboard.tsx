@@ -19,7 +19,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Dashboard",
   description: "An overview's totals, charts and top lists on one surface split by hairlines; the totals are tabs that pick what the chart shows.",
-  group: "Components",
+  group: "Charts and numbers",
   entry: "dashboard",
   import: "Dashboard, DashboardCell, CellHeader, CellInset, MetricTabs, Readout, RankList, Legend",
 };

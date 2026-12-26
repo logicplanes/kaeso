@@ -12,6 +12,8 @@ interface Props {
   path?: string | undefined;
   notFound?: boolean;
   noindex?: boolean;
+  /** Where this address leads now. At once: a page that waits before it moves on takes itself away from slow readers. */
+  movedTo?: string | undefined;
 }
 const {
   title,
@@ -20,6 +22,7 @@ const {
   path,
   notFound = false,
   noindex = false,
+  movedTo,
 } = Astro.props;
 const lang = docsLangOf(Astro.params.lang);
 const shownTitle = docsText(lang, title);
@@ -27,7 +30,7 @@ const fullTitle = shownTitle === "Kaeso UI" ? shownTitle : `${shownTitle} · Kae
 const shownDescription = docsText(lang, description);
 const site = Astro.site?.origin ?? "https://ui.kaeso.app";
 const href = (l: (typeof DOCS_LANGUAGES)[number]["value"]) => `${site}${path === undefined ? "" : localizedPath(l, path)}`;
-const indexed = path !== undefined && !notFound && !noindex;
+const indexed = path !== undefined && !notFound && !noindex && movedTo === undefined;
 const OG_LOCALES = { en: "en_US", de: "de_DE", "zh-CN": "zh_CN" } as const;
 const image = `${site}/og.png`;
 const website =
@@ -49,6 +52,7 @@ const website =
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {(path !== undefined || notFound) && <script is:inline set:html={docsLangScript(lang, notFound)} />}
+    {movedTo && <meta http-equiv="refresh" content={`0; url=${movedTo}`} />}
     <title>{fullTitle}</title>
     <meta name="description" content={shownDescription} />
     <meta name="color-scheme" content="light dark" />

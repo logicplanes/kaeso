@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Empty",
   description: "Every state of a place with nothing to show: a title, one sentence, one action.",
-  group: "Components",
+  group: "Messages",
   entry: "empty",
   import: "Empty",
 };

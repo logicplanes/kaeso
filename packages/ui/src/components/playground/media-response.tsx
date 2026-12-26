@@ -86,6 +86,7 @@ function useElapsed(running: boolean) {
   return seconds;
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const MediaResponse = forwardRef<HTMLElement, MediaResponseProps>(function MediaResponse(
   { kind = "image", status = "done", items = [], expected = 1, progress, onCancel, error, onRetry, footer, "aria-label": ariaLabelProp, className },
   ref,

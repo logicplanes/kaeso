@@ -5,7 +5,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "Checkbox",
   description: "An 18px box: raised and ringed, ink when checked, with a check that draws itself.",
-  group: "Components",
+  group: "Choosing one or some",
   entry: "checkbox",
   import: "Checkbox, CheckboxGroup",
   keyboard: [["Space", "Toggles"]],

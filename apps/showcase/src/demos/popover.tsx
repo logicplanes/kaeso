@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Popover",
   description: "A floating panel next to its trigger, opened by a click and closed with Escape.",
-  group: "Components",
+  group: "Layers",
   entry: "popover",
   import: "Popover",
   keyboard: [["Escape", "Closes and returns focus"]],

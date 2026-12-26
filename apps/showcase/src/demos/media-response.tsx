@@ -5,7 +5,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "MediaResponse",
   description: "What an image, speech, sound or video model made, in a response's place: images in a grid, audio and video in players, each with Download.",
-  group: "Playground",
+  moved: { to: "media-view", says: "MediaResponse is a part of the Playground: what an image, sound or video model made." },
   entry: "playground",
   import: "MediaResponse",
   barrel: false,

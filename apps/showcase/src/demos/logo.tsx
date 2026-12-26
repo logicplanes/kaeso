@@ -5,7 +5,7 @@ export const meta = {
   title: "Logo",
   description:
     "The Kaeso wordmark, mark and lockup as React SVG in currentColor. Interfaces show the wordmark alone; the mark is for favicons, app icons and avatars, the lockup for brand artwork.",
-  group: "Components",
+  group: "Small marks",
   entry: "logo",
   import: "Logo",
   a11y: [

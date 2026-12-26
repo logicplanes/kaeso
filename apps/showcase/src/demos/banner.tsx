@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Banner",
   description: "A standing notice about a state: a flat plate, an icon in its tone's color, the text and actions; errors are toasts.",
-  group: "Components",
+  group: "Messages",
   entry: "banner",
   import: "Banner",
   a11y: ["Danger banners are alerts; others are status regions.", "Only informational banners can be dismissed."],

@@ -7,7 +7,7 @@ export const meta = {
   title: "QuestionEditor",
   description:
     "Typed questions for a decision model: yes/no, a choice of options, a score on levels, and a box for models that draw one, each with a name, instructions and what its answers mean.",
-  group: "Playground",
+  moved: { to: "composer", says: "QuestionEditor is a part of the Playground: writing the questions for a decision model." },
   entry: "playground",
   import: "QuestionEditor",
   barrel: false,

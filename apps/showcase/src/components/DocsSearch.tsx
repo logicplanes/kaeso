@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { navigate } from "astro:transitions/client";
 import { CommandPalette, icons, type CommandGroup, type IconName } from "@logicplanes/kaeso-ui";
+import { localizedPath } from "~/lib/languages";
 import type { NavItem, NavSection } from "~/lib/nav";
 import { matchReason, nearness, ranked, type MatchLabels, type SearchIndex } from "~/lib/search";
 import { ALSO } from "~/lib/search-words";
@@ -44,9 +45,10 @@ export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSect
       onOpenChange(false);
       void navigate(href);
     };
-    const slugOf = (it: NavItem) => it.href.split("/").pop() ?? "";
+    const slugOf = (it: NavItem) => (it.href === localizedPath(lang, "/") ? "" : (it.href.split("/").pop() ?? ""));
+    const alsoOf = (slug: string) => [slug, ...(index?.[slug]?.was ?? [])].flatMap((s, i) => [...(i ? [s] : []), ...(ALSO[s] ?? [])]);
     const labelOf = (it: NavItem, s: NavSection) => (s.title === "Overview" ? docsText(lang, it.title) : it.title);
-    return ranked(sections, (it: NavItem, s) => nearness(labelOf(it, s), index?.[slugOf(it)], ALSO[slugOf(it)] ?? [], query, t, docsText(lang, s.title))).map(
+    return ranked(sections, (it: NavItem, s) => nearness(labelOf(it, s), index?.[slugOf(it)], alsoOf(slugOf(it)), query, t, docsText(lang, s.title))).map(
       (s) => {
         const section = docsText(lang, s.title);
         const overview = s.title === "Overview";
@@ -55,7 +57,7 @@ export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSect
           items: s.items.map((it) => {
             const label = labelOf(it, s);
             const entry = overview ? undefined : index?.[slugOf(it)];
-            const reason = entry && query.trim() ? matchReason(label, entry, query, t, labels) : null;
+            const reason = entry && query.trim() ? matchReason(label, entry, query, t, labels, section) : null;
             return {
               id: it.href,
               label,

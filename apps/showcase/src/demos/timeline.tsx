@@ -5,7 +5,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Timeline",
   description: "What happened one after the other, such as the steps a request took.",
-  group: "Components",
+  moved: { to: "data-table", says: "Timeline is a part of the route editor: the steps a test request took. A log is a DataTable." },
   entry: "timeline",
   import: "Timeline",
 };

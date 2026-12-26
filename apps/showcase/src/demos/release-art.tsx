@@ -5,7 +5,7 @@ export const meta = {
   title: "ReleaseArt",
   description:
     "Artwork for a release, from a stored spec or a seed: its name in white on a dark ground lit by one bloom of light, the same picture every time and a new one for every release.",
-  group: "Components",
+  moved: { says: "ReleaseArt is a part of the window that shows what a release brings." },
   entry: "release-art",
   import: "ReleaseArt",
   a11y: ["The artwork is an image with a label; the title drawn on it is part of the picture, so say it in the label too."],

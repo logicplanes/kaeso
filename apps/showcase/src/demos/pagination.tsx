@@ -5,7 +5,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Pagination",
   description: "Cursor-style paging for the console's APIs: “Load more”, or previous and next.",
-  group: "Components",
+  group: "Rows and tables",
   entry: "pagination",
   import: "Pagination",
 };

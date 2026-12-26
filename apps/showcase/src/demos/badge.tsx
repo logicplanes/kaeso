@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Badge",
   description: "A small label on a cut plate: 22px, 12/500. Words carry the meaning.",
-  group: "Components",
+  group: "Small marks",
   entry: "badge",
   import: "Badge",
 };

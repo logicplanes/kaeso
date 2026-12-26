@@ -1,4 +1,4 @@
-import { Donut, ShareBar } from "@logicplanes/kaeso-ui";
+import { Donut } from "@logicplanes/kaeso-ui";
 import { useFormatters } from "@logicplanes/kaeso-ui/i18n";
 import { StateSection } from "~/lib/states";
 import { Labelled } from "~/lib/chart-states";
@@ -17,31 +17,18 @@ function useMoney() {
 
 export const meta = {
   title: "Donut",
-  description: "A ring with rounded caps and 2px gaps, the total in the center; ShareBar is the same split in one pill.",
-  group: "Charts",
+  description: "A ring with rounded caps and 2px gaps, the total in the center.",
+  moved: {
+    to: "share-bar",
+    says: "Donut is deprecated: the next minor release removes it. ShareBar shows the same split on one line, where shares are easier to compare.",
+  },
   entry: "charts",
-  import: "Donut, ShareBar",
+  import: "Donut",
 };
-export const examples = [
-  { id: "donut", title: "Spend by model", fn: "DonutDemo", minHeight: 300 },
-  { id: "share", title: "ShareBar", fn: "Share" },
-];
+export const examples = [{ id: "donut", title: "Spend by model", fn: "DonutDemo", minHeight: 300 }];
 export function DonutDemo() {
   const money = useMoney();
   return <Donut aria-label="Spend by model" slices={slices} formatValue={money} totalLabel="Total spend" />;
-}
-export function Share() {
-  return (
-    <div className="w-480">
-      <ShareBar
-        aria-label="Requests by provider"
-        slices={[
-          { id: "openai", label: "OpenAI", value: 7420 },
-          { id: "anthropic", label: "Anthropic", value: 5060 },
-        ]}
-      />
-    </div>
-  );
 }
 const many = [
   ...slices,
@@ -98,27 +85,6 @@ export function States() {
           <Labelled title="Error">
             <Donut aria-label="Spend, failed" size="sm" slices={slices} error onRetry={() => undefined} />
           </Labelled>
-        </div>
-      </StateSection>
-      <StateSection title="ShareBar: three equal parts, without a legend">
-        <div className="flex w-400 flex-col gap-24">
-          <Share />
-          <ShareBar
-            aria-label="Requests by region"
-            slices={[
-              { id: "eu", label: "EU", value: 1200 },
-              { id: "us", label: "US", value: 1200 },
-              { id: "ap", label: "Asia Pacific", value: 1200 },
-            ]}
-          />
-          <ShareBar
-            aria-label="Requests by provider, no legend"
-            legend={false}
-            slices={[
-              { id: "openai", label: "OpenAI", value: 7420 },
-              { id: "anthropic", label: "Anthropic", value: 5060 },
-            ]}
-          />
         </div>
       </StateSection>
     </>
