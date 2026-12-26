@@ -186,6 +186,81 @@ final class WindowTitleLineTests: XCTestCase {
         }
     }
 
+    // The library's header tabs, whose row is as tall as the tabs and clips what lies outside it, as every box that scrolls does.
+    private static let tabs = """
+    <style>
+    .tabs-room { flex: 1; min-width: 0; margin-left: 8px; }
+    .tabs-room > div { display: flex; flex-direction: column; min-width: 0; }
+    [role="tablist"] { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: auto hidden; scroll-padding-inline: 16px; scrollbar-width: none; }
+    [role="tab"] { flex: none; box-sizing: border-box; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; }
+    </style>
+    <header><h1>Analytics</h1><div class="tabs-room"><div><div role="tablist"><button role="tab" aria-selected="true">Overview</button><button role="tab">Reliability</button>
+    <button role="tab">Performance</button><button role="tab">Models and providers</button><button role="tab">Tools</button></div></div></div><div data-actions style="height: 28px">7d 14d 30d</div></header>
+    """
+
+    // Whether the chosen tab has outer shadows, and how much of them the boxes up to the header clip: left, top, right and bottom.
+    private static let missing = """
+    (() => {
+      const tab = document.querySelector('[role="tab"][aria-selected="true"]'), at = tab.getBoundingClientRect(), missing = [0, 0, 0, 0];
+      const shadows = getComputedStyle(tab).boxShadow.split(/,(?![^(]*\\))/).filter((s) => s !== "none" && !s.includes("inset"));
+      for (const [x, y, blur, spread] of shadows.map((s) => s.replace(/[a-z-]+\\([^)]*\\)/g, "").trim().split(" ").map(parseFloat))) {
+        const out = blur + spread, reach = [at.left - out + x, at.top - out + y, at.right + out + x, at.bottom + out + y];
+        for (let box = tab.parentElement; !box.matches("[data-sidebar-follows]"); box = box.parentElement) {
+          if (getComputedStyle(box).overflowX === "visible") continue;
+          const r = box.getBoundingClientRect();
+          [r.left - reach[0], r.top - reach[1], reach[2] - r.right, reach[3] - r.bottom].forEach((out, side) => (missing[side] = Math.max(missing[side], out)));
+        }
+      }
+      return [shadows.length > 0, ...missing.map((out) => Math.round(out * 100) / 100)].join(" ");
+    })()
+    """
+
+    func testNothingClipsTheEdgeAndTheShadowOfTheChosenTabAndTheirRoomMovesNothing() {
+        for style in SidebarStyle.allCases {
+            for width in [1320.0, 700] {
+                harness = WindowHarness(style: style, size: NSSize(width: width, height: 800))
+                others.append(harness)
+                harness.html = { FakeConsole.html(title: $0.name, rail: true, header: Self.tabs) }
+                let page = harness.show(), what = "\(style), \(width) wide"
+                settle { page.shellFrame.rail && page.shellFrame.collapsed == (width < 960) }
+                let choose = { (tab: String, scrolled: String) in
+                    self.harness.evaluate("for (const tab of document.querySelectorAll('[role=tab]')) tab.setAttribute('aria-selected', tab.matches(':\(tab)-child'))")
+                    self.harness.evaluate("document.querySelector('[role=tablist]').scrollLeft = \(scrolled)")
+                }
+                let room = box(of: ".tabs-room"), line = harness.titlebar.center
+
+                choose("first", "0")
+                XCTAssertEqual(harness.string(Self.missing), "true 0 0 0 0", "the first tab, \(what)")
+                XCTAssertEqual(box(of: "[role=tab]").minX, room.minX, "the first tab, \(what)")
+                XCTAssertEqual(room.minX, box(of: "h1").maxX + 8, accuracy: 0.01, what)
+
+                choose("last", "9999")
+                XCTAssertEqual(harness.string(Self.missing), "true 0 0 0 0", "the last tab, \(what)")
+                XCTAssertEqual(harness.string("String(document.querySelector('[role=tablist]').scrollLeft > 0)"), String(width < 960), what)
+                if width < 960 { XCTAssertEqual(box(of: "[role=tab]:last-child").maxX, room.maxX, accuracy: 0.5, "the last tab, \(what)") }
+
+                XCTAssertEqual(room.height, 28, what)
+                XCTAssertEqual(room.maxX, box(of: "[data-actions]").minX, accuracy: 0.01, what)
+                for part in [".tabs-room", "[role=tab]", "h1", "[data-actions]"] { XCTAssertEqual(box(of: part).midY, line, accuracy: 0.5, "\(part), \(what)") }
+                harness.window.orderOut(nil)
+            }
+        }
+        harness = nil
+    }
+
+    // WebKit draws no line thinner than one of the screen's pixels.
+    func testTheEdgeOfTheChosenTabIsAWholePixelOnEveryScreen() {
+        harness = WindowHarness(style: .solid)
+        harness.html = { FakeConsole.html(title: $0.name, rail: true, header: Self.tabs) }
+        let page = harness.show()
+        for scale in [1, 2] {
+            page.webView.setValue(scale, forKey: "overrideDeviceScaleFactor")
+            settle { harness.string("String(devicePixelRatio)") == "\(scale)" }
+            XCTAssertEqual(harness.string("String(devicePixelRatio)"), "\(scale)")
+            XCTAssertEqual(style("box-shadow", of: "[role=tab][aria-selected=true]").components(separatedBy: ", rgb").first, "rgba(0, 0, 0, 0.08) 0px 0px 0px \(scale == 1 ? "1px" : "0.5px")", "\(scale)x")
+        }
+    }
+
     // The library lays the page out for its new width and slides all of it. Here the card and the line stand still, and the content
     // starts where it stood, for as long and on the curve the panel takes.
     func testBesideARailThePagesContentSlidesWithThePanelWhileTheLineAndTheCardStandStill() {

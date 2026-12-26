@@ -26,6 +26,12 @@
   --shell-tile: rgb(255 255 255 / 0.78);
   --shell-tile-edge: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.08);
 }
+/* On a screen with one pixel to a point WebKit draws nothing of half a one, so the edge would show at the round ends alone. */
+@media (resolution < 2dppx) {
+  :root[data-shell] {
+    --shell-tile-edge: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.08);
+  }
+}
 :root[data-shell][data-theme="dark"] {
   --shell-fill-1: rgb(255 255 255 / 0.06);
   --shell-fill-2: rgb(255 255 255 / 0.1);
@@ -391,6 +397,12 @@
       & > header > :last-child [role="radio"] {
         height: 24px;
         font-size: 13px;
+      }
+      /* The row the tabs scroll in clips what lies outside it: this room, which moves nothing, holds the chosen tab's edge and shadow. */
+      & > header [role="tablist"] {
+        margin: -4px;
+        padding: 4px;
+        scroll-padding-inline: 20px;
       }
       /* The chosen tab is a pane on the ground, as the rail's chosen area is. */
       & > header [role="tab"] {
