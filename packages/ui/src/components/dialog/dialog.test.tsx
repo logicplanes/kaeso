@@ -555,7 +555,7 @@ describe("busy dialogs", () => {
     ["asks, when it says what would be", { title: "Leave?", description: "It is lost.", confirmLabel: "Leave", cancelLabel: "Go back" }, {}, "asks"],
     ["stays, when it says neither", undefined, {}, false],
     ["stays, when it deletes something", null, { tone: "danger" as const }, false],
-    ["stays, with what was just made", null, { result: { title: "Key created", content: <p>sk-1</p> } }, false],
+    ["stays, with what was just made", null, { result: { title: "Key created", content: <p>sk-1</p>, footer: null } }, false],
   ])("a step dialog with one step, pressed outside, %s", async (_, unsaved, more, closes) => {
     const onOpenChange = vi.fn();
     const steps = [{ id: "name", content: <input aria-label="Name" /> }];
