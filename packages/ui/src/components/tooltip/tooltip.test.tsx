@@ -1,7 +1,7 @@
 import { createRef } from "react";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { TooltipSurface } from "./tooltip.js";
+import { TooltipSurface } from "./tooltip-surface.js";
 
 describe("TooltipSurface", () => {
   it("forwards its ref to the tooltip", () => {
