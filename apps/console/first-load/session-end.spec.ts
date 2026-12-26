@@ -22,6 +22,6 @@ for (const [where, path] of [
     );
     await tab.goto(ORIGIN + path);
     await expect(tab.getByRole("textbox", { name: "Email" })).toBeVisible();
-    expect(await tab.evaluate("Object.keys(localStorage)")).toEqual(["kaeso:theme"]);
+    expect(await tab.evaluate("({ ...localStorage })")).toEqual({ "kaeso:theme": "dark", "kaeso:owner": "" });
     await context.close();
   });

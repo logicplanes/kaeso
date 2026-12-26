@@ -18,7 +18,7 @@ const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{8}$/;
 const letters = (typed: string) => typed.replace(/[\s-]/g, "").toUpperCase();
 
 // The code arrives in the fragment and waits here across a sign-in, so it is never part of an address a server sees.
-const KEPT = "kaeso.device.code";
+const KEPT = "kaeso:device-code";
 
 function arrived(): string {
   const linked = new URLSearchParams(window.location.hash.slice(1)).get("user_code");
