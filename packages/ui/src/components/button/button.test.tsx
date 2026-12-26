@@ -68,22 +68,28 @@ describe("Button", () => {
   });
 
   it("keeps focus when its label starts and stops being cut off", async () => {
-    const observers: (() => void)[] = [];
+    // Reports its elements, as a browser does: the tooltip may open before the label fits again, and what places it reads them.
+    const observers = new Map<object, { report: ResizeObserverCallback; targets: Set<Element> }>();
     vi.stubGlobal(
       "ResizeObserver",
       class {
-        constructor(private readonly run: () => void) {}
-        observe() {
-          observers.push(this.run);
+        private readonly targets = new Set<Element>();
+        constructor(report: ResizeObserverCallback) {
+          observers.set(this, { report, targets: this.targets });
         }
-        unobserve() {}
-        disconnect() {}
+        observe(el: Element) {
+          this.targets.add(el);
+        }
+        unobserve(el: Element) {
+          this.targets.delete(el);
+        }
+        disconnect() {
+          this.targets.clear();
+        }
       },
     );
-    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
-      run(0);
-      return 0;
-    });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => frames.push(run));
     let scrollWidth = 120;
     const width = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => scrollWidth);
     const client = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(120);
@@ -92,7 +98,15 @@ describe("Button", () => {
     button.focus();
     const resize = (next: number) => {
       scrollWidth = next;
-      act(() => observers.forEach((run) => run()));
+      act(() => {
+        for (const [observer, { report, targets }] of observers)
+          if (targets.size)
+            report(
+              [...targets].map((target) => ({ target, contentRect: target.getBoundingClientRect() }) as ResizeObserverEntry),
+              observer as ResizeObserver,
+            );
+        for (const run of frames.splice(0)) run(0);
+      });
     };
     resize(240);
     await act(() => lazyModulesSettled());
@@ -100,6 +114,7 @@ describe("Button", () => {
     expect(button).toHaveAttribute("data-base-ui-tooltip-trigger");
     resize(120);
     expect(document.activeElement).toBe(button);
+    expect(button).not.toHaveAttribute("data-base-ui-tooltip-trigger");
     width.mockRestore();
     client.mockRestore();
     vi.unstubAllGlobals();
