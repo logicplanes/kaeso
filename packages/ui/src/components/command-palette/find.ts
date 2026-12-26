@@ -31,13 +31,17 @@ const LETTER = /[\p{L}\p{N}]/u;
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const PLAIN = /^[\0-\x7f]*$/;
 
+// What an accent leaves behind a letter. A Korean syllable parts into letters instead, and has to stay whole.
+const ACCENTED = /^.\p{M}+$/u;
+
 /** One letter for each of the text's, small and without accents, so a place in the one is a place in the other. */
 function fold(text: string): string {
   if (PLAIN.test(text)) return text.toLowerCase();
   let out = "";
   for (let i = 0; i < text.length; i++) {
     const char = text[i]!;
-    out += char === "ß" ? "s" : (char.normalize("NFD")[0]!.toLowerCase()[0] ?? char);
+    const parts = char.normalize("NFD");
+    out += char === "ß" ? "s" : (ACCENTED.test(parts) ? parts[0]! : char).toLowerCase()[0]!;
   }
   return out;
 }
@@ -91,7 +95,7 @@ function prepare(item: Findable): Prepared {
 }
 
 export interface Search {
-  /** What was typed, for a label that is or begins with all of it. */
+  /** What was typed, for a label that is just that. */
   whole: string;
   words: Word[];
 }

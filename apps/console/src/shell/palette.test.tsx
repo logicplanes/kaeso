@@ -194,7 +194,7 @@ describe("the command palette", () => {
       const { user } = await renderApp(LIMITS);
       await openPalette(user);
       await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
-      expect(await screen.findByText("API keys, the first 101; type more to narrow them down")).toBeInTheDocument();
+      expect(await screen.findByText("API keys; type more to see the rest")).toBeInTheDocument();
     });
 
     it.each([
@@ -692,9 +692,9 @@ describe("the command palette", () => {
     expect(await optionIds(user)).toContain("org-settings:members");
   });
 
-  it("starts with what was opened last, and finds only there what is in no list of this project", async () => {
+  it("starts with what was opened last, and lists it once under a search, also what no list holds any more", async () => {
     signedIn();
-    projectData({ keys: [apiKey({ name: "north-web" })] });
+    projectData({ keys: [apiKey({ name: "north-web" }), apiKey({ id: "key_1", name: "north-1" })] });
     const recent = (n: number, href: string) => ({ kind: "key", id: `key_${n}`, label: `north-${n}`, href });
     window.localStorage.setItem(
       "kaeso:recent",
@@ -706,7 +706,9 @@ describe("the command palette", () => {
     expect(await optionIds(user)).not.toContain("page:overview");
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
     await screen.findByRole("option", { name: "north-web" });
+    expect(group("Recent").getAllByRole("option")).toHaveLength(5);
     expect(group("Recent").getByRole("option", { name: "north-5, Key · Support triage" })).toBeInTheDocument();
+    expect(group("API keys").getAllByRole("option")).toHaveLength(1);
   });
 
   it("goes on in the documentation with what was typed, but never with a secret or an id", async () => {
@@ -719,7 +721,7 @@ describe("the command palette", () => {
     const { user } = await renderApp(LIMITS);
     await openPalette(user);
     const input = screen.getByPlaceholderText(PLACEHOLDER);
-    for (const pasted of [`sk-kso-AbC123${"x".repeat(42)}`, "req_01m7g2tr3hegy8qg6fav4nea97"]) {
+    for (const pasted of [`sk-kso-AbC123${"x".repeat(42)}`, "fw_3ZkQ9wXb7LmN2pRt5VyC8a", "req_01m7g2tr3hegy8qg6fav4nea97", "a long text ".repeat(9)]) {
       await user.clear(input);
       await user.paste(pasted);
       expect(screen.queryByRole("option", { name: /documentation/ })).not.toBeInTheDocument();

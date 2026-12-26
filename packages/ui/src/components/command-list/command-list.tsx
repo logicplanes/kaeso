@@ -303,7 +303,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     const same = (all: typeof options) => all.flatMap((o, i) => (o.item.value === moved && !o.item.disabled ? [i] : []));
     const still = moved === undefined ? -1 : (same(options)[same(shownFor.options).indexOf(active)] ?? -1);
     const instead = moved !== undefined && shownFor.options[active]?.item.yields ? firstEnabled(Math.min(active, options.length - 1), 1) : -1;
-    const back = startAt === undefined ? -1 : options.findIndex((o) => o.item.value === startAt);
+    const back = sameList || startAt === undefined ? -1 : options.findIndex((o) => o.item.value === startAt);
     setActive([still, instead, back].find((i) => i >= 0) ?? (query.trim() ? firstEnabled(0, 1) : initialActive()));
   }
   const activeRef = useRef(active);

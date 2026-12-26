@@ -206,25 +206,31 @@ function Palette({
   };
   const input = useRef<HTMLInputElement>(null);
   const source = useMemo(() => pageOf(groups, trail), [groups, trail]);
-  const loading = source.some((g) => g.loading);
   const deep = filter && typed !== "";
   const sections = useMemo(() => sectionsOf(source, deep), [source, deep]);
-  const [held] = useState<{ page?: string | undefined; results?: Results | undefined }>({});
+  const loading = sections.some((s) => s.loading);
+  // `rows` is how many of each group stand there for this search: none of them goes when another group arrives.
+  const [held] = useState<{ page?: string | undefined; results?: Results | undefined; rows: Map<string, number> }>({ rows: new Map() });
   const at = page?.id;
   const results = useMemo(() => {
     const next = resultsOf(sections, filter ? typed : "", held.page === at ? held.results : undefined);
+    if (held.page !== at || held.results?.query !== next.query) held.rows = new Map();
     held.page = at;
     held.results = next;
     return next;
   }, [sections, filter, typed, at, held]);
   const [grown, setGrown] = useState<{ query: string; ids: readonly string[] }>({ query: "", ids: [] });
 
-  const { listGroups, byId, found } = useMemo(() => {
+  const { listGroups, byId, rests, found } = useMemo(() => {
     const byId = new Map<string, CommandItem>();
-    const row = (item: CommandItem): CommandListItem => {
-      if (!byId.has(item.id)) byId.set(item.id, item);
+    const rests = new Map<string, string>();
+    const row = (item: CommandItem, section: string): CommandListItem => {
+      const known = byId.get(item.id);
+      // Two pages may each have an item of one id, and a search shows both.
+      const value = known && known !== item ? `${item.id}~${section}` : item.id;
+      byId.set(value, item);
       return {
-        value: item.id,
+        value,
         label: item.label,
         ...(item.description ? { lines: 2 as const } : {}),
         ...(typed ? { spoken: [item.label, item.hint, item.description].filter(Boolean).join(", ") } : {}),
@@ -233,12 +239,15 @@ function Palette({
     };
     const several = results.sections.filter((s) => s.items.length).length > 1;
     const listGroups = results.sections.map((s): CommandListGroup => {
-      const cut = several && results.query !== "" && s.items.length > FIRST + 1 && !(grown.query === typed && grown.ids.includes(s.id));
-      const items = (cut ? s.items.slice(0, FIRST) : s.items).map(row);
-      const rest = s.items.length - FIRST;
-      if (cut)
+      const first = Math.max(FIRST, held.rows.get(s.id) ?? 0);
+      const cut = (several || loading) && results.query !== "" && s.items.length > first + 1 && !(grown.query === typed && grown.ids.includes(s.id));
+      const items = (cut ? s.items.slice(0, first) : s.items).map((item) => row(item, s.id));
+      const rest = s.items.length - first;
+      held.rows.set(s.id, items.length);
+      if (cut) {
+        rests.set(`~more~${s.id}`, s.id);
         items.push({
-          value: `more:${s.id}`,
+          value: `~more~${s.id}`,
           label: t("commandPalette.more", "{count} more", { count: rest }),
           yields: true,
           render: ({ active }) => (
@@ -248,6 +257,7 @@ function Palette({
             </>
           ),
         });
+      }
       return {
         id: s.id,
         // The page's name stands in the field: over its only group a caption would say it twice.
@@ -260,10 +270,10 @@ function Palette({
     const found = results.sections.reduce((n, s) => n + s.items.length, 0);
     if (typed && !loading && !page && elsewhere?.length) {
       const nothing = typeof emptyText === "string" ? emptyText : t("commandList.noResultsFor", "No results for “{query}”", { query: typed });
-      listGroups.push({ id: "elsewhere", ...(found ? {} : { label: nothing }), items: elsewhere.map(row) });
+      listGroups.push({ id: "elsewhere", ...(found ? {} : { label: nothing }), items: elsewhere.map((item) => row(item, "elsewhere")) });
     }
-    return { listGroups, byId, found };
-  }, [results, grown, typed, page, elsewhere, loading, emptyText, t]);
+    return { listGroups, byId, rests, found };
+  }, [results, grown, typed, page, elsewhere, loading, emptyText, held, t]);
 
   const back = () => {
     if (!page) return;
@@ -273,11 +283,12 @@ function Palette({
     input.current?.focus();
   };
   const select = (id: string) => {
-    if (id.startsWith("more:")) return setGrown((g) => ({ query: typed, ids: [...(g.query === typed ? g.ids : []), id.slice(5)] }));
+    const rest = rests.get(id);
+    if (rest !== undefined) return setGrown((g) => ({ query: typed, ids: [...(g.query === typed ? g.ids : []), rest] }));
     const item = byId.get(id);
     if (!item) return;
     if (item.children) {
-      setTrail([...trail, { id, title: item.label, query }]);
+      setTrail([...trail, { id: item.id, title: item.label, query }]);
       setLeft(undefined);
       setQuery("");
       input.current?.focus();

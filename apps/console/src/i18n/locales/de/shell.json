@@ -218,7 +218,7 @@
   "shell.menu.found": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",
   "shell.menu.projectsFailed": "Projekte konnten nicht geladen werden",
   "shell.palette.modelHint": "{provider} · {id}",
-  "shell.palette.moreKeys": "API-Schlüssel, die ersten {shown}; weitertippen grenzt ein",
+  "shell.palette.moreKeys": "API-Schlüssel; weitertippen zeigt die übrigen",
   "shell.palette.providerKeys": "Anbieter-Schlüssel",
   "shell.palette.allPages": "Alle Seiten",
   "shell.palette.pages": "Seiten",

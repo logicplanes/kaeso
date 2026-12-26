@@ -59,7 +59,8 @@ export function resultsOf(sections: readonly Section[], query: string, before?: 
   const search = searchFor(query);
   if (!search.words.length) return { query, search, sections: sections.filter((s) => s.items.length > 0 || s.loading) };
   let found = ranked(sections, search, scoreOf);
-  if (found.every((s) => s.items.length === 0)) found = ranked(sections, search, nearScoreOf);
+  // While more may arrive that fits as it was typed, nothing that only comes near is offered: it would go again under someone's hand.
+  if (found.every((s) => s.items.length === 0 && !s.loading)) found = ranked(sections, search, nearScoreOf);
   if (before?.query === query) {
     const known = new Map(before.sections.map((s) => [s.id, s.items]));
     found = steady(

@@ -24,7 +24,9 @@ On a phone, the button at the top left opens the same pages as a menu that fills
 
 A page's main button at the top is round there and shows only its picture, such as **+** for **Create key**. Several others stand behind **…**.
 
-Press ⌘K, or Ctrl+K, to search pages, keys, models and members, to create things, or to switch organization or project. It opens with what you used last. Type the first letters, a word with a mistake in it, or another word for the page: `budget` finds **Limits**. The arrow keys choose a row, Enter opens it, and Backspace in an empty field leads back from a list such as **Switch project**. The last row searches this documentation for what you typed. Paste a request's id, `req_…` from its `kaeso-request-id` header, to open it in the current project's request log.
+Press ⌘K, or Ctrl+K, to search pages, keys, models and members, to create things, or to switch organization or project. It opens with what you used last. Paste a request's id, `req_…` from its `kaeso-request-id` header, to open it in the current project's request log.
+
+Type the first letters, a word with a mistake in it, or another word for the page: `budget` finds **Limits**. The arrow keys choose a row, Enter opens it, and Backspace in an empty field leads back from a list such as **Switch project**. The last row searches this documentation for what you typed.
 
 When no field has focus, single keys work too, such as `c` to create on the current page or `g` `k` to go to API keys. Every page of a project has its own `g` key, such as `g` `y` for the playground. Press `?` to list every shortcut that works where you are, with the keys of the request logs, tool calls and route editor.
 

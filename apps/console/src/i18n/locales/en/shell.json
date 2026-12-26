@@ -122,7 +122,7 @@
   "shell.palette.incomplete": "Not every key could be searched. Try again in a moment.",
   "shell.palette.lightTheme": "Use the light theme",
   "shell.palette.modelHint": "{provider} · {id}",
-  "shell.palette.moreKeys": "API keys, the first {shown}; type more to narrow them down",
+  "shell.palette.moreKeys": "API keys; type more to see the rest",
   "shell.palette.open": "Open",
   "shell.palette.openProject": "Open project",
   "shell.palette.openRequest": "Open request {id}",

@@ -24,7 +24,9 @@ Auf einem Smartphone öffnet die Taste oben links dieselben Seiten als Menü üb
 
 Die wichtigste Taste einer Seite steht dort oben, ist rund und zeigt nur ihr Bild, etwa **+** für **Schlüssel erstellen**. Mehrere weitere stehen hinter **…**.
 
-Drücken Sie ⌘K oder Strg+K, um Seiten, Schlüssel, Modelle und Mitglieder zu suchen, etwas zu erstellen oder Organisation oder Projekt zu wechseln. Zuerst steht dort, was Sie zuletzt verwendet haben. Tippen Sie die ersten Buchstaben, ein Wort mit einem Tippfehler oder ein anderes Wort für die Seite: `Budget` findet **Limits**. Die Pfeiltasten wählen eine Zeile, Enter öffnet sie, und die Rücktaste führt bei leerem Feld aus einer Liste wie **Projekt wechseln** zurück. Die letzte Zeile sucht in dieser Dokumentation nach dem, was Sie getippt haben. Fügen Sie die ID einer Anfrage ein, `req_…` aus ihrem Header `kaeso-request-id`, um sie im Anfrageprotokoll des aktuellen Projekts zu öffnen.
+Drücken Sie ⌘K oder Strg+K, um Seiten, Schlüssel, Modelle und Mitglieder zu suchen, etwas zu erstellen oder Organisation oder Projekt zu wechseln. Zuerst steht dort, was Sie zuletzt verwendet haben. Fügen Sie die ID einer Anfrage ein, `req_…` aus ihrem Header `kaeso-request-id`, um sie im Anfrageprotokoll des aktuellen Projekts zu öffnen.
+
+Tippen Sie die ersten Buchstaben, ein Wort mit einem Tippfehler oder ein anderes Wort für die Seite: `Budget` findet **Limits**. Die Pfeiltasten wählen eine Zeile, Enter öffnet sie, und die Rücktaste führt bei leerem Feld aus einer Liste wie **Projekt wechseln** zurück. Die letzte Zeile sucht in dieser Dokumentation nach dem, was Sie getippt haben.
 
 Hat kein Feld den Fokus, wirken auch einzelne Tasten, etwa `c` zum Erstellen auf der aktuellen Seite oder `g` `k` für die API-Schlüssel. Jede Seite eines Projekts hat ihre eigene `g`-Taste, etwa `g` `y` für den Playground. Drücken Sie `?`, um alle Tastenkürzel zu sehen, die dort wirken, wo Sie gerade sind, mit den Tasten der Anfrageprotokolle, Tool-Aufrufe und des Routen-Editors.
 

@@ -411,6 +411,56 @@ describe("CommandPalette search", () => {
     expect(labels()).toEqual(["check", "my check", "Checkout page"]);
   });
 
+  it("keeps every row that stands there when another group arrives for the same search, and the choice among them", async () => {
+    const models = Array.from({ length: 12 }, (_, i) => plain(`gpt-${i}`));
+    const page = (keys: CommandItem[], loading = false): CommandGroup[] => [
+      { label: "Models", items: models },
+      { label: "Keys", items: keys, loading },
+    ];
+    const { rerender } = render(<CommandPalette inline query="gpt" groups={page([])} />);
+    expect(labels()).toHaveLength(12);
+    for (let i = 0; i < 8; i++) await userEvent.type(screen.getByRole("combobox"), "{ArrowDown}");
+    rerender(<CommandPalette inline query="gpt" groups={page([plain("gpt key")])} />);
+    expect(labels()).toHaveLength(13);
+    expect(screen.getByRole("option", { name: "gpt-8" })).toHaveAttribute("aria-selected", "true");
+    rerender(<CommandPalette inline query="gpt-" groups={page([], true)} />);
+    expect(labels()).toHaveLength(6);
+    expect(labels().at(-1)).toBe("7 more");
+  });
+
+  it("offers what only comes near once nothing more can arrive that fits as it was typed", () => {
+    const page = (items: CommandItem[], loading: boolean): CommandGroup[] => [
+      { label: "Pages", items: [plain("Limits")] },
+      { label: "Keys", items, loading },
+    ];
+    const { rerender } = render(<CommandPalette inline query="limt" groups={page([], true)} />);
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    rerender(<CommandPalette inline query="limt" groups={page([], false)} />);
+    expect(labels()).toEqual(["Limits"]);
+    rerender(<CommandPalette inline query="limt" groups={page([plain("limt-test")], false)} />);
+    expect(labels()).toEqual(["limt-test"]);
+  });
+
+  it("runs the row that was chosen where two pages have an item of one id, and any id a caller gives", async () => {
+    const [status, role, more] = [vi.fn(), vi.fn(), vi.fn()];
+    const all = (label: string, onSelect: () => void) => plain(label, { children: [{ items: [{ id: "all", label: `All of ${label}`, onSelect }] }] });
+    render(<CommandPalette inline groups={[{ items: [all("Status", status), all("Role", role), plain("Settings", { id: "~more~0", onSelect: more })] }]} />);
+    await userEvent.click(screen.getByRole("option", { name: "Settings" }));
+    expect(more).toHaveBeenCalledTimes(1);
+    await userEvent.type(screen.getByRole("combobox"), "all of");
+    await userEvent.click(screen.getByRole("option", { name: "All of Role" }));
+    expect([status.mock.calls.length, role.mock.calls.length]).toEqual([0, 1]);
+  });
+
+  it("waits for a nested page that still loads before it says that nothing matches", () => {
+    const page = (loading: boolean): CommandGroup[] => [{ items: [plain("Projects", { children: [{ items: [], loading }] })] }];
+    const { rerender } = render(<CommandPalette inline query="qqqq" groups={page(true)} elsewhere={[plain("Search the docs")]} />);
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    expect(screen.getByRole("listbox")).toHaveTextContent("Loading…");
+    rerender(<CommandPalette inline query="qqqq" groups={page(false)} elsewhere={[plain("Search the docs")]} />);
+    expect(labels()).toEqual(["Search the docs"]);
+  });
+
   it("leads on from what it found, and from nothing, once everything has loaded", async () => {
     const onSelect = vi.fn();
     const elsewhere = [plain("Search the docs", { onSelect })];
@@ -483,13 +533,14 @@ describe("CommandPalette search", () => {
   });
 
   it("finds small and capital letters, accents, ß, joined words and Chinese the way people type them", () => {
-    const names = ["Schlüssel für Straße", "GPT-5 mini", "请求日志", "Émile Zola", "checkout"].map((n) => plain(n));
+    const names = ["Schlüssel für Straße", "GPT-5 mini", "请求日志", "Émile Zola", "checkout", "강민서", "김민수"].map((n) => plain(n));
     const found = (query: string) => findCommands([{ items: names }], query).flatMap((g) => g.items.map((i) => i.label));
     expect(found("SCHLUSSEL fur")).toEqual(["Schlüssel für Straße"]);
     expect(found("gpt5")).toEqual(["GPT-5 mini"]);
     expect(found("pt5")).toEqual([]);
     expect(found("日志")).toEqual(["请求日志"]);
     expect(found("emile")).toEqual(["Émile Zola"]);
+    expect(found("김민수")).toEqual(["김민수"]);
     expect(found("kout")).toEqual(["checkout"]);
     // One letter of four may be wrong, two of eight, and none of three.
     expect(found("chekout")).toEqual(["checkout"]);

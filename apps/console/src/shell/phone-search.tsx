@@ -30,6 +30,8 @@ function matching(groups: CommandGroup[], query: string, onPlaces: () => void): 
     .filter((found) => found.items.length);
 }
 
+const loads = (groups: CommandGroup[]): boolean => groups.some((g) => g.loading || g.items.some((i) => i.children && loads(i.children)));
+
 /** What the command palette finds, as rows of the phone's menu. */
 export function PhoneSearch({ query, onFirst, onSaid, onPlaces }: PhoneSearchProps) {
   const close = useCallback(() => undefined, []);
@@ -38,7 +40,7 @@ export function PhoneSearch({ query, onFirst, onSaid, onPlaces }: PhoneSearchPro
   const count = found.reduce((n, g) => n + g.items.length, 0);
   const first = found[0]?.items[0]?.onSelect;
   const stays = !!found[0]?.stays;
-  const empty = groups.some((g) => g.loading)
+  const empty = loads(groups)
     ? t("shell.menu.searching", "Searching…")
     : incomplete
       ? t("shell.palette.incomplete", "Not every key could be searched. Try again in a moment.")

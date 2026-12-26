@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { CommandPalette, icons, useTheme, type CommandGroup, type CommandItem, type IconData } from "@logicplanes/kaeso-ui";
 import { copyText } from "@logicplanes/kaeso-ui/utils";
 import type { KeyView } from "~/api/generated/types";
-import { withoutSecret } from "~/format/key-secret";
+import { holdsKey, withoutSecret } from "~/format/key-secret";
 import { useDebounced } from "./use-debounced";
 import { firstKeysQuery, keySearchQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
@@ -22,7 +22,7 @@ import { openFeedback } from "./feedback-host";
 import { readLast, readRecentProjects } from "./last";
 import { ORG_AREA_PAGES, orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
-import { readRecent, recentHint, type RecentIcons } from "./recent";
+import { readRecent, recentHint, type RecentEntity, type RecentIcons } from "./recent";
 import { samePage } from "./same-page";
 import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages } from "./settings-pages";
 import { openShortcutSheet } from "./shortcuts-store";
@@ -174,13 +174,7 @@ function useProjectFound(org: string, project: string, query: string, enabled: b
   return useMemo(() => {
     if (!asked) return NOTHING;
     const groups = [
-      kind(
-        keys.more
-          ? t("shell.palette.moreKeys", "API keys, the first {shown}; type more to narrow them down", { shown: keyItems.length })
-          : t("shell.page.apiKeys", "API keys"),
-        keyItems,
-        keys.loading,
-      ),
+      kind(keys.more ? t("shell.palette.moreKeys", "API keys; type more to see the rest") : t("shell.page.apiKeys", "API keys"), keyItems, keys.loading),
       kind(t("common.models", "Models"), modelItems, models.isLoading),
       kind(t("common.members", "Members"), memberItems, members.isLoading),
       kind(t("shell.page.serviceAccounts", "Service accounts"), accountItems, accounts.isLoading),
@@ -265,10 +259,21 @@ function useOrgFound(org: string, query: string, enabled: boolean, go: (href: st
   }, [asked, memberItems, members.isLoading, platformKeyItems, platformKeys.isLoading, providerKeyItems, providerKeys.isLoading]);
 }
 
+/** How the lists of a project name what was opened lately. */
+const FOUND_AS: Record<RecentEntity["kind"], string> = {
+  key: "find:key:",
+  model: "find:model:",
+  member: "find:member:",
+  "service-account": "find:sa:",
+  request: "find:request:",
+};
+
 /** How many of the places opened last, and of what can be created, stand there before anything is typed. */
 const RECENT = 4;
 const CREATE = 3;
 const FIRST_PAGES = 5;
+/** What someone types to look something up in the documentation is shorter; anything longer was pasted. */
+const LONGEST_WORDS = 80;
 
 export interface PaletteGroups {
   groups: CommandGroup[];
@@ -360,20 +365,23 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
   const groups = useMemo(() => {
     const groups: CommandGroup[] = [];
     if (found.request) groups.push({ label: t("shell.kind.request", "Request"), items: [found.request] });
-    const here = !orgContext && project ? projectPath(org, project) : "";
-    // Under a search the project's own things are found where they are listed; what was opened elsewhere only here.
-    const recent = open && !viewAs ? readRecent().filter((r) => !searching || r.kind === "request" || !here || !r.href.startsWith(`${here}/`)) : [];
+    const recent = open && !viewAs ? readRecent().slice(0, searching ? undefined : RECENT) : [];
+    // What was opened lately stands there from the first letter, so its list leaves it out when it arrives; but it is found by what the list knows, too.
+    const listed = new Map(found.groups.flatMap((g) => g.items.map((i) => [i.id, i] as const)));
+    const again = new Set(recent.map((r) => FOUND_AS[r.kind] + r.id));
     if (recent.length)
       groups.push({
         label: t("shell.palette.recent", "Recent"),
-        items: (searching ? recent : recent.slice(0, RECENT)).map((r) => {
+        items: recent.map((r) => {
           const elsewhere = projectList?.find((p) => p.id !== project && r.href.startsWith(`${projectPath(org, p.id)}/`));
           const detail = r.detail ?? elsewhere?.name;
+          const same = listed.get(FOUND_AS[r.kind] + r.id);
           return {
             id: `recent:${r.kind}:${r.id}`,
             label: r.label,
             icon: RECENT_ICON[r.kind],
             hint: detail ? t("shell.palette.recentDetail", "{kind} · {detail}", { kind: recentHint(r.kind), detail }) : recentHint(r.kind),
+            ...(same ? { keywords: [same.label, same.hint ?? "", ...(same.keywords ?? [])] } : {}),
             onSelect: go(r.href),
           };
         }),
@@ -489,7 +497,7 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
         },
       ],
     });
-    groups.push(...found.groups);
+    groups.push(...found.groups.map((g) => ({ ...g, items: g.items.filter((i) => !again.has(i.id)) })));
     groups.push({
       label: t("shell.palette.help", "Help"),
       items: [
@@ -532,7 +540,6 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
     memberships,
     open,
     org,
-    orgContext,
     orgRights,
     otherProjects,
     params.org,
@@ -551,7 +558,7 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
 
   const elsewhere = useMemo((): CommandItem[] => {
     // What was pasted may be a secret or an id, which has no business in an address of another site.
-    if (!query || withoutSecret(query) !== query || REQUEST_ID.test(query)) return [];
+    if (!query || query.length > LONGEST_WORDS || holdsKey(query) || withoutSecret(query) !== query || REQUEST_ID.test(query)) return [];
     return [
       {
         id: "elsewhere:docs",

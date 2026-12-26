@@ -75,7 +75,7 @@ export default function Search({ index }: SearchProps) {
       onOpenChange={setSearchOpen}
       groups={groups}
       hotkey={false}
-      counts={false}
+      keyHints={false}
       filter={false}
       query={query}
       onQueryChange={setSearchQuery}
