@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertDialog, Button, Checkbox, Dialog, Input, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Checkbox, Collapsible, Dialog, Input, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { PromptRole, PromptVersionCreate, PromptVersionView, PromptView } from "~/api/generated/types";
@@ -91,9 +91,21 @@ const roleLabel = (r: PromptRole): string =>
 
 type Refusal = { message: string; param?: string | null | undefined } | null;
 
+/** What the closed settings hold: the model, or how many of them are set. */
+const settingsHint = (d: Draft): string => {
+  const set = [d.effort, d.temperature, d.maxTokens].filter((x) => x.trim()).length;
+  if (d.model.trim()) return d.model.trim();
+  return set
+    ? t("project.prompts.settingsSet", "{count, plural, one {# setting} other {# settings}}", { count: set })
+    : t("project.prompts.settingsNone", "As the request says");
+};
+
 /** The fields of a new version; `at` is where the gateway names them in its errors. */
 function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft) => void; error: Refusal; at: string }) {
   const err = (param: string) => fieldError(error, `${at}${param}`);
+  const [settings, setSettings] = useState(false);
+  // What the gateway refused stays in sight.
+  const refused = ["settings.model", "settings.reasoning_effort", "settings.temperature", "settings.max_output_tokens"].some((x) => err(x));
   const used = [...new Set(draft.messages.flatMap((m) => placeholders(m.content)))];
   const message = (i: number, m: Partial<Message>) => set({ ...draft, messages: draft.messages.map((x, j) => (j === i ? { ...x, ...m } : x)) });
   return (
@@ -152,37 +164,45 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
           ))}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
-        <Input
-          label={common.model()}
-          placeholder={t("project.prompts.modelPlaceholder", "The request's model")}
-          value={draft.model}
-          onChange={(e) => set({ ...draft, model: e.target.value })}
-          error={err("settings.model")}
-          maxLength={200}
-        />
-        <Select
-          label={t("project.prompts.effort", "Reasoning effort")}
-          options={[{ value: "", label: t("project.prompts.effortDefault", "The model's default") }, ...EFFORTS.map((e) => ({ value: e, label: e }))]}
-          value={draft.effort}
-          onValueChange={(v) => set({ ...draft, effort: v })}
-          error={err("settings.reasoning_effort")}
-        />
-        <Input
-          label={t("project.prompts.temperature", "Temperature")}
-          inputMode="decimal"
-          value={draft.temperature}
-          onChange={(e) => set({ ...draft, temperature: e.target.value })}
-          error={err("settings.temperature")}
-        />
-        <Input
-          label={t("project.prompts.maxTokens", "Maximum output tokens")}
-          inputMode="numeric"
-          value={draft.maxTokens}
-          onChange={(e) => set({ ...draft, maxTokens: e.target.value })}
-          error={err("settings.max_output_tokens")}
-        />
-      </div>
+      <Collapsible
+        className="sm:-mx-12"
+        title={t("project.prompts.settings", "Model and settings")}
+        hint={settingsHint(draft)}
+        open={settings || refused}
+        onOpenChange={(open) => setSettings(open || refused)}
+      >
+        <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
+          <Input
+            label={common.model()}
+            placeholder={t("project.prompts.modelPlaceholder", "The request's model")}
+            value={draft.model}
+            onChange={(e) => set({ ...draft, model: e.target.value })}
+            error={err("settings.model")}
+            maxLength={200}
+          />
+          <Select
+            label={t("project.prompts.effort", "Reasoning effort")}
+            options={[{ value: "", label: t("project.prompts.effortDefault", "The model's default") }, ...EFFORTS.map((e) => ({ value: e, label: e }))]}
+            value={draft.effort}
+            onValueChange={(v) => set({ ...draft, effort: v })}
+            error={err("settings.reasoning_effort")}
+          />
+          <Input
+            label={t("project.prompts.temperature", "Temperature")}
+            inputMode="decimal"
+            value={draft.temperature}
+            onChange={(e) => set({ ...draft, temperature: e.target.value })}
+            error={err("settings.temperature")}
+          />
+          <Input
+            label={t("project.prompts.maxTokens", "Maximum output tokens")}
+            inputMode="numeric"
+            value={draft.maxTokens}
+            onChange={(e) => set({ ...draft, maxTokens: e.target.value })}
+            error={err("settings.max_output_tokens")}
+          />
+        </div>
+      </Collapsible>
       <Input
         label={t("project.prompts.note", "What changed")}
         optional

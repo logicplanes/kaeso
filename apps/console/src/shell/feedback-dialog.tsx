@@ -274,7 +274,7 @@ function FeedbackForm({ open, onClose, message, setMessage }: { open: boolean; o
             disabled={send.isPending}
           />
         </div>
-        <Collapsible title={t("shell.feedback.preview", "What's sent")}>
+        <Collapsible className="sm:-mx-12" title={t("shell.feedback.preview", "What's sent")}>
           <div className="flex flex-col gap-8">
             <Text variant="small" tone="secondary">
               {t("shell.feedback.previewHint", "Nothing else: no logs, keys, prompts or names.")}

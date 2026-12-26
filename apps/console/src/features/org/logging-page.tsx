@@ -7,9 +7,10 @@ import {
   Badge,
   Banner,
   Button,
+  type DateRange,
   DateRangePicker,
   Empty,
-  Input,
+  Field,
   Link,
   NumberInput,
   Section,
@@ -22,7 +23,6 @@ import {
   Tabs,
   Text,
   icons,
-  type DateRange,
 } from "@logicplanes/kaeso-ui";
 import { SettingsLoading } from "~/shell/settings-page";
 import { formatBytes, formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
@@ -33,6 +33,7 @@ import { logDeletionsQuery, logSettingsQuery, logStorageQuery, orgViewKey } from
 import { orgProjectsQuery, projectListKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
+import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { docsPage } from "~/format/docs";
@@ -581,52 +582,42 @@ function DeleteLogsDialog({ org, onClose }: { org: string; onClose: () => void }
       onSubmit={() => range?.from && range.to && typedWord && remove.mutate({ from: range.from, to: range.to })}
       steps={[
         {
-          id: "period",
-          title: t("org.logging.whichDays", "Which days?"),
-          description:
-            range?.from && range.to
-              ? t("org.logging.days", "{from} to {to}, whole UTC days.", { from: fullDayLabel(pickedDay(range.from)), to: fullDayLabel(pickedDay(range.to)) })
-              : t("org.logging.daysHint", "Whole UTC days; usage and costs stay."),
-          blockedReason: periodReason,
+          id: "what",
+          description: t("org.logging.cannotRecover", "Deleted entries can't be recovered; usage and costs stay."),
+          blockedReason: periodReason ?? (typedWord ? undefined : t("org.logging.typeToConfirm", "Type {word} to confirm", { word })),
           content: (
-            <DateRangePicker
-              aria-label={t("org.logging.period", "Period")}
-              value={range}
-              onValueChange={setRange}
-              presets={UTC_DAY_PRESETS}
-              disabledDays={(d) => afterUtcToday(d)}
-            />
-          ),
-        },
-        {
-          id: "project",
-          title: t("org.logging.whichProjects", "From which projects?"),
-          content: (
-            <Select
-              aria-label={common.project()}
-              fullWidth
-              value={project}
-              onValueChange={setProject}
-              options={[
-                { value: ALL_PROJECTS, label: t("org.logging.everyProject", "Every project") },
-                ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name })),
-              ]}
-            />
-          ),
-        },
-        {
-          id: "confirm",
-          title: t("org.logging.typeToConfirm", "Type {word} to confirm", { word }),
-          description: t("org.logging.cannotRecover", "Deleted log entries cannot be recovered."),
-          blockedReason: typedWord ? undefined : t("org.logging.typeToConfirm", "Type {word} to confirm", { word }),
-          content: (
-            <Input
-              aria-label={t("org.logging.typeToConfirm", "Type {word} to confirm", { word })}
-              placeholder={word}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              autoComplete="off"
-            />
+            <div className="flex flex-col gap-16">
+              <Field
+                label={t("org.logging.period", "Period")}
+                description={
+                  range?.from && range.to
+                    ? t("org.logging.days", "{from} to {to}, whole UTC days.", {
+                        from: fullDayLabel(pickedDay(range.from)),
+                        to: fullDayLabel(pickedDay(range.to)),
+                      })
+                    : t("org.logging.daysHint", "Whole UTC days.")
+                }
+              >
+                <DateRangePicker
+                  aria-label={t("org.logging.period", "Period")}
+                  value={range}
+                  onValueChange={setRange}
+                  presets={UTC_DAY_PRESETS}
+                  disabledDays={(d) => afterUtcToday(d)}
+                />
+              </Field>
+              <Select
+                label={common.project()}
+                fullWidth
+                value={project}
+                onValueChange={setProject}
+                options={[
+                  { value: ALL_PROJECTS, label: t("org.logging.everyProject", "Every project") },
+                  ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name })),
+                ]}
+              />
+              <TypeToConfirm word={word} value={typed} onChange={setTyped} />
+            </div>
           ),
         },
       ]}

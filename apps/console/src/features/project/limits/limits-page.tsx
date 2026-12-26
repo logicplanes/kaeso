@@ -14,6 +14,7 @@ import {
   Tabs,
   Segmented,
   Select,
+  Field,
   StepDialog,
   Text,
   Toolbar,
@@ -580,34 +581,35 @@ function AddLimitDialog({
       size="md"
       steps={[
         {
-          id: "who",
-          title: t("limits.whoTitle", "Who does it apply to?"),
+          id: "limit",
           description: t("limits.whoHint", "A request passes its key's, its member's and the project's limits."),
           blockedReason: target
-            ? undefined
+            ? (blocker ?? undefined)
             : level === "member"
               ? t("limits.chooseMemberOrAccount", "Choose a member or service account")
               : t("limits.chooseKey", "Choose a key"),
           content: (
-            <div className="flex flex-col gap-12">
+            <div className="flex flex-col gap-16">
               {!copy && (
-                <Segmented
-                  aria-label={t("limits.appliesTo", "Applies to")}
-                  value={level}
-                  onValueChange={(v) => {
-                    setLevel(v as Level);
-                    setSubject(null);
-                  }}
-                  options={LEVEL_IDS.map((l) => ({
-                    value: l,
-                    label: l === "member" ? t("limits.member", "Member") : l === "key" ? t("limits.key", "Key") : common.project(),
-                  }))}
-                  fullWidth
-                />
+                <Field label={t("limits.appliesTo", "Applies to")}>
+                  <Segmented
+                    aria-label={t("limits.appliesTo", "Applies to")}
+                    value={level}
+                    onValueChange={(v) => {
+                      setLevel(v as Level);
+                      setSubject(null);
+                    }}
+                    options={LEVEL_IDS.map((l) => ({
+                      value: l,
+                      label: l === "member" ? t("limits.member", "Member") : l === "key" ? t("limits.key", "Key") : common.project(),
+                    }))}
+                    fullWidth
+                  />
+                </Field>
               )}
               {level !== "project" && (
                 <Combobox
-                  aria-label={level === "member" ? t("limits.memberOrAccount", "Member or service account") : t("limits.key", "Key")}
+                  label={level === "member" ? t("limits.memberOrAccount", "Member or service account") : t("limits.key", "Key")}
                   placeholder={
                     level === "member" ? t("limits.chooseMemberOrAccount", "Choose a member or service account") : t("limits.chooseKey", "Choose a key")
                   }
@@ -616,16 +618,6 @@ function AddLimitDialog({
                   onValueChange={(v: string | null) => setSubject(v)}
                 />
               )}
-            </div>
-          ),
-        },
-        {
-          id: "limit",
-          title: t("limits.whatTitle", "What's the limit?"),
-          description: t("limits.whatHint", "Rates refuse requests above them; budgets refuse or alert once used up."),
-          blockedReason: blocker ?? undefined,
-          content: (
-            <div className="flex flex-col gap-16">
               <LimitEditor
                 org={org}
                 value={draft}

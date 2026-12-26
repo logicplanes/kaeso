@@ -115,13 +115,12 @@ describe("webhooks", () => {
     await screen.findByText("No webhooks yet");
     await user.click(screen.getAllByRole("button", { name: "Add webhook" })[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog", { name: "Add webhook" });
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Give the webhook a name");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add webhook" }), "Give the webhook a name");
     await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), " Ops ");
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Enter the receiver's URL");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add webhook" }), "Enter the receiver's URL");
     await fill(user, within(dialog).getByRole("textbox", { name: "URL" }), "https://hooks.example.com/ops");
     await user.click(within(dialog).getByRole("combobox", { name: "Format" }));
     await user.click(await screen.findByRole("option", { name: /^Slack/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     expect(await within(dialog).findByText("Whatever people chose for their own emails, the webhook gets these.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: "Provider keys need attention" }));
     await user.click(within(dialog).getByRole("checkbox", { name: "Budget alerts" }));
@@ -159,7 +158,6 @@ describe("webhooks", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add webhook" });
     await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "On-call");
     await fill(user, within(dialog).getByRole("textbox", { name: "URL" }), "https://hooks.example.com/kaeso");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Add webhook" }));
     await screen.findByRole("dialog", { name: "Webhook added" });
     expect(requests("POST", "orgs/:org/webhooks").map((r) => r.body)).toEqual([

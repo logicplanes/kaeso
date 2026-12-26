@@ -66,7 +66,10 @@ describe("agent protection", () => {
     on("GET", PROTECTION, view());
     on("PATCH", PROTECTION, view({ revision: 1 }));
     const { user, dialog } = await open();
-    const actions = within(dialog).getAllByRole("combobox", { name: "Action" });
+    const actions = ["Repeated steps", "Repeated errors", "Replies that add nothing", "Bursts"].map((rule) =>
+      within(dialog).getByRole("combobox", { name: `${rule}: action` }),
+    );
+    expect(within(dialog).queryAllByRole("spinbutton"), "a rule that is off shows no numbers").toEqual([]);
     const choose = async (box: HTMLElement, option: string) => {
       await user.click(box);
       await user.click(await screen.findByRole("option", { name: new RegExp(`^${option}`) }));
@@ -101,6 +104,29 @@ describe("agent protection", () => {
       bursts: { action: "stop", per_minute: 80, factor: 4 },
       slow_seconds: 20,
     });
+  });
+
+  it("takes back a number that can't be saved when its rule is turned off, where nobody would see it", async () => {
+    signedIn();
+    on("GET", PROTECTION, view({ ...RECOMMENDED, on: true, revision: 3 }));
+    on("PATCH", PROTECTION, view({ revision: 4 }));
+    const { user, dialog } = await open();
+    const choose = async (rule: string, option: string) => {
+      await user.click(within(dialog).getByRole("combobox", { name: `${rule}: action` }));
+      await user.click(await screen.findByRole("option", { name: new RegExp(`^${option}`) }));
+    };
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    const bursts = within(within(dialog).getByRole("group", { name: "Bursts" }));
+    await user.clear(bursts.getByRole("spinbutton", { name: "At least" }));
+    await user.type(bursts.getByRole("spinbutton", { name: "At least" }), "200000");
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    await choose("Bursts", "Off");
+    expect(bursts.queryByRole("spinbutton")).not.toBeInTheDocument();
+    for (const rule of ["Repeated steps", "Repeated errors", "Replies that add nothing"]) await choose(rule, "Alert");
+    expect(within(dialog).queryByRole("spinbutton", { name: "A slowed session's requests wait" })).not.toBeInTheDocument();
+    await user.click(save);
+    await waitFor(() => expect(requests("PATCH", PROTECTION)).toHaveLength(1));
+    expect(requests("PATCH", PROTECTION)[0]?.body).toMatchObject({ bursts: { ...RECOMMENDED.bursts, action: "off" } });
   });
 
   it("shows the settings to someone who may not change them, with a way to close only", async () => {

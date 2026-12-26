@@ -319,7 +319,7 @@ function OrgLimitDialog({
       open={open}
       onOpenChange={onOpenChange}
       unsaved={unsaved}
-      size="sm"
+      size={limit ? "sm" : "md"}
       title={limit ? t("org.limits.edit", "Edit limit") : t("org.limits.add", "Add limit")}
       {...(limit
         ? {
@@ -341,12 +341,47 @@ function OrgLimitDialog({
             {...(blocker ? { disabledReason: blocker } : {})}
             onClick={() => save.mutate()}
           >
-            {limit ? common.save() : t("org.limits.add", "Add limit")}
+            {limit ? t("kaeso.limits.save", "Save limit") : t("org.limits.add", "Add limit")}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-16">
+        {!limit && firstGroup && (
+          <Select
+            label={t("org.limits.appliesTo", "Applies to")}
+            fullWidth
+            value={group === null ? "org" : "group"}
+            onValueChange={(v) => setGroup(v === "group" ? firstGroup.id : null)}
+            options={[
+              { value: "org", label: t("org.limits.wholeOrg", "The organization") },
+              { value: "group", label: t("org.limits.aGroup", "A group") },
+            ]}
+          />
+        )}
+        {group !== null && (
+          <>
+            <Select
+              label={t("org.limits.group", "Group")}
+              fullWidth
+              disabled={!!limit}
+              options={(groups ?? [{ id: group, name: group }]).map((g) => ({ value: g.id, label: g.name }))}
+              value={group}
+              onValueChange={setGroup}
+            />
+            <Switch
+              label={t("org.limits.eachMember", "Each member on their own")}
+              description={
+                each
+                  ? t("org.limits.eachMemberOn", "Each member of the group has the amount for themselves.")
+                  : t("org.limits.eachMemberOff", "The group's members count together against the amount.")
+              }
+              checked={each}
+              disabled={!!limit}
+              onCheckedChange={setEach}
+            />
+          </>
+        )}
         <LimitEditor
           org={org}
           value={draft}
@@ -356,54 +391,19 @@ function OrgLimitDialog({
           preview={<LimitPreviewLine preview={preview.data} kind={draft.kind} measure={draft.measure} />}
           alertHint={t("org.limits.alertAtHint", "Percent of the amount; the organization's owners and admins get an email at each.")}
           where={
-            <>
-              {!limit && firstGroup && (
-                <Select
-                  label={t("org.limits.appliesTo", "Applies to")}
-                  value={group === null ? "org" : "group"}
-                  onValueChange={(v) => setGroup(v === "group" ? firstGroup.id : null)}
-                  options={[
-                    { value: "org", label: t("org.limits.wholeOrg", "The organization") },
-                    { value: "group", label: t("org.limits.aGroup", "A group") },
-                  ]}
-                />
-              )}
-              {group !== null && (
-                <>
-                  <Select
-                    label={t("org.limits.group", "Group")}
-                    disabled={!!limit}
-                    options={(groups ?? [{ id: group, name: group }]).map((g) => ({ value: g.id, label: g.name }))}
-                    value={group}
-                    onValueChange={setGroup}
-                  />
-                  <Switch
-                    label={t("org.limits.eachMember", "Each member on their own")}
-                    description={
-                      each
-                        ? t("org.limits.eachMemberOn", "Each member of the group has the amount for themselves.")
-                        : t("org.limits.eachMemberOff", "The group's members count together against the amount.")
-                    }
-                    checked={each}
-                    disabled={!!limit}
-                    onCheckedChange={setEach}
-                  />
-                </>
-              )}
-              <Combobox
-                multiple
-                label={t("org.limits.projects", "Counts requests in")}
-                placeholder={chosen.length === 0 ? t("org.limits.allProjects", "All projects") : t("org.limits.addProject", "Add a project")}
-                description={
-                  chosen.length === 0
-                    ? t("org.limits.allProjectsHint", "Every project, also those added later.")
-                    : t("org.limits.someProjectsHint", "Only these projects; remove them all to count every project.")
-                }
-                options={options}
-                value={chosen}
-                onValueChange={setChosen}
-              />
-            </>
+            <Combobox
+              multiple
+              label={t("org.limits.projects", "Counts requests in")}
+              placeholder={chosen.length === 0 ? t("org.limits.allProjects", "All projects") : t("org.limits.addProject", "Add a project")}
+              description={
+                chosen.length === 0
+                  ? t("org.limits.allProjectsHint", "Every project, also those added later.")
+                  : t("org.limits.someProjectsHint", "Only these projects; remove them all to count every project.")
+              }
+              options={options}
+              value={chosen}
+              onValueChange={setChosen}
+            />
           }
         />
         {!limit && draft.kind !== "tool_call_rate" && !group && (

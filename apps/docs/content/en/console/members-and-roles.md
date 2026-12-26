@@ -12,11 +12,11 @@ What you see in the console depends on your rights. A page you have no right to 
 
 ## Invite people
 
-Open **Organization settings** › **Members** and choose **Invite members**. Then answer three steps:
+Open **Organization settings** › **Members** and choose **Invite members**:
 
-1. **Who are you inviting?** Type or paste one or more addresses. An address you typed counts as soon as you continue; one that isn't an email address is marked until you remove or fix it.
-2. **What can they do in the organization?** Choose their organization role.
-3. **Which projects?** Add the projects they join, each with a role. They join no other project; you can add them to more later.
+1. Under **Email addresses**, type or paste one or more addresses. An address counts as soon as it is typed; one that isn't an email address is marked until you remove or fix it.
+2. Choose their **Role in the organization**.
+3. Under **Projects**, add the projects they join, each with a role. They join no other project; you can add them to more later.
 
 **Send invitation** emails each person a link that works for 21 days. **Invites** lists the pending invitations, where you can **Resend** or **Revoke** each one.
 

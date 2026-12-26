@@ -14,7 +14,7 @@ Sie brauchen das Recht **Prompts ansehen**, um die Seite zu sehen, und **Prompts
 2. Geben Sie einen Namen aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen ein, etwa `support-reply`. Apps verwenden diesen Namen, daher ist er unter den nicht archivierten Prompts des Projekts eindeutig.
 3. Schreiben Sie die Nachrichten seiner ersten Version. Systemnachrichten kommen zuerst, dann Nachrichten von Nutzer und Assistent, und der Text kann Variablen enthalten, geschrieben als `{{name}}`.
 4. Geben Sie Variablen einen Standardwert, wenn Anfragen sie weglassen dürfen. Eine Variable ohne Standardwert braucht in jeder Anfrage einen Wert.
-5. Wählen Sie optional ein Modell, eine Temperatur, die höchsten Ausgabe-Tokens und einen Reasoning-Aufwand. Die eigenen Einstellungen einer Anfrage gewinnen gegen diese.
+5. Wählen Sie optional unter **Modell und Einstellungen** ein Modell, eine Temperatur, die höchsten Ausgabe-Tokens und einen Reasoning-Aufwand. Die eigenen Einstellungen einer Anfrage gewinnen gegen diese.
 6. Lassen Sie **Als production labeln** an, damit Apps diese Version erhalten, und wählen Sie **Prompt erstellen**.
 
 ## Versionen hinzufügen und Labels verschieben

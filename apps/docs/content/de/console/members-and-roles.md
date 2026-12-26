@@ -12,11 +12,11 @@ Was Sie in der Konsole sehen, hängt von Ihren Rechten ab. Eine Seite, für die 
 
 ## Personen einladen
 
-Öffnen Sie **Organisationseinstellungen** › **Mitglieder** und wählen Sie **Mitglieder einladen**. Beantworten Sie dann drei Schritte:
+Öffnen Sie **Organisationseinstellungen** › **Mitglieder** und wählen Sie **Mitglieder einladen**:
 
-1. **Wer wird eingeladen?** Geben Sie eine oder mehrere Adressen ein oder fügen Sie sie ein. Eine eingegebene Adresse zählt, sobald Sie fortfahren; eine, die keine E-Mail-Adresse ist, bleibt markiert, bis Sie sie entfernen oder korrigieren.
-2. **Was dürfen sie in der Organisation?** Wählen Sie ihre Organisationsrolle.
-3. **Welche Projekte?** Fügen Sie die Projekte hinzu, denen sie beitreten, jeweils mit einer Rolle. Anderen Projekten treten sie nicht bei; weitere können Sie später hinzufügen.
+1. Geben Sie unter **E-Mail-Adressen** eine oder mehrere Adressen ein oder fügen Sie sie ein. Eine Adresse zählt, sobald sie eingegeben ist; eine, die keine E-Mail-Adresse ist, bleibt markiert, bis Sie sie entfernen oder korrigieren.
+2. Wählen Sie ihre **Rolle in der Organisation**.
+3. Fügen Sie unter **Projekte** die Projekte hinzu, denen sie beitreten, jeweils mit einer Rolle. Anderen Projekten treten sie nicht bei; weitere können Sie später hinzufügen.
 
 **Einladung senden** schickt jeder Person einen Link, der 21 Tage gilt. **Einladungen** listet die offenen Einladungen, die Sie mit **Erneut senden** oder **Widerrufen** bearbeiten.
 
