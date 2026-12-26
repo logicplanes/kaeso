@@ -620,6 +620,8 @@ pub struct Failure {
     // The provider's 404 is about something the request names, such as a file, while the
     // model is served: a refusal of this request, which holds no route step.
     pub not_found_in_request: bool,
+    // The provider refused an account's token, and another try can end differently.
+    pub renewed: bool,
 }
 
 impl Failure {
@@ -631,6 +633,7 @@ impl Failure {
             provider_said: None,
             dropped: false,
             not_found_in_request: false,
+            renewed: false,
         }
     }
 
@@ -2468,6 +2471,7 @@ async fn tries(
                     provider_said: None,
                     dropped: false,
                     not_found_in_request: false,
+                    renewed: false,
                 }),
                 0,
             );
@@ -2808,7 +2812,9 @@ async fn attempt_pool(
     (tried, keys + 1)
 }
 
-// One try with one key of the pool, or the project's own key for `None`.
+// One try with one key of the pool, or the project's own key for `None`. An account whose access
+// token the provider refused is renewed and tried once more, before the pool or the route counts
+// the refusal against it; the second try keeps the first's reservation and the time it has left.
 async fn attempt_with(
     state: &AppState,
     rec: &mut Recording,
@@ -2818,6 +2824,18 @@ async fn attempt_with(
     at: TryAt,
     key: Option<Uuid>,
 ) -> Result<Done, Failure> {
+    let began = tokio::time::Instant::now();
+    let (shared, own) = (Arc::clone(app_req), (**app_req).clone());
+    let tried = in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await;
+    if !matches!(&tried, Err(f) if f.renewed) {
+        return tried;
+    }
+    rec.attempt_failed(Instant::now());
+    let left = at.again.or(rec.step_wait).unwrap_or(Duration::MAX);
+    let at = TryAt {
+        step_timeout: at.step_timeout,
+        again: Some(left.saturating_sub(began.elapsed())),
+    };
     let (shared, own) = (Arc::clone(app_req), (**app_req).clone());
     in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await
 }
@@ -2936,6 +2954,7 @@ async fn attempt(
             provider_said: None,
             dropped: false,
             not_found_in_request: false,
+            renewed: false,
         }
     };
     {
@@ -3515,6 +3534,7 @@ async fn attempt(
             provider_said: None,
             dropped: false,
             not_found_in_request: false,
+            renewed: false,
         }
     };
     let cut_key = output_cap.as_ref().map(OutputCap::cache_key);
@@ -3775,6 +3795,7 @@ async fn attempt(
             provider_said: None,
             dropped: false,
             not_found_in_request: false,
+            renewed: false,
         }
     };
     let billed = match plan.dialect {
@@ -4188,6 +4209,22 @@ async fn attempt(
                         }
                         Probe::Inconclusive(_) | Probe::Failed(_) => {}
                     }
+                }
+                if err.kind == ErrorKind::Authentication
+                    && account.is_some()
+                    && Box::pin(credentials::renew_refused(
+                        state,
+                        OrgId::from_uuid(caller.org_id),
+                        ProjectId::from_uuid(caller.project_id),
+                        eff.provider.id(),
+                        member,
+                        &credential,
+                    ))
+                    .await
+                {
+                    let mut failure = fail(Stage::KeyRefused)(err);
+                    failure.renewed = true;
+                    return Err(failure);
                 }
                 if let Some(mut refused) =
                     refused_custom_key(&err, &eff.provider, credential.is_keyless())

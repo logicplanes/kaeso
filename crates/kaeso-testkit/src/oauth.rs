@@ -226,6 +226,13 @@ impl MockOAuth {
         locked(&self.inner.sessions).clear();
     }
 
+    /// Access tokens run out; their refresh tokens still work.
+    pub fn end_access_tokens(&self) {
+        for session in locked(&self.inner.sessions).iter_mut() {
+            session.access = String::from("run out");
+        }
+    }
+
     pub fn approve(&self, authorize_url: &str, subject: &str, email: &str) -> String {
         let (q, redirect) = self.authorized(authorize_url);
         let requested = &q["client_id"];

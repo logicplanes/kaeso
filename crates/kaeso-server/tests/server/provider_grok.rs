@@ -166,6 +166,11 @@ async fn xai_errors_reach_the_app_in_its_format_without_a_retry() {
     assert_eq!(p.sent().len(), 2, "no request is retried");
 
     p.grok.reply_with(Reply::Text);
+    p.grok.end_access_tokens();
+    let r = p
+        .call("/v1/chat/completions", false, chat("xai/grok-4.3", "Hi"))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "a new token: {}", r.text());
     p.grok.end_sessions();
     let r = p
         .call("/v1/chat/completions", false, chat("xai/grok-4.3", "Hi"))

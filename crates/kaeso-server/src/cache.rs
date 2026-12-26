@@ -38,6 +38,10 @@ const KEY_BLOCK_TTL: Duration = Duration::from_secs(3600);
 // are taken from the provider's answer to the first of them for this long.
 const FINISHED_VIDEO_TTL: Duration = Duration::from_secs(60);
 
+// How long an account whose token was refused and renewed isn't renewed for a refusal again, so a
+// provider that refuses every token isn't asked for a new one at each request.
+const REFUSED_TOKEN_TTL: Duration = Duration::from_secs(600);
+
 const FLIGHT_IDLE: Duration = Duration::from_secs(60);
 
 pub const TOUCH_EVERY: Duration = Duration::from_secs(60);
@@ -1065,6 +1069,7 @@ pub struct Caches {
         crate::services::log_parts::Written,
     >,
     pub refreshes: Flights,
+    pub refused_tokens: Cache<uuid::Uuid, ()>,
     subscription: Arc<Subscription>,
 }
 
@@ -1185,6 +1190,10 @@ impl Caches {
                 .build(),
             log_parts: Cache::builder().max_capacity(200_000).build(),
             refreshes: Flights::new(10_000),
+            refused_tokens: Cache::builder()
+                .max_capacity(10_000)
+                .time_to_live(REFUSED_TOKEN_TTL)
+                .build(),
             subscription,
         }
     }
@@ -1254,6 +1263,7 @@ impl Caches {
             finished_videos: _,
             log_parts: _,
             refreshes: _,
+            refused_tokens: _,
             subscription: _,
         } = self;
         [

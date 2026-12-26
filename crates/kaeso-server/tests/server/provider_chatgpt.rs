@@ -46,6 +46,12 @@ impl Plan {
             .access_token
     }
 
+    async fn expect_an_answer(&self) {
+        let hi = chat("openai/gpt-6.2-sol", "Hi");
+        let r = self.call("/v1/chat/completions", false, hi).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    }
+
     fn sent(&self) -> Vec<kaeso_testkit::mock_provider::Received> {
         self.oauth
             .received()
@@ -701,7 +707,7 @@ async fn other_errors_reach_the_app_as_openai_sent_them() {
     assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{}", r.text());
     assert_eq!(
         r.json()["error"]["message"],
-        "The provider refused this project's provider key. Ask an organization admin to check it under Providers."
+        "The ChatGPT account of this project's OpenAI key is signed out. Ask an organization admin to sign in again under Providers."
     );
     p.services.cleanup().await;
 }
@@ -769,24 +775,74 @@ async fn only_models_the_account_lists_are_served() {
     p.services.cleanup().await;
 }
 
+// The renewal noted the token as good until ten days later than it is.
 #[tokio::test]
 async fn an_account_renewed_by_a_clock_that_was_ahead_is_renewed_again_when_its_token_runs_out() {
     let p = plan().await;
     let right = kaeso_core::clock::Clock::now(&p.app.clock);
+    p.app.clock.set(right + time::Duration::days(10));
+    p.expect_an_answer().await;
+    assert_eq!(p.oauth.refreshes(), 1, "due by the wrong clock");
+    p.app.clock.set(right + time::Duration::hours(2));
+    p.oauth.end_access_tokens();
+    p.expect_an_answer().await;
+    assert_eq!(p.oauth.refreshes(), 2);
+    // The new token's date is right, so it is renewed before it runs out, as ever.
+    p.app.clock.advance(time::Duration::hours(1));
+    p.expect_an_answer().await;
+    assert_eq!(p.oauth.refreshes(), 3);
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
+async fn requests_whose_token_is_refused_at_once_share_one_renewal_and_all_get_their_answer() {
+    let p = plan().await;
+    p.expect_an_answer().await;
+    p.oauth.end_access_tokens();
+    let ask = || p.call("/v1/messages", true, messages("openai/gpt-6.2-sol", "Hi"));
+    let answers = futures::future::join_all((0..8).map(|_| ask())).await;
+    for r in answers {
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    }
+    assert_eq!(p.oauth.refreshes(), 1);
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_account_whose_new_token_is_refused_as_well_is_not_renewed_at_every_request() {
+    let p = plan().await;
     let ask = async || {
         let hi = chat("openai/gpt-6.2-sol", "Hi");
-        let r = p.call("/v1/chat/completions", false, hi).await;
-        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
-        p.access_token().await
+        p.call("/v1/chat/completions", false, hi).await
     };
-    let first = ask().await;
-    p.app.clock.set(right + time::Duration::days(10));
-    let ahead = ask().await;
-    assert_ne!(ahead, first, "due by the wrong clock");
+    p.oauth.end_access_tokens();
+    assert_eq!(ask().await.status, StatusCode::OK);
+    for _ in 0..3 {
+        p.oauth.end_access_tokens();
+        let r = ask().await;
+        assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{}", r.text());
+        assert_eq!(
+            r.json()["error"]["message"],
+            "The provider refused this project's provider key. Ask an organization admin to check it under Providers."
+        );
+    }
+    assert_eq!(p.oauth.refreshes(), 1);
+    p.services.cleanup().await;
+}
 
-    // The clock is right again, and two hours later the token, good for one, has run out.
-    p.app.clock.set(right + time::Duration::hours(2));
-    assert_ne!(ask().await, ahead, "renewed again");
+#[tokio::test]
+async fn a_refused_token_that_cannot_be_renewed_right_now_is_tried_again_by_the_next_request() {
+    let p = plan().await;
+    let ask = async || {
+        let hi = chat("openai/gpt-6.2-sol", "Hi");
+        p.call("/v1/chat/completions", false, hi).await
+    };
+    p.oauth.end_access_tokens();
+    p.oauth.set_fault(Fault::Down);
+    assert_eq!(ask().await.status, StatusCode::BAD_GATEWAY);
+    p.oauth.set_fault(Fault::None);
+    assert_eq!(ask().await.status, StatusCode::OK);
+    p.services.cleanup().await;
 }
 
 #[tokio::test]
