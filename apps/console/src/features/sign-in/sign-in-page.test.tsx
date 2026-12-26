@@ -50,8 +50,8 @@ describe("the email step", () => {
     on("GET", "auth/methods", quiet);
     queryClient.clear();
     await user.click(screen.getByRole("link", { name: "Forgot your password?" }));
-    expect(await screen.findByText("This install sends no email. Ask its operator for a link to sign in with.")).toBeInTheDocument();
-    expect(screen.getByText("kaeso-instance user sign-in-link")).toBeInTheDocument();
+    expect(await screen.findByText("This install sends no email. Ask its operator for a link to set a new password.")).toBeInTheDocument();
+    expect(screen.getByText("kaeso-instance user password-link")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Email me a link" })).not.toBeInTheDocument();
   });
 

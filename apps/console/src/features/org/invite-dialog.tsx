@@ -13,7 +13,7 @@ import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
-import { NoEmail } from "~/kaeso/no-email";
+import { NoEmail, inviteLinkCommand } from "~/kaeso/no-email";
 import { roleOptions, rolesOfScope } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
@@ -134,7 +134,11 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
           blockedReason: reason,
           content: (
             <div className="flex flex-col gap-16">
-              {!mails && <NoEmail>{t("org.invite.noMail", "Nobody is told of an invitation until it does.")}</NoEmail>}
+              {!mails && (
+                <NoEmail commands={(typed.length ? typed : ["name@example.com"]).map(inviteLinkCommand)}>
+                  {t("org.invite.noMail", "Nobody is told of an invitation. Once it exists, this prints its link where the gateway runs, for you to pass on.")}
+                </NoEmail>
+              )}
               {/* Enter ends an address here, so one press too many must not send the invitations. */}
               <div role="presentation" onKeyDown={(e) => e.key === "Enter" && !e.metaKey && !e.ctrlKey && e.stopPropagation()}>
                 <TagInput

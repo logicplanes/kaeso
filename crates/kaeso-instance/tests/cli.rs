@@ -31,7 +31,7 @@ Run:
 
 First start and sign-in:
   setup-link   Print a one-time setup link while no user exists
-  user         List accounts, print a sign-in link, reset two-factor authentication
+  user         List accounts, print one-time links for people, reset two-factor authentication
   sso          Verify an SSO domain, choose the SSO that may administer the instance
 
 Settings and keys:
@@ -75,7 +75,7 @@ fn help_groups_every_command_by_what_an_operator_does_with_it() {
 
 #[test]
 fn no_line_of_any_help_screen_is_wider_than_100_columns() {
-    let screens: [&[&str]; 19] = [
+    let screens: [&[&str]; 21] = [
         &[],
         &["serve"],
         &["migrate"],
@@ -83,6 +83,8 @@ fn no_line_of_any_help_screen_is_wider_than_100_columns() {
         &["user"],
         &["user", "list"],
         &["user", "sign-in-link"],
+        &["user", "invite-link"],
+        &["user", "password-link"],
         &["user", "reset-2fa"],
         &["sso"],
         &["sso", "verify-domain"],
@@ -127,14 +129,16 @@ fn a_group_without_a_command_lists_its_commands_and_exits_2() {
     assert_eq!(
         err(&user),
         "\
-List accounts, print a sign-in link, reset two-factor authentication
+List accounts, print one-time links for people, reset two-factor authentication
 
 Usage: kaeso-instance user <COMMAND>
 
 Commands:
-  list          List the accounts, one tab-separated line each
-  sign-in-link  Print a one-time sign-in link for a user
-  reset-2fa     Remove a user's two-factor authentication and end their sessions
+  list           List the accounts, one tab-separated line each
+  sign-in-link   Print a one-time sign-in link for a user
+  invite-link    Print a new link to someone's invitation, for you to pass on
+  password-link  Print a one-time link to set a new password for a user
+  reset-2fa      Remove a user's two-factor authentication and end their sessions
 
 Options:
   -h, --help  Print help

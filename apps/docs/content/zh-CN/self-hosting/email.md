@@ -35,7 +35,20 @@ KAESO_SMTP_FROM="Kaeso <kaeso@example.com>"
 
 在 `.env` 中设置 `KAESO_MAIL_TRANSPORT=log`。网关随后只记录每封邮件的类型而不发送，从不记录收件人或内容。
 
-密码登录仍然可用，`kaeso-instance setup-link` 也照常打印设置链接。登录链接、邀请和提醒都不会送达，因此控制台不提供邮件登录链接，并会说明没有人收到邀请通知。如果有人忘记密码，请在服务器上打印[登录链接](sign-in.md#重新登录)。
+密码登录仍然可用，`kaeso-instance setup-link` 也照常打印设置链接。登录链接、邀请和提醒都不会送达，因此控制台不提供邮件登录链接，并会说明没有人收到邀请通知。请改为在服务器上打印链接，再转交给对方：
+
+```bash
+docker compose exec gateway kaeso-instance user invite-link grace@example.com
+docker compose exec gateway kaeso-instance user password-link grace@example.com
+```
+
+## 打印链接代替邮件
+
+`kaeso-instance user invite-link` 打印在控制台中创建的邀请的链接。有 SMTP 服务器时也能使用，用于邮件始终没有送达的情况。链接仅可使用一次，21 天内有效，之前的链接随即失效。如果有多个组织邀请了该地址，命令会列出它们，用 `--org` 指定其中一个。
+
+`kaeso-instance user password-link` 为忘记密码的人打印设置新密码的链接。它仅可使用一次，15 分钟内有效，并会结束该用户的所有会话。
+
+持有链接的人会以该用户的身份加入或登录，因此只把它发给本人。Kaeso 只在您的终端中打印链接，从不记录到日志。审计日志会以 `invite.link`、`instance.invite_link` 或 `user.password_link` 记录为谁创建了链接。
 
 ## Kaeso 发送的邮件
 

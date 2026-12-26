@@ -312,8 +312,9 @@ describe("inviting a user", () => {
     const { user } = await renderApp(PATH);
     await user.click(screen.getByRole("button", { name: "Invite user" }));
     const dialog = await screen.findByRole("dialog", { name: "Invite user" });
-    expect(await within(dialog).findByText(/^Nobody is told of an invitation until it does\./)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/^Nobody is told of an invitation\./)).toBeInTheDocument();
     await user.type(within(dialog).getByRole("textbox", { name: "Email" }), "new@example.com");
+    expect(dialog).toHaveTextContent("kaeso-instance user invite-link new@example.com");
     await user.click(within(dialog).getByRole("button", { name: "Create invitation" }));
     expect(await notifications().findByText("Invitation for new@example.com created")).toBeInTheDocument();
   });

@@ -188,6 +188,7 @@ const messages = (): Rule[] => [
   rule("errors.passwordSignInOff", () => t("errors.passwordSignInOff", "Password sign-in is turned off on this install.")),
   rule("errors.magicLinkOff", () => t("errors.magicLinkOff", "Sign-in links are turned off on this install.")),
   rule("errors.noMailSignIn", () => t("errors.noMailSignIn", "This install sends no email; ask its operator for a sign-in link.")),
+  rule("errors.noMailPassword", () => t("errors.noMailPassword", "This install sends no email; ask its operator for a link to set a new password.")),
   rule("errors.noMailSignUp", () => t("errors.noMailSignUp", "This install sends no email; ask an administrator to invite you.")),
   rule("errors.noMailNewAddress", () => t("errors.noMailNewAddress", "This install can't email a new address to confirm it; its operator can set up SMTP.")),
   rule("errors.noMailTest", () => t("errors.noMailTest", "This install sends no email; set KAESO_MAIL_TRANSPORT to smtp and KAESO_SMTP_HOST first.")),

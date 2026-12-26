@@ -45,7 +45,7 @@ import { SavedSwitch } from "~/kaeso/saved-switch";
 import { PageFilters } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
-import { NoEmail } from "~/kaeso/no-email";
+import { NoEmail, inviteLinkCommand } from "~/kaeso/no-email";
 import { useEdited } from "~/kaeso/unsaved";
 
 const STATES = ["active", "deactivated", "deleted"] as const;
@@ -308,7 +308,11 @@ function InviteUserDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-16">
-        {!mails && <NoEmail>{t("org.invite.noMail", "Nobody is told of an invitation until it does.")}</NoEmail>}
+        {!mails && (
+          <NoEmail commands={[inviteLinkCommand(email.trim() || "name@example.com")]}>
+            {t("org.invite.noMail", "Nobody is told of an invitation. Once it exists, this prints its link where the gateway runs, for you to pass on.")}
+          </NoEmail>
+        )}
         <Input label={t("common.email", "Email")} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
       </div>
     </Dialog>

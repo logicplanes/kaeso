@@ -49,9 +49,10 @@ describe("inviting members", () => {
     on("GET", "orgs/:org/members", paged([member()]));
     on("POST", "orgs/:org/invites", ({ body }: { body: InviteBody }) => invite({ email: body.email }));
     const { user, dialog } = await openDialog();
-    expect(await within(dialog).findByText(/^Nobody is told of an invitation until it does\./)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/^Nobody is told of an invitation\./)).toBeInTheDocument();
     expect(within(dialog).queryByText(/link by email/)).not.toBeInTheDocument();
     await user.type(within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com lin@example.com");
+    for (const email of ["grace@example.com", "lin@example.com"]) expect(dialog).toHaveTextContent(`kaeso-instance user invite-link ${email}`);
     await user.click(within(dialog).getByRole("button", { name: "Create 2 invitations" }));
     expect(await notifications().findByText("2 invitations created")).toBeInTheDocument();
     expect(notifications().queryByText(/sent/)).not.toBeInTheDocument();

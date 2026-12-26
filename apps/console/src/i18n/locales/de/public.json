@@ -109,7 +109,7 @@
   "public.returningToAgent": "Zurück zu {host}",
   "public.runSetupLinkHere": "Führen Sie {command} dort aus, wo das Gateway läuft, um einen neuen Link zu erhalten.",
   "public.setPassword": "Passwort festlegen",
-  "public.resetNoMail": "Diese Installation sendet keine E-Mails. Bitten Sie ihren Betreiber um einen Link zum Anmelden.",
+  "public.resetNoMail": "Diese Installation sendet keine E-Mails. Bitten Sie ihren Betreiber um einen Link für ein neues Passwort.",
   "public.resetNoMailCommand": "Betreiber erhalten ihn mit {command} dort, wo das Gateway läuft.",
   "public.setUpNoMail": "Diese Installation sendet noch keine E-Mails. {link}, bevor Sie andere einladen.",
   "public.setUpAfterwards": "Weitere Personen einladen und Organisationen hinzufügen können Sie danach.",

@@ -40,7 +40,7 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain kaeso.example.com
 
 在实例文件夹中再次运行安装脚本即可重新启动 Kaeso。它会保留设置、主密钥和您对更新器的选择，并在启动 Kaeso 之前让网关检查设置。它不会采用不同的域名、地址或版本，而会说明如何更改。一台机器只运行一个 Kaeso，因此安装脚本会拒绝在其他文件夹中进行第二次安装。
 
-安装脚本会开启更新器，这样新版本会在[更新窗口](upgrades.md#更新窗口)内自行安装，默认每天 03:00，可在 **实例** › **更新** 中更改，您也可以在那里选择自行安装每个版本。在您[添加 SMTP 服务器](email.md)之前，网关不发送邮件，因此登录链接和邀请不会送达任何人。安装脚本会在最后说明这一点。
+安装脚本会开启更新器，这样新版本会在[更新窗口](upgrades.md#更新窗口)内自行安装，默认每天 03:00，可在 **实例** › **更新** 中更改，您也可以在那里选择自行安装每个版本。在您[添加 SMTP 服务器](email.md)之前，网关不发送邮件，因此登录链接和邀请不会送达任何人。安装脚本会在最后说明这一点；在此之前，请[在服务器上打印链接](email.md#打印链接代替邮件)。
 
 ## 手动安装
 
@@ -237,7 +237,7 @@ GRANT SELECT ON system.parts TO kaeso;
 docker compose exec gateway kaeso-instance user reset-2fa owner@example.com
 ```
 
-`setup-link`、`user sign-in-link` 和 `master-key generate` 会输出机密。请用 `docker compose exec` 运行它们，Docker 不会记录其输出；或者在一次性容器中用 `docker run --rm --log-driver none` 运行。
+`setup-link`、`user sign-in-link`、`user invite-link`、`user password-link` 和 `master-key generate` 会输出机密。请用 `docker compose exec` 运行它们，Docker 不会记录其输出；或者在一次性容器中用 `docker run --rm --log-driver none` 运行。
 
 ### 账户和登录
 
@@ -254,6 +254,18 @@ docker compose exec gateway kaeso-instance user reset-2fa owner@example.com
 `kaeso-instance user sign-in-link <email>`
 
 为有效用户打印一次性登录链接，15 分钟内有效（[重新登录](sign-in.md#重新登录)）。
+
+#### `kaeso-instance user invite-link`
+
+`kaeso-instance user invite-link <email> [--org <org>]`
+
+为尚未答复的邀请打印一个 21 天内有效的新链接，并让之前的链接失效（[打印链接代替邮件](email.md#打印链接代替邮件)）。`--org` 接受组织的 ID；若是加入实例本身的邀请，则为 `none`。
+
+#### `kaeso-instance user password-link`
+
+`kaeso-instance user password-link <email>`
+
+为有效用户打印一次性的新密码设置链接，15 分钟内有效，并让之前的链接失效。
 
 #### `kaeso-instance user reset-2fa`
 

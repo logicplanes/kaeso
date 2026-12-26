@@ -35,7 +35,20 @@ Die [Fehlerbehebung](troubleshooting.md#e-mails-kommen-nicht-an) nennt die übli
 
 Setzen Sie `KAESO_MAIL_TRANSPORT=log` in der `.env`. Das Gateway protokolliert dann die Art jeder E-Mail, statt sie zu senden, nie aber Empfänger oder Inhalt.
 
-Die Anmeldung mit Passwort funktioniert weiter, und `kaeso-instance setup-link` gibt den Einrichtungslink in jedem Fall aus. Anmeldelinks, Einladungen und Warnungen kommen nie an. Die Konsole bietet deshalb keinen Anmeldelink per E-Mail an und sagt, dass von einer Einladung niemand erfährt. Hat jemand das Passwort vergessen, geben Sie auf dem Server einen [Anmeldelink](sign-in.md#wieder-hineinkommen) aus.
+Die Anmeldung mit Passwort funktioniert weiter, und `kaeso-instance setup-link` gibt den Einrichtungslink in jedem Fall aus. Anmeldelinks, Einladungen und Warnungen kommen nie an. Die Konsole bietet deshalb keinen Anmeldelink per E-Mail an und sagt, dass von einer Einladung niemand erfährt. Geben Sie die Links stattdessen auf dem Server aus und leiten Sie sie weiter:
+
+```bash
+docker compose exec gateway kaeso-instance user invite-link grace@example.com
+docker compose exec gateway kaeso-instance user password-link grace@example.com
+```
+
+## Einen Link statt einer E-Mail ausgeben
+
+`kaeso-instance user invite-link` gibt den Link einer Einladung aus, die jemand in der Konsole erstellt hat. Das geht auch mit einem SMTP-Server, für die E-Mail, die nie ankommt. Der Link funktioniert einmal, 21 Tage lang, und der vorige wird ungültig. Haben mehrere Organisationen die Adresse eingeladen, nennt der Befehl sie, und `--org` wählt eine.
+
+`kaeso-instance user password-link` gibt einen Link für ein neues Passwort aus, wenn jemand seines vergessen hat. Er funktioniert einmal, innerhalb von 15 Minuten, und beendet alle Sitzungen dieser Person.
+
+Wer einen Link hat, tritt als diese Person bei oder meldet sich als sie an; schicken Sie ihn also nur ihr. Kaeso gibt ihn nur in Ihrem Terminal aus und protokolliert ihn nie. Das Audit-Log hält als `invite.link`, `instance.invite_link` oder `user.password_link` fest, dass ein Link erstellt wurde und für wen.
 
 ## Was Kaeso sendet
 
