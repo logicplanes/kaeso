@@ -5,7 +5,10 @@ import { platformKeysQuery } from "~/api/queries/orgs";
 import { loadedOrgRights } from "~/auth/session";
 import { OrgProvidersPage, type ProvidersSearch } from "~/features/org-home/providers-page";
 
-const providersSearch = (s: Record<string, unknown>): ProvidersSearch => (s.tab === "custom" ? { tab: "custom" } : {});
+const providersSearch = (s: Record<string, unknown>): ProvidersSearch => ({
+  ...(s.tab === "custom" ? { tab: "custom" } : {}),
+  ...(s.add === true || s.add === "true" ? { add: true } : {}),
+});
 
 export const Route = createFileRoute("/_app/orgs/$org/providers")({
   validateSearch: providersSearch,

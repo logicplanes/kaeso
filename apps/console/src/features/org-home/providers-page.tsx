@@ -64,6 +64,8 @@ type Row = { id: string; provider: string; key: CredentialView; first: boolean }
 
 export interface ProvidersSearch {
   tab?: "custom";
+  /** Opens Add provider key. */
+  add?: true;
 }
 
 export const SEARCH_ABOVE = 8;
@@ -162,7 +164,11 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
   const credentials = useQuery({ ...orgCredentialsQuery(org), enabled: canView });
   const providers = useProviders(org);
   const partyName = useOrgPartyName(org);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(!!search.add && canView && canAdd);
+  const closeAdd = () => {
+    setAdding(false);
+    if (search.add) void navigate({ to: "/orgs/$org/providers", params: { org }, search: {}, replace: true });
+  };
   const [replacing, setReplacing] = useState<CredentialView | null>(null);
   const [renaming, setRenaming] = useState<CredentialView | null>(null);
   const [assigning, setAssigning] = useState<CredentialView | null>(null);
@@ -217,11 +223,13 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
   });
   const setDefault = makeDefault.mutate;
   const testKey = useApiMutation({
-    mutationFn: async (k: CredentialView) => ({
+    mutationFn: async ({ key: k, quiet = false }: { key: CredentialView; quiet?: boolean }) => ({
       key: k,
+      quiet,
       check: data(await api.POST("/platform/v1/orgs/{org}/credentials/{credential}/check", { params: { path: { org, credential: k.id } } })),
     }),
-    onSuccess: ({ key, check }) => {
+    onSuccess: ({ key, quiet, check }) => {
+      if (quiet && check.result !== "refused" && check.result !== "unreachable") return;
       const names = { name: key.name, provider: providers.name(key.provider) };
       const description = check.detail ? { description: check.detail } : undefined;
       if (check.result === "ok") {
@@ -243,6 +251,10 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
     },
   });
   const runTest = testKey.mutate;
+  // A key with a typo is stored like any other, so the provider is asked at once instead of at the first request.
+  const checkSaved = (k: CredentialView) => {
+    if (canChange && k.auth_method === "api_key") runTest({ key: k, quiet: true });
+  };
   const phone = usePhone();
   const seesCost = canView && rights.has("usage.org.view") && rights.has("costs.org.view");
   const last30 = resolvePeriod({});
@@ -275,7 +287,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
               </Menu.Item>
             )}
             {canChange && (
-              <Menu.Item icon={icons.check} onClick={() => runTest(k)}>
+              <Menu.Item icon={icons.check} onClick={() => runTest({ key: k })}>
                 {t("orgHome.testKey", "Test key")}
               </Menu.Item>
             )}
@@ -625,8 +637,8 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
           </AppFrame.Body>
         </>
       )}
-      {adding && <ProviderKeyDialog org={org} keys={keys} onClose={() => setAdding(false)} />}
-      {replacing && <ProviderKeyDialog org={org} keys={keys} replace={replacing} onClose={() => setReplacing(null)} />}
+      {adding && <ProviderKeyDialog org={org} keys={keys} onSaved={checkSaved} onClose={closeAdd} />}
+      {replacing && <ProviderKeyDialog org={org} keys={keys} replace={replacing} onSaved={checkSaved} onClose={() => setReplacing(null)} />}
       {renaming && <RenameKeyDialog org={org} credential={renaming} onClose={() => setRenaming(null)} />}
       {assigning && <AssignKeyDialog org={org} credential={assigning} keys={keys} onClose={() => setAssigning(null)} />}
       {deleting && (

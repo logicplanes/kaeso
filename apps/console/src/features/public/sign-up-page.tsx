@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Navigate, useNavigate } from "@tanstack/react-router";
 import { Button, Input, Link, Text } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { api, data } from "~/api/client";
@@ -19,6 +19,7 @@ export function SignUpPage() {
   const [sent, setSent] = useState<string | null>(null);
   const install = useQuery(signInMethodsQuery);
   const { busy, error, submit } = useSubmit();
+  if (install.data?.set_up === false) return <Navigate to="/setup" replace />;
   if (install.data && !install.data.sign_up) {
     return (
       <PublicPage

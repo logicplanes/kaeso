@@ -43,6 +43,7 @@ describe("Composer focus and hit areas", () => {
     const { rerender } = render(<Composer streaming defaultValue="" />);
     const box = screen.getByRole("textbox", { name: "Prompt" });
     expect(box).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByText(/^A response is arriving/)).not.toBeInTheDocument();
     await userEvent.type(box, "Shorter, please");
     expect(box).toHaveAccessibleDescription("A response is arriving; stop it to send this prompt.");
     rerender(<Composer defaultValue="" />);

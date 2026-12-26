@@ -32,6 +32,8 @@ export const Route = createFileRoute("/sign-in")({
       () => null,
     );
     if (!current) {
+      // Nobody can sign in before the first user exists; /setup says how they come to be.
+      if ((await methods)?.set_up === false) throw redirect({ to: "/setup", replace: true });
       if ((await methods)?.sign_up) await loadSignUpLine().catch(() => undefined);
       return;
     }

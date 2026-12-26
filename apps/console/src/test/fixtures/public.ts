@@ -10,7 +10,7 @@ export function methods(overrides: Partial<SignInMethodsView> = {}): SignInMetho
     magic_link: true,
     sso_required: false,
     sign_up: false,
-    set_up: false,
+    set_up: true,
     demo: false,
     legal: { imprint_url: null, privacy_url: null },
     ...overrides,

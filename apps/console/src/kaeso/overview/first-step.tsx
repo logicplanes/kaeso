@@ -65,7 +65,7 @@ export function ProjectStep({ org, project, never, children }: { org: string; pr
   return children;
 }
 
-/** The same for an organization: a provider key, then a project to go on in. */
+/** The same for an organization: a provider key, a project, then that project to go on in. */
 export function OrgStep({ org, never, children }: { org: string; never: boolean | undefined; children: ReactNode }) {
   const rights = useOrgRights(org);
   const keys = useQuery({ ...orgCredentialsQuery(org), enabled: rights.has("provider_credentials.view") });
@@ -76,11 +76,20 @@ export function OrgStep({ org, never, children }: { org: string; never: boolean 
       <Step
         title={t("orgHome.firstProviderKey", "Add a provider key")}
         hint={t("orgHome.addProviderKeyHint", "Kaeso calls models with your own keys, so it needs one from a provider first.")}
-        action={t("orgHome.addProviderKeyAction", "Open providers")}
-        href={`${orgPath(org)}/providers`}
+        action={t("orgHome.addProviderKey", "Add provider key")}
+        href={`${orgPath(org)}/providers?add=true`}
       />
     );
   if (never === undefined || (rights.has("provider_credentials.view") && keys.isPending) || projects.isPending) return null;
+  if (keys.data?.length && projects.data?.length === 0 && rights.has("projects.create"))
+    return (
+      <Step
+        title={t("orgHome.firstProject", "Create the first project")}
+        hint={t("orgHome.noProjectsYetHint", "A project holds the keys, models and limits of one app or team.")}
+        action={t("orgHome.createProject", "Create project")}
+        href={`${orgPath(org)}/projects?create=true`}
+      />
+    );
   if (never && keys.data?.length && first)
     return (
       <Step

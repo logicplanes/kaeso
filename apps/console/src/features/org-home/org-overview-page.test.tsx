@@ -171,7 +171,7 @@ describe("the organization overview", () => {
     const cellOf = (name: string) => screen.getByRole("heading", { name }).closest("section") as HTMLElement;
     await waitFor(() => expect(cellOf("Provider keys")).toHaveTextContent("No provider key yet; Kaeso needs one to call models"));
     expect(cellOf("Provider keys").querySelector("[aria-hidden]:not(svg)")).toBeNull();
-    expect(within(cellOf("Provider keys")).getByRole("link", { name: "Add provider key" })).toHaveAttribute("href", `/orgs/${ORG}/providers`);
+    expect(within(cellOf("Provider keys")).getByRole("link", { name: "Add provider key" })).toHaveAttribute("href", `/orgs/${ORG}/providers?add=true`);
     expect(within(cellOf("Provider keys")).queryByRole("link", { name: "Manage" })).not.toBeInTheDocument();
     expect(await within(cellOf("MCP servers")).findByRole("button", { name: "Try again" })).toBeInTheDocument();
     // The line under a figure keeps its height while its numbers load, so its cell doesn't grow when they arrive.
@@ -428,7 +428,7 @@ describe("the organization overview", () => {
   });
 
   it.each([
-    ["its first provider key", [], "Add a provider key", "Open providers", `/orgs/${ORG}/providers`],
+    ["its first provider key", [], "Add a provider key", "Add provider key", `/orgs/${ORG}/providers?add=true`],
     ["its project once it has one", [credential()], "No requests yet", "Open Checkout assistant", `/orgs/${ORG}/projects/${PROJECT}`],
   ])("leads a new organization to %s", async (_, keys, title, action, href) => {
     signedIn();
@@ -439,8 +439,20 @@ describe("the organization overview", () => {
     on("GET", "orgs/:org/credentials", page(keys));
     models(0);
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: action })).toHaveAttribute("href", href);
+    const step = (await screen.findByRole("heading", { name: title })).closest("section") as HTMLElement;
+    expect(within(step).getByRole("link", { name: action })).toHaveAttribute("href", href);
+  });
+
+  it("leads a new organization with a provider key on to its first project", async () => {
+    signedIn({ projects: [] });
+    on("GET", "orgs/:org/usage", { data: [] });
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/usage/span", { first_day: null, last_day: null });
+    on("GET", "orgs/:org/credentials", page([credential()]));
+    await renderApp(`/orgs/${ORG}`);
+    const step = (await screen.findByRole("heading", { name: "Create the first project" })).closest("section") as HTMLElement;
+    expect(within(step).getByRole("link", { name: "Create project" })).toHaveAttribute("href", `/orgs/${ORG}/projects?create=true`);
+    expect(within(step).queryByText("No requests in this period")).not.toBeInTheDocument();
   });
 
   it("only says there were no requests to someone who can't take the next step", async () => {
