@@ -45,7 +45,7 @@ describe("Waterfall", () => {
         ]}
       />,
     );
-    const beside = [...container.querySelectorAll("li span[aria-hidden]")].map((el) => el.textContent).filter((text) => / s$/.test(text));
+    const beside = [...container.querySelectorAll("li span[aria-hidden]")].map((el) => el.textContent).filter((text) => text?.endsWith(" s"));
     expect(beside).toEqual(["9.0 s", "9.2 s"]);
   });
 
