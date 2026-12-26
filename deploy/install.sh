@@ -1459,6 +1459,8 @@ say_setup_command() {
 say_no_email() {
   [ "$(setting KAESO_MAIL_TRANSPORT)" = log ] || return 0
   say "It sends no email yet, so invitations and sign-in links reach nobody. Add your SMTP server to $here/.env: https://docs.kaeso.app/self-hosting/email"
+  # --version may have installed a release from before this command.
+  docker compose exec -T gateway kaeso-instance user invite-link --help </dev/null >/dev/null 2>&1 || return 0
   say "Until then, print the link to someone's invitation in $here with: docker compose exec gateway kaeso-instance user invite-link <email>"
 }
 

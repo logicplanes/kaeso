@@ -585,14 +585,20 @@ def test_the_setup_link_comes_from_the_running_gateway_under_either_name_and_a_f
         assert "Sign in there" not in result.stdout
 
 
-@pytest.mark.parametrize(("env", "said"), [("KAESO_MAIL_TRANSPORT=log\n", True), ("KAESO_SMTP_HOST=smtp.example.com\n", False)])
-def test_an_install_that_sends_no_email_says_so_at_the_end(env, said, tmp_path):
+@pytest.mark.parametrize(
+    ("env", "knows", "said"),
+    [("KAESO_MAIL_TRANSPORT=log\n", True, True), ("KAESO_MAIL_TRANSPORT=log\n", False, True), ("KAESO_SMTP_HOST=smtp.example.com\n", True, False)],
+    ids=["no email", "no email, and a release from before the command", "email"],
+)
+def test_an_install_that_sends_no_email_says_so_at_the_end(env, knows, said, tmp_path):
     (tmp_path / ".env").write_text(env)
-    result = run_part(f'here="{tmp_path}"; say_no_email', tmp_path)
+    # An older kaeso-instance refuses the unknown command with 2, as clap does.
+    fake = f'docker() {{ [ "$*" = "compose exec -T gateway kaeso-instance user invite-link --help" ] && return {0 if knows else 2}; exit 9; }}'
+    result = run_part(f'{fake}\nhere="{tmp_path}"; say_no_email', tmp_path)
     assert result.returncode == 0, result.stderr
     assert ("sends no email yet" in result.stdout) is said, result.stdout
     assert (f"{tmp_path}/.env" in result.stdout) is said
-    assert ("kaeso-instance user invite-link <email>" in result.stdout) is said
+    assert ("kaeso-instance user invite-link <email>" in result.stdout) is (said and knows), "it names no command this release lacks"
 
 
 def test_the_setup_link_stays_closed_when_the_output_is_not_a_terminal(tmp_path):
