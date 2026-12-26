@@ -155,6 +155,7 @@ def test_the_docker_proxy_reaches_docker_only_through_the_filter_that_checks_req
     assert "-socketpath=/run/docker-filter/docker.sock" in proxy["command"]
     assert [(v["source"], v["target"], v.get("read_only", False)) for v in proxy["volumes"]] == [("docker_filter", "/run/docker-filter", True)]
     assert proxy["depends_on"]["docker-filter"]["condition"] == "service_healthy"
+    assert proxy["depends_on"]["docker-filter"]["restart"] is True, "it starts anew with the filter, so its health does too"
     assert checked["image"] == services["updater"]["image"]
     assert checked["command"] == ["docker-filter"]
     assert checked["network_mode"] == "none"

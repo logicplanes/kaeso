@@ -248,9 +248,13 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+    # With restart, Compose stops the proxy before it replaces docker-filter and starts it again after. A gateway that
+    # finishes its requests in between can take longer than three of the checks above, and Compose gives up on a proxy
+    # that failed them.
     depends_on:
       docker-filter:
         condition: service_healthy
+        restart: true
 
   # Holds the Docker socket and checks the bodies docker-proxy passes on: what a new container,
   # pull, network, volume or copy may ask for.

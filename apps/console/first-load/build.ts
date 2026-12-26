@@ -56,6 +56,14 @@ function withImports(key: string, seen = new Set<string>()): Set<string> {
   return seen;
 }
 
+/** Every file that leads someone who is signed out from one of the console's pages to the sign-in. */
+export const toSignIn = new Set(
+  Object.keys(manifest)
+    .filter((key) => key === "index.html" || /^src\/routes\/(_app|sign-in)\.tsx/.test(key))
+    .flatMap((key) => [...withImports(key)])
+    .map((key) => `/${manifest[key]?.file}`),
+);
+
 /** The file of the console's own frame, which every page inside waits for, and one it imports that isn't there from the start. */
 export const shell = (() => {
   const key = "src/routes/_app.tsx?tsr-split=component";

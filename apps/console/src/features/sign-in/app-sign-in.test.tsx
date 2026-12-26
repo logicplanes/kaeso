@@ -251,6 +251,17 @@ describe("the app's return from the browser", () => {
     expect(window.sessionStorage.getItem("kaeso:app-return")).toBeNull();
   });
 
+  it("signs somebody else in without the notes of the person before, and still returns to the page", async () => {
+    signedIn({ session: whoAmI({ user: account({ id: "usr_grace" }) }) });
+    on("POST", "auth/app-handoff/exchange", signedInReply());
+    window.localStorage.setItem("kaeso:owner", "usr_ada");
+    window.localStorage.setItem("kaeso:playground-draft:proj_checkout", "Summarise order 4471");
+    window.sessionStorage.setItem("kaeso:app-return", "/settings/account/profile");
+    await renderApp("/sign-in/app-callback#code=hnd_code&verifier=the-verifier");
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/account/profile"));
+    expect(window.localStorage.getItem("kaeso:playground-draft:proj_checkout")).toBeNull();
+  });
+
   it("says what went wrong and starts again from the browser", async () => {
     signedOut();
     on("POST", "auth/app-handoff/exchange", apiError(400, "invalid_request", ENDED));
