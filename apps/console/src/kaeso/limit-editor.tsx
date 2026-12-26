@@ -301,43 +301,45 @@ export function LimitEditor({
           options={KINDS.map((k) => ({ value: k, label: limitKindLabel(k), description: kindHelp(k, currency) }))}
         />
       )}
-      <div className={timed ? "grid grid-cols-2 gap-x-12 gap-y-8" : "grid gap-y-8"}>
-        <NumberInput
-          label={t("kaeso.limitEditor.amount", "Amount")}
-          value={value.amount}
-          onValueChange={(amount) => set({ amount })}
-          min="0"
-          step={value.kind === "spend_budget" ? "0.01" : "1"}
-          {...(value.kind === "spend_budget" ? { prefix: currencySymbol(currency), align: "start" } : { unit: limitUnit(value.kind, currency) })}
-          {...(rate ? { description: t("kaeso.limitEditor.rateHint", "Counted over a sliding minute; requests above it are refused.") } : {})}
-          {...(!fixedKind && onlyPerSession(value.kind)
-            ? { description: t("kaeso.limitEditor.eachSession", "Counted for each agent session on its own.") }
-            : {})}
-        />
-        {timed && (
-          <Select
-            label={t("kaeso.limitEditor.period", "Period")}
-            fullWidth
-            value={value.period}
-            onValueChange={(next) => {
-              const each = next === "session";
-              const was = value.period === "session";
-              set({ period: next as LimitDraft["period"], rolling: null, ...(each === was ? {} : { alert_thresholds: each ? [] : [50, 80, 100] }) });
-            }}
-            options={[
-              { value: "hour", label: t("kaeso.limitEditor.hour", "Hour") },
-              { value: "day", label: t("kaeso.limitEditor.day", "Day") },
-              { value: "week", label: t("kaeso.limitEditor.week", "Week") },
-              { value: "month", label: t("kaeso.limitEditor.month", "Month") },
-              { value: "total", label: t("common.total", "Total"), description: t("kaeso.limitEditor.totalHint", "Never starts afresh") },
-              {
-                value: "session",
-                label: t("kaeso.limitEditor.perSession", "Agent session"),
-                description: t("kaeso.limitEditor.perSessionHint", "Each session a coding tool names counts on its own"),
-              },
-            ]}
+      <div className="flex flex-col gap-8">
+        <div className={timed ? "grid gap-x-12 gap-y-16 sm:grid-cols-2" : "grid"}>
+          <NumberInput
+            label={t("kaeso.limitEditor.amount", "Amount")}
+            value={value.amount}
+            onValueChange={(amount) => set({ amount })}
+            min="0"
+            step={value.kind === "spend_budget" ? "0.01" : "1"}
+            {...(value.kind === "spend_budget" ? { prefix: currencySymbol(currency), align: "start" } : { unit: limitUnit(value.kind, currency) })}
+            {...(rate ? { description: t("kaeso.limitEditor.rateHint", "Counted over a sliding minute; requests above it are refused.") } : {})}
+            {...(!fixedKind && onlyPerSession(value.kind)
+              ? { description: t("kaeso.limitEditor.eachSession", "Counted for each agent session on its own.") }
+              : {})}
           />
-        )}
+          {timed && (
+            <Select
+              label={t("kaeso.limitEditor.period", "Period")}
+              fullWidth
+              value={value.period}
+              onValueChange={(next) => {
+                const each = next === "session";
+                const was = value.period === "session";
+                set({ period: next as LimitDraft["period"], rolling: null, ...(each === was ? {} : { alert_thresholds: each ? [] : [50, 80, 100] }) });
+              }}
+              options={[
+                { value: "hour", label: t("kaeso.limitEditor.hour", "Hour") },
+                { value: "day", label: t("kaeso.limitEditor.day", "Day") },
+                { value: "week", label: t("kaeso.limitEditor.week", "Week") },
+                { value: "month", label: t("kaeso.limitEditor.month", "Month") },
+                { value: "total", label: t("common.total", "Total"), description: t("kaeso.limitEditor.totalHint", "Never starts afresh") },
+                {
+                  value: "session",
+                  label: t("kaeso.limitEditor.perSession", "Agent session"),
+                  description: t("kaeso.limitEditor.perSessionHint", "Each session a coding tool names counts on its own"),
+                },
+              ]}
+            />
+          )}
+        </div>
         {preview}
       </div>
       {!countsEverything(value.kind) && (

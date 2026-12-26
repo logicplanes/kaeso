@@ -41,7 +41,7 @@ export function LimitPreviewLine({ preview, kind, measure }: { preview: LimitPre
   const said = kind === "spend_budget" ? limitAmount(kind, preview.used, { currency: preview.currency }).exact : countText(kind, used, measure);
   const share = amount > 0 ? used / amount : 0;
   return (
-    <Text variant="small" tone="secondary" aria-live="polite" className="col-span-full">
+    <Text variant="small" tone="secondary" aria-live="polite">
       {used === 0
         ? t("kaeso.limitPreview.none", "Nothing used so far in this window.")
         : share < 0.01
