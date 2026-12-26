@@ -118,6 +118,12 @@ export function clientLabel(id: string): string {
 export const clientName = (r: { client: string; client_name?: string | null | undefined }): string =>
   (r.client === "other" && r.client_name) || clientLabel(r.client);
 
+// Clients that also report as sources, whose kinds the marks go by.
+const KINDS: Readonly<Record<string, string>> = { "claude-code": "claude_code", "grok-build": "grok", "gemini-cli": "gemini_cli" };
+
+/** What `SourceBadge` draws a client's mark by: its kind as a source, or its own id. */
+export const clientKind = (id: string): string => KINDS[id] ?? id;
+
 // Grok Build's sources report a tool call under the name of its command.
 const TOOL_CLIENTS: Readonly<Record<string, ClientApp>> = { "grok-cli": "grok-build" };
 

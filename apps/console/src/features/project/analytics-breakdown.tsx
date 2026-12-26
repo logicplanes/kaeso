@@ -17,7 +17,7 @@ import type { Overview } from "~/kaeso/overview/data";
 import { useOnce } from "~/kaeso/overview/parts";
 import type { MetricId } from "~/kaeso/overview/metrics";
 import { useProjectRights } from "~/auth/rights";
-import { clientLabel } from "~/format/clients";
+import { clientKind, clientLabel } from "~/format/clients";
 import { ClientName } from "~/kaeso/client-name";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
@@ -158,7 +158,7 @@ export function Breakdown({
     return (
       <>
         {provider && <RouteProvider provider={provider} name={providers.name(provider)} />}
-        {by === "client" && r.key && <SourceBadge kind={r.key} size="sm" decorative />}
+        {by === "client" && r.key && <SourceBadge kind={clientKind(r.key)} size="sm" decorative />}
         <span className="min-w-0 truncate">{by === "route" ? routeFormats(r.key) : labelText(r)}</span>
       </>
     );

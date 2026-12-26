@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { TimelineBucket } from "~/api/generated/types";
-import { CLIENT_IDS, clientLabel, clientName, clientUsage, toolClientLabel } from "./clients";
+import { CLIENT_IDS, clientKind, clientLabel, clientName, clientUsage, toolClientLabel } from "./clients";
 
 const bucket = (key: string | null, requests: number, cost: string | null, converted: string | null = cost, currency = "USD"): TimelineBucket => ({
   start: "2026-10-14T10:00:00Z",
@@ -44,6 +44,10 @@ describe("client apps", () => {
     expect(clientName({ client: "other", client_name: null })).toBe("Other client");
     expect(clientName({ client: "codex", client_name: "Codex" })).toBe("Codex");
     expect(["claude-code", "grok-cli", "claude-ai", "other"].map(toolClientLabel)).toEqual(["Claude Code", "Grok Build", "claude-ai", "other"]);
+  });
+
+  it("draws a client that is also a source by its kind there, any other by its id", () => {
+    expect(["claude-code", "grok-build", "gemini-cli", "codex"].map(clientKind)).toEqual(["claude_code", "grok", "gemini_cli", "codex"]);
   });
 
   it("sums the hourly timeline into a row per client", () => {

@@ -23,7 +23,7 @@ import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { timelineQuery } from "~/api/queries/usage";
 import { useProjectRights } from "~/auth/rights";
-import { CLIENT_IDS, clientLabel, clientUsage } from "~/format/clients";
+import { CLIENT_IDS, clientKind, clientLabel, clientUsage } from "~/format/clients";
 import { dayKey } from "~/format/zone";
 import { pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
@@ -349,7 +349,7 @@ export function ClientChoices({ org, project, period, chip }: ChoicesProps & { p
   const choice = (id: string, group?: string): FilterChipChoice => ({
     value: id,
     label: clientLabel(id),
-    leading: <SourceBadge kind={id} size="sm" decorative />,
+    leading: <SourceBadge kind={clientKind(id)} size="sm" decorative />,
     ...(group ? { group } : {}),
   });
   return loaded(
