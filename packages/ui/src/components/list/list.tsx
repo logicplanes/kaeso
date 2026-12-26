@@ -31,7 +31,7 @@ import { lazyModule, useLazyModuleRetried } from "../../utils/lazy-module.js";
 import { selectsText } from "../../utils/selects-text.js";
 import { RowCheckbox } from "./row-checkbox.js";
 import { useUiText } from "../../i18n/context.js";
-import { useCompact } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-compact.js";
 import { useHydrating } from "../../hooks/use-hydrating.js";
 
 const virtualRows = lazyModule(() => import("./virtual-rows.js"), { base: () => import.meta.url });

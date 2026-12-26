@@ -29,11 +29,5 @@ export function useMediaQuery(query: string, onServer = false): boolean {
 /** Whether this is a phone, asked once. */
 export const isPhone = (): boolean => matches(PHONE);
 
-/** Whether this is a phone: it has a menu of its own in place of the sidebar. */
-export const usePhone = (): boolean => useMediaQuery(PHONE);
-
-/** Whether the window is narrower than 640px, where a row's content takes two lines. */
-export const useCompact = (): boolean => useMediaQuery("(max-width: 639px)");
-
 /** Whether menus, pickers and dialogs rise from the foot of the screen, on a phone held upright: the variant `foot`. */
 export const usePhoneSheet = (): boolean => useMediaQuery(UPRIGHT);

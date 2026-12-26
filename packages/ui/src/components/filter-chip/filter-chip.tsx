@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isTouch } from "../../utils/keyboard-field.js";
-import { useCompact } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-compact.js";
 import { cn } from "../../utils/cn.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";

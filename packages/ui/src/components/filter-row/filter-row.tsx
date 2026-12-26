@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { useCompact } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-compact.js";
 import { cn } from "../../utils/cn.js";
 import { useGutterPadded, useInset } from "../../utils/inset.js";
 import { observeResize } from "../../utils/observe-resize.js";
