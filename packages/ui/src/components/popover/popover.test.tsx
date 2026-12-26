@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { phone } from "../../../test/phone.js";
 import { Popover } from "./popover.js";
 
 const open = async () => {
@@ -27,5 +28,11 @@ describe("Popover.Content", () => {
   });
   it("wears the layer's tone and comes and goes as every layer does", async () => {
     expect(await open()).toHaveClass("layer-tone", "popup-motion", "away", "rounded-popover");
+  });
+  it("on a phone, has its first field as far under its title as a dialog", async () => {
+    phone();
+    const popup = await open();
+    expect(popup.querySelector("[data-layer-handle]")).toHaveClass("mb-12");
+    vi.restoreAllMocks();
   });
 });

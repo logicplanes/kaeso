@@ -150,7 +150,7 @@ function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<
       label: <span className="min-w-0 truncate">{hourOf(new Date(b.start))}</span>,
       secondary: t("kaeso.analytics.ofRequests", "{requests} requests", { requests: formatNumber(b.requests) }),
       // No plate behind them: the slowest hours are all nearly as slow.
-      value: formatDuration(b.p95),
+      value: formatDuration(b.p95, { decimals: 1 }),
     }));
   const room = useRoom(hours.isPending, items.length);
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;

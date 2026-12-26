@@ -48,7 +48,7 @@ window.kaesoResize = {
   frame: () => new Promise((resolve) => requestAnimationFrame(resolve)),
   async still() {
     const busy = () =>
-      document.querySelector("[data-resizing], [data-starting-style], [data-ending-style]") ||
+      document.querySelector("[data-resizing], [data-starting-style], [data-arriving], [data-ending-style]") ||
       document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
     await this.frame();
     while (busy()) await this.frame();
@@ -84,7 +84,8 @@ window.kaesoResize = {
     return {
       height: r.height,
       width: r.width,
-      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight)),
+      // Beyond a phone it keeps 24px to the window's foot, and what needs more scrolls.
+      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight), matchMedia("(pointer: coarse) and (max-width: 639px)").matches ? Infinity : innerHeight - r.top - 24),
       cx: r.left + r.width / 2 - innerWidth / 2,
       cy: r.top + r.height / 2 - innerHeight / 2,
       top: r.top,
@@ -130,6 +131,8 @@ const heldTop = async (page: Page) => ((await onPhone(page)) ? null : anchorTop(
 
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   if (await onPhone(page)) return atTheFoot(dialog);
+  // A dialog just opened is still on its last pixels of the way, and says so by its motion, not by `data-resizing`.
+  await still(page);
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
   expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);

@@ -606,7 +606,7 @@ describe("the analytics control room", () => {
         : {
             data: [
               bucket("2026-10-13T09:00:00Z", { requests: 30, duration_p95_ms: 2400 }),
-              bucket("2026-10-12T22:00:00Z", { requests: 12, duration_p95_ms: 8100 }),
+              bucket("2026-10-12T22:00:00Z", { requests: 12, duration_p95_ms: 8000 }),
               bucket("2026-10-11T03:00:00Z", { requests: 2, duration_p95_ms: 60_000 }),
               bucket("2026-10-10T08:00:00Z", { requests: 40, duration_p50_ms: null, duration_p95_ms: null, duration_max_ms: null }),
             ],
@@ -633,7 +633,7 @@ describe("the analytics control room", () => {
     expect(
       slowest.map((b) => b.textContent),
       "day first, on a 24-hour clock, as every other date",
-    ).toEqual([expect.stringMatching(/^12 Oct\D+22:00(?! ?[AP]M)12 requests8\.1 s/), expect.stringMatching(/^13 Oct\D+09:00(?! ?[AP]M)30 requests2\.4 s/)]);
+    ).toEqual([expect.stringMatching(/^12 Oct\D+22:00(?! ?[AP]M)12 requests8\.0 s/), expect.stringMatching(/^13 Oct\D+09:00(?! ?[AP]M)30 requests2\.4 s/)]);
 
     await user.click(kinds[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.searchStr).toBe("?failed=true&error=rate_limited&from=2026-10-01&to=2026-10-14&utc=true"));
@@ -642,7 +642,7 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe("?failed=true&from=2026-10-01&to=2026-10-14&utc=true"));
     await router.navigate({ href: projectPath(`analytics/reliability?${PERIOD}`) });
     await user.click(await within(await screen.findByRole("list", { name: "Slowest hours, 95th percentile" })).findByRole("button", { name: /12 Oct/ }));
-    await waitFor(() => expect(router.state.location.searchStr).toBe("?from=2026-10-12&to=2026-10-12&utc=true&min_duration_ms=8100"));
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?from=2026-10-12&to=2026-10-12&utc=true&min_duration_ms=8000"));
   });
 
   it("writes the kinds' shares so that they add up", async () => {

@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   AppFrame,
   Avatar,
+  Badge,
   Button,
   Combobox,
   Empty,
@@ -20,7 +21,7 @@ import {
 } from "@logicplanes/kaeso-ui";
 import { allKeysQuery, keyFilter } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
-import { keyStateLabel } from "~/format/labels";
+import { accessLabel, keyStateLabel } from "~/format/labels";
 import { expiryDue, expiryText } from "./expiry";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ScopeTabs } from "~/kaeso/scope-tabs";
@@ -107,6 +108,8 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
       items: list
         .filter((k) => k.state === state)
         .map((k) => {
+          // Every key starts alike: the row shows where they differ.
+          const tail = k.redacted.replace(/^sk-kso-/, "");
           const expiry = expiryText(k);
           const due = tight ? expiryDue(k) : null;
           const who = partyLabel(k.principal);
@@ -122,13 +125,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
             title: k.name,
             subtitle: phone ? (
               <span className="flex min-w-0 items-center gap-6">
-                <KeyDisplay
-                  // Every key starts alike: the row shows where they differ.
-                  redacted={k.redacted.replace(/^sk-kso-/, "")}
-                  state={asKeyState(k.state)}
-                  stateBadge={false}
-                  copy={false}
-                />
+                <KeyDisplay redacted={tail} state={asKeyState(k.state)} stateBadge={false} copy={false} />
                 {who.waits ? (
                   <NameOnItsWay />
                 ) : (
@@ -138,13 +135,17 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 )}
               </span>
             ) : (
-              <KeyDisplay
-                redacted={k.redacted}
-                state={asKeyState(k.state)}
-                stateBadge={false}
-                copy={false}
-                {...(k.access !== "inference" ? { access: k.access } : {})}
-              />
+              <span className="flex items-center gap-8">
+                <KeyDisplay redacted={tail} state={asKeyState(k.state)} stateBadge={false} copy={false} />
+                {/* It takes the room that the name and the key leave, and steps aside where that is too little to read. */}
+                {k.access !== "inference" && (
+                  <span className="w-0 flex-1 subtitle-room">
+                    <Badge tone="outline" className="subtitle-sliver:invisible">
+                      {accessLabel(k.access)}
+                    </Badge>
+                  </span>
+                )}
+              </span>
             ),
             meta: phone ? (
               usage.cells(k.id, k.name)
@@ -312,6 +313,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               aria-label={t("keys.keys", "Keys")}
               {...(scope === "all" ? { groups } : { items: groups.flatMap((g) => g.items) })}
               loading={keys.isPending}
+              keepSubtitle
               onOpen={(item) => setSearch({ key: item.id })}
               headings={{
                 title: t("keys.heading.key", "Key"),

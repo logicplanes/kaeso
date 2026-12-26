@@ -33,7 +33,7 @@ export const KAESO_SHEET_VARIANTS = {
       classes: "top-8 bottom-8 left-8 sheet-limits-x foot:phone-whole",
       description: "From the left: the mobile sidebar; fills a phone's screen",
     },
-    bottom: { classes: "right-8 bottom-safe-8 left-8 sheet-limits-y foot:phone-plate", description: "From the bottom: mobile menus" },
+    bottom: { classes: "right-8 bottom-(--k-foot) left-8 sheet-limits-y foot:phone-plate", description: "From the bottom: mobile menus" },
   },
 } as const;
 export const KAESO_SHEET_DEFAULT_VARIANTS = { size: "sm", side: "right" } as const;

@@ -119,7 +119,7 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
         {k.state !== "archived" && canManage && (
           <Menu>
             <Menu.Trigger>
-              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} />
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} className="-mr-8" />
             </Menu.Trigger>
             <Menu.Content align="end">
               {k.state === "disabled" ? (

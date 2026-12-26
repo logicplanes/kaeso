@@ -719,6 +719,8 @@
       justify-content: center;
     }
     & :is(h1, h2) > * {
+      margin-top: -2px;
+      padding-top: 2px;
       font-size: 16px;
       line-height: 20px;
     }
@@ -911,10 +913,13 @@
    tooltip, which a pointer asks for without a press. */
 @utility away {
   transition-property: opacity, transform, filter;
+  /* Next to nothing, but not nothing, and a surface of its own already: so Safari draws it before it moves (utils/arrive-drawn.ts). */
   &[data-starting-style],
+  &[data-arriving],
   &[data-ending-style] {
-    opacity: var(--k-gone, 0);
+    opacity: var(--k-gone, 0.01);
     transform: var(--k-away, none);
+    will-change: opacity, transform;
   }
   @starting-style {
     opacity: var(--k-gone, 0);
@@ -934,6 +939,7 @@
 /* A layer over a layer, whoever opened it: the first one's dim lies over the page, the others add none, and each that has one
    over it goes back a step and darkens by as much itself. */
 [data-base-ui-portal] {
+  --k-foot: max(var(--k-keyboard, 0px) + 8px, env(safe-area-inset-bottom, 0px));
   --k-under: none;
   --k-behind: none;
   /* As much as the dim of the page, `overlay`. */
@@ -950,6 +956,10 @@
 [data-base-ui-portal]:has(> [data-backdrop][data-open]):has(~ [data-base-ui-portal] > [data-backdrop][data-open]) {
   --k-under: var(--k-dim);
   --k-behind: translateY(-8px) scale(0.96);
+}
+/* A sheet without a dim of its own gets it from what opens over it, with the page beside it, and needs no second one. */
+[data-base-ui-portal]:has(> [data-base-ui-portal] > [data-backdrop]) > [data-nested-dialog-open] {
+  --k-under: none;
 }
 [data-base-ui-portal]:has(> [data-backdrop][data-open]) ~ [data-base-ui-portal] > [data-backdrop] {
   opacity: 0;
@@ -1528,7 +1538,7 @@
 }
 @utility phone-sheet {
   position: fixed !important;
-  inset: auto 8px calc(var(--k-keyboard, 0px) + 8px) !important;
+  inset: auto 8px var(--k-foot) !important;
   width: auto !important;
   max-width: none !important;
   transform: none !important;
@@ -1553,7 +1563,7 @@
   width: 100% !important;
   min-width: 0 !important;
   max-width: none !important;
-  max-height: calc(100dvh - var(--k-keyboard, 0px) - 64px) !important;
+  max-height: calc(100dvh - var(--k-foot) - 56px) !important;
   box-shadow: var(--k-shadow-dialog);
   /* A menu closed by a press or a key goes at once beside its button; across a whole screen it would only vanish. */
   &[data-instant]:not([data-swiping]) {
@@ -1566,13 +1576,14 @@
   width: auto;
   max-width: none;
   border-radius: 0;
+  box-shadow: none;
   @apply safe-area-inset;
 }
 /* A searchable picker keeps one height while its rows come and go, and ends on the keyboard. */
 @utility phone-picker {
   position: fixed;
   width: auto;
-  inset: calc(56px + env(safe-area-inset-top, 0px)) 8px calc(var(--k-keyboard, 0px) + 8px);
+  inset: calc(56px + env(safe-area-inset-top, 0px)) 8px var(--k-foot);
 }
 /* The grip a layer is dragged away by, at the middle of its head. */
 @utility phone-layer-grip {
@@ -1592,7 +1603,7 @@
   &::before {
     content: none;
   }
-  padding: 24px 8px calc(var(--k-keyboard, 0px) + 8px);
+  padding: 24px 8px var(--k-foot);
 }
 @utility phone-dialog {
   /* One that searches through rows keeps one height, so neither their arrival nor what is typed moves its head; any other is
@@ -1601,14 +1612,14 @@
     height: 100dvh;
   }
   max-width: none;
-  max-height: calc(100dvh - var(--k-keyboard, 0px) - 32px - env(safe-area-inset-top, 0px));
+  max-height: calc(100dvh - var(--k-foot) - 24px - env(safe-area-inset-top, 0px));
 }
-/* A plate at the foot of a phone's screen floats a thumb's edge over it, with the room of the home bar inside. */
+/* A plate at the foot of a phone's screen floats: a thumb's edge over the screen's or the keyboard's, and where the home bar and
+   the display's round corners are, over those (`--k-foot`), so it has its own four corners everywhere. */
 @utility phone-plate {
   --k-gone: 1;
   --k-leave: var(--k-duration-close-sheet);
-  --k-away: translateY(calc(100% + 8px)) !important;
-  border-bottom: max(0px, env(safe-area-inset-bottom, 0px) - 8px) solid transparent;
+  --k-away: translateY(calc(100% + var(--k-foot))) !important;
   border-radius: var(--k-radius-dialog);
   transition-duration: var(--k-duration-sheet);
   transition-timing-function: var(--k-ease-drawer);
@@ -2330,6 +2341,18 @@
     border-start-end-radius: 8px;
     border-end-end-radius: 8px;
   }
+  /* The range is one surface: where a day ends between two pixels, a line of the plate showed. A strip lies under each seam. */
+  .k-cal {
+    isolation: isolate;
+  }
+  .k-cal td:has(+ :is(.k-range-middle, .k-range-end):not(.invisible))::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0 -2px 0 auto;
+    width: 4px;
+    background: var(--k-fill-2);
+    content: "";
+  }
   .k-cal td.k-range-start:is(.k-range-end, :last-child, :has(+ .invisible)),
   .k-cal td.k-range-end:is(:first-child, .invisible + td) {
     background: none;
@@ -2541,6 +2564,11 @@
 /* Beside a rail a sheet takes the page's whole width at most. */
 @utility sheet-beside-rail {
   --k-sheet-start: var(--k-rail-width);
+  /* It lies in the page's card there, edge on edge, so their corners are one: the app for Mac says its own. */
+  &[data-side="right"] {
+    --k-corner: var(--k-shell-corner, var(--k-radius-panel));
+    border-radius: var(--k-radius-sheet) var(--k-corner) var(--k-corner) var(--k-radius-sheet);
+  }
 }
 @utility sheet-inspector {
   max-width: max(400px, 50vw);
@@ -2872,6 +2900,9 @@
 @utility phone-tile-name {
   display: -webkit-box;
   overflow: hidden;
+  /* Room for the dots of an Ü, which stand higher than so close a line. */
+  margin-top: -2px;
+  padding-top: 2px;
   line-height: 18px;
   hyphens: auto;
   overflow-wrap: anywhere;
