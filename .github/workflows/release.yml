@@ -1692,3 +1692,70 @@ jobs:
             ${{ runner.temp }}/cli/*.rpm
             ${{ runner.temp }}/cli/install-cli.sh
             ${{ runner.temp }}/cli/install-cli.ps1
+
+  # The formula is the one the GitHub release already built. Not the release environment: that waits
+  # for another reviewer, and this job only pushes the tap.
+  homebrew:
+    name: Homebrew tap
+    needs: [validate, github-release]
+    if: ${{ !cancelled() && needs.validate.result == 'success' && needs.github-release.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      PRERELEASE: ${{ needs.validate.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Publish the built formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          archive="kaeso-cli-${VERSION}-package-manifests.tar.gz"
+          gh release download "v${VERSION}" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          built="$RUNNER_TEMP/kaeso-cli-${VERSION}-package-manifests/homebrew/kaeso.rb"
+          if [[ ! -f "$built" ]]; then
+            echo "::error::${archive} has no homebrew/kaeso.rb"
+            exit 1
+          fi
+          if [[ -z "${HOMEBREW_TAP_DEPLOY_KEY}" ]]; then
+            echo "::error::HOMEBREW_TAP_DEPLOY_KEY is not set."
+            exit 1
+          fi
+          install -d -m 700 "$RUNNER_TEMP/ssh"
+          printf '%s' "$HOMEBREW_TAP_DEPLOY_KEY" > "$RUNNER_TEMP/ssh/key"
+          # Command substitution strips a trailing newline, so this adds one only when the secret has none.
+          if [[ -n "$(tail -c 1 "$RUNNER_TEMP/ssh/key")" ]]; then
+            printf '\n' >> "$RUNNER_TEMP/ssh/key"
+          fi
+          chmod 600 "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/ssh/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i ${RUNNER_TEMP}/ssh/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${RUNNER_TEMP}/ssh/known_hosts"
+          git clone --depth 1 git@github.com:logicplanes/homebrew-tap.git "$RUNNER_TEMP/tap"
+          node scripts/homebrew-tap.mjs publish "$built" "$RUNNER_TEMP/tap" "$PRERELEASE"
+          tap="$RUNNER_TEMP/tap"
+          git -C "$tap" config user.name "github-actions[bot]"
+          git -C "$tap" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$tap" config core.autocrlf false
+          if [[ -f "$tap/Formula/kaeso.rb" ]]; then
+            git -C "$tap" add -- Formula/kaeso.rb
+          fi
+          if git -C "$tap" diff --cached --quiet; then
+            echo "The tap already has this formula." >> "$GITHUB_STEP_SUMMARY"
+          else
+            git -C "$tap" commit --message "Publish kaeso ${VERSION}"
+            branch="$(git -C "$tap" rev-parse --abbrev-ref HEAD)"
+            git -C "$tap" push origin "HEAD:${branch}"
+            echo "Published kaeso ${VERSION} to logicplanes/tap." >> "$GITHUB_STEP_SUMMARY"
+          fi
