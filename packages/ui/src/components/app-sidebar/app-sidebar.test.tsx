@@ -293,6 +293,27 @@ describe("AppSidebar's rail and panel", () => {
       expect(over()).toBe(true);
       expect(document.querySelector("[data-nav-sheet]")).toBeNull();
     });
+
+    it("stays closed over a pointer that hasn't moved since, and peeks again once it does", async () => {
+      await hide();
+      const button = () => screen.getByRole("button", { name: "Expand sidebar" });
+      const at = (type: string, x: number, el: Element = button()) => fireEvent(el, pointer(type, x, 10));
+      at("pointerover", 60);
+      wait(800);
+      expect(over()).toBe(true);
+      // Over the page the panel lies on the button, and the pointer goes a little way in it.
+      at("pointermove", 80, panel());
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(over()).toBe(false);
+      // The button lies under the pointer again, which the browser says as if the pointer had come.
+      at("pointerover", 80);
+      at("pointermove", 80);
+      wait(800);
+      expect(over()).toBe(false);
+      at("pointermove", 81);
+      wait(800);
+      expect(over()).toBe(true);
+    });
   });
 
   it("shows another area's pages while the pointer rests on it, and its own again when it leaves", async () => {
