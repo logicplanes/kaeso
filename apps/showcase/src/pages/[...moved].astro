@@ -1,0 +1,25 @@
+---
+import { DOCS_LANGUAGES, localizedPath } from "~/lib/languages";
+
+// ClientButton's page is gone; its address leads to Button, which replaces it, until the next minor release removes it.
+const MOVED = { "/components/client-button": "/components/button" };
+
+export const getStaticPaths = () =>
+  Object.entries(MOVED).flatMap(([from, to]) =>
+    DOCS_LANGUAGES.map(({ value }) => ({ params: { moved: localizedPath(value, from).slice(1) }, props: { lang: value, to: localizedPath(value, to) } })),
+  );
+const { lang, to } = Astro.props;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={`0;url=${to}`} />
+    <title>Button</title>
+  </head>
+  <body>
+    <a href={to}>Button</a>
+  </body>
+</html>

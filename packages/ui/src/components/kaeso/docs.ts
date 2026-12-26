@@ -3,12 +3,19 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   ClientButton: {
     description:
-      "An agent client, such as Claude, Grok Build (formerly Cursor), GitHub Copilot or ChatGPT, as a pill beside the other header buttons that opens how to connect it: its name, with its owner's mark before it where Kaeso shows one.",
+      "Deprecated: the next minor release removes it. Use a round `Button` with `ClientLogo` as its `icon`: an agent client's logo, or its name where Kaeso doesn't show the logo.",
     props: {
       "aria-label": "What the button does for the client, such as Add to Claude; it holds the visible name.",
       client: "Which client it is; `cursor` is Grok Build, formerly Cursor.",
-      name: "The client's name, beside its mark; its label by default.",
+      name: "The client's name, shown in place of a logo Kaeso doesn't show.",
       onClick: "Opens how to connect the client.",
+    },
+  },
+  ClientLogo: {
+    description:
+      "An agent client's own logo, such as Claude's, Grok Build's (formerly Cursor), GitHub Copilot's or ChatGPT's, for the `icon` of a round `Button`. The button's `aria-label` names the client, so the logo itself is silent; where `hasClientLogo` says there is none, write the name instead.",
+    props: {
+      client: "Which client it is; `cursor` is Grok Build, formerly Cursor.",
     },
   },
   ConversationView: {

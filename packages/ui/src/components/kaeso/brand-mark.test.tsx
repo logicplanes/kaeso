@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Button } from "../button/button.js";
+import { TooltipProvider } from "../tooltip/tooltip-provider.js";
 import { ClientButton } from "./client-button.js";
+import { ClientLogo } from "./client-logo.js";
+import { hasClientLogo } from "./client-marks.js";
 import { KAESO_IDENTITY_VARIANTS, ProviderBadge } from "./identity.js";
 import { SourceBadge } from "./source-badge.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
@@ -194,39 +198,73 @@ describe("an owner's mark on a source and a client", () => {
     expect(pictures(screen.getByRole("img", { name: "Gemini CLI" }))[0]).toHaveAttribute("src", "/square.svg");
   });
 
-  it("keeps a client's name beside its mark", async () => {
-    const onClick = vi.fn();
-    render(<ClientButton client="chatgpt" aria-label="Add to ChatGPT" name="ChatGPT" onClick={onClick} data-force="hover" />);
-    const button = screen.getByRole("button", { name: "Add to ChatGPT" });
-    const place = button.querySelector("[aria-hidden]")!;
-    expect(place).toHaveClass("size-20");
+  it("gives a small source's mark the site icon its owner asks for", async () => {
+    render(<SourceBadge kind="own-icon" size="md" />);
     await loaded();
-    expect(pictures(place)).toHaveLength(1);
-    expect(button).toHaveTextContent(/^ChatGPT$/);
-    expect(button).toHaveClass("rounded-pill", "h-32", "tap-target");
-    expect(button).toHaveAttribute("data-force", "hover");
-    fireEvent.error(pictures(place)[0]!);
-    expect(button.querySelector("[aria-hidden]")).toBeNull();
-    await userEvent.click(button);
-    expect(onClick).toHaveBeenCalledOnce();
-  });
-
-  it("gives a client's and a small source's mark what its owner asks for", async () => {
-    render(
-      <>
-        <ClientButton client="claude" aria-label="Add to Claude" name="Claude" />
-        <SourceBadge kind="own-icon" size="md" />
-      </>,
-    );
-    await loaded();
-    expect(screen.getByRole("button", { name: "Add to Claude" }).querySelector("[aria-hidden]")).toHaveAttribute("data-theme", "light");
     expect(pictures(screen.getByRole("img", { name: "own-icon" }))[0]).toHaveAttribute("src", "/favicon.png");
   });
 
-  it("shows only the name of a client without a mark", () => {
-    render(<ClientButton client="cursor" aria-label="Add to Grok Build" />);
-    const button = screen.getByRole("button", { name: "Add to Grok Build" });
-    expect(button).toHaveTextContent(/^Add to Grok Build$/);
-    expect(button.querySelector("[aria-hidden]")).toBeNull();
+  it("draws a client's logo alone in a round button, which its label and tooltip name", async () => {
+    render(
+      <TooltipProvider delay={0}>
+        <Button size="sm" icon={<ClientLogo client="chatgpt" />} aria-label="Add to ChatGPT" />
+      </TooltipProvider>,
+    );
+    const button = screen.getByRole("button", { name: "Add to ChatGPT" });
+    expect(button).toHaveClass("rounded-pill", "size-32");
+    await loaded();
+    expect(pictures(button).map((picture) => picture.getAttribute("src"))).toEqual(["/square.svg"]);
+    expect(button).toHaveTextContent(/^$/);
+    await userEvent.hover(button);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Add to ChatGPT");
+  });
+
+  it("shows Kaeso's agent icon in the button when the logo can't load", async () => {
+    render(<Button size="sm" icon={<ClientLogo client="chatgpt" />} aria-label="Add to ChatGPT" />);
+    await loaded();
+    const button = screen.getByRole("button", { name: "Add to ChatGPT" });
+    fireEvent.error(pictures(button)[0]!);
+    expect(pictures(button)).toHaveLength(0);
+    expect(button.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("gives a client's logo with one version the background it needs", async () => {
+    render(<ClientLogo client="claude" />);
+    await loaded();
+    expect(document.querySelector("[data-client=claude]")).toHaveAttribute("data-theme", "light");
+    expect(document.querySelector("[data-client=claude]")).toHaveClass("bg-raised");
+  });
+
+  it("says which client has a logo", () => {
+    expect(hasClientLogo("chatgpt")).toBe(true);
+    expect(hasClientLogo("cursor")).toBe(false);
+  });
+});
+
+describe("ClientButton, until the next minor release removes it", () => {
+  it("shows the client's logo in an ordinary round button", async () => {
+    const onClick = vi.fn();
+    render(<ClientButton client="chatgpt" aria-label="Add to ChatGPT" name="ChatGPT" onClick={onClick} className="ml-8" data-force="hover" />);
+    await loaded();
+    const button = screen.getByRole("button", { name: "Add to ChatGPT" });
+    expect(pictures(button)).toHaveLength(1);
+    expect(button).toHaveTextContent(/^$/);
+    expect(button).toHaveClass("size-32", "tap-target", "ml-8");
+    expect(button).toHaveAttribute("data-client", "chatgpt");
+    expect(button).toHaveAttribute("data-force", "hover");
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("shows the client's name, or its label, where there is no logo", () => {
+    render(
+      <>
+        <ClientButton client="cursor" aria-label="Add to Grok Build" name="Grok Build" />
+        <ClientButton client="github-copilot" aria-label="Add to GitHub Copilot" />
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Add to Grok Build" })).toHaveTextContent(/^Grok Build$/);
+    expect(screen.getByRole("button", { name: "Add to GitHub Copilot" })).toHaveTextContent(/^Add to GitHub Copilot$/);
+    expect(pictures(document)).toHaveLength(0);
   });
 });

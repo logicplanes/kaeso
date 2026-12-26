@@ -1,58 +1,40 @@
-import { forwardRef } from "react";
-import { cn } from "../../utils/cn.js";
-import { BrandPicture, fitting, tileFor, useBrandMark } from "./brand-mark.js";
-import { CLIENT_MARK_COLORS, CLIENT_MARKS, type ClientMark } from "./client-marks.js";
+import { forwardRef, type Ref } from "react";
+import { Button } from "../button/button.js";
+import { ClientLogo } from "./client-logo.js";
+import { CLIENT_MARK_COLORS, CLIENT_MARKS, hasClientLogo, type ClientMark } from "./client-marks.js";
 
 export { CLIENT_MARK_COLORS, CLIENT_MARKS, type ClientMark };
 
+/** @deprecated The next minor release removes it with `ClientButton`; a `Button` has `KAESO_BUTTON_VARIANTS`. */
 export const KAESO_CLIENT_BUTTON_VARIANTS = {} as const;
+/** @deprecated The next minor release removes it with `ClientButton`; a `Button` has `KAESO_BUTTON_DEFAULT_VARIANTS`. */
 export const KAESO_CLIENT_BUTTON_DEFAULT_VARIANTS = {} as const;
 
+/** @deprecated The next minor release removes it with `ClientButton`; use `ButtonProps`. */
 export interface ClientButtonProps {
   client: ClientMark;
   "aria-label": string;
-  /** The client's name, which the button shows beside its mark; its label by default. */
+  /** The client's name, which the button shows in place of a logo Kaeso doesn't show; its label by default. */
   name?: string | undefined;
   onClick?: (() => void) | undefined;
   className?: string | undefined;
   "data-force"?: string | undefined;
 }
 
-/** An agent client as a pill that opens how to connect it: its owner's mark, where Kaeso shows it, and its name. */
-export const ClientButton = forwardRef<HTMLButtonElement, ClientButtonProps>(function ClientButton(
-  { client, "aria-label": label, name, onClick, className, "data-force": force },
-  ref,
-) {
-  const { mark: found, pending, onError } = useBrandMark("client", client);
-  const mark = fitting(found, 20);
-  // The mark's place is kept while it loads, so the button doesn't grow.
-  const room = !!mark || pending;
-  const { className: corners, ...theme } = tileFor(mark);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      aria-label={label}
-      data-client={client}
-      {...(force ? { "data-force": force } : {})}
-      onClick={onClick}
-      className={cn(
-        "relative inline-flex h-32 shrink-0 items-center justify-center gap-6 rounded-pill px-12 text-small text-fg material-secondary transition-control focus-ring tap-target",
-        room && "pl-8",
-        className,
-      )}
-    >
-      {room && (
-        <span
-          aria-hidden
-          {...theme}
-          className={cn("inline-flex size-20 shrink-0 items-center justify-center rounded-avatar", mark?.on && "bg-raised", corners)}
-        >
-          {mark && <BrandPicture mark={mark} tile={20} onError={onError} />}
-        </span>
-      )}
-      {name ?? label}
-    </button>
-  );
+/**
+ * An agent client's logo in a round button that opens how to connect it, or its name where Kaeso doesn't show the logo.
+ *
+ * @deprecated The next minor release removes it; use `<Button size="sm" icon={<ClientLogo client="claude" />} aria-label="Add to Claude" />`, or a `Button` with
+ * the client's name where `hasClientLogo` says there is no logo.
+ */
+export const ClientButton = forwardRef<HTMLButtonElement, ClientButtonProps>(function ClientButton({ client, name, onClick, ...rest }, ref) {
+  const button = {
+    ...rest,
+    size: "sm",
+    "data-client": client,
+    onClick: onClick && (() => onClick()),
+    ref: ref as Ref<HTMLButtonElement | HTMLAnchorElement>,
+  } as const;
+  return hasClientLogo(client) ? <Button {...button} icon={<ClientLogo client={client} />} /> : <Button {...button}>{name ?? rest["aria-label"]}</Button>;
 });
 ClientButton.displayName = "ClientButton";

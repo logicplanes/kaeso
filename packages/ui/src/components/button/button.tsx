@@ -151,7 +151,12 @@ export interface CircleButtonProps extends CommonProps {
   tooltipSide?: "top" | "bottom" | "left" | "right" | undefined;
 }
 
-export type ButtonProps = PillButtonProps | CircleButtonProps;
+/** An icon-only button with a picture, such as a client's logo, in the icon's place. */
+export interface PictureButtonProps extends Omit<CircleButtonProps, "icon"> {
+  icon: ReactElement;
+}
+
+export type ButtonProps = PillButtonProps | CircleButtonProps | PictureButtonProps;
 
 export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(function Button(props, ref) {
   const {
@@ -188,10 +193,10 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
   const leadingIcon = isCircle ? undefined : ((props as PillButtonProps).leadingIcon ?? (variant === "selector" && pressed ? icons.check : undefined));
   const trailingIcon = !isCircle ? (props as PillButtonProps).trailingIcon : undefined;
   const shortcut = isCircle ? undefined : (props as PillButtonProps).shortcut;
-  const circle = isCircle ? (props as CircleButtonProps) : undefined;
+  const circle = isCircle ? (props as CircleButtonProps | PictureButtonProps) : undefined;
   const count = !isCircle ? (props as PillButtonProps).count : undefined;
   const reserveLabels = !isCircle ? (props as PillButtonProps).reserveLabels : undefined;
-  if (isCircle) warnMissingName("Button", !!(props as CircleButtonProps)["aria-label"]);
+  if (isCircle) warnMissingName("Button", !!(props as CircleButtonProps | PictureButtonProps)["aria-label"]);
 
   const domProps = { ...rest, ...(still ? { "data-static": "" } : {}) } as Record<string, unknown>;
   for (const k of ["icon", "leadingIcon", "trailingIcon", "shortcut", "count", "children", "reserveLabels", "tooltip", "tooltipSide"]) delete domProps[k];
@@ -215,11 +220,12 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
     className,
   );
 
+  const picture = circle && (Array.isArray(circle.icon) ? <Icon icon={circle.icon as IconData} size={iconSize} /> : (circle.icon as ReactElement));
   const content = isCircle ? (
     spinning ? (
       <Spinner size={spinnerSize} />
     ) : (
-      <Icon icon={(props as CircleButtonProps).icon} size={iconSize} />
+      picture
     )
   ) : (
     <>
