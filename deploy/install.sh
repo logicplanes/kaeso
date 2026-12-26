@@ -1015,6 +1015,7 @@ start_services() {
   others=
   caddy=
   apart=
+  left_out=
   has_updater=
   has_filter=
   for service in $(docker compose config --services 2>/dev/null); do
@@ -1023,8 +1024,8 @@ start_services() {
       docker-filter) has_filter=yes ;;
       updater-init | docker-proxy) ;;
       caddy | caddy-init) caddy="$caddy $service" ;;
-      postgres | clickhouse | valkey) others="$others $service" ;;
-      *) others="$others $service" apart="$apart $service" ;;
+      gateway | console) others="$others $service" apart="$apart $service" ;;
+      *) others="$others $service" ;;
     esac
   done
   # shellcheck disable=SC2086
@@ -1033,12 +1034,16 @@ start_services() {
     [ -z "$caddy" ] || docker compose up -d --no-deps --wait --wait-timeout 900 $caddy || return
   else
     # A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too. Compose has taken the
-    # others out of it already and fails when it does so again, unless their containers are gone.
-    grep -q 'has active endpoints' "$log" || return
+    # others out of it already and fails when it does so again, unless their containers are gone. A service from
+    # compose.override.yaml keeps its container: a new one would start without the old one's anonymous volumes.
+    grep -qE 'has active endpoints|is not connected to the network' "$log" || return
     # shellcheck disable=SC2086
     docker compose rm --stop --force $apart $caddy || return
     # shellcheck disable=SC2086
-    docker compose up -d --wait --wait-timeout 900 $others $caddy || return
+    if ! docker compose up -d --wait --wait-timeout 900 $others $caddy; then
+      left_out="$(tail -n 3 "$log" | grep -oE 'container [^ ]+ is not connected to the network [^ ]+' | tail -n 1)"
+      return 1
+    fi
   fi
   [ -n "$has_updater" ] || return 0
   refresh_proxy && docker compose up -d --wait --wait-timeout 900 updater && held=
@@ -1587,6 +1592,13 @@ over_ssh_hint() {
 }
 
 explain_failure() {
+  if [ -n "${left_out:-}" ]; then
+    container="${left_out#container }"
+    container="${container%% *}"
+    service="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$container" </dev/null 2>/dev/null)" || service="$container"
+    rm -f "$1"
+    fail "Kaeso didn't start: Docker's network ${left_out##* } changed, and the service $service, which isn't one of Kaeso's own, is still set to use it. Take $service out of that network in compose.override.yaml, or stop and remove it with docker compose rm --stop $service, and run the installer again."
+  fi
   if grep -qE 'address already in use|port is already allocated' "$1"; then
     port="$(grep -oE '[0-9.]*:(80|443)[^0-9]' "$1" | grep -oE '(80|443)' | head -n 1)"
     rm -f "$1"

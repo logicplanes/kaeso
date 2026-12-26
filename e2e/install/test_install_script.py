@@ -1319,10 +1319,11 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
   "compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c "*)
     for script in "$@"; do :; done
     sh -c "$(printf '%s' "$script" | sed -e "s#/state#$S#" -e "s#/maintenance/active#$S/flag#" -e "s#/kaeso/compose.yaml#$PWD/compose.yaml#")" ;;
-  "compose config --services") [ ! -f "$S/with-caddy" ] || printf 'caddy\\ncaddy-init\\n'; printf 'gateway\\nconsole\\n'; [ ! -f "$S/clickhouse" ] || echo clickhouse; [ -f "$S/no-profile" ] || printf 'updater\\nupdater-init\\ndocker-proxy\\ndocker-filter\\n' ;;
+  "compose config --services") [ ! -f "$S/with-caddy" ] || printf 'caddy\\ncaddy-init\\n'; printf 'gateway\\nconsole\\n'; [ ! -f "$S/clickhouse" ] || echo clickhouse; [ ! -f "$S/tunnel" ] || echo tunnel; [ -f "$S/no-profile" ] || printf 'updater\\nupdater-init\\ndocker-proxy\\ndocker-filter\\n' ;;
   "compose logs --no-log-prefix --tail 200 caddy") cat "$S/caddy-log" 2>/dev/null || : ;;
   "volume ls -q --filter name=kaeso_updater") echo kaeso_updater ;;
   "compose rm --stop --force "*) rm "$S/taken-out" ;;
+  "inspect --format {{index .Config.Labels \\"com.docker.compose.service\\"}} t1") echo tunnel ;;
   "compose up -d --wait --wait-timeout 900 updater")
     ! grep -q unhealthy "$S/proxy" 2>/dev/null || { echo "dependency failed to start: container kaeso-docker-proxy-1 is unhealthy" >&2; exit 1; }
     echo running >"$S/updater" ;;
@@ -1332,6 +1333,7 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
     [ ! -f "$S/up-fails" ] || { cat "$S/up-fails" >&2; exit 1; }
     case "$*" in *caddy*) ;; *) [ ! -f "$S/network-in-use" ] || { touch "$S/taken-out"; echo "network kaeso_edge has active endpoints" >&2; exit 1; } ;; esac
     [ ! -f "$S/taken-out" ] || { echo "Error response from daemon: container c1 is not connected to the network kaeso_edge" >&2; exit 1; }
+    case "$*" in *tunnel*) echo "Error response from daemon: container t1 is not connected to the network kaeso_edge" >&2; exit 1 ;; esac
     sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
   "ps -a --filter label=com.docker.compose.project=kaeso --format {{.State}} {{.ID}} {{.Names}} {{.Label \\"com.docker.compose.service\\"}}") cat "$S/containers" 2>/dev/null || : ;;
   "ps --filter label=com.docker.compose.project=kaeso --filter label=com.docker.compose.service=docker-proxy --format {{.ID}} {{.Status}}") cat "$S/proxy" 2>/dev/null || : ;;
@@ -1442,6 +1444,25 @@ def test_a_network_caddy_is_still_in_is_replaced_together_with_caddy(with_update
     assert result.returncode == 0, result.stdout + result.stderr
     ups = [call for call in with_updater.calls() if call.startswith(("compose up -d ", "compose rm "))]
     assert ups == [OTHERS_UP, "compose rm --stop --force gateway console caddy caddy-init", f"{OTHERS_UP} caddy caddy-init", UPDATER_UP]
+
+
+def test_a_service_somebody_added_to_a_changed_network_is_named_and_kept(with_updater):
+    """A new container of it would start without the anonymous volumes of the old one."""
+    for state in ("with-caddy", "network-in-use", "tunnel"):
+        (with_updater.state / state).touch()
+    result = with_updater.run()
+    assert result.returncode != 0
+    assert "network kaeso_edge changed, and the service tunnel," in result.stderr, result.stderr
+    assert "docker compose rm --stop tunnel, and run the installer again" in result.stderr
+    removed = [call for call in with_updater.calls() if call.startswith(("compose rm ", "compose down"))]
+    assert removed == ["compose rm --stop --force gateway console caddy caddy-init"]
+
+
+def test_a_start_that_was_cut_off_in_a_changed_network_goes_on(with_updater):
+    (with_updater.state / "with-caddy").touch()
+    (with_updater.state / "taken-out").touch()
+    result = with_updater.run()
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_the_installer_waits_for_an_update_and_ends_well_when_it_installed_the_release(with_updater):

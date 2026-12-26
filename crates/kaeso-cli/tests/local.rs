@@ -55,6 +55,7 @@ case "$*" in
       exit 1
     fi
     echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":8000000000,"SecurityOptions":["name=seccomp"]}' ;;
+  "inspect --format "*com.docker.compose.service*" tunnel1") echo tunnel ;;
   "compose version --short") cat "$state/compose-version" 2>/dev/null || echo 2.40.0 ;;
   "network ls -q") [ ! -f "$state/networks" ] || echo abc ;;
   "network inspect "*) cat "$state/networks" ;;
@@ -75,6 +76,7 @@ case "$*" in
     echo "{\"services\":{$services}}" ;;
   "compose config --services")
     printf 'gateway\ncaddy\ncaddy-init\npostgres\n'
+    [ ! -f "$state/tunnel" ] || echo tunnel
     [ ! -f "$state/clickhouse" ] || echo clickhouse
     [ ! -f "$state/updates-itself" ] || printf 'updater\nupdater-init\ndocker-proxy\ndocker-filter\n' ;;
   "cp updater1:/state/job.json -")
@@ -1195,6 +1197,38 @@ async fn a_network_caddy_is_still_in_is_replaced_together_with_caddy() {
             "compose rm --stop --force gateway caddy caddy-init",
             "compose up --detach --wait --wait-timeout 900 gateway postgres caddy caddy-init",
         ]
+    );
+}
+
+#[tokio::test]
+async fn a_service_somebody_added_to_a_changed_network_is_named_and_kept() {
+    let machine = Machine::new("added").await;
+    machine.set("tunnel", "");
+    machine.set(
+        "at-up",
+        "case \"$*\" in *caddy*) echo 'Error response from daemon: container tunnel1 is not connected to the network kaeso-local_edge' >&2 ;; *) echo 'network kaeso-local_edge has active endpoints' >&2 ;; esac; exit 1\n",
+    );
+    let ran = machine.run(&["up", "--no-updater"]).await;
+    assert_ne!(ran.code, 0);
+    assert!(
+        ran.err
+            .contains("network kaeso-local_edge changed, and the service tunnel,"),
+        "{}",
+        ran.err
+    );
+    assert!(
+        ran.err.contains("docker compose rm --stop tunnel"),
+        "{}",
+        ran.err
+    );
+    let removed: Vec<String> = machine
+        .calls()
+        .into_iter()
+        .filter(|call| call.starts_with("compose rm ") || call.starts_with("compose down"))
+        .collect();
+    assert_eq!(
+        removed,
+        ["compose rm --stop --force gateway caddy caddy-init"]
     );
 }
 

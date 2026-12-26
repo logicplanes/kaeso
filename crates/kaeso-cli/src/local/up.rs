@@ -18,7 +18,9 @@ use super::{chosen, enlist, forward, named, release, root, string, updater};
 // The images take about 2 GB and the databases grow from there.
 const NEEDED_GB: u64 = 5;
 const CADDY: [&str; 2] = ["caddy", "caddy-init"];
-const DATABASES: [&str; 3] = ["postgres", "clickhouse", "valkey"];
+// With Caddy, the services of Kaeso's own in the edge network.
+const BEHIND_CADDY: [&str; 2] = ["gateway", "console"];
+const TAKEN_OUT: &str = " is not connected to the network ";
 const WAIT_SECONDS: &str = "900";
 const UPDATER_ENGINE: u64 = 25;
 // Before 28.0.0 a port published on 127.0.0.1 took packets routed from a neighbour on the LAN:
@@ -338,6 +340,29 @@ fn port_in_use(install: &Install, port: u16) -> Failure {
     ))
 }
 
+// A service from compose.override.yaml in a network that changed. Compose has taken it out of that
+// network and fails when it does so again.
+async fn left_out(said: &str) -> Option<Failure> {
+    let (before, after) = said.rsplit_once(TAKEN_OUT)?;
+    let container = before.split_whitespace().next_back()?;
+    let network = after.split_whitespace().next()?;
+    let label = "{{index .Config.Labels \"com.docker.compose.service\"}}";
+    let service = match docker::run(None, ["inspect", "--format", label, container]).await {
+        Ok(ran) if ran.ok() && !ran.out.trim().is_empty() => ran.out.trim().to_owned(),
+        _ => container.to_owned(),
+    };
+    Some(Failure::failed(tr!(
+        "Docker's network {network} changed, and the service {service}, which isn't one of Kaeso's own, is still set to use it.",
+        "Dockers Netzwerk {network} hat sich geändert, und der Dienst {service}, der nicht zu Kaeso gehört, soll es weiterhin nutzen.",
+        "Docker 网络 {network} 已更改，而不属于 Kaeso 的服务 {service} 仍设置为使用该网络。"
+    ))
+    .hint(tr!(
+        "Take {service} out of that network in compose.override.yaml, or stop and remove it with `docker compose rm --stop {service}`, then run this again.",
+        "Nehmen Sie {service} in der compose.override.yaml aus diesem Netzwerk, oder stoppen und entfernen Sie ihn mit `docker compose rm --stop {service}`, und führen Sie den Befehl erneut aus.",
+        "请在 compose.override.yaml 中将 {service} 移出该网络，或用 `docker compose rm --stop {service}` 停止并删除它，然后重新运行。"
+    )))
+}
+
 async fn compose_up(
     install: &Install,
     progress: &Progress<'_>,
@@ -452,14 +477,18 @@ async fn all_up(install: &Install, progress: &Progress<'_>) -> Outcome<docker::R
     let mut ran = compose_up(install, progress, &[], &first).await?;
     if ran.ok() && !caddy.is_empty() {
         ran = compose_up(install, progress, &["--no-deps"], &caddy).await?;
-    } else if ran.err.contains("has active endpoints") {
+    } else if ["has active endpoints", TAKEN_OUT]
+        .iter()
+        .any(|sign| ran.err.contains(sign))
+    {
         // A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too.
         // Compose has taken the others out of it already and fails when it does so again, unless
-        // their containers are gone.
+        // their containers are gone. A service from compose.override.yaml keeps its container: a
+        // new one would start without the old one's anonymous volumes.
         let all = [first, caddy].concat();
         let apart = all
             .iter()
-            .filter(|name| !DATABASES.contains(&name.as_str()));
+            .filter(|name| CADDY.contains(&name.as_str()) || BEHIND_CADDY.contains(&name.as_str()));
         let mut args: Vec<&str> = vec!["compose", "rm", "--stop", "--force"];
         args.extend(apart.map(String::as_str));
         ran = docker::run(Some(&install.dir), &args).await?;
@@ -505,6 +534,9 @@ pub(super) async fn start(
         }
         if ctx.stop.is_asked() {
             return Err(stopped());
+        }
+        if let Some(failure) = left_out(&ran.err).await {
+            return Err(failure);
         }
         match docker::trouble(&ran.all()) {
             Some(Trouble::Subnet) if !moved => {
