@@ -30,19 +30,31 @@ export default function DocsSidebar({ sections, path: initial }: { sections: Nav
   const [navOpen, setNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
+  const shown = useRef(initial);
   useEffect(() => {
     document.querySelectorAll("[data-open-nav]").forEach((b) => b.setAttribute("aria-expanded", String(navOpen)));
   }, [navOpen]);
   useEffect(() => {
     const onLoad = () => {
-      setPath(clean(location.pathname));
-      setNavOpen(false);
+      const now = clean(location.pathname);
+      setPath(now);
+      // The first page's own load comes late: a navigation opened before it stays.
+      if (now !== shown.current) setNavOpen(false);
+      shown.current = now;
     };
-    const onOpen = () => {
+    const onOpen = (e?: Event) => {
+      e?.preventDefault();
       opener.current = document.querySelector<HTMLElement>("[data-open-nav]");
       setNavOpen(true);
     };
-    const onSearch = () => setSearchOpen(true);
+    const onSearch = (e?: Event) => {
+      e?.preventDefault();
+      setSearchOpen(true);
+    };
+    const { asked } = document.documentElement.dataset;
+    delete document.documentElement.dataset.asked;
+    if (asked === "kaeso:open-nav") onOpen();
+    if (asked === "kaeso:open-search") onSearch();
     document.addEventListener("astro:page-load", onLoad);
     window.addEventListener("kaeso:open-nav", onOpen);
     window.addEventListener("kaeso:open-search", onSearch);

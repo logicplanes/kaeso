@@ -13,14 +13,12 @@ test("the menu lists every component once, under its family", async ({ page }) =
 
 test("a component's page shows its kinds, its states and when another fits better before its properties", async ({ page }) => {
   await open(page, "/components/segmented");
-  expect(await page.locator("main h2").allTextContents().then((all) => all.map((x) => x.trim()))).toEqual([
-    "Kinds",
-    "States",
-    "When to use another",
-    "Examples",
-    "Import",
-    "Props",
-  ]);
+  expect(
+    await page
+      .locator("main h2")
+      .allTextContents()
+      .then((all) => all.map((x) => x.trim())),
+  ).toEqual(["Kinds", "States", "When to use another", "Examples", "Import", "Props"]);
   const kinds = page.locator("section").filter({ has: page.locator("#kinds") });
   await expect(kinds.getByRole("listitem")).toHaveCount(4);
   await expect(kinds.getByRole("radiogroup").first()).toBeVisible();
@@ -32,7 +30,10 @@ test("the cells of a page's kinds fill every row, wide and on a phone", async ({
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, "/components/segmented");
-    const list = page.locator("section").filter({ has: page.locator("#kinds") }).getByRole("list");
+    const list = page
+      .locator("section")
+      .filter({ has: page.locator("#kinds") })
+      .getByRole("list");
     const { cells, box } = await list.evaluate((ul) => ({
       box: ul.getBoundingClientRect().toJSON() as DOMRect,
       cells: [...ul.children].map((li) => li.getBoundingClientRect().toJSON() as DOMRect),
@@ -69,4 +70,28 @@ test("the search finds a component that moved by its name, where it leads", asyn
     await dialog.getByRole("combobox").fill(words);
     await expect(dialog.getByRole("option").first()).toHaveText(/^Overview/);
   }
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  for (const [button, what] of [
+    ["Open navigation", "navigation"],
+    ["Search", "search"],
+  ] as const)
+    test(`a tap on the bar before the page is awake still opens the ${what}`, async ({ page }) => {
+      let wake!: () => void;
+      const awake = new Promise<void>((resolve) => (wake = resolve));
+      await page.route(/\/DocsSidebar\.[\w-]+\.js$/, async (route) => {
+        await awake;
+        await route.continue();
+      });
+      await page.goto("/components/button");
+      const bar = page.getByRole("banner").getByRole("button", { name: button });
+      await expect.poll(() => bar.evaluate((el) => Boolean((el as HTMLButtonElement).onclick))).toBe(true);
+      await bar.tap();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      wake();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    });
 });

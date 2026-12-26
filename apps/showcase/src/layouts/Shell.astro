@@ -64,9 +64,13 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
   </div>
 </Base>
 <script>
+  // The sidebar's island answers with preventDefault. A tap that comes before it listens is kept for it.
+  function ask(name: string) {
+    if (window.dispatchEvent(new Event(name, { cancelable: true }))) document.documentElement.dataset.asked = name;
+  }
   function setup() {
-    document.querySelectorAll<HTMLButtonElement>("[data-open-nav]").forEach((b) => (b.onclick = () => window.dispatchEvent(new Event("kaeso:open-nav"))));
-    document.querySelectorAll<HTMLButtonElement>("[data-open-search]").forEach((b) => (b.onclick = () => window.dispatchEvent(new Event("kaeso:open-search"))));
+    document.querySelectorAll<HTMLButtonElement>("[data-open-nav]").forEach((b) => (b.onclick = () => ask("kaeso:open-nav")));
+    document.querySelectorAll<HTMLButtonElement>("[data-open-search]").forEach((b) => (b.onclick = () => ask("kaeso:open-search")));
   }
   document.addEventListener("astro:page-load", setup);
 </script>
