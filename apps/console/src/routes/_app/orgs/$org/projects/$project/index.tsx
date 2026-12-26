@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/")({
         ? import("~/features/project/empty-cells").then((m) => m.emptyCells(queryClient, org, project, access.rights))
         : undefined,
     );
-    void import("@logicplanes/kaeso-ui/charts/sparkline");
+    void Promise.allSettled([import("@logicplanes/kaeso-ui/charts/sparkline")]);
     // The share button sits before the period in the header, and a monthly spend budget's meter grows the month's cell:
     // drawn after the first frame, they pushed what is beside and under them, as the figures' own code would. Whether there is any request yet decides how the
     // figures stand beside the newest ones.

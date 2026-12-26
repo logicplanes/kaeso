@@ -6,7 +6,6 @@ import { Button, Dialog } from "@logicplanes/kaeso-ui";
 import { renderUi } from "~/test/render";
 import { onPartMissing } from "./late";
 import { onPress, onTab, Reach, useReach } from "./on-press";
-import { toast } from "./toast";
 
 function Details({ open, onClose, name }: { open: boolean; onClose: () => void; name: string }) {
   return (
@@ -125,9 +124,14 @@ describe("a part whose code comes with the first press", () => {
 
   it("says when its code can't be fetched, the next press tries again, and what was said goes once it is there", async () => {
     const said = vi.fn();
-    onPartMissing(said);
-    const dismiss = vi.spyOn(toast, "dismiss");
-    onTestFinished(() => (onPartMissing(() => undefined), dismiss.mockRestore()));
+    const unsaid = vi.fn();
+    onPartMissing(said, unsaid);
+    onTestFinished(() =>
+      onPartMissing(
+        () => undefined,
+        () => undefined,
+      ),
+    );
     const { load, answer } = late();
     const Page = page(load);
     const { user } = await renderUi(<Page />);
@@ -137,10 +141,10 @@ describe("a part whose code comes with the first press", () => {
     expect(screen.queryByText("On its way")).not.toBeInTheDocument();
     await user.click(button());
     expect(load).toHaveBeenCalledTimes(2);
-    expect(dismiss).not.toHaveBeenCalled();
+    expect(unsaid).not.toHaveBeenCalled();
     await answer("arrive");
     expect(screen.getByRole("dialog", { name: "checkout-web" })).toBeInTheDocument();
-    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(unsaid).toHaveBeenCalledTimes(1);
   });
 
   it("gives the focus back to the button when it closes, also when its code came after the press", async () => {
@@ -156,8 +160,13 @@ describe("a part whose code comes with the first press", () => {
 
   it("stays quiet when only the early fetch failed", async () => {
     const said = vi.fn();
-    onPartMissing(said);
-    onTestFinished(() => onPartMissing(() => undefined));
+    onPartMissing(said, () => undefined);
+    onTestFinished(() =>
+      onPartMissing(
+        () => undefined,
+        () => undefined,
+      ),
+    );
     const { load, answer } = late();
     const Page = page(load);
     const { user } = await renderUi(<Page />);

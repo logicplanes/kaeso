@@ -1,6 +1,6 @@
 import { timeTaken } from "~/format/time-taken";
 import { SummaryFacts } from "~/kaeso/summary-facts";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Badge,
@@ -62,27 +62,38 @@ import { trippedText } from "./agent-tripped";
 import { foundLabel, guardrailActionLabel, guardrailFailureLabel, guardrailPhaseLabel } from "~/format/guardrails";
 import { bestNumber, byLabel, unclassifiedLabel } from "../models/route-editor/labels";
 import { t } from "~/i18n";
+import { Missing } from "~/shell/missing";
+import { fetched } from "~/shell/route-file";
 import { common } from "~/i18n/common";
 import { useModelName, type InspectorFilter } from "./log-inspector";
 
 type ConversationModule = typeof import("./conversation");
 let conversationModule: ConversationModule | undefined;
-const loadConversation = () => import("./conversation").then((m) => (conversationModule = m));
+const loadConversation = () => fetched(() => import("./conversation").then((m) => (conversationModule = m)));
+
+/** Asks for the conversation's code again; there once it couldn't be loaded. */
+const Again = createContext<(() => void) | undefined>(undefined);
 
 function useConversation() {
   const [mod, setMod] = useState(conversationModule);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (mod) return;
+    if (mod || failed) return;
     let live = true;
-    void loadConversation().then((m) => live && setMod(m));
+    loadConversation().then(
+      (m) => live && setMod(m),
+      () => live && setFailed(true),
+    );
     return () => {
       live = false;
     };
-  }, [mod]);
-  return mod;
+  }, [mod, failed]);
+  return { mod, again: failed ? () => setFailed(false) : undefined };
 }
 
 function ConversationPending({ messages }: { messages: number }) {
+  const again = useContext(Again);
+  if (again) return <Missing size="sm" again={again} />;
   return (
     <div className="flex flex-col gap-24" aria-busy="true">
       {Array.from({ length: Math.min(messages, 4) }, (_, i) => (
@@ -113,7 +124,7 @@ export function LogBody({
   const rights = useProjectRights(org, project);
   const entry = useQuery(logEntryQuery(org, project, logId));
   const [tab, setTab] = useState("overview");
-  const loaded = useConversation();
+  const { mod: loaded, again } = useConversation();
   const conversation = loaded?.default;
   if (entry.isPending) return <Skeleton announce shape="fields" lines={6} />;
   if (entry.isError) {
@@ -131,26 +142,28 @@ export function LogBody({
   const e = entry.data;
   const canContent = rights.has("logs.content.view");
   return (
-    <Tabs value={tab} onValueChange={setTab}>
-      <Tabs.List aria-label={t("logs.inspector.title", "Request")}>
-        <Tabs.Tab value="overview">{t("logs.inspector.overview", "Overview")}</Tabs.Tab>
-        <Tabs.Tab value="request">{t("logs.inspector.request", "Request")}</Tabs.Tab>
-        <Tabs.Tab value="reply">{t("logs.inspector.reply", "Reply")}</Tabs.Tab>
-        <Tabs.Tab value="raw">{t("logs.inspector.raw", "Raw")}</Tabs.Tab>
-      </Tabs.List>
-      <Tabs.Panel value="overview">
-        <Overview org={org} project={project} e={e} keyName={keyName} onFilter={onFilter} />
-      </Tabs.Panel>
-      <Tabs.Panel value="request">
-        {canContent ? <RequestTab e={e} Conversation={conversation} Decision={loaded} /> : <NoRight org={org} project={project} />}
-      </Tabs.Panel>
-      <Tabs.Panel value="reply">
-        {canContent ? <ReplyTab e={e} Conversation={conversation} Answers={loaded?.DecisionAnswers} /> : <NoRight org={org} project={project} />}
-      </Tabs.Panel>
-      <Tabs.Panel value="raw">
-        <RawTab e={e} canContent={canContent} />
-      </Tabs.Panel>
-    </Tabs>
+    <Again value={again}>
+      <Tabs value={tab} onValueChange={setTab}>
+        <Tabs.List aria-label={t("logs.inspector.title", "Request")}>
+          <Tabs.Tab value="overview">{t("logs.inspector.overview", "Overview")}</Tabs.Tab>
+          <Tabs.Tab value="request">{t("logs.inspector.request", "Request")}</Tabs.Tab>
+          <Tabs.Tab value="reply">{t("logs.inspector.reply", "Reply")}</Tabs.Tab>
+          <Tabs.Tab value="raw">{t("logs.inspector.raw", "Raw")}</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="overview">
+          <Overview org={org} project={project} e={e} keyName={keyName} onFilter={onFilter} />
+        </Tabs.Panel>
+        <Tabs.Panel value="request">
+          {canContent ? <RequestTab e={e} Conversation={conversation} Decision={loaded} /> : <NoRight org={org} project={project} />}
+        </Tabs.Panel>
+        <Tabs.Panel value="reply">
+          {canContent ? <ReplyTab e={e} Conversation={conversation} Answers={loaded?.DecisionAnswers} /> : <NoRight org={org} project={project} />}
+        </Tabs.Panel>
+        <Tabs.Panel value="raw">
+          <RawTab e={e} canContent={canContent} />
+        </Tabs.Panel>
+      </Tabs>
+    </Again>
   );
 }
 

@@ -5,7 +5,7 @@ import type { PromptsSearch } from "./prompts-page";
 // small chunk and not the page's whole tree (scripts/budget.mjs). The page's code starts loading as soon as the chunk
 // runs, which intent preloading does while the pointer rests on a link to it.
 export const PromptsPage = lazyReady<{ org: string; project: string; search: PromptsSearch }>(() => import("./prompts-page").then((m) => m.PromptsPage));
-void PromptsPage.preload();
+void Promise.allSettled([PromptsPage.preload()]);
 
 export const promptsSearch = (s: Record<string, unknown>): PromptsSearch => ({
   ...(typeof s.prompt === "string" ? { prompt: s.prompt } : {}),

@@ -1,12 +1,13 @@
-import { lazy, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { CommandPalettePending } from "@logicplanes/kaeso-ui";
 import { later } from "./use-phone";
 import { Late } from "~/shell/late";
+import { lazyReady } from "./lazy-ready";
 import { onPaletteOpen, setPaletteShown } from "./palette-store";
 
-const load = () => import("./palette-ui");
-const PaletteUI = lazy(load);
+const PaletteUI = lazyReady(() => import("./palette-ui").then((m) => m.default));
+const preload = () => void Promise.allSettled([PaletteUI.preload()]);
 
 const typesIntoPalette = (target: EventTarget | null) => target instanceof Element && target.closest("[data-palette-input]") !== null;
 
@@ -49,13 +50,13 @@ export function CommandPaletteHost() {
   }, []);
   useEffect(() => onPaletteOpen(show), [show]);
   useEffect(() => {
-    const t = setTimeout(() => void load(), later());
+    const t = setTimeout(preload, later());
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The code is on its way before the second key of the two is down.
-      if (e.key === "Meta" || e.key === "Control") void load();
+      if (e.key === "Meta" || e.key === "Control") preload();
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         show(!open);
