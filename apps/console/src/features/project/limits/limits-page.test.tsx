@@ -1142,7 +1142,7 @@ describe("windows and what a limit counts", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "Counts" }));
     await user.click(await screen.findByRole("option", { name: "Output tokens" }));
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "5000");
-    expect(await within(dialog).findByText("Used so far in this window: 1,200 output tokens, 24% of this amount.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Used so far in this period: 1,200 output tokens, 24% of this amount.")).toBeInTheDocument();
     expect(requests("POST", `${LIMITS}/preview`).at(-1)?.body).toMatchObject({ level: "project", period: "hour", rolling: 6, measure: "output" });
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
     await waitFor(() =>
@@ -1182,7 +1182,7 @@ describe("windows and what a limit counts", () => {
     await user.click(await screen.findByRole("option", { name: "09:00" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Week starts on" }));
     await user.click(await screen.findByRole("option", { name: "Friday" }));
-    expect(await within(dialog).findByText("Nothing used so far in this window.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Nothing used so far in this period.")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Add another provider" }));
     expect(within(dialog).getByRole("combobox", { name: "Provider" })).toHaveTextContent("OpenAI");

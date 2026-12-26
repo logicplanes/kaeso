@@ -14,7 +14,9 @@ describe("Collapsible", () => {
     expect(trigger).toHaveClass("rounded-pill", "px-12", "hover:bg-fill-1", "focus-ring-inset", "coarse:min-h-44");
     expect(trigger.className).not.toMatch(/(^|\s)-mx-/);
     expect(trigger.lastElementChild?.querySelector("svg")).not.toBeNull();
-    expect(trigger.lastElementChild?.firstElementChild).toHaveClass("-mx-6");
+    expect(trigger.lastElementChild?.firstElementChild).toHaveClass("-mx-5");
+    expect(trigger.querySelector("svg")).toHaveClass("group-data-panel-open/dt:rotate-90");
+    expect(trigger.querySelector("svg")).toHaveStyle({ transformOrigin: "44% 44%" });
     expect(trigger).toHaveClass("items-start", "py-10", "coarse:py-12");
     expect(trigger).not.toHaveClass("items-center");
     expect(trigger.lastElementChild).toHaveClass("h-20", "items-center");
