@@ -90,18 +90,23 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function
         <span style={{ margin: "0 5px 0 -5px" }} className="flex h-20 shrink-0 items-center text-fg-tertiary">
           <Icon icon={icons.chevronRight} size="sm" style={{ transformOrigin: "56% 56%" }} className="collapse-turn" />
         </span>
-        <span className="min-w-0 font-medium wrap-break-word">{title}</span>
         {fault ? (
-          // What is wrong is never cut off: the title wraps for it.
-          <span className="ml-auto shrink-0 pl-12 text-small leading-body text-danger-text">{t("collapsible.fault", "Check the fields inside")}</span>
+          // What is wrong is never cut off: without room beside the title it stands under it.
+          <span className="flex min-w-0 flex-1 flex-wrap gap-x-12">
+            <span className="min-w-0 flex-auto font-medium wrap-break-word">{title}</span>
+            <span className="text-small leading-body text-danger-text">{t("collapsible.fault", "Check the fields inside")}</span>
+          </span>
         ) : (
-          hint && (
-            // Its text needs 64px: with less it falls onto a second line, which is cut off.
-            <span className="flex h-20 min-w-0 flex-1 flex-wrap overflow-hidden pl-12 text-right">
-              <span className="h-20 w-0" />
-              <span className={cn("min-w-0 flex-1 basis-64 truncate text-small leading-body text-fg-secondary", figures(hint))}>{hint}</span>
-            </span>
-          )
+          <>
+            <span className="min-w-0 font-medium wrap-break-word">{title}</span>
+            {hint && (
+              // Its text needs 64px: with less it falls onto a second line, which is cut off.
+              <span className="flex h-20 min-w-0 flex-1 flex-wrap overflow-hidden pl-12 text-right">
+                <span className="h-20 w-0" />
+                <span className={cn("min-w-0 flex-1 basis-64 truncate text-small leading-body text-fg-secondary", figures(hint))}>{hint}</span>
+              </span>
+            )}
+          </>
         )}
       </BaseCollapsible.Trigger>
       <BaseCollapsible.Panel className="collapse-motion" hiddenUntilFound={keepMounted}>
