@@ -176,9 +176,9 @@ describe("a running request's cells", () => {
 
   it("counts its time up, then keeps how long it took", () => {
     const { rerender, container } = render(<RunningDuration running={state({ since: performance.now() - 2000 })} />);
-    expect(container).toHaveTextContent("2.00 s");
+    expect(container).toHaveTextContent("2.0 s");
     act(() => void vi.advanceTimersByTime(1300));
-    expect(container.textContent).toMatch(/^3\.[123]\d s$/);
+    expect(container.textContent).toMatch(/^3\.[123] s$/);
     rerender(<RunningDuration running={state({ ended: { status: 200, durationMs: 4100 } })} />);
     expect(container).toHaveTextContent("4.1 s");
     rerender(<RunningDuration running={state({ ended: { status: null, durationMs: null } })} />);
