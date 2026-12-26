@@ -1,9 +1,9 @@
-import { Fragment, forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, forwardRef, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { cn } from "../../utils/cn.js";
 import { CopyButton } from "../copy-button/copy-button.js";
 import { SwapText } from "../swap-text/swap-text.js";
-import { highlight, highlightNow, type CodeLang, type CodeToken } from "./highlighter.js";
+import { highlight, highlightAhead, highlightNow, type CodeLang, type CodeToken } from "./highlighter.js";
 import { INDENT, dropIndent } from "./indent.js";
 import { numberWidth } from "./numbers.js";
 import { softBreaks, splitWords, type WordPart } from "./words.js";
@@ -13,6 +13,7 @@ import { icons } from "../../icons/vocabulary.js";
 import { useUiText } from "../../i18n/context.js";
 import { useScrollFadeX } from "../../hooks/use-scroll-fade.js";
 import { useHydrating } from "../../hooks/use-hydrating.js";
+import { whenIdle } from "../../utils/when-idle.js";
 
 export const KAESO_CODE_BLOCK_VARIANTS = {
   surface: {
@@ -50,6 +51,30 @@ function Words({ tokens }: { tokens: readonly WordPart[] }) {
       </span>
     ),
   );
+}
+
+const shownText = (code: string) => code.replace(/\r\n?/g, "\n").replace(/\n$/, "");
+
+// A tab with more lines than this takes its height only while it is shown, instead of leaving the others mostly empty.
+const ROOM_MAX_LINES = 24;
+
+/**
+ * How many lines the block makes room for, so that the page below it stays where it is when the tab changes: from the start as many as its
+ * tallest tab has, unless that left more than a third of the plate empty; then it grows to them with the first taller tab, and stays.
+ */
+function useRoom(tabs: readonly CodeTab[] | undefined, collapseAfter: number, tab: number): number {
+  const [kept, setKept] = useState(0);
+  const heights = (tabs ?? []).map(({ code }) => {
+    const all = shownText(code).split("\n").length;
+    const shown = Math.min(all, collapseAfter || Infinity);
+    return all > ROOM_MAX_LINES && shown >= ROOM_MAX_LINES ? 0 : shown;
+  });
+  const shown = heights[tab] ?? 0;
+  const tallest = Math.max(0, ...heights);
+  const grown = kept > 0 && shown > kept;
+  const room = grown || shown * 3 >= tallest * 2 ? tallest : Math.max(shown, Math.min(kept, tallest));
+  if (shown > 0 && room > kept) setKept(room);
+  return shown > 0 ? room : 0;
 }
 
 export interface CodeTab {
@@ -105,7 +130,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
   };
   const t = useUiText();
   const current = tabs?.[tab] ?? { label: "", code, lang };
-  const text = current.code.replace(/\r\n?/g, "\n").replace(/\n$/, "");
+  const text = shownText(current.code);
   const lines = useMemo(() => text.split("\n"), [text]);
   const [highlighted, setHighlighted] = useState<{ text: string; lang: CodeLang; tokens: CodeToken[][] | null } | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -113,7 +138,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
   const hydrating = useHydrating();
   const instant = useMemo(() => (hydrating ? undefined : highlightNow(text, grammar)), [hydrating, text, grammar]);
   useEffect(() => {
-    if (instant !== undefined) return;
+    if (instant?.whole) return;
     let alive = true;
     highlight(text, grammar)
       .then((tokens) => alive && setHighlighted({ text, lang: grammar, tokens }))
@@ -122,9 +147,17 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
       alive = false;
     };
   }, [text, grammar, instant]);
-  const tokenLines = instant !== undefined ? instant : highlighted && highlighted.lang === grammar && highlighted.text === text ? highlighted.tokens : null;
+  const tokenLines = highlighted && highlighted.lang === grammar && highlighted.text === text ? highlighted.tokens : instant?.tokens;
   const collapsed = collapseAfter > 0 && lines.length > collapseAfter && !expanded;
   const visible = collapsed ? collapseAfter : lines.length;
+  const room = useRoom(tabs, collapseAfter, tab);
+  const several = (tabs?.length ?? 0) > 1;
+  const latest = useRef(tabs);
+  useEffect(() => {
+    latest.current = tabs;
+  }, [tabs]);
+  const readyTabs = useCallback(() => void highlightAhead(latest.current?.map((item) => ({ code: shownText(item.code), lang: item.lang ?? "ts" })) ?? []), []);
+  useEffect(() => (several ? whenIdle(readyTabs) : undefined), [several, readyTabs]);
   const scroller = useRef<HTMLDivElement | null>(null);
   const tabList = useRef<HTMLDivElement | null>(null);
   // Tabs past the header's width scroll sideways; the chosen one is brought into view without moving the page.
@@ -149,10 +182,10 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
   );
   const source = (
     <pre
-      className={cn("mono text-small text-fg", collapsed && "scroll-fade-y")}
+      className={cn("mono text-small text-fg", collapsed && "scroll-fade-y", room > visible && "grid")}
       style={collapsed ? { ["--scroll-area-overflow-y-end" as string]: "40px" } : undefined}
     >
-      <code className={cn("grid", !wrap && "min-w-max", wrap === "phone" && "sm:min-w-max")}>
+      <code className={cn("grid", room > visible && "col-start-1 row-start-1 content-start", !wrap && "min-w-max", wrap === "phone" && "sm:min-w-max")}>
         {lines.slice(0, visible).map((line, i) => {
           const lit = highlightLines.includes(i + 1);
           return (
@@ -198,6 +231,11 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
           );
         })}
       </code>
+      {room > visible && (
+        <span aria-hidden className="invisible col-start-1 row-start-1 leading-code select-none">
+          {Array.from({ length: room }, () => " ").join("\n")}
+        </span>
+      )}
     </pre>
   );
 
@@ -215,6 +253,8 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
               <BaseTabs.List
                 ref={tabList}
                 aria-label={t("codeBlock.language", "Language")}
+                onPointerEnter={readyTabs}
+                onFocus={readyTabs}
                 className="flex min-w-0 shrink items-center gap-2 self-stretch overflow-x-auto overscroll-x-contain px-2 scrollbar-quiet"
               >
                 {tabs.map((item, i) => (

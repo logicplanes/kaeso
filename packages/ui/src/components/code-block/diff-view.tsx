@@ -118,10 +118,10 @@ export const DiffView = forwardRef<HTMLDivElement, DiffViewProps>(function DiffV
     if (hydrating) return undefined;
     const o = highlightNow(before.replace(/\n$/, ""), lang);
     const n = highlightNow(after.replace(/\n$/, ""), lang);
-    return o === undefined || n === undefined ? undefined : { old: o, new: n };
+    return o && n ? { old: o.tokens, new: n.tokens, whole: o.whole && n.whole } : undefined;
   }, [hydrating, before, after, lang]);
   useEffect(() => {
-    if (instant) return;
+    if (instant?.whole) return;
     let alive = true;
     Promise.all([highlight(before.replace(/\n$/, ""), lang), highlight(after.replace(/\n$/, ""), lang)])
       .then(([o, n]) => alive && setTokens({ before, after, lang, old: o, new: n }))
@@ -130,7 +130,7 @@ export const DiffView = forwardRef<HTMLDivElement, DiffViewProps>(function DiffV
       alive = false;
     };
   }, [before, after, lang, instant]);
-  const current = instant ?? (tokens && tokens.before === before && tokens.after === after && tokens.lang === lang ? tokens : null);
+  const current = tokens && tokens.before === before && tokens.after === after && tokens.lang === lang ? tokens : instant;
   const [open, setOpen] = useState<{ lines: DiffLine[]; at: ReadonlySet<number> }>({ lines, at: new Set() });
   const opened = open.lines === lines ? open.at : NONE_OPEN;
   const unchanged = stats.added === 0 && stats.removed === 0;

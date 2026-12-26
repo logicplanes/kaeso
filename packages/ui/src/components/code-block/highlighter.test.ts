@@ -84,13 +84,13 @@ describe("highlight", () => {
   });
 
   it("answers at once for plain text, for code it has seen and for a language that has loaded", async () => {
-    expect(highlightNow("hello", "text")).toBeNull();
-    expect(highlightNow("puts 1", "brainfuck" as CodeLang)).toBeNull();
+    expect(highlightNow("hello", "text")).toEqual({ tokens: null, whole: true });
+    expect(highlightNow("puts 1", "brainfuck" as CodeLang)).toEqual({ tokens: null, whole: true });
     expect(highlightNow("local seen = 1", "lua")).toBeUndefined();
     const seen = await highlight("local seen = 1", "lua");
-    expect(highlightNow("local seen = 1", "lua")).toBe(seen);
+    expect(highlightNow("local seen = 1", "lua")?.tokens).toBe(seen);
     expect(await highlight("local seen = 1", "lua")).toBe(seen);
-    const fresh = highlightNow('local fresh = "new"\r\nreturn fresh', "lua");
+    const fresh = highlightNow('local fresh = "new"\r\nreturn fresh', "lua")?.tokens;
     expect(fresh?.map((line) => line.map((t) => t.content).join(""))).toEqual(['local fresh = "new"', "return fresh"]);
     expect(fresh?.[0]?.find((t) => t.content === "local")?.className).toBe(keyword);
   });

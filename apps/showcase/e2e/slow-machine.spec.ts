@@ -73,3 +73,50 @@ test("a list checkbox pressed before its code has loaded selects the row, and th
   await expect(box).toHaveAttribute("aria-checked", "false");
   await expect(cell).toHaveAttribute("aria-selected", "false");
 });
+
+test("a code block's tab shows its code in the frame after the press, in colour once its language is there, and nothing below it moves", async ({ page }) => {
+  await slowMachine(page);
+  let release!: () => void;
+  const arrived = new Promise<void>((resolve) => (release = resolve));
+  let asked = 0;
+  await page.route(/\/typescript\.[\w-]+\.js$/, async (route) => {
+    asked++;
+    await arrived;
+    await route.continue();
+  });
+  await page.goto("/components/code-block");
+  const block = page.locator("[data-preview]").first();
+  const panel = block.getByRole("tabpanel");
+  await expect(block.locator("astro-island[ssr]")).toHaveCount(0);
+  await expect(panel.locator(".text-code-keyword").first()).toHaveText("from");
+  await expect.poll(() => asked, { message: "the other tabs' languages load once the page is idle" }).toBeGreaterThan(0);
+
+  const press = (...names: string[]) =>
+    block.evaluate(async (preview, labels) => {
+      const tabs = [...preview.querySelectorAll<HTMLElement>("[role=tab]")];
+      const below = document.querySelector("[data-toggle-code]")!;
+      const before = below.getBoundingClientRect().top;
+      for (const label of labels) {
+        await new Promise((resolve) => setTimeout(resolve));
+        tabs.find((tab) => tab.textContent === label)!.click();
+      }
+      return new Promise<{ tab: string | null | undefined; first: string | null | undefined; coloured: boolean; moved: number }>((done) =>
+        requestAnimationFrame(() =>
+          done({
+            tab: preview.querySelector('[role=tab][aria-selected="true"]')?.textContent,
+            first: preview.querySelector("[role=tabpanel] code > span")?.textContent,
+            coloured: !!preview.querySelector("[role=tabpanel] [class*='text-code-']"),
+            moved: below.getBoundingClientRect().top - before,
+          }),
+        ),
+      );
+    }, names);
+
+  const node = { tab: "Node", first: 'import OpenAI from "openai";', moved: 0 };
+  expect(await press("Node")).toEqual({ ...node, coloured: false });
+  release();
+  await expect(panel.locator(".text-code-string").first()).toHaveText('"openai"');
+  expect(await press("Python")).toMatchObject({ tab: "Python", coloured: true, moved: 0 });
+  expect(await press("Node")).toEqual({ ...node, coloured: true });
+  expect(await press("Python", "curl", "Node", "Python", "Node")).toEqual({ ...node, coloured: true });
+});
