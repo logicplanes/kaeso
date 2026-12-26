@@ -239,7 +239,11 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
         steps={[
           {
             id: "key",
-            description: fixed ? tRich("kaeso.createKey.keyFor", "For {name}.", { name: <Named>{fixed.name}</Named> }) : undefined,
+            description: fixedMember
+              ? tRich("kaeso.createKey.keyForMember", "For {name}; it acts as them and calls models only.", { name: <Named>{fixedMember.name}</Named> })
+              : fixed
+                ? tRich("kaeso.createKey.keyFor", "For {name}.", { name: <Named>{fixed.name}</Named> })
+                : undefined,
             blockedReason: !name.trim()
               ? t("kaeso.createKey.enterName", "Enter a name")
               : owner === ""

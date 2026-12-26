@@ -230,7 +230,7 @@ console.log(response.text);
 
 ## 密钥
 
-在任一端点上，通过以下任一请求头发送具有模型调用权限的 API 密钥：
+在任一端点上，通过以下任一请求头发送可以调用模型的 API 密钥：
 
 ```text
 Authorization: Bearer sk-kso-…
@@ -326,7 +326,7 @@ Chat Completions 没有存放模型推理内容的字段，Gemini 格式也没�
 OpenAI 和 Anthropic 的 SDK 都只有在应用传入 `dangerouslyAllowBrowser: true` 时才会在浏览器中运行。
 
 > [!WARNING]
-> 使用页面的每个人都能读取页面中的密钥。请为浏览器应用单独创建密钥：仅具有模型调用权限、有效期短、只开放所需模型、限额从严。或者由您自己的后端发放短期密钥（[API 密钥](../console/api-keys.md)）。
+> 使用页面的每个人都能读取页面中的密钥。请为浏览器应用单独创建密钥：只能调用模型、有效期短、只开放所需模型、限额从严。或者由您自己的后端发放短期密钥（[API 密钥](../console/api-keys.md)）。
 
 ## Kaeso 不做的事
 

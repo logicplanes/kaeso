@@ -33,7 +33,7 @@ import { CopyRow, CopyValue, HintAndReason, SavedField, refusal, useDraft } from
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
-import { listOf } from "~/kaeso/agent-grant";
+import { listOf } from "~/format/list";
 import { roleOptions, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";

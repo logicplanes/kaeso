@@ -156,6 +156,7 @@ describe("labels", () => {
   it("write a value the console doesn't know yet as words", () => {
     expect(errorKindLabel("upstream_gone_away")).toBe("Upstream gone away");
     expect(accessLabel("read_only")).toBe("Read only");
+    expect(accessLabel("read_only", true)).toBe("Read only and Tools");
     expect(keyStateLabel("suspended")).toBe("Suspended");
     expect(["api", "route", "batch_job"].map(sourceLabel)).toEqual(["API", "Route", "Batch job"]);
     expect(limitKindLabel("image_budget")).toBe("Image budget");
@@ -202,7 +203,12 @@ describe("labels", () => {
   });
 
   it("name key, user and invite states, access and sign-in methods", () => {
-    expect(["inference", "platform", "both"].map(accessLabel)).toEqual(["Inference", "Platform", "Inference + platform"]);
+    expect(["inference", "platform", "both"].map((a) => accessLabel(a))).toEqual(["Models", "Platform API", "Models and Platform API"]);
+    expect(["inference", "platform", "both"].map((a) => accessLabel(a, true))).toEqual([
+      "Models and Tools",
+      "Tools and Platform API",
+      "Models, Tools, and Platform API",
+    ]);
     expect(["active", "disabled", "expired", "archived"].map(keyStateLabel)).toEqual(["Active", "Disabled", "Expired", "Archived"]);
     expect(["active", "deactivated", "deleted"].map(userStateLabel)).toEqual(["Active", "Deactivated", "Deleted"]);
     expect(["pending", "accepted", "revoked", "expired"].map(inviteStateLabel)).toEqual(["Pending", "Accepted", "Revoked", "Expired"]);
@@ -211,7 +217,7 @@ describe("labels", () => {
 
   it("name key, user and invite states, access and sign-in methods in German", async () => {
     await speak("de");
-    expect(["inference", "platform", "both"].map(accessLabel)).toEqual(["Inferenz", "Plattform", "Inferenz + Plattform"]);
+    expect(["inference", "platform", "both"].map((a) => accessLabel(a))).toEqual(["Modelle", "Plattform-API", "Modelle und Plattform-API"]);
     expect(keyStateLabel("disabled")).toBe("Deaktiviert");
     expect(["deactivated", "deleted"].map(userStateLabel)).toEqual(["Deaktiviert", "Gelöscht"]);
     expect(["pending", "accepted"].map(inviteStateLabel)).toEqual(["Ausstehend", "Angenommen"]);

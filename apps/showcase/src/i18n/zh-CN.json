@@ -1,6 +1,6 @@
 {
   "\"$32.10 of $50.00\"": "“$32.10 / $50.00”",
-  "\"Inference\", \"Platform\", or both.": "“Inference”、“Platform”或两者皆有。",
+  "\"Models\", \"Platform API\", or both.": "“Models”、“Platform API”或两者。",
   "\"Resets in 12 days\"": "“12 天后重置”",
   "\"Status\"": "“状态”",
   "\"is\", \"is not\", \"is any of\"": "“是”“不是”“是以下任一”",
@@ -234,6 +234,7 @@
   "Files waiting to go with the prompt, drawn above the text box; with any, Send works without text.": "等待随提示词发送的文件，显示在文本框上方；有文件时无需文字也可发送。",
   "Fills the container's width at 32px high, without the last point's dot, as in a stat tile. Otherwise it is 80×24.": "以 32px 高度填满容器宽度，不显示最后一个点，例如在统计卡片中。否则尺寸为 80×24。",
   "Fills the width of its container.": "填满容器的宽度。",
+  "Fills the width of its container; in a dialog or sheet on a phone it is 48px high, as the buttons at the foot are.": "填满容器的宽度；在手机的对话框或面板中高 48px，与底部的按钮一致。",
   "Filter": "筛选",
   "Filters in a toolbar": "工具栏中的筛选条件",
   "Filters, search and display options on one 48px row, with arrow-key focus across them.": "筛选、搜索和显示选项位于一行 48px 的工具栏中，可用方向键在其间移动焦点。",
