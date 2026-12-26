@@ -17,7 +17,7 @@ import {
   Text,
   icons,
 } from "@logicplanes/kaeso-ui";
-import { type LogRange, logsParams } from "~/api/queries/logs";
+import { type LogFilters, type LogRange, logsParams } from "~/api/queries/logs";
 import { allKeysQuery } from "~/api/queries/keys";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
@@ -336,10 +336,9 @@ function KeyChoices({ org, project, chip }: ChoicesProps) {
  * The clients the period's requests came from, busiest first, then every other one Kaeso names. Someone who may not read
  * the usage, or whose period it doesn't reach, gets one list.
  */
-export function ClientChoices({ org, project, period, chip }: ChoicesProps & { period: RangeSearch }) {
-  const { range, from: first, to: last, utc } = period;
+export function ClientChoices({ org, project, period, chip }: ChoicesProps & { period: LogFilters }) {
   const [asked] = useState(Date.now);
-  const { from, to } = logsParams({ range, from: first, to: last, utc }, asked);
+  const { from, to } = logsParams(period, asked);
   const usage = useQuery({
     ...timelineQuery(org, project, from, to ?? new Date(asked).toISOString(), "hour", { group_by: "client" }),
     select: clientUsage,

@@ -48397,6 +48397,7 @@
                 "request_classes",
                 "models",
                 "clients",
+                "other_clients",
                 "repositories",
                 "branches"
               ],
@@ -48434,6 +48435,13 @@
                     "$ref": "#/components/schemas/ClientApp"
                   },
                   "description": "Up to three of the client apps Kaeso knows that sent its requests, as the\n`client` filter names them, such as `opencode`, in alphabetical order."
+                },
+                "other_clients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Up to three of the clients Kaeso doesn't know that sent its requests, by the\nname their user agent gives, in alphabetical order."
                 },
                 "converted_cost": {
                   "type": [
@@ -50920,12 +50928,28 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/ClientApp",
-                      "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`other` for one Kaeso doesn't know, `null` without a user agent."
+                      "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`kaeso` for a request Kaeso sent itself, such as an eval's, `other` for one Kaeso\ndoesn't know, and `null` only when an app sent no user agent."
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "client_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The client's name for people: for `other` the first product its user agent\nnames, as the client wrote it; `null` when it names none.",
+                  "example": "Codex"
+                },
+                "client_version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The version the user agent gives beside the client's name, such as `0.59.0`.",
+                  "example": "0.59.0"
                 },
                 "client_ip": {
                   "type": "string",
@@ -50941,14 +50965,6 @@
                       "type": "null"
                     }
                   ]
-                },
-                "client_version": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "description": "The version the user agent gives after a known client's name, such as `0.59.0`.",
-                  "example": "0.59.0"
                 },
                 "converted_cost": {
                   "type": [
@@ -55227,13 +55243,12 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ClientApp",
-                "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`other` for one Kaeso doesn't know, `null` without a user agent."
+                "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`kaeso` for a request Kaeso sent itself, such as an eval's, `other` for one Kaeso\ndoesn't know, and `null` only when an app sent no user agent."
               },
               {
                 "type": "null"
               }
-            ],
-            "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`kaeso` for a request Kaeso sent itself, such as an eval's, `other` for one Kaeso\ndoesn't know, and `null` only when an app sent no user agent."
+            ]
           },
           "client_name": {
             "type": [
@@ -64230,13 +64245,12 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ClientApp",
-                "description": "The client app the user agent names, as in the request log; `null` without one."
+                "description": "The client app, as in the request log; `null` when an app sent no user agent."
               },
               {
                 "type": "null"
               }
-            ],
-            "description": "The client app, as in the request log; `null` when an app sent no user agent."
+            ]
           },
           "client_name": {
             "type": [
