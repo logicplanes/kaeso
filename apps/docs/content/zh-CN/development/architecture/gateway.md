@@ -35,7 +35,7 @@ sequenceDiagram
 
 在开启了[响应缓存](../../console/response-cache.md)的项目中，网关在发送编码后的请求之前，会先在 Valkey 中查找它。命中时，网关从其密封的条目中解码，再为应用编码，无需经过服务商（`crates/kaeso-server/src/services/response_cache.rs`）。
 
-项目使用的防护规则会在请求发出之前检查请求，并在应用收到回复之前检查回复（`services/guardrails`，[防护规则](../../console/guardrails.md)）。拥有同一服务商多个密钥的项目会按权重抽取密钥；被拒绝、余额用尽或触发速率限制的密钥会在一段时间内让位给下一个密钥（`services/key_pool.rs`）。开启追踪后，每个请求都会成为一条 OpenTelemetry 追踪，其中每个调用了服务商的步骤各有一个 span（`services/otel.rs`，[追踪](../../self-hosting/monitoring.md#追踪)）。
+项目使用的防护规则会在请求发出之前检查请求，并在应用收到回复之前检查回复（`services/guardrails`，[防护规则](../../console/guardrails.md)）。拥有同一服务商多个密钥的项目会先按优先级、再按权重抽取密钥；被拒绝、余额用尽或触发速率限制的密钥会在一段时间内让位给下一个密钥（`services/key_pool.rs`）。开启追踪后，每个请求都会成为一条 OpenTelemetry 追踪，其中每个调用了服务商的步骤各有一个 span（`services/otel.rs`，[追踪](../../self-hosting/monitoring.md#追踪)）。
 
 Platform API 请求通过会话 Cookie、具有平台访问权限的 API 密钥、平台密钥或智能体的访问令牌进行认证。随后每个端点恰好检查一项权限，由服务修改 PostgreSQL 并写入审计事件。
 

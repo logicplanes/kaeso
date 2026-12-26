@@ -66,6 +66,8 @@ Some replies say that the provider bills them at another rate than its price lis
 | Anthropic's `speed: "fast"` ([fast mode](https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing)) | 2 times the price |
 | Anthropic's `inference_geo: "us"` ([data residency](https://platform.claude.com/docs/en/about-claude/pricing#data-residency-pricing)) | 1.1 times the price |
 | OpenAI's `service_tier: "flex"` ([flex processing](https://developers.openai.com/api/docs/guides/flex-processing)) | Half the price |
+| Google AI Studio's `serviceTier: "flex"` ([flex inference](https://ai.google.dev/gemini-api/docs/flex-inference)) | Half the price |
+| Google AI Studio's `serviceTier: "priority"` ([priority inference](https://ai.google.dev/gemini-api/docs/priority-inference)) | 1.8 times the price |
 | Any other OpenAI `service_tier` with prices of its own, such as `fast` or `priority`, or Anthropic's advisor tool, which another model answers | The list price, marked **Unknown**: the provider bills more, and KPMR lists no price for it |
 
 A compaction by Claude counts as a call of its own, at the price for its own prompt's length.

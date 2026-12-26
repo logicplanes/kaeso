@@ -1,34 +1,52 @@
-import { AREAS_KEY } from "~/shell/areas";
-import { LAST_PLACE_KEY, PROJECT_ROWS_KEY, RECENT_PROJECTS_KEY } from "~/shell/last";
-import { RECENT_KEY } from "~/shell/recent";
 import { forget } from "~/shell/session-memory";
-import { writeStored } from "~/storage";
-import { APP_RETURN_KEY, APP_SIGN_IN_KEY } from "./app-sign-in";
+import { readStored, writeStored } from "~/storage";
 import { setViewAs } from "./view-as";
 
 export const INVITE_KEY = "kaeso:invite";
 export const AGENT_REQUEST_KEY = "kaeso:agent-request";
 
-const DRAFT_PREFIX = "kaeso:playground-draft:";
-
-export const playgroundDraftKey = (project: string): string => `${DRAFT_PREFIX}${project}`;
+export const playgroundDraftKey = (project: string): string => `kaeso:playground-draft:${project}`;
 
 export const PLAYGROUND_CONVERSATION = ["playground", "conversation"] as const;
 
-function storedDrafts(): string[] {
+// What stays when a session ends: how this device shows the console, and choices that are kept under the id of whoever made
+// them. Everything else is somebody's, also what is added later and not named here.
+const STAYS = /^kaeso:(kaeso:|sidebar:|(theme|locale|logs-columns|release-dismissed|pins|overview)$)/;
+const OWNER_KEY = "kaeso:owner";
+
+function clear(area: "localStorage" | "sessionStorage"): void {
   try {
-    return Object.keys(window.localStorage).filter((key) => key.startsWith(DRAFT_PREFIX));
+    for (const key of Object.keys(window[area])) if (key.startsWith("kaeso:") && !STAYS.test(key)) window[area].removeItem(key);
   } catch {
-    return [];
+    // A browser that keeps no storage for the console has nothing to clear.
   }
 }
 
-export function forgetUserData(): void {
-  for (const key of [RECENT_KEY, LAST_PLACE_KEY, AREAS_KEY, PROJECT_ROWS_KEY, RECENT_PROJECTS_KEY, ...storedDrafts()]) writeStored(key, null);
-  writeStored(INVITE_KEY, null, "session");
-  writeStored(AGENT_REQUEST_KEY, null, "session");
-  writeStored(APP_SIGN_IN_KEY, null, "session");
-  writeStored(APP_RETURN_KEY, null, "session");
+function forgetInMemory(): void {
   forget(PLAYGROUND_CONVERSATION);
   setViewAs(null);
+}
+
+/** Clears what the console keeps on this device about whoever used it, but not what a sign-in under way needs. */
+export function forgetNotes(): void {
+  clear("localStorage");
+  forgetInMemory();
+}
+
+export function forgetUserData(): void {
+  forgetNotes();
+  clear("sessionStorage");
+}
+
+let seen: string | undefined;
+
+/** Says who is signed in. The notes of somebody else go before a page can read them, however that person's session ended. */
+export function ownNotes(user: string): void {
+  // Another tab may have cleared the notes already, and those there now are the new person's; this tab's memory isn't.
+  if (seen && seen !== user) forgetInMemory();
+  seen = user;
+  const owner = readStored(OWNER_KEY);
+  if (owner === user) return;
+  if (owner) clear("localStorage");
+  writeStored(OWNER_KEY, user);
 }

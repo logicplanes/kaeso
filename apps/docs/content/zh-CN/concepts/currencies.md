@@ -66,6 +66,8 @@ KPMR 提供的价格以美元计；控制台按最新汇率以组织的货币显
 | Anthropic 的 `speed: "fast"`（[快速模式](https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing)） | 价格的 2 倍 |
 | Anthropic 的 `inference_geo: "us"`（[数据驻留](https://platform.claude.com/docs/en/about-claude/pricing#data-residency-pricing)） | 价格的 1.1 倍 |
 | OpenAI 的 `service_tier: "flex"`（[Flex 处理](https://developers.openai.com/api/docs/guides/flex-processing)） | 价格的一半 |
+| Google AI Studio 的 `serviceTier: "flex"`（[Flex 推理](https://ai.google.dev/gemini-api/docs/flex-inference)） | 价格的一半 |
+| Google AI Studio 的 `serviceTier: "priority"`（[Priority 推理](https://ai.google.dev/gemini-api/docs/priority-inference)） | 价格的 1.8 倍 |
 | OpenAI 其他有单独价格的 `service_tier`，例如 `fast` 或 `priority`，或由另一个模型回答的 Anthropic advisor 工具 | 目录价格，并标记为**未知**：服务商收费更高，而 KPMR 没有列出其价格 |
 
 Claude 执行的压缩（compaction）算作单独的一次调用，按其自身提示词长度对应的价格计费。

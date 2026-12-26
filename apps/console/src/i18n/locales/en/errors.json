@@ -402,6 +402,7 @@
   "errors.keyNoToolAccess": "This key has no tool access; use a key with tool access to call tools.",
   "errors.keyNotAllowedFrom": "This API key is not allowed from `{address}`; ask an admin to add it.",
   "errors.keyNotAllowedFromUnknown": "This API key is not allowed from an address Kaeso cannot read.",
+  "errors.keyPriority": "A priority is 1 to 100.",
   "errors.keyRotateDisabled": "This key is disabled; enable it before you rotate it.",
   "errors.keyRotatedAlready": "This key was rotated already; rotate the key that replaced it.",
   "errors.keyWeight": "A weight is 1 to 100.",

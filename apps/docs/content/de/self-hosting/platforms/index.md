@@ -61,7 +61,7 @@ Die verwalteten Stacks auf AWS und Google Cloud sind kein Ein-Klick-Weg: Sie wä
 
 ## Einstellungen des Edge
 
-`kaeso-edge` lauscht auf `PORT`, standardmäßig 8080, und liest diese Variablen. Jede Vorlage setzt, was ihre Plattform braucht; setzen Sie sie selbst, wenn Sie den Edge anderswo betreiben.
+`kaeso-edge` lauscht auf `PORT`, standardmäßig 8080, und liest diese Variablen. Jede Vorlage setzt, was ihre Plattform braucht; setzen Sie sie selbst, wenn Sie den Edge anderswo betreiben. Das Helm-Chart bringt [einen eigenen Edge](kubernetes.md#ohne-ingress) mit, der keinem Proxy vertraut, bis Sie einen nennen.
 
 | Variable | Standard | Was sie bewirkt |
 | --- | --- | --- |

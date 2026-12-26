@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO project_provider_keys (project_id, provider, org_id, credential_id, priority, weight) SELECT p, $2, $1, $3, r, w FROM unnest($4::uuid[], $5::smallint[], $6::smallint[]) AS t(p, r, w) ON CONFLICT (project_id, provider, credential_id) DO UPDATE SET priority = EXCLUDED.priority, weight = EXCLUDED.weight WHERE (project_provider_keys.priority, project_provider_keys.weight) <> (EXCLUDED.priority, EXCLUDED.weight)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "UuidArray",
+        "Int2Array",
+        "Int2Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7092491ae2f46c32ab89cc9955c16acd0c0cea6dc715993a7d157fb2b9eb1caa"
+}

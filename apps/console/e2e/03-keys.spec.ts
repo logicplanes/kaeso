@@ -190,7 +190,8 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
       const drawing = canvas.getContext("2d");
       drawing.drawImage(image, 0, 0);
       const scale = image.width / innerWidth;
-      return [4, ${lies.left + 6}].map((x) => drawing.getImageData(x * scale, 450 * scale, 1, 1).data[1]);
+      // Above the question, which stands in the middle of the window.
+      return [4, ${lies.left + 6}].map((x) => drawing.getImageData(x * scale, 250 * scale, 1, 1).data[1]);
     })()`);
   };
   const before = await light();

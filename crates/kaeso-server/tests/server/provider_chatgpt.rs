@@ -1435,6 +1435,7 @@ async fn limits_count_a_request_that_moved_on_from_the_plan_to_an_api_key_of_the
 
     let pool = [&p.credential, &api_key].map(|id| kaeso_store::pg::credentials::PoolMember {
         credential_id: common::uuid(id),
+        priority: 1,
         weight: 1,
     });
     let plan_first = |key: &str| {
@@ -1478,5 +1479,83 @@ async fn limits_count_a_request_that_moved_on_from_the_plan_to_an_api_key_of_the
         second.text()
     );
     assert_eq!(p.api.received().len(), 1, "only the first reached OpenAI");
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_plan_tried_first_gives_way_to_an_api_key_when_it_cannot_answer() {
+    let p = plan().await;
+    let org = &p.owner.org_id;
+    let api_key = p
+        .app
+        .post(
+            &format!("/orgs/{org}/credentials"),
+            json!({ "provider": "openai", "name": "API key", "secret": "sk-test-pool-api-key-000011112222" }),
+            Some(&p.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED)
+        .body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for (credential, priority) in [(&p.credential, 1), (&api_key, 2)] {
+        p.app
+            .call(
+                Method::PUT,
+                &format!("/orgs/{org}/credentials/{credential}/projects"),
+                Some(json!({ "projects": [p.project], "priorities": { p.project.clone(): priority } })),
+                Some(&p.owner.cookie),
+            )
+            .await
+            .expect_status(StatusCode::OK);
+    }
+    let ask = || {
+        p.call(
+            "/v1/chat/completions",
+            false,
+            chat("openai/gpt-6.2-sol", "Hi"),
+        )
+    };
+    let counts = || (p.sent().len(), p.api.received().len());
+
+    let r = ask().await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(counts(), (1, 0), "the plan answers first");
+
+    let r = p
+        .call(
+            "/v1/embeddings",
+            false,
+            json!({ "model": "openai/text-embedding-3-small", "input": "hi" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(counts(), (1, 1), "the plan makes no embeddings");
+
+    p.oauth.reply_with(Reply::UsageLimit);
+    let r = ask().await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(counts(), (2, 2), "the used-up plan gives way");
+    let r = ask().await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(counts(), (2, 3), "and waits");
+
+    p.oauth.reply_with(Reply::Text);
+    p.app.clock.advance(time::Duration::minutes(6));
+    ask().await;
+    assert_eq!(counts(), (3, 3), "after its wait the plan is back");
+
+    p.app.clock.advance(time::Duration::minutes(56));
+    p.oauth.set_fault(Fault::SignedOut);
+    for answered in [4, 5] {
+        let r = ask().await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        assert_eq!(counts(), (3, answered), "a signed-out plan gives way");
+    }
+    p.app.clock.advance(time::Duration::minutes(6));
+    let r = ask().await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(counts(), (3, 6), "also once its wait is over");
     p.services.cleanup().await;
 }
