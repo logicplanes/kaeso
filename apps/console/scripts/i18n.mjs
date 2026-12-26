@@ -115,7 +115,9 @@ const SHARED = join(SRC, "i18n", "common.ts");
 const ERRORS = join(SRC, "api", "gateway-errors.ts");
 
 // Windows of the frame that open on a press or once in a while: their texts load with the first of them (src/shell/late-windows.ts).
-const LATE = ["feedback-dialog", "shortcut-sheet", "usage-report-notice", "whats-new-dialog"].map((name) => join(SRC, "shell", `${name}.tsx`));
+const LATE = ["feedback-dialog", "palette-ui", "phone-search", "shortcut-sheet", "usage-report-notice", "whats-new-dialog"].map((name) =>
+  join(SRC, "shell", `${name}.tsx`),
+);
 
 // The texts each language loads at start (the shell), with each route, and with the gateway's error messages: every text
 // a route's file can reach through its imports, those it loads later included, less the shell's. Another route's file ends the walk; that route brings

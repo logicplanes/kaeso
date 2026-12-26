@@ -31,7 +31,7 @@ import { portalUrl } from "~/kaeso/mcp-servers";
 import { providerCatalog } from "~/kaeso/providers";
 import { toast } from "./toast";
 import { useShellParams } from "./params";
-import { pageWords } from "./page-words";
+import { pageWords } from "~/format/page-words";
 
 const RECENT_ICON: RecentIcons = {
   key: icons.key,

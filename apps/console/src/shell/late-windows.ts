@@ -9,6 +9,8 @@ export async function withLateTexts<T>(part: Promise<T>): Promise<T> {
 }
 
 // In a file of their own, so a host that is part of the first load names this one alone.
+export const palette = () => withLateTexts(import("./palette-ui"));
+export const phoneSearch = () => withLateTexts(import("./phone-search"));
 export const feedbackDialog = () => withLateTexts(import("./feedback-dialog"));
 export const shortcutSheet = () => withLateTexts(import("./shortcut-sheet"));
 export const usageReportNotice = () => withLateTexts(import("./usage-report-notice"));
