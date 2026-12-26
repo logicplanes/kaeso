@@ -42,11 +42,11 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
   const changes = useRowChanges(o.comparison, group, !timeline);
   const total = rows.data.reduce((a, r) => a + m.rank(r), 0) || 1;
   const ranked = rows.data.filter((r) => m.rank(r) > 0).sort((a, b) => m.rank(b) - m.rank(a));
-  const shares = wholeShares(ranked.map(m.rank));
   const top = ranked.slice(0, ROWS);
   // Dozens of clients are known, so the ranking says what those under it come to together.
   const rest = by === "client" ? ranked.slice(ROWS) : [];
   const sum = (of: (r: UsageRow) => number) => rest.reduce((n, r) => n + of(r), 0);
+  const shares = wholeShares(rest.length > 0 ? [...top.map(m.rank), sum(m.rank)] : ranked.map(m.rank));
   const hrefs = new Map(top.map((r) => [r.key, rows.href?.(r, metric === "errors")]));
   const room = useRoom(rows.loading, rows.data.length);
   const title = rankTitle(metric, by);
@@ -71,7 +71,7 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
                     id: "+rest",
                     label: t("kaeso.analytics.moreClients", "{count, plural, one {# more client} other {# more clients}}", { count: rest.length }),
                     value: m.formatRank(sum(m.rank), o.money),
-                    secondary: metric === "errors" ? formatRate(sum((r) => r.errors) / sum((r) => r.requests)) : formatRate(sum(m.rank) / total),
+                    secondary: metric === "errors" ? formatRate(sum((r) => r.errors) / sum((r) => r.requests)) : shares[ROWS],
                     share: sum(m.rank) / total,
                     opens: false,
                   },

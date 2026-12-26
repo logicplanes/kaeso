@@ -443,7 +443,7 @@ impl utoipa::PartialSchema for ClientApp {
         utoipa::openapi::ObjectBuilder::new()
             .schema_type(utoipa::openapi::schema::Type::String)
             .description(Some(
-                "A client app, as Kaeso names it from the user agent; `kaeso` for the requests Kaeso sends itself, such as an eval's, and `other` for one it doesn't know.",
+                "A client app by its user agent, such as `codex`; `kaeso` for Kaeso's own requests, `other` for one it doesn't know.",
             ))
             .enum_values(Some(kaeso_store::clickhouse::clients::client_names()))
             .examples(["codex"])

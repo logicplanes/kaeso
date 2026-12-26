@@ -83,10 +83,10 @@ pub struct RunningView {
     #[doc = "The client app, as in the request log; `null` when an app sent no user agent."]
     #[schema(value_type = Option<super::ClientApp>)]
     pub client: Option<String>,
-    #[doc = "The client's name for people, as in the request log."]
+    #[doc = "The client's name."]
     #[schema(example = "Claude Code")]
     pub client_name: Option<String>,
-    #[doc = "The client's version, as in the request log."]
+    #[doc = "The client's version."]
     #[schema(example = "2.1.30")]
     pub client_version: Option<String>,
     #[doc = "The session the client app named, such as Claude Code's; `null` without one."]

@@ -1451,15 +1451,13 @@ pub struct LogView {
     #[schema(example = json!(["checkout", "eval-42"]))]
     pub tags: Vec<String>,
     #[doc = "The client app the user agent names, such as `codex` or `openai-python`;\n\
-        `kaeso` for a request Kaeso sent itself, such as an eval's, `other` for one Kaeso\n\
-        doesn't know, and `null` only when an app sent no user agent."]
+        `other` for one Kaeso doesn't know, `null` only when an app sent no user agent."]
     #[schema(value_type = Option<super::ClientApp>)]
     pub client: Option<String>,
-    #[doc = "The client's name for people: for `other` the first product its user agent\n\
-        names, as the client wrote it; `null` when it names none."]
+    #[doc = "The client's name; for `other`, the one its user agent gives."]
     #[schema(example = "Codex")]
     pub client_name: Option<String>,
-    #[doc = "The version the user agent gives beside the client's name, such as `0.59.0`."]
+    #[doc = "The version the user agent gives beside that name."]
     #[schema(example = "0.59.0")]
     pub client_version: Option<String>,
     #[doc = "The repository a coding tool worked in: host and path, or a local folder's\n\
@@ -2221,8 +2219,7 @@ pub struct ClientGroupView {
         `client` filter names them, such as `opencode`, in alphabetical order."]
     #[schema(value_type = Vec<super::ClientApp>)]
     pub clients: Vec<String>,
-    #[doc = "Up to three of the clients Kaeso doesn't know that sent its requests, by the\n\
-        name their user agent gives, in alphabetical order."]
+    #[doc = "Up to three clients Kaeso doesn't know, by the name their user agent gives."]
     pub other_clients: Vec<String>,
     #[doc = "The repositories its requests came from, in alphabetical order; up to three."]
     pub repositories: Vec<String>,
