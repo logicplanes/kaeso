@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 import { ORIGIN, served, test, type Answers } from "./answers";
 import { file, late } from "./build";
 
@@ -6,8 +6,8 @@ const PROJECT = "/orgs/org_northwind/projects/proj_checkout";
 const LOST = "Part of the console couldn't load";
 
 /** Opens the console while the server has none of `files`, as after an update or without a connection, until `back`. */
-async function without(browser: Browser, answers: Answers, path: string, files: string[], updated = false) {
-  const context = await browser.newContext({ reducedMotion: "reduce" });
+async function without(browser: Browser, answers: Answers, path: string, files: string[], updated = false, options: BrowserContextOptions = {}) {
+  const context = await browser.newContext({ reducedMotion: "reduce", ...options });
   const tab = await context.newPage();
   let gone = true;
   await served(tab, answers);
@@ -44,6 +44,42 @@ test("search that couldn't load says so, and the next press opens it once its fi
   await tab.keyboard.press("ControlOrMeta+k");
   await expect(search(tab)).toBeVisible();
   await expect(tab.getByText(LOST)).toHaveCount(0);
+  await tab.context().close();
+});
+
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true } satisfies BrowserContextOptions;
+
+// In the menu: the page behind it has a search of its own.
+const menuSearch = (tab: Page) => tab.getByRole("dialog", { name: "Navigation" }).getByRole("searchbox", { name: "Search" });
+
+/** A letter in the phone menu's search while its code can't be had, and the rest of the word once it can. */
+async function searchedAgain(tab: Page, back: () => void) {
+  const field = menuSearch(tab);
+  await field.pressSequentially("w");
+  await expect(tab.getByText(/^The search couldn't be loaded/).first()).toBeVisible({ timeout: 20_000 });
+  back();
+  await field.pressSequentially("ebhooks");
+  await expect(tab.getByRole("button", { name: /^Webhooks/ })).toBeVisible();
+}
+
+for (const name of ["late-windows", "phone-search"] as const)
+  test(`the phone menu's search finds with the next letter once ${name} can be had`, async ({ browser, answers }) => {
+    const { tab, back } = await without(browser, answers, `${PROJECT}/keys`, [late[name]], false, PHONE);
+    await tab.getByRole("button", { name: "Open navigation" }).click();
+    await searchedAgain(tab, back);
+    await tab.context().close();
+  });
+
+test("the phone menu's search finds with the next letter after the connection was lost in the page's first seconds", async ({ browser, answers }) => {
+  const { tab, back } = await without(browser, answers, `${PROJECT}/keys`, [late["late-windows"]], false, PHONE);
+  await tab.getByRole("button", { name: "Open navigation" }).click();
+  await expect(menuSearch(tab)).toBeVisible();
+  let cut = true;
+  await tab.route("**/*", (route) => (cut ? route.abort("internetdisconnected") : route.fallback()));
+  await searchedAgain(tab, () => {
+    cut = false;
+    back();
+  });
   await tab.context().close();
 });
 

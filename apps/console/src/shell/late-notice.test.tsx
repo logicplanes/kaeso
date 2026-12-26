@@ -41,7 +41,8 @@ describe("the notice about a part that couldn't load", () => {
     expect(await screen.findByText(TITLE)).toBeInTheDocument();
     server.gone = false;
     act(openFeedback);
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
+    // By its name: the notice is a dialog too.
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Send feedback" })).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
   });
 
@@ -54,7 +55,7 @@ describe("the notice about a part that couldn't load", () => {
     await waitFor(() => expect(console.error).toHaveBeenCalled());
     server.gone = false;
     act(openShortcutSheet);
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument());
     await act(async () => answer(true));
     expect(asked).toHaveBeenCalled();
     await new Promise((resolve) => setTimeout(resolve, 100));

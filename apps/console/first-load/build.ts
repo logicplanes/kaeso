@@ -80,6 +80,8 @@ export const late = Object.fromEntries(
     "src/features/org-home/release-banner.tsx",
     "src/shell/listeners.tsx",
     "src/shell/palette-ui.tsx",
+    "src/shell/late-windows.ts",
+    "src/shell/phone-search.tsx",
     "src/kaeso/allowed-networks.tsx",
     "src/api/queries/route-prefetch.ts",
     "../../packages/ui/dist/components/toast.js",
@@ -88,7 +90,7 @@ export const late = Object.fromEntries(
     if (!chunk) throw new Error(`The build has no file of its own for ${key}.`);
     return [key.slice(key.lastIndexOf("/") + 1, key.lastIndexOf(".")), `/${chunk.file}`];
   }),
-) as Record<"release-banner" | "listeners" | "palette-ui" | "allowed-networks" | "route-prefetch" | "toast", string>;
+) as Record<"release-banner" | "listeners" | "palette-ui" | "late-windows" | "phone-search" | "allowed-networks" | "route-prefetch" | "toast", string>;
 
 /** The files of the translated languages: the texts every page needs, and each route's by its source file. */
 export const catalogs = JSON.parse(readFileSync(join(dist, ".vite/catalogs.json"), "utf8")) as Record<
