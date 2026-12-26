@@ -1,7 +1,7 @@
 use axum::http::{Method, StatusCode};
 use kaeso_server::services::invites::{OperatorInvite, operator_link};
 use kaeso_server::services::users::{OperatorPassword, operator_password_link};
-use kaeso_testkit::TestServices;
+use kaeso_testkit::services::TestServices;
 use secrecy::ExposeSecret;
 use serde_json::{Value, json};
 
