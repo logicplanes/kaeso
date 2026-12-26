@@ -94,6 +94,13 @@ pub struct Flight {
     waited: bool,
 }
 
+impl Flight {
+    /// Whether another flight had to land first.
+    pub fn waited(&self) -> bool {
+        self.waited
+    }
+}
+
 impl Flights {
     fn new(capacity: u64) -> Flights {
         Flights(
@@ -108,6 +115,12 @@ impl Flights {
         self.0
             .get_with_by_ref(key, async { Arc::new(Mutex::new(())) })
             .await
+    }
+
+    /// How many hold or wait for the flight of `key`.
+    pub async fn aboard(&self, key: &str) -> usize {
+        // The cache and this call hold the lane as well.
+        Arc::strong_count(&self.lane(key).await).saturating_sub(2)
     }
 
     pub async fn board(&self, key: &str) -> Flight {

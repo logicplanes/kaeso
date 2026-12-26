@@ -3,6 +3,7 @@
 use crate::common;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
@@ -50,6 +51,45 @@ impl Plan {
         let hi = chat("openai/gpt-6.2-sol", "Hi");
         let r = self.call("/v1/chat/completions", false, hi).await;
         assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    }
+
+    // An alias that asks the account for `seconds`, then an Anthropic key.
+    async fn alias_with_fallback(&self, name: &str, seconds: u32) {
+        let cookie = Some(self.owner.cookie.as_str());
+        let base = self.base();
+        self.app
+            .post(
+                &format!("/orgs/{}/credentials", self.owner.org_id),
+                json!({ "provider": "anthropic", "name": "Claude", "secret": "sk-ant-test-credential-0009" }),
+                cookie,
+            )
+            .await
+            .expect_status(StatusCode::CREATED);
+        self.app
+            .post(
+                &format!("{base}/models"),
+                json!({ "provider": "anthropic", "model_id": "claude-haiku-4-5" }),
+                cookie,
+            )
+            .await
+            .expect_status(StatusCode::CREATED);
+        let models = self
+            .app
+            .get(&format!("{base}/models"), &self.owner.cookie)
+            .await;
+        let id = |model: &str| {
+            let models = models.body["data"].as_array().unwrap();
+            let found = models.iter().find(|m| m["model_id"] == model);
+            found.unwrap()["id"].clone()
+        };
+        self.app
+            .post(
+                &format!("{base}/aliases"),
+                json!({ "name": name, "route": { "type": "model", "model": id("gpt-6.2-sol"), "timeout_seconds": seconds, "fallback": { "type": "model", "model": id("claude-haiku-4-5") } } }),
+                cookie,
+            )
+            .await
+            .expect_status(StatusCode::CREATED);
     }
 
     fn sent(&self) -> Vec<kaeso_testkit::mock_provider::Received> {
@@ -843,6 +883,81 @@ async fn a_refused_token_that_cannot_be_renewed_right_now_is_tried_again_by_the_
     p.oauth.set_fault(Fault::None);
     assert_eq!(ask().await.status, StatusCode::OK);
     p.services.cleanup().await;
+}
+
+#[tokio::test]
+async fn requests_that_waited_for_a_renewal_that_failed_take_its_result() {
+    for refused in [true, false] {
+        let p = plan().await;
+        if refused {
+            p.oauth.end_access_tokens();
+        } else {
+            p.app.clock.advance(time::Duration::minutes(61));
+        }
+        let mut held = p.oauth.hold_next_refresh();
+        let asks = futures::future::join_all((0..8).map(|_| {
+            p.call(
+                "/v1/chat/completions",
+                false,
+                chat("openai/gpt-6.2-sol", "Hi"),
+            )
+        }));
+        let id: kaeso_core::id::CredentialId = p.credential.parse().unwrap();
+        let id = id.uuid().to_string();
+        let service = async {
+            held.reached().await;
+            common::eventually("all eight waiting for the renewal", || async {
+                p.app.state.caches.refreshes.aboard(&id).await == 8
+            })
+            .await;
+            p.oauth.set_fault(Fault::DownSlowly);
+            held.release();
+            std::time::Instant::now()
+        };
+        let (answers, released) = tokio::join!(asks, service);
+        assert!(released.elapsed() < Duration::from_secs(2), "one failure");
+        assert_eq!(p.oauth.refreshes(), 1, "one question");
+        for r in answers {
+            assert!(r.status.is_server_error(), "{}: {}", r.status, r.text());
+        }
+        // One that comes later asks again.
+        p.oauth.set_fault(Fault::None);
+        p.expect_an_answer().await;
+        assert_eq!(p.oauth.refreshes(), 2);
+        p.services.cleanup().await;
+    }
+}
+
+// The renewal hangs. A step goes on to the next in its own time, or with the token it has while
+// that still works, and the renewal ends in the background.
+#[tokio::test]
+async fn a_renewal_that_hangs_keeps_a_step_no_longer_than_its_timeout() {
+    for (refused, minutes, model) in [
+        (true, 0, "claude-haiku-4-5"),
+        (false, 61, "claude-haiku-4-5"),
+        (false, 56, "gpt-6.2-sol"),
+    ] {
+        let p = plan().await;
+        p.alias_with_fallback("quick", 1).await;
+        if refused {
+            p.oauth.end_access_tokens();
+        }
+        p.app.clock.advance(time::Duration::minutes(minutes));
+        let held = p.oauth.hold_next_refresh();
+        let began = std::time::Instant::now();
+        let r = p
+            .call("/v1/chat/completions", false, chat("quick", "Hi"))
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        assert_eq!(r.header("kaeso-model"), Some(model), "{minutes}");
+        assert!(began.elapsed() < Duration::from_secs(4), "{minutes}");
+
+        held.release();
+        p.app.state.in_flight.settled().await;
+        p.expect_an_answer().await;
+        assert_eq!(p.oauth.refreshes(), 1, "the new token was kept");
+        p.services.cleanup().await;
+    }
 }
 
 #[tokio::test]

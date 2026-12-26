@@ -2741,7 +2741,7 @@ async fn attempt_pool(
 ) -> (Result<Done, Failure>, u32) {
     let caller = sh.caller;
     let provider = entry.provider.to_string();
-    let pool = match credentials::resolve(
+    let pool = match credentials::pool(
         state,
         OrgId::from_uuid(caller.org_id),
         ProjectId::from_uuid(caller.project_id),
@@ -2750,9 +2750,7 @@ async fn attempt_pool(
     .await
     {
         // A video job is polled and fetched later with the project's first key, so it starts there.
-        Ok(primary) if primary.pool.len() > 1 && sh.kind != RequestKind::Video => {
-            primary.pool.clone()
-        }
+        Ok(pool) if pool.len() > 1 && sh.kind != RequestKind::Video => pool,
         _ => {
             return (
                 attempt_with(state, rec, sh, entry, app_req, at, None).await,
@@ -2870,6 +2868,19 @@ async fn hold_pool_key(
             .await;
     }
     true
+}
+
+// A step's timeouts with `left` of its time: for the first byte of a stream, else for the answer.
+fn with_left(timeouts: Timeouts, left: Duration, stream: bool) -> Timeouts {
+    Timeouts {
+        first_byte: timeouts.first_byte.min(left),
+        request: if stream {
+            timeouts.request
+        } else {
+            timeouts.request.min(left)
+        },
+        ..timeouts
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3040,15 +3051,7 @@ async fn attempt(
     .with_step_override(step_timeout, stream)
     .shortened_to(timeout, stream);
     let timeouts = match again {
-        Some(left) => Timeouts {
-            first_byte: timeouts.first_byte.min(left),
-            request: if stream {
-                timeouts.request
-            } else {
-                timeouts.request.min(left)
-            },
-            ..timeouts
-        },
+        Some(left) => with_left(timeouts, left, stream),
         None => {
             rec.step_wait = Some(if stream {
                 timeouts.first_byte
@@ -3058,12 +3061,19 @@ async fn attempt(
             timeouts
         }
     };
+    let wait = if stream {
+        timeouts.first_byte
+    } else {
+        timeouts.request
+    };
+    let asked = tokio::time::Instant::now();
     let credential = credentials::for_provider_member(
         state,
         OrgId::from_uuid(caller.org_id),
         ProjectId::from_uuid(caller.project_id),
         &eff.provider,
         member,
+        wait,
     )
     .await
     .map_err(|e| match e {
@@ -3095,6 +3105,8 @@ async fn attempt(
             format!("Kaeso cannot renew the {product} account's access right now. Try again shortly."),
         )),
     })?;
+    // What an account's renewal took is part of the step's time.
+    let left_to_send = wait.saturating_sub(asked.elapsed());
     if !credential.is_keyless() {
         rec.outcome().credential_id = Some(credential.id.uuid());
     }
@@ -3694,6 +3706,7 @@ async fn attempt(
         .measured(entry)
         .then(|| measurements::Measuring::of(caller.org_id, entry));
     let gathers = streams_upstream && !stream && kind == RequestKind::Generate;
+    let timeouts = with_left(timeouts, left_to_send, stream);
     let deadline = tokio::time::Instant::now() + timeouts.request;
     let late = |_: tokio::time::error::Elapsed| {
         let e = UpstreamError::Timeout("request");
@@ -4219,6 +4232,7 @@ async fn attempt(
                         eff.provider.id(),
                         member,
                         &credential,
+                        wait.saturating_sub(asked.elapsed()),
                     ))
                     .await
                 {
