@@ -6,8 +6,11 @@ test.use({ reducedMotion: "no-preference" });
 test("an opening collapsible never scrolls its content inside the clip, so a press lands where it was aimed", async ({ page }) => {
   await slowMachine(page);
   await open(page, "/components/collapsible/examples");
-  const trigger = page.getByRole("button", { name: "Advanced" }).first();
+  const trigger = page.getByRole("button", { name: "Retries" }).first();
   await trigger.scrollIntoViewIfNeeded();
+  // From the keyboard it would open at once.
+  await page.mouse.down();
+  await page.mouse.up();
   const frames = await trigger.evaluate(
     (button) =>
       new Promise<{ moving: boolean; offset: number; scrollTop: number }[]>((done) => {

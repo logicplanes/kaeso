@@ -8,11 +8,12 @@ interface Layer {
 }
 
 // A string, so that browser tests which compile without the DOM's types can share it.
+// A closed part that stays in the page keeps `data-starting-style`, so that it opens from nothing: hidden, it is at rest.
 const AT_REST = `(async () => {
   const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const moving = () => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
   await frames();
-  while (moving().length || document.querySelector("[data-starting-style], [data-arriving], [data-ending-style], [data-resizing]")) {
+  while (moving().length || document.querySelector("[data-starting-style]:not([hidden]), [data-arriving], [data-ending-style], [data-resizing]")) {
     await Promise.all(moving().map((a) => a.finished.catch(() => undefined)));
     await frames();
   }

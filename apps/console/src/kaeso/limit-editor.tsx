@@ -378,7 +378,7 @@ export function LimitEditor({
         ? !rate && alerts
         : (!rate || countsTokens(value.kind)) && (
             <Collapsible
-              className="sm:-mx-12"
+              flush
               title={t("kaeso.limitEditor.more", "More options")}
               hint={rate ? undefined : alertsAt}
               defaultOpen={rolling || value.reset_hour !== 0 || value.week_starts_on !== "monday" || value.reset_day !== 1 || value.measure !== "all"}

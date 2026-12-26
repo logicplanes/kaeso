@@ -3,6 +3,7 @@ import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
 import { CopyButton } from "../copy-button/copy-button.js";
+import { useOnPlate } from "../../utils/inset.js";
 import { useHydrating } from "../../hooks/use-hydrating.js";
 import { useUiText } from "../../i18n/context.js";
 import { useScrollFadeX } from "../../hooks/use-scroll-fade.js";
@@ -106,10 +107,12 @@ function Code({ parts, kind }: { parts: Segment[]; kind: DiffKind }) {
 }
 
 export const DiffView = forwardRef<HTMLDivElement, DiffViewProps>(function DiffView(
-  { before, after, lang = "text", title, context = 3, lineNumbers, surface = "well", copy = true, wrap = false, className },
+  { before, after, lang = "text", title, context = 3, lineNumbers, surface: chosenSurface, copy = true, wrap = false, className },
   ref,
 ) {
   const t = useUiText();
+  const plate = useOnPlate();
+  const surface = chosenSurface ?? (plate ? "plain" : "well");
   const lines = useMemo(() => diffLines(before, after), [before, after]);
   const stats = useMemo(() => diffStats(lines), [lines]);
   const [tokens, setTokens] = useState<{ before: string; after: string; lang: CodeLang; old: CodeToken[][] | null; new: CodeToken[][] | null } | null>(null);

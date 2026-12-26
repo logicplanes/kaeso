@@ -130,9 +130,9 @@ describe("connecting an agent", () => {
     expect(screen.getByText("It calls this project's tools and reads its prompts and resources as you, with your access to them.")).toBeInTheDocument();
     const servers = within(screen.getByRole("list", { name: "Tools it can call" }));
     expect(servers.getAllByRole("button").map((b) => b.textContent)).toEqual(["X2 tools", "Linear1 tool"]);
-    expect(screen.queryByText("x__create_post")).toBeNull();
+    expect(screen.getByText("x__create_post").closest("[hidden]"), "closed").not.toBeNull();
     await user.click(servers.getByRole("button", { name: /^X/ }));
-    expect(await screen.findByText("x__create_post")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("x__create_post").closest("[hidden]"), "open").toBeNull());
     expect(screen.getByText("x__search_posts")).toBeInTheDocument();
     expect(screen.getByText("3 tools in Northwind › Checkout, until you or a project admin disconnect it")).toBeInTheDocument();
     expect(screen.getByText("claude.example publishes this client's name and return addresses.")).toBeInTheDocument();
