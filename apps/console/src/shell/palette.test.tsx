@@ -688,6 +688,14 @@ describe("the command palette", () => {
       expect(first).toHaveTextContent("Checkout");
     }
     await user.clear(input);
+    await user.type(input, "budget");
+    // Someone who looks for a thing goes to it first; what creates one stands below.
+    expect((await optionIds(user)).filter((id) => /limits?$/.test(id))).toEqual(["page:limits", "org-settings:limits"]);
+    await user.clear(input);
+    await user.type(input, "team");
+    const team = await optionIds(user);
+    expect(team.indexOf("page:members")).toBeLessThan(team.indexOf("create:invite"));
+    await user.clear(input);
     await user.type(input, "members organization settings");
     expect(await optionIds(user)).toContain("org-settings:members");
   });

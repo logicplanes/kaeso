@@ -424,7 +424,7 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
         ? [{ id: "create:mcp-server", label: label.mcpServer, onSelect: go(`${orgPath(org)}/mcp-servers?add=true`) }]
         : []),
     ].map((item) => ({ ...item, icon: icons.add }));
-    if (creates.length) groups.push({ label: t("common.create", "Create"), items: searching ? creates : creates.slice(0, CREATE) });
+    if (creates.length && !searching) groups.push({ label: t("common.create", "Create"), items: creates.slice(0, CREATE) });
     const nowhere = !recent.length && !searching;
     groups.push({
       label: t("shell.palette.goTo", "Go to"),
@@ -498,6 +498,8 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
       ],
     });
     groups.push(...found.groups.map((g) => ({ ...g, items: g.items.filter((i) => !again.has(i.id)) })));
+    // Who searches wants to go to a thing before creating one.
+    if (creates.length && searching) groups.push({ label: t("common.create", "Create"), items: creates });
     groups.push({
       label: t("shell.palette.help", "Help"),
       items: [

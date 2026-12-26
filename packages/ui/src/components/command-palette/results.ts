@@ -39,13 +39,15 @@ function ranked(sections: readonly Section[], search: Search, score: (item: Comm
   return sections
     .map((section) => {
       const found: { item: CommandItem; score: number }[] = [];
+      let best = -Infinity;
       section.items.forEach((item, i) => {
         const n = score(item, search);
         // Of two that fit alike, the one its group names first; a hit that is a little better, far down the group, doesn't pass it.
         if (n > 0) found.push({ item, score: n - Math.min(10, i / 4) });
+        if (n > 0) best = Math.max(best, n);
       });
       found.sort((a, b) => b.score - a.score);
-      return { section: { ...section, items: found.map((f) => f.item) }, best: found[0]?.score ?? -Infinity };
+      return { section: { ...section, items: found.map((f) => f.item) }, best };
     })
     .sort((a, b) => Number(!!a.section.loading) - Number(!!b.section.loading) || (b.best === a.best ? 0 : b.best - a.best))
     .map((r) => r.section);

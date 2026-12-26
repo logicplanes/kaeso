@@ -549,6 +549,15 @@ describe("CommandPalette search", () => {
     expect(found("x".repeat(80))).toEqual([]);
   });
 
+  it("finds another word for a thing by how it begins, not by a few letters somewhere in it", () => {
+    const items = [plain("Models", { keywords: ["catalogue"] }), plain("checkout", { hint: "sk-1mYtY7" })];
+    const found = (query: string) => findCommands([{ items }], query).flatMap((g) => g.items.map((i) => i.label));
+    expect(found("log")).toEqual([]);
+    expect(found("cata")).toEqual(["Models"]);
+    expect(["alo", "alog"].map(found)).toEqual([[], ["Models"]]);
+    expect(found("mYtY")).toEqual(["checkout"]);
+  });
+
   it("puts what is named exactly so first, then what begins with it, then the order it was given in", () => {
     const items = ["my logs", "log out", "logs", "Request logs", "catalogs"].map((n) => plain(n));
     expect(findCommands([{ items }], "logs")[0]?.items.map((i) => i.label)).toEqual(["logs", "my logs", "Request logs", "catalogs"]);

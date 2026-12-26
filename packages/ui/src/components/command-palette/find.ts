@@ -130,14 +130,24 @@ function joinedPlace(word: string, field: Field): number {
   return -1;
 }
 
+/** What a word is worth that stands inside another one, and how long it has to be to count inside what else people call a thing. */
+const INSIDE = 45;
+const TELLING = 4;
+
 function wordIn({ text: word, letters }: Word, field: Field): number {
   // Most entries lack one of the letters, which is told without looking for the word.
   if (letters & ~field.letters) return 0;
   const at = placeOf(word, field);
   if (at === 0) return field.text.length === word.length ? 100 : 82;
-  if (at > 0) return startsWord(field, at) ? 80 : 45;
+  if (at > 0) return startsWord(field, at) ? 80 : INSIDE;
   if (word.length > 1 && field.initials.startsWith(word)) return 70;
   return joinedPlace(word, field) >= 0 ? 65 : 0;
+}
+
+/** In what else people call a thing, nobody sees why a few letters inside a word fit: "log" isn't about a catalogue. */
+function aside(word: Word, field: Field): number {
+  const fits = wordIn(word, field);
+  return fits === INSIDE && word.text.length < TELLING ? 0 : fits;
 }
 
 /** How well an entry fits what was typed; 0 where a word of it is nowhere. */
@@ -148,9 +158,10 @@ export function scoreOf(item: Findable, search: Search): number {
   let total = 0;
   for (const word of search.words) {
     let best = wordIn(word, label);
-    if (best < 60) for (const { field, weight } of others) best = Math.max(best, wordIn(word, field) * weight);
+    if (best < 60) for (const { field, weight } of others) best = Math.max(best, aside(word, field) * weight);
     if (best === 0) {
-      entry.missed = search.whole;
+      // A last word too short to count may still come to fit with its next letter.
+      if ((search.words.at(-1)?.text.length ?? 0) >= TELLING) entry.missed = search.whole;
       return 0;
     }
     total += best;
@@ -209,7 +220,7 @@ export function nearScoreOf(item: Findable, search: Search): number {
   let total = 0;
   for (const word of search.words) {
     let best = wordIn(word, label);
-    for (const { field, weight } of others) best = Math.max(best, wordIn(word, field) * weight);
+    for (const { field, weight } of others) best = Math.max(best, aside(word, field) * weight);
     if (best === 0) {
       const near = nearIn(word, label);
       best = near ? 40 - near.off * 10 : 0;
