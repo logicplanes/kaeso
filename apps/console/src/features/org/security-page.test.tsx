@@ -785,6 +785,7 @@ describe("SAML single sign-on", () => {
     await user.click(await screen.findByRole("option", { name: /Persistent id/ }));
     await hoverReason(user, next(), "A persistent id isn't an address; name the email attribute");
     await fill(user, within(dialog).getByRole("textbox", { name: "Email attribute" }), " email ");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name attribute" }), "displayName");
     await fill(user, within(dialog).getByRole("textbox", { name: "Groups attribute" }), "groups");
     await user.click(next());
     await fill(user, await within(dialog).findByRole("combobox", { name: "Email domains" }), "example.com");
@@ -810,7 +811,7 @@ describe("SAML single sign-on", () => {
           metadata_url: "https://idp.example.com/saml/metadata",
           name_id_format: "persistent",
           email_attribute: "email",
-          name_attribute: "",
+          name_attribute: "displayName",
           groups_attribute: "groups",
           idp_initiated: true,
         },

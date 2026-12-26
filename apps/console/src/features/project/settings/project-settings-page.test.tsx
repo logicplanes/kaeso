@@ -38,6 +38,13 @@ describe("project settings", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
+  it("open also when the organization's projects can't be loaded", async () => {
+    setUp();
+    on("GET", "orgs/:org/projects", () => apiError(500, "internal", "The gateway hit an error."));
+    await renderApp(projectPath("settings"));
+    expect(await screen.findByRole("textbox", { name: "Project name" })).toHaveValue("Checkout assistant");
+  });
+
   it("shows the project's name, id and creation date", async () => {
     setUp();
     await renderApp(projectPath("settings"));
