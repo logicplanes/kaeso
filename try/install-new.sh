@@ -1014,6 +1014,7 @@ refresh_proxy() {
 start_services() {
   others=
   caddy=
+  apart=
   has_updater=
   has_filter=
   for service in $(docker compose config --services 2>/dev/null); do
@@ -1022,7 +1023,8 @@ start_services() {
       docker-filter) has_filter=yes ;;
       updater-init | docker-proxy) ;;
       caddy | caddy-init) caddy="$caddy $service" ;;
-      *) others="$others $service" ;;
+      postgres | clickhouse | valkey) others="$others $service" ;;
+      *) others="$others $service" apart="$apart $service" ;;
     esac
   done
   # shellcheck disable=SC2086
@@ -1030,8 +1032,11 @@ start_services() {
     # shellcheck disable=SC2086
     [ -z "$caddy" ] || docker compose up -d --no-deps --wait --wait-timeout 900 $caddy || return
   else
-    # A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too.
+    # A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too. Compose has taken the
+    # others out of it already and fails when it does so again, unless their containers are gone.
     grep -q 'has active endpoints' "$log" || return
+    # shellcheck disable=SC2086
+    docker compose rm --stop --force $apart $caddy || return
     # shellcheck disable=SC2086
     docker compose up -d --wait --wait-timeout 900 $others $caddy || return
   fi

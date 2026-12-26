@@ -18,13 +18,15 @@ jobs:
       - run: |
           mkdir -p ~/w && cd ~/w && export OUT=$PWD/out
           new="$GITHUB_WORKSPACE/try/install-new.sh"
-          bash "$GITHUB_WORKSPACE/try/updates.sh" 0.11.6 "$TO" updater installer || true
-          bash "$GITHUB_WORKSPACE/try/updates.sh" 0.11.2 "$TO" updater || true
-          NET="$new" bash "$GITHUB_WORKSPACE/try/updates.sh" 0.10.7 "$TO" installer || true
-          NEW="$new" bash "$GITHUB_WORKSPACE/try/updates.sh" 0.10.7 "$TO" installer || true
-          bash "$GITHUB_WORKSPACE/try/updates.sh" 0.9.0 "$TO" updater backup || true
-          df -h / | tail -n 1
-          bash "$GITHUB_WORKSPACE/try/again.sh" "$TO" 0.11.2 || true
+          curl -fsSL https://github.com/logicplanes/kaeso/releases/download/v0.11.7/install.sh -o today.sh; today=$PWD/today.sh
+          t="$GITHUB_WORKSPACE/try/updates.sh"
+          bash "$t" 0.11.6 "$TO" updater installer || true
+          for c in 38 5; do
+            if [ $c = 5 ]; then mkdir -p ~/.docker/cli-plugins; curl -fsSL -o ~/.docker/cli-plugins/docker-compose https://github.com/docker/compose/releases/download/v5.8.0/docker-compose-linux-x86_64; chmod +x ~/.docker/cli-plugins/docker-compose; fi
+            docker compose version --short
+            OUT=$OUT/today-$c NET="$today" bash "$t" 0.11.6 "$TO" installer || true
+            OUT=$OUT/new-$c NEW="$new" NET="$new" bash "$t" 0.11.6 "$TO" installer || true
+          done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
