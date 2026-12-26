@@ -365,6 +365,35 @@ describe("a box that stands in the middle of the window", () => {
     change({ h: 420 });
     expect(box().offsetTop).toBe(234);
   });
+  it("keeps its height while somebody searches in its list, until another page or a window of another size", () => {
+    const search = (type: string) => {
+      const field = Object.assign(document.createElement("input"), { type });
+      screen.getByTestId("frame").append(field);
+      act(() => void field.dispatchEvent(new Event("input", { bubbles: true })));
+      field.remove();
+    };
+    const view = open();
+    search("text");
+    expect(box().style.minHeight, "a field that filters nothing").toBe("");
+    search("search");
+    expect(box().style.minHeight).toBe("300px");
+    size = { w: 560, h: 340 };
+    search("search");
+    expect(box().style.minHeight, "as high as when the search began").toBe("300px");
+    turn(view, "1", 200);
+    expect(box().style.minHeight).toBe("");
+    search("search");
+    resizeWindow(1000);
+    expect(box().style.minHeight).toBe("");
+  });
+  it("leaves its height alone at a phone's foot, where the keyboard needs the room", () => {
+    above = "none";
+    open();
+    const field = Object.assign(document.createElement("input"), { type: "search" });
+    screen.getByTestId("frame").append(field);
+    act(() => void field.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(box().style.minHeight).toBe("");
+  });
   it("finds the middle again with another page, in one movement with its size, however near it is", () => {
     const view = open();
     use("click");
