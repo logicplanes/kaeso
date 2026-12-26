@@ -188,10 +188,22 @@ def back_to_the_release(release: Release) -> None:
     runner(release.install, ("stop",), ("up", "300"))
 
 
+def order_of_events(project: str, since: str) -> list[str]:
+    """What happened to the project's containers, as `service action`, in order."""
+    listed = subprocess.check_output(
+        ["docker", "events", "--since", since, "--until", datetime.now(timezone.utc).isoformat(),
+         "--filter", f"label=com.docker.compose.project={project}", "--filter", "type=container",
+         "--format", '{{index .Actor.Attributes "com.docker.compose.service"}} {{.Action}}'],
+        text=True,
+    )
+    return listed.splitlines()
+
+
 class Switched(NamedTuple):
     release: Release
     events: list[str]
     back: bool
+    order: list[str] | None
 
     @property
     def install(self) -> Install:
@@ -221,7 +233,8 @@ def switched(request, tmp_path_factory, monkeypatch_module):
         started = datetime.now(timezone.utc).isoformat()
         this_build_written(release)
         request.param(release)
-        yield Switched(release, health_events(release, project, started), request.param is back_to_the_release)
+        order = order_of_events(project, started) if request.param is with_the_updater else None
+        yield Switched(release, health_events(release, project, started), request.param is back_to_the_release, order)
 
 
 def in_gateway(install: Install, *command: str) -> subprocess.CompletedProcess:
@@ -238,6 +251,16 @@ def test_no_service_turns_unhealthy_while_the_release_is_switched(switched):
     states = {s["Name"]: (s["State"], s["Health"], s["ExitCode"]) for s in map(json.loads, listed.splitlines())}
     wrong = {name: state for name, state in states.items() if state not in (("running", "healthy", 0), ("running", "", 0), ("exited", "", 0))}
     assert wrong == {}
+
+
+def test_caddy_answers_until_the_new_gateways_run(switched):
+    """Nothing else can say meanwhile that Kaeso is being updated, however long the gateway migrates."""
+    if switched.order is None:
+        return
+    healthy = [i for i, event in enumerate(switched.order) if event == "gateway health_status: healthy"]
+    gone = [i for i, event in enumerate(switched.order) if event == "caddy die"]
+    assert len(healthy) >= 2 and gone, switched.order
+    assert healthy[1] < gone[0], switched.order
 
 
 def test_the_kaeso_services_run_the_expected_build_with_the_command_and_health_check_of_its_image(switched):

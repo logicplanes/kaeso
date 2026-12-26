@@ -53,6 +53,18 @@ describe("update words", () => {
     expect(reasonText("rate_limited", detail)).toBe(`GitHub 在 ${time()} 之前不再接受来自此服务器的请求，因此无法检查该版本。`);
   });
 
+  it("says that Docker's disk is full when that kept the images from being downloaded", async () => {
+    const detail = "Docker refused to pull ghcr.io/logicplanes/kaeso-gateway: write /var/lib/docker/tmp/GetImageBlob1: no space left on device";
+    expect(reasonText("pull_failed", detail)).toBe(
+      "Docker's disk is full, so the new images couldn't be downloaded. Free some space there, for example with docker image prune --all, which deletes the images no container uses.",
+    );
+    expect(reasonText("pull_failed", "ghcr.io timed out")).toBe("The new images couldn't be downloaded.");
+    await applyLanguage("de");
+    expect(reasonText("pull_failed", detail)).toMatch(/^Dockers Datenträger ist voll/);
+    await applyLanguage("zh-CN");
+    expect(reasonText("pull_failed", detail)).toMatch(/^Docker 的磁盘已满/);
+  });
+
   it("names every result", () => {
     expect(jobResult(updateJob()).label).toBe("Running");
     expect(jobResult(updateJob({ state: "succeeded" }))).toEqual({ tone: "success", label: "Updated", detail: null });

@@ -58,6 +58,11 @@ export function reasonText(reason: string | null | undefined, detail?: string | 
     case "services_not_found":
       return t("instance.updates.whyServices", "The updater couldn't find the gateway and console containers.");
     case "pull_failed":
+      if (/no space left on device/i.test(detail ?? ""))
+        return t(
+          "instance.updates.whyDiskFull",
+          "Docker's disk is full, so the new images couldn't be downloaded. Free some space there, for example with docker image prune --all, which deletes the images no container uses.",
+        );
       return t("instance.updates.whyPull", "The new images couldn't be downloaded.");
     case "unverified":
       return t("instance.updates.whyUnverified", "The release's signatures didn't check out, so nothing was installed.");

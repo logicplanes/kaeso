@@ -525,7 +525,7 @@ async fn up_installs_starts_and_lists_a_kaeso_and_says_how_to_create_the_first_u
     assert!(
         machine
             .calls()
-            .contains(&"compose up --detach --wait --wait-timeout 900".to_owned())
+            .contains(&"compose up --detach --wait --wait-timeout 900 gateway postgres".to_owned())
     );
 
     let list = machine.list();
@@ -933,7 +933,12 @@ async fn update_moves_to_the_newest_release_and_keeps_the_one_before() {
     );
     assert!(
         position("compose run --rm --no-deps -T gateway config check")
-            < position("compose up --detach --wait --wait-timeout 900")
+            < position("compose up --detach --wait --wait-timeout 900 gateway postgres")
+    );
+    assert!(
+        position("compose up --detach --wait --wait-timeout 900 gateway postgres")
+            < position("compose up --detach --no-deps --wait --wait-timeout 900 caddy caddy-init"),
+        "Caddy answers until the new gateway runs"
     );
 
     let already = machine.run(&["update", "--json"]).await.json();

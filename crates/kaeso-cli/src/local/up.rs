@@ -17,6 +17,7 @@ use super::{chosen, enlist, forward, named, release, root, string, updater};
 
 // The images take about 2 GB and the databases grow from there.
 const NEEDED_GB: u64 = 5;
+const CADDY: [&str; 2] = ["caddy", "caddy-init"];
 const WAIT_SECONDS: &str = "900";
 const UPDATER_ENGINE: u64 = 25;
 // Before 28.0.0 a port published on 127.0.0.1 took packets routed from a neighbour on the LAN:
@@ -339,18 +340,12 @@ fn port_in_use(install: &Install, port: u16) -> Failure {
 async fn compose_up(
     install: &Install,
     progress: &Progress<'_>,
+    options: &[&str],
     services: &[String],
 ) -> Outcome<docker::Ran> {
-    let mut args: Vec<String> = [
-        "compose",
-        "up",
-        "--detach",
-        "--wait",
-        "--wait-timeout",
-        WAIT_SECONDS,
-    ]
-    .map(str::to_owned)
-    .into();
+    let mut args: Vec<String> = ["compose", "up", "--detach"].map(str::to_owned).into();
+    args.extend(options.iter().map(|option| (*option).to_owned()));
+    args.extend(["--wait", "--wait-timeout", WAIT_SECONDS].map(str::to_owned));
     args.extend(services.iter().cloned());
     let up = docker::run_heard(&install.dir, &args, |line| progress.heard(line));
     progress.during(install, up).await
@@ -439,26 +434,29 @@ async fn refresh_proxy(install: &Install, has_filter: bool) -> Outcome<()> {
     Ok(())
 }
 
-// The updater starts once everything else is up: one that starts beside it could install a
-// release into containers Compose is still replacing.
+// Compose removes every container it replaces before it starts the first new one, and starts
+// Caddy after the gateway. So Caddy comes after the others: until then, the one that runs
+// answers that Kaeso isn't back yet. The updater starts once everything else is up: one that
+// starts beside it could install a release into containers Compose is still replacing.
 async fn all_up(install: &Install, progress: &Progress<'_>) -> Outcome<docker::Ran> {
     let known = manage::known_services(install).await?;
     let updater = [updater::UPDATER.to_owned()];
-    if !known.contains(&updater[0]) {
-        return compose_up(install, progress, &[]).await;
-    }
+    let has_updater = known.contains(&updater[0]);
     // Releases before 0.9.0 have no docker-filter.
     let has_filter = known.iter().any(|name| name == "docker-filter");
-    let first: Vec<String> = known
+    let (caddy, first): (Vec<String>, Vec<String>) = known
         .into_iter()
         .filter(|name| !updater::starts_last(name))
-        .collect();
-    let ran = compose_up(install, progress, &first).await?;
-    if !ran.ok() {
+        .partition(|name| CADDY.contains(&name.as_str()));
+    let mut ran = compose_up(install, progress, &[], &first).await?;
+    if ran.ok() && !caddy.is_empty() {
+        ran = compose_up(install, progress, &["--no-deps"], &caddy).await?;
+    }
+    if !ran.ok() || !has_updater {
         return Ok(ran);
     }
     refresh_proxy(install, has_filter).await?;
-    compose_up(install, progress, &updater).await
+    compose_up(install, progress, &[], &updater).await
 }
 
 // Brings every service up and waits until all of them are healthy.

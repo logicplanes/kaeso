@@ -183,7 +183,7 @@ The updater polls the runner until it exits, keeps the last lines of its log as 
 | --- | --- | --- |
 | `pull` | `pull --quiet --policy missing` | Every service but `updater`, `updater-init`, `docker-proxy` and `docker-filter`; it refuses an image not pinned by digest, which the proxy wouldn't let Compose inspect, and a gateway setting the new gateway would refuse at startup (`gateway_settings.rs`), read from the resolved environment and the file `KAESO_CONFIG` names, since a migrating release can't roll back once its gateway has started. `up` leaves the settings alone, so a rollback starts the previous release |
 | `stop` | `stop gateway console` | Every gateway replica and the console |
-| `up` | `up --detach --wait --wait-timeout 600` | The same as `pull` |
+| `up` | `up --detach --wait --wait-timeout 600`, then `up --detach --no-deps --wait --wait-timeout 600` | The same as `pull` without `caddy` and `caddy-init`, then those two: Compose removes every container it replaces before it starts the first new one, so together with the others Caddy would be away until the new gateway has migrated |
 | `replace` | `up --detach --no-deps --wait` | Every service with one of Kaeso's images but the gateway and console, such as the updater and Caddy |
 
 `replace` leaves the gateway and console out because they run already: an update that switched them created their containers itself, with the old configuration hash in their labels, so a later `docker compose up -d --wait` in the install's folder recreates them once. Containers that another version of Docker Compose created can carry a different configuration hash too, so the first `up` may recreate services whose definition didn't change.
