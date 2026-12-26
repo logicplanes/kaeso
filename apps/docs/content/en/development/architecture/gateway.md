@@ -35,7 +35,7 @@ The key, the project's catalogue, limits and log settings and the provider key a
 
 In a project with the [response cache](../../console/response-cache.md) on, the gateway looks the encoded request up in Valkey before it sends it. A hit is decoded from its sealed entry and encoded for the app, without the provider (`crates/kaeso-server/src/services/response_cache.rs`).
 
-The guardrails the project uses check the request before it goes out and the reply before the app gets it (`services/guardrails`, [guardrails](../../console/guardrails.md)). A project with several keys of one provider draws them by weight, and a key that was refused, ran out of credit or hit a rate limit gives way to the next for a while (`services/key_pool.rs`). With traces on, each request becomes an OpenTelemetry trace with a span for each step that called a provider (`services/otel.rs`, [traces](../../self-hosting/monitoring.md#traces)).
+The guardrails the project uses check the request before it goes out and the reply before the app gets it (`services/guardrails`, [guardrails](../../console/guardrails.md)). A project with several keys of one provider draws them by priority, then by weight (`services/key_pool.rs`). A key that was refused, ran out of credit or hit a rate limit gives way to the next for a while. With traces on, each request becomes an OpenTelemetry trace with a span for each step that called a provider (`services/otel.rs`, [traces](../../self-hosting/monitoring.md#traces)).
 
 A Platform API request authenticates with a session cookie, an API key with platform access, a platform key or an agent's access token. Each endpoint then checks exactly one right, and a service changes PostgreSQL and writes an audit event.
 

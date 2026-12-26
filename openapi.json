@@ -10123,7 +10123,7 @@
         "tags": [
           "orgs"
         ],
-        "summary": "Sets the projects that draw from a key for its provider instead of the\ndefault, with the key's weight in each project's pool.",
+        "summary": "Sets the projects that draw from a key for its provider instead of the\ndefault, with the key's priority and weight in each project's pool.",
         "description": "**Right:** `provider_credentials.replace` on the organization in the path; with a session, a sign-in within the last 15 minutes.",
         "operationId": "putOrgsOrgCredentialsCredentialProjects",
         "parameters": [
@@ -40898,6 +40898,22 @@
           "projects"
         ],
         "properties": {
+          "priorities": {
+            "type": "object",
+            "description": "The key's priority in some of these projects' pools, 1 to 100, the lowest\nnumber tried first; a project left out keeps the one it has, and starts with 1.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string",
+              "examples": [
+                "proj_01k7a3f8m2xq4v9c5r6t8w0yz1"
+              ],
+              "pattern": "^proj_[0-9a-hjkmnp-tv-z]{26}$"
+            }
+          },
           "projects": {
             "type": "array",
             "items": {
@@ -41041,6 +41057,7 @@
         "required": [
           "id",
           "name",
+          "priority",
           "weight"
         ],
         "properties": {
@@ -41060,10 +41077,17 @@
             "description": "Its name.",
             "example": "Support bot"
           },
+          "priority": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The key's priority in the project's pool for the provider, 1 to 100: keys with\na lower number are tried first, and the others when those can't answer, such\nas while they are refused, out of credit or rate limited.",
+            "example": 1,
+            "minimum": 0
+          },
           "weight": {
             "type": "integer",
             "format": "int32",
-            "description": "The key's weight in the project's pool for the provider, 1 to 100: a caller\ndraws a key with a chance of its weight over the pool's total.",
+            "description": "The key's weight in the project's pool for the provider, 1 to 100: a caller\ndraws a key with a chance of its weight over the total of the keys with the\nsame priority.",
             "example": 1,
             "minimum": 0
           }

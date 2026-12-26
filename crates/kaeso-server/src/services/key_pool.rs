@@ -14,12 +14,13 @@ const ACCOUNT: Duration = Duration::minutes(5);
 const LONGEST_RETRY_AFTER: Duration = Duration::minutes(5);
 const RATE_LIMITED: Duration = Duration::seconds(30);
 
-/// The pool's keys in the order a request with `seed` tries them. Weighted rendezvous hashing:
-/// each key scores `u^(1/weight)` with `u` drawn from the seed and the key, so a key comes first
-/// for a share of seeds that is its share of the weight, the same seed always gives the same order
-/// on every gateway, and adding or removing a key moves only the callers that drew it.
+/// The pool's keys in the order a request with `seed` tries them: by priority, the lowest first,
+/// and among keys of one priority by weighted rendezvous hashing. There, each key scores
+/// `u^(1/weight)` with `u` drawn from the seed and the key, so a key comes first for a share of
+/// seeds that is its share of the weight, the same seed always gives the same order on every
+/// gateway, and adding or removing a key moves only the callers that drew it.
 pub fn order(pool: &[PoolMember], seed: &str) -> Vec<Uuid> {
-    let mut scored: Vec<(f64, Uuid)> = pool
+    let mut scored: Vec<(i16, f64, Uuid)> = pool
         .iter()
         .map(|m| {
             let digest = Sha256::new()
@@ -33,11 +34,11 @@ pub fn order(pool: &[PoolMember], seed: &str) -> Vec<Uuid> {
             #[allow(clippy::cast_precision_loss)]
             let u = (bits as f64 + 0.5) / (1_u64 << 53) as f64;
             let weight = f64::from(m.weight.max(1));
-            (u.powf(1.0 / weight), m.credential_id)
+            (m.priority, u.powf(1.0 / weight), m.credential_id)
         })
         .collect();
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    scored.into_iter().map(|(_, id)| id).collect()
+    scored.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+    scored.into_iter().map(|(_, _, id)| id).collect()
 }
 
 /// Whether a failed attempt gives way to the pool's next key: `None` when the failure isn't the
@@ -45,7 +46,9 @@ pub fn order(pool: &[PoolMember], seed: &str) -> Vec<Uuid> {
 /// key's account doesn't serve, which says nothing about its other models).
 pub fn gives_way(stage: &Stage, err: &KppError) -> Option<Option<Duration>> {
     match stage {
-        Stage::KeyRefused | Stage::SignedOut(_) | Stage::NoApiAccess(_) => Some(Some(ACCOUNT)),
+        Stage::KeyRefused | Stage::SignedOut(_) | Stage::NoApiAccess(_) | Stage::PlanLimit => {
+            Some(Some(ACCOUNT))
+        }
         Stage::Unserved(_) | Stage::NeedsApiKey { .. } => Some(None),
         Stage::Provider => match err.kind {
             ErrorKind::Billing => Some(Some(ACCOUNT)),
@@ -69,8 +72,26 @@ mod tests {
     fn member(n: u128, weight: i16) -> PoolMember {
         PoolMember {
             credential_id: Uuid::from_u128(n),
+            priority: 1,
             weight,
         }
+    }
+
+    #[test]
+    fn a_lower_priority_goes_first_for_every_caller_whatever_the_weights() {
+        let at = |n, priority, weight| PoolMember {
+            priority,
+            ..member(n, weight)
+        };
+        let pool = [at(1, 3, 100), at(2, 1, 1), at(3, 2, 50), at(4, 2, 50)];
+        let mut second = std::collections::BTreeSet::new();
+        for i in 0..500 {
+            let order = order(&pool, &format!("caller{i}"));
+            assert_eq!(order[0], Uuid::from_u128(2));
+            assert_eq!(order[3], Uuid::from_u128(1));
+            second.insert(order[1]);
+        }
+        assert_eq!(second.len(), 2, "one priority shares callers by weight");
     }
 
     #[test]

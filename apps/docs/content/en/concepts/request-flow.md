@@ -93,7 +93,7 @@ Apps in the OpenAI formats get these 503 answers as 500, which their SDKs retry.
 
 ## The provider key
 
-Kaeso uses the provider keys assigned to the project for the model's provider, or else the organization's default for that provider. Without either, the request gets 502, like a refused provider key, and the message asks for an organization admin. With several assigned keys, each caller keeps one key, drawn by the keys' weights. A key that is refused, out of credit or rate limited gives way to the next ([choose which key a project uses](../console/provider-keys.md#choose-which-key-a-project-uses)). Kaeso decrypts the key with the master key and keeps it in memory, reading it again at least every 30 seconds. Until 15 minutes after the project's last request, it reads it again in the background before the 30 seconds are up, so requests don't wait for it.
+Kaeso uses the provider keys assigned to the project for the model's provider, or else the organization's default for that provider. Without either, the request gets 502, like a refused provider key, and the message asks for an organization admin. With several assigned keys, the ones with the lowest priority number go first. Among them, each caller keeps one key, drawn by the keys' weights. A key that is refused, out of credit or rate limited gives way to the next ([choose which key a project uses](../console/provider-keys.md#choose-which-key-a-project-uses)). Kaeso decrypts the key with the master key and keeps it in memory, reading it again at least every 30 seconds. Until 15 minutes after the project's last request, it reads it again in the background before the 30 seconds are up, so requests don't wait for it.
 
 ## Sending to the provider
 

@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState, type ReactElement } from "react";
+import { Fragment, useDeferredValue, useMemo, useState, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -818,8 +818,9 @@ function RenameKeyDialog({ org, credential, onClose }: { org: string; credential
 function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; credential: CredentialView; keys: CredentialView[]; onClose: () => void }) {
   const projects = useQuery(orgProjectsQuery(org));
   const [chosen, setChosen] = useState<string[]>(credential.projects.map((p) => p.id));
+  const [priorities, setPriorities] = useState<Record<string, string>>(() => Object.fromEntries(credential.projects.map((p) => [p.id, String(p.priority)])));
   const [weights, setWeights] = useState<Record<string, string>>(() => Object.fromEntries(credential.projects.map((p) => [p.id, String(p.weight)])));
-  const unsaved = useEdited([chosen, weights]);
+  const unsaved = useEdited([chosen, priorities, weights]);
   const providers = useProviders(org);
   const label = providers.name(credential.provider);
   const otherKeys = new Map<string, string[]>();
@@ -827,9 +828,10 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
     if (k.provider !== credential.provider || k.id === credential.id) continue;
     for (const p of k.projects) otherKeys.set(p.id, [...(otherKeys.get(p.id) ?? []), k.name]);
   }
-  const weightOf = (id: string) => Number(weights[id] ?? "1");
   const pooled = chosen.filter((id) => otherKeys.has(id));
-  const badWeight = pooled.some((id) => !(weightOf(id) >= 1 && weightOf(id) <= 100));
+  const inPools = (given: Record<string, string>) => Object.fromEntries(pooled.map((id) => [id, Number(given[id] ?? "1")]));
+  const pools = { priorities: inPools(priorities), weights: inPools(weights) };
+  const badPool = [...Object.values(pools.priorities), ...Object.values(pools.weights)].some((n) => !(n >= 1 && n <= 100));
   const options = [
     ...(projects.data ?? []).map((p) => ({ id: p.id, name: p.name })),
     ...credential.projects.filter((p) => !(projects.data ?? []).some((q) => q.id === p.id)),
@@ -839,7 +841,7 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
       data(
         await api.PUT("/platform/v1/orgs/{org}/credentials/{credential}/projects", {
           params: { path: { org, credential: credential.id } },
-          body: { projects: chosen, weights: Object.fromEntries(pooled.map((id) => [id, weightOf(id)])) },
+          body: { projects: chosen, ...pools },
         }),
       ),
     invalidates: [["orgs", org, "credentials"]],
@@ -883,8 +885,8 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
           <Button
             variant="primary"
             loading={save.isPending}
-            disabled={badWeight}
-            disabledReason={badWeight ? t("orgHome.keyWeightBlocked", "Give each weight from 1 to 100") : undefined}
+            disabled={badPool}
+            disabledReason={badPool ? t("orgHome.keyPoolBlocked", "Give each priority and weight from 1 to 100") : undefined}
             onClick={() => save.mutate()}
           >
             {t("orgHome.assign", "Assign")}
@@ -912,18 +914,28 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
       {pooled.length > 0 && (
         <div className="mt-16 flex flex-col gap-8">
           <Text tone="secondary">
-            {t("orgHome.keyWeightsHint", "Each caller draws one key of a project by weight; a key that is refused or rate limited gives way.")}
+            {t(
+              "orgHome.keyPoolHint",
+              "Keys with priority 1 are used first and the next ones when those can't answer; keys of one priority share callers by weight.",
+            )}
           </Text>
           {options
             .filter((o) => pooled.includes(o.id))
             .map((o) => (
-              <Input
-                key={o.id}
-                label={t("orgHome.keyWeight", "Weight in {project}", { project: o.name })}
-                inputMode="numeric"
-                value={weights[o.id] ?? "1"}
-                onChange={(e) => setWeights({ ...weights, [o.id]: e.target.value.replace(/[^\d]/g, "") })}
-              />
+              <Fragment key={o.id}>
+                <Input
+                  label={t("orgHome.keyPriority", "Priority in {project}", { project: o.name })}
+                  inputMode="numeric"
+                  value={priorities[o.id] ?? "1"}
+                  onChange={(e) => setPriorities({ ...priorities, [o.id]: e.target.value.replace(/[^\d]/g, "") })}
+                />
+                <Input
+                  label={t("orgHome.keyWeight", "Weight in {project}", { project: o.name })}
+                  inputMode="numeric"
+                  value={weights[o.id] ?? "1"}
+                  onChange={(e) => setWeights({ ...weights, [o.id]: e.target.value.replace(/[^\d]/g, "") })}
+                />
+              </Fragment>
             ))}
         </div>
       )}
