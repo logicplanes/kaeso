@@ -4,14 +4,15 @@ import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
+import { disabledUntil } from "~/shell/disabled-until";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
 
 const transportName = (transport: string) =>
-  transport === "smtp" ? t("instance.transportSmtp", "SMTP server") : transport === "log" ? t("instance.transportLog", "Gateway log") : transport;
+  transport === "smtp" ? t("instance.transportSmtp", "SMTP server") : transport === "log" ? t("instance.transportLog", "None") : transport;
 
 const transportHint = (transport: string) =>
-  transport === "log" ? t("instance.transportLogHint", "Emails are written to the gateway's log, not sent.") : undefined;
+  transport === "log" ? t("instance.transportLogHint", "No email leaves this install; the gateway's log only names the kind of each.") : undefined;
 
 export function Mail({ settings }: { settings: SettingsView }) {
   const [open, setOpen] = useState(false);
@@ -30,7 +31,12 @@ export function Mail({ settings }: { settings: SettingsView }) {
           title={t("instance.sendTestEmail", "Send test email")}
           description={t("instance.sendTestEmailHint", "To you, or to an address you enter.")}
           control={
-            <Button size="sm" aria-label={t("instance.sendTestEmail", "Send test email")} onClick={() => setOpen(true)}>
+            <Button
+              size="sm"
+              aria-label={t("instance.sendTestEmail", "Send test email")}
+              {...disabledUntil(mail.transport === "log" ? t("instance.testEmailNeedsSmtp", "Set KAESO_MAIL_TRANSPORT and KAESO_SMTP_HOST first") : undefined)}
+              onClick={() => setOpen(true)}
+            >
               {t("instance.sendTestEmailShort", "Send")}
             </Button>
           }

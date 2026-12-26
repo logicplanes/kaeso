@@ -27,7 +27,7 @@ Für einen Server, den andere unter einer Domain erreichen, nutzen Sie stattdess
 
 Die Installation heißt `local` und ist jetzt die aktuelle Instanz Ihrer [Instanzliste](instance-list.md). Sie antwortet nur auf Ihrem Rechner, auf dem ersten freien Port ab 8080; `--port` wählt einen anderen. `--no-open` gibt den Einrichtungslink aus, ohne ihn zu öffnen.
 
-Eine lokale Installation versendet keine E-Mails. Links aus E-Mails, etwa einer Einladung, stehen stattdessen in `kaeso logs gateway`.
+Eine lokale Installation versendet keine E-Mails. Eine Einladung oder ein Anmeldelink erreicht also niemanden, und die Links stehen auch sonst nirgends. Damit E-Mails ankommen, [tragen Sie Ihren SMTP-Server](../self-hosting/email.md#smtp-einrichten) in die `.env` im Ordner der Installation ein.
 
 ## Anhalten und starten
 

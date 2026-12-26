@@ -56,10 +56,7 @@ async fn each_person_sees_the_emails_their_rights_let_them_receive() {
         .get("/me/notifications", &owner.cookie)
         .await
         .expect_status(StatusCode::OK);
-    assert_eq!(
-        mine.body["sends_email"], false,
-        "tests write emails to memory, not SMTP"
-    );
+    assert_eq!(mine.body["sends_email"], true);
     assert_eq!(
         areas(&mine.body),
         [

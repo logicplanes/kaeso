@@ -7,6 +7,7 @@ import { api, data } from "~/api/client";
 import type { MemberView } from "~/api/generated/types";
 import { orgMembersQuery, orgQuery, orgViewKey } from "~/api/queries/orgs";
 import { useApiMutation } from "~/auth/mutation";
+import { useSendsEmail } from "~/auth/sends-email";
 import { useOrgRights, useSession } from "~/auth/session";
 import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { common } from "~/i18n/common";
@@ -379,6 +380,7 @@ function DeleteOrgDialog({
       toast(t("org.delete.scheduled", "{name} is scheduled for deletion", { name: o.name }));
     },
   });
+  const mails = useSendsEmail();
   const matches = typed.trim() === name;
   return (
     <StepDialog
@@ -392,7 +394,9 @@ function DeleteOrgDialog({
       steps={[
         {
           id: "confirm",
-          description: t("org.delete.whatHint", "Members are told by email; it's deleted for good after {grace}.", { grace }),
+          description: mails
+            ? t("org.delete.whatHint", "Members are told by email; it's deleted for good after {grace}.", { grace })
+            : t("org.delete.whatHintNoMail", "Nobody is told by email here; it's deleted for good after {grace}.", { grace }),
           blockedReason: matches ? undefined : t("org.delete.typeName", "Type {name} to confirm", { name }),
           content: (
             <div className="flex flex-col gap-16">

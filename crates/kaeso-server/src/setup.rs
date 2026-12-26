@@ -24,6 +24,13 @@ async fn email_link(state: &AppState) {
     let Some(to) = state.config.setup.email() else {
         return;
     };
+    if !state.mailer.sends() {
+        tracing::warn!(
+            to,
+            "setup.email is set, but this install sends no email (KAESO_MAIL_TRANSPORT=log); run `kaeso-instance setup-link` where the gateway runs instead"
+        );
+        return;
+    }
     let url = match issue(state, Earlier::Keep).await {
         Ok(Some(url)) => url,
         Ok(None) => return,

@@ -179,7 +179,8 @@ pub struct ConfirmSsoView {
 pub struct ConfirmWays {
     #[doc = "With the account's password, and its second factor if it has one."]
     pub password: bool,
-    #[doc = "With a sign-in link sent to the account's verified email address."]
+    #[doc = "With a sign-in link sent to the account's verified email address. `false`\n\
+        while the install sends no email."]
     pub magic_link: bool,
     #[doc = "Through these orgs' identity providers, which the account is linked to;\n\
         listed only while `password`, `magic_link` and `set_password` are all\n\
@@ -188,7 +189,8 @@ pub struct ConfirmWays {
         `GET orgs/{org}/security`). The org that manages the account comes first."]
     pub sso: Vec<ConfirmSsoView>,
     #[doc = "The account has no password yet but can set one through a link sent to its\n\
-        email address (`POST auth/password-reset`), then confirm with it."]
+        email address (`POST auth/password-reset`), then confirm with it. `false` while\n\
+        the install sends no email."]
     pub set_password: bool,
 }
 
@@ -222,9 +224,15 @@ pub async fn confirm_ways(State(state): State<AppState>, ctx: Ctx) -> ApiResult<
         .collect();
     let mut ways = ConfirmWays {
         password: auth.password && user.password_hash.is_some(),
-        magic_link: auth.magic_link && user.email.is_some() && user.email_verified_at.is_some(),
+        magic_link: auth.magic_link
+            && state.mailer.sends()
+            && user.email.is_some()
+            && user.email_verified_at.is_some(),
         sso,
-        set_password: auth.password && user.password_hash.is_none() && user.email.is_some(),
+        set_password: auth.password
+            && state.mailer.sends()
+            && user.password_hash.is_none()
+            && user.email.is_some(),
     };
     let manager = match user.email.as_deref() {
         Some(email) => crate::services::managed::of_address(&state.pg, email).await?,

@@ -18,15 +18,20 @@ use crate::state::AppState;
 pub struct SignInMethodsView {
     #[doc = "Email and password."]
     pub password: bool,
-    #[doc = "A sign-in link by email."]
+    #[doc = "A sign-in link by email. `false` while the install sends no email."]
     pub magic_link: bool,
+    #[doc = "The install sends email. `false` when `mail.transport` is `log`: no sign-in\n\
+        link, reset link or invitation reaches anyone, and the operator prints\n\
+        them on the server instead."]
+    pub sends_email: bool,
     #[doc = "The organization that manages the address, at its verified domain,\n\
         requires SSO, so the page offers its provider alone: the account can't\n\
         sign in with a password or a sign-in link anywhere on the install."]
     pub sso_required: bool,
     #[doc = "The page offers to create an account (`auth/signup`). Without an\n\
         address: some address may. With one: this address may, by the\n\
-        instance's account creation setting and its domain."]
+        instance's account creation setting and its domain. `false` while the\n\
+        install sends no email, since the link to finish the account comes by email."]
     pub sign_up: bool,
     #[doc = "The identity provider the page offers, by name: the one of the org whose\n\
         verified domain the address is at, `null` when no org's is. Always\n\
@@ -117,9 +122,10 @@ fn install(state: &AppState, sign_up: bool, set_up: bool) -> SignInMethodsView {
     let demo = a.demo_user().is_some();
     SignInMethodsView {
         password: a.password,
-        magic_link: a.magic_link,
+        magic_link: a.magic_link && state.mailer.sends(),
+        sends_email: state.mailer.sends(),
         sso_required: false,
-        sign_up,
+        sign_up: sign_up && state.mailer.sends(),
         provider: None,
         set_up,
         demo,

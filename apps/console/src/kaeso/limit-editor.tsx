@@ -12,6 +12,7 @@ import { useModelPickerProviders, useOrgProviderKeys, useProviders } from "./pro
 import { USD } from "~/format/currency";
 import { currencySymbol } from "~/format/prices";
 import { limitKindLabel, limitUnit } from "~/format/labels";
+import { useSendsEmail } from "~/auth/sends-email";
 import { t } from "~/i18n";
 import { useOrgCurrency } from "./org-money";
 
@@ -261,6 +262,7 @@ export function LimitEditor({
   );
   const providers = useMemo(() => offered.map((p) => (listed.has(p.id) ? p : { ...p, searchOnly: true })), [offered, listed]);
   const timed = !fixedKind && !rate && !onlyPerSession(value.kind);
+  const mails = useSendsEmail();
   const alertsAt = value.alert_thresholds.length
     ? t("kaeso.limitEditor.alertsAt", "Alerts at {list}%", { list: value.alert_thresholds.join(", ") })
     : t("kaeso.limitEditor.noAlerts", "No alerts");
@@ -270,7 +272,9 @@ export function LimitEditor({
       description={
         value.period === "session"
           ? t("kaeso.limitEditor.sessionAlertHint", "Percent of the amount; at most one alert an hour, whichever session crosses it.")
-          : (alertHint ?? t("kaeso.limitEditor.alertAtHint", "Percent of the amount; owners, admins and key owners get an email at each."))
+          : !mails
+            ? t("kaeso.limitEditor.alertNoMail", "Percent of the amount; this install sends no email, so only webhooks get them.")
+            : (alertHint ?? t("kaeso.limitEditor.alertAtHint", "Percent of the amount; owners, admins and key owners get an email at each."))
       }
       value={value.alert_thresholds.map(String)}
       onValueChange={(tags) =>

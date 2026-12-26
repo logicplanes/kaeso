@@ -289,6 +289,27 @@ describe("AliasesTab", () => {
     expect(requests("DELETE", ONE_ALIAS).map((r) => r.params.alias)).toEqual(["al_newer"]);
   });
 
+  it("shows such an alias to someone who may only look with the names its models have, and nothing to do", async () => {
+    signedIn({ projectRights: without("models.manage") });
+    projectData({
+      aliases: [alias()],
+      unreadableAliases: [
+        {
+          ...UNREADABLE,
+          models: [
+            { catalogue_model_id: "cm_gone", target: "gpt-4-retired" },
+            { catalogue_model_id: "cm_deleted", target: null },
+          ],
+        },
+      ],
+    });
+    modelsApi({ models: models() });
+    await renderApp(projectPath("models?tab=aliases"));
+    const row = await screen.findByRole("gridcell", { name: /^private/ });
+    expect(within(row).getByText("gpt-4-retired"), "a model that is gone altogether has no name").toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions for private" })).not.toBeInTheDocument();
+  });
+
   it("shows the aliases of a gateway that doesn't know the field for unreadable ones yet", async () => {
     setUp();
     on("GET", ALIASES, page(aliases()));

@@ -62,6 +62,7 @@
   "limits.protection.burstsHint": "Weit mehr Anfragen in einer Minute als in den letzten Minuten der Sitzung.",
   "limits.protection.off": "Aus",
   "limits.protection.alert": "Warnen",
+  "limits.protection.alertHintNoMail": "An Webhooks; diese Installation sendet keine E-Mails",
   "limits.protection.alertHint": "E-Mail und Webhook an alle, die Limits verwalten",
   "limits.protection.slow": "Bremsen",
   "limits.protection.slowHint": "Ihre Anfragen warten 10 Minuten lang",

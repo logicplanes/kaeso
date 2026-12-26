@@ -36,7 +36,7 @@ export function NotificationsPage() {
         <>
           {!sends && (
             <Banner tone="neutral" title={t("account.noEmailTitle", "This install doesn't send email")}>
-              {t("account.noEmailHint", "It writes emails to its log instead; ask an instance admin to set up SMTP.")}
+              {t("account.noEmailHint", "None of these reach you; ask an instance admin to set up SMTP.")}
             </Banner>
           )}
           {settings.areas.map((area) => (

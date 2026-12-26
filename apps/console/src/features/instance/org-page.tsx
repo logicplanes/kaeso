@@ -26,6 +26,7 @@ import { isApiError } from "~/api/errors";
 import type { InstanceOrgUsage, InstanceOrgView } from "~/api/generated/types";
 import { instanceOrgMembersQuery, instanceOrgProjectsQuery, instanceOrgQuery, instanceOrgUsageQuery, instanceUsersQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
+import { useSendsEmail } from "~/auth/sends-email";
 import { useSession } from "~/auth/session";
 import { userStateLabel } from "~/format/labels";
 import { grantLabel } from "~/kaeso/grant";
@@ -499,6 +500,7 @@ function ScheduleDeletionDialog({ o, days, onClose }: { o: InstanceOrgView; days
       onClose();
     },
   });
+  const mails = useSendsEmail();
   const matches = typed.trim() === o.name;
   return (
     <StepDialog
@@ -525,7 +527,13 @@ function ScheduleDeletionDialog({ o, days, onClose }: { o: InstanceOrgView; days
                   { label: t("common.organization", "Organization"), value: o.name },
                   { label: t("common.members", "Members"), value: formatNumber(o.members) },
                   { label: t("common.projects", "Projects"), value: formatNumber(o.projects) },
-                  { label: t("instance.toldByEmail", "Told by email"), value: t("instance.toldByEmailWho", "Its members and the instance admins"), wrap: true },
+                  {
+                    label: t("instance.toldByEmail", "Told by email"),
+                    value: mails
+                      ? t("instance.toldByEmailWho", "Its members and the instance admins")
+                      : t("instance.toldByEmailNobody", "Nobody; this install sends no email"),
+                    wrap: true,
+                  },
                 ]}
               />
               <TypeToConfirm word={o.name} value={typed} onChange={setTyped} />

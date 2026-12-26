@@ -50,6 +50,7 @@ export function invite(overrides: Partial<InviteView> = {}): InviteView {
     id: "inv_1",
     email: "grace@example.com",
     status: "pending",
+    sends_email: true,
     created_at: NOW,
     expires_at: "2026-11-05T12:00:00Z",
     invited_by: USER,

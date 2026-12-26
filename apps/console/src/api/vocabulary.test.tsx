@@ -76,6 +76,18 @@ describe("the gateway's words in a German session", () => {
     expect(got.presets[0]).toMatchObject({ name: "Observer!", description: "" });
   });
 
+  it("translate a right's description also when the gateway gave it another name", async () => {
+    await speak("de");
+    const english = agents.account.categories[0]?.rights[0]?.description;
+    on("GET", "me/agents/catalogue", agents);
+    const german = data(await api.GET("/platform/v1/me/agents/catalogue")).account.categories[0]?.rights[0]?.description;
+    const categories = agents.account.categories.map((c) => ({ ...c, rights: c.rights.map((r) => ({ ...r, name: `${r.name}!` })) }));
+    on("GET", "me/agents/catalogue", { ...agents, account: { ...agents.account, categories } });
+    const got = data(await api.GET("/platform/v1/me/agents/catalogue")).account.categories[0]?.rights[0];
+    expect(got).toMatchObject({ name: `${agents.account.categories[0]?.rights[0]?.name}!`, description: german });
+    expect(german).not.toBe(english);
+  });
+
   it("name deleted people and roles in German, except in logged records", async () => {
     await speak("de");
     on("GET", "orgs/:org/members", paged([deleted()]));

@@ -12,7 +12,7 @@ use time::Duration;
 use utoipa::ToSchema;
 
 use super::setup::{hash_password, validate_email, validate_name};
-use super::{EmailSent, SignedIn, sign_in, throttle_ip};
+use super::{EmailSent, SignedIn, require_mail, sign_in, throttle_ip};
 use crate::auth::sessions::Method;
 use crate::auth::throttle::{self, EMAILS_PER_ADDRESS, EMAILS_PER_IP, TOKENS_PER_IP};
 use crate::platform::access::Ctx;
@@ -42,7 +42,7 @@ pub struct SignupRequest {
     path = "/auth/signup",
     summary = "Sends a link to create an account (or, for an existing account, a\n\
     sign-in link). Refused when the instance's account creation setting\n\
-    doesn't allow the address.",
+    doesn't allow the address, and on an install that sends no email.",
     tag = "auth",
     request_body = SignupRequest,
     responses((status = 200, body = EmailSent))
@@ -57,6 +57,10 @@ pub async fn request(
     if let Some(refused) = accounts::refuse_sign_up(&account_policy(&state).await?, &email) {
         return Err(refused);
     }
+    require_mail(
+        &state,
+        "This install sends no email; ask an administrator to invite you.",
+    )?;
     crate::services::managed::refuse_other_sign_in(&state.pg, &email).await?;
     let answer = Json(EmailSent {
         status: "email_sent",

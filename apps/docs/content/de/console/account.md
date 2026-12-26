@@ -150,7 +150,7 @@ Die Wochenübersicht und der monatliche Kostenbericht gehen nach ihrem eigenen Z
 
 Die [Webhooks](webhooks.md) einer Organisation bekommen ihre Benachrichtigungen ebenfalls, was immer hier jemand wählt.
 
-Schreibt die Installation E-Mails nur in ihr Protokoll, sagt die Seite das und bietet keine Auswahl. Ob E-Mails ankommen, prüft ein Instanz-Admin mit einer Test-E-Mail unter **Instanz** › **System** ([Test-E-Mail senden](../self-hosting/email.md#test-e-mail-senden)).
+Sendet die Installation keine E-Mails, sagt die Seite das und bietet keine Auswahl. Ob E-Mails ankommen, prüft ein Instanz-Admin mit einer Test-E-Mail unter **Instanz** › **System** ([Test-E-Mail senden](../self-hosting/email.md#test-e-mail-senden)).
 
 Um alle E-Mails zu einer Organisation außer Sicherheits-E-Mails zu stoppen, schalten Sie unter **Mitgliedschaften** für sie **Mir E-Mails zu dieser Organisation senden** aus. Solange die Organisation zur Löschung vorgemerkt ist, bleibt der Schalter, wie er ist, und er verlangt eine Anmeldung, die die Anforderungen der Organisation erfüllt.
 

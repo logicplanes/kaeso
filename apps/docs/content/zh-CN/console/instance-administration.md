@@ -84,7 +84,7 @@ Claude Code 或 Codex 等智能体通过 [MCP 服务器](../api/mcp.md)代表其
 | `KAESO_POSTGRES_POOL_SIZE` | 所有网关合计可打开的连接数超过 PostgreSQL 的 `max_connections`。如果前面有 PgBouncer 这样共享服务器连接的连接池，则没有问题 |
 | `KAESO_SMTP_FROM` | 邮件从 `localhost` 的地址发出 |
 | `KAESO_SMTP_TLS` | SMTP 密码以未加密方式发送到此网络之外的服务器 |
-| `KAESO_MAIL_TRANSPORT` | 密码登录已关闭，登录链接只写入日志 |
+| `KAESO_MAIL_TRANSPORT` | 密码登录已关闭，且实例不发送登录链接 |
 
 **模型数据**显示当前使用的 [KPMR](../kpmr/index.md) 数据：来源、获取时间、包含的模型数量、是否自动同步，以及上次同步及其错误（如有）。网关会自行保持数据最新，只有[配置](../self-hosting/configuration.md#kpmr)能改变其方式。**立即同步**会立即获取数据，并显示有多少价格发生了变化；这需要开启自动同步。如果无法访问 KPMR，则继续使用当前数据。
 
