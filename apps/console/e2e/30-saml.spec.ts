@@ -36,7 +36,9 @@ test("an identity provider is connected over SAML, and a new person signs in thr
   await page.getByRole("option", { name: /Join as Member/ }).click();
   await submitSteps(dialog, editing ? "Save" : "Connect");
   await expect(toastText(page, /Identity provider connected|Single sign-on saved/)).toBeVisible();
-  await expect(page.getByText("SAML 2.0", { exact: true })).toBeVisible();
+  // The toast is there while the dialog still leaves, and what is seen of it then has no role: the page itself says it.
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("SAML 2.0", { exact: true })).toBeVisible();
   await expect(page.getByText("Register it at the provider as the reply address.")).toBeVisible();
   verifyDomain("saml.example");
   await page.reload();

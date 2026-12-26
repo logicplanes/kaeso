@@ -688,6 +688,16 @@ describe("the organization overview", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/members`));
   });
 
+  it("links the members to no analytics for someone who can't see usage", async () => {
+    withRights(["org.view", "members.view"]);
+    usage();
+    models(0);
+    around();
+    await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByRole("heading", { name: "2 members, 1 invited" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "2 members, 1 invited" })).not.toBeInTheDocument();
+  });
+
   it("spreads the glance over three columns by its own width, not the window's, and keeps a German title whole", async () => {
     signedIn({ projects: fourProjects });
     usage();

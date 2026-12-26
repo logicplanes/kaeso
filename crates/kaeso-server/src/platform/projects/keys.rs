@@ -21,7 +21,7 @@ use crate::platform::keys::{
     validate_name,
 };
 use crate::platform::networks::{self, Parent};
-use crate::platform::pagination::{List, PageParams};
+use crate::platform::pagination::{List, ShortRowsParams};
 use crate::platform::params::{Path, Query};
 use crate::state::AppState;
 
@@ -705,14 +705,14 @@ fn search<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::E
     path = "/orgs/{org}/projects/{project}/keys",
     summary = "The project's keys.",
     tag = "projects",
-    params(("org" = OrgId, Path), ("project" = ProjectId, Path), PageParams, KeyFilterParams),
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), ShortRowsParams, KeyFilterParams),
     responses((status = 200, body = List<KeyView>))
 )]
 pub async fn list(
     State(state): State<AppState>,
     ctx: Ctx,
     Path(_p): Path<(String, String)>,
-    Query(page): Query<PageParams>,
+    Query(page): Query<ShortRowsParams>,
     Query(f): Query<KeyFilterParams>,
 ) -> ApiResult<Json<List<KeyView>>> {
     let page = page.page_of(f.ids.as_deref())?;

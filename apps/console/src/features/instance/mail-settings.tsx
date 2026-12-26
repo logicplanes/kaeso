@@ -59,8 +59,7 @@ function TestEmailDialog({ open, onOpenChange: setOpen }: { open: boolean; onOpe
       open={open}
       onOpenChange={setOpen}
       size="sm"
-      title={t("instance.testEmailTitle", "Send a test email")}
-      description={t("instance.testEmailHint", "Checks that the gateway can send mail.")}
+      title={t("instance.sendTestEmail", "Send test email")}
       onSubmit={() => !reason && send.mutate()}
       footer={
         <>

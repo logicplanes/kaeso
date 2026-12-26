@@ -261,11 +261,11 @@ describe("the test email", () => {
     on("POST", "instance/settings/test-email", { to: "owner@example.com" });
     const { user } = await renderApp(SYSTEM);
     await user.click(await screen.findByRole("button", { name: "Send test email" }));
-    const dialog = await screen.findByRole("dialog", { name: "Send a test email" });
+    const dialog = await screen.findByRole("dialog", { name: "Send test email" });
     await user.click(within(dialog).getByRole("button", { name: "Send test email" }));
     expect(await notifications().findByText("Test email sent to owner@example.com")).toBeInTheDocument();
     expect(requests("POST", "instance/settings/test-email").map((r) => r.body)).toEqual([{}]);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send a test email" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send test email" })).not.toBeInTheDocument());
   });
 
   it("sends one to a valid recipient from the keyboard", async () => {
@@ -274,7 +274,7 @@ describe("the test email", () => {
     on("POST", "instance/settings/test-email", ({ body }: { body: { to: string } }) => ({ to: body.to }));
     const { user } = await renderApp(SYSTEM);
     await user.click(await screen.findByRole("button", { name: "Send test email" }));
-    const dialog = await screen.findByRole("dialog", { name: "Send a test email" });
+    const dialog = await screen.findByRole("dialog", { name: "Send test email" });
     const input = within(dialog).getByRole("textbox", { name: /Recipient/ });
     await user.type(input, "ops");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Send test email" }), "Enter an email address, or leave it empty");
@@ -291,12 +291,12 @@ describe("the test email", () => {
     settingsApi();
     const { user } = await renderApp(SYSTEM);
     await user.click(await screen.findByRole("button", { name: "Send test email" }));
-    const dialog = await screen.findByRole("dialog", { name: "Send a test email" });
+    const dialog = await screen.findByRole("dialog", { name: "Send test email" });
     await user.type(within(dialog).getByRole("textbox", { name: /Recipient/ }), "ops");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send a test email" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send test email" })).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Send test email" }));
-    const again = await screen.findByRole("dialog", { name: "Send a test email" });
+    const again = await screen.findByRole("dialog", { name: "Send test email" });
     expect(within(again).getByRole("textbox", { name: /Recipient/ })).toHaveValue("");
     expect(within(again).getByRole("button", { name: "Send test email" })).not.toHaveAttribute("aria-disabled", "true");
   });
@@ -307,11 +307,11 @@ describe("the test email", () => {
     on("POST", "instance/settings/test-email", apiError(502, "mail_failed", "The mail server refused the connection."));
     const { user } = await renderApp(SYSTEM);
     await user.click(await screen.findByRole("button", { name: "Send test email" }));
-    const dialog = await screen.findByRole("dialog", { name: "Send a test email" });
+    const dialog = await screen.findByRole("dialog", { name: "Send test email" });
     await user.click(within(dialog).getByRole("button", { name: "Send test email" }));
     expect((await notifications().findAllByText("The mail server refused the connection.")).length).toBeGreaterThan(0);
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send a test email" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send test email" })).not.toBeInTheDocument());
   });
 });
 
@@ -334,7 +334,7 @@ describe("accounts", () => {
     await choose(user, "Account creation", "Allowed email domains");
     const dialog = await screen.findByRole("dialog", { name: "Allow email domains" });
     await hoverReason(user, within(dialog).getByRole("button", { name: "Allow domains" }), "Add at least one domain");
-    await user.type(within(dialog).getByRole("textbox", { name: "Allowed domains" }), "example.org,");
+    await user.type(within(dialog).getByRole("textbox", { name: "Domains" }), "example.org,");
     await user.click(within(dialog).getByRole("button", { name: "Allow domains" }));
     expect(await notifications().findByText("Allowed email domains can sign up")).toBeInTheDocument();
     expect(patches()).toEqual([{ account_creation: "allowed_domains", allowed_domains: ["example.org"] }]);
@@ -365,7 +365,7 @@ describe("accounts", () => {
     await screen.findByRole("combobox", { name: "Account creation" });
     await choose(user, "Account creation", "Allowed email domains");
     const dialog = await screen.findByRole("dialog", { name: "Allow email domains" });
-    await user.type(within(dialog).getByRole("textbox", { name: "Allowed domains" }), "localhost,");
+    await user.type(within(dialog).getByRole("textbox", { name: "Domains" }), "localhost,");
     expect(await within(dialog).findByText("Not a domain, like example.com or *.example.com")).toBeInTheDocument();
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(patches()).toEqual([]);
@@ -379,7 +379,7 @@ describe("accounts", () => {
     await user.click(screen.getByRole("button", { name: "Edit domains" }));
     const dialog = await screen.findByRole("dialog", { name: "Allowed domains" });
     await hoverReason(user, within(dialog).getByRole("button", { name: "Save domains" }), "No change to save");
-    await user.type(within(dialog).getByRole("textbox", { name: "Allowed domains" }), "@example.org ");
+    await user.type(within(dialog).getByRole("textbox", { name: "Domains" }), "@example.org ");
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(await notifications().findByText("Allowed domains saved")).toBeInTheDocument();
     expect(patches()).toEqual([{ allowed_domains: ["example.com", "*.example.net", "@example.org"] }]);

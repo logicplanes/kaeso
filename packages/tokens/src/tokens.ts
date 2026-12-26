@@ -25,7 +25,7 @@ export const neutral = {
   "ink-pressed": mode("#1a1a1a", "#d4d4d4"),
   "on-ink": mode(brand.color.light.onStrong, brand.color.dark.onStrong),
   focus: mode(brand.color.light.focus, brand.color.dark.focus),
-  overlay: mode("rgb(0 0 0 / 0.24)", "rgb(0 0 0 / 0.72)"),
+  overlay: mode("rgb(0 0 0 / 0.12)", "rgb(0 0 0 / 0.5)"),
   "panel-ring": mode(brand.color.light.border, "#1a1a1a"),
   "image-outline": mode("oklch(0 0 0 / 0.1)", "oklch(1 0 0 / 0.1)"),
   "toast-bg": mode("#0a0a0a", "#1c1c1c"),
@@ -356,19 +356,23 @@ export const lengths = [
   248, 260, 280, 320, 360, 400, 440, 480, 560, 640, 720, 760, 800,
 ] as const;
 
+/* Whatever lies over the page has one of three corners: a row or a tooltip, a layer that hangs on the control that opened it,
+   and a layer that takes the page's place. The names below keep one per part, so a part can be found by what it is. */
+const corner = { row: "8px", hanging: "14px", over: "20px" } as const;
+
 export const radius = {
   pill: "9999px",
   panel: "12px",
-  menu: "10px",
-  item: "4px",
-  popover: "10px",
-  dialog: "14px",
-  sheet: "10px",
+  menu: corner.hanging,
+  item: corner.row,
+  popover: corner.hanging,
+  dialog: corner.over,
+  sheet: corner.over,
   group: "12px",
   well: "4px",
-  tooltip: "8px",
-  palette: "14px",
-  "palette-item": "8px",
+  tooltip: corner.row,
+  palette: corner.over,
+  "palette-item": corner.row,
   sidebar: "8px",
   checkbox: "4px",
   org: "6px",
@@ -380,9 +384,9 @@ export const radius = {
   field: "18px",
   textarea: "10px",
   "cell-lg": "8px",
-  "tooltip-lg": "10px",
+  "tooltip-lg": corner.row,
   frame: "16px",
-  toast: "14px",
+  toast: corner.hanging,
 } as const;
 
 export const shadow = {
@@ -403,8 +407,14 @@ export const shadow = {
   "selector-hover": mode("inset 0 0 0 1px var(--k-line-field-hover)", "inset 0 0 0 1px var(--k-line-field-hover)"),
   frame: mode("0 0 0 1px var(--k-line)", "0 0 0 1px var(--k-line)"),
   xs: mode("0 0 0 1px var(--k-line)", "0 0 0 1px var(--k-line)"),
-  raised: mode("0 0 0 1px var(--k-line), 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.16)", "0 0 0 1px #262626, 0 16px 40px rgb(0 0 0 / 0.8)"),
-  dialog: mode("0 0 0 1px var(--k-line), 0 1px 2px rgb(0 0 0 / 0.04), 0 24px 48px -24px rgb(0 0 0 / 0.22)", "0 0 0 1px #2a2a2a, 0 32px 80px rgb(0 0 0 / 0.9)"),
+  raised: mode(
+    "0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px rgb(0 0 0 / 0.09)",
+    "0 0 0 1px #303030, inset 0 1px 0 rgb(255 255 255 / 0.06), 0 12px 32px rgb(0 0 0 / 0.6)",
+  ),
+  dialog: mode(
+    "0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.05), 0 24px 64px rgb(0 0 0 / 0.14)",
+    "0 0 0 1px #303030, inset 0 1px 0 rgb(255 255 255 / 0.06), 0 24px 64px rgb(0 0 0 / 0.6)",
+  ),
   panel: mode("0 0 0 1px var(--k-panel-ring)", "0 0 0 1px var(--k-panel-ring)"),
   segment: mode("inset 0 0 0 1px var(--k-line-strong)", "inset 0 0 0 1px var(--k-line-strong)"),
   toast: mode("inset 0 0 0 1px var(--k-toast-ring), 0 16px 40px -16px rgb(0 0 0 / 0.35)", "inset 0 0 0 1px var(--k-toast-ring), 0 16px 40px rgb(0 0 0 / 0.8)"),

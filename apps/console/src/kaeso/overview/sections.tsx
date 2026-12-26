@@ -1,46 +1,66 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  BarChart,
-  Button,
-  CellInset,
-  Dashboard,
-  DashboardCell,
-  RankList,
-  Readout,
-  Text,
-  UsageBreakdown,
-  wholeShares,
-  type RankItem,
-} from "@logicplanes/kaeso-ui";
+import { Button, CellInset, Dashboard, DashboardCell, RankList, Readout, Text, UsageBreakdown, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatDuration, formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
-import { bucketLabel, spansYears } from "~/format/buckets";
 import { errorKindLabel } from "~/format/labels";
 import { dayFormat, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
-import { ChartLine, DayContext, hourLabel, logsRange, MetricChart, rank, useOpenRow, type ChartView } from "./parts";
+import { usePhone } from "~/shell/use-phone";
+import { figureChange } from "./figures";
+import {
+  BESIDE,
+  CHART,
+  ChartLine,
+  DayContext,
+  FAILED,
+  logsRange,
+  MetricChart,
+  PHONE_CHART,
+  rank,
+  useOnce,
+  useRoom,
+  useOpenRow,
+  type ChartView,
+  type Drawn,
+} from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
-import { cacheHit, formatRate, formatShare, METRICS, metricTotal } from "./metrics";
+import { cacheHit, formatRate, formatShare, METRICS, metricTotal, type MetricId } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 const monthName = dayFormat({ month: "long" });
 const hourOf = utcTimeFormat({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const ROWS = 5;
-const LEAD_HEIGHT = 240;
 // A 95th percentile of a handful of requests is one slow request, not a slow hour.
 const BUSY_HOUR = 10;
 
-function FailedCell({ o }: { o: Overview }) {
+/** A view's leading chart: its line, the days before dotted, and by the day around a single one the log has no hours of. */
+function LeadChart({ o, id, drawn, height, none }: { o: Overview; id: MetricId; drawn?: Drawn; height?: number; none?: string }) {
   const [view, setView] = useState<ChartView>("chart");
-  const title = t("kaeso.overview.failed", "Failed requests");
-  const withYear = spansYears(o.from, o.to, o.g);
+  const phone = usePhone();
+  const context = o.context && !o.step ? o.context : undefined;
+  const look = { o, height: height ?? (phone ? PHONE_CHART : CHART), view, ...(drawn ? { drawn } : {}) };
+  // The small one stands alone: a second line in it says less than it hides.
+  const compared = !context && height === undefined;
+  return (
+    <div className="mt-auto flex flex-col">
+      <ChartLine o={o} context={!!context} compared={compared} view={view} onView={setView} />
+      <CellInset>
+        <div className="mt-8">
+          {context ? <DayContext {...look} context={context} metric={id} /> : <MetricChart {...look} id={id} previous={compared} none={none} />}
+        </div>
+      </CellInset>
+    </div>
+  );
+}
+
+function FailedCell({ o }: { o: Overview }) {
   return (
     <DashboardCell
       className="col-span-full"
-      title={title}
+      title={FAILED.label()}
       {...(o.project && o.showErrors ? { href: `${projectPath(o.org, o.project)}/logs?failed=true&${logsRange(o)}` } : {})}
     >
       <Readout
@@ -48,35 +68,14 @@ function FailedCell({ o }: { o: Overview }) {
           ? { value: "—" }
           : {
               value: formatNumber(o.now.errors),
+              change: figureChange("errors", o.against, o.now.requests > 0).change,
               detail: o.now.requests
                 ? t("kaeso.overview.ofRequests", "{rate} of requests", { rate: formatRate(o.now.errors / o.now.requests) })
                 : t("kaeso.usage.noRequests", "No requests in this period"),
             })}
         loading={o.loading}
       />
-      <CellInset grow>
-        <div className="mt-auto flex flex-col">
-          <ChartLine o={o} compared={false} view={view} onView={setView} />
-          <div className="mt-8">
-            <BarChart
-              view={view}
-              aria-label={t("kaeso.overview.failedPerBucket", "Failed requests over the period")}
-              categories={o.points.map((p) => (o.step ? hourLabel(p.t) : bucketLabel(utcDay(p.t), o.g, withYear)))}
-              dates={o.points.map((p) => p.t)}
-              series={[{ id: "failed", label: title, color: METRICS.errors.color, values: o.points.map((p) => p.row?.errors ?? 0) }]}
-              shares={false}
-              height={LEAD_HEIGHT}
-              formatValue={formatNumber}
-              loading={o.pointsLoading}
-              error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
-              onRetry={() => void o.daily.refetch()}
-              // Without its days it is a plain plate: they would stand at zero.
-              empty={o.pointsLoading || o.now.errors === 0}
-              emptyText={t("project.overview.noErrors", "No failed requests")}
-            />
-          </div>
-        </div>
-      </CellInset>
+      <LeadChart o={o} id="errors" drawn={FAILED} {...(o.now.errors ? {} : { none: t("project.overview.noErrors", "No failed requests") })} />
     </DashboardCell>
   );
 }
@@ -95,6 +94,7 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
     value: formatNumber(n),
     share: n,
   }));
+  const room = useRoom(failures.isPending, items.length);
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={title}>
@@ -104,7 +104,7 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
         loading={failures.isPending}
         error={failures.isError}
         onRetry={failures.refetch}
-        rows={ROWS}
+        rows={room}
         empty={t("project.overview.noErrors", "No failed requests")}
         {...(logs
           ? { onOpen: (kind: string) => void navigate({ href: `${logs}?failed=true${kind ? `&error=${encodeURIComponent(kind)}` : ""}&${logsRange(o)}` }) }
@@ -114,20 +114,21 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
   );
 }
 
-function FailedByCell({ o }: { o: Overview }) {
+function FailedByCell({ o, wide }: { o: Overview; wide: boolean }) {
   const dim = o.project ? "model" : "project";
   const title = o.project ? t("kaeso.overview.failedByModel", "Failed requests by model") : t("kaeso.overview.failedByProject", "Failed requests by project");
   const r = rank(o, dim, "errors", ROWS);
+  const room = useRoom(r.loading, r.items.length);
   const open = useOpenRow(o, dim, true);
   return (
-    <DashboardCell className="@dashboard-2:col-span-1" title={title}>
+    <DashboardCell className={wide ? "col-span-full" : "@dashboard-2:col-span-1"} title={title}>
       <RankList
         aria-label={title}
         items={r.items}
         loading={r.loading}
         error={r.failed}
         onRetry={r.retry}
-        rows={ROWS}
+        rows={room}
         empty={t("project.overview.noErrors", "No failed requests")}
         {...(open ? { onOpen: open } : {})}
       />
@@ -148,9 +149,10 @@ function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<
       id: b.start,
       label: <span className="min-w-0 truncate">{hourOf(new Date(b.start))}</span>,
       secondary: t("kaeso.analytics.ofRequests", "{requests} requests", { requests: formatNumber(b.requests) }),
-      value: formatDuration(b.p95),
-      share: b.p95,
+      // No plate behind them: the slowest hours are all nearly as slow.
+      value: formatDuration(b.p95, { decimals: 1 }),
     }));
+  const room = useRoom(hours.isPending, items.length);
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   // Every listed hour is one of these.
   const p95 = new Map(all.map((b) => [b.start, b.p95]));
@@ -162,7 +164,7 @@ function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<
         loading={hours.isPending}
         error={hours.isError}
         onRetry={hours.refetch}
-        rows={ROWS}
+        rows={room}
         empty={t("kaeso.overview.nothing", "Nothing in this period")}
         {...(logs
           ? {
@@ -179,59 +181,52 @@ function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<
 }
 
 export function Reliability({ o }: { o: Overview }) {
+  const phone = usePhone();
+  const kinds = useOnce(!o.failures?.isPending);
+  const above = useOnce(kinds && !o.hours?.isPending);
   return (
     <Dashboard aria-label={t("kaeso.overview.reliability", "Reliability")} busy={o.refreshing} columns={2} headingLevel={2} surface="cards">
       <FailedCell o={o} />
       {o.failures && <KindsCell o={o} failures={o.failures} />}
-      <FailedByCell o={o} />
-      {o.hours && <SlowestCell o={o} hours={o.hours} className={o.failures ? "col-span-full" : "@dashboard-2:col-span-1"} />}
+      {/* Two short lists beside each other, and the one with names and changes over the whole width. */}
+      {o.hours && (kinds || !phone) && <SlowestCell o={o} hours={o.hours} className={kinds ? "@dashboard-2:col-span-1" : BESIDE} />}
+      {above && <FailedByCell o={o} wide={!!o.failures === !!o.hours} />}
     </Dashboard>
   );
 }
 
 function CostCell({ o }: { o: Overview }) {
-  const [view, setView] = useState<ChartView>("chart");
   const cost = metricTotal("cost", o.rows);
+  const priced = o.now.requests - o.now.unpriced;
+  const each = priced > 0 ? t("kaeso.overview.costEach", "{amount} per request", { amount: METRICS.cost.format(cost / priced, o.money) }) : undefined;
   return (
     <DashboardCell className="col-span-full" title={METRICS.cost.label()}>
-      <Readout value={o.lost ? "—" : METRICS.cost.format(cost, o.money)} loading={o.loading} />
-      <CellInset grow>
-        <ChartLine o={o} context={!!o.context && !o.step} compared={!o.context || !!o.step} view={view} onView={setView} />
-        <div className="mt-8">
-          {o.context && !o.step ? (
-            <DayContext o={o} context={o.context} metric="cost" height={LEAD_HEIGHT} view={view} />
-          ) : (
-            <MetricChart o={o} id="cost" height={LEAD_HEIGHT} view={view} />
-          )}
-        </div>
-      </CellInset>
+      <Readout
+        {...(o.lost
+          ? { value: "—" }
+          : {
+              value: METRICS.cost.format(cost, o.money),
+              change: figureChange("cost", o.against, o.now.requests > 0).change,
+              detail: each ?? (o.now.requests ? undefined : t("kaeso.usage.noRequests", "No requests in this period")),
+            })}
+        loading={o.loading}
+      />
+      <LeadChart o={o} id="cost" />
     </DashboardCell>
   );
 }
 
-function CacheCell({ o }: { o: Overview }) {
-  const [view, setView] = useState<ChartView>("chart");
+function CacheCell({ o, className }: { o: Overview; className: string }) {
   const hit = cacheHit(o.rows);
   const read = o.rows.reduce((a, r) => a + r.cache_read_tokens, 0);
   return (
-    <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.overview.cacheHit", "Cache hit")}>
+    <DashboardCell className={className} title={t("kaeso.overview.cacheHit", "Cache hit")}>
       <Readout
         value={hit === null ? "—" : formatShare(hit)}
         {...(o.lost ? {} : { detail: t("kaeso.overview.cacheRead", "{tokens} input tokens from cache", { tokens: formatTokens(read) }) })}
         loading={o.loading}
       />
-      <CellInset grow>
-        <div className="mt-auto flex flex-col">
-          <ChartLine o={o} context={!!o.context && !o.step} compared={false} view={view} onView={setView} />
-          <div className="mt-8">
-            {o.context && !o.step ? (
-              <DayContext o={o} context={o.context} metric="cache" height={132} view={view} />
-            ) : (
-              <MetricChart o={o} id="cache" height={132} previous={false} view={view} />
-            )}
-          </div>
-        </div>
-      </CellInset>
+      <LeadChart o={o} id="cache" height={132} />
     </DashboardCell>
   );
 }
@@ -280,13 +275,16 @@ export const efficiencyTitle = (o: Pick<Overview, "showCost">) =>
   o.showCost ? t("kaeso.overview.costEfficiency", "Cost and efficiency") : t("kaeso.overview.efficiency", "Efficiency");
 
 export function Efficiency({ o }: { o: Overview }) {
+  const phone = usePhone();
+  const ranking = o.grouped[o.project ? "model" : "project"];
+  const split = useOnce(!o.showCost || (!!ranking && !ranking.isPending && !o.namesLoading));
   return (
     <Dashboard aria-label={efficiencyTitle(o)} busy={o.refreshing} columns={2} headingLevel={2} surface="cards">
       {o.showCost && <CostCell o={o} />}
       {o.showCost && <ForecastCell o={o} />}
       <TokenCell o={o} />
       {o.showCost && <CostSplitCell o={o} />}
-      <CacheCell o={o} />
+      {(split || !phone) && <CacheCell o={o} className={split ? "@dashboard-2:col-span-1" : BESIDE} />}
     </Dashboard>
   );
 }
@@ -328,6 +326,7 @@ function CostSplitCell({ o }: { o: Overview }) {
   const dim = o.project ? "model" : "project";
   const title = o.project ? t("kaeso.overview.costByModel", "Cost by model") : t("kaeso.overview.costByProject", "Cost by project");
   const r = rank(o, dim, "cost", ROWS);
+  const room = useRoom(r.loading, r.items.length);
   const open = useOpenRow(o, dim, false);
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={title}>
@@ -337,7 +336,7 @@ function CostSplitCell({ o }: { o: Overview }) {
         loading={r.loading}
         error={r.failed}
         onRetry={r.retry}
-        rows={ROWS}
+        rows={room}
         empty={t("kaeso.overview.noCost", "No cost in this period")}
         {...(open ? { onOpen: open } : {})}
       />

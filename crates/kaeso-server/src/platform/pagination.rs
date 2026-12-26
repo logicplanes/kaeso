@@ -8,12 +8,24 @@ use super::error::ApiError;
 
 pub const DEFAULT_LIMIT: u32 = 20;
 pub const MAX_LIMIT: u32 = 100;
+// For lists whose rows are short and read in one statement, such as members: one answer can hold the whole list.
+pub const MAX_LIMIT_SHORT_ROWS: u32 = 1000;
 
 #[derive(Clone, Debug, Default, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct PageParams {
     #[doc = "How many items to return, 1 to 100. Default 20."]
     #[param(minimum = 1, maximum = 100, example = 20)]
+    pub limit: Option<u32>,
+    #[doc = "The `next_cursor` of the previous page."]
+    pub after: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ShortRowsParams {
+    #[doc = "How many items to return, 1 to 1000. Default 20."]
+    #[param(minimum = 1, maximum = 1000, example = 20)]
     pub limit: Option<u32>,
     #[doc = "The `next_cursor` of the previous page."]
     pub after: Option<String>,
@@ -30,34 +42,61 @@ impl PageParams {
         self.page_by(decode)
     }
 
-    // A list narrowed to `ids` answers with all of them unless the caller asks for less.
     pub fn page_of(&self, ids: Option<&[Uuid]>) -> Result<Page, ApiError> {
-        let mut page = self.page()?;
-        if ids.is_some() && self.limit.is_none() {
-            page.limit = MAX_LIMIT;
-        }
-        Ok(page)
+        Ok(self.page()?.holding(ids, self.limit))
     }
 
     pub fn page_by<C>(&self, decode: impl Fn(&str) -> Option<C>) -> Result<Page<C>, ApiError> {
-        let limit = self.limit.unwrap_or(DEFAULT_LIMIT);
-        if !(1..=MAX_LIMIT).contains(&limit) {
-            return Err(ApiError::invalid(
-                "limit",
-                format!("`limit` must be between 1 and {MAX_LIMIT}."),
-            ));
-        }
-        let after = match &self.after {
-            None => None,
-            Some(c) => Some(decode(c).ok_or_else(|| {
-                ApiError::invalid("after", "`after` is not a cursor from a previous page.")
-            })?),
-        };
-        Ok(Page { limit, after })
+        checked(self.limit, MAX_LIMIT, self.after.as_deref(), decode)
     }
 }
 
+impl ShortRowsParams {
+    pub fn page(&self) -> Result<Page, ApiError> {
+        checked(
+            self.limit,
+            MAX_LIMIT_SHORT_ROWS,
+            self.after.as_deref(),
+            decode,
+        )
+    }
+
+    pub fn page_of(&self, ids: Option<&[Uuid]>) -> Result<Page, ApiError> {
+        Ok(self.page()?.holding(ids, self.limit))
+    }
+}
+
+fn checked<C>(
+    limit: Option<u32>,
+    max: u32,
+    after: Option<&str>,
+    decode: impl Fn(&str) -> Option<C>,
+) -> Result<Page<C>, ApiError> {
+    let limit = limit.unwrap_or(DEFAULT_LIMIT);
+    if !(1..=max).contains(&limit) {
+        return Err(ApiError::invalid(
+            "limit",
+            format!("`limit` must be between 1 and {max}."),
+        ));
+    }
+    let after = match after {
+        None => None,
+        Some(c) => Some(decode(c).ok_or_else(|| {
+            ApiError::invalid("after", "`after` is not a cursor from a previous page.")
+        })?),
+    };
+    Ok(Page { limit, after })
+}
+
 impl<C> Page<C> {
+    // A list narrowed to `ids` answers with all of them unless the caller asks for less.
+    fn holding(mut self, ids: Option<&[Uuid]>, asked: Option<u32>) -> Page<C> {
+        if ids.is_some() && asked.is_none() {
+            self.limit = MAX_LIMIT;
+        }
+        self
+    }
+
     pub fn fetch(&self) -> i64 {
         i64::from(self.limit) + 1
     }
@@ -164,6 +203,30 @@ mod tests {
             .unwrap()
             .after,
             Some(id)
+        );
+    }
+
+    #[test]
+    fn a_list_of_short_rows_goes_up_to_a_thousand_and_names_its_own_limit() {
+        let asked = |limit| ShortRowsParams { limit, after: None };
+        assert_eq!(asked(None).page().unwrap().limit, DEFAULT_LIMIT);
+        assert_eq!(asked(Some(1000)).page().unwrap().limit, 1000);
+        assert_eq!(asked(None).page_of(Some(&[])).unwrap().limit, MAX_LIMIT);
+        let refused = |e: ApiError| match e {
+            ApiError::InvalidRequest { message, .. } => message,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            refused(asked(Some(1001)).page().unwrap_err()),
+            "`limit` must be between 1 and 1000."
+        );
+        let long = PageParams {
+            limit: Some(101),
+            after: None,
+        };
+        assert_eq!(
+            refused(long.page().unwrap_err()),
+            "`limit` must be between 1 and 100."
         );
     }
 

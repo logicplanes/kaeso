@@ -1,5 +1,6 @@
 import { viewingAs } from "~/auth/view-as";
 import { readStoredJson, writeStored } from "~/storage";
+import { AREAS_KEY } from "./areas";
 
 export const LAST_PLACE_KEY = "kaeso:last";
 export const PROJECT_ROWS_KEY = "kaeso:sidebar-projects";
@@ -15,6 +16,15 @@ export function readLast(): LastPlace | null {
   const value = readStoredJson(LAST_PLACE_KEY) as Partial<LastPlace> | null;
   if (typeof value?.org !== "string" || !value.org) return null;
   return typeof value.project === "string" && value.project ? { org: value.org, project: value.project } : { org: value.org };
+}
+
+/** The project last used in an organization, also once one of the organization's own pages is the last place. */
+export function lastProject(org: string | undefined): string | undefined {
+  if (!org) return undefined;
+  const last = readLast();
+  if (last?.org === org && last.project) return last.project;
+  const left = (readStoredJson(AREAS_KEY) as Record<string, { project?: unknown } | null> | null)?.[org]?.project;
+  return typeof left === "string" ? left.split("/")[0] || undefined : undefined;
 }
 
 export function writeLast(place: LastPlace): void {

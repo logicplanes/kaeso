@@ -329,7 +329,7 @@ export function GatewayCreate({ org, project }: { org: string; project: string }
         },
         { label: t("shell.create.models", "Add models"), icon: icons.model, href: `${base}/models?add=true`, allowed: may("models.view", "models.manage") },
         { label: t("shell.create.alias", "Create alias"), icon: icons.alias, href: `${base}/models/aliases/new`, allowed: may("models.view", "models.manage") },
-        { label: t("shell.create.prompt", "New prompt"), icon: icons.pdf, href: `${base}/prompts?add=true`, allowed: may("prompts.view", "prompts.manage") },
+        { label: t("shell.create.prompt", "Create prompt"), icon: icons.pdf, href: `${base}/prompts?add=true`, allowed: may("prompts.view", "prompts.manage") },
         { label: t("shell.create.source", "Add source"), icon: icons.source, href: `${base}/sources?add=true`, allowed: may("sources.view", "sources.manage") },
         { label: t("shell.create.limit", "Add limit"), icon: icons.limit, href: `${base}/limits?add=true`, allowed: may("limits.view", "limits.manage") },
       ]}

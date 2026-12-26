@@ -1,22 +1,41 @@
 import type { SortingState } from "@logicplanes/kaeso-ui";
+import { formatLocale } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { USD, type Money } from "~/format/currency";
 import { t } from "~/i18n";
+import { costUnknown } from "./media-usage";
+import { cacheHit } from "./overview/metrics";
 import { totalTokens } from "./tokens";
 import { TWO_LINES } from "./two-lines";
+
+/** The share of a row's requests that failed; null without requests. */
+export const failureRate = (r: UsageRow): number | null => (r.requests ? r.errors / r.requests : null);
+
+export const tokensEach = (r: UsageRow): number | null => (r.requests ? totalTokens(r) / r.requests : null);
+
+/** What a request with a known price cost, in the organization's currency. */
+export const costEach = (r: UsageRow): number | null =>
+  r.converted_cost && !costUnknown(r) && r.requests > r.unpriced ? Number(r.converted_cost) / (r.requests - r.unpriced) : null;
+
+/** The share of the input read from the cache; null without input, and for a route that never caches. */
+export const inputCached = (r: UsageRow): number | null => (r.cache_hit_rate === undefined ? cacheHit([r]) : r.cache_hit_rate);
 
 // The number each sortable usage column orders by; null for what isn't known, which sorts last.
 const SORT_VALUE: Record<string, (r: UsageRow) => number | null> = {
   requests: (r) => r.requests,
   errors: (r) => r.errors,
   tokens: (r) => totalTokens(r),
-  cache: (r) => r.cache_hit_rate ?? null,
+  share: (r) => r.requests,
+  rate: failureRate,
+  per: tokensEach,
+  unit: costEach,
+  cache: inputCached,
   // Cost is a decimal string; one the gateway can't price has none.
   cost: (r) => (r.converted_cost ? Number(r.converted_cost) : null),
 };
 
-/** Whether a usage table's column sorts: the numeric ones. */
-export const sortsUsage = (id: string): boolean => id in SORT_VALUE;
+/** Whether a usage table's column sorts: the numeric ones, the change and the name. */
+export const sortsUsage = (id: string): boolean => id in SORT_VALUE || id === "change" || id === "name";
 
 /** On a phone a name takes a second line before it is cut. */
 export const nameLines = (phone: boolean) => (phone ? { className: TWO_LINES } : { truncate: true });
@@ -27,10 +46,16 @@ export function usagePriority(column: "requests" | "errors" | "tokens", metric: 
   return column === counted ? 1 : 2;
 }
 
-/** The rows in the table's order: as given, or by the sorted column with unknown values last. */
-export function sortUsage(rows: UsageRow[], sorting: SortingState): UsageRow[] {
+/** The rows in the table's order: as given, or by the sorted column with unknown values last. `own` reads what a row alone doesn't say. */
+export function sortUsage(
+  rows: UsageRow[],
+  sorting: SortingState,
+  own: { change?: (r: UsageRow) => number | null; name?: (r: UsageRow) => string } = {},
+): UsageRow[] {
   const by = sorting[0];
-  const value = by ? SORT_VALUE[by.id] : undefined;
+  const { name } = own;
+  if (by?.id === "name" && name) return [...rows].sort((a, b) => name(a).localeCompare(name(b), formatLocale()) * (by.desc ? -1 : 1));
+  const value = by?.id === "change" ? own.change : by ? SORT_VALUE[by.id] : undefined;
   if (!by || !value) return rows;
   return [...rows].sort((a, b) => {
     const x = value(a);

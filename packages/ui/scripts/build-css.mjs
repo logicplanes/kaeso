@@ -79,5 +79,12 @@ if (published.compiler.build(documented) !== css) {
     `foundations/*.md documents utilities that dist/styles.css lacks: ${missing.join(" ")}. Add them to src/styles/tailwind.css with @source inline(...).`,
   );
 }
-writeFileSync(join(dist, "styles.css"), optimize(css, { file: join(dist, "styles.css"), minify: true }).code);
+// Tailwind registers the parts of a shadow, a ring and a weight that no utility here ever reads: they stay out of what is sent.
+function withoutUnread(sheet) {
+  const read = (name) => sheet.includes(`var(${name}`);
+  return sheet
+    .replace(/@property (--tw-[\w-]+)\{[^}]*\}/g, (rule, name) => (read(name) ? rule : ""))
+    .replace(/(?<=[{;])(--tw-[\w-]+):[^;{}]*(?:;|(?=\}))/g, (declaration, name) => (read(name) ? declaration : ""));
+}
+writeFileSync(join(dist, "styles.css"), withoutUnread(optimize(css, { file: join(dist, "styles.css"), minify: true }).code));
 console.log("@logicplanes/kaeso-ui: wrote styles.css, tailwind.css and fonts");

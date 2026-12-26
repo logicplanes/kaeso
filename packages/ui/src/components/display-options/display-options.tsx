@@ -61,7 +61,7 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
     <RaisedContent>
       <div ref={inline ? undefined : focusFirst} className="flex w-320 max-w-(--available-width) flex-col max-sm:w-full max-sm:max-w-none">
         {view && (
-          <div className="p-12 pb-8 max-sm:px-16">
+          <div className="p-16 pb-8 foot:px-20">
             <Segmented
               aria-label={t("displayOptions.view", "View")}
               options={view.options}
@@ -73,7 +73,7 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
           </div>
         )}
         {rows && rows.length > 0 && (
-          <div className="flex flex-col px-12 py-4 max-sm:px-16">
+          <div className="flex flex-col px-16 py-4 foot:px-20">
             {rows.map((r) => (
               <div key={r.label} className="flex h-40 items-center justify-between gap-12">
                 <span className="flex min-w-0 items-center gap-8 text-body text-fg">
@@ -94,14 +94,14 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
           </div>
         )}
         {toggles && toggles.length > 0 && (
-          <div className="flex flex-col px-12 py-4 max-sm:px-16 not-first:hairline-t">
+          <div className="flex flex-col px-16 py-4 foot:px-20 not-first:hairline-t">
             {toggles.map((toggle) => (
               <Switch key={toggle.label} label={toggle.label} checked={toggle.checked} onCheckedChange={toggle.onChange} className="h-40" />
             ))}
           </div>
         )}
         {properties && (
-          <div className="flex flex-col gap-8 p-12 max-sm:px-16 not-first:hairline-t">
+          <div className="flex flex-col gap-8 p-16 foot:px-20 not-first:hairline-t">
             <span className="text-small font-medium text-fg-secondary">{t("displayOptions.properties", "Display properties")}</span>
             <div className="flex flex-wrap gap-6">
               {properties.options.map((o) => {
@@ -135,7 +135,7 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
             )}
           </div>
         )}
-        {footer && <div className="p-12 hairline-t max-sm:px-16">{footer}</div>}
+        {footer && <div className="p-16 hairline-t foot:px-20">{footer}</div>}
       </div>
     </RaisedContent>
   );
@@ -147,7 +147,7 @@ export const DisplayOptions = forwardRef<HTMLElement, DisplayOptionsProps>(funct
     devWarn("DisplayOptions: pass view, rows, toggles or properties; an empty panel is never useful.");
   if (inline) {
     return (
-      <div ref={ref as Ref<HTMLDivElement>} className={cn("rounded-popover bg-raised shadow-raised")}>
+      <div ref={ref as Ref<HTMLDivElement>} className={cn("rounded-popover layer-tone bg-raised shadow-raised")}>
         <Panel {...props} inline />
       </div>
     );

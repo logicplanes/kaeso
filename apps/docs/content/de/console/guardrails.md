@@ -33,7 +33,7 @@ Eingebaute Regeln finden Secrets und personenbezogene Daten in einer Anfrage, oh
 
 | Detektor | Findet |
 | --- | --- |
-| Secrets und API-Schlüssel | Schlüssel der Anbieter, die Kaeso unterstützt, und Kaesos eigene `sk-kso-…`-Schlüssel, AWS-Zugriffsschlüssel-IDs, GitHub- und GitLab-Tokens als `[API_KEY_1]`; PEM-Blöcke privater Schlüssel als `[PRIVATE_KEY_1]`; JSON Web Tokens als `[TOKEN_1]` |
+| Geheimnisse und API-Schlüssel | Schlüssel der Anbieter, die Kaeso unterstützt, und Kaesos eigene `sk-kso-…`-Schlüssel, AWS-Zugriffsschlüssel-IDs, GitHub- und GitLab-Tokens als `[API_KEY_1]`; PEM-Blöcke privater Schlüssel als `[PRIVATE_KEY_1]`; JSON Web Tokens als `[TOKEN_1]` |
 | E-Mail-Adressen | Adressen wie `ada@example.com`, als `[EMAIL_1]` |
 | Telefonnummern | Nummern in E.164, etwa `+4930123456`, als `[PHONE_1]` |
 | IBANs | IBANs, deren Mod-97-Prüfung stimmt, als `[IBAN_1]` |

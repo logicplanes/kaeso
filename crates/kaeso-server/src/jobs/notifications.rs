@@ -427,10 +427,7 @@ async fn weekly_summary(
     let mut top: Vec<(String, i64)> = models.into_iter().collect();
     top.sort_by_key(|m| std::cmp::Reverse(m.1));
     let open = projects.first().map_or_else(String::new, |(_, org, _)| {
-        format!(
-            "{}/analytics/breakdown?from={from}&to={to}&by=project",
-            org_path(*org)
-        )
+        format!("{}/analytics/projects?from={from}&to={to}", org_path(*org))
     });
     let fact = Fact::WeeklySummary {
         from,

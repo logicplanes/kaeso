@@ -8,6 +8,7 @@ import { RaisedContent } from "../../utils/inset.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Delta } from "../stat/delta.js";
 import { SwapValue, textOf } from "./swap-value.js";
+import { LeadAlone } from "./lead-alone.js";
 
 export const KAESO_DASHBOARD_VARIANTS = {
   surface: {
@@ -84,6 +85,51 @@ export const Dashboard = forwardRef<
 });
 Dashboard.displayName = "Dashboard";
 
+/** The line over what a cell holds: its name, a link where there is more, and its actions. A cell draws one itself; a second one names a chart under a figure. */
+export const CellHeader = forwardRef<
+  HTMLElement,
+  { title?: ReactNode | undefined; href?: string | undefined; actions?: ReactNode | undefined; sub?: boolean | undefined }
+>(function CellHeader({ title, href, actions, sub }, ref) {
+  const Link = useLinkComponent();
+  const Heading = `h${useContext(HeadingLevel) + Number(!!sub)}` as "h3";
+  return (
+    // A title is never cut: one too long for its cell wraps, beside other cells too, rather than lose its end.
+    <header
+      ref={ref}
+      className={cn(
+        "flex min-w-0 items-start justify-between gap-12",
+        sub && "mt-12",
+        actions ? "pr-0" : "pr-12",
+        href ? "pl-8" : "pl-12",
+        href ? "foot:-ml-4 foot:pl-0" : "foot:pl-0",
+      )}
+    >
+      {title &&
+        (href ? (
+          <Heading className="min-w-0">
+            <Link
+              href={href}
+              className="group relative inline-flex max-w-full items-center gap-2 rounded-cell px-4 py-2 text-body font-medium text-fg transition-control tap-target focus-ring"
+            >
+              <span className="min-w-0 wrap-break-word">
+                {title}
+                <Icon
+                  icon={icons.chevronRight}
+                  size="xs"
+                  className="ml-2 inline-block align-middle text-fg-secondary transition-control group-hover:translate-x-1 group-hover:text-fg"
+                />
+              </span>
+            </Link>
+          </Heading>
+        ) : (
+          <Heading className="min-w-0 py-2 text-body font-medium wrap-break-word text-fg">{title}</Heading>
+        ))}
+      {actions && <div className="flex h-24 shrink-0 items-center gap-4 foot:phone-ends-flush">{actions}</div>}
+    </header>
+  );
+});
+CellHeader.displayName = "CellHeader";
+
 export const DashboardCell = forwardRef<
   HTMLElement,
   {
@@ -95,56 +141,31 @@ export const DashboardCell = forwardRef<
     className?: string | undefined;
   }
 >(function DashboardCell({ title, href, actions, lead, children, className }, ref) {
-  const Link = useLinkComponent();
-  const Heading = useContext(HeadingLevel) === 2 ? "h2" : "h3";
   const card = useContext(CardCells);
+  // Figures alone end the cell, so nothing is kept free under them, and in a card its edge is their rule.
+  const alone = lead !== undefined && !title && !actions && !children;
   return (
     <section
       ref={ref}
       className={cn(
-        "flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20 foot:bg-transparent foot:p-0",
-        lead !== undefined && "pt-0",
+        "flex min-w-0 flex-col bg-raised px-8 foot:bg-transparent foot:p-0",
+        !alone && "pt-16 pb-20",
+        lead !== undefined && !alone && "pt-0",
         card && "rounded-group shadow-xs forced-line foot:rounded-none foot:shadow-none",
         className,
       )}
     >
-      {lead !== undefined && <div className="mb-12 min-w-0">{lead}</div>}
-      {(title || actions) && (
-        // A title is never cut: one too long for its cell wraps, beside other cells too, rather than lose its end.
-        <header
-          className={cn(
-            "flex min-w-0 items-start justify-between gap-12",
-            actions ? "pr-0" : "pr-12",
-            href ? "pl-8" : "pl-12",
-            href ? "foot:-ml-4 foot:pl-0" : "foot:pl-0",
-          )}
-        >
-          {title &&
-            (href ? (
-              <Heading className="min-w-0">
-                <Link
-                  href={href}
-                  className="group relative inline-flex max-w-full items-center gap-2 rounded-cell px-4 py-2 text-body font-medium text-fg transition-control tap-target focus-ring"
-                >
-                  <span className="min-w-0 wrap-break-word">
-                    {title}
-                    <Icon
-                      icon={icons.chevronRight}
-                      size="xs"
-                      className="ml-2 inline-block align-middle text-fg-secondary transition-control group-hover:translate-x-1 group-hover:text-fg"
-                    />
-                  </span>
-                </Link>
-              </Heading>
-            ) : (
-              <Heading className="min-w-0 py-2 text-body font-medium wrap-break-word text-fg">{title}</Heading>
-            ))}
-          {actions && <div className="flex h-24 shrink-0 items-center gap-4 foot:phone-ends-flush">{actions}</div>}
-        </header>
+      {lead !== undefined && (
+        <div className={cn("min-w-0", !alone && "mb-12")}>
+          <LeadAlone.Provider value={alone && card}>{lead}</LeadAlone.Provider>
+        </div>
       )}
-      <div className={cn("flex min-w-0 flex-1 flex-col", (title || actions) && "mt-6")}>
-        <RaisedContent>{children}</RaisedContent>
-      </div>
+      {(title || actions) && <CellHeader title={title} href={href} actions={actions} />}
+      {!alone && (
+        <div className={cn("flex min-w-0 flex-1 flex-col", (title || actions) && "mt-6")}>
+          <RaisedContent>{children}</RaisedContent>
+        </div>
+      )}
     </section>
   );
 });

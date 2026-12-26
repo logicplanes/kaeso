@@ -25,6 +25,8 @@ import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { PageSection } from "~/shell/settings-page";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const LIMITS_KEY = (org: string) => ["orgs", org, "limits"] as const;
 
@@ -432,8 +434,10 @@ function DeleteOrgLimitDialog({ org, limit, open, onOpenChange }: { org: string;
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("org.limits.removeConfirm", "Remove the {limit}?", { limit: limitDescription(limit) })}
-      description={t("org.limits.removeHint", "Requests in its projects are no longer counted against it. Each project's own limits stay.")}
+      title={t("org.limits.removeConfirm", "Remove limit?")}
+      description={tRich("org.limits.removeHint", "The {limit} stops counting; each project's own limits stay.", {
+        limit: <Named>{limitDescription(limit)}</Named>,
+      })}
       confirmLabel={t("org.limits.removeButton", "Remove limit")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

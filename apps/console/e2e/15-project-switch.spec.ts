@@ -4,11 +4,11 @@ import { expect, test, FIRST_PROJECT, signInAsOwner } from "./support";
 test.describe.configure({ mode: "serial" });
 
 const orgOf = (page: Page) => /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
-// Rows that open the request logs make the breakdown a grid; without request logs it is a table.
+// Rows that open the request logs make the table a grid; without request logs it is a table.
 const breakdownRows = (page: Page) =>
   page
-    .getByRole("grid", { name: "Usage breakdown" })
-    .or(page.getByRole("table", { name: "Usage breakdown" }))
+    .getByRole("grid", { name: "Models in the period" })
+    .or(page.getByRole("table", { name: "Models in the period" }))
     .getByRole("row")
     .filter({ hasNot: page.getByRole("columnheader") });
 
@@ -59,7 +59,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   const wide = await projectWithUsage(page, org, "Switch wide", ["gpt-5.4-mini", "gpt-6-sol"], 4);
   const narrow = await projectWithUsage(page, org, "Switch narrow", ["gpt-6-sol"], 1);
 
-  await page.goto(`/orgs/${org}/projects/${wide}/analytics/breakdown?by=model`);
+  await page.goto(`/orgs/${org}/projects/${wide}/analytics/models`);
   await page.setViewportSize({ width: 1440, height: 220 });
   await expect(breakdownRows(page)).toHaveCount(2);
 
@@ -71,7 +71,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   await page.getByRole("option", { name: /Switch project/ }).click();
   await page.keyboard.type("Switch narrow");
   await page.getByRole("option", { name: "Switch narrow" }).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${narrow}/analytics/breakdown\\?by=model$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${narrow}/analytics/models$`));
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Console" }).getByRole("button", { name: "Switch narrow" })).toBeVisible();
   await expect(breakdownRows(page)).toHaveCount(1);
@@ -79,11 +79,11 @@ test("switching projects client-side shows the new project's data, at its top, w
   expect(await page.locator("main > div.overflow-y-auto").evaluate((el) => (el as unknown as Scroller).scrollTop)).toBe(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`/projects/${wide}/analytics/breakdown\\?by=model$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${wide}/analytics/models$`));
   await expect(breakdownRows(page)).toHaveCount(2);
   await expect.poll(() => body.evaluate((el) => (el as unknown as Scroller).scrollTop)).toBeGreaterThan(0);
   await page.goForward();
-  await expect(page).toHaveURL(new RegExp(`/projects/${narrow}/analytics/breakdown\\?by=model$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${narrow}/analytics/models$`));
   await expect(breakdownRows(page)).toHaveCount(1);
   expect(await body.evaluate((el) => (el as unknown as Scroller).scrollTop)).toBe(0);
 
@@ -92,7 +92,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   await page.getByRole("option", { name: /Switch project/ }).click();
   await page.keyboard.type("Switch wide");
   await page.getByRole("option", { name: "Switch wide" }).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${wide}/analytics/breakdown\\?by=model$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${wide}/analytics/models$`));
   await expect(breakdownRows(page)).toHaveCount(2);
 
   await page.goto(`/orgs/${org}/projects`);

@@ -6,7 +6,7 @@ export const docs = {
     props: {
       children: "A key name (`mod`, `shift`, `k`, `enter`) or any text, for one key.",
       keys: 'A whole shortcut instead of one key. Chords are arrays pressed together, and the outer list is pressed in order: `[["g"], ["l"]]` is G then L.',
-      tone: "On the panel (`default`) or on an ink surface such as a tooltip (`onInk`).",
+      tone: "On the panel (`default`), on an ink surface (`onInk`), or without a cap beside a label, as in a menu or a tooltip (`plain`).",
     },
   },
 } satisfies ComponentDocs;

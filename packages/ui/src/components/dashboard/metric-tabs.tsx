@@ -1,4 +1,4 @@
-import { forwardRef, lazy, Suspense, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { forwardRef, lazy, Suspense, useContext, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useIndicator } from "../../hooks/use-indicator.js";
 import { cn } from "../../utils/cn.js";
 import { observeResize } from "../../utils/observe-resize.js";
@@ -8,6 +8,7 @@ import { useLocale, useUiText } from "../../i18n/context.js";
 import { changeLabel, Delta } from "../stat/delta.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import type { Change } from "./dashboard.js";
+import { LeadAlone } from "./lead-alone.js";
 import { SwapValue, textOf } from "./swap-value.js";
 
 // Only the vertical tabs draw trends, so a page with the horizontal ones never loads the chart code for them.
@@ -64,6 +65,7 @@ export const MetricTabs = forwardRef<
   const t = useUiText();
   const locale = useLocale();
   const vertical = orientation === "vertical";
+  const alone = useContext(LeadAlone);
   const onKey = (e: KeyboardEvent<HTMLElement>, i: number) => {
     const next = vertical ? "ArrowDown" : "ArrowRight";
     const prev = vertical ? "ArrowUp" : "ArrowLeft";
@@ -166,12 +168,12 @@ export const MetricTabs = forwardRef<
             style={{ transform: `translateX(${ind.x + 12}px)`, width: ind.w - 24, backgroundColor: items.find((item) => item.id === value)?.trendColor }}
           />
         </div>
-        {/* One rule under each row, from edge to edge of the cell. */}
+        {/* One rule under each row, from edge to edge of the cell; the last is the card's own edge where nothing follows. A phone has no card. */}
         {Array.from({ length: rows }, (_, n) => (
           <span
             key={n}
             aria-hidden
-            className={cn("absolute inset-x-0 -z-10 -mx-8 h-1 bg-line foot:mx-0", n > 0 && "@figures:hidden")}
+            className={cn("absolute inset-x-0 -z-10 -mx-8 h-1 bg-line foot:mx-0", n > 0 && "@figures:hidden", n === 0 && alone && "hidden foot:block")}
             style={{ bottom: `${(n * 100) / rows}%` }}
           />
         ))}

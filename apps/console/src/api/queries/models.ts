@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
 import { isApiError } from "../errors";
-import type { AliasView, CatalogueModelView, ModelLines, ModelSearch, OfferedLines, Preview, RetiringModels } from "../generated/types";
+import type { AliasList, AliasView, CatalogueModelView, ModelLines, ModelSearch, OfferedLines, Preview, RetiringModels } from "../generated/types";
 
 export const catalogueQuery = (org: string, project: string) =>
   queryOptions({
@@ -34,13 +34,21 @@ export const offeredLinesQuery = (org: string, project: string, provider: string
     staleTime: 60_000,
   });
 
-export const aliasesQuery = (org: string, project: string) =>
+export const aliasListQuery = (org: string, project: string) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "aliases"],
-    queryFn: async (): Promise<AliasView[]> =>
-      data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/aliases", { params: { path: { org, project } } })).data,
+    queryFn: async (): Promise<AliasList> => {
+      // During an update a gateway that doesn't know `unreadable` yet may answer.
+      const list: Omit<AliasList, "unreadable"> & Partial<AliasList> = data(
+        await api.GET("/platform/v1/orgs/{org}/projects/{project}/aliases", { params: { path: { org, project } } }),
+      );
+      return { ...list, unreadable: list.unreadable ?? [] };
+    },
     staleTime: 60_000,
   });
+
+export const aliasesQuery = (org: string, project: string) =>
+  queryOptions({ ...aliasListQuery(org, project), select: (list: AliasList): AliasView[] => list.data });
 
 export const aliasQuery = (org: string, project: string, alias: string) =>
   queryOptions({

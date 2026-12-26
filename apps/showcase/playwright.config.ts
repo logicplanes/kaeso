@@ -20,7 +20,7 @@ export default defineConfig({
     { name: "a11y", testMatch: "a11y.spec.ts", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     {
       name: "webkit",
-      testMatch: ["nav-sheet.spec.ts", "sidebar-collapse.spec.ts"],
+      testMatch: ["nav-sheet.spec.ts", "phone-surfaces.spec.ts", "sidebar-collapse.spec.ts"],
       use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
     },
   ],

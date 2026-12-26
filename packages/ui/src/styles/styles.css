@@ -1,2 +1,4 @@
 @import "tailwindcss" source(none);
 @import "./tailwind.css";
+/* Words of the code and its texts that are also names of utilities, though no component wears them. */
+@source not inline("{collapse,visible,static,container,table,resize,ordinal,ring,invert,filter,transition,blur,!hidden,!transform,transform,flow-root,list-item}");

@@ -69,7 +69,7 @@ Apps, die die Routen `/anthropic` oder `/gemini` von LiteLLM aufrufen, nutzen st
 | LiteLLM | Kaeso |
 | --- | --- |
 | Virtueller Schlüssel | Ein [API-Schlüssel](../console/api-keys.md), `sk-kso-…` |
-| Master-Key und `/key/generate` | Ein Schlüssel mit Zugriff **Plattform** und die Platform API |
+| Master-Key und `/key/generate` | Ein Schlüssel mit **Plattform-API**, der die Platform API aufruft |
 | `models` an einem Schlüssel | Die Modelle, die der Schlüssel aufrufen darf |
 | `max_budget`, `budget_duration` | Ein Ausgabenbudget ([Limits und Budgets](../console/limits-and-budgets.md)) |
 | `rpm_limit`, `tpm_limit` | Eine Anfragerate, eine Token-Rate |

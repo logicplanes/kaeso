@@ -1,5 +1,6 @@
-import { forwardRef, useCallback, useEffect, useState, type ReactNode } from "react";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { cn } from "./cn.js";
+import { arriveDrawn } from "./arrive-drawn.js";
 import { usePhoneSheet } from "../hooks/use-phone.js";
 import { usePhoneSheets } from "../theme/theme-provider.js";
 import { watchKeyboard } from "./keyboard.js";
@@ -36,6 +37,7 @@ export function usePhoneLayer<T extends HTMLElement>(enabled = true): { ref: (el
   const close = useCallback(() => {
     if (el) escape(el);
   }, [el]);
+  useLayoutEffect(() => arriveDrawn(el), [el]);
   useSwipeDismiss(el, "bottom", close, phone, HANDLE);
   useEffect(() => (phone && el ? watchKeyboard() : undefined), [phone, el]);
   return { ref: setEl, phone };
@@ -63,7 +65,8 @@ export const PhoneLayerHead = forwardRef<HTMLDivElement, PhoneLayerHeadProps>(fu
       data-layer-handle=""
       role="presentation"
       className={cn(
-        "sticky top-0 z-20 flex shrink-0 touch-none flex-col gap-8 bg-raised pt-8 pb-8 text-body font-semibold text-fg select-none sm:hidden",
+        "sticky top-0 z-20 flex shrink-0 touch-none flex-col gap-8 bg-raised pt-8 pb-8 font-semibold text-fg select-none sm:hidden",
+        close ? "text-title-sm" : "text-body",
         className,
       )}
     >

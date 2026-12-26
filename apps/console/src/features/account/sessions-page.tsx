@@ -85,7 +85,7 @@ export function SessionsPage() {
         </DialogScope>
       )}
       <DialogScope open={all}>
-        <SignOutEverywhereDialog open={all} onOpenChange={setAll} />
+        <SignOutEverywhereDialog others={others.length} open={all} onOpenChange={setAll} />
       </DialogScope>
     </SettingsPage>
   );
@@ -106,7 +106,7 @@ function EndSessionDialog({ session, open, onOpenChange }: { session: SessionLis
     <AlertDialog
       open={open}
       onOpenChange={onOpenChange}
-      tone="danger"
+      tone="warning"
       title={t("account.endSessionConfirm", "End this session?")}
       description={t("account.endSessionConfirmHint", "{device} is signed out at once.", { device: describeUserAgent(session.user_agent) })}
       confirmLabel={t("account.endSession", "End session")}
@@ -116,7 +116,7 @@ function EndSessionDialog({ session, open, onOpenChange }: { session: SessionLis
   );
 }
 
-function SignOutEverywhereDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+function SignOutEverywhereDialog({ others, open, onOpenChange }: { others: number; open: boolean; onOpenChange: (open: boolean) => void }) {
   const revokeAll = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/me/sessions/revoke-all")),
     invalidates: [["me", "sessions"]],
@@ -129,9 +129,13 @@ function SignOutEverywhereDialog({ open, onOpenChange }: { open: boolean; onOpen
     <AlertDialog
       open={open}
       onOpenChange={onOpenChange}
-      tone="danger"
+      tone="warning"
       title={t("account.signOutEverywhereConfirm", "Sign out everywhere else?")}
-      description={t("account.signOutEverywhereConfirmHint", "Every other browser signed in to your account is signed out; this one stays signed in.")}
+      description={t(
+        "account.signOutEverywhereConfirmHint",
+        "{count, plural, one {# other browser is} other {# other browsers are}} signed out; this one stays signed in.",
+        { count: others },
+      )}
       confirmLabel={t("account.signOutAll", "Sign out all")}
       loading={revokeAll.isPending}
       onConfirm={() => revokeAll.mutateAsync()}

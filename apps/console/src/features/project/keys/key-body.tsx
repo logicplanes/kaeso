@@ -23,12 +23,12 @@ import { ToolAccessSection } from "~/kaeso/tool-access-section";
 import { expiryDetail } from "./expiry";
 import { keyQuery } from "./key-sheet";
 import { asKeyState, usePartyName } from "./party";
-import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
 import { leaveUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
+import { archiveKeyHint } from "~/kaeso/archive-key";
 
 export function KeyBody({ org, project, keyId, onClose }: { org: string; project: string; keyId: string; onClose: () => void }) {
   const session = useSession();
@@ -36,7 +36,6 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
   const queryClient = useQueryClient();
   const key = useQuery(keyQuery(org, project, keyId));
   const partyName = usePartyName(org, project);
-  useRememberRecent(key.data ? { kind: "key", id: keyId, label: key.data.name, href: `/orgs/${org}/projects/${project}/keys?key=${keyId}` } : null);
   const [archiving, setArchiving] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -120,7 +119,7 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
         {k.state !== "archived" && canManage && (
           <Menu>
             <Menu.Trigger>
-              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} />
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} className="-mr-8" />
             </Menu.Trigger>
             <Menu.Content align="end">
               {k.state === "disabled" ? (
@@ -159,7 +158,7 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
           { label: t("keys.for", "For"), value: partyName(k.principal) },
           {
             label: t("keys.access", "Access"),
-            value: k.tools ? t("keys.accessWithTools", "{access} and tools", { access: accessLabel(k.access) }) : accessLabel(k.access),
+            value: accessLabel(k.access, k.tools),
           },
           {
             label: common.created(),
@@ -267,8 +266,8 @@ function ArchiveKeyDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("keys.archiveTitle", "Archive {name}?", { name: k.name })}
-      description={t("keys.archiveHint", "Applications using it stop authenticating; archiving can't be undone, and its history stays.")}
+      title={t("keys.archiveTitle", "Archive key?")}
+      description={archiveKeyHint(k)}
       confirmLabel={t("keys.archiveKey", "Archive key")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}
@@ -312,8 +311,8 @@ function RenameKeyDialog({
       open={open}
       onOpenChange={onOpenChange}
       size="sm"
-      title={t("keys.renameTitle", "Rename {name}", { name: k.name })}
-      description={t("keys.renameHint", "Its secret keeps working; only the name changes.")}
+      title={t("keys.renameTitle", "Rename key")}
+      description={t("keys.renameHint", "The secret stays the same, so apps keep working.")}
       onSubmit={() => !reason && rename.mutate()}
       footer={
         <>
@@ -378,11 +377,11 @@ function RotateKeyFlow({ org, project, k, open, onClose }: { org: string; projec
         open={open}
         onOpenChange={(o) => !o && (created ? reveal.done() : onClose())}
         result={reveal.result}
-        title={t("keys.rotateTitle", "Rotate {name}", { name: k.name })}
+        title={t("keys.rotateKey", "Rotate key")}
         submitLabel={t("keys.rotateKey", "Rotate key")}
         submitting={rotate.isPending}
         onSubmit={() => choices.ready && rotate.mutate(choices.body)}
-        steps={rotationSteps(choices, maxDays, "project")}
+        steps={rotationSteps(choices, k.name, maxDays, "project")}
       />
       {reveal.confirm}
     </>

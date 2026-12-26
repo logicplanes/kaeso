@@ -45,7 +45,7 @@ export const docs = {
   KeyDisplay: {
     description: "A redacted key: mono 13, a word badge for any state but active, a copy of the redacted form, and its access in an outline badge.",
     props: {
-      access: '"Inference", "Platform", or both.',
+      access: '"Models", "Platform API", or both.',
       copy: "Hide the copy circle.",
       redacted: "The redacted key as the API returns it: sk-kso-AbC123…wxyz",
       state: "The key's state; disabled, expired and archived keys are shown dimmed.",
@@ -74,7 +74,7 @@ export const docs = {
       capabilities: "What the model can do, shown as small marks after its name.",
       mark: "Shows the provider's tile first (default); turn it off in a list grouped under each provider.",
       stacked: "With a name, puts the model id on its own line under it, so neither is cut short; for rows tall enough for two lines.",
-      wrap: "Gives the name, or the id without one, a second line before it is cut and leaves the id beside it out; for a phone's narrow columns.",
+      wrap: "Gives the name, or the id without one, a second line before it is cut and leaves the id beside it out; for a phone's narrow columns. With `stacked` the id stands under a name that needs only one of the two lines.",
       model: "The model id, in mono: after the name, quieter, or alone when there's no name.",
       name: "The display name, first.",
       provider: "The provider id, such as `openai` or `anthropic`.",

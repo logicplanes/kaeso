@@ -43,6 +43,8 @@ jobs:
           unzip -q "$archive" -d "$RUNNER_TEMP"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: Unit tests, signed ad hoc
+        # Ends before the job does: a step that runs out of time fails, so its results are uploaded; a job that does is cancelled.
+        timeout-minutes: 12
         env:
           # xcodebuild hands this to the app the tests run in, without its prefix; nobody uses the runner's screen, so the
           # tests may take it into full screen.
@@ -54,6 +56,9 @@ jobs:
             -destination "platform=macOS,arch=arm64" \
             -derivedDataPath "$RUNNER_TEMP/derived" \
             -resultBundlePath "$RUNNER_TEMP/Kaeso.xcresult" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 60 \
+            -maximum-test-execution-time-allowance 120 \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY=-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

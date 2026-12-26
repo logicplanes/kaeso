@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { CellInset, Dashboard, DashboardCell, Readout } from "./dashboard.js";
+import { CellHeader, CellInset, Dashboard, DashboardCell, Readout } from "./dashboard.js";
 import { Legend } from "./legend.js";
 import { RankList } from "./rank-list.js";
 import { MetricTabs } from "./metric-tabs.js";
@@ -258,6 +258,30 @@ describe("Dashboard", () => {
     expect(screen.getByText("48%").parentElement).toHaveClass("text-metric");
     expect(screen.getByText("↑0.5%").parentElement?.parentElement).toHaveTextContent("↑0.5% better");
   });
+  it("leaves the last rule to a card's edge where its figures stand alone, except on a phone, and between their rows keeps one", () => {
+    const figures = <MetricTabs figures aria-label="Metric" items={tabs} value="requests" onValueChange={() => {}} />;
+    const { rerender } = render(<Dashboard surface="cards">{<DashboardCell lead={figures} />}</Dashboard>);
+    const rules = () => [...document.querySelectorAll<HTMLElement>(".bg-line.h-1")];
+    const last = () => rules().find((rule) => rule.style.bottom === "0%");
+    expect(rules()).toHaveLength(2);
+    expect(rules().filter((rule) => rule.classList.contains("hidden"))).toEqual([last()]);
+    expect(last()).toHaveClass("foot:block");
+    rerender(<Dashboard surface="cards">{<DashboardCell lead={figures}>Chart</DashboardCell>}</Dashboard>);
+    expect(last()).not.toHaveClass("hidden");
+    rerender(<Dashboard>{<DashboardCell lead={figures} />}</Dashboard>);
+    expect(last(), "cells that share a surface have no edge of their own").not.toHaveClass("hidden");
+  });
+
+  it("keeps nothing free under a lead that stands alone", () => {
+    const { rerender } = render(<DashboardCell lead={<p>Totals</p>} />);
+    const section = () => screen.getByText("Totals").closest("section") as HTMLElement;
+    expect(section()).not.toHaveClass("pb-20");
+    expect(section().children).toHaveLength(1);
+    rerender(<DashboardCell lead={<p>Totals</p>}>Chart</DashboardCell>);
+    expect(section()).toHaveClass("pb-20");
+    expect(section()).toHaveTextContent("TotalsChart");
+  });
+
   it("puts a cell's lead above its title", () => {
     render(
       <Dashboard aria-label="Usage in the period" surface="cards">
@@ -572,5 +596,20 @@ describe("dashboard figures", () => {
     );
     expect(screen.getByRole("group", { name: "Reliability" })).not.toHaveClass("bg-line");
     expect(screen.getByRole("heading", { name: "Failures by kind" }).closest("section")).toHaveClass("rounded-group", "shadow-xs");
+  });
+});
+
+describe("a second line in a cell", () => {
+  it("stands as the cell's own does, one heading below it, with its actions", () => {
+    render(
+      <Dashboard aria-label="Cost" headingLevel={2}>
+        <DashboardCell title="Cost">
+          <CellHeader sub title="Per day, UTC" actions={<button type="button">View as table</button>} />
+        </DashboardCell>
+      </Dashboard>,
+    );
+    const [own, second] = [screen.getByRole("heading", { level: 2, name: "Cost" }), screen.getByRole("heading", { level: 3, name: "Per day, UTC" })];
+    expect(second.className).toBe(own.className);
+    expect(screen.getByRole("button", { name: "View as table" }).closest("header")).toContainElement(second);
   });
 });

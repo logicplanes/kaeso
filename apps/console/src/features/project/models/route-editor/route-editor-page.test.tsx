@@ -644,7 +644,7 @@ describe("RouteEditorPage", () => {
     const { user } = await renderApp(projectPath("models/aliases/al_fast"));
 
     await user.click(await screen.findByRole("button", { name: "Delete alias" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias fast?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete alias" }));
     expect(await notifications().findByText("Alias fast deleted")).toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models`));

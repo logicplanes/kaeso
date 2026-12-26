@@ -152,6 +152,21 @@ describe("platform keys", () => {
     expect(requests("POST", "orgs/:org/platform-keys/opk_terraform/enable")).toHaveLength(1);
   });
 
+  it("undoes enabling a key from the toast", async () => {
+    signedIn();
+    on("GET", "orgs/:org/platform-keys", paged([platformKey({ state: "disabled" })]));
+    on("POST", "orgs/:org/platform-keys/:key/enable", platformKey());
+    on("POST", "orgs/:org/platform-keys/:key/disable", platformKey({ state: "disabled" }));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("tab", { name: "All" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for Terraform" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Enable" }));
+    await notifications().findByText("Terraform enabled");
+    await user.click(notifications().getByRole("button", { name: "Undo" }));
+    expect(await notifications().findByText("Terraform disabled")).toBeInTheDocument();
+    expect(requests("POST", "orgs/:org/platform-keys/opk_terraform/disable")).toHaveLength(1);
+  });
+
   it("offers only archiving for an expired key", async () => {
     signedIn();
     on("GET", "orgs/:org/platform-keys", paged([platformKey({ state: "expired", expires_at: fromNow(-DAY) })]));
@@ -171,8 +186,8 @@ describe("platform keys", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for Terraform" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive Terraform?" });
-    expect(within(confirm).getByText("Scripts using it stop authenticating; archiving can't be undone, and its history stays.")).toBeInTheDocument();
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive platform key?" });
+    expect(confirm).toHaveTextContent(/This can't be undone; its history stays\./);
     await user.click(within(confirm).getByRole("button", { name: "Archive key" }));
     expect(await notifications().findByText("Terraform archived")).toBeInTheDocument();
     expect(requests("POST", "orgs/:org/platform-keys/opk_terraform/archive")).toHaveLength(1);
@@ -186,7 +201,7 @@ describe("platform keys", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for Terraform" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive Terraform?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive platform key?" });
     await user.click(within(confirm).getByRole("button", { name: "Archive key" }));
     expect((await notifications().findAllByText("The key is in use by a running job.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -203,7 +218,7 @@ describe("platform keys", () => {
 
     await user.click(screen.getByRole("button", { name: "Actions for CI deploy" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive CI deploy?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive platform key?" });
     expect(within(confirm).getByRole("button", { name: "Archive key" })).not.toHaveAttribute("aria-busy");
     expect(within(confirm).getByRole("button", { name: "Cancel" })).toBeEnabled();
   });
@@ -214,7 +229,7 @@ describe("platform keys", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for Terraform" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive Terraform?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive platform key?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(requests("POST", "orgs/:org/platform-keys/:key/archive")).toHaveLength(0);
@@ -226,10 +241,9 @@ describe("platform keys", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for Terraform" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate" }));
-    const dialog = await screen.findByRole("dialog", { name: /Rotate Terraform/ });
-    await user.click(within(dialog).getByRole("radio", { name: "After 7 days" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    expect(await within(dialog).findByRole("heading", { name: "When does the new key expire?" })).toBeVisible();
+    const dialog = await screen.findByRole("dialog", { name: /Rotate platform key/ });
+    await user.click(within(dialog).getByRole("combobox", { name: "The old key stops" }));
+    await user.click(await screen.findByRole("option", { name: "After 7 days" }));
     await user.click(within(dialog).getByRole("button", { name: "Rotate key" }));
     const reveal = await screen.findByRole("dialog", { name: "Platform key rotated" });
     expect(within(reveal).getByText("Copy the new key now: it's shown once, and the old key stops in 7 days.")).toBeInTheDocument();
@@ -254,15 +268,14 @@ describe("platform keys", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for Terraform" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate" }));
-    await screen.findByRole("dialog", { name: /Rotate Terraform/ });
+    await screen.findByRole("dialog", { name: /Rotate platform key/ });
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Rotate Terraform/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Rotate platform key/ })).not.toBeInTheDocument());
     expect(requests("POST", "orgs/:org/platform-keys/:key/rotate")).toHaveLength(0);
 
     await user.click(await screen.findByRole("button", { name: "Actions for Terraform" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate" }));
-    const dialog = await screen.findByRole("dialog", { name: /Rotate Terraform/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    const dialog = await screen.findByRole("dialog", { name: /Rotate platform key/ });
     await user.click(await within(dialog).findByRole("button", { name: "Rotate key" }));
     expect(await screen.findByRole("dialog", { name: "Platform key rotated" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
@@ -296,17 +309,15 @@ describe("creating a platform key", () => {
     on("GET", "orgs/:org/platform-keys", paged([]));
     on("POST", "orgs/:org/platform-keys", createdPlatformKey({ name: "Billing sync" }));
     const { user, dialog } = await openCreate();
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Give the key a name");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Create key" }), "Give the key a name");
     await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), " Billing sync ");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    expect(await within(dialog).findByText("Choose the shortest time the key is needed.")).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "Expires" })).toHaveTextContent("In 90 days");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     const reveal = await screen.findByRole("dialog", { name: "Platform key created" });
     expect(reveal).toBe(dialog);
     expect(within(reveal).getByText("Copy the key for Billing sync now; it's shown once and Kaeso stores only a hash.")).toBeInTheDocument();
     expect(requests("POST", "orgs/:org/platform-keys").map((r) => r.body)).toEqual([{ name: "Billing sync", expires_in_days: 90 }]);
-    await user.click(within(reveal).getByRole("button", { name: "Finish" }));
+    await user.click(within(reveal).getByRole("button", { name: "Done" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Did you copy the key?" });
     await user.click(within(confirm).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -321,7 +332,6 @@ describe("creating a platform key", () => {
     on("POST", "orgs/:org/platform-keys", createdPlatformKey());
     const { user, dialog } = await openCreate();
     await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Terraform");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Expires" }));
     await user.click(await screen.findByRole("option", { name: "Never" }));
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
@@ -330,7 +340,7 @@ describe("creating a platform key", () => {
     expect(within(reveal).getAllByText(/kso_org_secret_value/).length).toBeGreaterThan(0);
     await user.click(within(reveal).getAllByRole("button", { name: /Copy/ })[0] as HTMLElement);
     expect(cachedText()).toContain("kso_org_secret_value");
-    await user.click(within(reveal).getByRole("button", { name: "Finish" }));
+    await user.click(within(reveal).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Platform key created" })).not.toBeInTheDocument());
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     await waitFor(() => expect(cachedText()).not.toContain("kso_org_secret_value"));
@@ -342,7 +352,6 @@ describe("creating a platform key", () => {
     on("GET", "orgs/:org/platform-keys", paged([]));
     const { user, dialog } = await openCreate();
     await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Terraform");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     expect(await within(dialog).findByText("This organization allows keys for up to 30 days.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("combobox", { name: "Expires" }));
     expect(screen.queryByRole("option", { name: "Never" })).not.toBeInTheDocument();
@@ -363,7 +372,6 @@ describe("creating a platform key", () => {
     await user.keyboard("c");
     const dialog = await screen.findByRole("dialog", { name: "Create platform key" });
     await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Terraform");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("combobox", { name: "Expires" }));
     await user.click(await screen.findByRole("option", { name: "On a date" }));
     await user.click(within(dialog).getByRole("button", { name: /Expiry date/ }));
@@ -388,7 +396,6 @@ describe("creating a platform key", () => {
     on("POST", "orgs/:org/platform-keys", apiError(422, "invalid_request", "That name is taken.", { param: "name" }));
     const { user, dialog } = await openCreate();
     await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Terraform");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     expect((await notifications().findAllByText("That name is taken.")).length).toBeGreaterThan(0);
     expect(screen.getByRole("dialog", { name: "Create platform key" })).toBeInTheDocument();
@@ -539,7 +546,7 @@ describe("platform keys for a member without every Admin right", () => {
     expect(rotate).toHaveAttribute("aria-disabled", "true");
     expect(rotate).toHaveTextContent(REFUSAL);
     await user.click(rotate);
-    expect(screen.queryByRole("dialog", { name: /Rotate Terraform/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: /Rotate platform key/ })).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
 
     await user.click(await cellOf("Terraform"));

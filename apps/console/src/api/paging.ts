@@ -1,3 +1,5 @@
+import { isApiError } from "./errors";
+
 export interface Page<T> {
   data: T[];
   has_more: boolean;
@@ -23,3 +25,21 @@ export async function allPages<T>(fetchPage: (after: string | undefined) => Prom
   } while (after);
   return out;
 }
+
+const PAGE = 100;
+let atOnce = 1000;
+
+/**
+ * Every row of a list whose rows are short, in one answer where up to a thousand fit. During an update of several gateways an
+ * older one may answer, which gives a hundred at most: the list goes on from there page by page, as does every other until the
+ * console is loaded anew.
+ */
+export const wholeList = <T>(fetchPage: (page: { limit: number; after?: string }) => Promise<Page<T>>): Promise<T[]> =>
+  allPages((after) => {
+    const page = after ? { after } : {};
+    return fetchPage({ limit: atOnce, ...page }).catch((error: unknown) => {
+      if (!isApiError(error) || error.status !== 400 || error.param !== "limit") throw error;
+      atOnce = PAGE;
+      return fetchPage({ limit: PAGE, ...page });
+    });
+  });

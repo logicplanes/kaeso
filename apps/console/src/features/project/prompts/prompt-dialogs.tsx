@@ -11,6 +11,8 @@ import { CodeText } from "~/kaeso/code-text";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { placeholders, versionName } from "./text";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 type Message = { role: PromptRole; content: string };
 
@@ -183,6 +185,7 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
       </div>
       <Input
         label={t("project.prompts.note", "What changed")}
+        optional
         value={draft.note}
         onChange={(e) => set({ ...draft, note: e.target.value })}
         error={err("note")}
@@ -229,7 +232,7 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
       busy={create.isPending}
       size="lg"
       anchor="top"
-      title={t("project.prompts.add", "New prompt")}
+      title={t("project.prompts.create", "Create prompt")}
       description={
         <CodeText text={t("project.prompts.addHint", "Apps name it in a header or in the Responses `prompt` field; its first version starts here.")} />
       }
@@ -246,7 +249,7 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
             loading={create.isPending}
             onClick={() => create.mutate()}
           >
-            {t("project.prompts.addSubmit", "Add prompt")}
+            {t("project.prompts.create", "Create prompt")}
           </Button>
         </>
       }
@@ -264,6 +267,7 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
         />
         <Input
           label={t("project.prompts.description", "Description")}
+          optional
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           error={fieldError(create.error, "description")}
@@ -315,13 +319,14 @@ export function NewVersionDialog({
       busy={create.isPending}
       size="lg"
       anchor="top"
-      title={t("project.prompts.newVersion", "New version of {name}", { name: prompt.name })}
+      title={t("project.prompts.addVersion", "Add version")}
       description={
         from
-          ? t("project.prompts.newVersionFrom", "Starts from {version}; versions never change, so this adds the next one.", {
+          ? tRich("project.prompts.newVersionFrom", "Starts from {version} of {name}; versions never change, so this adds the next one.", {
               version: versionName(from.version),
+              name: <Named>{prompt.name}</Named>,
             })
-          : t("project.prompts.newVersionHint", "Versions never change, so a change is the next version.")
+          : tRich("project.prompts.newVersionHint", "A change to {name} is its next version; versions never change.", { name: <Named>{prompt.name}</Named> })
       }
       onSubmit={() => !reason && create.mutate()}
       footer={
@@ -438,8 +443,10 @@ export function ArchivePromptDialog({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       tone="danger"
-      title={t("project.prompts.archiveTitle", "Archive {name}?", { name: prompt.name })}
-      description={t("project.prompts.archiveHint", "Requests that name it are refused from then on, and its name is free again. This can't be undone.")}
+      title={t("project.prompts.archiveTitle", "Archive prompt?")}
+      description={tRich("project.prompts.archiveHint", "Requests that name {name} are refused, and the name is free again. This can't be undone.", {
+        name: <Named>{prompt.name}</Named>,
+      })}
       confirmLabel={t("project.prompts.archive", "Archive prompt")}
       loading={archive.isPending}
       onConfirm={() => archive.mutate()}

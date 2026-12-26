@@ -18,8 +18,8 @@ export const KAESO_IDENTITY_VARIANTS = {
     sm: { classes: "size-16 rounded-cell", description: "16px, inside table cells" },
     md: { classes: "size-20 rounded-avatar", description: "20px (default)" },
     lg: { classes: "size-28 rounded-org", description: "28px" },
-    xl: { classes: "size-40 rounded-popover", description: "40px: a list of providers" },
-    page: { classes: "size-40 rounded-popover", description: "40px, or as wide as the owner's clear space asks: a provider's own page or card" },
+    xl: { classes: "size-40 rounded-textarea", description: "40px: a list of providers" },
+    page: { classes: "size-40 rounded-textarea", description: "40px, or as wide as the owner's clear space asks: a provider's own page or card" },
   },
 } as const;
 export const KAESO_IDENTITY_DEFAULT_VARIANTS = { provider: "md" } as const;
@@ -144,7 +144,7 @@ export const ProviderBadge = forwardRef<
       className={cn(
         "inline-flex shrink-0 items-center justify-center shadow-ring",
         mark ? (mark.color ?? "text-fg") : "text-fg-secondary",
-        room ? cn("rounded-popover", room.ground) : cn("bg-raised", KAESO_IDENTITY_VARIANTS.provider[size].classes),
+        room ? cn("rounded-textarea", room.ground) : cn("bg-raised", KAESO_IDENTITY_VARIANTS.provider[size].classes),
       )}
       {...(room ? { style: room.tile } : {})}
     >
@@ -222,7 +222,11 @@ export const ModelLabel = forwardRef<HTMLSpanElement, ModelLabelProps>(function 
     <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center gap-8", className)}>
       {mark && <NamedTile provider={provider} name={providerDisplayName} model={model} />}
       {wrap ? (
-        <span className={cn("line-clamp-2 min-w-0 text-wrap wrap-anywhere text-fg", name ? "text-body" : "mono text-small")}>{name ?? model}</span>
+        // Two lines: the name's, and its id's under it where the name leaves one free. An id alone breaks anywhere, so two hold most.
+        <span className="flex min-w-0 flex-col overflow-hidden text-body" style={{ maxHeight: "2lh" }}>
+          <span className={cn("line-clamp-2 min-w-0 shrink-0 text-wrap text-fg", name ? "wrap-anywhere" : "mono text-small break-all")}>{name ?? model}</span>
+          {name && stacked && <span className="shrink-0 truncate mono text-caption text-fg-secondary">{model}</span>}
+        </span>
       ) : name && stacked ? (
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-body text-fg">{name}</span>
@@ -287,9 +291,9 @@ export interface KeyDisplayProps {
 
 function accessLabels(t: UiText) {
   return {
-    inference: t("keyDisplay.inference", "Inference"),
-    platform: t("keyDisplay.platform", "Platform"),
-    both: t("keyDisplay.inferenceAndPlatform", "Inference + platform"),
+    inference: t("keyDisplay.inference", "Models"),
+    platform: t("keyDisplay.platform", "Platform API"),
+    both: t("keyDisplay.inferenceAndPlatform", "Models and Platform API"),
   };
 }
 

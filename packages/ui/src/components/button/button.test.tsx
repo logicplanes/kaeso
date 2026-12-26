@@ -208,4 +208,15 @@ describe("SwapText", () => {
     expect(screen.getByRole("button", { name: "Load more" })).toHaveAttribute("data-static", "");
     expect(screen.getByRole("button", { name: "Copy key" })).toHaveAttribute("data-static", "");
   });
+
+  it("is as high as the buttons at a layer's foot where it fills the width of one on a phone, and nowhere else", () => {
+    render(
+      <>
+        <Button fullWidth>Add to Grok Build</Button>
+        <Button>Close</Button>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Add to Grok Build" })).toHaveClass("w-full", "h-36", "foot:in-data-phone-layer:min-h-48");
+    expect(screen.getByRole("button", { name: "Close" })).not.toHaveClass("foot:in-data-phone-layer:min-h-48");
+  });
 });

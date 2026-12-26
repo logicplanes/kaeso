@@ -19,7 +19,7 @@ use crate::platform::grants::{
 };
 use crate::platform::json::Body;
 use crate::platform::orgs::members::MemberUser;
-use crate::platform::pagination::{List, PageParams};
+use crate::platform::pagination::{List, ShortRowsParams};
 use crate::platform::params::{Path, Query, id_param};
 use crate::state::AppState;
 
@@ -83,14 +83,14 @@ pub struct ProjectMemberFilter {
     path = "/orgs/{org}/projects/{project}/members",
     summary = "The project's members.",
     tag = "projects",
-    params(("org" = OrgId, Path), ("project" = ProjectId, Path), PageParams, ProjectMemberFilter),
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), ShortRowsParams, ProjectMemberFilter),
     responses((status = 200, body = List<ProjectMemberView>))
 )]
 pub async fn list(
     State(state): State<AppState>,
     ctx: Ctx,
     Path(_p): Path<(String, String)>,
-    Query(page): Query<PageParams>,
+    Query(page): Query<ShortRowsParams>,
     Query(f): Query<ProjectMemberFilter>,
 ) -> ApiResult<Json<List<ProjectMemberView>>> {
     let page = page.page_of(f.ids.as_deref())?;

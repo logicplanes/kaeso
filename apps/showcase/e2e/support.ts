@@ -74,7 +74,7 @@ async function atRest(page: Page) {
   await page.evaluate(async () => {
     const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const moving = () => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
-    const transitioning = () => document.querySelector("[data-starting-style], [data-ending-style]");
+    const transitioning = () => document.querySelector("[data-starting-style], [data-arriving], [data-ending-style]");
     const idle = () => new Promise((resolve) => (typeof requestIdleCallback === "function" ? requestIdleCallback(resolve, { timeout: 1000 }) : setTimeout(resolve)));
     await document.fonts.ready;
     await idle();

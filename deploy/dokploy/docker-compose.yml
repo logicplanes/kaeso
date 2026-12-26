@@ -10,7 +10,7 @@ x-logging: &logging
 
 services:
   edge:
-    image: ghcr.io/logicplanes/kaeso-console:0.11.3
+    image: ghcr.io/logicplanes/kaeso-console:0.11.5
     restart: unless-stopped
     command: ["kaeso-edge"]
     security_opt: [no-new-privileges:true]
@@ -40,7 +40,7 @@ services:
         condition: service_healthy
 
   gateway:
-    image: ghcr.io/logicplanes/kaeso-gateway:0.11.3
+    image: ghcr.io/logicplanes/kaeso-gateway:0.11.5
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -85,7 +85,7 @@ services:
         condition: service_started
 
   console:
-    image: ghcr.io/logicplanes/kaeso-console:0.11.3
+    image: ghcr.io/logicplanes/kaeso-console:0.11.5
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]

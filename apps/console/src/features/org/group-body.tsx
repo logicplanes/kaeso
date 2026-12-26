@@ -41,6 +41,8 @@ import { useModelPickerProviders } from "~/kaeso/providers";
 import { rolesOfScope, useRoles } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { groupMembersLabel, groupSourceLabel } from "./groups-panel";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const invalidations = (org: string) => [groupsKey(org)];
 
@@ -523,11 +525,11 @@ function DeleteDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("org.group.deleteConfirm", "Delete {name}?", { name: group.name })}
-      description={t(
+      title={t("org.group.deleteConfirm", "Delete group?")}
+      description={tRich(
         "org.group.deleteConfirmHint",
-        "{count, plural, =0 {Nobody is in it.} one {# person leaves the group.} other {# people leave the group.}}",
-        { count: group.people.length },
+        "{count, plural, =0 {Nobody is in {name}.} one {# person leaves {name} and loses what it gives.} other {# people leave {name} and lose what it gives.}}",
+        { count: group.people.length, name: <Named>{group.name}</Named> },
       )}
       confirmLabel={t("org.group.delete", "Delete group")}
       loading={remove.isPending}

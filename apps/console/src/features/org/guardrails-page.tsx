@@ -15,6 +15,8 @@ import { GuardrailTestDialog } from "./guardrail-test-dialog";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { PageSection } from "~/shell/settings-page";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 export function phaseWords(g: Pick<GuardrailView, "phases" | "streams">): string {
   const request = g.phases.includes("request");
@@ -86,12 +88,11 @@ export function GuardrailsPage({ org }: { org: string }) {
                 {t("org.guardrails.test", "Test")}
               </Menu.Item>
             )}
-            {g.kind === "http" &&
-              (canManage ? (
-                <Menu.Item icon={icons.key} onClick={() => rotate.mutate(g)}>
-                  {t("org.guardrails.newSecret", "New secret")}
-                </Menu.Item>
-              ) : null)}
+            {g.kind === "http" && (
+              <Menu.Item icon={icons.key} onClick={() => rotate.mutate(g)}>
+                {t("org.guardrails.newSecret", "New secret")}
+              </Menu.Item>
+            )}
             {canManage && (
               <Menu.Item
                 icon={icons.delete}
@@ -187,8 +188,12 @@ function DeleteGuardrailDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("org.guardrails.deleteConfirm", "Delete {name}?", { name: guardrail.name })}
-      description={t("org.guardrails.deleteHint", "Projects that use it stop being checked by it at once.")}
+      title={t("org.guardrails.deleteConfirm", "Delete guardrail?")}
+      description={tRich(
+        "org.guardrails.deleteHint",
+        "{count, plural, =0 {No project uses {name}.} one {# project is no longer checked by {name}, at once.} other {# projects are no longer checked by {name}, at once.}}",
+        { count: guardrail.projects.length, name: <Named>{guardrail.name}</Named> },
+      )}
       confirmLabel={t("org.guardrails.deleteButton", "Delete guardrail")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

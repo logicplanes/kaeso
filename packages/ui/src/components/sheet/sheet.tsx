@@ -1,10 +1,14 @@
 import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { usePortalContainer } from "../../utils/portal-context.js";
-import { forwardRef, useCallback, useState, type ReactElement, type ReactNode } from "react";
+import { forwardRef, useCallback, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { OverNonModalSheet } from "../../utils/over-sheet.js";
 import { cn } from "../../utils/cn.js";
+import { usePhoneLayer } from "../../utils/phone-layer.js";
+import { useLastLook } from "../../utils/last-look.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
 import { useRestoreFocus } from "../../utils/restore-focus.js";
+import { useArrives } from "../../hooks/use-arrives.js";
 import { useScopedDialog } from "../../utils/dialog-scope.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
@@ -29,7 +33,7 @@ export const KAESO_SHEET_VARIANTS = {
       classes: "top-8 bottom-8 left-8 sheet-limits-x foot:phone-whole",
       description: "From the left: the mobile sidebar; fills a phone's screen",
     },
-    bottom: { classes: "right-8 bottom-safe-8 left-8 sheet-limits-y", description: "From the bottom: mobile menus" },
+    bottom: { classes: "right-8 bottom-(--k-foot) left-8 sheet-limits-y foot:phone-plate", description: "From the bottom: mobile menus" },
   },
 } as const;
 export const KAESO_SHEET_DEFAULT_VARIANTS = { size: "sm", side: "right" } as const;
@@ -60,7 +64,7 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
   useResizeMotion(box, check);
   const close = (
     <Button
-      variant="ghost"
+      variant="quiet"
       size="sm"
       icon={icons.close}
       aria-label={t("sheet.close", "Close")}
@@ -73,24 +77,24 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
       <div
         ref={headRef}
         data-sheet-header=""
-        className={cn("flex shrink-0 flex-wrap items-start gap-x-8 gap-y-1 px-24 foot:px-16 pt-20 pb-16 transition-control", scrolled && "hairline-b-strong")}
+        {...(grows ? { "data-layer-handle": "" } : {})}
+        className={cn(
+          "flex shrink-0 flex-wrap items-start gap-x-8 px-20 pt-20 pb-16 transition-control",
+          scrolled && "hairline-b-strong",
+          grows && !inline && "foot:phone-layer-grip",
+        )}
       >
-        <div className="flex min-w-0 flex-1 flex-col pt-3 pe-4">
-          <Title className="text-title font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
-        </div>
-        {actions && <div className="flex h-32 shrink-0 items-center gap-8">{actions}</div>}
-        <span className="-me-8 flex h-32 shrink-0 items-center">{inline ? close : <BaseDialog.Close render={close} />}</span>
+        <Title className="min-w-0 flex-1 pe-4 text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
+        {actions && <div className="-my-4 flex h-32 shrink-0 items-center gap-8">{actions}</div>}
+        <span className="-me-10 -my-4 flex h-32 shrink-0 items-center">{inline ? close : <BaseDialog.Close render={close} />}</span>
         {/* Under the title and its actions alike, so an id on a phone keeps the header's whole width. */}
-        {subtitle && <span className="min-w-0 basis-full mono text-small text-fg-secondary wrap-break-word">{subtitle}</span>}
+        {subtitle && <span className="min-w-0 basis-full pt-8 mono text-small text-fg-secondary wrap-break-word">{subtitle}</span>}
       </div>
-      <div ref={ref} data-dialog-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-24 foot:px-16 pt-4 pb-24 scrollbar-quiet">
+      <div ref={ref} data-dialog-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 pb-20 scrollbar-quiet">
         <GutterContent>{children}</GutterContent>
       </div>
       {footer && (
-        <div
-          data-sheet-footer=""
-          className={cn("flex shrink-0 flex-wrap items-center justify-end gap-8 px-24 foot:px-16 pt-16 pb-24 transition-control", under && "hairline-t-strong")}
-        >
+        <div data-sheet-footer="" className={cn("dialog-actions px-20 pt-16 pb-20 transition-control", under && "hairline-t-strong")}>
           {footer}
         </div>
       )}
@@ -111,13 +115,18 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
   const { open, defaultOpen, onOpenChange, trigger, size = "sm", side = "right", modal = true, inline } = props;
   const box = cn(
     "flex flex-col overflow-hidden rounded-sheet bg-raised text-fg shadow-dialog outline-none",
-    side !== "bottom" && KAESO_SHEET_VARIANTS.size[size].classes,
+    // One as tall as the window is a page of its own: it keeps the surface of the page's cards, where a small plate stands out.
+    side === "bottom" ? "layer-tone" : KAESO_SHEET_VARIANTS.size[size].classes,
   );
   const focus = useRestoreFocus(open, () => modal);
   const { railed } = useSidebar();
   const phone = usePhone();
   const container = usePortalContainer();
   const settled = useScopedDialog(inline ? false : open);
+  const shown = useArrives(open);
+  const look = useLastLook();
+  const layer = usePhoneLayer<HTMLDivElement>(side === "bottom");
+  const refs = useMemo(() => mergeRefs(ref, look, layer.ref), [ref, look, layer.ref]);
   if (inline)
     return (
       <div ref={ref} className={cn(box, "h-560")}>
@@ -126,7 +135,7 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
     );
   return (
     <BaseDialog.Root
-      {...(open !== undefined ? { open } : {})}
+      {...(shown !== undefined ? { open: shown } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       {...(onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {})}
       modal={modal}
@@ -135,15 +144,15 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
     >
       {trigger && <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal container={container}>
-        {modal && <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-40 bg-overlay opacity-50 backdrop-motion" />}
+        {modal && <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-40 bg-overlay backdrop-motion away" />}
         <BaseDialog.Popup
-          ref={ref}
+          ref={refs}
           data-side={side}
           data-phone-layer=""
           initialFocus={focus.initialFocus}
           finalFocus={focus.finalFocus}
           className={cn(
-            "fixed z-40 sheet-motion",
+            "fixed z-40 sheet-motion away",
             railed && !phone && "sheet-beside-rail",
             box,
             KAESO_SHEET_VARIANTS.side[side].classes,

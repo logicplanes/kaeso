@@ -33,6 +33,8 @@ import { t } from "~/i18n";
 import { useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { usePhone } from "~/shell/use-phone";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const PRICE_KINDS = new Set<FieldKind>(["price", "tiers", "units"]);
 
@@ -94,6 +96,7 @@ export function ModelBody({
     );
   }
   const m = model.data;
+  const inPlayground = playground.data?.some((p) => p.id === m.id);
   const shown = inUse(m);
   const base = editBase(shown, m.overrides);
   const provider = providers.name(m.provider);
@@ -152,8 +155,11 @@ export function ModelBody({
     <div className="flex flex-col gap-24">
       <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-4">
         <ModelLabel className="max-w-full shrink-0" provider={m.provider} providerName={provider} model={m.model_id} capabilities={capabilities(m.effective)} />
-        <span className="flex items-center gap-4">
-          {playground.data?.some((p) => p.id === m.id) && (
+        {/* On a phone they have a line of their own: the first begins with the text above it, the menu ends at the right. */}
+        <span
+          className={inPlayground ? "flex items-center gap-4 max-sm:-ml-10 max-sm:grow max-sm:basis-full max-sm:justify-between" : "flex items-center gap-4"}
+        >
+          {inPlayground && (
             <Button
               size="sm"
               variant="ghost"
@@ -166,7 +172,7 @@ export function ModelBody({
           {canManage && (
             <Menu>
               <Menu.Trigger>
-                <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("models.actions", "Model actions")} />
+                <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("models.actions", "Model actions")} className="-mr-8" />
               </Menu.Trigger>
               <Menu.Content align="end">
                 <Menu.Item icon={icons.delete} variant="danger" onClick={() => setRemoving(true)}>
@@ -198,7 +204,7 @@ export function ModelBody({
         spacing="none"
         description={t("models.priceOrder", "Prices are the project's own, else KPMR's.")}
         actions={
-          <span className="flex gap-4">
+          <span className="flex gap-4 max-sm:-ml-10">
             <Button size="sm" variant="ghost" leadingIcon={icons.budget} onClick={() => onPrices(`${m.provider}/${m.model_id}`, canPrice)}>
               {canPrice ? t("models.changePrice", "Change price") : t("models.prices.title", "Prices")}
             </Button>
@@ -330,9 +336,13 @@ function RemoveModelDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("models.removeTitle", "Remove {model}?", { model: modelName(model) })}
-      description={t("models.removeHint", "Requests naming it are refused, and aliases and model lists that name it lose it.")}
-      confirmLabel={t("models.removeFromCatalogue", "Remove from catalogue")}
+      title={t("models.removeTitle", "Remove model?")}
+      description={tRich(
+        "models.removeHint",
+        "Requests that name {model} are refused. Model lists lose it{count, plural, =0 {.} other {; aliases for it alone are deleted.}}",
+        { model: <Named>{modelName(model)}</Named>, count: model.aliases.length },
+      )}
+      confirmLabel={t("models.removeConfirm", "Remove model")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}
     />

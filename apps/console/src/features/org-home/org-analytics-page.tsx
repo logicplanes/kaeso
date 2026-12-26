@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Empty, Tabs, icons } from "@logicplanes/kaeso-ui";
 import { useNeedsRight } from "~/auth/needs-right";
-import { orgProjectsQuery } from "~/api/queries/projects";
 import { usageSpanQuery } from "~/api/queries/usage";
 import type { PeriodSearch } from "~/format/period";
 import { presetDays } from "~/format/presets";
@@ -21,17 +20,15 @@ import { t } from "~/i18n";
 import { Late } from "~/shell/late";
 import { MissingPart } from "~/shell/missing-part";
 
-const OrgUsageBreakdown = lazy(() => import("./org-usage-breakdown").then((m) => ({ default: m.OrgUsageBreakdown })));
+const OrgKeyUsage = lazy(() => import("./org-key-usage").then((m) => ({ default: m.OrgKeyUsage })));
 
 const DIM: Partial<Record<OrgView, Dimension>> = { projects: "project", models: "model", members: "member" };
 
 export function OrgAnalyticsPage({ org, search, view }: { org: string; search: OrgAnalyticsSearch; view?: OrgView | undefined }) {
   const navigate = useNavigate();
-  const by = search.by ?? "project";
-  const o = useOverview({ org }, search, ownGrouping(view && DIM[view], view, by));
+  const o = useOverview({ org }, search, ownGrouping(view && DIM[view], view, undefined));
   const needs = useNeedsRight(org);
   const span = useQuery({ ...usageSpanQuery(org), enabled: o.canUsage });
-  const projects = useQuery(orgProjectsQuery(org, true));
   const ready = o.canUsage && (o.period !== "all" || !span.isPending);
   const setSearch = (next: OrgAnalyticsSearch) => void navigate({ to: ".", search: { ...search, ...next }, replace: true });
   const period: PeriodSearch = {
@@ -39,12 +36,11 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
     ...(search.from ? { from: search.from } : {}),
     ...(search.to ? { to: search.to } : {}),
   };
-  const kept = { ...period, ...(search.by ? { by: search.by } : {}) };
   const goTo = (next: string) =>
     void navigate(
       next === "overview"
-        ? { to: "/orgs/$org/analytics", params: { org }, search: kept }
-        : { to: "/orgs/$org/analytics/$view", params: { org, view: next }, search: kept },
+        ? { to: "/orgs/$org/analytics", params: { org }, search: period }
+        : { to: "/orgs/$org/analytics/$view", params: { org, view: next }, search: period },
     );
   const tabs = o.canUsage ? (
     <Tabs variant="pill" value={view ?? "overview"} onValueChange={goTo}>
@@ -68,7 +64,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
         actions={
           <>
             <PeriodPicker {...o.chosen} days={(id) => presetDays(id, new Date(), span.data?.first_day)} onChange={setSearch} />
-            <Share compact org={org} target={{ kind: "analytics", from: o.chosen.from, to: o.chosen.to, costs: o.showCost }} />
+            <Share quiet org={org} target={{ kind: "analytics", from: o.chosen.from, to: o.chosen.to, costs: o.showCost }} />
           </>
         }
       />
@@ -80,20 +76,9 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
             <Reliability o={o} />
           ) : view === "efficiency" ? (
             <Efficiency o={o} />
-          ) : view === "breakdown" ? (
+          ) : view === "provider-keys" ? (
             <Late quiet failed={<MissingPart />}>
-              <OrgUsageBreakdown
-                o={o}
-                {...(search.metric ? { initial: search.metric } : {})}
-                org={org}
-                from={o.from}
-                to={o.to}
-                by={by}
-                onByChange={(b) => setSearch({ by: b })}
-                projects={projects.data ?? (projects.isError ? [] : undefined)}
-                showCost={o.showCost}
-                ready={ready}
-              />
+              <OrgKeyUsage o={o} initial={search.metric} org={org} ready={ready} />
             </Late>
           ) : view && DIM[view] ? (
             <DimensionView key={view} o={o} dim={DIM[view]} metric={search.metric} />

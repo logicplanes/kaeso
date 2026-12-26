@@ -21,7 +21,6 @@ import { ModelAccessSection } from "~/kaeso/model-access-section";
 import { ToolAccessSection } from "~/kaeso/tool-access-section";
 import { GrantEditor } from "~/kaeso/rights-editor";
 import { holdsAll, rolesOfScope, useRoles } from "~/kaeso/roles";
-import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { useProjectGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -33,6 +32,8 @@ import { memberQuery } from "./member-sheet";
 import { MemberTokenRequests } from "./member-token-requests";
 import { CreateKeyDialog } from "~/kaeso/create-key-flow";
 import { ProvisionedKeys } from "~/kaeso/key-provisions";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const membersKey = (org: string, project: string) => ["orgs", org, "projects", project, "members"];
 
@@ -46,9 +47,6 @@ export function MemberBody({ org, project, userId, onClose }: { org: string; pro
   const roles = useRoles(org);
   const member = useQuery(memberQuery(org, project, userId));
   const access = useQuery(projectMemberRightsQuery(org, project, userId));
-  useRememberRecent(
-    member.data ? { kind: "member", id: userId, label: member.data.user.name, href: `/orgs/${org}/projects/${project}/members?member=${userId}` } : null,
-  );
   const [grant, setGrant] = useState<Grant | null>(null);
   const unsaved = useUnsaved(!!grant && !!member.data && !sameGrant(grant, asGrant(member.data.grant)), "member");
   const [removing, setRemoving] = useState(false);
@@ -270,12 +268,14 @@ function RemoveMemberDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={
+      title={self ? t("project.members.leaveTitle", "Leave this project?") : t("project.members.removeTitle", "Remove from project?")}
+      description={
         self
-          ? t("project.members.leaveTitle", "Leave this project?")
-          : t("project.members.removeTitle", "Remove {name} from the project?", { name: member.user.name })
+          ? t("project.members.leaveHint", "Your keys in it are archived and stop at once; you stay in the organization.")
+          : tRich("project.members.removeHint", "{name}'s keys in this project are archived and stop at once; they stay in the organization.", {
+              name: <Named>{member.user.name}</Named>,
+            })
       }
-      description={t("project.members.removeHint", "Their keys in this project are archived and stop authenticating; they stay in the organization.")}
       confirmLabel={self ? t("project.members.leave", "Leave project") : t("project.members.remove", "Remove from project")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

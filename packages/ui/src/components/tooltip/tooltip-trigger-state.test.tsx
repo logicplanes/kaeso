@@ -46,6 +46,35 @@ describe("a tooltip's trigger", () => {
     expect(trigger).toHaveAttribute("data-popup-open");
   });
 
+  it("stays away after its button opened a menu, until the focus or the pointer has been elsewhere", async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider delay={0}>
+        <Menu>
+          <Menu.Trigger>
+            <Button variant="ghost" icon={icons.more} aria-label="Row actions" />
+          </Menu.Trigger>
+          <Menu.Content>
+            <Menu.Item>Rename</Menu.Item>
+          </Menu.Content>
+        </Menu>
+        <button type="button">Next</button>
+      </TooltipProvider>,
+    );
+    await settled();
+    await user.tab();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Row actions");
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Row actions" })).toHaveFocus();
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await user.tab();
+    await user.tab({ shift: true });
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Row actions");
+  });
+
   it("shows a pill button's cut label without marking the button open", async () => {
     render(
       <TooltipProvider>

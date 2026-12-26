@@ -10,6 +10,8 @@ import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { expectedText, uploadLine } from "./text";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 // JSON, the same in every language.
 const VARIABLES_EXAMPLE = '{"company": "Acme"}';
@@ -67,7 +69,8 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
       busy={create.isPending}
-      title={t("project.datasets.add", "New dataset")}
+      size="sm"
+      title={t("project.datasets.create", "Create dataset")}
       description={t("project.datasets.addHint", "Add items by hand, from a JSON Lines file or from the request log.")}
       onSubmit={() => !reason && create.mutate()}
       footer={
@@ -82,7 +85,7 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
             loading={create.isPending}
             onClick={() => create.mutate()}
           >
-            {t("project.datasets.addSubmit", "Add dataset")}
+            {t("project.datasets.create", "Create dataset")}
           </Button>
         </>
       }
@@ -99,6 +102,7 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
         />
         <Input
           label={t("project.datasets.description", "Description")}
+          optional
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           error={fieldError(create.error, "description")}
@@ -146,7 +150,8 @@ export function EditDatasetDialog({
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
       busy={save.isPending}
-      title={t("project.datasets.edit", "Edit {name}", { name: dataset.name })}
+      size="sm"
+      title={t("project.datasets.edit", "Edit dataset")}
       onSubmit={() => !reason && save.mutate()}
       footer={
         <>
@@ -163,6 +168,7 @@ export function EditDatasetDialog({
         <Input label={common.name()} value={name} onChange={(e) => setName(e.target.value)} error={fieldError(save.error, "name")} maxLength={100} autoFocus />
         <Input
           label={t("project.datasets.description", "Description")}
+          optional
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           error={fieldError(save.error, "description")}
@@ -200,8 +206,12 @@ export function ArchiveDatasetDialog({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       tone="danger"
-      title={t("project.datasets.archiveTitle", "Archive {name}?", { name: dataset.name })}
-      description={t("project.datasets.archiveHint", "Its items stay for the evals that ran on them but can no longer change. This can't be undone.")}
+      title={t("project.datasets.archiveTitle", "Archive dataset?")}
+      description={tRich(
+        "project.datasets.archiveHint",
+        "{name}{count, plural, =0 {} one { and its # item} other { and its # items}} {count, plural, =0 {stays} other {stay}} readable for past evals. This can't be undone.",
+        { name: <Named>{dataset.name}</Named>, count: dataset.item_count },
+      )}
       confirmLabel={t("project.datasets.archive", "Archive dataset")}
       loading={archive.isPending}
       onConfirm={() => archive.mutate()}
@@ -276,13 +286,15 @@ export function AddItemDialog({
       <div className="flex flex-col gap-24">
         <Textarea
           label={t("project.datasets.system", "System message")}
-          placeholder={t("project.datasets.systemPlaceholder", "Optional; left out when an eval fills in a prompt")}
+          optional
+          placeholder={t("project.datasets.systemPlaceholder", "Left out when an eval fills in a prompt")}
           value={system}
           onChange={(e) => setSystem(e.target.value)}
         />
         <Textarea label={t("project.datasets.message", "Message")} value={message} onChange={(e) => setMessage(e.target.value)} error={inputError} autoFocus />
         <Textarea
           label={t("project.datasets.expected", "Expected reply")}
+          optional
           description={t("project.datasets.expectedHint", "What a good reply holds; text, or JSON for replies with structure.")}
           value={expected}
           onChange={(e) => setExpected(e.target.value)}
@@ -290,6 +302,7 @@ export function AddItemDialog({
         />
         <Textarea
           label={t("project.datasets.variables", "Prompt variables")}
+          optional
           description={t("project.datasets.variablesHint", "Values for the variables of a library prompt an eval fills in.")}
           placeholder={VARIABLES_EXAMPLE}
           value={variables}
@@ -362,12 +375,12 @@ export function ItemDialog({
         busy={save.isPending}
         size="lg"
         anchor="top"
-        title={t("project.datasets.item", "Item")}
+        title={t("project.datasets.item", "Edit item")}
         onSubmit={() => !blocked && save.mutate()}
         footer={
           <>
             {canManage && (
-              <Button variant="danger" leadingIcon={icons.delete} onClick={() => setRemoving(true)}>
+              <Button className="mr-auto foot:basis-full" variant="danger-secondary" onClick={() => setRemoving(true)}>
                 {t("project.datasets.removeItem", "Remove item")}
               </Button>
             )}
@@ -464,6 +477,7 @@ export function UploadDialog({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       busy={upload.isPending}
+      size="sm"
       title={t("project.datasets.upload", "Upload items")}
       description={t("project.datasets.uploadHint", "JSON Lines, one item per line as the export writes it; one bad line adds none.")}
       onSubmit={() => !reason && upload.mutate()}
@@ -501,7 +515,7 @@ export function UploadDialog({
           }}
         />
         <div className="flex flex-wrap items-center gap-12">
-          <Button leadingIcon={icons.upload} onClick={() => picker.current?.click()}>
+          <Button autoFocus leadingIcon={icons.upload} onClick={() => picker.current?.click()}>
             {t("project.datasets.chooseFile", "Choose file")}
           </Button>
           {file && <Text tone="secondary">{file.name}</Text>}

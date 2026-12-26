@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
-import { expect, test, signInToProject, stepTo, submitSteps } from "./support";
+import type { Locator, Page } from "@playwright/test";
+import { expect, test, signInToProject, submitSteps } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -33,7 +33,7 @@ test("a new key is shown once, and closing without copying asks first", async ({
   await expect(reveal.getByText(`${new URL(page.url()).origin}/v1`, { exact: false }).first()).toBeVisible();
   await expect(reveal.getByText("/v1/v1")).toHaveCount(0);
 
-  await reveal.getByRole("button", { name: "Finish" }).click();
+  await reveal.getByRole("button", { name: "Done" }).click();
   const ask = page.getByRole("alertdialog", { name: "Did you copy the key?" });
   await expect(ask).toBeVisible();
   await ask.getByRole("button", { name: "Close without copying" }).click();
@@ -41,13 +41,12 @@ test("a new key is shown once, and closing without copying asks first", async ({
   await expect(row(page, "checkout-web").getByText("Expires in 90 days")).toBeVisible();
 });
 
-test("the next key starts on an empty first step, and the last key's secret is no longer on the page", async ({ page }) => {
+test("the next key starts on an empty form, and the last key's secret is no longer on the page", async ({ page }) => {
   expect(secret).toMatch(/^sk-kso-/);
   await openKeys(page);
   const create = page.getByRole("button", { name: "Create key" }).first();
   const dialog = page.getByRole("dialog", { name: "Create key" });
   await create.click();
-  await expect(dialog.getByText("Step 1 of 4")).toBeVisible();
   await expect(dialog.getByLabel("Name")).toHaveValue("");
   expect(await page.content()).not.toContain(secret);
 
@@ -59,26 +58,23 @@ test("the next key starts on an empty first step, and the last key's secret is n
   const next = (await field.textContent()) ?? "";
   preview = next;
   expect(next).not.toBe(secret);
-  await reveal.getByRole("button", { name: "Finish" }).click();
+  await reveal.getByRole("button", { name: "Done" }).click();
   await page.getByRole("alertdialog", { name: "Did you copy the key?" }).getByRole("button", { name: "Close without copying" }).click();
   await expect(reveal).toBeHidden();
   await expect(row(page, "deploy-preview")).toBeVisible();
-  expect(await page.content()).not.toContain(next);
+  // What still fades out for a moment is a copy of the dialog that nobody can reach; the key goes with it.
+  await expect.poll(() => page.content()).not.toContain(next);
 
   await create.click();
-  await expect(dialog.getByText("Step 1 of 4")).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "What is it for?" })).toBeVisible();
   await expect(dialog.getByLabel("Name")).toHaveValue("");
   await expect(reveal).toHaveCount(0);
   expect(await page.content()).not.toContain(next);
   await dialog.getByLabel("Name").fill("half-way");
-  await stepTo(dialog, dialog.getByRole("heading", { name: "What can it call?" }));
   await page.keyboard.press("Escape");
   await page.getByRole("alertdialog", { name: "Close without saving?" }).getByRole("button", { name: "Close without saving" }).click();
   await expect(dialog).toBeHidden();
 
   await create.click();
-  await expect(dialog.getByText("Step 1 of 4")).toBeVisible();
   await expect(dialog.getByLabel("Name")).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -99,9 +95,9 @@ test("rotating a key shows the new key once, and the old key works until the gra
   const sheet = page.getByRole("dialog", { name: "deploy-preview" });
   await sheet.getByRole("button", { name: "Key actions" }).click();
   await page.getByRole("menuitem", { name: "Rotate" }).click();
-  const dialog = page.getByRole("dialog", { name: "Rotate deploy-preview" });
-  await expect(dialog.getByRole("heading", { name: "When does the old key stop working?" })).toBeVisible();
-  await dialog.getByRole("radio", { name: "After 1 hour" }).check();
+  const dialog = page.getByRole("dialog", { name: "Rotate key" });
+  await dialog.getByRole("combobox", { name: "The old key stops" }).click();
+  await page.getByRole("option", { name: "After 1 hour" }).click();
   await submitSteps(dialog, "Rotate key");
 
   const reveal = page.getByRole("dialog", { name: "Key rotated" });
@@ -111,7 +107,7 @@ test("rotating a key shows the new key once, and the old key works until the gra
   const rotated = (await field.textContent()) ?? "";
   expect(rotated).not.toBe(preview);
   await reveal.getByRole("button", { name: "Copy key" }).click();
-  await reveal.getByRole("button", { name: "Finish" }).click();
+  await reveal.getByRole("button", { name: "Done" }).click();
   await expect(reveal).toBeHidden();
 
   for (const key of [preview, rotated]) expect((await request.get("/v1/models", { headers: { authorization: `Bearer ${key}` } })).status()).toBe(200);
@@ -137,14 +133,85 @@ test("disabling a key can be undone, and a disabled key is refused", async ({ pa
   expect((await request.get("/v1/models", { headers: { authorization: `Bearer ${secret}` } })).status()).toBe(200);
 });
 
+test("the list shows each key whole at every width, without the start they all share", async ({ page }) => {
+  await openKeys(page);
+  const key = row(page, "checkout-web").getByText(/^\w+…\w{4}$/);
+  for (const width of [1440, 1280, 1100, 1024, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(key).toBeVisible();
+    await expect(key).not.toHaveText(/^sk-kso-/);
+    const { scrollWidth, clientWidth } = await key.evaluate((el) => {
+      const { scrollWidth, clientWidth } = el as unknown as { scrollWidth: number; clientWidth: number };
+      return { scrollWidth, clientWidth };
+    });
+    expect(scrollWidth, `whole at ${width}px`).toBe(clientWidth);
+  }
+});
+
+test("a key's sheet lies flush in the page's card, its actions keep the edges of its text, and a question over it dims both once", async ({ page }) => {
+  await openKeys(page);
+  await row(page, "checkout-web").click();
+  const sheet = page.getByRole("dialog", { name: "checkout-web" });
+  const card = page.locator('[data-app-frame="screen"] main');
+  await expect(sheet.getByRole("link", { name: "See requests" })).toBeVisible();
+
+  const place = async (of: Locator) => {
+    const box = (await of.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    return { top: box.y, right: box.x + box.width, bottom: box.y + box.height, left: box.x };
+  };
+  const corner = "border-top-right-radius";
+  const foot = "border-bottom-right-radius";
+  await expect.poll(async () => Math.round((await place(sheet)).right - (await place(card)).right)).toBe(0);
+  const [lies, under] = [await place(sheet), await place(card)];
+  expect([lies.top - under.top, lies.bottom - under.bottom].map(Math.round)).toEqual([0, 0]);
+  await expect(card).toHaveCSS(corner, "12px");
+  await expect(sheet).toHaveCSS(corner, "12px");
+  await expect(sheet).toHaveCSS(foot, "12px");
+  await page.evaluate(`document.documentElement.style.setProperty("--k-shell-corner", "18px")`);
+  await expect(sheet, "in the app for Mac").toHaveCSS(corner, "18px");
+  await expect(sheet, "in the app for Mac").toHaveCSS(foot, "18px");
+
+  const icon = (name: string) => place(sheet.getByRole("button", { name, exact: true }).locator("svg"));
+  expect(Math.abs((await icon("Key actions")).right - (await icon("Close")).right), "Key actions under Close").toBeLessThanOrEqual(3);
+  const requests = await place(sheet.getByRole("link", { name: "See requests" }).locator("svg"));
+  expect(Math.abs(requests.left - (await place(sheet.locator("dt").first())).left), "See requests under the labels").toBeLessThanOrEqual(3);
+
+  /** How light a point of the page beside the sheet and one of the sheet are, 0 to 255. */
+  const light = async () => {
+    const shot = (await page.screenshot()).toString("base64");
+    return page.evaluate<number[]>(`(async () => {
+      const image = new Image();
+      image.src = "data:image/png;base64,${shot}";
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const drawing = canvas.getContext("2d");
+      drawing.drawImage(image, 0, 0);
+      const scale = image.width / innerWidth;
+      return [4, ${lies.left + 6}].map((x) => drawing.getImageData(x * scale, 450 * scale, 1, 1).data[1]);
+    })()`);
+  };
+  const before = await light();
+  await sheet.getByRole("button", { name: "Key actions" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  const question = page.getByRole("alertdialog", { name: "Archive key?" });
+  await expect(question).toBeVisible();
+  const kept = async () => (await light()).map((now, i) => now / (before[i] ?? 0));
+  await expect.poll(async () => (await kept())[0], "the page is dimmed").toBeLessThan(0.95);
+  const [ground = 0, plate = 0] = await kept();
+  expect(Math.abs(plate - ground), `the sheet keeps ${plate} of its light, the page ${ground}`).toBeLessThan(0.02);
+  await question.getByRole("button", { name: "Cancel" }).click();
+});
+
 test("archiving says what happens and moves the key out of the list", async ({ page }) => {
   await openKeys(page);
   await row(page, "checkout-web").click();
   const sheet = page.getByRole("dialog", { name: "checkout-web" });
   await sheet.getByRole("button", { name: "Key actions" }).click();
   await page.getByRole("menuitem", { name: "Archive" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Archive checkout-web?" });
-  await expect(confirm.getByText(/^Applications using it stop authenticating/)).toBeVisible();
+  const confirm = page.getByRole("alertdialog", { name: "Archive key?" });
+  await expect(confirm.getByText(/apps that use it stop working at once/)).toBeVisible();
   await confirm.getByRole("button", { name: "Archive key" }).click();
   await expect(page.getByText("Key archived")).toBeVisible();
   await expect(row(page, "checkout-web")).toHaveCount(0);

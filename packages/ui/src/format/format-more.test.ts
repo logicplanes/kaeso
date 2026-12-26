@@ -33,6 +33,7 @@ describe("formatDuration", () => {
     expect(formatDuration(240)).toBe("240 ms");
     expect(formatDuration(1500)).toBe("1.5 s");
     expect(formatDuration(42_000)).toBe("42 s");
+    expect([9000, 9240, 12_060, 59_990, 240].map((ms) => formatDuration(ms, { decimals: 1 }))).toEqual(["9.0 s", "9.2 s", "12.1 s", "1 min", "240 ms"]);
     expect(formatDuration(120_000)).toBe("2 min");
     expect(formatDuration(150_000)).toBe("2 min 30 s");
     expect(formatDuration(3 * 3_600_000 + 5 * 60_000)).toBe("3 h 5 min");

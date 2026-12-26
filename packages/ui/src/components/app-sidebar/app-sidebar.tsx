@@ -300,6 +300,7 @@ const RailItem = forwardRef<HTMLElement, AppSidebarRailItemProps>(function AppSi
     <Tooltip
       content={says}
       side="right"
+      sideOffset={14}
       disabled={!!area && !floating && (rests ? !active || collapsed : active && !collapsed)}
       {...(shortcut ? { shortcut } : {})}
     >
@@ -356,7 +357,7 @@ const RailSwitcher = forwardRef<HTMLButtonElement, AppSidebarRailSwitcherProps>(
   const says = caption ? t("sidebar.marked", "{name}: {mark}", { name: label, mark: caption }) : label;
   if (children === undefined)
     return (
-      <Tooltip content={says} side="right">
+      <Tooltip content={says} side="right" sideOffset={14}>
         <span role="img" aria-label={says} className={cn("inline-flex size-36 shrink-0 items-center justify-center coarse:size-44", className)}>
           {avatar}
         </span>
@@ -364,7 +365,7 @@ const RailSwitcher = forwardRef<HTMLButtonElement, AppSidebarRailSwitcherProps>(
     );
   return (
     <>
-      <Tooltip content={says} side="right" disabled={open}>
+      <Tooltip content={says} side="right" sideOffset={14} disabled={open}>
         <MenuButton
           ref={ref}
           side="right"
@@ -388,7 +389,7 @@ const RailSwitcher = forwardRef<HTMLButtonElement, AppSidebarRailSwitcherProps>(
               <Icon
                 icon={icons.unfold}
                 size="xs"
-                className="absolute -right-6 -bottom-6 rounded-item bg-tooltip text-fg opacity-0 shadow-xs transition-control group-hover/place:opacity-100 group-focus-visible/place:opacity-100 group-open/place:opacity-100"
+                className="absolute -right-6 -bottom-6 rounded-well bg-tooltip text-fg opacity-0 shadow-xs transition-control group-hover/place:opacity-100 group-focus-visible/place:opacity-100 group-open/place:opacity-100"
               />
             )}
           </span>

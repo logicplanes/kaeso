@@ -163,7 +163,13 @@ ToastCapsule.displayName = "ToastCapsule";
 
 type ManagedToast = ReturnType<typeof BaseToast.useToastManager>["toasts"][number];
 
-function ToastItem({ item, index, limit, onFrontWidth }: { item: ManagedToast; index: number; limit: number; onFrontWidth: (w: number) => void }) {
+/** What those behind the first one take from it, so the pile is one card and its edges. */
+interface Front {
+  width: number;
+  radius: string;
+}
+
+function ToastItem({ item, index, limit, onFront }: { item: ManagedToast; index: number; limit: number; onFront: (front: Front) => void }) {
   const t = useUiText();
   const tone = ((item.type as Tone) ?? "neutral") as Tone;
   const reserve = (item.data as ToastData | undefined)?.reserve;
@@ -172,10 +178,10 @@ function ToastItem({ item, index, limit, onFrontWidth }: { item: ManagedToast; i
   useLayoutEffect(() => {
     const el = ref.current;
     if (index !== 0 || !el) return;
-    const report = () => onFrontWidth(Math.round(el.offsetWidth));
+    const report = () => onFront({ width: Math.round(el.offsetWidth), radius: `var(--k-radius-${multi ? "toast" : "pill"})` });
     report();
     return observeResize([el], report);
-  }, [index, onFrontWidth, ref]);
+  }, [index, multi, onFront, ref]);
   return (
     <BaseToast.Root
       toast={item}
@@ -227,7 +233,7 @@ function ToastItem({ item, index, limit, onFrontWidth }: { item: ManagedToast; i
 function List({ limit, viewportRef }: { limit: number; viewportRef: Ref<HTMLDivElement> }) {
   const { toasts } = BaseToast.useToastManager();
   const live = toasts.filter((item) => item.transitionStatus !== "ending");
-  const [frontWidth, setFrontWidth] = useState(0);
+  const [front, setFront] = useState<Front | null>(null);
   const t = useUiText();
   return (
     <BaseToast.Portal container={usePortalContainer()}>
@@ -235,10 +241,10 @@ function List({ limit, viewportRef }: { limit: number; viewportRef: Ref<HTMLDivE
         ref={viewportRef}
         aria-label={t("toast.notifications", "Notifications")}
         className="k-toast-viewport fixed right-0 bottom-safe-24 left-0 z-60 mx-auto h-0 w-full toast-viewport-width outline-none"
-        style={{ ["--k-front-width" as string]: frontWidth ? `${frontWidth}px` : "auto" }}
+        style={{ ["--k-front-width" as string]: front ? `${front.width}px` : "auto", ["--k-front-radius" as string]: front?.radius }}
       >
         {toasts.map((item) => (
-          <ToastItem key={item.id} item={item} index={Math.max(0, live.indexOf(item))} limit={limit} onFrontWidth={setFrontWidth} />
+          <ToastItem key={item.id} item={item} index={Math.max(0, live.indexOf(item))} limit={limit} onFront={setFront} />
         ))}
       </BaseToast.Viewport>
     </BaseToast.Portal>

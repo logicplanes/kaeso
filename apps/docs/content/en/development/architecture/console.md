@@ -68,6 +68,7 @@ The sidebar's menus and the calendar also load once the page is idle, so the fir
 - Give code that the entry imports, but that later pages use, a module of its own.
 - Load what the first paint doesn't draw when it is used, or when the page is idle.
 - Put such a part into `Late` (`src/shell/late.tsx`) instead of React's `Suspense`. In a tab from before an update its file is gone; `Late` then leaves only the part's place and offers to reload, where the error would take the page or the whole console with it.
+- A route's own files load through `src/shell/route-file.ts`, which the build puts in place of the router's `lazyRouteComponent`. The router reloads the console for a file that can't be loaded. WebKit also cancels files when someone leaves the page, so each is asked for twice, and a file that is still on the server delays the reload by five seconds. The parts of an overview that load after it (`lazy-ready.tsx`) and the frame's listeners are asked for twice for the same reason.
 
 German and Chinese texts load by route the same way: the entry holds none, a language's first texts load before the first paint, and each route brings the texts its code can show ([catalogs by route](../translations.md#catalogs-by-route)).
 

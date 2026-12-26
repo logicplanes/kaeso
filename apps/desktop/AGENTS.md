@@ -132,7 +132,7 @@ Before a sensitive action the console asks for a recent sign-in. In the app its 
 - `[data-phone-bar]` and its `button[aria-haspopup="dialog"]`: the bar of a narrow window in older consoles, sized to the titlebar with its actions at its end, and its menu button, hidden;
 - `[data-phone-bar] > div > :is(a, svg)` and `[data-sidebar-root] > :first-child > :is(a, svg)`: the wordmark that older consoles put first in the bar of a narrow window and in the sidebar's first row outside every organization, hidden;
 - `.sheet-motion` with `[data-side]`: sheets, which open under the title bar's line in a window where the widest, 800px, would reach the window's buttons;
-- `.dialog-limits` and `.dialog-limits-top`: dialogs, whose centered ones stay below the title band in a short window;
+- `.dialog-limits`, `.dialog-limits-top` and `.away`: dialogs; the centered ones of an older console stay below the title band in a short window, and those with `.away` keep clear of it themselves;
 - `.h-dvh` and `.min-h-dvh` on a page without a sidebar, as tall as the window in a browser and as the card here;
 - `.min-h-dvh > .absolute.top-0.left-0:first-child`: the wordmark on the sign-in screens, hidden because the window's title already names the instance;
 - `[data-theme]` on `<html>`: the console's chosen theme, which the script reports as `theme`.

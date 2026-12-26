@@ -23,7 +23,7 @@ export function file(path: string): { contentType: string; body: Buffer } {
   return { contentType: TYPES[extname(found)] ?? "application/octet-stream", body: readFileSync(found) };
 }
 
-type Manifest = Record<string, { file: string; isDynamicEntry?: boolean }>;
+type Manifest = Record<string, { file: string; isDynamicEntry?: boolean; imports?: string[] }>;
 
 if (!existsSync(join(dist, ".vite/manifest.json"))) throw new Error("There is no build of the console to load: run `pnpm --filter kaeso-console build` first.");
 const manifest = JSON.parse(readFileSync(join(dist, ".vite/manifest.json"), "utf8")) as Manifest;
@@ -44,6 +44,32 @@ export const frames = ["src/router.tsx", "src/shell/route-pending.tsx"].flatMap(
     return { name: path.slice(path.lastIndexOf("/") + 1), file: `/${chunk.file}` };
   }),
 );
+
+function withImports(key: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(key)) return seen;
+  seen.add(key);
+  for (const each of manifest[key]?.imports ?? []) withImports(each, seen);
+  return seen;
+}
+
+/** The file of the console's own frame, which every page inside waits for, and one it imports that isn't there from the start. */
+export const shell = (() => {
+  const key = "src/routes/_app.tsx?tsr-split=component";
+  const first = withImports("index.html");
+  const own = manifest[key];
+  const imported = manifest[[...withImports(key)].find((each) => each !== key && !first.has(each)) ?? ""];
+  if (!own || !imported) throw new Error(`The build has no file for ${key}, or none that it alone imports.`);
+  return { own: `/${own.file}`, imported: `/${imported.file}` };
+})();
+
+/** Parts whose code comes after their page's: one of the overview's, and what the console's frame listens with. */
+export const late = Object.fromEntries(
+  ["src/features/org-home/release-banner.tsx", "src/shell/listeners.tsx"].map((key) => {
+    const chunk = manifest[key];
+    if (!chunk) throw new Error(`The build has no file of its own for ${key}.`);
+    return [key.slice(key.lastIndexOf("/") + 1, -4), `/${chunk.file}`];
+  }),
+) as Record<"release-banner" | "listeners", string>;
 
 /** The files of the translated languages: the texts every page needs, and each route's by its source file. */
 export const catalogs = JSON.parse(readFileSync(join(dist, ".vite/catalogs.json"), "utf8")) as Record<

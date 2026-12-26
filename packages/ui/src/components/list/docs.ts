@@ -23,12 +23,15 @@ export const docs = {
       loading: "Loading rows shaped like items, under a group header's shape when the list has groups, while the rows aren't known yet.",
       onOpen: "Called when a row is opened with a click or Enter. Enter with ⌘ or Ctrl is left to the surrounding form.",
       onSelectedChange: "Called with the selected rows; rows then get checkboxes.",
+      selectOnLeading:
+        "With `selectable`, the checkbox takes the place of a row's `leading` while it is wanted, so the rows start where every other list's do instead of beside an empty column. On a touch screen, where it always stands, it is drawn instead of `leading`.",
       selectable: "Selection: checkboxes appear on hover, and on every row once something is selected.",
       selected: "The ids of the selected rows.",
       selectionActions: "Actions in the floating selection bar.",
       selectionBar:
         "The floating selection bar; off where the host shows the count itself, as in a dialog. Rows reached with the arrow keys scroll clear of it.",
       wrapSubtitle: "Lets a subtitle under its title wrap instead of ending with an ellipsis, for descriptions people read in full.",
+      keepSubtitle: "Keeps a subtitle beside its title whole, such as the end of a key; a title too long for the row ends with an ellipsis instead.",
       stackOnPhone: "On a phone the metadata takes a line of its own under the text, for a meter or several badges that need the row's width.",
       virtualizeAbove: "Virtualize above this many rows (100).",
     },

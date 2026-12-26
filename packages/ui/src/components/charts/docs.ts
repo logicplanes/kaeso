@@ -104,6 +104,7 @@ export const docs = {
     description: "A small line chart of one series, inline beside a value, with its last point marked. Set `fluid` to fill a stat tile's width.",
     props: {
       formatValue: 'Writes a value in the tooltip, such as "1,467" or "$2.06".',
+      fromZero: "Starts the scale at zero instead of the lowest value, for a rate: 47% to 49% is a calm line then.",
       height: "The height of a fluid sparkline in px; 32 by default.",
       labels: "One name per value, such as each day; with them the sparkline can be inspected by pointer or arrow keys, with a crosshair and a tooltip.",
       seriesLabel: "What the values are, named in the tooltip.",

@@ -229,7 +229,7 @@ describe("your API keys", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for support-bot" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive support-bot?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
     await user.click(within(confirm).getByRole("button", { name: "Archive key" }));
     expect(await (await notifications()).findByText("support-bot archived")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -242,7 +242,7 @@ describe("your API keys", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for support-bot" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive support-bot?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(requests("POST", "me/keys/:key/archive")).toHaveLength(0);
@@ -259,7 +259,7 @@ describe("your API keys", () => {
 
     await user.click(screen.getByRole("button", { name: "Actions for triage-bot" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive triage-bot?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
     expect(within(confirm).getByRole("button", { name: "Archive key" })).not.toHaveAttribute("aria-busy");
     expect(within(confirm).getByRole("button", { name: "Cancel" })).toBeEnabled();
   });
@@ -271,7 +271,7 @@ describe("your API keys", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for support-bot" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    let confirm = await screen.findByRole("alertdialog", { name: "Archive support-bot?" });
+    let confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
     await user.click(within(confirm).getByRole("button", { name: "Archive key" }));
     expect((await (await notifications()).findAllByText("That key is in use by a running export.")).length).toBeGreaterThan(0);
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
@@ -280,7 +280,7 @@ describe("your API keys", () => {
     act("archive");
     await user.click(screen.getByRole("button", { name: "Actions for support-bot" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    confirm = await screen.findByRole("alertdialog", { name: "Archive support-bot?" });
+    confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
     expect(within(confirm).getByRole("button", { name: "Archive key" })).not.toHaveAttribute("aria-busy");
     await user.click(within(confirm).getByRole("button", { name: "Archive key" }));
     expect(await (await notifications()).findByText("support-bot archived")).toBeInTheDocument();

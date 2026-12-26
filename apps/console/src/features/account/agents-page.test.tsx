@@ -70,7 +70,7 @@ describe("the agents tab", () => {
     expect(within(dialog).getByText("Optional: the plugin adds Kaeso's skill, which teaches your agent how to use the tools.")).toBeInTheDocument();
     await waitFor(() => expect(dialog).toHaveTextContent("/plugin install kaeso --marketplace logicplanes/kaeso"));
     expect(within(dialog).queryByRole("tab")).toBeNull();
-    await user.click(within(dialog).getByRole("button", { name: "Finish" }));
+    await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     await user.click(screen.getByRole("button", { name: "Add to Grok Build" }));
@@ -81,14 +81,14 @@ describe("the agents tab", () => {
     expect(JSON.parse(atob(grokBuild.searchParams.get("config") ?? ""))).toEqual({ url });
     expect(within(dialog).getByText("Grok Build (formerly Cursor) adds the server and asks you to sign in in its MCP settings.")).toBeInTheDocument();
     expect(within(dialog).getByText(`Or install Kaeso from the Grok Build Marketplace and enter ${window.location.origin} as KAESO_URL.`)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Finish" }));
+    await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     await user.click(screen.getByRole("button", { name: "Add to GitHub Copilot" }));
     dialog = await screen.findByRole("dialog", { name: "Add Kaeso to GitHub Copilot" });
     const vscode = within(dialog).getByRole("link", { name: "Add to VS Code" }).getAttribute("href") ?? "";
     expect(JSON.parse(decodeURIComponent(vscode.slice("vscode:mcp/install?".length)))).toEqual({ name: "kaeso", type: "http", url });
-    expect(within(dialog).getByRole("link", { name: "Read the documentation (opens in a new tab)" })).toHaveAttribute("href", "https://docs.kaeso.app/api/mcp");
+    expect(within(dialog).getByRole("link", { name: "Documentation (opens in a new tab)" })).toHaveAttribute("href", "https://docs.kaeso.app/api/mcp");
   });
 
   it("keeps CLI sign-ins manageable without a model badge or a stray separator", async () => {
@@ -162,7 +162,7 @@ describe("the agents tab", () => {
     signedIn();
     agentApi();
     const { user, router } = await renderApp(`/settings/account/agents/${AGENT}?add=limits.manage&org=${ORG}&project=${PROJECT}`);
-    await user.click(within(await screen.findByRole("dialog", { name: "Customize Release helper" })).getByRole("button", { name: "Finish" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Customize Release helper" })).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await act(() => router.navigate({ to: "/settings/account/agents" }));
     expect(router.state.location.pathname).toBe("/settings/account/agents");
@@ -180,7 +180,7 @@ describe("the agents tab", () => {
     expect(await screen.findByText("The agent asks for Manage limits")).toBeInTheDocument();
     const dialog = await screen.findByRole("dialog", { name: "Customize Release helper" });
     expect(within(dialog).getByRole("group", { name: "Rights in Northwind" })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Finish" }));
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await user.click(screen.getByRole("button", { name: "Save rights" }));
     await waitFor(() => expect(requests("PUT", "me/agents/:agent/rights")).toHaveLength(1));
@@ -205,7 +205,7 @@ describe("the agents tab", () => {
     on("DELETE", "me/agents/:agent", noContent);
     const { user } = await renderApp(`/settings/account/agents/${AGENT}`);
     await user.click(await screen.findByRole("button", { name: "Revoke" }));
-    expect(await screen.findByText("Revoke Release helper?")).toBeInTheDocument();
+    expect(await screen.findByText("Revoke access?")).toBeInTheDocument();
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(requests("DELETE", "me/agents/:agent")).toHaveLength(1));
     await waitFor(() => expect(window.location.pathname).toBe("/settings/account/agents"));
@@ -276,7 +276,7 @@ describe("the agents tab", () => {
     const { user } = await renderApp(`/settings/account/agents/${AGENT}?add=limits.manage&org=${ORG}&project=${OTHER_PROJECT}`);
     expect(await screen.findByText("The agent asks for Manage limits, which you don't hold")).toBeInTheDocument();
     expect(screen.getByText("Ask an admin for it first; an agent never gets more than you hold.")).toBeInTheDocument();
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Finish" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const save = screen.getByRole("button", { name: "Save rights" });
     expect(save).toHaveAttribute("aria-disabled", "true");

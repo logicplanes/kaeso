@@ -38,6 +38,7 @@ export function ExpiryPicker({
   onDateChange,
   maxDays,
   scope = "project",
+  label = t("common.expires", "Expires"),
 }: {
   value: Expiry;
   onChange: (v: Expiry) => void;
@@ -45,6 +46,7 @@ export function ExpiryPicker({
   onDateChange: (d: Date | null) => void;
   maxDays: number | null | undefined;
   scope?: "org" | "project";
+  label?: string;
 }) {
   const [now] = useState(() => Date.now());
   const inDays = (count: number) => t("kaeso.expiry.inDays", "{count, plural, one {In # day} other {In # days}}", { count });
@@ -64,14 +66,14 @@ export function ExpiryPicker({
   return (
     <div className="flex flex-col gap-12">
       <Select
-        label={t("common.expires", "Expires")}
+        label={label}
         options={options}
         value={value}
         onValueChange={(v) => onChange(v as Expiry)}
         fullWidth
         description={
           !maxDays
-            ? t("kaeso.expiry.hint", "Choose the shortest time the key is needed.")
+            ? undefined
             : scope === "org"
               ? t(
                   "kaeso.expiry.orgMax",

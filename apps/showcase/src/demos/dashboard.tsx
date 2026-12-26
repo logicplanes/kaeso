@@ -21,7 +21,7 @@ export const meta = {
   description: "An overview's totals, charts and top lists on one surface split by hairlines; the totals are tabs that pick what the chart shows.",
   group: "Components",
   entry: "dashboard",
-  import: "Dashboard, DashboardCell, CellInset, MetricTabs, Readout, RankList, Legend",
+  import: "Dashboard, DashboardCell, CellHeader, CellInset, MetricTabs, Readout, RankList, Legend",
 };
 export const examples = [{ id: "overview", title: "A project's overview", fn: "Overview" }];
 

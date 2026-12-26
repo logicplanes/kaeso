@@ -175,7 +175,7 @@ describe("organization settings", () => {
     on("GET", "orgs/:org/logs/deletions", { data: [logJob()] });
     await renderApp(`/settings/orgs/${ORG}/logging?tab=deletions`);
     await waitFor(() => expect(requests("GET", "orgs/:org/logs/deletions")).toHaveLength(1));
-    expect(sent("orgs/:org/projects")).toContainEqual({ limit: "100", include_archived: "true" });
+    expect(sent("orgs/:org/projects")).toContainEqual({ limit: "1000", include_archived: "true" });
   });
 
   it("opens the roles tab of members", async () => {

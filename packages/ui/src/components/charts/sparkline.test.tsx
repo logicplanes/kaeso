@@ -18,6 +18,17 @@ describe("Sparkline", () => {
     expect(container.querySelectorAll("path")).toHaveLength(2);
   });
 
+  it("starts a rate's scale at zero, so a small change stays small", () => {
+    const heights = (container: HTMLElement) =>
+      [...(container.querySelectorAll("path")[1]?.getAttribute("d") ?? "").matchAll(/,([\d.]+)/g)].map((m) => Number(m[1]));
+    const { rerender, container } = render(<Sparkline fluid height={48} values={[0.47, 0.49]} aria-label="Cache hit per day" />);
+    expect(heights(container)).toEqual([45, 3]);
+    rerender(<Sparkline fluid height={48} fromZero values={[0.47, 0.49]} aria-label="Cache hit per day" />);
+    const [first = 0, last = 0] = heights(container);
+    expect(last).toBe(3);
+    expect(first - last).toBeLessThan(3);
+  });
+
   it("draws a quiet line, not a coloured trend, when every value is zero", () => {
     const { rerender, container } = render(<Sparkline values={[0, 0, 0]} aria-label="Requests per day" />);
     expect(screen.getByRole("img", { name: "Requests per day" })).toBeInTheDocument();

@@ -5,7 +5,18 @@ import type { TimelineBucket, UsageRow } from "~/api/generated/types";
 import { atFixtureTime } from "~/test/clock";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, whoAmI, withRights, without } from "~/test/fixtures";
 import { member, usageRow as orgRow } from "~/test/fixtures/org";
-import { apiKey, catalogueModel, externalSource, limit, listed, projectData, projectPath, serviceAccount, usageRow } from "~/test/fixtures/project";
+import {
+  apiKey,
+  catalogueModel,
+  externalSource,
+  limit,
+  listed,
+  projectData,
+  projectMember,
+  projectPath,
+  serviceAccount,
+  usageRow,
+} from "~/test/fixtures/project";
 import { PROJECT_SERVERS, projectServer } from "~/test/fixtures/mcp";
 import { apiError, on, page, requests } from "~/test/network";
 import { chosenFigure } from "~/test/charted";
@@ -378,6 +389,57 @@ describe("the analytics control room", () => {
     expect(within(screen.getByRole("grid", { name: "Models in the period" })).getAllByRole("row")[1]).toHaveTextContent(/400—100%/);
   });
 
+  it("gives the figures of Reliability and Cost their change, what they come to per request, and the line of the days before", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(
+      USAGE,
+      { day: [usageRow({ key: "2026-10-13", requests: 400, errors: 20, cost: "3", converted_cost: "3" })] },
+      { day: [usageRow({ key: "2026-09-29", requests: 200, errors: 20, cost: "2", converted_cost: "2" })] },
+    );
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    const { user } = await renderApp(projectPath(`analytics/reliability?${PERIOD}`));
+    const drawn = async (title: string) => {
+      const chart = cell(title);
+      await user.click(within(chart).getByRole("button", { name: "View as table" }));
+      const rows = await within(chart).findAllByRole("row");
+      return rows.map((r) => r.textContent).filter((r) => /This period|13 Oct/.test(r ?? ""));
+    };
+    await waitFor(() => expect(cell("Failed requests")).toHaveTextContent(/^Failed requests20↓5 pt better5% of requestsPer day, UTCPrevious 14 days/));
+    expect(await drawn("Failed requests")).toEqual(["TimeThis periodPrevious 14 days", "13 Oct2020"]);
+    await view("Cost and efficiency");
+    await waitFor(() => expect(cell("Cost")).toHaveTextContent(/^Cost\$3\.00↑50%\$0\.0075 per requestPer day, UTCPrevious 14 days/));
+    expect(await drawn("Cost")).toEqual(["TimeThis periodPrevious 14 days", "13 Oct$3.00$2.00"]);
+  });
+
+  it("keeps a list only the room of its rows, also while another period loads, and draws no plates behind nearly equal hours", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    let wait = false;
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
+      wait
+        ? new Promise(() => {})
+        : { data: query.get("group_by") === "key" ? [usageRow({ key: "key_web", requests: 25 }), usageRow({ key: "playground", requests: 15 })] : [] },
+    );
+    on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z"), bucket("2026-10-12T09:00:00Z")] });
+    const { router } = await renderApp(projectPath(`analytics/keys?${PERIOD}`));
+    const list = () => screen.getByRole("list", { name: "Share of requests" });
+    await waitFor(() => expect(within(list()).getAllByRole("button")).toHaveLength(2));
+    // Two rows and the room of a third, where there was the room of five.
+    expect(list().nextElementSibling?.children).toHaveLength(1);
+    wait = true;
+    await router.navigate({ href: projectPath("analytics/keys?from=2026-09-01&to=2026-09-10") });
+    await waitFor(() => expect(list()).toHaveAttribute("aria-busy", "true"));
+    expect(list().children).toHaveLength(3);
+    wait = false;
+    await router.navigate({ href: projectPath(`analytics/reliability?${PERIOD}`) });
+    const slowest = await screen.findByRole("list", { name: "Slowest hours, 95th percentile" });
+    await waitFor(() => expect(within(slowest).getAllByRole("button")).toHaveLength(2));
+    expect(slowest.querySelector(".rank-share")).toBeNull();
+  });
+
   it("says in Analytics too that a project is too new to compare", async () => {
     signedIn();
     projectData();
@@ -420,7 +482,7 @@ describe("the analytics control room", () => {
       ],
     });
     on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z")] });
-    const { user } = await renderApp(projectPath(`analytics?${PERIOD}`));
+    await renderApp(projectPath(`analytics?${PERIOD}`));
 
     await waitFor(() => expect(within(cell("Models by requests")).getAllByRole("button")).toHaveLength(4));
     const [carbon, sonnet, house, oss] = within(cell("Models by requests")).getAllByRole("button");
@@ -436,15 +498,6 @@ describe("the analytics control room", () => {
       const table = screen.getByLabelText("Models in the period", { selector: "[role=grid], [role=table]" });
       expect(within(table).getByText("Gemini 4 Carbon (high)")).toBeInTheDocument();
       expect(within(table).getByText("gemini-4-carbon-high")).toBeInTheDocument();
-      expect(within(table).getByText("GPT OSS 20B").closest("[role=row]")?.querySelector("[role=img]")).toBeNull();
-    });
-
-    await view("Breakdown");
-    await user.click(await screen.findByRole("radio", { name: "By model" }));
-    await waitFor(() => {
-      const table = screen.getByLabelText("Usage breakdown", { selector: "[role=grid], [role=table]" });
-      expect(within(table).getByText("Gemini 4 Carbon (high)")).toBeInTheDocument();
-      expect(within(table).getByText("GPT OSS 20B")).toBeInTheDocument();
       expect(within(table).getByText("GPT OSS 20B").closest("[role=row]")?.querySelector("[role=img]")).toBeNull();
     });
   });
@@ -553,7 +606,7 @@ describe("the analytics control room", () => {
         : {
             data: [
               bucket("2026-10-13T09:00:00Z", { requests: 30, duration_p95_ms: 2400 }),
-              bucket("2026-10-12T22:00:00Z", { requests: 12, duration_p95_ms: 8100 }),
+              bucket("2026-10-12T22:00:00Z", { requests: 12, duration_p95_ms: 8000 }),
               bucket("2026-10-11T03:00:00Z", { requests: 2, duration_p95_ms: 60_000 }),
               bucket("2026-10-10T08:00:00Z", { requests: 40, duration_p50_ms: null, duration_p95_ms: null, duration_max_ms: null }),
             ],
@@ -580,7 +633,7 @@ describe("the analytics control room", () => {
     expect(
       slowest.map((b) => b.textContent),
       "day first, on a 24-hour clock, as every other date",
-    ).toEqual([expect.stringMatching(/^12 Oct\D+22:00(?! ?[AP]M)12 requests8\.1 s/), expect.stringMatching(/^13 Oct\D+09:00(?! ?[AP]M)30 requests2\.4 s/)]);
+    ).toEqual([expect.stringMatching(/^12 Oct\D+22:00(?! ?[AP]M)12 requests8\.0 s/), expect.stringMatching(/^13 Oct\D+09:00(?! ?[AP]M)30 requests2\.4 s/)]);
 
     await user.click(kinds[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.searchStr).toBe("?failed=true&error=rate_limited&from=2026-10-01&to=2026-10-14&utc=true"));
@@ -589,7 +642,7 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe("?failed=true&from=2026-10-01&to=2026-10-14&utc=true"));
     await router.navigate({ href: projectPath(`analytics/reliability?${PERIOD}`) });
     await user.click(await within(await screen.findByRole("list", { name: "Slowest hours, 95th percentile" })).findByRole("button", { name: /12 Oct/ }));
-    await waitFor(() => expect(router.state.location.searchStr).toBe("?from=2026-10-12&to=2026-10-12&utc=true&min_duration_ms=8100"));
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?from=2026-10-12&to=2026-10-12&utc=true&min_duration_ms=8000"));
   });
 
   it("writes the kinds' shares so that they add up", async () => {
@@ -889,7 +942,174 @@ describe("the analytics control room", () => {
   });
 });
 
+describe("a view whose lists have a length nobody knows yet", () => {
+  const titles = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+  const beside = (title: string) => cell(title).className.split(" ").includes("hidden");
+
+  /** Answers that wait until the test lets them come, by what they are grouped by and whether they are of the period or the days before. */
+  function held(path: string, answer: (by: string, now: boolean, timeline: boolean) => unknown) {
+    const open = new Set<string>();
+    const waiting: [string, () => void][] = [];
+    const wait = (name: string, value: unknown) => (open.has(name) ? value : new Promise((resolve) => void waiting.push([name, () => resolve(value)])));
+    for (const timeline of [false, true])
+      on("GET", timeline ? `${path}/timeline` : path, ({ query }: { query: URLSearchParams }) => {
+        const by = query.get("group_by") ?? (timeline ? "hour" : "day");
+        const now = timeline || query.get("from") === "2026-10-01";
+        return wait(now ? by : `${by} before`, answer(by, now, timeline));
+      });
+    return (...names: string[]) =>
+      act(async () => {
+        for (const name of names) open.add(name);
+        for (const [name, come] of waiting) if (open.has(name)) come();
+        await Promise.resolve();
+      });
+  }
+  const models = (_by: string, now: boolean) => ({
+    data: now ? [usageRow({ key: "openai/gpt-5.4-mini", requests: 300, errors: 30, cost: "3" })] : [usageRow({ key: "openai/gpt-5.4-mini", requests: 200 })],
+  });
+  const failures = (by: string, _now: boolean, timeline: boolean) =>
+    timeline
+      ? { data: [bucket("2026-10-13T09:00:00Z", by === "error_kind" ? { key: "rate_limited", requests: 3 } : { requests: 30 })] }
+      : { data: THIS_PERIOD[by] ?? [] };
+  const project = () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+  };
+
+  it("draws the first two cards of a ranking beside each other, and what stands under them once their rows and the days before are in", async () => {
+    project();
+    const come = held(USAGE, models);
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await screen.findByRole("list", { name: "Share of requests" });
+    expect(titles()).toEqual(["Share of requests", "Share of cost"]);
+    // Where there is one column the second would stand under the first.
+    expect([beside("Share of requests"), beside("Share of cost")]).toEqual([false, true]);
+    expect(screen.queryByRole("grid")).toBeNull();
+
+    // What stopped has a row only among what changed, so the rows alone don't say how long the lists get.
+    await come("model", "day", "day before");
+    expect(titles()).toEqual(["Share of requests", "Share of cost"]);
+    expect(screen.queryByRole("grid")).toBeNull();
+
+    await come("model before");
+    expect(await screen.findByRole("grid", { name: "Models in the period" })).toHaveTextContent("gpt-5.4-mini");
+    expect(titles()).toEqual(["Share of requests", "Share of cost", "Highest error rate", "Changed the most"]);
+    expect(beside("Share of cost")).toBe(false);
+  });
+
+  it("draws only the first card of a ranking on a phone until then, and keeps them all while another period loads", async () => {
+    asPhone();
+    project();
+    const come = held(USAGE, models);
+    const { router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await screen.findByRole("list", { name: "Share of requests" });
+    expect(titles()).toEqual(["Share of requests"]);
+    await come("model", "day", "day before", "model before");
+    const all = ["Share of requests", "Share of cost", "Highest error rate", "Changed the most"];
+    await waitFor(() => expect(titles()).toEqual(all));
+
+    on("GET", USAGE, () => new Promise(() => {}));
+    await router.navigate({ href: projectPath("analytics/models?from=2026-09-01&to=2026-09-10") });
+    await waitFor(() => expect(screen.getByRole("list", { name: "Share of requests" })).toHaveAttribute("aria-busy", "true"));
+    expect(titles()).toEqual(all);
+    expect(screen.getByRole("grid", { name: "Models in the period" })).toBeInTheDocument();
+  });
+
+  it("offers a retry in every card and the table when a ranking's first load fails", async () => {
+    project();
+    on("GET", USAGE, () => apiError(500, "api_error", "ClickHouse is down."));
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    const table = await screen.findByRole("grid", { name: "Models in the period" });
+    expect(within(table).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    for (const title of ["Share of requests", "Share of cost", "Highest error rate", "Changed the most"])
+      expect(within(cell(title)).getByRole("button", { name: "Try again" }), title).toBeInTheDocument();
+  });
+
+  it("puts Reliability's third list under the other two once both are in", async () => {
+    project();
+    const come = held(USAGE, failures);
+    await renderApp(projectPath(`analytics/reliability?${PERIOD}`));
+    await screen.findByRole("list", { name: "Failures by kind" });
+    expect(titles()).toEqual(["Failed requests", "Failures by kind", "Slowest hours, 95th percentile"]);
+    expect(beside("Slowest hours, 95th percentile")).toBe(true);
+    await come("error_kind", "day", "model");
+    await waitFor(() => expect(beside("Slowest hours, 95th percentile")).toBe(false));
+    expect(titles()).toHaveLength(3);
+    await come("hour");
+    await waitFor(() => expect(titles().at(-1)).toBe("Failed requests by model"));
+    expect(cell("Failed requests by model")).toHaveClass("col-span-full");
+  });
+
+  it("draws Reliability's lists on a phone one after the other, each once the one above it is in", async () => {
+    asPhone();
+    project();
+    const come = held(USAGE, failures);
+    await renderApp(projectPath(`analytics/reliability?${PERIOD}`));
+    await screen.findByRole("list", { name: "Failures by kind" });
+    expect(titles()).toEqual(["Failed requests", "Failures by kind"]);
+    await come("error_kind", "day", "model");
+    await waitFor(() => expect(titles().at(-1)).toBe("Slowest hours, 95th percentile"));
+    await come("hour");
+    await waitFor(() => expect(titles().at(-1)).toBe("Failed requests by model"));
+  });
+
+  it.each([
+    ["the hours", "error_kind", "Slowest hours, 95th percentile", "Failures by kind"],
+    ["the kinds of failures", "hour", "Failures by kind", "Slowest hours, 95th percentile"],
+  ])("puts the failures by model beside %s where only those could load", async (_what, fails, there, gone) => {
+    project();
+    usage(USAGE, THIS_PERIOD);
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) =>
+      (query.get("group_by") ?? "hour") === fails ? apiError(400, "invalid_request", "No.") : failures(query.get("group_by") ?? "hour", true, true),
+    );
+    await renderApp(projectPath(`analytics/reliability?${PERIOD}`));
+    await waitFor(() => expect(titles()).toEqual(["Failed requests", there, "Failed requests by model"]));
+    expect(screen.queryByRole("heading", { name: gone })).toBeNull();
+    expect(cell("Failed requests by model")).toHaveClass("@dashboard-2:col-span-1");
+    expect(beside(there)).toBe(false);
+  });
+
+  it.each([
+    ["a computer", false, ["Cost by model", "Cache hit"]],
+    ["a phone", true, ["Tokens per request", "Cost by model"]],
+  ])("ends Cost and efficiency on %s with what can't move until the cost by model is in", async (_where, phone, last) => {
+    if (phone) asPhone();
+    project();
+    const come = held(USAGE, failures);
+    await renderApp(projectPath(`analytics/efficiency?${PERIOD}`));
+    await screen.findByRole("list", { name: "Cost by model" });
+    expect(titles().slice(-2)).toEqual(last);
+    if (!phone) expect(beside("Cache hit")).toBe(true);
+    await come("day", "model");
+    await waitFor(() => expect(titles().slice(-2)).toEqual(["Cost by model", "Cache hit"]));
+    await waitFor(() => expect(beside("Cache hit")).toBe(false));
+  });
+});
+
 describe("the analytics views", () => {
+  it("says what a request came to only where a price covers one", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, { day: [usageRow({ key: "2026-10-13", requests: 5, unpriced: 5, cost: null, converted_cost: null })] });
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    await renderApp(projectPath(`analytics/efficiency?${PERIOD}`));
+    await waitFor(() => expect(cell("Cost by model")).toHaveTextContent("5 requests without a price aren't included."));
+    expect(cell("Cost")).not.toHaveTextContent(/per request|No requests/);
+  });
+
+  it("doesn't call a project too new to compare where the period has nothing to compare", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-20", last_day: "2026-09-30" });
+    usage(USAGE, {}, { day: [usageRow({ key: "2026-09-20", requests: 200 })] });
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    await waitFor(() => expect(tab(/^Requests/)).toHaveTextContent(/^Requests0$/));
+    expect(tab(/^Requests/)).not.toHaveAccessibleDescription();
+  });
+
   it("breaks an organization down by project and keeps the period between views", async () => {
     signedIn();
     usage(
@@ -1053,6 +1273,27 @@ describe("the analytics views", () => {
     expect(asked).toHaveLength(1);
   });
 
+  it.each(["analytics", "analytics/projects", "analytics/efficiency"])(
+    "asks once for a project list that fails, and names the rows by id on %s",
+    async (view) => {
+      signedIn();
+      on("GET", "orgs/:org/projects", ({ query }: { query: URLSearchParams }) =>
+        query.get("include_archived") === "true" ? apiError(429, "rate_limited", "Too many requests.") : listed([project()]),
+      );
+      usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 30, cost: "3" }), orgRow(OTHER_PROJECT, { requests: 20, cost: "1" })] });
+      on("GET", `${ORG_USAGE}/timeline`, { data: [] });
+      await renderApp(`/orgs/${ORG}/${view}?${PERIOD}`);
+      const lists = () => requests("GET", "orgs/:org/projects").filter((r) => r.query.get("include_archived") === "true").length;
+      await waitFor(() => expect(screen.getAllByText(PROJECT).length).toBeGreaterThan(0));
+      const asked = lists();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+      expect(screen.getAllByText(PROJECT).length).toBeGreaterThan(0);
+      // The page, and once more the pictures of its rows.
+      expect(lists()).toBe(asked);
+      expect(asked).toBeLessThanOrEqual(3);
+    },
+  );
+
   it("says when an organization's view doesn't exist", async () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/analytics/routes`);
@@ -1187,7 +1428,7 @@ describe("the analytics views", () => {
     expect(within(table).getAllByRole("row")[7]).toHaveTextContent(/proj_quiet.*0.*—/);
     const names = (list: string | RegExp) =>
       within(screen.getByRole("list", { name: list }))
-        .getAllByRole("button")
+        .getAllByRole("listitem")
         .map((b) => /Checkout assistant|proj_[a-z]/.exec(b.textContent ?? "")?.[0]);
     expect(names("Share of requests")).toEqual(["Checkout assistant", "proj_a", "proj_b", "proj_c", "proj_d"]);
     expect(screen.getByRole("heading", { name: "Changed the most" })).toBeInTheDocument();
@@ -1207,6 +1448,100 @@ describe("the analytics views", () => {
     expect(await within(table).findByRole("columnheader", { name: /^Trend/ })).toBeInTheDocument();
     expect(within(table).queryByText("Änderung")).not.toBeInTheDocument();
     wide.mockRestore();
+  });
+
+  describe("the file with every row", () => {
+    async function saved(address: string, wait: string) {
+      const files: Blob[] = [];
+      const made = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (files.push(b as Blob), "blob:csv"));
+      const names: string[] = [];
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+      onTestFinished(() => {
+        made.mockRestore();
+        click.mockRestore();
+      });
+      const { user } = await renderApp(address);
+      await waitFor(() => expect(screen.getAllByText(wait).length).toBeGreaterThan(0));
+      await user.click(screen.getByRole("button", { name: "Download CSV" }));
+      await waitFor(() => expect(files).toHaveLength(1));
+      const lines = (await (files[0] as Blob).text()).trimEnd().split("\r\n");
+      return { file: names[0], header: lines[0], rows: lines.slice(1).map((l) => l.split(",").slice(0, 3).join(",")) };
+    }
+
+    it("names a project's keys, an identity provider's entry, the playground and a source as its table does", async () => {
+      signedIn();
+      projectData({ keys: [apiKey()] });
+      on("GET", "orgs/:org/projects/:project/identity-provider-tokens", {
+        issuer: "https://sso.example.com",
+        items: [
+          { id: "key_owui", name: "open-webui", issuer: "https://sso.example.com", audience: "kaeso", enabled: true, last_used_at: null, archived_at: null },
+        ],
+      });
+      usage(USAGE, {
+        key: [
+          usageRow({ key: "key_web", requests: 9 }),
+          usageRow({ key: "key_owui", requests: 8 }),
+          usageRow({ key: "playground", requests: 7 }),
+          usageRow({ key: "key_gone", requests: 5 }),
+        ],
+      });
+      const { file, header, rows } = await saved(projectPath(`analytics/keys?${PERIOD}`), "open-webui");
+      expect(file).toBe("usage-key-2026-10-01-2026-10-14.csv");
+      expect(header).toMatch(/^Keys,Id,Requests,Failed,Tokens,Cache hit,Cost \(USD\),Change,/);
+      expect(rows).toEqual(["checkout-web,key_web,9", "open-webui,key_owui,8", "Playground,playground,7", "key_gone,key_gone,5"]);
+    });
+
+    it("names a project's members and service accounts", async () => {
+      signedIn();
+      projectData({ members: [projectMember()], accounts: [serviceAccount()] });
+      usage(USAGE, { member: [usageRow({ key: "user:usr_grace", requests: 9 }), usageRow({ key: "service_account:sa_deploy", requests: 8 })] });
+      const { rows } = await saved(projectPath(`analytics/members?${PERIOD}`), "Grace Hopper");
+      expect(rows).toEqual(["Grace Hopper,user:usr_grace,9", "ci-deploy (service account),service_account:sa_deploy,8"]);
+    });
+
+    it("names an organization's members without calling its reader you, and has the cache hit after the cost", async () => {
+      signedIn();
+      on("GET", "orgs/:org/members", listed([member(), member({ user: { id: "usr_grace", name: "Grace Hopper" } })]));
+      usage(ORG_USAGE, {
+        member: [orgRow("user:usr_ada", { requests: 9 }), orgRow("user:usr_grace", { requests: 8 }), orgRow("service_account:sa_ci", { requests: 7 })],
+      });
+      const { header, rows } = await saved(`/orgs/${ORG}/analytics/members?${PERIOD}`, "Grace Hopper");
+      expect(header).toMatch(/^Members,Id,Requests,Failed,Tokens,Cost \(USD\),Cache hit,/);
+      expect(rows).toEqual(["Ada Okafor,user:usr_ada,9", "Grace Hopper,user:usr_grace,8", "Service account,service_account:sa_ci,7"]);
+    });
+
+    it("names an organization's projects, one that's gone by its id", async () => {
+      signedIn();
+      usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 9 }), orgRow("proj_gone", { requests: 8 })] });
+      const { file, rows } = await saved(`/orgs/${ORG}/analytics/projects?${PERIOD}`, "Checkout assistant");
+      expect(file).toBe("usage-project-2026-10-01-2026-10-14.csv");
+      expect(rows).toEqual([`Checkout assistant,${PROJECT},9`, "proj_gone,proj_gone,8"]);
+    });
+  });
+
+  it("opens the request logs for a key from a card too, and gives a phone's table its name whole", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, { key: [usageRow({ key: "key_web", requests: 30 })] });
+    const { user, router } = await renderApp(projectPath(`analytics/keys?${PERIOD}`));
+    const table = await screen.findByRole("grid", { name: "Keys in the period" });
+    await waitFor(() => expect(within(table).getByText("checkout-web")).toHaveClass("line-clamp-2"));
+    await user.click(within(screen.getByRole("list", { name: "Share of requests" })).getByRole("button", { name: /checkout-web/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
+    expect(router.state.location.search).toMatchObject({ key: "key_web", from: "2026-10-01", to: "2026-10-14" });
+  });
+
+  it("gives a phone's projects their names whole", async () => {
+    asPhone();
+    signedIn();
+    usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 9 })] });
+    await renderApp(`/orgs/${ORG}/analytics/projects?${PERIOD}`);
+    const table = await screen.findByRole("grid", { name: "Projects in the period" });
+    await waitFor(() => expect(within(table).getByText("Checkout assistant")).toHaveClass("line-clamp-2"));
   });
 
   it("opens the request logs for a key from a project's keys", async () => {
@@ -1349,7 +1684,8 @@ describe("the analytics views", () => {
     usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 30, errors: 3 })] });
     await renderApp(`/orgs/${ORG}/analytics/${view}?${PERIOD}`);
     await waitFor(() => expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(1));
-    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+    // One level further down is only what a chart under a card's figure shows.
+    expect(new Set(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent))).toEqual(new Set(["Per day, UTC"]));
   });
 
   it("splits an organization's cost by project on its own view, naming a project that's gone by its id", async () => {

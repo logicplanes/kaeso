@@ -1316,7 +1316,7 @@ async fn a_route_only_a_newer_release_can_read_is_not_moved_until_that_release_d
         assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
         assert_eq!(
             r.body["error"]["message"],
-            "The alias `newer` uses this model, but this version of Kaeso can't read its route; update Kaeso first."
+            "Kaeso can't read the alias `newer`, which uses this model; update Kaeso or delete the alias."
         );
     }
     let idle = Ran::idle("0 announced, 0 warned, 0 moved, 0 replacements added");

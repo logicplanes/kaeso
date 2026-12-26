@@ -3,6 +3,7 @@ import { Button, ClientButton, CodeBlock, Dialog, Text, type ClientMark } from "
 import { instanceOrigin } from "~/auth/addresses";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
+import { common } from "~/i18n/common";
 
 export const mcpUrl = (): string => `${instanceOrigin()}/mcp`;
 
@@ -85,13 +86,16 @@ export function ConnectClients() {
       <Dialog
         open={client !== null}
         onOpenChange={(open) => !open && setClient(null)}
+        size={shown === "claude" ? "md" : "sm"}
         title={t("account.connectTitle", "Add Kaeso to {client}", { client: clientName(shown) })}
         description={t("account.connectLead", "Your agent signs in through your browser, and you choose what it may do.")}
         footer={
           <>
-            <Button href={docsPage("/api/mcp")}>{t("account.connectDocs", "Read the documentation")}</Button>
+            <Button variant="ghost" className="mr-auto" href={docsPage("/api/mcp")}>
+              {t("account.connectDocs", "Documentation")}
+            </Button>
             <Dialog.Close>
-              <Button variant="primary">{t("common.finish", "Finish")}</Button>
+              <Button>{common.close()}</Button>
             </Dialog.Close>
           </>
         }

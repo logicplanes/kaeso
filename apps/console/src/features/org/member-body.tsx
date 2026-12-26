@@ -31,6 +31,8 @@ import { toast } from "~/shell/toast";
 import { useStartViewAs } from "~/shell/view-as-host";
 import { groupSourceLabel } from "./groups-panel";
 import { memberQuery } from "./member-sheet";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const memberInvalidations = (org: string) => [["orgs", org, "members"], ["orgs", org, "roles"], ["session"]];
 
@@ -309,8 +311,10 @@ function TransferDialog({ org, member, open, onOpenChange }: { org: string; memb
       open={open}
       onOpenChange={onOpenChange}
       tone="warning"
-      title={t("org.member.makeOwner", "Make {name} an owner?", { name: member.user.name })}
-      description={t("org.member.makeOwnerHint", "They become an owner with every right, and you become an admin.")}
+      title={t("org.member.makeOwner", "Transfer ownership?")}
+      description={tRich("org.member.makeOwnerHint", "{name} becomes an owner with every right, and you become an admin.", {
+        name: <Named>{member.user.name}</Named>,
+      })}
       confirmLabel={t("org.ownership.transfer", "Transfer ownership")}
       loading={transfer.isPending}
       onConfirm={() => transfer.mutateAsync()}
@@ -351,12 +355,14 @@ function RemoveDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={
+      title={self ? t("org.member.leaveConfirm", "Leave the organization?") : t("org.member.removeConfirm", "Remove member?")}
+      description={
         self
-          ? t("org.member.leaveConfirm", "Leave the organization?")
-          : t("org.member.removeConfirm", "Remove {name} from the organization?", { name: member.user.name })
+          ? t("org.member.leaveHint", "You leave every project, and your keys in the organization are archived.")
+          : tRich("org.member.removeHint", "{name} leaves every project, and their keys in the organization are archived.", {
+              name: <Named>{member.user.name}</Named>,
+            })
       }
-      description={t("org.member.removeHint", "They leave every project, and their user keys in the organization are archived.")}
       confirmLabel={self ? t("org.member.leave", "Leave organization") : t("org.member.removeMember", "Remove member")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

@@ -114,6 +114,9 @@ const SHARED = join(SRC, "i18n", "common.ts");
 // Its texts are most of what the first page would load, and only an error reads them, so they are a catalog of their own.
 const ERRORS = join(SRC, "api", "gateway-errors.ts");
 
+// Windows of the frame that open on a press or once in a while: their texts load with the first of them (src/shell/late-windows.ts).
+const LATE = ["feedback-dialog", "shortcut-sheet", "usage-report-notice", "whats-new-dialog"].map((name) => join(SRC, "shell", `${name}.tsx`));
+
 // The texts each language loads at start (the shell), with each route, and with the gateway's error messages: every text
 // a route's file can reach through its imports, those it loads later included, less the shell's. Another route's file ends the walk; that route brings
 // its own texts.
@@ -121,7 +124,7 @@ export function catalogPlan(scanned = scan()) {
   const reach = (start) => {
     const seen = new Set();
     const walk = (file) => {
-      if (seen.has(file) || (file !== start && (file === ERRORS || (file.startsWith(ROUTES) && !SHELL.includes(file))))) return;
+      if (seen.has(file) || (file !== start && (file === ERRORS || LATE.includes(file) || (file.startsWith(ROUTES) && !SHELL.includes(file))))) return;
       seen.add(file);
       for (const next of scanned.get(file)?.imports ?? []) walk(next);
     };
@@ -137,7 +140,7 @@ export function catalogPlan(scanned = scan()) {
           .map((k) => k.text),
       ),
     );
-  const shellFiles = [...SHELL, SHARED, ...[...scanned.keys()].filter((f) => f.startsWith(join(SRC, "shell") + sep))];
+  const shellFiles = [...SHELL, SHARED, ...[...scanned.keys()].filter((f) => f.startsWith(join(SRC, "shell") + sep) && !LATE.includes(f))];
   const shell = new Set(shellFiles.flatMap((f) => [...textsOf(reach(f))]));
   const routes = new Map();
   const problems = [];
@@ -152,7 +155,8 @@ export function catalogPlan(scanned = scan()) {
     if (texts.length) routes.set(route, { file: relative(root, file).split(sep).join("/"), texts });
   }
   const errors = [...textsOf(reach(ERRORS))].filter((k) => !shell.has(k)).sort();
-  return { shell: [...shell].sort(), errors, routes, problems };
+  const late = [...new Set(LATE.flatMap((f) => [...textsOf(reach(f))]))].filter((k) => !shell.has(k)).sort();
+  return { shell: [...shell].sort(), errors, late, routes, problems };
 }
 
 const read = (path) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {});

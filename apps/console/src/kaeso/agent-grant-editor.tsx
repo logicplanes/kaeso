@@ -16,6 +16,7 @@ import type { AgentCatalogue, Grantable, GrantableOrg } from "~/api/generated/ty
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
 import { heldInProjects, presetDraft, presetPart, sorted, type AgentDraft, type OrgDraft, type PresetId } from "./agent-grant";
+import { common } from "~/i18n/common";
 
 type Scope = "instance" | "account" | "org" | "project";
 
@@ -126,11 +127,11 @@ function OrgRights({ cat, org, value, onChange }: { cat: AgentCatalogue; org: Gr
           onRightsChange={(c) => onChange({ ...value, projectRights: applied(cat, "project", value.projectRights, c) })}
         />
       ) : (
-        <div className="flex flex-col gap-12">
+        <div className="flex flex-col">
           {org.projects.map((p) => {
             const chosen = value.selected[p.id];
             return (
-              <div key={p.id} className="flex flex-col gap-8">
+              <div key={p.id} className={chosen ? "flex flex-col gap-8 mb-12" : "flex flex-col"}>
                 <Checkbox
                   label={p.name}
                   checked={!!chosen}
@@ -195,7 +196,7 @@ export function AgentGrantEditor({
       anchor="top"
       footer={
         <Dialog.Close>
-          <Button variant="primary">{t("common.finish", "Finish")}</Button>
+          <Button variant="primary">{common.done()}</Button>
         </Dialog.Close>
       }
     >
@@ -208,43 +209,45 @@ export function AgentGrantEditor({
         </Tabs.List>
         <Tabs.Panel value="organizations">
           <div className="mt-24 flex flex-col gap-16">
-            {grantable.orgs.map((o) => {
-              const draft = value.orgs[o.id] ?? { included: false, rights: [], all: true, projectRights: [], selected: {} };
-              return (
-                <div key={o.id} className="flex flex-col gap-12">
-                  <Checkbox
-                    label={o.name}
-                    description={o.allowed ? undefined : t("kaeso.agents.orgClosed", "This organization doesn't allow agents.")}
-                    disabled={!o.allowed}
-                    checked={draft.included}
-                    onCheckedChange={(on) =>
-                      editOrg(
-                        o.id,
-                        on && !draft.rights.length
-                          ? {
-                              ...draft,
-                              included: true,
-                              rights: presetRights("org").filter((r) => o.rights.includes(r)),
-                              projectRights: presetRights("project").filter((r) => heldInProjects(o).includes(r)),
-                            }
-                          : { ...draft, included: on },
-                      )
-                    }
-                  />
-                  {draft.included && (
-                    <Collapsible
-                      title={t("kaeso.agents.rightsIn", "Rights in {org}", { org: o.name })}
-                      hint={t("kaeso.rights.count", "{count, plural, one {# right} other {# rights}}", {
-                        count: draft.rights.length + draft.projectRights.length,
-                      })}
-                      defaultOpen={start === "organizations"}
-                    >
-                      <OrgRights cat={cat} org={o} value={draft} onChange={(next) => editOrg(o.id, next)} />
-                    </Collapsible>
-                  )}
-                </div>
-              );
-            })}
+            <div className="flex flex-col">
+              {grantable.orgs.map((o) => {
+                const draft = value.orgs[o.id] ?? { included: false, rights: [], all: true, projectRights: [], selected: {} };
+                return (
+                  <div key={o.id} className={draft.included ? "flex flex-col gap-12 mb-12" : "flex flex-col"}>
+                    <Checkbox
+                      label={o.name}
+                      description={o.allowed ? undefined : t("kaeso.agents.orgClosed", "This organization doesn't allow agents.")}
+                      disabled={!o.allowed}
+                      checked={draft.included}
+                      onCheckedChange={(on) =>
+                        editOrg(
+                          o.id,
+                          on && !draft.rights.length
+                            ? {
+                                ...draft,
+                                included: true,
+                                rights: presetRights("org").filter((r) => o.rights.includes(r)),
+                                projectRights: presetRights("project").filter((r) => heldInProjects(o).includes(r)),
+                              }
+                            : { ...draft, included: on },
+                        )
+                      }
+                    />
+                    {draft.included && (
+                      <Collapsible
+                        title={t("kaeso.agents.rightsIn", "Rights in {org}", { org: o.name })}
+                        hint={t("kaeso.rights.count", "{count, plural, one {# right} other {# rights}}", {
+                          count: draft.rights.length + draft.projectRights.length,
+                        })}
+                        defaultOpen={start === "organizations"}
+                      >
+                        <OrgRights cat={cat} org={o} value={draft} onChange={(next) => editOrg(o.id, next)} />
+                      </Collapsible>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
             <Switch
               label={t("kaeso.agents.futureOrgs", "Also orgs I join later")}
               description={t("kaeso.agents.futureOrgsHint", "With the preset's rights, never more than you hold there.")}

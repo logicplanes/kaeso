@@ -104,13 +104,12 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
   const orgPath = `${origin}/orgs/${org}/analytics`;
   for (const path of [
     projectPath,
-    ...["model", "key", "member", "route", "client"].map((by) => `${projectPath}/breakdown?by=${by}&period=7d`),
+    ...["day", "route", "client", "repository", "branch", "source"].map((by) => `${projectPath}/breakdown?by=${by}&period=7d`),
     ...["reliability", "efficiency", "models", "keys", "members", "breakdown"].map((view) => `${projectPath}/${view}`),
     `${projectPath}?period=today`,
     `${projectPath}?period=12m`,
     orgPath,
-    ...["model", "member", "billed_to"].map((by) => `${orgPath}/breakdown?by=${by}`),
-    ...["reliability", "efficiency", "projects", "models", "members", "breakdown"].map((view) => `${orgPath}/${view}`),
+    ...["reliability", "efficiency", "projects", "models", "members", "provider-keys"].map((view) => `${orgPath}/${view}`),
   ])
     await fits(phone, path);
 
@@ -118,8 +117,8 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
   const groupBy = phone.getByRole("combobox", { name: "Group by" });
   await expect(groupBy).toHaveText(/By day/);
   await groupBy.tap();
-  await phone.getByRole("option", { name: "By model" }).tap();
-  await expect.poll(() => new URL(phone.url()).searchParams.get("by")).toBe("model");
+  await phone.getByRole("option", { name: "By route" }).tap();
+  await expect.poll(() => new URL(phone.url()).searchParams.get("by")).toBe("route");
 
   await phone.goto(projectPath);
   await phone.getByRole("button", { description: "Period" }).tap();

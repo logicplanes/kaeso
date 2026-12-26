@@ -1,5 +1,5 @@
 import { createRef, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
@@ -126,6 +126,50 @@ describe("List", () => {
     expect(screen.getByRole("region", { name: "Selection" })).toHaveTextContent("1 selected");
     act(() => root.unmount());
     container.remove();
+  });
+  describe("with the checkbox in the picture's place", () => {
+    afterEach(() => void vi.restoreAllMocks());
+    const people = [
+      { id: "elena", title: "elena@example.com", leading: <span data-testid="picture">E</span> },
+      { id: "sam", title: "sam@example.com" },
+    ];
+    const show = (selected = new Set<string>()) =>
+      render(
+        <List aria-label="Invitations" headings={{ title: "Person" }} items={people} selectable selectOnLeading selected={selected} selectionBar={false} />,
+      );
+    const box = (name: string) => screen.getByRole("checkbox", { name: `Select ${name}` });
+
+    it("keeps the picture until the box is wanted, and no empty column beside it", async () => {
+      const onSelected = vi.fn();
+      render(<List aria-label="Invitations" items={people} selectable selectOnLeading onSelectedChange={onSelected} selectionBar={false} />);
+      // The box itself, not its stand-in, which would be gone by the click if the box arrived in between.
+      await act(() => lazyModulesSettled());
+      const picture = screen.getByTestId("picture").parentElement!;
+      expect(picture).toHaveClass("group-hover/row:opacity-0", "group-focus-visible/row:opacity-0");
+      const place = picture.parentElement!;
+      expect(place).toHaveClass("relative");
+      expect(place).toContainElement(box("elena@example.com"));
+      expect(screen.getAllByRole("gridcell")[0]!.firstElementChild).toBe(place);
+      await userEvent.click(box("elena@example.com"));
+      expect(onSelected).toHaveBeenCalledWith(new Set(["elena"]));
+      expect(picture).toHaveClass("opacity-0");
+    });
+    it("gives a row without a picture its box in a column of its own, and the headings none", () => {
+      show();
+      expect(screen.getAllByRole("gridcell")[1]!.firstElementChild).toContainElement(box("sam@example.com"));
+      expect(screen.getByRole("columnheader", { name: "Person" }).previousElementSibling).toBeNull();
+    });
+    it("shows every box instead of the pictures once something is selected", () => {
+      show(new Set(["sam"]));
+      expect(screen.getByTestId("picture").parentElement).toHaveClass("opacity-0");
+      expect(box("elena@example.com").closest(".absolute")).toHaveClass("opacity-100");
+    });
+    it("on a touch screen, draws the box instead of the picture", () => {
+      phone();
+      show();
+      expect(screen.queryByTestId("picture")).not.toBeInTheDocument();
+      expect(box("elena@example.com").closest(".absolute")).toBeNull();
+    });
   });
   it("collapses a group from its header", async () => {
     render(<List aria-label="Keys" groups={[{ id: "active", title: "Active", items }]} />);
@@ -584,6 +628,15 @@ describe("a subtitle beside its title", () => {
     expect(subtitle).toHaveClass("block", "subtitle-sliver:invisible");
     expect(css).toMatch(/@custom-variant subtitle-sliver \(@container subtitle \(width < 4rem\)\);/);
     expect(css).toMatch(/@utility subtitle-room \{\s*container: subtitle \/ inline-size;/);
+  });
+
+  it("stays whole when it must, and the title gives way", () => {
+    render(<List aria-label="Keys" keepSubtitle items={[{ id: "a", title: "checkout-worker", subtitle: "KtppSv…KwKG" }]} />);
+    const subtitle = screen.getByText("KtppSv…KwKG");
+    // Never narrower than what it holds, so the title is what shrinks.
+    expect(subtitle).toHaveClass("min-w-min", "whitespace-nowrap");
+    expect(subtitle).not.toHaveClass("truncate");
+    expect(screen.getByText("checkout-worker")).toHaveClass("min-w-0", "shrink", "truncate");
   });
 
   it("draws its rows on a surface of their own when asked, outside a settings section too", () => {

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, screen } from "@testing-library/react";
 import type { Root } from "react-dom/client";
 import { signedIn } from "~/test/fixtures";
+import account from "~/i18n/locales/de/account.json";
 
 // The console starts itself, so nothing here holds its root: left running, it would draw on after the test's window is gone.
 const roots = vi.hoisted(() => [] as Root[]);
@@ -41,7 +42,7 @@ describe("the console at start in an app that still offers tabs", () => {
     document.body.append(root, shape);
     document.documentElement.dataset["boot"] = "list";
     await import("./main");
-    expect(await screen.findByText("Sie verlassen alle Organisationen; nicht rückgängig zu machen.", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await screen.findByText(account["account.deleteHint"], {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(shape.isConnected).toBe(false);
     expect(document.documentElement).not.toHaveAttribute("data-boot");
     expect(screen.queryByRole("tablist", { name: "Tabs" })).not.toBeInTheDocument();

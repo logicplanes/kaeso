@@ -69,7 +69,7 @@ Apps that call LiteLLM's `/anthropic` or `/gemini` routes use Kaeso's own [Anthr
 | LiteLLM | Kaeso |
 | --- | --- |
 | Virtual key | An [API key](../console/api-keys.md), `sk-kso-…` |
-| Master key and `/key/generate` | A key with **Platform** access and the Platform API |
+| Master key and `/key/generate` | A key with **Platform API** checked, which calls the Platform API |
 | `models` on a key | The models the key may call |
 | `max_budget`, `budget_duration` | A spend budget ([limits and budgets](../console/limits-and-budgets.md)) |
 | `rpm_limit`, `tpm_limit` | A request rate, a token rate |

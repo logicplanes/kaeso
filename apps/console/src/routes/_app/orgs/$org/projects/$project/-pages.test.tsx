@@ -51,8 +51,8 @@ describe("the API keys address", () => {
     const filtered = sent("orgs/:org/projects/:project/keys").filter((q) => q.include_archived === "true");
     expect(filtered).toEqual(
       expect.arrayContaining([
-        { user: "usr_ada", include_archived: "true", limit: "100" },
-        { user: "usr_ada", include_archived: "true", limit: "100", after: "cur_2" },
+        { user: "usr_ada", include_archived: "true", limit: "1000" },
+        { user: "usr_ada", include_archived: "true", limit: "1000", after: "cur_2" },
       ]),
     );
   });
@@ -65,7 +65,7 @@ describe("the API keys address", () => {
     await renderApp(`${BASE}/keys?archived=maybe&create=later&key=1`);
     expect(await screen.findByText("checkout-web")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Create key" })).not.toBeInTheDocument();
-    expect(sent("orgs/:org/projects/:project/keys")).toEqual([{ include_archived: "true", limit: "100" }]);
+    expect(sent("orgs/:org/projects/:project/keys")).toEqual([{ include_archived: "true", limit: "1000" }]);
   });
 });
 
@@ -192,7 +192,7 @@ describe("the service accounts address", () => {
     await renderApp(`${BASE}/service-accounts?scope=all&create=true`);
     expect(await screen.findByRole("dialog", { name: "Create service account" })).toBeInTheDocument();
     expect(await screen.findByText("old-runner")).toBeInTheDocument();
-    expect(sent("orgs/:org/projects/:project/service-accounts")).toContainEqual({ limit: "100", include_archived: "true", after: "cur_2" });
+    expect(sent("orgs/:org/projects/:project/service-accounts")).toContainEqual({ limit: "1000", include_archived: "true", after: "cur_2" });
   });
 
   it("starts the archived accounts with the loader's request instead of the active ones", async () => {
@@ -205,7 +205,7 @@ describe("the service accounts address", () => {
     on("GET", "orgs/:org/projects/:project/keys", listed([]));
     await renderApp(`${BASE}/service-accounts?scope=all`);
     expect(await screen.findByText("old-runner")).toBeInTheDocument();
-    expect(sent("orgs/:org/projects/:project/service-accounts")).toEqual([{ limit: "100", include_archived: "true" }]);
+    expect(sent("orgs/:org/projects/:project/service-accounts")).toEqual([{ limit: "1000", include_archived: "true" }]);
   });
 });
 
@@ -213,7 +213,7 @@ describe("the models address", () => {
   it("opens the aliases tab", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/models", { data: [catalogueModel()] });
-    on("GET", "orgs/:org/projects/:project/aliases", { data: [] });
+    on("GET", "orgs/:org/projects/:project/aliases", { data: [], unreadable: [] });
     const { router } = await renderApp(`${BASE}/models?tab=aliases`);
     await screen.findByRole("heading", { name: "Models", level: 1 });
     expect(await screen.findByRole("tab", { name: /Aliases/, selected: true })).toBeInTheDocument();
@@ -223,7 +223,7 @@ describe("the models address", () => {
   it("filters the catalogue by capability and leaves unknown ones out", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/models", { data: [catalogueModel()] });
-    on("GET", "orgs/:org/projects/:project/aliases", { data: [] });
+    on("GET", "orgs/:org/projects/:project/aliases", { data: [], unreadable: [] });
     await renderApp(`${BASE}/models?cap=bogus&sort=size&overridden=perhaps`);
     expect(await screen.findByText("Claude Sonnet 4.5")).toBeInTheDocument();
     expect(screen.queryByText("bogus")).not.toBeInTheDocument();
@@ -284,7 +284,7 @@ describe("the project pages without search", () => {
     on("GET", "orgs/:org/projects/:project/service-accounts", listed([]));
     await renderApp(`${BASE}/keys`);
     expect(await screen.findByRole("heading", { name: "No keys yet" })).toBeInTheDocument();
-    expect(sent("orgs/:org/projects/:project/keys")).toEqual([{ include_archived: "true", limit: "100" }]);
+    expect(sent("orgs/:org/projects/:project/keys")).toEqual([{ include_archived: "true", limit: "1000" }]);
   });
 
   it("starts an owner's archived keys with the loader's request", async () => {
@@ -294,7 +294,7 @@ describe("the project pages without search", () => {
     on("GET", "orgs/:org/projects/:project/service-accounts", listed([]));
     await renderApp(`${BASE}/keys?owner=sa:sa_deploy&scope=all`);
     expect(await screen.findByText("checkout-web")).toBeInTheDocument();
-    expect(sent("orgs/:org/projects/:project/keys")).toEqual([{ service_account: "sa_deploy", include_archived: "true", limit: "100" }]);
+    expect(sent("orgs/:org/projects/:project/keys")).toEqual([{ service_account: "sa_deploy", include_archived: "true", limit: "1000" }]);
   });
 });
 
@@ -310,7 +310,7 @@ describe("sheets the address opens", () => {
   it("opens the model it names", async () => {
     signedIn();
     modelsApi({ models: [catalogueModel()] });
-    on("GET", "orgs/:org/projects/:project/aliases", { data: [] });
+    on("GET", "orgs/:org/projects/:project/aliases", { data: [], unreadable: [] });
     await renderApp(`${BASE}/models?model=cm_sonnet`);
     await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/models/:model").map((r) => r.params.model)).toContain("cm_sonnet"));
   });

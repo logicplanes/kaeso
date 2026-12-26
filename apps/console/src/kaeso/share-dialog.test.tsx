@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ALL_ORG_RIGHTS, ORG, USER, signedIn, withRights } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ORG, USER, signedIn, withRights, without } from "~/test/fixtures";
 import { hoverReason } from "~/test/fixtures/org";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
@@ -117,16 +117,15 @@ describe("sharing a page as a read-only link", () => {
     await user.click(await screen.findByRole("button", { name: "Share" }));
     const dialog = await screen.findByRole("dialog", { name: "Share a read-only link" });
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant usage");
-    await user.click(within(dialog).getByRole("switch", { name: "Show costs" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Costs" }));
     await user.click(within(dialog).getByRole("checkbox", { name: "Key names" }));
     await user.click(within(dialog).getByRole("checkbox", { name: "The project's name" }));
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Usage");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("combobox", { name: "Who" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Who can open it" }));
     await user.click(await screen.findByRole("option", { name: /^Anyone with the link/ }));
     await user.click(within(dialog).getByRole("combobox", { name: "Expires" }));
     await user.click(await screen.findByRole("option", { name: "Never" }));
-    await user.click(within(dialog).getByRole("button", { name: "Make link" }));
+    await user.click(within(dialog).getByRole("button", { name: "Create link" }));
 
     expect(await within(dialog).findByText(URL)).toBeInTheDocument();
     expect(within(dialog).getByText("Copy the link now; Kaeso shows it only once and keeps only its hash.")).toBeInTheDocument();
@@ -153,7 +152,7 @@ describe("sharing a page as a read-only link", () => {
     await user.click(within(question).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Copy link" }));
-    await user.click(screen.getByRole("button", { name: "Finish" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -169,14 +168,13 @@ describe("sharing a page as a read-only link", () => {
     const dialog = await screen.findByRole("dialog", { name: "Share a read-only link" });
     await user.click(within(dialog).getByRole("combobox", { name: "Numbers" }));
     await user.click(await screen.findByRole("option", { name: "Snapshot: this period, as it is now" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("combobox", { name: "Who" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Who can open it" }));
     expect(await screen.findByRole("option", { name: /^Anyone with the link/ })).toHaveAttribute("aria-disabled", "true");
     await user.keyboard("{Escape}");
     await user.click(within(dialog).getByRole("combobox", { name: "Expires" }));
     expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["After 1 day", "After 7 days"]);
     await user.click(await screen.findByRole("option", { name: "After 1 day" }));
-    await user.click(within(dialog).getByRole("button", { name: "Make link" }));
+    await user.click(within(dialog).getByRole("button", { name: "Create link" }));
     await within(dialog).findByText(URL);
     expect(requests("POST", LINKS)[0]?.body).toMatchObject({ live: false, from: "2026-10-01", to: "2026-10-14", audience: "members", expires_in_days: 1 });
   });
@@ -190,7 +188,11 @@ describe("sharing a page as a read-only link", () => {
     await user.click(await screen.findByRole("button", { name: "Share" }));
     const dialog = await screen.findByRole("dialog", { name: "Share a read-only link" });
     await user.clear(within(dialog).getByRole("textbox", { name: "Title" }));
-    expect(within(dialog).getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
+    const create = within(dialog).getByRole("button", { name: "Create link" });
+    await hoverReason(user, create, "Give the link a title");
+    await user.click(create);
+    await user.type(within(dialog).getByRole("textbox", { name: "Title" }), " ");
+    expect(create, "spaces are no title").toHaveAttribute("aria-disabled", "true");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Share a read-only link" })).not.toBeInTheDocument());
     expect(requests("POST", LINKS)).toHaveLength(0);
@@ -235,8 +237,7 @@ describe("sharing from other pages", () => {
     const { user, dialog } = await shareFrom(`/orgs/${ORG}/analytics?${PERIOD}`);
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Northwind Labs usage");
     expect(within(dialog).getByRole("checkbox", { name: "Project names" })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Make link" }));
+    await user.click(within(dialog).getByRole("button", { name: "Create link" }));
     await within(dialog).findByText(URL);
     expect(requests("POST", LINKS)[0]?.body).not.toHaveProperty("project");
   });
@@ -250,10 +251,22 @@ describe("sharing from other pages", () => {
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant budgets");
     expect(within(dialog).queryByRole("combobox", { name: "Numbers" })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "Key names" })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Make link" }));
+    await user.click(within(dialog).getByRole("button", { name: "Create link" }));
     await within(dialog).findByText(URL);
     expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "budget", project: "proj_checkout", days: 1, expires_in_days: 30 });
+  });
+
+  it("offers no costs to someone who can't see them, and shares none", async () => {
+    signedIn({ projectRights: without("costs.view") });
+    projectData();
+    on("GET", "orgs/:org/projects/:project/limits", { data: [], has_more: false, next_cursor: null });
+    policy("members", 90);
+    const { user, dialog } = await shareFrom(projectPath("limits"));
+    expect(within(dialog).getByRole("checkbox", { name: "Key names" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("checkbox", { name: "Costs" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Create link" }));
+    await within(dialog).findByText(URL);
+    expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "budget", show_costs: false });
   });
 
   it("names the project in the title also when the organization's list of projects can't be read", async () => {
@@ -277,8 +290,7 @@ describe("sharing from other pages", () => {
     expect(within(dialog).queryByRole("checkbox", { name: "Member names" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("checkbox", { name: "Key names" })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "The project's name" })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Make link" }));
+    await user.click(within(dialog).getByRole("button", { name: "Create link" }));
     await within(dialog).findByText(URL);
     expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "project_card", days: 7 });
   });
@@ -293,8 +305,7 @@ describe("sharing from other pages", () => {
     expect(within(dialog).getByRole("checkbox", { name: "Project names" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: "Member names" }));
     expect(title).toHaveValue("A member's usage");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Make link" }));
+    await user.click(within(dialog).getByRole("button", { name: "Create link" }));
     await within(dialog).findByText(URL);
     expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "member", member: USER, title: "A member's usage", hide_members: true, days: 30 });
   });
