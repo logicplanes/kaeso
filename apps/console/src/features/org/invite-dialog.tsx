@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Field, RolePicker, Select, StepDialog, TagInput, Text, icons } from "@logicplanes/kaeso-ui";
+import { Button, Field, RolePicker, Select, Skeleton, StepDialog, TagInput, Text, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { isApiError, type ApiError } from "~/api/errors";
 import { orgProjectsQuery } from "~/api/queries/projects";
@@ -145,9 +145,18 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
                     value={role}
                     onValueChange={setRole}
                   />
-                  {chosen?.description && (
-                    <Text variant="small" tone="secondary">
-                      {chosen.description}
+                  {allRoles ? (
+                    chosen?.description && (
+                      <Text variant="small" tone="secondary">
+                        {chosen.description}
+                      </Text>
+                    )
+                  ) : (
+                    // The lines of what Member says of itself, so nothing under it moves when the roles arrive.
+                    <Text variant="small">
+                      <Skeleton
+                        text={t("rights.role.org.member.description", "Sees the organization and its members; works in the projects they are added to.")}
+                      />
                     </Text>
                   )}
                 </div>
@@ -197,14 +206,18 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
                         />
                       </div>
                     ))}
-                    {nextProject ? (
+                    {nextProject || !projects.data ? (
                       <div className="flex">
-                        <Button size="sm" leadingIcon={icons.add} onClick={() => setRoles([...roles, { project_id: nextProject.id, role: "developer" }])}>
+                        <Button
+                          size="sm"
+                          leadingIcon={icons.add}
+                          disabled={!nextProject}
+                          onClick={() => nextProject && setRoles([...roles, { project_id: nextProject.id, role: "developer" }])}
+                        >
                           {t("org.invite.addProject", "Add a project")}
                         </Button>
                       </div>
                     ) : (
-                      projects.data &&
                       roles.length === 0 && (
                         <Text variant="small" tone="secondary">
                           {t("org.invite.noProjects", "The organization has no projects yet.")}
