@@ -144,7 +144,7 @@ describe("Collapsible", () => {
         </Popover>
       </Collapsible>,
     );
-    expect((await screen.findByRole("dialog")).querySelectorAll(".rounded-well")).toHaveLength(1);
+    expect((await screen.findByRole("dialog")).querySelectorAll(".rounded-group")).toHaveLength(1);
   });
 
   it("takes the focus to its head when it closes around it", async () => {
@@ -179,12 +179,12 @@ describe("Collapsible", () => {
         <DiffView before="a" after="b" />
       </Collapsible>,
     );
-    expect(container.querySelectorAll(".rounded-well")).toHaveLength(0);
+    expect(container.querySelectorAll(".collapse-body .rounded-group")).toHaveLength(0);
     const { container: asked } = render(
       <Collapsible title="Asked for" defaultOpen>
         <CodeBlock code="a" lang="text" surface="well" />
       </Collapsible>,
     );
-    expect(asked.querySelectorAll(".rounded-well")).toHaveLength(1);
+    expect(asked.querySelectorAll(".collapse-body .rounded-group")).toHaveLength(1);
   });
 });

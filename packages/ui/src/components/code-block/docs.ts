@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   CodeBlock: {
     description:
-      "Highlighted code on a flat plate (cut corners, no ring) in Kaeso's syntax palette, in every common language, each loaded the first time a block shows it, those of its other tabs once the page is idle: a quiet title bar under a hairline holds the title, the tabs and the copy circle, which otherwise shows on hover beside the first line; line numbers; collapse with a fade at the cut and a toggle hung from the code's edge. Long lines scroll sideways inside 16px of padding at both ends, and the code fades out at an edge with more to scroll to.",
+      "Highlighted code on a flat plate without a ring in Kaeso's syntax palette, in every common language, each loaded the first time a block shows it, those of its other tabs once the page is idle: a quiet title bar under a hairline holds the title, the tabs and the copy circle, which otherwise shows on hover beside the first line; line numbers; collapse with a fade at the cut and a toggle hung from the code's edge. Long lines scroll sideways inside 16px of padding at both ends, and the code fades out at an edge with more to scroll to.",
     props: {
       code: "The code to show.",
       collapseAfter: "Collapse beyond this many lines (24 by default; 0 never collapses).",

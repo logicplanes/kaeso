@@ -89,7 +89,7 @@
   }
 }
 /* A select's hidden form input follows its trigger, so the trigger is the last thing that shows. */
-@custom-variant ghost-end ([data-row-control] > &.material-ghost:is(:last-child, :has(+ input[tabindex="-1"]:last-child)), [data-row-control] > :last-child > &.material-ghost:last-child);
+@custom-variant ghost-end ([data-line-end] > &.material-ghost:is(:last-child, :has(+ input[tabindex="-1"]:last-child)), [data-line-end] > :last-child > &.material-ghost:last-child);
 
 @utility focus-ring {
   outline: 2px solid transparent;
@@ -318,15 +318,18 @@
   }
 }
 
-/* On a phone the controls of a page's head and its toolbar carry a soft fill in place of a ring: a row of outlines there
+/* The controls of a page's head and of its bars are chosen now and then, not filled in: their rings are a button's weight, and
+   only a form's fields keep the strong one. On a phone they carry a soft fill in place of a ring: a row of outlines there
    weighs more than the page under it. Typing and errors still draw theirs. */
-@utility phone-controls-soft {
-  @media (width < 40rem) and (forced-colors: none) {
-    --k-fill-control: var(--k-fill-1);
-    --k-fill-control-hover: var(--k-fill-2);
-    --k-fill-control-shadow: none;
-    --k-shadow-field: none;
-    --k-shadow-selector: none;
+@utility bar-controls {
+  &.rings-quiet {
+    @media (width < 40rem) and (forced-colors: none) {
+      --k-fill-control: var(--k-fill-1);
+      --k-fill-control-hover: var(--k-fill-2);
+      --k-fill-control-shadow: none;
+      --k-shadow-field: none;
+      --k-shadow-selector: none;
+    }
   }
 }
 
@@ -367,7 +370,7 @@
   &[data-disabled],
   &[aria-disabled="true"],
   &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
   }
@@ -465,7 +468,7 @@
   &[data-disabled],
   &[aria-disabled="true"],
   &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
   }
@@ -504,7 +507,7 @@
   &[data-disabled],
   &:has(:is(input, textarea):disabled),
   &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
     & :where(*),
@@ -558,7 +561,7 @@
   &[data-disabled],
   &[aria-disabled="true"],
   &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
   }
@@ -608,7 +611,7 @@
 }
 
 @utility markdown-text-inset {
-  & > :not(.rounded-well, :has(> table), :has(> button)) {
+  & > :not(.rounded-group, :has(> table), :has(> button)) {
     padding-inline: 12px;
   }
   /* A table's rules run the column's full width; its first and last cells hang 12px in, on the text's edge. */
@@ -785,7 +788,7 @@
   }
 }
 @utility page-head-actions {
-  @apply bar:phone-ends-flush max-sm:phone-primary-round phone-controls-soft;
+  @apply bar:phone-ends-flush max-sm:phone-primary-round;
 }
 
 /* The phone bar's one line: its picture and its button's drawing stand on the gutter, where the page's text starts and
@@ -1156,6 +1159,13 @@
 }
 
 @layer base {
+  /* On a card in dark the page's disabled fill is all but the card's own: the control's shape would be gone. */
+  :where(.bg-raised) {
+    @variant night {
+      --k-fill-disabled: var(--k-fill-2);
+    }
+  }
+
   html {
     font-family: var(--k-font-sans);
     font-feature-settings: var(--k-font-features);
@@ -1826,15 +1836,17 @@
 }
 /* A settings row names its control, so a field or a select in it is ringed as quietly as the buttons beside it until it is
    pointed at, typed in or the person asks for more contrast. Selects under each other start on one line too. */
-@utility controls-quiet {
-  & > [role="combobox"] {
-    min-width: 120px;
-  }
+@utility rings-quiet {
   @media not (prefers-contrast: more) {
     --k-shadow-field: inset 0 0 0 1px var(--k-line-strong);
     --k-shadow-field-hover: inset 0 0 0 1px var(--k-line-field);
     --k-shadow-selector: inset 0 0 0 1px var(--k-line-strong);
     --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
+  }
+}
+@utility controls-quiet {
+  & > [role="combobox"] {
+    min-width: 120px;
   }
 }
 /* A settings row's control on a phone: a switch or a button stays at the row's end, and a field takes a line of its own, edge to
@@ -2551,6 +2563,7 @@
   --k-shadow-control: inset 0 0 0 1px var(--k-line-strong);
   @variant night {
     --k-bg-raised: #1a1a1a;
+    --k-fill-disabled: var(--k-fill-1);
     --k-raised-hover: #242424;
     --k-item-hover: #282828;
     --k-item-chosen: #363636;

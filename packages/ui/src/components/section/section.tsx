@@ -20,7 +20,7 @@ export interface SectionProps {
   title?: ReactNode | undefined;
   description?: ReactNode | undefined;
   actions?: ReactNode | undefined;
-  /** The 1px rule under the heading; turn it off above content that draws its own frame, such as a Dashboard. */
+  /** A rule under the heading and a larger title, for a document; a page and a sheet part their sections by room alone. */
   rule?: boolean | undefined;
   spacing?: keyof typeof KAESO_SECTION_VARIANTS.spacing | undefined;
   children: ReactNode;

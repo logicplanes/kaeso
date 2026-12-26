@@ -151,7 +151,7 @@ export const MetricTabs = forwardRef<
                       aria-hidden
                       data-line=""
                       className="absolute h-2 transition-control @figures:hidden"
-                      style={{ ...UNDER, backgroundColor: selected ? (item.trendColor ?? "var(--k-text)") : "transparent" }}
+                      style={{ ...UNDER, backgroundColor: selected ? "var(--k-ink)" : "transparent" }}
                     />
                     {!selected && (
                       <span aria-hidden className="absolute h-1 bg-fg-tertiary opacity-0 transition-control group-hover:opacity-100" style={UNDER} />
@@ -164,8 +164,8 @@ export const MetricTabs = forwardRef<
           <span
             aria-hidden
             data-line=""
-            className={cn("absolute bottom-0 left-0 h-2 bg-fg @max-figures:hidden", ind.animate && "indicator-motion", !ind.ready && "opacity-0")}
-            style={{ transform: `translateX(${ind.x + 12}px)`, width: ind.w - 24, backgroundColor: items.find((item) => item.id === value)?.trendColor }}
+            className={cn("absolute bottom-0 left-0 h-2 bg-ink @max-figures:hidden", ind.animate && "indicator-motion", !ind.ready && "opacity-0")}
+            style={{ transform: `translateX(${ind.x + 12}px)`, width: ind.w - 24 }}
           />
         </div>
         {/* One rule under each row, from edge to edge of the cell; the last is the card's own edge where nothing follows. A phone has no card. */}

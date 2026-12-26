@@ -23,7 +23,7 @@ describe("Figure", () => {
       </Figure>,
     );
     const figure = screen.getByRole("figure");
-    expect(figure).toHaveClass("rounded-well", "bg-fill-1");
+    expect(figure).toHaveClass("rounded-group", "bg-fill-1");
     const caption = figure.querySelector("figcaption");
     expect(caption).toHaveClass("hairline-t-strong", "px-16");
     expect(caption).not.toHaveClass("text-center");

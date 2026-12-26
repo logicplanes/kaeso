@@ -46,7 +46,7 @@ test("a response keeps its text on one line, Copy's glyph on the text's edge bef
   const mixed = light.locator("[data-matrix='A table and code'] article");
   const edge = Math.round((await mixed.boundingBox())!.x);
   expect(await boxLeft("table", mixed)).toBe(edge);
-  expect(await boxLeft(".rounded-well", mixed)).toBe(edge);
+  expect(await boxLeft(".rounded-group", mixed)).toBe(edge);
   expect(await textLeft("p", mixed)).toBe(edge + 12);
 });
 

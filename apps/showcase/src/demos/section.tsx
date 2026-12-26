@@ -85,6 +85,19 @@ export function States() {
           >
             <p className="text-body text-fg-secondary">5 Mitglieder</p>
           </Section>
+          <Section
+            title="Allowed networks"
+            actions={
+              <Button size="sm" variant="ghost">
+                Edit
+              </Button>
+            }
+          >
+            <p className="text-body text-fg-secondary">API keys work from every address.</p>
+          </Section>
+          <Section title="Why requests are refused" rule>
+            <p className="text-body text-fg-secondary">A document's sections stand on a line.</p>
+          </Section>
           <Section title="No outer spacing" spacing="none">
             <p className="text-body text-fg-secondary">Sits directly under the section above.</p>
           </Section>

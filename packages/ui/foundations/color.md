@@ -15,11 +15,11 @@ Two tint-free ramps. Components use the role names, never a step, so both themes
 | `raised-hover`   | A raised control under the pointer: secondary buttons, list items.                    |
 | `raised-pressed` | A raised control while it is pressed.                                                 |
 | `fill-1`         | Quiet fills: inputs at rest, code wells, group headers.                               |
-| `fill-2`         | Hover on ghost controls and rows.                                                     |
-| `fill-3`         | Pressed, and a selected row or tab.                                                   |
+| `fill-2`         | Pressed on the page; hover on a quiet fill or the frame; a chosen row or tab.         |
+| `fill-3`         | A chosen row or tab under the pointer; the chosen row on the frame.                   |
 | `line-subtle`    | Separators inside groups.                                                             |
 | `line`           | Rings around controls and groups.                                                     |
-| `line-strong`    | Hovered rings, table header rules.                                                    |
+| `line-strong`    | Hovered rings, fields in a bar or a settings row, table header rules.                 |
 | `text`           | Titles, labels, values.                                                               |
 | `text-secondary` | Descriptions, metadata, icons at rest.                                                |
 | `text-tertiary`  | Placeholders, counts, axis labels.                                                    |

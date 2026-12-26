@@ -13,14 +13,14 @@ export const docs = {
   },
   Section: {
     description:
-      "A section of a page, as kaeso.app heads one: a title-sm heading with an optional sentence under it and actions at the end of its row, standing on a 1px rule in the strong line colour. No frame: the content follows 16px under the rule. The title keeps 240px beside the actions before they wrap under it, and actions wider than the row wrap among themselves.",
+      "A section of a page or a sheet: a heading with an optional sentence under it and actions at the end of its row, a quiet one ending on the content's edge with its words. No frame and no rule: the content follows 16px under the heading. With `rule`, for a document, the heading is a step larger and stands on a line. The title keeps 240px beside the actions before they wrap under it, and actions wider than the row wrap among themselves.",
     props: {
       actions: "Actions at the end of the heading row.",
       children: "The section's content.",
       description: "One sentence under the heading.",
-      rule: "The 1px rule under the heading. Turn it off above content that draws its own frame, such as a Dashboard.",
+      rule: "A rule under a larger heading, for the sections of a document. Without it (default) room alone parts one section from the next.",
       spacing:
-        "The space above the section: the default, or none. `settings` is a section of `AppFrame.Settings`: a smaller heading 12px above its rows, without the rule, and its actions on the heading's line.",
+        "The space above the section: the default, or none. `settings` is a section of `AppFrame.Settings`: its heading 12px above its rows and its actions on the heading's line.",
       title: "The section's heading.",
     },
   },

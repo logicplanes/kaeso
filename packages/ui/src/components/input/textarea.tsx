@@ -75,7 +75,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         onChange?.(e);
       }}
       className={cn(
-        "block w-full min-w-0 rounded-textarea px-16 py-10 text-body text-fg material-field transition-control outline-none placeholder:text-fg-tertiary scrollbar-quiet",
+        "block w-full min-w-0 rounded-field px-16 py-10 text-body text-fg material-field transition-control outline-none placeholder:text-fg-tertiary scrollbar-quiet",
         "disabled:cursor-not-allowed",
         mono && "mono text-small",
         KAESO_TEXTAREA_VARIANTS.resize[resize].classes,

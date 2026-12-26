@@ -290,15 +290,15 @@ describe("DataTable on the gutter", () => {
     rerender(<DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} error="Requests couldn't load" />);
     expect(screen.getByRole("heading", { name: "Requests couldn't load" }).parentElement?.parentElement).not.toHaveClass("px-gutter");
   });
-  it("keeps its head over an empty table and draws ten faint rows in its own columns around the message, three in a card, none in a sheet", () => {
+  it("keeps its head over an empty table and draws four faint rows in its own columns around the message, three in a card, none in a sheet", () => {
     const faint = () => [...document.querySelectorAll<HTMLElement>("[role=rowgroup] [aria-hidden].grid")];
     const { rerender } = render(<DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} empty={<Empty title="No costs yet" />} />);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Key", "Cost"]);
-    expect(faint()).toHaveLength(10);
+    expect(faint()).toHaveLength(4);
     expect(faint()[0]!.children).toHaveLength(2);
     expect(faint()[0]!.children[1]).toHaveClass("justify-end");
     expect(faint()[0]).toHaveClass("row-rule");
-    expect(faint()[9]!.style.opacity).toBe(String(1 / 9));
+    expect(faint()[3]!.style.opacity).toBe(String(1 / 3));
     expect(screen.getByRole("heading", { name: "No costs yet" })).toHaveClass("text-title-sm");
     expect(document.querySelector(".animate-skeleton")).toBeNull();
     rerender(

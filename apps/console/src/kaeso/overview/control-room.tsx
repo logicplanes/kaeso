@@ -146,7 +146,7 @@ export function ControlRoom({ o, initial = "requests" }: { o: Overview; initial?
       {phone ? (
         <div className="mt-32">{tops}</div>
       ) : (
-        <Section title={t("kaeso.overview.top", "Top usage")} rule={false}>
+        <Section title={t("kaeso.overview.top", "Top usage")}>
           {tops}
         </Section>
       )}

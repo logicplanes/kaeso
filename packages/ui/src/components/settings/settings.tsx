@@ -67,7 +67,7 @@ export const SettingsRow = forwardRef<HTMLDivElement, SettingsRowProps>(function
         {description && <span className="text-small text-fg-secondary text-pretty wrap-anywhere">{description}</span>}
       </span>
       {control && (
-        <span data-row-control="" className={cn("flex max-w-full shrink-0 items-center", !compact && "row-field controls-quiet")}>
+        <span data-row-control="" data-line-end="" className={cn("flex max-w-full shrink-0 items-center", !compact && "row-field rings-quiet controls-quiet")}>
           {control}
         </span>
       )}

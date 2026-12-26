@@ -19,7 +19,7 @@ const lang = docsLangOf(Astro.params.lang);
       {example.description && <p class="max-w-prose text-body text-fg-secondary text-pretty">{docsText(lang, example.description)}</p>}
     </div>
   )}
-  <div class="overflow-hidden rounded-well shadow-frame">
+  <div class="overflow-hidden rounded-group shadow-frame">
     <div class="pv-stage bg-panel text-fg" style={`min-height:${minH}px`}>
       <slot />
     </div>

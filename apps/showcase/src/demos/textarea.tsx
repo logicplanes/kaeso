@@ -4,7 +4,7 @@ import { FIELD_STATES, StateGrid } from "~/lib/state-grid";
 
 export const meta = {
   title: "Textarea",
-  description: "Multi-line text at radius 14: grows to eight lines, then scrolls.",
+  description: "Room for several lines, such as a system prompt: it grows with what is written, then scrolls.",
   group: "Components",
   entry: "input",
   import: "Textarea",

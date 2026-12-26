@@ -343,8 +343,8 @@ export const row = {
   menuCoarse: 44,
   sidebar: 36,
   option: 34,
-  settings: 64,
-  settingsSingle: 56,
+  settings: 60,
+  settingsSingle: 48,
   groupHeader: 36,
   palette: 40,
 } as const;
