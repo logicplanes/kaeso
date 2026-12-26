@@ -76,8 +76,6 @@ export interface CommandListItem {
   meta?: ReactNode | undefined;
   render?: ((state: CommandListRowState) => ReactNode) | undefined;
   disabled?: boolean | undefined;
-  /** What a screen reader says, for a row whose letters are parted by the marks of a search. */
-  spoken?: string | undefined;
   /** Others come in its place once it is chosen, such as the rest of its group; the highlight goes to the first of them. */
   yields?: boolean | undefined;
   lines?: 1 | 2 | undefined;
@@ -476,7 +474,6 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
       <div
         id={optionId(i)}
         role="option"
-        {...(item.spoken ? { "aria-label": item.spoken } : {})}
         aria-selected={isSelected}
         aria-setsize={options.length}
         aria-posinset={i + 1}

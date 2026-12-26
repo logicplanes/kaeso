@@ -77,22 +77,27 @@ function places(text: string, terms: readonly string[]): Mark[] {
 
 // The letters that were typed at full strength, the rest a step back: by colour alone, or a name would move with every letter.
 function Marked({ text, marks }: { text: string; marks: readonly Mark[] }) {
+  if (!marks.length) return text;
   let at = 0;
   return (
     <>
-      {marks.map(([start, end]) => {
-        const before = text.slice(at, start);
-        at = end;
-        return (
-          <Fragment key={start}>
-            {before}
-            <span data-found="" className="text-fg forced-colors:text-current">
-              {text.slice(start, end)}
-            </span>
-          </Fragment>
-        );
-      })}
-      {text.slice(at)}
+      {/* Some screen readers say a name in the pieces it is drawn in: "Swi tch". */}
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {marks.map(([start, end]) => {
+          const before = text.slice(at, start);
+          at = end;
+          return (
+            <Fragment key={start}>
+              {before}
+              <span data-found="" className="text-fg forced-colors:text-current">
+                {text.slice(start, end)}
+              </span>
+            </Fragment>
+          );
+        })}
+        {text.slice(at)}
+      </span>
     </>
   );
 }
@@ -233,7 +238,6 @@ function Palette({
         value,
         label: item.label,
         ...(item.description ? { lines: 2 as const } : {}),
-        ...(typed ? { spoken: [item.label, item.hint, item.description].filter(Boolean).join(", ") } : {}),
         render: ({ active }: CommandListRowState) => <Row item={item} results={results} active={active} />,
       };
     };

@@ -149,9 +149,9 @@ describe("the command palette", () => {
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
     const found = await screen.findByRole("option", { name: "north-batch" });
     expect(group("API keys").getByRole("option", { name: "north-web" })).toBeInTheDocument();
-    expect(await screen.findByRole("option", { name: "North chat, OpenAI" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /^North chat\s*, OpenAI$/ })).toBeInTheDocument();
     expect(group("Models").getAllByRole("option")).toHaveLength(1);
-    expect(group("Members").getByRole("option", { name: "Grace Hopper, grace@north.example" })).toBeInTheDocument();
+    expect(group("Members").getByRole("option", { name: /^Grace Hopper\s*, grace@north\.example$/ })).toBeInTheDocument();
     expect(group("Service accounts").getByRole("option")).toBe(found);
     expect(screen.queryByRole("option", { name: /billing/ })).not.toBeInTheDocument();
     await user.click(found);
@@ -352,7 +352,7 @@ describe("the command palette", () => {
     const { user } = await renderApp(path);
     await openPalette(user);
     await user.type(screen.getByPlaceholderText(/^Search pages, /), "lin park");
-    expect(await screen.findByRole("option", { name: "Lin Park, lin@example.com" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /^Lin Park\s*, lin@example\.com$/ })).toBeInTheDocument();
   });
 
   it("finds another project by its name inside a project", async () => {
@@ -715,7 +715,7 @@ describe("the command palette", () => {
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
     await screen.findByRole("option", { name: "north-web" });
     expect(group("Recent").getAllByRole("option")).toHaveLength(5);
-    expect(group("Recent").getByRole("option", { name: "north-5, Key · Support triage" })).toBeInTheDocument();
+    expect(group("Recent").getByRole("option", { name: /^north-5\s*, Key · Support triage$/ })).toBeInTheDocument();
     expect(group("API keys").getAllByRole("option")).toHaveLength(1);
   });
 
@@ -753,7 +753,7 @@ describe("the command palette", () => {
     const { user } = await renderApp(LIMITS);
     await openPalette(user);
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
-    expect(await screen.findByRole("option", { name: "North 5, OpenAI" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "North OSS 120B, OpenAI · vendor/north-oss" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /^North 5\s*, OpenAI$/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /^North OSS 120B\s*, OpenAI · vendor\/north-oss$/ })).toBeInTheDocument();
   });
 });

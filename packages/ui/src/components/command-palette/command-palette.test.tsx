@@ -251,7 +251,7 @@ describe("CommandPalette", () => {
     expect(input).toHaveAttribute("data-palette-input");
     expect(screen.getByText("Find")).toBeInTheDocument();
     await userEvent.type(input, "alias");
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Aliases", "Models"]);
+    expect(labels()).toEqual(["Aliases", "Models"]);
     expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByText("Find")).toBeNull();
     await userEvent.type(input, "zzz");
@@ -307,7 +307,13 @@ describe("CommandPalette pages", () => {
 
   it("names a result by its label first, with its hint after a pause", () => {
     render(<CommandPalette inline groups={groups()} />);
-    expect(screen.getByRole("option", { name: /^Request logs\s*,\s*Every call\s*,\s*G\s*L$/i })).toBeInTheDocument();
+    const name = /^Request logs\s*,\s*Every call\s*,\s*G\s*L$/i;
+    expect(screen.getByRole("option", { name })).toBeInTheDocument();
+    // The marks part "Request" for the eye alone, and the keys the row shows are still said.
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "req" } });
+    const marked = screen.getByRole("option", { name });
+    expect(marked.querySelector("[data-found]")).toHaveTextContent("Req");
+    expect(marked).not.toHaveAttribute("aria-label");
   });
 
   it("keeps ⌘K from opening a second dialog over another one", () => {
@@ -331,7 +337,13 @@ describe("CommandPalette pages", () => {
 });
 
 const plain = (label: string, more: Partial<CommandItem> = {}): CommandItem => ({ id: label, label, ...more });
-const labels = () => screen.getAllByRole("option").map((o) => o.textContent);
+// What the rows show: a marked name stands there a second time, whole, for screen readers alone.
+const shown = (el: Element) => {
+  const copy = el.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll(".sr-only")) hidden.remove();
+  return copy.textContent;
+};
+const labels = () => screen.getAllByRole("option").map(shown);
 
 describe("CommandPalette search", () => {
   const install: CommandGroup[] = [
