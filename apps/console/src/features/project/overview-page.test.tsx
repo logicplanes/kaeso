@@ -331,6 +331,41 @@ describe("the project overview", () => {
     expect(await screen.findByText("No requests yet; they show here as they arrive")).toBeInTheDocument();
   });
 
+  it("shows the first request as a command with the project's address and its first text model", async () => {
+    signedIn({ session: { ...whoAmI(), api_url: "https://api.example.com" } });
+    const base = catalogueModel();
+    const embeds = catalogueModel({ id: "cm_embed", model_id: "text-embedding-3-small", effective: { ...base.effective, output_modalities: ["embedding"] } });
+    projectData({ models: [embeds, base], keys: [apiKey({ last_used_at: null })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: null, last_day: null });
+    usage({});
+    await renderApp(projectPath());
+    expect(await screen.findByText("Run this with your key in KAESO_API_KEY, or try a model in the playground.")).toBeInTheDocument();
+    const shown = cell("Per day, UTC");
+    expect(shown).toHaveTextContent("curl https://api.example.com/v1/responses");
+    expect(shown).toHaveTextContent('"model": "claude-sonnet-4-5"');
+  });
+
+  it("keeps asking for the first models after a request failed without any", async () => {
+    signedIn();
+    projectData({ models: [], keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({ "2026-10-02": [usageRow({ key: "2026-10-14", requests: 1, errors: 1 })] });
+    await renderApp(projectPath());
+    expect(await screen.findByRole("heading", { name: "Add the first models" })).toBeInTheDocument();
+    expect(metric("Requests")).toHaveTextContent("1");
+  });
+
+  it("shows the days of a project without models whose requests a source counts", async () => {
+    signedIn();
+    projectData({ models: [], keys: [] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({ "2026-10-02": [usageRow({ key: "2026-10-14", requests: 40, errors: 1 })] });
+    await renderApp(projectPath());
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent("40"));
+    expect(screen.queryByRole("heading", { name: "Add the first models" })).not.toBeInTheDocument();
+  });
+
   it("never draws rows for models and keys a new project doesn't have", async () => {
     signedIn();
     projectData();

@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Empty } from "@logicplanes/kaeso-ui";
+import { Button, CodeBlock, Empty, Text, sdkSnippets } from "@logicplanes/kaeso-ui";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { allKeysQuery } from "~/api/queries/keys";
 import { catalogueQuery } from "~/api/queries/models";
 import { orgProjectsQuery } from "~/api/queries/projects";
+import type { CatalogueModelView } from "~/api/generated/types";
+import { useModelApiOrigin } from "~/auth/addresses";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
@@ -22,6 +24,34 @@ function Step({ title, hint, action, href }: { title: string; hint: string; acti
         </Button>
       }
     />
+  );
+}
+
+/** The model a first request asks: the first that answers in text, which is what the example sends. */
+const firstModel = (models: readonly CatalogueModelView[]): string | undefined =>
+  (models.find((m) => m.effective.output_modalities?.includes("text")) ?? models[0])?.model_id;
+
+function FirstRequest({ models, playground }: { models: readonly CatalogueModelView[]; playground: string | null }) {
+  const baseUrl = useModelApiOrigin();
+  const model = firstModel(models);
+  const command = sdkSnippets({ baseUrl, ...(model ? { model } : {}) }).find((s) => s.lang === "bash");
+  return (
+    <div className="flex w-full max-w-800 flex-wrap text-left items-center gap-x-48 gap-y-16">
+      <div className="flex flex-1 basis-240 flex-col items-start gap-16">
+        <div className="flex flex-col gap-4">
+          <Text as="h3" variant="title-sm">
+            {t("project.home.firstRequest", "Send the first request")}
+          </Text>
+          <Text as="p" tone="secondary" className="text-pretty">
+            {playground
+              ? t("project.home.firstRequestHint", "Run this with your key in KAESO_API_KEY, or try a model in the playground.")
+              : t("project.home.firstRequestKeyHint", "Run this with your key in KAESO_API_KEY.")}
+          </Text>
+        </div>
+        {playground && <Button href={playground}>{t("project.home.firstRequestAction", "Open playground")}</Button>}
+      </div>
+      <CodeBlock className="min-w-0 max-w-full max-sm:w-full" lang="bash" code={command?.code} wrap="phone" />
+    </div>
   );
 }
 
@@ -53,15 +83,7 @@ export function ProjectStep({ org, project, never, children }: { org: string; pr
         href={`${base}/keys?create=true`}
       />
     );
-  if (never && keys.data.length > 0 && rights.has("playground.use"))
-    return (
-      <Step
-        title={t("project.home.firstRequest", "Send the first request")}
-        hint={t("project.home.firstRequestHint", "Call Kaeso from your app with the key, or try a model in the playground.")}
-        action={t("project.home.firstRequestAction", "Open playground")}
-        href={`${base}/playground`}
-      />
-    );
+  if (never && keys.data.length > 0) return <FirstRequest models={models.data} playground={rights.has("playground.use") ? `${base}/playground` : null} />;
   return children;
 }
 
