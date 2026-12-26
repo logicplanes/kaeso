@@ -4,6 +4,7 @@ import type { KeyRotate } from "~/api/generated/types";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { Named } from "./named";
+import { useEdited } from "./unsaved";
 import { ExpiryPicker, defaultExpiry, expiryRequest, type Expiry } from "./expiry-picker";
 
 type DialogStep = ComponentProps<typeof StepDialog>["steps"][number];
@@ -18,6 +19,7 @@ export interface RotationChoices {
   date: Date | null;
   setDate: (d: Date | null) => void;
   ready: boolean;
+  unsaved: ReturnType<typeof useEdited>;
   body: KeyRotate;
 }
 
@@ -34,6 +36,7 @@ export function useRotationChoices(maxDays: number | null | undefined): Rotation
     date,
     setDate,
     ready: expiry !== "date" || date !== null,
+    unsaved: useEdited([grace, picked, date]),
     body: { grace_hours: Number(grace), ...expiryRequest(expiry, date) },
   };
 }

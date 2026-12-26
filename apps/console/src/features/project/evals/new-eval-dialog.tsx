@@ -191,7 +191,7 @@ export function NewEvalDialog({
           onValueChange={(v) => setPicked(v)}
           error={err("dataset_id")}
         />
-        <div className="flex flex-col gap-16">
+        <div className="mt-8 flex flex-col gap-16">
           <Text variant="caption" tone="tertiary">
             {t("project.evals.candidates", "Candidates")}
           </Text>
@@ -270,7 +270,7 @@ export function NewEvalDialog({
           </div>
           {err("candidates") && <Text tone="danger">{err("candidates")}</Text>}
         </div>
-        <div className="flex flex-col gap-16">
+        <div className="mt-8 flex flex-col gap-16">
           <Text variant="caption" tone="tertiary">
             {t("project.evals.scorers", "Scorers")}
           </Text>

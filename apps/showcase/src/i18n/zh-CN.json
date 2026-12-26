@@ -140,6 +140,7 @@
   "Called when a row is clicked; rows then show that they can be opened.": "点击行时调用；此时行会显示可打开的样式。",
   "Called when a row is opened with a click or Enter. Enter with ⌘ or Ctrl is left to the surrounding form.": "通过点击或 Enter 打开行时调用。按住 ⌘ 或 Ctrl 的 Enter 交给外层表单处理。",
   "Called when it opens or closes.": "打开或关闭时调用。",
+  "Called when it opens or closes. Escape and `closeTopLayer`, for Back, answer with Cancel; a press outside does nothing, since a question waits for its answer.": "打开或关闭时调用。Escape 和用于“返回”的 `closeTopLayer` 等同于取消；点击外部不起作用，因为问题需要得到回答。",
   "Called when the filter is removed.": "移除筛选条件时调用。",
   "Called when the list opens or closes.": "列表打开或关闭时调用。",
   "Called when the reasoning is expanded or collapsed.": "推理过程展开或收起时调用。",

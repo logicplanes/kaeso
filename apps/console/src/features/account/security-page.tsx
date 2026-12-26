@@ -35,6 +35,7 @@ import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
 import { common } from "~/i18n/common";
+import { useEdited } from "~/kaeso/unsaved";
 
 export function SecurityPage() {
   const me = useQuery(meQuery);
@@ -143,6 +144,7 @@ function PasswordDialog({
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [revokeAgents, setRevokeAgents] = useState(false);
+  const unsaved = useEdited([current, next, revokeAgents]);
   const save = useApiMutation({
     mutationFn: async () =>
       data(
@@ -175,6 +177,7 @@ function PasswordDialog({
     <Dialog
       busy={save.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={setOpen}
       size="sm"
       title={hasPassword ? t("account.changePassword", "Change password") : t("account.setAPassword", "Set a password")}
@@ -305,6 +308,7 @@ function RegenerateDialog({
   onRegenerated: (codes: string[]) => void;
 }) {
   const [factor, setFactor] = useState<SecondFactorValue>(NO_SECOND_FACTOR);
+  const unsaved = useEdited([factor]);
   const regenerate = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/me/recovery-codes", { body: secondFactorBody(factor) })),
     invalidates: [["me"]],
@@ -316,6 +320,7 @@ function RegenerateDialog({
     <Dialog
       busy={regenerate.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={onOpenChange}
       size="sm"
       title={t("account.regenerateConfirm", "Regenerate recovery codes?")}
@@ -345,6 +350,7 @@ function RegenerateDialog({
 
 function TurnOffDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [factor, setFactor] = useState<SecondFactorValue>(NO_SECOND_FACTOR);
+  const unsaved = useEdited([factor]);
   const off = useApiMutation({
     mutationFn: async () => {
       await api.DELETE("/platform/v1/me/totp", { body: secondFactorBody(factor) });
@@ -361,6 +367,7 @@ function TurnOffDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     <Dialog
       busy={off.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={onOpenChange}
       size="sm"
       title={t("account.turnOffConfirm", "Turn off two-factor authentication?")}
@@ -413,6 +420,7 @@ function TwoFactorDialog({
     enabled: !codes,
   });
   const [code, setCode] = useState("");
+  const unsaved = useEdited([code]);
   const confirm = useApiMutation({
     mutationFn: async (c: string) => data(await api.POST("/platform/v1/me/totp/confirm", { body: { code: c } })),
     onSuccess: (r) => {
@@ -478,6 +486,7 @@ function TwoFactorDialog({
     <Dialog
       busy={confirm.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="md"
       title={t("account.setupTitle", "Set up two-factor authentication")}

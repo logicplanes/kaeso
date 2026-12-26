@@ -387,6 +387,7 @@ export function LabelDialog({
   onClose: () => void;
 }) {
   const [label, setLabel] = useState("production");
+  const unsaved = useEdited([label]);
   const move = useApiMutation({
     mutationFn: async () =>
       data(
@@ -405,6 +406,7 @@ export function LabelDialog({
   return (
     <Dialog
       open={open}
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       busy={move.isPending}
       size="sm"

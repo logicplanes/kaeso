@@ -153,6 +153,17 @@ describe("the feedback dialog", () => {
     expect(await screen.findByRole("textbox", { name: "Message" })).toHaveValue("The chart is empty");
   });
 
+  it("keeps what was written when a press beside it closes it", async () => {
+    signedIn({ session: whoAmI({ feedback: true }) });
+    on("GET", "me/feedback", feedbackInfo());
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByRole("textbox", { name: "Message" }), "The chart is empty");
+    await user.click(document.querySelector("[data-backdrop]") as Element);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send feedback" })).not.toBeInTheDocument());
+    act(openFeedback);
+    expect(await screen.findByRole("textbox", { name: "Message" })).toHaveValue("The chart is empty");
+  });
+
   it("opens when it was asked for before the shell's listeners loaded", async () => {
     signedIn({ session: whoAmI({ feedback: true }) });
     on("GET", "me/feedback", feedbackInfo());

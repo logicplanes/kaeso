@@ -20,6 +20,7 @@ import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
+import { useEdited } from "~/kaeso/unsaved";
 
 export interface ConnectionsSearch {
   server?: string;
@@ -152,6 +153,7 @@ function DetailsDialog({ connection, onClose }: { connection: PersonConnectionVi
 function HeaderDialog({ connection, onClose }: { connection: PersonConnectionView; onClose: () => void }) {
   const [name, setName] = useState(connection.connection?.header_name ?? "Authorization");
   const [value, setValue] = useState("");
+  const unsaved = useEdited([name, value]);
   const save = useApiMutation({
     mutationFn: async () =>
       data(
@@ -176,6 +178,7 @@ function HeaderDialog({ connection, onClose }: { connection: PersonConnectionVie
     <Dialog
       busy={save.isPending}
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("account.connections.headerTitle", "Connect to {name}", { name: connection.server_name })}

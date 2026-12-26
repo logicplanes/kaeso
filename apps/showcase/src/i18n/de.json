@@ -140,6 +140,7 @@
   "Called when a row is clicked; rows then show that they can be opened.": "Wird beim Klick auf eine Zeile aufgerufen; die Zeilen zeigen dann, dass sie sich öffnen lassen.",
   "Called when a row is opened with a click or Enter. Enter with ⌘ or Ctrl is left to the surrounding form.": "Wird aufgerufen, wenn eine Zeile per Klick oder Eingabetaste geöffnet wird. Die Eingabetaste mit ⌘ oder Strg bleibt dem umgebenden Formular überlassen.",
   "Called when it opens or closes.": "Wird aufgerufen, wenn es sich öffnet oder schließt.",
+  "Called when it opens or closes. Escape and `closeTopLayer`, for Back, answer with Cancel; a press outside does nothing, since a question waits for its answer.": "Wird aufgerufen, wenn er sich öffnet oder schließt. Escape und `closeTopLayer`, für Zurück, antworten mit Abbrechen; ein Klick daneben bewirkt nichts, denn eine Frage wartet auf ihre Antwort.",
   "Called when the filter is removed.": "Wird aufgerufen, wenn der Filter entfernt wird.",
   "Called when the list opens or closes.": "Wird aufgerufen, wenn die Liste geöffnet oder geschlossen wird.",
   "Called when the reasoning is expanded or collapsed.": "Wird aufgerufen, wenn das Reasoning aus- oder eingeklappt wird.",

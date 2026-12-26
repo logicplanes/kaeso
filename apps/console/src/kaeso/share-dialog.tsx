@@ -5,7 +5,7 @@ import type { SharedLinkSecret } from "~/api/generated/types";
 import { sharedLinksKey } from "~/api/queries/shared-links";
 import { useApiMutation } from "~/auth/mutation";
 import { common } from "~/i18n/common";
-import { useShownOnce } from "./unsaved";
+import { useEdited, useShownOnce } from "./unsaved";
 import { t } from "~/i18n";
 
 import { EXPIRIES, NEVER, expiryLabel, type ShareKind, type ShareTarget } from "./share-button";
@@ -48,6 +48,7 @@ export default function ShareDialog({
   ];
   const [expires, setExpires] = useState<number | typeof NEVER>(Math.min(30, maxDays ?? 30));
   const [url, setUrl] = useState<string | null>(null);
+  const unsaved = useEdited([title, live, costs, hidden, audience, expires]);
   const once = useShownOnce(!!url, onClose, {
     title: t("kaeso.share.copied", "Did you copy the link?"),
     description: madeHint(),
@@ -103,6 +104,7 @@ export default function ShareDialog({
         open
         onOpenChange={(o) => !o && (url ? once.done() : onClose())}
         result={result}
+        unsaved={unsaved}
         title={t("kaeso.share.title", "Share a read-only link")}
         submitLabel={t("kaeso.share.make", "Create link")}
         submitting={create.isPending}

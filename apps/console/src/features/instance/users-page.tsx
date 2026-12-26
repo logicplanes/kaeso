@@ -44,6 +44,7 @@ import { SavedSwitch } from "~/kaeso/saved-switch";
 import { PageFilters } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
+import { useEdited } from "~/kaeso/unsaved";
 
 const STATES = ["active", "deactivated", "deleted"] as const;
 type UserState = (typeof STATES)[number];
@@ -258,6 +259,7 @@ function noUsersIn(state: UserState): string {
 
 function InviteUserDialog({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState("");
+  const unsaved = useEdited([email]);
   const invite = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/instance/users/invites", { body: { email: email.trim() } })),
     invalidates: [["instance", "users"]],
@@ -271,6 +273,7 @@ function InviteUserDialog({ onClose }: { onClose: () => void }) {
     <Dialog
       busy={invite.isPending}
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("instance.inviteUser", "Invite user")}

@@ -6,7 +6,7 @@ import type { DatasetItemView, DatasetView } from "~/api/generated/types";
 import { datasetsKey } from "~/api/queries/datasets";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
-import { useEdited } from "~/kaeso/unsaved";
+import { askIf, useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { expectedText, uploadLine } from "./text";
@@ -463,6 +463,7 @@ export function UploadDialog({
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; text: string } | undefined>(undefined);
+  const unsaved = askIf(!!file);
   const [tooLarge, setTooLarge] = useState(false);
   const upload = useApiMutation({
     mutationFn: async () =>
@@ -486,6 +487,7 @@ export function UploadDialog({
   return (
     <Dialog
       open={open}
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       busy={upload.isPending}
       size="sm"

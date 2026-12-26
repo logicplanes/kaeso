@@ -8,6 +8,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 
 const heldKey = (org: string, project: string) => ["orgs", org, "projects", project, "sessions", "held"];
 
@@ -71,6 +72,7 @@ function StopDialog({
   onClose: () => void;
 }) {
   const [minutes, setMinutes] = useState("resumed");
+  const unsaved = useEdited([minutes]);
   const stop = useApiMutation({
     mutationFn: async (m: string): Promise<HeldSessionView> =>
       data(
@@ -88,6 +90,7 @@ function StopDialog({
   return (
     <Dialog
       open
+      unsaved={unsaved}
       busy={stop.isPending}
       onOpenChange={(o) => !o && onClose()}
       size="sm"

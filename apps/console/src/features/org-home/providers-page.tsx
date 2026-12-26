@@ -58,6 +58,7 @@ import { usePhone } from "~/shell/use-phone";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
+import { useEdited } from "~/kaeso/unsaved";
 
 type Row = { id: string; provider: string; key: CredentialView; first: boolean };
 
@@ -710,6 +711,7 @@ function RenameKeyDialog({ org, credential, onClose }: { org: string; credential
   const regional = credential.auth_method !== "google_service_account" && known?.regions ? { provider: known.name, regions: known.regions } : null;
   const locations = known?.service_account?.locations ?? [];
   const [endpoint, setEndpoint] = useState(credential.endpoint ?? "");
+  const unsaved = useEdited([name, location, accountId, gatewayId, endpoint]);
   const endpointRule = credential.endpoint ? providers.get(credential.provider)?.key_endpoint : undefined;
   const scopePage = credential.account_id ? providers.get(credential.provider)?.account_scope?.account_page : undefined;
   const trimmed = name.trim();
@@ -771,6 +773,7 @@ function RenameKeyDialog({ org, credential, onClose }: { org: string; credential
     <Dialog
       busy={rename.isPending}
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={editing ? t("orgHome.editKey", "Edit provider key") : t("orgHome.renameKey", "Rename provider key")}
@@ -816,6 +819,7 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
   const projects = useQuery(orgProjectsQuery(org));
   const [chosen, setChosen] = useState<string[]>(credential.projects.map((p) => p.id));
   const [weights, setWeights] = useState<Record<string, string>>(() => Object.fromEntries(credential.projects.map((p) => [p.id, String(p.weight)])));
+  const unsaved = useEdited([chosen, weights]);
   const providers = useProviders(org);
   const label = providers.name(credential.provider);
   const otherKeys = new Map<string, string[]>();
@@ -855,6 +859,7 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
     <Dialog
       busy={save.isPending}
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("orgHome.assignKey", "Assign to projects")}

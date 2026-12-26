@@ -21,6 +21,7 @@ import { useInstanceZone } from "~/api/instance-zone";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { useNeedsRight } from "~/auth/needs-right";
+import { useEdited } from "~/kaeso/unsaved";
 
 export function OrgGeneralPage({ org }: { org: string }) {
   const session = useSession();
@@ -277,6 +278,7 @@ function TransferDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const [user, setUser] = useState<string | null>(null);
+  const unsaved = useEdited([user]);
   const chosen = candidates.find((m) => m.user.id === user);
   const transfer = useApiMutation({
     mutationFn: async (id: string) => data(await api.POST("/platform/v1/orgs/{org}/ownership-transfer", { params: { path: { org } }, body: { user_id: id } })),
@@ -290,6 +292,7 @@ function TransferDialog({
     <Dialog
       busy={transfer.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={setOpen}
       size="sm"
       title={t("org.ownership.transfer", "Transfer ownership")}

@@ -12,6 +12,7 @@ import { t } from "~/i18n";
 import { EmptyRow } from "~/kaeso/setting-controls";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
+import { useEdited } from "~/kaeso/unsaved";
 
 export function GuardrailsSection({ org, project }: { org: string; project: string }) {
   const rights = useOrgRights(org);
@@ -98,6 +99,7 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
 function ChooseDialog({ org, project, current, onClose }: { org: string; project: string; current: ProjectGuardrailView[]; onClose: () => void }) {
   const all = useQuery(guardrailsQuery(org));
   const [chosen, setChosen] = useState<string[]>(current.map((g) => g.id));
+  const unsaved = useEdited([chosen]);
   const list = all.data ?? [];
   const live = chosen.filter((id) => list.some((g) => g.id === id));
   const save = useApiMutation({
@@ -128,6 +130,7 @@ function ChooseDialog({ org, project, current, onClose }: { org: string; project
   return (
     <Dialog
       open
+      unsaved={unsaved}
       busy={save.isPending}
       onOpenChange={(o) => !o && onClose()}
       title={t("project.guardrails.choose", "Choose guardrails")}

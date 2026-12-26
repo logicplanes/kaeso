@@ -7,10 +7,12 @@ import { useApiMutation } from "~/auth/mutation";
 import { projectPath } from "~/shell/pages";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 
 export function CreateProjectDialog({ org, onClose }: { org: string; onClose: () => void }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
+  const unsaved = useEdited([name]);
   const create = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/projects", { params: { path: { org } }, body: { name: name.trim() } })),
     invalidates: [projectListKey(org), ["session"], ["me", "memberships"]],
@@ -25,6 +27,7 @@ export function CreateProjectDialog({ org, onClose }: { org: string; onClose: ()
     <Dialog
       busy={create.isPending}
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("orgHome.createProject", "Create project")}

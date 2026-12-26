@@ -167,6 +167,7 @@ describe("profile page", () => {
     await user.click(within(dialog).getByRole("button", { name: "Send confirmation link" }));
     await waitFor(() => expect(within(dialog).getByLabelText("New email")).toHaveAccessibleDescription("Another account uses this address."));
     await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Close without saving" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Change email" })).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Change email" }));
     const again = await screen.findByRole("dialog", { name: "Change email" });

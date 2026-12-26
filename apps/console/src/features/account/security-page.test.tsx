@@ -133,6 +133,7 @@ describe("password", () => {
     expect(within(again).getByLabelText("New password")).toHaveValue("");
     await user.type(within(again).getByLabelText("Current password"), "old password");
     await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Close without saving" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Change password" })).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Change password" }));
     const third = await screen.findByRole("dialog", { name: "Change password" });

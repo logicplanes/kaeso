@@ -13,7 +13,8 @@ export const docs = {
       loading: "Shows a spinner on the confirm while work runs (also automatic for a promise); until it ends, the dialog stays open.",
       onConfirm:
         "Called when the action is confirmed; return a promise to keep the dialog busy until it ends. It closes when the promise resolves and stays open for another try when it rejects, so toast the error there.",
-      onOpenChange: "Called when it opens or closes.",
+      onOpenChange:
+        "Called when it opens or closes. Escape and `closeTopLayer`, for Back, answer with Cancel; a press outside does nothing, since a question waits for its answer.",
       open: "Whether it is open, when you control it.",
       title: 'Names the action and the object: "Delete “checkout-web”?"',
       tone: "How serious the confirmation is: `danger` for an action that can't be undone (a danger confirm, the focus on Cancel), `warning` for a risky one that can (a primary confirm, the focus still on Cancel), `info` for a neutral one (the focus on the confirm), `leave` for one that would lose what was entered (staying is the main button and has the focus).",

@@ -431,6 +431,7 @@ describe("PromptsPage", () => {
     await user.clear(within(dialog).getByRole("textbox", { name: "Label" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Label" }), "{Enter}");
     await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Close without saving" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Label v2" })).not.toBeInTheDocument());
     expect(requests("PUT", `${PROMPT}/labels/:label`)).toHaveLength(1);
 

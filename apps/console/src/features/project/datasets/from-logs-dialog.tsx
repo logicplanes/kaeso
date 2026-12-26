@@ -11,6 +11,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
+import { useEdited } from "~/kaeso/unsaved";
 
 const NEW = "new";
 
@@ -48,6 +49,7 @@ export function FromLogsDialog({
   const active = (datasets.data ?? []).filter((d) => !d.archived_at).sort((a, b) => a.name.localeCompare(b.name));
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const [name, setName] = useState("");
+  const unsaved = useEdited([picked, name]);
   const target = picked ?? active[0]?.id ?? NEW;
   const created = useRef<string | undefined>(undefined);
   const copy = useApiMutation({
@@ -78,6 +80,7 @@ export function FromLogsDialog({
   return (
     <Dialog
       open={open}
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       busy={copy.isPending}
       title={requestId ? t("project.datasets.fromLog", "Add to a dataset") : t("project.datasets.fromLogs", "Add these requests to a dataset")}

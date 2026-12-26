@@ -203,7 +203,6 @@ function FeedbackForm({ open, onClose, message, setMessage }: { open: boolean; o
       open={open}
       onOpenChange={dismiss}
       busy={send.isPending}
-      persistent
       size="md"
       title={title}
       description={t("shell.feedback.description", "Tell Kaeso's maintainers what went wrong or what you'd like; this install sends it to {host}.", { host })}
