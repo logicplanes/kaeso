@@ -14,10 +14,13 @@ Some of these files are under a licence of their own, which covers the drawing a
 - Jina AI API: [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html), Copyright 2020-2024 Jina AI Limited. All rights reserved.
 - llama.cpp: [CC-BY-NC-4.0](https://spdx.org/licenses/CC-BY-NC-4.0.html), Llama icon from https://github.com/ggml-org/llama-brand, CC BY-NC 4.0, with the additional permission of its BRAND-USAGE.md
 - Ollama, Ollama Cloud: [MIT](https://spdx.org/licenses/MIT.html), Copyright (c) Ollama
+- Qwen models: [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html), Qwen Code (https://github.com/QwenLM/qwen-code), Apache License 2.0. The licence grants no trademark rights (§6).
 - Xinference: [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html), Copyright 2022-2026 Xinference Holdings Pte. Ltd
 
 Some marks come with a line of their own:
 
+- DigitalOcean and all related logos are trademarks of DigitalOcean, LLC or its affiliates.
+- Google, Gemini, Google AI Studio, Google Antigravity and their logos are trademarks of Google LLC.
 - Groq is a trademark of Groq LLC and/or its affiliates.
 - HeyGen and the HeyGen logo are trademarks of HeyGen Technology, Inc. Kaeso is not affiliated with or endorsed by HeyGen.
 - KoboldCpp's icon is the picture inside `niko.ico` of [LostRuins/koboldcpp](https://github.com/LostRuins/koboldcpp), shown with its owner's permission, not under the AGPL-3.0 of that repository.
