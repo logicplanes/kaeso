@@ -29,6 +29,7 @@ export default defineConfig({
   prefetch: { prefetchAll: true, defaultStrategy: "hover" },
   vite: {
     plugins: [tailwindcss()],
+    build: { assetsInlineLimit: (file) => (/[\\/]brands[\\/]/.test(file) ? false : undefined) },
     resolve: {
       alias: [
         { find: /^@logicplanes\/kaeso-ui$/, replacement: `${ui}/index.ts` },

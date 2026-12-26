@@ -86,10 +86,9 @@ export function pinned(file, text) {
 export function pinsOfTheRepository() {
   const shapes = String.raw`releases/download/|raw\.githubusercontent\.com|get\.helm\.sh/|dl\.k8s\.io/|cargo install|^\s*tool:`;
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).split("\n").filter(Boolean);
-  const files = new Set([
-    ...git("grep", "-lIE", shapes, "--", ".", ":!*.md", ":!*.test.mjs", ":!e2e/**/test_*.py", ":!scripts/pinned-tools.mjs"),
-    ...git("ls-files", "--", ".node-version", "package.json", "*/project.yml"),
-  ]);
+  // The registry of logos names where each owner publishes its file, which is no tool.
+  const others = [":!*.md", ":!*.test.mjs", ":!e2e/**/test_*.py", ":!scripts/pinned-tools.mjs", ":!packages/ui/brand-assets.json"];
+  const files = new Set([...git("grep", "-lIE", shapes, "--", ".", ...others), ...git("ls-files", "--", ".node-version", "package.json", "*/project.yml")]);
   const pins = [...files].flatMap((file) => pinned(file, readFileSync(file, "utf8")));
   return [...new Map(pins.map((pin) => [`${pin.file}:${pin.line}:${pin.tool}`, pin])).values()];
 }

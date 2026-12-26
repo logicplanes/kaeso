@@ -125,5 +125,5 @@ With request logs off, Kaeso 0.10.7 serves 59% more requests per second than 0.1
 <p align="center">
   <a href="LICENSE">MIT</a> · <a href="https://github.com/logicplanes/kaeso/discussions">Discussions</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="https://x.com/kaesoapp">X</a> · <a href="NOTICE.md">Notices</a>
   <br>
-  <sub>The license covers neither the Kaeso name and logo nor other companies' names and logos, which belong to their owners; Kaeso is not affiliated with them. Owners can reach the maintainer through the <a href="NOTICE.md#concerns-about-a-mark-or-artwork">Notices</a>.</sub>
+  <sub>The license covers neither the Kaeso name and logo nor other companies' names and logos, which belong to their owners; Kaeso is not affiliated with them. If one of them is yours, the <a href="NOTICE.md#if-a-mark-is-yours">Notices</a> say how to have it taken out.</sub>
 </p>

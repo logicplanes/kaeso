@@ -6,6 +6,7 @@ import { catalogs } from "./scripts/catalogs.mjs";
 export default defineConfig({
   plugins: [react(), catalogs()],
   resolve: { alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
+  build: { assetsInlineLimit: 0 },
   test: {
     environment: "happy-dom",
     environmentOptions: { happyDOM: { url: "http://localhost:3000/" } },

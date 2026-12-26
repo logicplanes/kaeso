@@ -28,7 +28,7 @@ export function shownWords(code, skip = new Set()) {
 /**
  * The search index, and the registry's components no page holds. A page holds what it imports, from any entry, with its
  * parts; an entry shared by many pages (charts, playground) would otherwise lend every page the others' props. What no
- * page imports (a toast page imports the function, not Toaster) goes to the page named after its entry.
+ * page imports (a toast page imports the function, not Toaster) goes to the page named after its entry, unless it is deprecated.
  */
 export function buildSearchIndex(pages, registry) {
   const all = registry.components.flatMap((e) => e.components.map((c) => ({ entry: e.entry, c })));
@@ -48,7 +48,7 @@ export function buildSearchIndex(pages, registry) {
   }
   const missing = [];
   for (const x of all) {
-    if (claimed.has(x.c)) continue;
+    if (claimed.has(x.c) || x.c.description?.startsWith("Deprecated: ")) continue;
     const home = pages.find((p) => p.slug === x.entry) ?? pages.find((p) => (p.entry ?? p.slug) === x.entry);
     if (home) held.get(home.slug).push(x.c);
     else missing.push(`${x.entry}: ${x.c.name}`);

@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { KeyDisplay, MarkGlyph, ModelLabel, ProviderBadge, StatusCode, KAESO_IDENTITY_VARIANTS, providerName } from "./identity.js";
+import { KeyDisplay, ModelLabel, ProviderBadge, StatusCode, KAESO_IDENTITY_VARIANTS, providerName } from "./identity.js";
 import { providerMark } from "@logicplanes/kaeso-tokens";
-import { PROVIDER_MARKS, type ProviderMark, type ProviderMarkPart } from "./provider-marks.js";
-import { VENDOR_MARKS } from "./vendor-marks.js";
-import { SOURCE_MARK_LOOKS } from "./source-badge.js";
-import { CLIENT_MARK_COLORS } from "./client-button.js";
+import { OWN_ICONS } from "./own-drawings.js";
+import { MarkGlyph } from "./mark-glyph.js";
+import { PROVIDER_MARKS } from "./provider-marks.js";
 import { Slider } from "../slider/slider.js";
 import { icons } from "../../icons/vocabulary.js";
 import { LocaleProvider, loadUiMessages } from "../../i18n/index.js";
@@ -14,6 +13,9 @@ import { TooltipProvider } from "../tooltip/tooltip-provider.js";
 import { hoverWithMouse } from "../../../test/hover.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { ProviderMarksProvider } from "../../utils/provider-marks.js";
+
+// Without any owner's mark, so these hold whichever marks the registry lists; brand-mark.test.tsx covers the marks.
+vi.mock("./brand-keys.js", () => ({ BRAND_ROOMS: {}, BRAND_KEYS: { provider: " ", maker: " ", client: " ", source: " " } }));
 
 afterEach(() => vi.useRealTimers());
 
@@ -41,7 +43,7 @@ describe("identity parts", () => {
     }
   });
 
-  it("names a model's maker and its provider, on the host's own drawing or the provider icon while the maker's mark is held back", async () => {
+  it("names a model's maker and its provider, on Kaeso's icon for the host or the provider icon where the maker has no mark", async () => {
     render(
       <>
         <ProviderBadge provider="amazon-bedrock" name="Amazon Bedrock" model="global.openai.gpt-6.2-astra" />
@@ -53,7 +55,7 @@ describe("identity parts", () => {
     );
     await act(() => lazyModulesSettled());
     for (const name of ["OpenAI model on Amazon Bedrock", "Meta model on Amazon Bedrock"])
-      expect(screen.getByRole("img", { name }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS["amazon-bedrock"]!.d);
+      expect(screen.getByRole("img", { name }).querySelector("path")).toHaveAttribute("d", OWN_ICONS["amazon-bedrock"]!.d);
     for (const name of ["OpenAI", "OpenRouter", "Anthropic model on OpenRouter"]) {
       const tile = screen.getByRole("img", { name });
       expect(tile).toHaveClass("text-fg-secondary");
@@ -79,7 +81,7 @@ describe("identity parts", () => {
     ] as const) {
       const tile = screen.getByRole("img", { name });
       expect(tile).not.toHaveClass("text-fg-secondary");
-      expect(tile.querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS[mark]!.d);
+      expect(tile.querySelector("path")).toHaveAttribute("d", OWN_ICONS[mark]!.d);
     }
   });
 
@@ -108,7 +110,7 @@ describe("identity parts", () => {
     const other = screen.getByRole("img", { name: "Any other server" });
     expect(other).toHaveTextContent("");
     expect(other.querySelector("svg")).toHaveClass("size-12");
-    expect(screen.getByRole("img", { name: "fal" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.fal!.d);
+    expect(screen.getByRole("img", { name: "fal" }).querySelector("path")).toHaveAttribute("d", OWN_ICONS.fal!.d);
   });
 
   it("draws the mark a caller or a ProviderMarksProvider names for a provider id without one", async () => {
@@ -128,8 +130,8 @@ describe("identity parts", () => {
       expect(tile.querySelector("svg")).not.toBeNull();
       expect(tile).toHaveTextContent("");
     }
-    expect(screen.getByRole("img", { name: "Bedrock proxy" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS["amazon-bedrock"]!.d);
-    expect(screen.getByRole("img", { name: "Lab" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.qianfan!.d);
+    expect(screen.getByRole("img", { name: "Bedrock proxy" }).querySelector("path")).toHaveAttribute("d", OWN_ICONS["amazon-bedrock"]!.d);
+    expect(screen.getByRole("img", { name: "Lab" }).querySelector("path")).toHaveAttribute("d", OWN_ICONS.qianfan!.d);
     expect(screen.getByRole("img", { name: "Home Ollama" })).toHaveClass("text-fg-secondary");
   });
 
@@ -161,8 +163,8 @@ describe("identity parts", () => {
       </TooltipProvider>,
     );
     const tile = screen.getByRole("img", { name: "DeepSeek model on SiliconFlow" });
-    expect(tile.querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.siliconflow!.d);
     await act(() => lazyModulesSettled());
+    expect(tile).not.toBeEmptyDOMElement();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     hoverWithMouse(tile.parentElement!.parentElement!);
     await act(() => vi.advanceTimersByTimeAsync(600));
@@ -279,16 +281,7 @@ describe("Slider", () => {
   });
 });
 
-const MARKED_PROVIDERS = {
-  "amazon-bedrock": "Amazon Bedrock",
-  cartesia: "Cartesia",
-  "docker-model-runner": "Docker Model Runner",
-  fal: "fal",
-  qianfan: "Baidu Qianfan",
-  siliconflow: "SiliconFlow",
-  standardcompute: "Standard Compute",
-  xinference: "Xinference",
-};
+const NAMES = { "amazon-bedrock": "Amazon Bedrock", fal: "fal", qianfan: "Baidu Qianfan" };
 const PARAMS: Record<string, number> = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
 
 function pathEndpoints(d: string) {
@@ -338,161 +331,28 @@ function pathEndpoints(d: string) {
   return points;
 }
 
-const ALL_MARKS: Record<string, ProviderMark> = { ...PROVIDER_MARKS, ...VENDOR_MARKS };
-
-// A stand-in in Kaeso's own colours on the 24px grid; Xinference's gradients keep their owner's canvas.
-const LAYERED: ProviderMark = {
-  parts: [
-    {
-      d: "M2 2h20v9H2z",
-      gradient: {
-        x1: 0,
-        y1: 0,
-        x2: 1,
-        y2: 0,
-        stops: [
-          { offset: 0, color: "text-mark-fal-lens" },
-          { offset: 1, color: "text-mark-qianfan-sails" },
-        ],
-      },
-    },
-    { d: "M2 13h20v9H2z", color: "text-mark-amazon-bedrock-layers" },
-  ],
-};
-
-describe("provider marks", () => {
-  const single = Object.entries(PROVIDER_MARKS).filter(([, mark]) => mark.d !== undefined);
-  const partsOf = (mark: ProviderMark): readonly ProviderMarkPart[] => mark.parts ?? (mark.image ? [] : [{ d: mark.d!, color: mark.color! }]);
-
-  it.each(single)("draws %s's own mark in one colour", (id, mark) => {
-    const name = MARKED_PROVIDERS[id as keyof typeof MARKED_PROVIDERS];
+describe("Kaeso's own icons for providers", () => {
+  it.each(Object.entries(OWN_ICONS))("draws %s's in one colour", (id, mark) => {
+    const name = NAMES[id as keyof typeof NAMES];
     render(<ProviderBadge provider={id} name={name} size="page" />);
     const badge = screen.getByRole("img", { name });
     const svg = badge.querySelector("svg");
     expect(badge).toHaveTextContent(/^$/);
-    expect(badge).toHaveClass(mark.color!);
-    expect(svg).toHaveAttribute("viewBox", mark.viewBox ?? "0 0 24 24");
-    expect(svg).toHaveAttribute("fill", "currentColor");
+    expect(badge).toHaveClass(mark.color);
+    expect(svg).toHaveAttribute("viewBox", "0 0 24 24");
     expect(svg).toHaveAttribute("aria-hidden", "true");
-    expect(svg).toHaveAttribute("focusable", "false");
-    const paths = svg!.querySelectorAll("path");
-    expect(paths).toHaveLength(1);
-    expect(paths[0]).toHaveAttribute("d", mark.d);
-    expect(paths[0]!.getAttributeNames()).toEqual(["d"]);
+    expect([...svg!.querySelectorAll("path")].map((path) => path.getAttribute("d"))).toEqual([mark.d]);
   });
 
-  it("draws Kaeso's own icons for three providers, the marks whose owners allowed them, and no other provider's mark", () => {
-    expect(Object.keys(PROVIDER_MARKS).sort()).toEqual(Object.keys(MARKED_PROVIDERS).sort());
-    expect(Object.keys(VENDOR_MARKS)).toEqual(["koboldcpp"]);
+  it("are three, each with its own colour token", () => {
+    expect(Object.keys(OWN_ICONS).sort()).toEqual(Object.keys(NAMES).sort());
+    for (const { color } of Object.values(OWN_ICONS)) expect(providerMark).toHaveProperty(color.replace(/^text-mark-/, ""));
   });
 
-  it("draws Xinference's three shapes with its gradients placed on its own canvas", () => {
-    render(<ProviderBadge provider="xinference" name="Xinference" />);
-    const svg = screen.getByRole("img", { name: "Xinference" }).querySelector("svg")!;
-    expect(svg).toHaveAttribute("viewBox", "0 0 283.46 283.46");
-    const gradients = [...svg.querySelectorAll("linearGradient")];
-    expect(gradients.map((g) => g.getAttribute("gradientUnits"))).toEqual(["userSpaceOnUse", "userSpaceOnUse", "userSpaceOnUse"]);
-    expect(gradients[2]).toHaveAttribute("gradientTransform", "translate(669.07 -75.9) rotate(33.75)");
-    expect(svg.querySelectorAll("path[fill^='url(#']")).toHaveLength(3);
-  });
-
-  it("loads KoboldCpp's icon, a picture, apart from the other marks, the tile empty until it arrives", async () => {
-    render(
-      <>
-        <ProviderBadge provider="home" name="Home" mark="koboldcpp" />
-        <ProviderBadge provider="home" name="Lab" mark="koboldcpp" model="qwen3:0.6b" />
-      </>,
-    );
-    expect(screen.getByRole("img", { name: "Home" }).querySelector("svg")).toBeNull();
-    await act(() => lazyModulesSettled());
-    for (const name of ["Home", "Alibaba model on Lab"])
-      expect(screen.getByRole("img", { name }).querySelector("svg image")).toHaveAttribute("href", VENDOR_MARKS.koboldcpp!.image);
-  });
-
-  it("draws a mark twice as wide as tall a step larger, so it looks the size of the others", () => {
-    render(
-      <>
-        <ProviderBadge provider="siliconflow" name="SiliconFlow" size="xl" />
-        <ProviderBadge provider="cartesia" name="Cartesia" size="xl" />
-      </>,
-    );
-    expect(screen.getByRole("img", { name: "SiliconFlow" }).querySelector("svg")).toHaveClass("size-28");
-    expect(screen.getByRole("img", { name: "Cartesia" }).querySelector("svg")).toHaveClass("size-24");
-    for (const [id, mark] of Object.entries(PROVIDER_MARKS)) {
-      const [, , w, h] = (mark.viewBox ?? "0 0 24 24").split(" ").map(Number) as [number, number, number, number];
-      expect(w / h >= 2, id).toBe(!!mark.wide);
-    }
-  });
-
-  it("gives every drawn gradient its own id, so two marks on one page never share one", () => {
-    const { container } = render(
-      <>
-        <MarkGlyph mark={LAYERED} className="size-12" />
-        <MarkGlyph mark={LAYERED} className="size-24" />
-      </>,
-    );
-    const ids = [...container.querySelectorAll("linearGradient")].map((gradient) => gradient.id);
-    expect(ids).toHaveLength(2);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const svg of container.querySelectorAll("svg")) {
-      const own = new Set([...svg.querySelectorAll("linearGradient")].map((gradient) => gradient.id));
-      for (const path of svg.querySelectorAll("path[fill]")) expect(own).toContain(/^url\(#(.+)\)$/.exec(path.getAttribute("fill")!)?.[1]);
-    }
-  });
-
-  it("draws a gradient part with its stops in their colours, and a plain part in its colour", () => {
-    const { container } = render(<MarkGlyph mark={LAYERED} className="size-12" />);
-    const svg = container.querySelector("svg")!;
-    expect(svg).toHaveAttribute("aria-hidden", "true");
-    const [gradientPart, plainPart] = [...svg.querySelectorAll("path")];
-    const ref = /^url\(#(.+)\)$/.exec(gradientPart!.getAttribute("fill") ?? "")?.[1];
-    const gradient = svg.querySelector(`linearGradient[id="${ref}"]`)!;
-    expect(gradient).toHaveAttribute("x2", "1");
-    expect(
-      [...gradient.querySelectorAll("stop")].map((stop) => [stop.getAttribute("offset"), stop.getAttribute("stop-color"), stop.getAttribute("class")]),
-    ).toEqual([
-      ["0", "currentColor", "text-mark-fal-lens"],
-      ["1", "currentColor", "text-mark-qianfan-sails"],
-    ]);
-    expect(plainPart).toHaveClass("text-mark-amazon-bedrock-layers");
-    expect(plainPart).not.toHaveAttribute("fill");
-  });
-
-  it("colours every part with the text colour or one of the owner's colour tokens, and leaves no token unused", () => {
-    const used = new Set<string>(Object.values(ALL_MARKS).flatMap((mark) => (mark.room ? [mark.room.ground.replace(/^bg-mark-/, "")] : [])));
-    for (const [id, mark] of Object.entries(ALL_MARKS)) {
-      const classes = partsOf(mark).flatMap((part) => (part.gradient ? part.gradient.stops.map((stop) => stop.color) : [part.color!]));
-      for (const cls of classes) {
-        if (cls === "text-fg") continue;
-        const token = cls.replace(/^text-mark-/, "");
-        expect(cls, id).toBe(`text-mark-${token}`);
-        expect(token === id || token.startsWith(`${id}-`), `${cls} belongs to ${id}`).toBe(true);
-        expect(providerMark, id).toHaveProperty(token);
-        used.add(token);
-      }
-    }
-    const sourceAndClientColours = [
-      ...Object.values(SOURCE_MARK_LOOKS).flatMap((mark) =>
-        partsOf(mark).flatMap((part) => (part.gradient ? part.gradient.stops.map((stop) => stop.color) : [part.color!])),
-      ),
-      ...Object.values(CLIENT_MARK_COLORS),
-    ];
-    for (const cls of sourceAndClientColours) {
-      if (cls === "text-fg") continue;
-      const token = cls.replace(/^text-mark-/, "");
-      expect(providerMark, cls).toHaveProperty(token);
-      used.add(token);
-    }
-    expect([...used].sort()).toEqual(Object.keys(providerMark).sort());
-  });
-
-  it.each(Object.entries(ALL_MARKS).filter(([, mark]) => !mark.viewBox))("keeps %s's mark on the 24px grid with at most three decimals", (_, mark) => {
-    const parts = partsOf(mark);
-    const points = parts.flatMap((part) => {
-      expect(part.d).toMatch(/^M/);
-      expect(part.d).not.toMatch(/\d\.\d{4}/);
-      return pathEndpoints(part.d);
-    });
+  it.each(Object.entries(OWN_ICONS))("keep %s's on the 24px grid with at most three decimals", (_, mark) => {
+    expect(mark.d).toMatch(/^M/);
+    expect(mark.d).not.toMatch(/\d\.\d{4}/);
+    const points = pathEndpoints(mark.d);
     expect(points.length).toBeGreaterThan(2);
     const xs = points.map((p) => p[0]);
     const ys = points.map((p) => p[1]);
@@ -503,10 +363,10 @@ describe("provider marks", () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(12);
   });
 
-  it.each(Object.keys(KAESO_IDENTITY_VARIANTS.provider))("draws every mark at the %s size", (size) => {
+  it.each(Object.keys(KAESO_IDENTITY_VARIANTS.provider))("are drawn at the %s size", (size) => {
     render(
       <>
-        {Object.entries(MARKED_PROVIDERS).map(([id, name]) => (
+        {Object.entries(NAMES).map(([id, name]) => (
           <ProviderBadge key={id} provider={id} name={name} size={size as keyof typeof KAESO_IDENTITY_VARIANTS.provider} />
         ))}
       </>,
@@ -519,5 +379,24 @@ describe("provider marks", () => {
     expect(screen.getByText("Together AI")).toBeVisible();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(container.querySelector("[aria-hidden='true'] svg path")).not.toBeNull();
+  });
+});
+
+describe("the drawings that go with the next minor release", () => {
+  it("still draw every one of PROVIDER_MARKS, each gradient under an id of its own", () => {
+    const { container } = render(
+      <>
+        {Object.entries(PROVIDER_MARKS).map(([id, mark]) => (
+          <MarkGlyph key={id} mark={mark} className="size-12" />
+        ))}
+        <MarkGlyph mark={PROVIDER_MARKS.xinference!} className="size-24" />
+        <MarkGlyph mark={{ image: "/picture.png" }} className="size-24" />
+      </>,
+    );
+    expect(container.querySelectorAll("svg")).toHaveLength(Object.keys(PROVIDER_MARKS).length + 2);
+    for (const svg of container.querySelectorAll("svg")) expect(svg.querySelector("path, image")).not.toBeNull();
+    const ids = [...container.querySelectorAll("linearGradient")].map((gradient) => gradient.id);
+    expect(ids).toHaveLength(6);
+    expect(new Set(ids).size).toBe(6);
   });
 });

@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { PROVIDER_MARKS } from "@logicplanes/kaeso-ui";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
@@ -8,12 +7,6 @@ import { apiKey, catalogueModel, externalSource, listed, projectData, projectMem
 import { apiError, on, page, requests } from "~/test/network";
 import { chosenFigure } from "~/test/charted";
 import { renderApp } from "~/test/render";
-
-function drawingOf(id: string): string {
-  const d = PROVIDER_MARKS[id]?.d;
-  if (!d) throw new Error(`no drawing for ${id}`);
-  return d;
-}
 
 const USAGE = "orgs/:org/projects/:project/usage";
 const PERIOD = "from=2026-10-01&to=2026-10-14";
@@ -124,12 +117,9 @@ describe("AnalyticsPage", () => {
     await renderApp(projectPath(`analytics/models?${PERIOD}`));
     const table = await breakdown("Models");
     await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("ai/gemma4"));
-    expect(
-      within(bodyRows(table)[0] as HTMLElement)
-        .getByRole("img", { name: /Build server$/ })
-        .querySelectorAll("svg"),
-    ).toHaveLength(1);
-    expect(document.querySelector(`path[d="${drawingOf("docker-model-runner")}"]`)).toBeNull();
+    const tile = within(bodyRows(table)[0] as HTMLElement).getByRole("img", { name: /Build server$/ });
+    await waitFor(() => expect(tile.querySelectorAll("svg")).toHaveLength(1));
+    expect(document.querySelector('img[src*="/brands/docker"]')).toBeNull();
   });
 
   it("widens the number columns for German headers and values", async () => {

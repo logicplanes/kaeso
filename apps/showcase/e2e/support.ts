@@ -9,6 +9,8 @@ if (!existsSync(components)) throw new Error("Build the showcase first: pnpm bui
 
 const slugs = readdirSync(components)
   .filter((f) => f.endsWith(".html"))
+  // An old address that leads to another page is no page of its own.
+  .filter((f) => !readFileSync(`${components}/${f}`, "utf8").includes('http-equiv="refresh"'))
   .map((f) => f.slice(0, -".html".length))
   .sort();
 const withPage = (name: string) =>

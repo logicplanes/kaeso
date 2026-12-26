@@ -164,6 +164,17 @@ describe("the bundle budgets", () => {
     expect(steady(shared("C0C5HKfy", "Dk2Lm9p"))).toEqual(steady(shared("Bw-7Tq2a", "CzR4n8x")));
   });
 
+  it("know a file that two assets with the same bytes share by the one it's named after", () => {
+    const shared = (hash) => {
+      const small = "../../packages/ui/dist/brands/acme-small.9c354dc7.svg";
+      const file = `assets/acme.9c354dc7-${hash}.svg`;
+      return { [small]: { file, src: small }, "../../packages/ui/dist/brands/acme.9c354dc7.svg": { file, src: small } };
+    };
+    const steady = (hash) => steadyNames(shared(hash), () => [])(`"./acme.9c354dc7-${hash}.svg"`);
+    expect(steady("B2grV-lW")).toEqual(steady("CzLp0aQ1"));
+    expect(steady("B2grV-lW")).toMatch(/^"\.\/acme\.9c354dc7-[\w-]{8}\.svg"$/);
+  });
+
   it("keep a stand-in's length and draw its letters as Rolldown draws a hash", () => {
     const drawn = Array.from({ length: 4000 }, (_, i) => standIn(`file ${i}`, 7));
     expect(drawn.every((h) => /^[\w-]{7}$/.test(h))).toBe(true);
