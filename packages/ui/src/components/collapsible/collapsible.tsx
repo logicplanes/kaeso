@@ -73,7 +73,6 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function
   }, [faulty, show]);
 
   const fault = faulty && !open;
-  const summary = fault ? t("collapsible.fault", "Check the fields inside") : hint;
   return (
     <BaseCollapsible.Root
       ref={ref}
@@ -91,17 +90,18 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function
         <span style={{ margin: "0 5px 0 -5px" }} className="flex h-20 shrink-0 items-center text-fg-tertiary">
           <Icon icon={icons.chevronRight} size="sm" style={{ transformOrigin: "56% 56%" }} className="collapse-turn" />
         </span>
-        <span className="min-w-0 font-medium">{title}</span>
-        {summary && (
-          // Its text needs 64px: with less it falls onto a second line, which is cut off.
-          <span className="pl-12 flex h-20 min-w-0 flex-1 flex-wrap overflow-hidden text-right">
-            <span className="h-20 w-0" />
-            <span
-              className={cn("min-w-0 flex-1 basis-64 truncate text-small leading-body", fault ? "text-danger-text" : cn("text-fg-secondary", figures(hint)))}
-            >
-              {summary}
+        <span className="min-w-0 font-medium wrap-break-word">{title}</span>
+        {fault ? (
+          // What is wrong is never cut off: the title wraps for it.
+          <span className="ml-auto shrink-0 pl-12 text-small leading-body text-danger-text">{t("collapsible.fault", "Check the fields inside")}</span>
+        ) : (
+          hint && (
+            // Its text needs 64px: with less it falls onto a second line, which is cut off.
+            <span className="flex h-20 min-w-0 flex-1 flex-wrap overflow-hidden pl-12 text-right">
+              <span className="h-20 w-0" />
+              <span className={cn("min-w-0 flex-1 basis-64 truncate text-small leading-body text-fg-secondary", figures(hint))}>{hint}</span>
             </span>
-          </span>
+          )
         )}
       </BaseCollapsible.Trigger>
       <BaseCollapsible.Panel className="collapse-motion" hiddenUntilFound={keepMounted}>

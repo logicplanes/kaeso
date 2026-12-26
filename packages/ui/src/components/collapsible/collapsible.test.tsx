@@ -111,7 +111,7 @@ describe("Collapsible", () => {
     await waitFor(() => expect(head("More options 1 setting")).toHaveAttribute("aria-expanded", "true"));
     await userEvent.click(head("More options 1 setting"));
     expect(head("More options Check the fields inside")).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByText("Check the fields inside")).toHaveClass("text-danger-text");
+    expect(screen.getByText("Check the fields inside"), "never cut off").toHaveClass("text-danger-text", "shrink-0");
     await userEvent.click(head("Correct"));
     await waitFor(() => expect(head("More options 1 setting")).toHaveAttribute("aria-expanded", "false"));
   });
