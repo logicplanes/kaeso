@@ -2,6 +2,7 @@
 
 use crate::common;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
@@ -9,6 +10,7 @@ use common::v1::{Answer, Env, call, call_app, chat, messages};
 use futures::stream::FuturesUnordered;
 use futures::{FutureExt, StreamExt};
 use kaeso_core::id::RequestId;
+use kaeso_store::valkey::Invalidation;
 use kaeso_testkit::mock_provider::Gate;
 use secrecy::ExposeSecret;
 use serde_json::{Value, json};
@@ -2580,6 +2582,146 @@ async fn a_wave_after_each_loss_builds_a_counter_with_what_the_other_gateway_use
         let counted = (asked * TOKENS).to_string();
         used(&env, lim["id"].as_str().unwrap(), &counted).await;
     }
+}
+
+#[tokio::test]
+async fn a_question_that_cannot_be_put_is_made_good_by_a_later_raise() {
+    let valkey = common::flaky_valkey::FlakyValkey::start().await;
+    let env = common::v1::env(None, Some(&[("KAESO_VALKEY_URL", valkey.url.as_str())])).await;
+    let direct = kaeso_testkit::services::valkey_url();
+    let second = beside(&env, &[("KAESO_VALKEY_URL", direct.as_str())]).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+    second.state.in_flight.settled().await;
+    lose_counters(&env).await;
+    valkey.refuse("usage-asks");
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    used(&env, lim["id"].as_str().unwrap(), "28").await;
+
+    kaeso_server::services::usage::flush(&second.state)
+        .await
+        .unwrap();
+    tokio::time::sleep(kaeso_server::services::limits::RAISED_AFTER).await;
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+}
+
+async fn budgets_of_many_keys(env: &Env, n: usize) -> Arc<Vec<kaeso_core::limits::Limit>> {
+    for i in 0..n {
+        let (_, id) = key_of(env, &format!("k{i}"), json!({})).await;
+        limit(env, total_of(&id, 1_000_000)).await;
+    }
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    let limits = kaeso_server::services::limits::project_limits(&env.app.state, project.uuid())
+        .await
+        .unwrap();
+    assert_eq!(limits.len(), n);
+    limits
+}
+
+// Valkey stops answering once the first of many budgets is marked. Each request waits for its own
+// answer, not for those of the requests before it.
+#[tokio::test]
+async fn budgets_marked_while_valkey_hangs_wait_no_longer_than_one_of_them() {
+    let valkey =
+        kaeso_testkit::faults::FaultProxy::start(&kaeso_testkit::services::valkey_url()).await;
+    let url = valkey.url(&kaeso_testkit::services::valkey_url());
+    let env = common::v1::env(None, Some(&[("KAESO_VALKEY_URL", url.as_str())])).await;
+    let limits = budgets_of_many_keys(&env, 12).await;
+    let state = &env.app.state;
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    valkey.freeze_answers_to("building", 1);
+    let began = tokio::time::Instant::now();
+    let heard = futures::future::join_all(
+        limits
+            .iter()
+            .map(|l| kaeso_server::services::limits::hear_others(state, [l], at)),
+    )
+    .await;
+    assert!(
+        began.elapsed() < Duration::from_secs(4),
+        "{:?}",
+        began.elapsed()
+    );
+    assert!(heard.iter().all(|h| h.missing > 0), "{heard:?}");
+}
+
+#[tokio::test]
+async fn budgets_missing_at_the_same_moment_share_their_questions() {
+    use kaeso_server::services::limits::{hear_others, others};
+    let env = common::v1::env(None, None).await;
+    let second = beside(&env, &[]).await;
+    let limits = budgets_of_many_keys(&env, 12).await;
+    let state = &env.app.state;
+    let mut channel = second.state.valkey.subscribe(others::CHANNEL);
+    assert_eq!(channel.recv().await, Some(Invalidation::Connected));
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    let heard = futures::future::join_all(limits.iter().map(|l| hear_others(state, [l], at))).await;
+    assert!(heard.iter().all(|h| h.missing == 0), "{heard:?}");
+    // One more, so everything before it has arrived.
+    hear_others(state, [&limits[0]], at).await;
+    let mut asked = 0;
+    let mut answered = 0;
+    while answered < asked || asked < 2 {
+        match channel.recv().await {
+            Some(Invalidation::Message(m)) if m.starts_with("ask:") => asked += 1,
+            Some(Invalidation::Message(m)) => {
+                assert!(m.starts_with("wrote:"), "{m}");
+                answered += 1;
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+    assert_eq!(asked, 2, "the twelve shared one");
+    // Their marks are in place, so charges are kept until the counters are built.
+    let mut conn = env.services.valkey.conn();
+    for l in limits.iter() {
+        let key = state.valkey.key(&l.counter(at));
+        let marked: bool = redis::cmd("HEXISTS")
+            .arg(key)
+            .arg("w")
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        assert!(marked);
+    }
+}
+
+#[tokio::test]
+async fn a_gateway_answers_every_question_that_came_before_a_write_with_that_one() {
+    use kaeso_server::services::limits::others;
+    let env = common::v1::env(None, None).await;
+    let second = beside(&env, &[]).await;
+    let mut channel = second.state.valkey.subscribe(others::CHANNEL);
+    assert_eq!(channel.recv().await, Some(Invalidation::Connected));
+    let nonces: Vec<String> = (0..5).map(|_| uuid::Uuid::now_v7().to_string()).collect();
+    let asker = uuid::Uuid::now_v7();
+    let mut asks = redis::pipe();
+    for n in &nonces {
+        asks.cmd("PUBLISH")
+            .arg(second.state.valkey.key(others::CHANNEL))
+            .arg(format!("ask:{asker}:{n}"));
+    }
+    let mut conn = env.services.valkey.conn();
+    let _: () = asks.query_async(&mut conn).await.unwrap();
+    // Both gateways answer each question once.
+    let mut answers = 0;
+    let mut told: Vec<String> = Vec::new();
+    while told.len() < 2 * nonces.len() {
+        let Some(Invalidation::Message(m)) = channel.recv().await else {
+            panic!("the channel ended");
+        };
+        if let Some(rest) = m.strip_prefix("wrote:") {
+            answers += 1;
+            let (asked, _) = rest.split_once(':').unwrap();
+            told.extend(asked.split(',').map(str::to_owned));
+        }
+    }
+    assert!(answers <= 4, "{answers} answers to five questions");
+    let mut expected = [nonces.clone(), nonces].concat();
+    expected.sort();
+    told.sort();
+    assert_eq!(told, expected);
 }
 
 #[tokio::test]

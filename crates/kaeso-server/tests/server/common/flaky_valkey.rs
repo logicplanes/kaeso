@@ -9,7 +9,11 @@ pub struct FlakyValkey {
     pub url: String,
     up: watch::Sender<bool>,
     unanswered: Unanswered,
+    refused: Refused,
 }
+
+// What the commands that never reach Valkey name.
+type Refused = Arc<Mutex<Option<String>>>;
 
 // What the command that gets no answer names, until it was sent.
 type Unanswered = Arc<Mutex<Option<String>>>;
@@ -23,6 +27,8 @@ impl FlakyValkey {
         let (up, watcher) = watch::channel(true);
         let unanswered = Unanswered::default();
         let armed = unanswered.clone();
+        let refused = Refused::default();
+        let refusing = refused.clone();
         tokio::spawn(async move {
             loop {
                 let Ok((client, _)) = listener.accept().await else {
@@ -34,11 +40,12 @@ impl FlakyValkey {
                 let upstream = upstream.clone();
                 let watcher = watcher.clone();
                 let armed = armed.clone();
+                let refusing = refusing.clone();
                 tokio::spawn(async move {
                     let Ok(server) = TcpStream::connect(upstream).await else {
                         return;
                     };
-                    relay(client, server, watcher, armed).await;
+                    relay(client, server, watcher, armed, refusing).await;
                 });
             }
         });
@@ -46,6 +53,7 @@ impl FlakyValkey {
             url: format!("redis://{addr}"),
             up,
             unanswered,
+            refused,
         }
     }
 
@@ -55,6 +63,11 @@ impl FlakyValkey {
 
     pub fn restore(&self) {
         self.up.send_replace(true);
+    }
+
+    /// From now on, no command that names `part` reaches Valkey: its connection ends.
+    pub fn refuse(&self, part: &str) {
+        *self.refused.lock().unwrap() = Some(part.to_owned());
     }
 
     /// Valkey runs the next command that names `part`, but its connection ends without the answer.
@@ -69,6 +82,7 @@ async fn relay(
     server: TcpStream,
     mut watcher: watch::Receiver<bool>,
     unanswered: Unanswered,
+    refused: Refused,
 ) {
     let (mut from_client, mut to_client) = client.into_split();
     let (mut from_server, mut to_server) = server.into_split();
@@ -78,6 +92,11 @@ async fn relay(
         while let Ok(n) = from_client.read(&mut buf).await {
             if names(&buf[..n], &unanswered) {
                 silent.send_replace(true);
+            }
+            let refuses =
+                |part: &String| buf[..n].windows(part.len()).any(|w| w == part.as_bytes());
+            if refused.lock().unwrap().as_ref().is_some_and(refuses) {
+                return;
             }
             if n == 0 || to_server.write_all(&buf[..n]).await.is_err() {
                 return;

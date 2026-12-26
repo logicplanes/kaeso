@@ -51,6 +51,10 @@ const IN_FLIGHT_MARGIN: Duration = Duration::from_secs(300);
 
 const VALKEY_DEADLINE: Duration = Duration::from_secs(2);
 
+// How long a rebuild waits for its turn at the charging gate: longer than the rebuilds of a day's
+// first moment take one after another, and no more than a few of them that Valkey leaves hanging.
+const GATE_DEADLINE: Duration = Duration::from_secs(10);
+
 #[derive(Debug, thiserror::Error)]
 pub enum LimitsError {
     #[error("valkey: {0}")]
@@ -549,22 +553,16 @@ redis.call('DEL', KEYS[#KEYS])
 return 1
 ";
 
-// Marks the counters that are missing, so charges are kept while they are built: 0 when none is,
-// 1 when this gateway had marked them all before, else 2. A mark nobody builds on goes by itself.
+// Marks the counters that are missing, so charges are kept while they are built. A mark nobody
+// builds on goes by itself.
 const MARK: &str = r"
-local found = 0
 for i = 1, #KEYS do
   if redis.call('HEXISTS', KEYS[i], 'v') == 0 and redis.call('HEXISTS', KEYS[i], 'a') == 0 then
-    if redis.call('HGET', KEYS[i], 'w') == ARGV[1] then
-      found = math.max(found, 1)
-    else
-      redis.call('HSETNX', KEYS[i], 'w', ARGV[1])
-      redis.call('EXPIRE', KEYS[i], 30)
-      found = 2
-    end
+    redis.call('HSETNX', KEYS[i], 'w', ARGV[1])
+    redis.call('EXPIRE', KEYS[i], 30)
   end
 end
-return found
+return 1
 ";
 
 // What was charged while a counter was built, by `slot`: only of writes its sums don't hold.
@@ -1742,7 +1740,8 @@ async fn read_used<'a>(
             }
         };
         let gate = if others.is_some() {
-            Some(state.charging.rebuilding().await)
+            let alone = tokio::time::timeout(GATE_DEADLINE, state.charging.rebuilding()).await;
+            Some(alone.map_err(|_| LimitsError::Timeout)?)
         } else {
             None
         };
@@ -1784,44 +1783,39 @@ pub async fn used_by(
     Ok(read.sums.into_values().next().unwrap_or_default())
 }
 
-// Marks the counters of `limits` that are missing and has the other gateways write what they
-// hold, once for all of them; when none is missing, nobody is asked.
-async fn hear_others(
+async fn mark(state: &AppState, counters: &[String]) -> Result<(), LimitsError> {
+    let mut script = MARK_SCRIPT.prepare_invoke();
+    for key in counters {
+        script.key(key);
+    }
+    script.arg("building");
+    let mut conn = state.valkey.conn();
+    tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async::<i64>(&mut conn))
+        .await
+        .map_err(|_| LimitsError::Timeout)??;
+    Ok(())
+}
+
+/// Marks the counters of `limits`, which are missing, and has the other gateways write what they
+/// hold, once for all of them. Waits as long as for any answer of Valkey, the turn included. When
+/// the question can't be put or takes longer, the counters are built as well and raised later.
+pub async fn hear_others(
     state: &AppState,
     limits: impl IntoIterator<Item = &Limit>,
     at: OffsetDateTime,
 ) -> Heard {
-    let mut script = MARK_SCRIPT.prepare_invoke();
-    let mut any = false;
-    for l in limits.into_iter().filter(|l| is_rebuilt(l)) {
-        script.key(state.valkey.key(&l.counter(at)));
-        any = true;
-    }
-    if !any {
+    let counters: Vec<String> = limits
+        .into_iter()
+        .filter(|l| is_rebuilt(l))
+        .map(|l| state.valkey.key(&l.counter(at)))
+        .collect();
+    if counters.is_empty() {
         return Heard::default();
     }
-    script.arg(state.others.mark());
-    let mut conn = state.valkey.conn();
-    // Without a mark the counter is built as well; what ends meanwhile elsewhere may be missing.
-    let marking = others::marking(state).await;
-    let marked = tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async::<i64>(&mut conn)).await;
-    let question = match marked {
-        Ok(Ok(1)) => marking.latest(),
-        Ok(Ok(2)) => marking.ask(),
-        _ => return Heard::default(),
-    };
-    question.await
-}
-
-// Raises a counter that was built without an answer of every gateway, once those have written.
-fn raise_later(state: &AppState, project: Uuid, l: &Limit, now: OffsetDateTime) {
-    let (state, l) = (state.clone(), l.clone());
-    tokio::spawn(async move {
-        tokio::time::sleep(RAISED_AFTER).await;
-        if let Err(e) = raise(&state, project, &l, now).await {
-            tracing::warn!(error = %e, "cannot read again what a budget used");
-        }
-    });
+    match tokio::time::timeout(VALKEY_DEADLINE, others::hear(state, counters)).await {
+        Ok(heard) => heard,
+        Err(_) => Heard::unknown(),
+    }
 }
 
 /// When a counter that was built without an answer of every gateway is compared once more: longer
@@ -1876,7 +1870,7 @@ async fn rebuild(
         let unknown = set_from_usage(state, project, l, now, &others).await?;
         if unknown.is_empty() {
             if heard.missing > 0 {
-                raise_later(state, project, l, now);
+                others::raise_later(state, project, l, now);
             }
             return Ok(());
         }
@@ -1919,7 +1913,11 @@ async fn set_from_usage(
         script.arg(format!("{}{write}", if *held { '+' } else { '-' }));
     }
     let mut conn = state.valkey.conn();
-    let unknown: Vec<String> = script.invoke_async(&mut conn).await?;
+    // Every charge of this gateway waits for the gate meanwhile.
+    let unknown: Vec<String> =
+        tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async(&mut conn))
+            .await
+            .map_err(|_| LimitsError::Timeout)??;
     drop(read);
     Ok(unknown.iter().filter_map(|id| id.parse().ok()).collect())
 }

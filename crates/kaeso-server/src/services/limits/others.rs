@@ -1,19 +1,26 @@
-//! What the other gateways have counted but not written yet, for a counter built from PostgreSQL.
+//! What the other gateways have counted but not written yet, for counters built from PostgreSQL.
 //!
-//! The gateway that builds a counter first marks it (`MARK`), so charges that find it missing are
-//! kept beside the mark under the write their usage goes out with. Then it asks the others, on a
-//! channel of their own, to write what they hold. Their answers name the writes PostgreSQL has by
+//! A gateway that needs counters built marks them first (`MARK`), so charges that find them missing
+//! are kept beside the mark under the write their usage goes out with. Then it asks the others, on
+//! a channel of their own, to write what they hold. Their answers name the writes PostgreSQL has by
 //! then; the statement that sums the usage says which of those it holds, and the kept charges of
 //! every other write are added. So each request counts once, whichever gateway it ended on.
+//!
+//! When a day begins, every budget's counter is missing at once. So a gateway has one question out
+//! at a time, and whoever needs one meanwhile shares the next; and a gateway that is asked several
+//! times before a write begins answers them all with that one.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use futures::future::{BoxFuture, FutureExt, Shared};
+use kaeso_core::limits::Limit;
 use kaeso_store::valkey::Invalidation;
+use time::OffsetDateTime;
 use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use crate::state::AppState;
@@ -27,6 +34,8 @@ pub const CHANNEL: &str = "usage-asks";
 const PATIENCE: Duration = Duration::from_secs(1);
 // How long a gateway that didn't answer isn't waited for again.
 const SILENCE: Duration = Duration::from_secs(30);
+// Counters a question marks in one script, so none of them keeps Valkey from others for long.
+const MARKED_AT_ONCE: usize = 500;
 
 /// What the others said.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -38,6 +47,16 @@ pub struct Heard {
     pub missing: usize,
 }
 
+impl Heard {
+    /// The question couldn't be put, so what the others hold is unknown.
+    pub(super) fn unknown() -> Heard {
+        Heard {
+            missing: 1,
+            ..Heard::default()
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Others {
     me: Uuid,
@@ -45,9 +64,43 @@ pub struct Others {
     asks: Mutex<HashMap<Uuid, mpsc::UnboundedSender<Option<Vec<Uuid>>>>>,
     // How many gateways didn't answer lately, and until when they aren't waited for.
     silent: Mutex<Option<(usize, Instant)>>,
-    // The last question, out or answered.
-    latest: Mutex<Option<Question>>,
-    marking: tokio::sync::Mutex<()>,
+    rounds: Mutex<Rounds>,
+    // Held by the question that is out.
+    turn: tokio::sync::Mutex<()>,
+    // The questions of others this gateway hasn't begun a write for.
+    asked: Mutex<Vec<String>>,
+    raises: Mutex<Raises>,
+}
+
+#[derive(Debug, Default)]
+struct Rounds {
+    out: Option<Round>,
+    next: Option<Round>,
+}
+
+// A question with the counters it marks before it goes out.
+#[derive(Debug)]
+struct Round {
+    counters: HashSet<String>,
+    question: Question,
+}
+
+type Question = Shared<BoxFuture<'static, Heard>>;
+
+#[derive(Debug, Default)]
+struct Raises {
+    waiting: VecDeque<Raise>,
+    worker: Option<JoinHandle<()>>,
+}
+
+// A counter that was built without what some gateway held, to be compared once more.
+#[derive(Debug)]
+struct Raise {
+    due: tokio::time::Instant,
+    project: Uuid,
+    limit: Limit,
+    at: OffsetDateTime,
+    tries: u8,
 }
 
 impl Default for Others {
@@ -57,8 +110,10 @@ impl Default for Others {
             listening: AtomicBool::new(false),
             asks: Mutex::default(),
             silent: Mutex::default(),
-            latest: Mutex::default(),
-            marking: tokio::sync::Mutex::default(),
+            rounds: Mutex::default(),
+            turn: tokio::sync::Mutex::default(),
+            asked: Mutex::default(),
+            raises: Mutex::default(),
         }
     }
 }
@@ -68,11 +123,6 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Others {
-    /// What this gateway marks counters with.
-    pub(super) fn mark(&self) -> String {
-        self.me.to_string()
-    }
-
     pub fn is_listening(&self) -> bool {
         self.listening.load(Ordering::Acquire)
     }
@@ -98,40 +148,61 @@ impl Drop for Asked<'_> {
     }
 }
 
-type Question = Shared<BoxFuture<'static, Heard>>;
-
-/// Held from marking counters until their question is noted, so a request that finds this
-/// gateway's mark never takes the answer to a question from before it.
-pub(super) struct Marking<'a> {
-    state: &'a AppState,
-    _turn: tokio::sync::MutexGuard<'a, ()>,
+/// Marks `counters`, which are missing, and has the other gateways write what they hold.
+pub(super) async fn hear(state: &AppState, counters: Vec<String>) -> Heard {
+    question_for(state, counters).await
 }
 
-pub(super) async fn marking(state: &AppState) -> Marking<'_> {
-    Marking {
-        state,
-        _turn: state.others.marking.lock().await,
+fn question_for(state: &AppState, counters: Vec<String>) -> Question {
+    let mut rounds = lock(&state.others.rounds);
+    // The question that is out marks them too, so its answer is as good for this caller.
+    if let Some(out) = &rounds.out
+        && counters.iter().all(|c| out.counters.contains(c))
+    {
+        return out.question.clone();
     }
-}
-
-impl Marking<'_> {
-    /// Has the other gateways write what they counted, for counters that were just marked or that
-    /// another gateway has marked.
-    pub(super) fn ask(self) -> Question {
-        let state = self.state.clone();
+    let next = rounds.next.get_or_insert_with(|| {
+        let state = state.clone();
         // On its own task, so a request that is dropped doesn't end a question others share.
-        let asked = tokio::spawn(async move { put(&state).await });
-        let question = asked.map(Result::unwrap_or_default).boxed().shared();
-        *lock(&self.state.others.latest) = Some(question.clone());
-        question
-    }
+        let put = tokio::spawn(async move { put_next(&state).await });
+        Round {
+            counters: HashSet::new(),
+            question: put
+                .map(|heard| heard.unwrap_or_else(|_| Heard::unknown()))
+                .boxed()
+                .shared(),
+        }
+    });
+    next.counters.extend(counters);
+    next.question.clone()
+}
 
-    /// This gateway's latest question, for counters it had marked before: it went out after their
-    /// marks, so they need none of their own.
-    pub(super) fn latest(self) -> Question {
-        let latest = lock(&self.state.others.latest).clone();
-        latest.unwrap_or_else(|| self.ask())
+// The question that is out is over, however its task ends.
+struct Out<'a>(&'a Others);
+
+impl Drop for Out<'_> {
+    fn drop(&mut self) {
+        lock(&self.0.rounds).out = None;
     }
+}
+
+async fn put_next(state: &AppState) -> Heard {
+    let others = &state.others;
+    let _turn = others.turn.lock().await;
+    let counters: Vec<String> = {
+        let mut rounds = lock(&others.rounds);
+        rounds.out = rounds.next.take();
+        let out = rounds.out.as_ref();
+        out.map_or_else(Vec::new, |r| r.counters.iter().cloned().collect())
+    };
+    let _out = Out(others);
+    for some in counters.chunks(MARKED_AT_ONCE) {
+        if let Err(e) = super::mark(state, some).await {
+            tracing::warn!(error = %e, "cannot mark the budgets that are being rebuilt");
+            return Heard::unknown();
+        }
+    }
+    put(state).await
 }
 
 // Asks, and waits for the answers for `PATIENCE` at most.
@@ -143,14 +214,21 @@ async fn put(state: &AppState) -> Heard {
     let _asked = Asked(others, nonce);
     let began = Instant::now();
     let message = format!("ask:{}:{nonce}", others.me);
-    let (heard, unaware) = match state.valkey.ask(CHANNEL, &message).await {
-        Ok((heard, all)) => (
+    let asking = state.valkey.ask(CHANNEL, &message);
+    let (heard, unaware) = match tokio::time::timeout(super::VALKEY_DEADLINE, asking).await {
+        Ok(Ok((heard, all))) => (
             heard.saturating_sub(usize::from(others.is_listening())),
             all.saturating_sub(heard),
         ),
-        Err(e) => {
+        Ok(Err(e)) => {
             tracing::warn!(error = %e, "cannot ask the other gateways for the usage they haven't written");
-            return Heard::default();
+            return Heard::unknown();
+        }
+        Err(_) => {
+            tracing::warn!(
+                "cannot ask the other gateways for the usage they haven't written: Valkey did not answer in time"
+            );
+            return Heard::unknown();
         }
     };
     let mut out = Heard {
@@ -194,25 +272,117 @@ async fn put(state: &AppState) -> Heard {
     out
 }
 
-// Writes what this gateway holds and names its latest writes, or says that it couldn't.
-async fn answer(state: AppState, asker: String) {
-    let said = match tokio::time::timeout(PATIENCE, crate::services::usage::flush(&state)).await {
-        Ok(Ok(_)) => {
-            let ids = state.usage.latest_writes();
-            let ids: Vec<String> = ids.iter().map(Uuid::to_string).collect();
-            format!("wrote:{asker}:{}", ids.join(","))
-        }
-        Ok(Err(_)) | Err(_) => format!("failed:{asker}"),
+// Writes what this gateway holds and names its latest writes, or says that it couldn't. Every
+// question that came before the write begins is answered with it, so those that wait for their turn
+// behind it find nothing left to do.
+async fn answer(state: AppState, nonce: String) {
+    let asked = || std::mem::take(&mut *lock(&state.others.asked));
+    let mut answers = Vec::new();
+    let writing = crate::services::usage::flush_if(&state, || {
+        answers = asked();
+        !answers.is_empty()
+    });
+    let wrote = match tokio::time::timeout(PATIENCE, writing).await {
+        Ok(Ok(None)) => return,
+        Ok(Ok(Some(_))) => true,
+        Ok(Err(_)) | Err(_) => false,
+    };
+    // The write before it took too long. Another may have taken the question along by now, and an
+    // answer more would pass for another gateway's.
+    if answers.is_empty() {
+        let mut asked = lock(&state.others.asked);
+        let Some(at) = asked.iter().position(|n| *n == nonce) else {
+            return;
+        };
+        answers.push(asked.swap_remove(at));
+    }
+    let asked = answers.join(",");
+    let said = if wrote {
+        let ids = state.usage.latest_writes();
+        let ids: Vec<String> = ids.iter().map(Uuid::to_string).collect();
+        format!("wrote:{asked}:{}", ids.join(","))
+    } else {
+        format!("failed:{asked}")
     };
     if let Err(e) = state.valkey.ask(CHANNEL, &said).await {
         tracing::warn!(error = %e, "cannot answer another gateway");
     }
 }
 
+// How often a comparison that failed is made again, and how many are made at once.
+const RAISE_TRIES: u8 = 40;
+const RAISED_AT_ONCE: usize = 4;
+
+/// Compares a counter that was built without an answer of every gateway once more, when those have
+/// written. One worker goes through all that wait, so a day's first minutes don't end in thousands
+/// of comparisons at one moment.
+pub(super) fn raise_later(state: &AppState, project: Uuid, limit: &Limit, at: OffsetDateTime) {
+    enqueue(
+        state,
+        Raise {
+            due: tokio::time::Instant::now() + super::RAISED_AFTER,
+            project,
+            limit: limit.clone(),
+            at,
+            tries: 1,
+        },
+    );
+}
+
+fn enqueue(state: &AppState, raise: Raise) {
+    let mut raises = lock(&state.others.raises);
+    raises.waiting.push_back(raise);
+    if raises.worker.as_ref().is_none_or(JoinHandle::is_finished) {
+        raises.worker = Some(tokio::spawn(raise_all(state.clone())));
+    }
+}
+
+async fn raise_all(state: AppState) {
+    loop {
+        let next = {
+            let mut raises = lock(&state.others.raises);
+            let Some(first) = raises.waiting.front() else {
+                raises.worker = None;
+                return;
+            };
+            first.due
+        };
+        tokio::time::sleep_until(next).await;
+        let now = tokio::time::Instant::now();
+        let due: Vec<Raise> = {
+            let waiting = &mut lock(&state.others.raises).waiting;
+            let n = waiting.iter().take_while(|r| r.due <= now).count();
+            waiting.drain(..n.min(RAISED_AT_ONCE)).collect()
+        };
+        let raised = due.into_iter().map(|r| {
+            let state = &state;
+            async move {
+                let done = super::raise(state, r.project, &r.limit, r.at).await;
+                (r, done.err())
+            }
+        });
+        for (raise, failed) in futures::future::join_all(raised).await {
+            let Some(e) = failed else { continue };
+            if raise.tries < RAISE_TRIES {
+                enqueue(
+                    &state,
+                    Raise {
+                        due: now + super::RAISED_AFTER,
+                        tries: raise.tries + 1,
+                        ..raise
+                    },
+                );
+            } else {
+                tracing::warn!(error = %e, limit = %raise.limit.id, "cannot read again what a budget used");
+            }
+        }
+    }
+}
+
 /// Listens for questions and answers until the gateway stops.
 pub fn listen(state: &AppState) {
     let mut rx = state.valkey.subscribe(CHANNEL);
-    let state = state.clone();
+    let (state, me) = (state.clone(), state.others.me.to_string());
     tokio::spawn(async move {
         while let Some(event) = rx.recv().await {
             let message = match event {
@@ -227,24 +397,27 @@ pub fn listen(state: &AppState) {
                 Invalidation::Message(m) => m,
             };
             let mut parts = message.splitn(3, ':');
-            let (kind, id) = (parts.next(), parts.next().and_then(|id| id.parse().ok()));
-            match (kind, id, parts.next()) {
-                (Some("ask"), Some(asker), Some(nonce)) if asker != state.others.me => {
+            match (parts.next(), parts.next(), parts.next()) {
+                (Some("ask"), Some(asker), Some(nonce)) if asker != me => {
+                    lock(&state.others.asked).push(nonce.to_owned());
                     tokio::spawn(answer(state.clone(), nonce.to_owned()));
                 }
-                (Some("wrote"), Some(nonce), Some(ids)) => {
+                (Some("wrote"), Some(asked), Some(ids)) => {
                     let ids = ids.split(',').filter_map(|id| id.parse().ok()).collect();
-                    tell(&state, nonce, Some(ids));
+                    tell(&state, asked, Some(ids));
                 }
-                (Some("failed"), Some(nonce), None) => tell(&state, nonce, None),
+                (Some("failed"), Some(asked), None) => tell(&state, asked, None),
                 _ => {}
             }
         }
     });
 }
 
-fn tell(state: &AppState, nonce: Uuid, answer: Option<Vec<Uuid>>) {
-    if let Some(tx) = lock(&state.others.asks).get(&nonce) {
-        let _ = tx.send(answer);
+fn tell(state: &AppState, asked: &str, answer: Option<Vec<Uuid>>) {
+    let asks = lock(&state.others.asks);
+    for nonce in asked.split(',').filter_map(|n| n.parse().ok()) {
+        if let Some(tx) = asks.get(&nonce) {
+            let _ = tx.send(answer.clone());
+        }
     }
 }
