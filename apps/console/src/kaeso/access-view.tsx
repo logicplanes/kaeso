@@ -25,8 +25,13 @@ export function AccessView({
   return (
     <div className="flex flex-col gap-8">
       <EffectiveAccess aria-label={label} groups={groups} sources={[...seen.values()]} />
-      <Collapsible title={t("kaeso.rights.everyRight", "Every right")} hint={t("kaeso.rights.everyRightHint", "With where each comes from")}>
-        <RightsMatrix readOnly searchable aria-label={label} groups={groups} className="-mx-12" />
+      {/* Its words stand on the edges of the rows above; the fill under them reaches 12px beyond, as a list row's does. */}
+      <Collapsible
+        title={t("kaeso.rights.everyRight", "Every right")}
+        hint={t("kaeso.rights.everyRightHint", "With where each comes from")}
+        className="sm:-mx-12"
+      >
+        <RightsMatrix readOnly searchable aria-label={label} groups={groups} className="max-sm:-mx-12" />
       </Collapsible>
     </div>
   );

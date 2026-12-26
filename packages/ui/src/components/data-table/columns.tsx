@@ -106,7 +106,8 @@ export const col = {
       (a, c, id) => Number(a.getValue(id)) - Number(c.getValue(id)),
     ),
   tokens: <T,>(b: Base<T>, get: Accessor<T, number>) => make(b, get, (v) => <Tokens value={v} />, { align: "end" }),
-  duration: <T,>(b: Base<T>, get: Accessor<T, number>) => make(b, get, (v) => <Formatted format={(f) => f.formatDuration(v)} />, { align: "end" }),
+  duration: <T,>(b: Base<T>, get: Accessor<T, number>) =>
+    make(b, get, (v) => <Formatted format={(f) => f.formatDuration(v, { decimals: 1 })} />, { align: "end" }),
   date: <T,>(b: Base<T>, get: Accessor<T, string | Date>) =>
     time(make(b, get, (v) => <DateTime value={v} />, { text: (r: T, f: Formatters) => f.formatDate(get(r), { time: true }) }, "datetime")),
   relative: <T,>(b: Base<T>, get: Accessor<T, string | Date>, options: { now?: Date | number | undefined } = {}) =>
