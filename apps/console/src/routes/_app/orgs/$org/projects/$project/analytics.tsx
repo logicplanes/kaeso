@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/analytic
   validateSearch: analyticsSearch,
   loaderDeps: ({ search }) => periodSearch(search),
   loader: async ({ context, params, deps, cause }) => {
-    void import("~/api/queries/route-prefetch").then((m) => m.prefetchAnalytics(context.queryClient, params, deps));
+    void Promise.allSettled([import("~/api/queries/route-prefetch").then((m) => m.prefetchAnalytics(context.queryClient, params, deps))]);
     // Whether the project has MCP servers decides the tool calls tab. The page waits for this short list, since its
     // first render starts before a prefetch alone would land, and a tab added after it narrows every other one.
     const session = context.queryClient.getQueryData(sessionQuery.queryKey);

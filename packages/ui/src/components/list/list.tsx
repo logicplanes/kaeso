@@ -208,6 +208,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   }, [items, groups, collapsed]);
   const firstRow = flat.findIndex((f) => f.kind === "row");
   const dated = flat.some((f) => f.kind === "row" && f.item.date !== undefined);
+  const acted = !narrow && flat.some((f) => f.kind === "row" && !!f.item.actions);
   const none = groups ? groups.every((g) => g.items.length === 0) : (items ?? []).length === 0;
   // An empty list on a page or in a card draws faint rows behind its message; in a sheet or a dialog the message stands alone.
   const ghosted = none && !!empty && !loading && !!ghost && (inset || !padded);
@@ -270,21 +271,22 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     };
     requestAnimationFrame(wait);
   });
-  // Each row lays itself out, so a date wider than the column's minimum would push that row's badges out of line with the
-  // others'. Rows scrolled into a long list and dates that change on their own are watched, and the width only grows until
-  // the rows change.
+  // Each row lays itself out, so a date wider than the column's minimum, or actions only some rows have, would push that
+  // row's badges out of line with the others'. Rows scrolled into a long list and dates that change on their own are
+  // watched, and the widths only grow until the rows change.
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    if (narrow || !dated) {
-      el.style.removeProperty("--k-list-date");
-      return;
-    }
-    let widest = 0;
+    const columns = (["date", "actions"] as const).filter((c) => !narrow && (c === "date" ? dated : acted));
+    for (const c of ["date", "actions"] as const) if (!columns.includes(c)) el.style.removeProperty(`--k-list-${c}`);
+    if (!columns.length) return;
+    const widest = { date: 0, actions: 0 };
     const measure = () => {
-      for (const d of el.querySelectorAll<HTMLElement>("[data-list-date]")) widest = Math.max(widest, d.getBoundingClientRect().width);
-      const next = widest ? `${Math.ceil(widest)}px` : "";
-      if (el.style.getPropertyValue("--k-list-date") !== next) el.style.setProperty("--k-list-date", next);
+      for (const c of columns) {
+        for (const d of el.querySelectorAll<HTMLElement>(`[data-list-${c}]`)) widest[c] = Math.max(widest[c], d.getBoundingClientRect().width);
+        const next = widest[c] ? `${Math.ceil(widest[c])}px` : "";
+        if (el.style.getPropertyValue(`--k-list-${c}`) !== next) el.style.setProperty(`--k-list-${c}`, next);
+      }
     };
     measure();
     const watch = new MutationObserver(measure);
@@ -295,7 +297,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
       live = false;
       watch.disconnect();
     };
-  }, [flat, narrow, dated]);
+  }, [flat, narrow, dated, acted]);
   const hadVirtualRows = useRef(!!VirtualRows);
   useLayoutEffect(() => {
     if (VirtualRows && !hadVirtualRows.current && active >= 0 && document.activeElement === document.body) {
@@ -423,6 +425,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         narrow={narrow}
         phone={phone && !stackOnPhone}
         dated={dated}
+        acted={acted}
         active={i === tabStop}
         selected={selected.has(f.item.id)}
         selectable={!!selectable}
@@ -471,6 +474,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
             <Headings
               headings={phone ? { title: headings.title, meta: headings.phone } : headings}
               dated={!phone && (dated || (ghosted && ghost.date !== false))}
+              acted={acted}
               selectable={boxColumn}
               ruled={!groups}
             />
@@ -512,7 +516,18 @@ List.displayName = "List";
 
 const Headed = createContext(false);
 
-function Headings({ headings, dated, selectable, ruled }: { headings: ListHeadings; dated: boolean; selectable: boolean; ruled: boolean }) {
+// As wide as the widest row's actions, in every row and under no heading of its own.
+const ACTIONS_COLUMN = { minWidth: "var(--k-list-actions, 0px)" };
+
+interface HeadingsProps {
+  headings: ListHeadings;
+  dated: boolean;
+  acted: boolean;
+  selectable: boolean;
+  ruled: boolean;
+}
+
+function Headings({ headings, dated, acted, selectable, ruled }: HeadingsProps) {
   const card = useInset();
   const padded = useGutterPadded();
   return (
@@ -527,6 +542,7 @@ function Headings({ headings, dated, selectable, ruled }: { headings: ListHeadin
             {headings.meta}
           </span>
         )}
+        {acted && <span aria-hidden className="-ml-4 shrink-0" style={ACTIONS_COLUMN} />}
         {dated && (
           <span role="columnheader" className="shrink-0 text-right whitespace-nowrap" style={{ minWidth: "max(112px, var(--k-list-date, 0px))" }}>
             {headings.date}
@@ -656,6 +672,8 @@ export interface ListRowProps {
   narrow?: boolean | undefined;
   phone?: boolean | undefined;
   dated?: boolean | undefined;
+  /** Whether a row of the list has actions, so that every row keeps their column. */
+  acted?: boolean | undefined;
   active?: boolean | undefined;
   selected?: boolean | undefined;
   selectable?: boolean | undefined;
@@ -681,6 +699,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     narrow = false,
     phone = false,
     dated = false,
+    acted = false,
     active,
     selected,
     selectable,
@@ -872,23 +891,16 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
           </span>
         )}
         {paired && item.actions && <span className="flex shrink-0 items-center gap-2">{item.actions}</span>}
-        {!lines && !paired && (item.meta || item.actions) && (
-          <span className="relative flex shrink-0 items-center gap-6 row-gives:min-w-0 row-gives:shrink">
-            <span
-              className={cn(
-                "flex items-center gap-6 row-gives:min-w-0",
-                item.actions && "transition-control group-hover/row:opacity-0 group-focus-within/row:opacity-0 row-menu-open:opacity-0",
-                off && "opacity-50",
-              )}
-            >
-              {item.meta}
-            </span>
+        {!lines && !paired && item.meta && (
+          <span className={cn("flex shrink-0 items-center gap-6 row-gives:min-w-0 row-gives:shrink", off && "opacity-50")}>{item.meta}</span>
+        )}
+        {/* Their own place beside the metadata, never over it: its badges explain themselves under the pointer. */}
+        {!lines && !paired && (item.actions || acted) && (
+          <span className={cn("flex shrink-0 justify-end", (item.meta || acted) && "-ml-4")} style={acted ? ACTIONS_COLUMN : undefined}>
             {item.actions && (
               <span
-                className={cn(
-                  "flex items-center gap-2 opacity-0 transition-control group-hover/row:opacity-100 group-focus-within/row:opacity-100 row-menu-open:opacity-100 coarse:opacity-100",
-                  item.meta && "absolute inset-y-0 right-0 coarse:static",
-                )}
+                data-list-actions=""
+                className="flex items-center gap-2 opacity-0 transition-control group-hover/row:opacity-100 group-focus-within/row:opacity-100 row-menu-open:opacity-100 coarse:opacity-100"
               >
                 {item.actions}
               </span>

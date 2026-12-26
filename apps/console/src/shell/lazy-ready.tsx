@@ -1,26 +1,49 @@
-import { lazy, type ComponentType } from "react";
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { partLost, sayPartIsThere } from "./late";
+import { fetched } from "./route-file";
+
+// Long enough for a failure to be drawn: a part that is new again before that would be fetched without end.
+const DRAWN_WITHIN = 1_000;
 
 type ReadyComponent<P> = ComponentType<P> & { preload: () => Promise<void> };
 
-// A part split from its page that draws in the page's own frame once `preload` has brought its code. A plain `lazy`
-// part suspends on its first render even when its code is in, and React reveals it a frame or more later, often
-// hundreds of milliseconds, moving whatever sits below it.
+/**
+ * A part split from its page that draws in the page's own frame once `preload` has brought its code. A plain `lazy` part
+ * suspends on its first render even when its code is in, and React reveals it a frame or more later, often hundreds of
+ * milliseconds, moving whatever sits below it. It also keeps a failure for good; this one is asked for again once whoever
+ * keeps its failure (`Late`, the page's own error) draws it anew.
+ */
 export function lazyReady<P extends object>(load: () => Promise<ComponentType<P>>): ReadyComponent<P> {
   let loaded: ComponentType<P> | undefined;
   let loading: Promise<ComponentType<P>> | undefined;
-  // Asked once more when it fails: WebKit cancels what still loads the moment someone presses a link, also one that leads
-  // nowhere, such as a download, and the page would stay without the part.
   const get = () =>
-    (loading ??= load()
-      .catch(load)
-      .then(
-        (component) => (loaded = component),
-        (error: unknown) => {
-          loading = undefined;
+    (loading ??= fetched(load).then(
+      (component) => {
+        if (part.said) sayPartIsThere();
+        part.said = false;
+        return (loaded = component);
+      },
+      (error: unknown) => {
+        loading = undefined;
+        throw error;
+      },
+    ));
+  let Lazy: LazyExoticComponent<ComponentType<P>>;
+  const renew = () => {
+    Lazy = lazy(() =>
+      get().then(
+        (component) => ({ default: component }),
+        (error: Error) => {
+          partLost(error, part);
+          // Someone who leaves its page meanwhile never sees the failure, and would find it there again when they come back.
+          setTimeout(renew, DRAWN_WITHIN);
           throw error;
         },
-      ));
-  const Lazy = lazy(() => get().then((component) => ({ default: component })));
+      ),
+    );
+  };
+  const part = { renew, said: false };
+  renew();
   function Ready(props: P) {
     const Component = (loaded ?? Lazy) as ComponentType<P>;
     return <Component {...props} />;

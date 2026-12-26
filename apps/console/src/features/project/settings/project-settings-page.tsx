@@ -32,17 +32,12 @@ import { ModelLifecycleSection } from "./model-lifecycle-section";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs } from "~/auth/session";
 import { useNeedsRight } from "~/auth/needs-right";
-import { lazyReady } from "~/shell/lazy-ready";
+import { AllowedNetworks } from "~/kaeso/late-allowed-networks";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
-
-// Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
-// the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
-const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks").then((m) => m.AllowedNetworks));
-void Promise.allSettled([AllowedNetworks.preload()]);
 
 export function ProjectSettingsPage({ org, project }: { org: string; project: string }) {
   const rights = useProjectRights(org, project);

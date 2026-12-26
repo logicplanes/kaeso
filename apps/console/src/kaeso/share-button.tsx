@@ -1,4 +1,4 @@
-import { lazy, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DialogScope } from "@logicplanes/kaeso-ui";
 import { securityQuery } from "~/api/queries/orgs";
@@ -7,8 +7,9 @@ import { projectQuery } from "~/api/queries/projects";
 import { t } from "~/i18n";
 import { ShareTrigger } from "./share";
 import { Late } from "~/shell/late";
+import { lazyReady } from "~/shell/lazy-ready";
 
-const ShareDialog = lazy(() => import("./share-dialog"));
+const ShareDialog = lazyReady(() => import("./share-dialog").then((m) => m.default));
 
 export type ShareKind = "analytics" | "member" | "budget" | "project_card";
 

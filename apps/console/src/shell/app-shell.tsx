@@ -1,4 +1,4 @@
-import { lazy, useEffect, useReducer } from "react";
+import { useEffect, useReducer } from "react";
 import { AppFrame, AppSidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
 import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
@@ -9,6 +9,7 @@ import { CommandPaletteHost } from "./palette";
 import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
 import { Late, sayPartIsMissing } from "~/shell/late";
+import { lazyReady } from "~/shell/lazy-ready";
 import "./early-keys";
 import { ViewAsHost } from "./view-as-host";
 import { later } from "./use-phone";
@@ -18,9 +19,7 @@ import { ShownPage, ShownPlace } from "./shown-place";
 // Under this the panel would leave the page less than the 768px it has always had, so it starts hidden.
 const PANEL_FROM = 1080;
 
-const listeners = () => import("./listeners");
-// Asked once more when it fails, for the reason lazy-ready.tsx gives.
-const ShellListeners = lazy(() => listeners().catch(listeners));
+const ShellListeners = lazyReady(() => import("./listeners").then((m) => m.default));
 const settingsSidebar = lazyModule(() => import("./settings-sidebar"), { base: () => import.meta.url });
 
 if (location.pathname.startsWith("/settings")) preload(settingsSidebar);

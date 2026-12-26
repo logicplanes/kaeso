@@ -3,9 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { List } from "@logicplanes/kaeso-ui";
 import { lazyModule, type LazyModule } from "@logicplanes/kaeso-ui/utils";
 import { t } from "~/i18n";
-import { sayPartIsMissing } from "./late";
-import { MISSING_PART, MissingPart } from "./missing-part";
-import { toast } from "./toast";
+import { sayPartIsMissing, sayPartIsThere } from "./late";
+import { Missing } from "./missing";
 
 interface Closable {
   /** Left out by a part that is there only while it is open. */
@@ -67,7 +66,7 @@ export function onPress<M, P extends Closable>(load: () => Promise<M>, part: (m:
     useEffect(() => {
       if (!stands || !missed) return;
       missed = false;
-      toast.dismiss(MISSING_PART);
+      sayPartIsThere();
     }, [stands]);
     useEffect(() => {
       if (!missing) return;
@@ -108,7 +107,7 @@ function LoadedPart<P extends object>({ part: Part, props }: { part: ComponentTy
 
 /**
  * A page's tab or other half that isn't shown at first, whose code comes when it is chosen. A list's bars stand there
- * meanwhile; when the code can't be fetched, its place says so and offers to reload.
+ * meanwhile; when the code can't be fetched, its place says so and offers another try.
  */
 export function onTab<M, P extends object>(load: () => Promise<M>, part: (m: M) => ComponentType<P>): ((props: P) => ReactNode) & Preloaded {
   const module = late(load);
@@ -118,7 +117,7 @@ export function onTab<M, P extends object>(load: () => Promise<M>, part: (m: M) 
     const loaded = module.current();
     const missing = !loaded;
     useEffect(() => {
-      if (!missing) return;
+      if (!missing || failed) return;
       let here = true;
       void module.load().then(
         () => here && arrived(),
@@ -127,9 +126,9 @@ export function onTab<M, P extends object>(load: () => Promise<M>, part: (m: M) 
       return () => {
         here = false;
       };
-    }, [missing]);
+    }, [missing, failed]);
     if (loaded) return <LoadedPart part={part(loaded)} props={props} />;
-    return failed ? <MissingPart /> : <List aria-label={t("shell.loading", "Loading")} items={[]} loading />;
+    return failed ? <Missing again={() => setFailed(false)} /> : <List aria-label={t("shell.loading", "Loading")} items={[]} loading />;
   }
   return Object.assign(Tab, { preload: () => quietly(module) });
 }

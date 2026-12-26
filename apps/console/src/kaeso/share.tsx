@@ -1,13 +1,13 @@
-import { lazy } from "react";
 import { Button, icons } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 import { useBar, usePhone } from "~/shell/use-phone";
 import { PhoneActions } from "./phone-actions";
 import type { ShareTarget } from "./share-button";
 import { Late } from "~/shell/late";
+import { lazyReady } from "~/shell/lazy-ready";
 
 // The button loads with its page's other lazy parts, so the pages that offer it keep their bundle budgets.
-const ShareButton = lazy(() => import("./share-button").then((m) => ({ default: m.ShareButton })));
+const ShareButton = lazyReady(() => import("./share-button").then((m) => m.ShareButton));
 
 export function ShareTrigger({
   compact,
