@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { stands } from "../../../packages/ui/test/stands";
 import { expect, test, FIRST_PROJECT, OWNER, signInAsOwner } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -338,14 +339,6 @@ test("every window with a mouse has the sidebar's rail, and the panel comes over
   await expect(panel).not.toHaveAttribute("data-panel-hidden");
 });
 
-/** Until what opened has arrived where it stays. */
-const still = (page: Page) =>
-  expect
-    .poll(() =>
-      page.evaluate<number>("document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity).length"),
-    )
-    .toBe(0);
-
 test("in a small window with a mouse, a dialog stands in the middle and a sheet comes from the right and leaves the rail free", async ({ page }) => {
   await signIn(page);
   const project = `/orgs/${orgOf(page)}/projects/${await projectWithRequests(page, orgOf(page))}`;
@@ -353,8 +346,7 @@ test("in a small window with a mouse, a dialog stands in the middle and a sheet 
     await page.setViewportSize({ width, height: 800 });
     await page.goto(`${project}/keys?create=true`);
     const dialog = page.getByRole("dialog", { name: "Create key" });
-    await expect(dialog).toBeVisible();
-    await still(page);
+    await stands(dialog);
     const box = await boxOf(dialog);
     expect(Math.abs(box.x + box.width / 2 - width / 2), `the dialog at ${width}px is centred`).toBeLessThanOrEqual(1);
     expect(box.x, `the dialog at ${width}px has a margin`).toBeGreaterThanOrEqual(8);
@@ -366,8 +358,7 @@ test("in a small window with a mouse, a dialog stands in the middle and a sheet 
     // An entry, not one of the rows of bars that stand there while the log loads.
     await page.locator("main [role=grid] [role=row][data-row-index]").last().click();
     const sheet = page.locator("[data-side=right][role=dialog]");
-    await expect(sheet).toBeVisible();
-    await still(page);
+    await stands(sheet);
     const [at, rail] = [await boxOf(sheet), await boxOf(page.locator("[data-sidebar-rail]"))];
     expect(at.x, `the sheet at ${width}px starts beside the rail`).toBeGreaterThanOrEqual(rail.x + rail.width);
     expect(at.x + at.width).toBe(width - 8);
