@@ -84,7 +84,8 @@ window.kaesoResize = {
     return {
       height: r.height,
       width: r.width,
-      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight)),
+      // Beyond a phone it keeps 24px to the window's foot, and what needs more scrolls.
+      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight), matchMedia("(pointer: coarse) and (max-width: 639px)").matches ? Infinity : innerHeight - r.top - 24),
       cx: r.left + r.width / 2 - innerWidth / 2,
       cy: r.top + r.height / 2 - innerHeight / 2,
       top: r.top,
