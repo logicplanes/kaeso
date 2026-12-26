@@ -2,17 +2,35 @@
 
 `@logicplanes/kaeso-ui` is MIT licensed, Copyright (c) 2026 Devin Oldenburg (Logicplanes). The licence covers Kaeso's own code and artwork. It doesn't cover the Kaeso name and logo, or other companies' names, trademarks, logos and artwork, which belong to their owners and which Kaeso can't license to anyone.
 
-This package draws a provider's mark only with that provider's written permission, which Cartesia, Docker, KoboldCpp, SiliconFlow, Standard Compute and Xinference have given for a small mark beside their name, only to identify them; an owner can withdraw it at any time. Every other mark of a provider, a model maker or an AI company's client or source is held back while Kaeso clarifies its use with the owner: the tile shows an icon and the name. It also draws OpenTelemetry's mark, The Linux Foundation's trademark, from the path data of `source-marks` in `dist/components/kaeso/`, and the icons Kaeso drew itself for Amazon Bedrock, fal and Baidu Qianfan. Kaeso shows each only beside its owner's name, to identify the owner's own service, and implies no affiliation, endorsement or sponsorship. `brand-assets.json` in this package records the source, the changes and the rights to each drawing, held-back ones included: trade mark, copyright, contract and distribution, each judged on its own. These bases are Kaeso's; an app that shows the marks in another way, such as in advertising, makes its own assessment.
+The marks of providers, model makers, clients and sources in `dist/brands/` belong to their owners and are not under this package's licence. Each is the owner's own file; at most its metadata, which draws nothing, is taken out. The components show one as a small tile beside its owner's name, only to say whose service a key, a model, a request or a source belongs to. Showing one means no partnership, sponsorship or endorsement. `brand-assets.json` in this package lists each file with its address, hash and basis, and the owner's conditions and terms where it publishes any. Some owners publish terms for the use of their logos: if you show the marks in your own product, please read them. That basis is Kaeso's; another use, such as advertising, needs its own.
 
-OpenTelemetry's logo is drawn in its official colours under The Linux Foundation's trademark usage guidelines, from the path data of Simple Icons, which records it as CC BY 4.0. These terms cover the drawing, not the owner's trademark.
+If you own one of these marks and don't want it shown here, write to [mail@logicplanes.com](mailto:mail@logicplanes.com): it is taken out. No form, no reason and no lawyer needed. The next release then shows your name in words. Versions that are already published stay as they are. If you'd like it shown differently, or have a newer file, write to the same address.
 
-The six providers' marks are their owners' own files, unchanged, and not under this package's MIT License: the symbols of [Cartesia](https://www.cartesia.ai/brand), [Docker](https://www.docker.com/company/newsroom/media-resources/), [SiliconFlow](https://www.siliconflow.cn/brand) and [Standard Compute](https://standardcompute.com); KoboldCpp's icon from `niko.ico` of [LostRuins/koboldcpp](https://github.com/LostRuins/koboldcpp), shown with its owner's permission and not under that repository's AGPL-3.0; and Xinference's icon from `doc/source/_static/favicon.svg` of [xorbitsai/inference](https://github.com/xorbitsai/inference), Copyright 2022-2026 Xinference Holdings Pte. Ltd., under the Apache License 2.0 in `LICENSE-Apache-2.0.txt`. Docker and the Docker logo are trademarks or registered trademarks of Docker, Inc. in the United States and/or other countries.
+<!-- marks: written by scripts/brand-assets.mjs --write -->
+
+Some of these files are under a licence of their own, which covers the drawing and not the trademark:
+
+- Jan: [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html), Jan, Copyright 2025 Menlo Research
+- Jina AI API: [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html), Copyright 2020-2024 Jina AI Limited. All rights reserved.
+- llama.cpp: [CC-BY-NC-4.0](https://spdx.org/licenses/CC-BY-NC-4.0.html), Llama icon from https://github.com/ggml-org/llama-brand, CC BY-NC 4.0, with the additional permission of its BRAND-USAGE.md
+- Ollama, Ollama Cloud: [MIT](https://spdx.org/licenses/MIT.html), Copyright (c) Ollama
+- Xinference: [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html), Copyright 2022-2026 Xinference Holdings Pte. Ltd
+
+Some marks come with a line of their own:
+
+- Groq is a trademark of Groq LLC and/or its affiliates.
+- KoboldCpp's icon is the picture inside `niko.ico` of [LostRuins/koboldcpp](https://github.com/LostRuins/koboldcpp), shown with its owner's permission, not under the AGPL-3.0 of that repository.
+- OpenTelemetry's logo is shown in its official version under The Linux Foundation's trademark usage guidelines, which the CNCF artwork repository names as the terms for its logos.
+- Scaleway's logo is the work of Scaleway.
+- Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries.
+
+<!-- /marks -->
+
+`LICENSE-Apache-2.0.txt` holds the Apache License 2.0. The icons for Amazon Bedrock, fal and Baidu Qianfan are Kaeso's own drawings. Docker and the Docker logo are trademarks or registered trademarks of Docker, Inc. in the United States and/or other countries.
 
 Fonts: Inter, Copyright 2016 The Inter Project Authors, and Geist Mono, Copyright 2024 The Geist Project Authors, both under the SIL Open Font License 1.1, as the Latin and Latin Extended subsets Fontsource builds, in `dist/fonts/` with `LICENSE-Inter.txt` and `LICENSE-GeistMono.txt`. Icons: Kaeso's own drawings, in `dist/drawings.js`, except `mark-github`, GitHub's Invertocat from Octicons 19.43.0, MIT, Copyright (c) 2026 GitHub Inc., unmodified, for links to GitHub.
 
-The runtime dependencies are listed in `package.json`; each is MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0 or 0BSD licensed. The repository's [`NOTICE.md`](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md) lists the source of every mark Kaeso shows and the marks it holds back.
-
-If you own a mark or artwork in this package and see a problem with how Kaeso uses it, please email Devin Oldenburg directly at devin@logicplanes.com. Logicplanes is the name he publishes under, not a registered company; he reads every message himself and will personally make sure that any real problem is resolved immediately.
+The runtime dependencies are listed in `package.json`; each is MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0 or 0BSD licensed. The repository's [`NOTICE.md`](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md) lists every mark Kaeso shows, by owner.
 
 The MIT License:
 

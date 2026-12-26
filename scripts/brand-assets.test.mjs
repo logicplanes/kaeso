@@ -1,177 +1,382 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { LOGO_HOSTS, REGISTRY, checkFiles, checkNotice, loadRegistry, pathStrings, root, scan, sha256, validate } from "./brand-assets.mjs";
+import {
+  IDENTIFIES,
+  DRAWINGS,
+  LOGO_HOSTS,
+  PERMITTED,
+  PLAIN,
+  SCAN_SKIPS,
+  add,
+  checkBuilt,
+  checkFiles,
+  checkWritten,
+  entryOf,
+  loadRegistry,
+  noticeTable,
+  pathStrings,
+  root,
+  scan,
+  sha256,
+  sizeOf,
+  tables,
+  takeOut,
+  underTable,
+  unsafe,
+  validate,
+} from "./brand-assets.mjs";
 
 const registry = loadRegistry();
 const notice = readFileSync(join(root, "NOTICE.md"), "utf8");
+const LONG_PATH = "M1 2h3v4c1.5 2.5 3.5 4.5 5.5 6.5l-7 8.25h9.5z";
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${LONG_PATH}"/></svg>`;
 
-const shipped = () => ({
-  id: "example-mark",
-  kind: "source-mark",
+const mark = (more = {}) => ({
+  id: "example",
   owner: "Example",
-  product: "Example API",
   rightsHolder: "Example, Inc.",
-  contexts: ["interface"],
-  uses: [{ module: "source", key: "example", context: "interface", sha256: "a".repeat(64) }],
-  source: { description: "The owner's site icon.", retrieved: "2026-12-10" },
-  modifications: [],
-  trademark: { status: "statutory-basis", basis: "Art. 14(1)(c) EUTMR, § 23 Abs. 1 Nr. 3 MarkenG." },
-  copyright: { status: "no-protection-assessed", originality: "simple", basis: "A single letter." },
-  contract: { status: "no-restriction-found", basis: "The terms only reserve rights." },
-  distribution: { status: "included", basis: "Cleared.", downstream: "Kaeso's basis only.", geography: "worldwide" },
-  permission: { state: "not-needed" },
-  fallback: "provider-icon",
-  verified: "2026-12-10",
-  nextReview: "2027-06-10",
-  maintainer: "owner@example.com",
-  questions: [],
+  product: "Example API",
+  shownFor: { provider: ["example"] },
+  files: {
+    light: {
+      file: "brands/example/light.svg",
+      sha256: sha256(SVG),
+      size: [70, 70],
+      from: { url: "https://example.com/logo.svg", page: "https://example.com/brand", retrieved: "2026-12-26", sha256: sha256(SVG) },
+    },
+  },
+  fit: "mark",
+  basis: IDENTIFIES,
+  conditions: [],
+  ...more,
 });
-const held = () => ({
-  ...shipped(),
-  id: "example-held",
-  uses: [],
-  copyright: { status: "pending-review", originality: "pictorial", basis: "An illustration without a licence." },
-  distribution: { status: "excluded", basis: "Held back.", downstream: "Not distributed.", geography: "worldwide" },
-  permission: { state: "drafted", channel: "email" },
-  restore: { commit: "0123abc", file: "packages/ui/src/components/kaeso/provider-marks.ts", keys: ["example"] },
-  fingerprints: [sha256("M1 2h3v4z")],
+const named = (more = {}) => ({
+  id: "quiet",
+  owner: "Quiet",
+  product: "Quiet API",
+  shownFor: { provider: ["quiet"] },
+  fingerprints: [sha256(LONG_PATH)],
+  ...more,
 });
-const problems = (...assets) => validate({ version: 1, reviewed: "2026-12-10", assets });
+const book = (more = {}) => ({ version: 2, reviewed: "2026-12-26", marks: [mark()], named: [], retired: [], assets: [], ...more });
+const problems = (...marks) => validate(book({ marks })).join("\n");
 
-test("the repository's registry is valid, its files are as assessed and NOTICE.md credits what ships", () => {
+test("the repository's registry is valid, its files are the ones on record and what follows from it is written", () => {
   assert.deepEqual(validate(registry), []);
   assert.deepEqual(checkFiles(registry), []);
-  assert.deepEqual(checkNotice(registry, notice), []);
+  assert.deepEqual(checkWritten(registry), []);
 });
 
-test("no tracked file draws a held-back mark or loads a logo from another site", () => {
-  const skip = new Set([REGISTRY, "scripts/brand-assets.mjs", "scripts/brand-assets.test.mjs", "BRAND_ASSETS.md", "NOTICE.md", "CHANGELOG.md"]);
+test("no tracked file draws a mark Kaeso doesn't show or loads a logo from another site", () => {
   const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
     .split("\0")
-    .filter((file) => file && !skip.has(file))
+    .filter((file) => file && !SCAN_SKIPS.has(file))
     .map((file) => join(root, file));
   assert.deepEqual(scan(registry, files), []);
 });
 
-test("an asset that clears every question may ship", () => {
-  assert.deepEqual(problems(shipped(), held()), []);
+test("a mark ships with a basis, the owner's address and both hashes", () => {
+  assert.equal(problems(mark()), "");
+  assert.match(problems(mark({ basis: "We like it." })), /basis must be/);
+  const { light } = mark().files;
+  assert.match(problems(mark({ files: { light: { ...light, sha256: "abc" } } })), /needs the sha256/);
+  assert.match(problems(mark({ files: { light: { ...light, from: { ...light.from, url: "a mail" } } } })), /from\.url must be the address/);
+  assert.match(problems(mark({ files: { dark: light } })), /files\.light is missing/);
 });
 
-test("a trade mark limitation is no basis for the artwork's copyright", () => {
-  const asset = shipped();
-  asset.copyright = { status: "no-protection-assessed", originality: "simple", basis: "Covered by § 23 MarkenG." };
-  assert.match(problems(asset).join("\n"), /copyright\.basis cites trade mark law/);
+test("a permission is claimed only with its date", () => {
+  assert.match(problems(mark({ basis: PERMITTED })), /has its date in permitted/);
+  assert.match(problems(mark({ permitted: "2026-12-11" })), /only such a mark/);
+  assert.equal(problems(mark({ basis: PERMITTED, permitted: "2026-12-11" })), "");
 });
 
-test("an asset ships only when copyright, contract and permission each clear", () => {
-  const pending = shipped();
-  pending.copyright = { status: "pending-review", originality: "pictorial", basis: "An illustration." };
-  assert.match(problems(pending).join("\n"), /ships while its copyright status is pending-review/);
-
-  const bound = shipped();
-  bound.contract = { status: "restricts", basis: "The terms forbid the logo.", terms: "https://example.com/terms" };
-  assert.match(problems(bound).join("\n"), /terms that may bind the maintainer restrict it/);
-  bound.permission = { state: "granted", evidence: "private:example-2026-12" };
-  assert.deepEqual(problems(bound), []);
-
-  const denied = shipped();
-  denied.permission = { state: "denied", evidence: "private:example-2026-12" };
-  assert.match(problems(denied).join("\n"), /ships although permission was denied/);
+test("an owner named in words has no mark, whatever else is right about it", () => {
+  const entry = named({ owner: "EXAMPLE", shownFor: { source: ["example"] } });
+  assert.match(validate(book({ named: [entry] })).join("\n"), /Kaeso names Example in words, so it shows none of its marks/);
+  assert.match(validate(book({ named: [named({ why: "a reason" })] })).join("\n"), /every one reads the same/);
 });
 
-test("a provider's, model maker's or client's mark ships only with its owner's permission on record", () => {
-  for (const kind of ["provider-mark", "model-maker-mark", "client-mark"]) {
-    const asset = { ...shipped(), kind };
-    asset.permission = { state: "drafted", channel: "email" };
-    assert.match(problems(asset).join("\n"), new RegExp(`a ${kind} ships only with its owner's permission on record`));
-    asset.permission = { state: "granted", evidence: "private:example-2026-12" };
-    assert.deepEqual(problems(asset), []);
-  }
-  assert.deepEqual(problems(shipped()), []);
+test("a redrawn mark says whose drawing it is", () => {
+  const { light } = mark().files;
+  const from = { ...light.from, url: "https://cdn.jsdelivr.net/npm/simple-icons@16/icons/example.svg" };
+  assert.match(problems(mark({ files: { light: { ...light, from } } })), /name it in from\.redraw/);
+  assert.equal(problems(mark({ files: { light: { ...light, from: { ...from, redraw: "Simple Icons 16.38.1" } } } })), "");
 });
 
-test("a permission record names no address", () => {
-  const asset = held();
-  asset.permission = { state: "drafted", channel: "legal@example.com" };
-  assert.match(problems(asset).join("\n"), /never an address/);
-  asset.permission = { state: "granted", evidence: "a reply from owner@example.com" };
-  assert.match(problems(asset).join("\n"), /never an address/);
+test("the registry holds nothing private", () => {
+  assert.match(problems(mark({ note: "The maintainer has a subscription." })), /says something private/);
+  assert.match(problems(mark({ conditions: ["Write to brand@example.com."] })), /no one's email address/);
 });
 
-test("promotional use needs the owner's own permission", () => {
-  const asset = shipped();
-  asset.contexts = ["interface", "promotional"];
-  assert.match(problems(asset).join("\n"), /promotional use needs the owner's own permission/);
-  asset.trademark = { status: "authorized-with-conditions", basis: "The owner's brand page allows it." };
-  assert.deepEqual(problems(asset), []);
+test("each key has one mark, and each entry its own id", () => {
+  assert.match(problems(mark(), mark({ id: "other" })), /provider example is already example's/);
+  assert.match(problems(mark(), mark({ shownFor: { maker: ["example"] } })), /id is used twice/);
 });
 
-test("an open licence names its SPDX identifier and the notice it requires, and only licences Kaeso can pass on", () => {
-  const asset = shipped();
-  asset.copyright = { status: "open-license", originality: "pictorial", basis: "The owner's repository.", license: "AGPL-3.0-only" };
-  const found = problems(asset).join("\n");
-  assert.match(found, /not an open licence Kaeso can pass on/);
-  assert.match(found, /copyright\.notice is missing/);
+test("an SVG holds no script, no outside reference and nothing that follows the computer's theme", () => {
+  assert.deepEqual(unsafe(SVG), []);
+  for (const [bad, what] of [
+    ["<script>1</script>", /script/],
+    ['<g onload="x()"/>', /script/],
+    ['<image href="https://example.com/a.png"/>', /outside reference/],
+    ["<style>@import 'a.css'</style>", /outside reference/],
+    ["<style>@media (prefers-color-scheme: dark){}</style>", /follows the computer/],
+    ["<text>Example</text>", /live text/],
+    ['<s:script xmlns:s="http://www.w3.org/2000/svg">1</s:script>', /s:script/],
+    ["<foreignObject/>", /foreignObject/],
+    ['<rect fill="u"><animate values="https://example.com"/></rect>', /animate/],
+    ["<style>rect{fill:light-dark(red,blue)}</style>", /follows the computer/],
+    ['<style>rect{mask:image-set("a.png" 1x)}</style>', /outside reference/],
+  ])
+    assert.match(unsafe(SVG.replace("</svg>", `${bad}</svg>`)).join(), what);
+  assert.deepEqual(unsafe(SVG.replace("</svg>", '<use href="#a"/><g fill="url(#b)"/></svg>')), []);
+  assert.match(unsafe(`<!DOCTYPE svg [<!ENTITY a "b">]>${SVG}`).join(), /entity/);
+  assert.match(unsafe("<svg/>").join(), /no viewBox/);
 });
 
-test("a held-back asset is drawn nowhere and keeps a way back", () => {
-  const drawn = held();
-  drawn.uses = shipped().uses;
-  assert.match(problems(drawn).join("\n"), /must not be drawn anywhere/);
-
-  const lost = held();
-  delete lost.restore;
-  delete lost.source.url;
-  assert.match(problems(lost).join("\n"), /keeps a way back/);
-
-  const unmarked = held();
-  unmarked.fingerprints = [];
-  assert.match(problems(unmarked).join("\n"), /keeps the sha256 of each of its paths/);
+test("a changed, missing or unlisted file fails", () => {
+  const base = mkdtempSync(join(tmpdir(), "brands-"));
+  const folder = join(base, "packages/ui/brands/example");
+  mkdirSync(folder, { recursive: true });
+  assert.match(checkFiles(book(), base).join(), /light\.svg is missing/);
+  writeFileSync(join(folder, "light.svg"), SVG);
+  assert.deepEqual(checkFiles(book(), base), []);
+  writeFileSync(join(folder, "dark.svg"), SVG);
+  assert.match(checkFiles(book(), base).join(), /dark\.svg: no entry/);
+  writeFileSync(join(folder, "light.svg"), SVG.replace("24 24", "25 25"));
+  assert.match(checkFiles(book(), base).join(), /isn't the file on record/);
 });
 
-test("a use sits in a context the asset's rights cover, once", () => {
-  const asset = shipped();
-  asset.uses = [{ ...asset.uses[0], context: "promotional" }];
-  assert.match(problems(asset).join("\n"), /used in the promotional context/);
-  const twice = shipped();
-  const again = { ...shipped(), id: "example-again" };
-  assert.match(problems(twice, again).join("\n"), /listed by two assets/);
-});
-
-test("an answer from an owner is recorded only as a reference to it", () => {
-  const asset = shipped();
-  asset.permission = { state: "granted" };
-  assert.match(problems(asset).join("\n"), /permission\.evidence must reference the written permission/);
-});
-
-test("finds a held-back drawing in code, in SVG and in a minified build, and logos loaded from logo services", () => {
-  const path = "M1 2h3v4z";
+test("finds a mark Kaeso doesn't show in code, in a picture and inside a data address, and logos loaded from logo services", () => {
   const files = {
-    "/a.ts": `export const X = { d: "${path}" };`,
-    "/b.svg": `<svg><path d="${path}"/></svg>`,
-    "/c.js": `const e={d:"${path}",color:"x"};`,
-    "/d.tsx": `<img src="https://${LOGO_HOSTS[0]}/example.com" />`,
-    "/e.ts": `export const Y = "M1 2h3v5z";`,
+    "/a.ts": `export const X = { d: "${LONG_PATH}" };`,
+    "/b.svg": SVG,
+    "/c.js": `const e="data:image/svg+xml;base64,${Buffer.from(SVG).toString("base64")}";`,
+    "/d.js": `const e="data:image/svg+xml,${encodeURIComponent(SVG)}";`,
+    "/g.js": `const e="data:image/svg+xml,${SVG.replaceAll('"', "'").replaceAll("<", "%3c").replaceAll(">", "%3e").replaceAll(" ", "%20")}";`,
+    "/h.js.map": JSON.stringify({ sourcesContent: [SVG] }),
+    "/e.tsx": `<img src="https://${LOGO_HOSTS[0]}/example.com" />`,
+    "/f.ts": `export const Y = "${LONG_PATH.replace("9.5", "9.4")}";`,
   };
-  const found = scan({ assets: [held()] }, Object.keys(files), (file) => files[file]);
-  assert.equal(found.filter((p) => p.includes("example-held")).length, 3);
+  const found = scan(book({ named: [named()] }), Object.keys(files), (file) => files[file]);
+  assert.equal(found.filter((p) => p.includes("draws quiet")).length, 6);
   assert.equal(found.filter((p) => p.includes(LOGO_HOSTS[0])).length, 1);
+  assert.equal(found.length, 7);
 });
 
-test("reads the path strings Kaeso's marks are written in", () => {
+test("a build carries no picture of a mark that isn't on record", () => {
+  const read = (file) => (file.includes("example") ? SVG : "other");
+  assert.deepEqual(checkBuilt(book(), ["/dist/brands/example.12345678.svg", "/dist/fonts/a.woff2"], read), []);
+  assert.match(checkBuilt(book(), ["/dist/brands/stranger.svg"], read).join(), /no entry/);
+  assert.match(checkBuilt(book(), ["/dist/assets/stranger-dark.12345678-Bx1IXYjj.svg"], read).join(), /no entry/);
+});
+
+const DRAWN = `export const PROVIDER_MARKS = {
+  other: {
+    d: "M9 9h1v1H9z",
+  },
+  example: {
+    viewBox: "0 0 9 9",
+    parts: [{ d: "M1 1h2v3H1z", color: "a" }, { d: "M4 4h2v3H4z", color: "b" }],
+  },
+};
+`;
+const readMark = (file) => Buffer.from(file.endsWith(".ts") ? DRAWN : SVG);
+
+test("taking out one mark takes out all of its owner's, its older drawings too, and remembers what they looked like", () => {
+  const second = mark({ id: "example-app", shownFor: { client: ["example"] } });
+  const { registry: after, drawings } = takeOut(
+    book({ marks: [mark(), second, mark({ id: "other", owner: "Other", shownFor: { provider: ["other"] } })] }),
+    "Example, Inc.",
+    readMark,
+  );
+  assert.deepEqual(
+    after.marks.map(({ id }) => id),
+    ["other"],
+  );
+  assert.deepEqual(
+    after.named.map(({ id }) => id),
+    ["example", "example-app"],
+  );
+  assert.deepEqual(after.named[0].fingerprints, [sha256(SVG), sha256(LONG_PATH), sha256("M1 1h2v3H1z"), sha256("M4 4h2v3H4z")]);
+  const [text] = Object.values(drawings);
+  assert.equal(text, DRAWN.replace("M1 1h2v3H1z", PLAIN).replace("M4 4h2v3H4z", PLAIN));
+  assert.equal(scan(after, ["/a.svg"], () => SVG).length, 1);
+  assert.equal(scan(after, ["/a.ts"], () => DRAWN).length, 1);
+  assert.deepEqual(
+    scan(after, ["/a.ts"], () => text),
+    [],
+  );
+  assert.match(validate({ ...after, marks: [mark()], named: after.named.slice(1) }).join(), /so it shows none of its marks/);
+  assert.throws(() => takeOut(book(), "nobody"), /shows no mark called nobody/);
+});
+
+test("every owner can be taken out: what is left is valid and draws none of its marks", () => {
+  const files = [...new Set(registry.marks.flatMap((entry) => Object.values(entry.files).map(({ file }) => `packages/ui/${file}`)))].concat(
+    Object.values(DRAWINGS),
+  );
+  const text = Object.fromEntries(files.map((file) => [file, readFileSync(join(root, file))]));
+  for (const owner of new Set(registry.marks.map((entry) => entry.owner))) {
+    const { registry: after, taken, drawings } = takeOut(registry, owner, (file) => text[file]);
+    assert.deepEqual(validate(after), [], owner);
+    const gone = new Set(taken.flatMap((entry) => Object.values(entry.files).map(({ file }) => `packages/ui/${file}`)));
+    const left = files.filter((file) => !gone.has(file)).map((file) => join(root, file));
+    assert.deepEqual(
+      scan(after, left, (path) => drawings[path.slice(root.length + 1)] ?? text[path.slice(root.length + 1)]),
+      [],
+      owner,
+    );
+  }
+});
+
+test("a mark's folder is taken over only when it is one, and an owner in words only on purpose", () => {
+  const base = mkdtempSync(join(tmpdir(), "marks-"));
+  const folder = join(base, "example");
+  mkdirSync(folder);
+  writeFileSync(join(folder, "light.svg"), SVG);
+  const drawn = { ratio: 1, ink: 0.6, width: 1, height: 1 };
+  const from = { url: "https://example.com/logo.svg", retrieved: "2026-12-26", sha256: sha256(SVG), shipped: sha256(SVG), drawn };
+  const source = {
+    owner: "Example Inc.",
+    rightsHolder: "Example, Inc.",
+    product: "Example API",
+    files: { light: from },
+    fit: "mark",
+    shownFor: { provider: ["example"] },
+  };
+  writeFileSync(join(folder, "source.json"), JSON.stringify(source));
+  assert.deepEqual(validate(add(book({ marks: [] }), folder)), []);
+  const words = book({
+    marks: [],
+    named: [named({ owner: "Example", shownFor: { provider: ["example"] } }), named({ id: "app", owner: "Example", shownFor: { client: ["app"] } })],
+  });
+  assert.throws(() => add(words, folder), /--bring-back takes its mark over/);
+  const back = add(words, folder, true);
+  assert.deepEqual(
+    back.named.map(({ id }) => id),
+    ["app"],
+  );
+  assert.match(validate(back).join(), /Kaeso names Example Inc\. in words/);
+  assert.throws(() => add(book(), join(base, "Not a mark")), /lowercase words/);
+  assert.throws(() => add(book(), join(root, "packages/ui/brands/cartesia")), /is what ships/);
+});
+
+test("marks of every shape weigh the same: equal area, a thin one larger, a solid one smaller, none at the edge", () => {
+  const drawn = (ratio, ink, more = {}) => ({ ratio, ink, width: 1, height: 1, ...more });
+  const area = ([w, h]) => w * h;
+  assert.deepEqual(sizeOf(drawn(1, 0.6)), [68, 68]);
+  assert.ok(Math.abs(area(sizeOf(drawn(1.3, 0.6))) - 68 * 68) < 20);
+  assert.ok(sizeOf(drawn(1, 0.2))[0] > 68);
+  assert.ok(sizeOf(drawn(1, 1))[0] < 68);
+  assert.equal(sizeOf(drawn(6, 0.6))[0], 80);
+  assert.deepEqual(sizeOf(drawn(1, 0.6, { width: 0.5, height: 0.5 })), [136, 136]);
+  assert.deepEqual(sizeOf(drawn(1, 0.6), { height: 30 }), [75, 75]);
+  assert.deepEqual(sizeOf(drawn(1, 0.6), { height: 64 }), [68, 68]);
+});
+
+test("a drawing off its canvas's middle moves back to it", () => {
+  assert.deepEqual(sizeOf({ ratio: 1, ink: 0.6, width: 0.8, height: 0.8, x: -0.1, y: 0 }), [85, 85, 8.5, 0]);
+  assert.equal(sizeOf({ ratio: 1, ink: 0.6, width: 1, height: 1, x: 0.01, y: 0.01 }).length, 2);
+});
+
+test("a mark keeps its owner's minimum size: smaller tiles are left out of its table row", () => {
+  const row = (minimum) => /from: (\d+)/.exec(Object.values(tables(book({ marks: [mark({ minimum })] })))[0])?.[1];
+  assert.equal(row(undefined), undefined);
+  assert.equal(row({ width: 10 }), undefined);
+  assert.equal(row({ height: 16 }), "28");
+  assert.equal(row({ height: 64 }), "0");
+});
+
+test("below the owner's minimum size a tile shows the owner's site icon, where the entry has one", () => {
+  const { light } = mark().files;
+  const small = { ...light, file: "brands/example/small.png", size: [60, 60] };
+  const entry = mark({ minimum: { height: 28 }, files: { light, small } });
+  assert.equal(problems(entry), "");
+  assert.match(
+    Object.values(tables(book({ marks: [entry] })))[0],
+    /from: 40, small: \{ image: new URL\("[./]+brands\/example\/small\.png", import\.meta\.url\)\.href, size: \[60, 60\] \}/,
+  );
+  assert.match(problems({ ...entry, minimum: undefined }), /files\.small is for a mark whose owner asks for a minimum size/);
+});
+
+test("an owner's JPEG ships as it is", () => {
+  const { light } = mark().files;
+  assert.equal(problems(mark({ files: { light: { ...light, file: "brands/example/light.jpg" } } })), "");
+  assert.match(problems(mark({ files: { light: { ...light, file: "brands/example/light.gif" } } })), /must be brands\/example\/light/);
+});
+
+test("a folder with a mark's files and what is known about them becomes its entry", () => {
+  const drawn = { ratio: 1, ink: 0.6, width: 1, height: 1 };
+  const file = { name: "light.svg", url: "https://example.com/logo.svg", retrieved: "2026-12-26", sha256: "a".repeat(64), shipped: "b".repeat(64), drawn };
+  const source = {
+    owner: "Example",
+    rightsHolder: "Example, Inc.",
+    product: "Example API",
+    files: { light: file },
+    fit: "mark",
+    ground: null,
+    minimum: null,
+    terms: null,
+    licence: null,
+    shownFor: { provider: ["example"], maker: [], kpmr: ["x"] },
+  };
+  const entry = entryOf("example", source);
+  assert.equal(problems(entry), "");
+  assert.equal(entry.basis, IDENTIFIES);
+  assert.deepEqual(entry.shownFor, { provider: ["example"] });
+  assert.equal("ground" in entry, false);
+  assert.equal(entryOf("example", { ...source, permitted: "2026-12-11" }).basis, PERMITTED);
+});
+
+test("NOTICE.md has one line for each owner, in alphabetical order", () => {
+  const table = noticeTable(
+    book({
+      marks: [
+        mark({ id: "z", owner: "zeta", shownFor: { source: ["z"] } }),
+        mark(),
+        mark({ id: "app", product: "Example app", shownFor: { client: ["example"] }, guidelines: "https://example.com/rules" }),
+      ],
+    }),
+  );
+  const [, , first, second, ...rest] = table.split("\n");
+  assert.equal(
+    first,
+    "| Example | Example app, Example API (provider, client) | [example.com](https://example.com/brand) | [the owner's guidelines](https://example.com/rules) |",
+  );
+  assert.match(second, /^\| zeta /);
+  assert.deepEqual(rest, []);
+});
+
+test("NOTICE.md carries each file's own licence and each line an owner asks for, once", () => {
+  const line = "Example is a trademark of Example, Inc.";
+  const text = underTable(
+    book({
+      marks: [
+        mark({ attribution: line, licence: { id: "MIT", notice: "Copyright (c) Example" } }),
+        mark({ id: "app", attribution: line, shownFor: { client: ["app"] } }),
+      ],
+    }),
+  );
+  assert.match(text, /- Example API: \[MIT\]\(https:\/\/spdx\.org\/licenses\/MIT\.html\), Copyright \(c\) Example/);
+  assert.equal(text.split(line).length, 2);
+  assert.equal(underTable(book()), "");
+});
+
+test("a notice or a table that differs from the registry fails", () => {
+  const book2 = book({ marks: [mark({ licence: { id: "MIT", notice: "Copyright (c) Nobody" } })] });
+  const read = (file) => (file.endsWith("NOTICE.md") ? "<!-- marks: written by scripts/brand-assets.mjs --write -->\nold\n<!-- /marks -->" : "old");
+  const found = checkWritten(book2, read).join("\n");
+  assert.match(found, /brands\.ts: differs/);
+  assert.match(found, /NOTICE\.md: differs/);
+  assert.match(found, /lacks the notice "Copyright \(c\) Nobody"/);
+});
+
+test("reads the path strings marks are written in", () => {
   assert.deepEqual(pathStrings(`d: "M0 0h1z", other: "Mistral", 'm4.7 15.9 4.7-2.6z', \`M2 2v2z\``), ["M0 0h1z", "m4.7 15.9 4.7-2.6z", "M2 2v2z"]);
-});
-
-test("NOTICE.md must credit what ships", () => {
-  const asset = shipped();
-  asset.owner = "Nobody Named Here";
-  assert.match(checkNotice({ assets: [asset] }, notice).join("\n"), /doesn't name Nobody Named Here/);
-  asset.owner = "OpenAI";
-  asset.copyright = { status: "open-license", originality: "simple", basis: "x", license: "MIT", notice: "Copyright (c) Nobody" };
-  assert.match(checkNotice({ assets: [asset] }, notice).join("\n"), /lacks the notice "Copyright \(c\) Nobody"/);
 });
 
 test("NOTICE.md credits the platforms the apps, images and chart name", () => {

@@ -155,11 +155,10 @@ describe.each(MODES)("contrast in %s mode", (mode) => {
   });
 });
 
-// The Linux Foundation's trademark policy wants OpenTelemetry's logo in its official orange and blue, and the owners who
-// allowed Kaeso their marks allowed them unchanged, so these keep their colours; the name beside a mark says the same in words.
+// Owners' marks keep their own colours; the name beside a mark says the same in words.
 // Kaeso's own drawings take colours that stand out on both tiles.
 const EXACT = ["opentelemetry", "cartesia", "docker-model-runner", "siliconflow", "standardcompute", "xinference"];
-const exact = (token: string) => EXACT.some((owner) => token === owner || token.startsWith(`${owner}-`));
+const exact = (token: string) => token === "edge" || EXACT.some((owner) => token === owner || token.startsWith(`${owner}-`));
 const recoloured = Object.entries(providerMark).filter(([token]) => !exact(token));
 
 it.each(recoloured)("provider mark colour %s stands out from white in light mode and from its tile in dark mode", (_, colour) => {

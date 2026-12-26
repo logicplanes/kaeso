@@ -4,14 +4,11 @@ import { Matrix, STATE_COLUMNS, StateSection } from "~/lib/states";
 export const meta = {
   title: "ClientButton",
   description:
-    "An agent client, such as ChatGPT, Claude, Grok Build (formerly Cursor) or GitHub Copilot, as a button that opens how to connect it: its mark in a raised circle, or its name in a pill where Kaeso may not show the mark.",
+    "An agent client, such as ChatGPT, Claude, Grok Build (formerly Cursor) or GitHub Copilot, as a pill that opens how to connect it: its name, with its owner's mark before it where Kaeso shows one.",
   group: "Kaeso",
   entry: "kaeso",
   import: "ClientButton",
-  a11y: [
-    "A button named by `aria-label`, which is also its tooltip; the mark is decorative, and the name in a pill is part of the label.",
-    "32px tall, with a 44px hit area on touch screens.",
-  ],
+  a11y: ["A button named by `aria-label`, which holds the visible name; the mark is decorative.", "32px tall, with a 44px hit area on touch screens."],
 };
 export const examples = [{ id: "clients", title: "Clients", fn: "Clients" }];
 

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -30,6 +31,7 @@ for (const name of dirs(resolve(src, "components"))) {
 for (const file of ["identity", "moments", "usage", "conversation", "rights"]) {
   entries[`components/kaeso/${file}`] = resolve(src, "components/kaeso", `${file}.tsx`);
 }
+entries["components/kaeso/brands"] = resolve(src, "components/kaeso/brands.ts");
 for (const file of ["timeseries", "bar", "sparkline", "donut", "heatmap", "sankey", "swatches"]) {
   entries[`components/charts/${file}`] = resolve(src, "components/charts", `${file}.tsx`);
 }
@@ -145,6 +147,37 @@ function inlineTokenNames() {
   };
 }
 
+// Each owner's mark ships as the file it is, in dist/brands with its hash in its name. Vite would write a library's pictures into
+// its code, so their addresses are placeholders until the code is written; an app's bundler then finds each by its address.
+function brandFiles(): Plugin {
+  const marks = /new URL\("(?:\.\.\/)+brands\/([\w-]+)\/(\w+)(\.\w+)", import\.meta\.url\)\.href/g;
+  const placeholder = /(["'`])kaeso-brand:([^"'`]+)\1/g;
+  const root = resolve(import.meta.dirname, "brands");
+  const files = new Map<string, Buffer>();
+  return {
+    name: "kaeso-brand-files",
+    enforce: "pre",
+    transform(code, id) {
+      if (!id.endsWith("/src/components/kaeso/brands.ts")) return null;
+      const out = code.replace(marks, (_, brand: string, theme: string, extension: string) => {
+        const data = readFileSync(resolve(root, brand, theme + extension));
+        const name = `${brand}${theme === "light" ? "" : `-${theme}`}.${createHash("sha256").update(data).digest("hex").slice(0, 8)}${extension}`;
+        files.set(name, data);
+        return JSON.stringify(`kaeso-brand:${name}`);
+      });
+      return { code: out, map: null };
+    },
+    generateBundle(_options, bundle) {
+      for (const [name, source] of files) this.emitFile({ type: "asset", fileName: `brands/${name}`, source });
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== "chunk" || !chunk.code.includes("kaeso-brand:")) continue;
+        const up = "../".repeat(chunk.fileName.split("/").length - 1) || "./";
+        chunk.code = chunk.code.replace(placeholder, (_, _quote, name: string) => `new URL("${up}brands/${name}",import.meta.url).href`);
+      }
+    },
+  };
+}
+
 const CLIENT_LIBRARIES = /^(react|react-dom|@base-ui\/react|@tanstack\/react-[\w-]+|react-day-picker)(\/|$)/;
 const clientModules = new Set<string>();
 function clientDirective(): Plugin {
@@ -168,7 +201,7 @@ function clientDirective(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), stripVariantDescriptions(), directIcons(), treeShakeable(), inlineTokenNames(), clientDirective()],
+  plugins: [react(), stripVariantDescriptions(), directIcons(), treeShakeable(), inlineTokenNames(), brandFiles(), clientDirective()],
   build: {
     target: "es2022",
     outDir: "dist",

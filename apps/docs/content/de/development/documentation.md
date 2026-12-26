@@ -557,7 +557,7 @@ Die eigenen Texte der Website, etwa **Auf GitHub bearbeiten** oder die Suche, st
 
 ## Die Aufnahme im README
 
-Oben im README steht eine kurze Aufnahme der Konsole in einer hellen und einer dunklen Fassung, `.github/assets/demo-light.gif` und `.github/assets/demo-dark.gif`; GitHub zeigt die, die zum Theme der Leser passt. `apps/console/scripts/demo.mjs` nimmt beide mit Playwright gegen den Entwicklungs-Stack und seine mit Beispieldaten gefüllte Organisation auf, sodass nur der Mock-Anbieter, seine Platzhalter-Schlüssel und die erfundenen Personen des Seeds zu sehen sind. Vor der Aufnahme erstellt es über die Platform API einen API-Schlüssel. Dann erledigt es in der Konsole drei Schritte:
+Oben im README steht eine kurze Aufnahme der Konsole in einer hellen und einer dunklen Fassung, `.github/assets/demo-light.gif` und `.github/assets/demo-dark.gif`; GitHub zeigt die, die zum Theme der Leser passt. `apps/console/scripts/demo.mjs` nimmt beide mit Playwright gegen den Entwicklungs-Stack und seine mit Beispieldaten gefüllte Organisation auf, sodass nur der Mock-Anbieter, seine Platzhalter-Schlüssel und die erfundenen Personen des Seeds zu sehen sind. Logos anderer Unternehmen lässt es weg: Im README steht jeder Anbieter neben Kaesos eigenen Symbolen. Vor der Aufnahme erstellt es über die Platform API einen API-Schlüssel. Dann erledigt es in der Konsole drei Schritte:
 
 - Es verbindet auf **Anbieter** einen Anthropic-Schlüssel.
 - Es sendet mit dem API-Schlüssel eine Anfrage aus einem Terminal-Fenster, das es über die Seite legt.

@@ -1,5 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { MODEL_SERVER_SITES, PROVIDER_MARKS } from "@logicplanes/kaeso-ui";
+import { MODEL_SERVER_SITES } from "@logicplanes/kaeso-ui";
 import { describe, expect, it, vi } from "vitest";
 import type { CustomProviderDetection, CustomProviderView, ProviderView, ServerView } from "~/api/generated/types";
 import { ADMIN_ORG_RIGHTS, ORG, providers, signedIn, withRights } from "~/test/fixtures";
@@ -8,12 +8,6 @@ import { catalogueModel, modelsApi, projectData, projectPath } from "~/test/fixt
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { deleteConsequence, idFromName } from "./custom-providers";
-
-function drawingOf(id: string): string {
-  const d = PROVIDER_MARKS[id]?.d;
-  if (!d) throw new Error(`no drawing for ${id}`);
-  return d;
-}
 
 const PATH = `/orgs/${ORG}/providers?tab=custom`;
 const LIST = "orgs/:org/custom-providers";
@@ -148,7 +142,7 @@ describe("custom providers", () => {
     await user.click(await screen.findByRole("button", { name: "Add custom provider" }));
     const dialog = await screen.findByRole("dialog", { name: "Add custom provider" });
     const vllm = await within(dialog).findByRole("radio", { name: /vLLM/ });
-    expect(vllm.querySelector("svg path")).not.toBeNull();
+    await waitFor(() => expect(vllm.querySelector('img[src*="/brands/vllm"]')).not.toBeNull());
     const other = within(dialog).getByRole("radio", { name: /Other server or proxy/ });
     expect(other.querySelector("svg")).not.toBeNull();
     expect(other.querySelector("[role=img]")).toHaveTextContent("");
@@ -182,7 +176,7 @@ describe("custom providers", () => {
         { server: "xinference", name: "Xinference", port: 9997, path: "", detected: true, media: [] },
       ]),
     );
-    const symbols = () => document.querySelectorAll(`path[d="${drawingOf("docker-model-runner")}"]`);
+    const symbols = () => document.querySelectorAll('img[src*="/brands/docker"]');
     const { user } = await renderApp(PATH);
     const row = (await within(await table()).findByText("Model Runner on build-02")).closest('[role="row"]') as HTMLElement;
     await waitFor(() => expect(row).toHaveTextContent("Docker Model Runner"));
@@ -194,7 +188,8 @@ describe("custom providers", () => {
     expect(symbols()).toHaveLength(0);
     await pickSoftware(user, dialog, "Docker Model Runner");
     expect(await within(dialog).findByRole("link", { name: /^Docker Model Runner/ })).toHaveAttribute("href", MODEL_SERVER_SITES["docker-model-runner"]);
-    expect(symbols()).toHaveLength(1);
+    // Its versions for light and for dark, of which the page shows one.
+    await waitFor(() => expect(symbols()).toHaveLength(2));
     await user.click(within(dialog).getByRole("button", { name: "Back" }));
     await pickSoftware(user, dialog, "Xinference");
     expect(await within(dialog).findByRole("link", { name: /^Xinference/ })).toHaveAttribute("href", "https://xinference.co");
