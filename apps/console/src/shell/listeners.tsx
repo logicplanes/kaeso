@@ -107,15 +107,17 @@ function takePlace(place: number): () => void {
   return stop;
 }
 
-// On a phone the back gesture closes what lies on the page before it leaves the page, as in an app.
+const hasWindow = () => !!document.querySelector("[data-phone-layer][data-open] [data-dialog-frame]");
+
+// Back closes the window on the page before it leaves the page, and that asks first when something was entered. On a phone,
+// where back is a gesture, it closes whatever lies on the page, as in an app.
 function BackClosesLayers() {
   const router = useRouter();
   const phone = useBar();
   useEffect(() => {
-    if (!phone) return;
     return router.history.block({
       blockerFn: ({ action }) => {
-        if (action !== "BACK" || !hasTopLayer()) return false;
+        if (action !== "BACK" || !(phone ? hasTopLayer() : hasWindow())) return false;
         // The browser stands on the page before by now, and the router leads it back. Only then may the layer close: one
         // that stands in the address, such as a key's sheet, takes itself out of the entry it is on.
         window.addEventListener("popstate", () => setTimeout(closeTopLayer), { once: true });
