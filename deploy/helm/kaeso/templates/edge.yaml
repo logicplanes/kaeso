@@ -1,0 +1,185 @@
+{{- if (.Values.edge).enabled }}
+{{- $fullname := include "kaeso.fullname" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-edge
+  labels:
+    {{- include "kaeso.labels" . | nindent 4 }}
+    app.kubernetes.io/component: edge
+spec:
+  replicas: {{ .Values.edge.replicaCount }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "kaeso.selector" (dict "root" . "component" "edge") | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "kaeso.selector" (dict "root" . "component" "edge") | nindent 8 }}
+        {{- with .Values.edge.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.edge.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.edge.terminationGracePeriodSeconds }}
+      {{- with .Values.edge.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      containers:
+        - name: edge
+          image: {{ include "kaeso.image" (dict "root" . "image" .Values.console.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["kaeso-edge"]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8080"
+            - name: KAESO_GATEWAY_UPSTREAM
+              value: {{ printf "%s-gateway:8080" $fullname | quote }}
+            - name: KAESO_CONSOLE_UPSTREAM
+              value: {{ printf "%s-console:3000" $fullname | quote }}
+            - name: KAESO_PUBLIC_URL
+              value: {{ required "set publicUrl, such as https://kaeso.example.com" .Values.publicUrl | quote }}
+            {{- if .Values.apiUrl }}
+            - name: KAESO_API_URL
+              value: {{ .Values.apiUrl | quote }}
+            {{- end }}
+            # Set even when empty: unset, the edge believes every private address, which in a cluster is
+            # any pod, and any caller whose address a load balancer replaced with its node's.
+            - name: KAESO_EDGE_TRUSTED_PROXIES
+              value: {{ include "kaeso.edgeTrustedProxies" . | quote }}
+            {{- with .Values.edge.clientIpHeaders }}
+            - name: KAESO_EDGE_CLIENT_IP_HEADERS
+              value: {{ include "kaeso.spaced" . | quote }}
+            {{- end }}
+          {{- if .Values.edge.preStopSeconds }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.edge.preStopSeconds }}
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /kaeso-edge/healthz
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /kaeso-edge/healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.edge.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          # The only places Caddy writes, as for the console.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: data
+              mountPath: /var/lib/console/data
+            - name: config
+              mountPath: /var/lib/console/config
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+        - name: config
+          emptyDir: {}
+      {{- with .Values.edge.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.edge.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.edge.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.edge.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-edge
+  labels:
+    {{- include "kaeso.labels" . | nindent 4 }}
+    app.kubernetes.io/component: edge
+  {{- with .Values.edge.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.edge.service }}
+  {{- $outside := ne .type "ClusterIP" }}
+  {{- if and (not $outside) (or .nodePort .externalTrafficPolicy) }}
+  {{- fail "edge.service.nodePort and edge.service.externalTrafficPolicy need edge.service.type NodePort or LoadBalancer" }}
+  {{- end }}
+  {{- if and (ne .type "LoadBalancer") (or .loadBalancerClass .loadBalancerSourceRanges) }}
+  {{- fail "edge.service.loadBalancerClass and edge.service.loadBalancerSourceRanges need edge.service.type LoadBalancer" }}
+  {{- end }}
+  type: {{ .type }}
+  {{- with .externalTrafficPolicy }}
+  externalTrafficPolicy: {{ . }}
+  {{- end }}
+  {{- with .loadBalancerClass }}
+  loadBalancerClass: {{ . }}
+  {{- end }}
+  {{- with .loadBalancerSourceRanges }}
+  loadBalancerSourceRanges:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- end }}
+  selector:
+    {{- include "kaeso.selector" (dict "root" . "component" "edge") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.edge.service.port }}
+      targetPort: http
+      protocol: TCP
+      {{- with .Values.edge.service.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+{{- if .Values.edge.podDisruptionBudget.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $fullname }}-edge
+  labels:
+    {{- include "kaeso.labels" . | nindent 4 }}
+    app.kubernetes.io/component: edge
+spec:
+  maxUnavailable: {{ .Values.edge.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "kaeso.selector" (dict "root" . "component" "edge") | nindent 6 }}
+{{- end }}
+{{- end }}

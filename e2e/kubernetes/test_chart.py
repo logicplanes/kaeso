@@ -611,6 +611,179 @@ def test_network_policies_let_only_the_gateway_and_the_migration_reach_each_bund
         assert "networkPolicy/storeClients" in refused("--set", f"publicUrl={URL}", "--set-json", f"networkPolicy.storeClients={json.dumps(peers) if peers == 'backup' else peers}")
 
 
+EDGE = [*STORES, "--set", "edge.enabled=true"]
+
+
+@pytest.fixture(scope="module")
+def edged() -> list[dict]:
+    return render(*EDGE)
+
+
+def edge_container(docs: list[dict]) -> dict:
+    [edge] = one(docs, "Deployment", "kaeso-edge")["spec"]["template"]["spec"]["containers"]
+    return edge
+
+
+def names(docs: list[dict]) -> set[tuple[str, str]]:
+    return {(d["kind"], d["metadata"]["name"]) for d in docs}
+
+
+def test_the_edge_is_off_by_default_and_adds_only_objects_of_its_own(default, edged):
+    added = {(kind, "kaeso-edge") for kind in ("Deployment", "Service", "PodDisruptionBudget")}
+    assert names(edged) - names(default) == added
+    assert names(default) <= names(edged)
+    others = [d for d in edged if d["metadata"]["name"] != "kaeso-edge" and d["kind"] != "Secret"]
+    assert others == [d for d in default if d["kind"] != "Secret"], "the Ingress, the gateway and the console stay as they are"
+
+
+def test_an_upgrade_that_reuses_the_values_of_a_chart_without_the_edge_still_renders(default):
+    # `helm upgrade --reuse-values` leaves the keys a newer chart added out.
+    assert names(render(*STORES, "--set", "edge=null")) == names(default)
+
+
+def test_the_edge_runs_the_consoles_image_and_forwards_to_the_charts_services(edged):
+    edge = edge_container(edged)
+    [console] = one(edged, "Deployment", "kaeso-console")["spec"]["template"]["spec"]["containers"]
+    assert (edge["image"], edge["command"]) == (console["image"], ["kaeso-edge"])
+    assert edge["securityContext"] == console["securityContext"]
+    assert edge["volumeMounts"] == console["volumeMounts"]
+    env = {name: e["value"] for name, e in env_of(edge).items()}
+    ports = {s["metadata"]["name"]: s["spec"]["ports"][0]["port"] for s in edged if s["kind"] == "Service"}
+    assert env["KAESO_GATEWAY_UPSTREAM"] == f"kaeso-gateway:{ports['kaeso-gateway']}"
+    assert env["KAESO_CONSOLE_UPSTREAM"] == f"kaeso-console:{ports['kaeso-console']}"
+    assert env["KAESO_PUBLIC_URL"] == URL and "KAESO_API_URL" not in env
+    for probe in ("livenessProbe", "readinessProbe"):
+        assert edge[probe]["httpGet"] == {"path": "/kaeso-edge/healthz", "port": "http"}
+    assert env["PORT"] == str(edge["ports"][0]["containerPort"]) == str(ports["kaeso-edge"]) == "8080"
+    service = one(edged, "Service", "kaeso-edge")["spec"]
+    pod = one(edged, "Deployment", "kaeso-edge")["spec"]["template"]
+    assert service["selector"].items() <= pod["metadata"]["labels"].items()
+
+
+def test_the_edge_reads_every_variable_the_chart_sets():
+    docs = render(*EDGE, "--set", "apiUrl=https://llm.example.com", "--set", "edge.clientIpHeaders=X-Real-IP")
+    read = (ROOT / "deploy/console/edge.sh").read_text() + (ROOT / "deploy/console/edge.Caddyfile").read_text()
+    env = env_of(edge_container(docs))
+    assert env["KAESO_API_URL"]["value"] == "https://llm.example.com"
+    for name in env:
+        assert re.search(rf"\b{name}\b", read), f"the edge never reads {name}"
+
+
+def test_the_edge_believes_no_address_header_until_a_proxy_is_named(edged):
+    """Unset, the edge's own default is every private address: in a cluster, any pod, and any caller
+    behind a load balancer that puts its node's address in the caller's place."""
+    env = env_of(edge_container(edged))
+    assert env["KAESO_EDGE_TRUSTED_PROXIES"] == {"name": "KAESO_EDGE_TRUSTED_PROXIES", "value": ""}
+    assert "KAESO_EDGE_CLIENT_IP_HEADERS" not in env
+
+    def written(networks: str) -> str:
+        docs = render(*EDGE, "--set-json", f"edge.trustedProxies={json.dumps(networks)}")
+        return env_of(edge_container(docs))["KAESO_EDGE_TRUSTED_PROXIES"]["value"]
+
+    for networks in ("10.244.0.0/16 fd00:10::/64", "10.244.0.0/16,fd00:10::/64", " 10.244.0.0/16, fd00:10::/64 "):
+        assert written(networks) == "10.244.0.0/16 fd00:10::/64"
+    docs = render(*EDGE, "--set", "edge.clientIpHeaders=CF-Connecting-IP")
+    assert env_of(edge_container(docs))["KAESO_EDGE_CLIENT_IP_HEADERS"]["value"] == "CF-Connecting-IP"
+
+
+@pytest.mark.parametrize("network", ["0.0.0.0/0", "::/0", "10.0.0.0/8 0.0.0.0/0"])
+def test_the_edge_refuses_to_believe_everyone(network):
+    said = refused("--set", f"publicUrl={URL}", *EDGE, "--set", f"edge.trustedProxies={network}")
+    assert "every caller could choose its own address" in said
+
+
+@pytest.mark.parametrize("value", ["edge.trustedProxies=cloudflare", "edge.clientIpHeaders=CF-Connecting-IP:", "edge.service.type=ExternalName"])
+def test_the_edge_takes_only_networks_header_names_and_service_types(value):
+    assert "/edge/" in refused("--set", f"publicUrl={URL}", *EDGE, "--set", value)
+
+
+def test_the_edges_service_can_be_a_load_balancers():
+    docs = render(
+        *EDGE, "--set", "edge.service.type=LoadBalancer", "--set", "edge.service.port=80", "--set", "edge.service.externalTrafficPolicy=Local",
+        "--set", "edge.service.loadBalancerClass=example.com/lb", "--set", "edge.service.loadBalancerSourceRanges={203.0.113.0/24}",
+        "--set", "edge.service.annotations.example\\.com/tls=on", "--set", "edge.service.nodePort=30080",
+    )
+    service = one(docs, "Service", "kaeso-edge")
+    assert service["metadata"]["annotations"] == {"example.com/tls": "on"}
+    spec = service["spec"]
+    assert (spec["type"], spec["externalTrafficPolicy"], spec["loadBalancerClass"]) == ("LoadBalancer", "Local", "example.com/lb")
+    assert spec["loadBalancerSourceRanges"] == ["203.0.113.0/24"]
+    assert spec["ports"] == [{"name": "http", "port": 80, "targetPort": "http", "protocol": "TCP", "nodePort": 30080}]
+    for setting in ("externalTrafficPolicy=Local", "nodePort=30080", "loadBalancerClass=x", "loadBalancerSourceRanges={203.0.113.0/24}"):
+        assert "edge.service.type" in refused("--set", f"publicUrl={URL}", *EDGE, "--set", f"edge.service.{setting}"), setting
+
+
+def test_the_edge_outlasts_the_gateways_streams_and_never_goes_away_at_once(edged):
+    deployment = one(edged, "Deployment", "kaeso-edge")["spec"]
+    gateway = one(edged, "Deployment", "kaeso-gateway")["spec"]
+    grace = "terminationGracePeriodSeconds"
+    assert deployment["template"]["spec"][grace] >= gateway["template"]["spec"][grace]
+    assert deployment["strategy"] == gateway["strategy"]
+    assert edge_container(edged)["lifecycle"]["preStop"]["sleep"]["seconds"] > 0
+    assert one(edged, "PodDisruptionBudget", "kaeso-edge")["spec"]["maxUnavailable"] == 1
+
+
+def test_the_edge_takes_the_same_choices_as_the_console():
+    properties = json.loads((CHART / "values.schema.json").read_text())["properties"]
+    # The image is the console's own.
+    assert set(properties["console"]["properties"]) - {"image"} <= set(properties["edge"]["properties"])
+    values = {
+        "replicaCount": 3, "podLabels": {"team": "ai"}, "podAnnotations": {"example.com/a": "b"}, "nodeSelector": {"disk": "ssd"},
+        "tolerations": [{"operator": "Exists"}], "affinity": {"podAntiAffinity": {}}, "priorityClassName": "high",
+        "topologySpreadConstraints": [{"maxSkew": 1, "topologyKey": "zone", "whenUnsatisfiable": "ScheduleAnyway"}],
+        "resources": {"limits": {"memory": "1Gi"}}, "podDisruptionBudget": {"enabled": False},
+    }
+    docs = render(*EDGE, "--set-json", f"edge={json.dumps({'enabled': True, **values})}")
+    deployment = one(docs, "Deployment", "kaeso-edge")["spec"]
+    pod = deployment["template"]["spec"]
+    assert deployment["replicas"] == 3 and deployment["template"]["metadata"]["labels"]["team"] == "ai"
+    assert deployment["template"]["metadata"]["annotations"] == values["podAnnotations"]
+    for name in ("nodeSelector", "tolerations", "affinity", "priorityClassName", "topologySpreadConstraints"):
+        assert pod[name] == values[name], name
+    assert pod["containers"][0]["resources"]["limits"]["memory"] == "1Gi"
+    assert ("PodDisruptionBudget", "kaeso-edge") not in names(docs)
+
+
+def test_the_edges_network_policy_lets_it_reach_only_the_gateway_the_console_and_dns(edged):
+    assert not [d for d in edged if d["kind"] == "NetworkPolicy"]
+    policy = one(render(*EDGE, "--set", "networkPolicy.enabled=true"), "NetworkPolicy", "kaeso-edge")["spec"]
+    assert policy["podSelector"]["matchLabels"]["app.kubernetes.io/component"] == "edge"
+    assert policy["policyTypes"] == ["Ingress", "Egress"]
+    assert policy["ingress"] == [{"ports": [{"port": 8080, "protocol": "TCP"}]}], "whoever may reach it isn't known"
+    reached = {}
+    for rule in policy["egress"]:
+        for port in rule["ports"]:
+            to = [peer["podSelector"]["matchLabels"]["app.kubernetes.io/component"] for peer in rule.get("to", [])]
+            reached[(port["port"], port["protocol"])] = to
+    assert reached == {(8080, "TCP"): ["gateway"], (3000, "TCP"): ["console"], (53, "UDP"): [], (53, "TCP"): []}
+    tunnel = [{"podSelector": {"matchLabels": {"app": "cloudflared"}}}]
+    docs = render(*EDGE, "--set", "networkPolicy.enabled=true", "--set-json", f"networkPolicy.edgeClients={json.dumps(tunnel)}")
+    assert one(docs, "NetworkPolicy", "kaeso-edge")["spec"]["ingress"][0]["from"] == tunnel
+
+
+def test_the_notes_name_the_edges_address_and_say_when_it_sees_no_client():
+    def notes(*args: str) -> str:
+        return helm("install", "kaeso", str(CHART), "--dry-run=client", "--namespace", "kaeso", "--set", f"publicUrl={URL}", *EDGE, *args).stdout
+
+    assert "http://kaeso-edge.kaeso:8080\n" in notes() and "edge.trustedProxies" in notes()
+    named = notes("--set", "edge.trustedProxies=10.244.0.0/16", "--set", "edge.service.port=80")
+    assert "http://kaeso-edge.kaeso\n" in named and "name its network" not in named
+
+
+@pytest.mark.parametrize("language", ["en", "de", "zh-CN"])
+def test_the_docs_list_every_path_the_chart_sends_to_the_gateway(language, default):
+    text = (ROOT / "apps/docs/content" / language / "self-hosting/platforms/kubernetes.md").read_text()
+    [rule] = one(default, "Ingress", "kaeso")["spec"]["rules"]
+    for path in rule["http"]["paths"][:-1]:
+        assert f"`{path['path']}`" in text, path["path"]
+    [block] = re.findall(r"```yaml title=\"values\.yaml\"\n(ingress:\n  enabled: false\nedge:\n.*?)```", text, re.S)
+    values = yaml.safe_load(block)
+    docs = render(*STORES, "--set-json", f"edge={json.dumps(values['edge'])}", "--set-json", f"networkPolicy={json.dumps(values['networkPolicy'])}")
+    env = env_of(edge_container(docs))
+    assert env["KAESO_EDGE_TRUSTED_PROXIES"]["value"] and env["KAESO_EDGE_CLIENT_IP_HEADERS"]["value"] == "CF-Connecting-IP"
+    assert one(docs, "NetworkPolicy", "kaeso-edge")["spec"]["ingress"][0]["from"] == values["networkPolicy"]["edgeClients"]
+
+
 @pytest.mark.skipif(shutil.which("kubeconform") is None, reason="needs kubeconform")
 def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
     full = [
@@ -621,6 +794,11 @@ def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
         "--set", "httpRoute.parentRefs[0].name=public",
         "--set", "networkPolicy.enabled=true",
         "--set", "migrations.serviceAccount.create=true",
+        "--set", "edge.enabled=true",
+        "--set", "edge.service.type=LoadBalancer",
+        "--set", "edge.service.externalTrafficPolicy=Local",
+        "--set", "edge.service.loadBalancerSourceRanges={203.0.113.0/24}",
+        "--set-json", 'networkPolicy.edgeClients=[{"podSelector":{"matchLabels":{"app":"cloudflared"}}}]',
         "--set-json", 'gateway.config={"upstream":{"request_timeout":"900s"}}',
     ]
     mixes = [(f"mix-{'-'.join(sorted(m.values[0])) or 'none'}", mix(*m.values)) for m in MIXES if not m.values[1]]
