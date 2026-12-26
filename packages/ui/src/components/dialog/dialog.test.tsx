@@ -186,6 +186,26 @@ describe("Dialog", () => {
     await frames();
     expect(screen.getByRole("textbox", { name: "Description" })).toHaveFocus();
   });
+  it("leaves the focus to a field that takes it itself just before the dialog would give it", async () => {
+    // Base UI looks where the focus is in a layout effect and asks for the first control in a microtask; in between, the field.
+    const ask = globalThis.queueMicrotask;
+    const between = vi.spyOn(globalThis, "queueMicrotask").mockImplementationOnce((answer) => {
+      ask(() => {
+        screen.getByRole("textbox", { name: "Address" }).focus();
+        answer();
+      });
+    });
+    render(
+      <Dialog defaultOpen title="Invite">
+        <button type="button">Paste a list</button>
+        <input aria-label="Name" onFocus={(e) => e.currentTarget.blur()} />
+        <input aria-label="Address" />
+      </Dialog>,
+    );
+    await frames();
+    between.mockRestore();
+    expect(screen.getByRole("textbox", { name: "Address" })).toHaveFocus();
+  });
   it("opens at its top in a low window: its first field takes the focus without being scrolled to", async () => {
     const focus = vi.spyOn(HTMLElement.prototype, "focus");
     render(
