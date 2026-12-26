@@ -45,21 +45,23 @@ export const KAESO_DIALOG_VARIANTS = {
     lg: { classes: "w-720", description: "720px: two columns, previews" },
   },
   anchor: {
-    center: { classes: "justify-center", description: "Centered on the screen" },
-    top: { classes: "dialog-line", description: "Its head on one line with every other dialog's, a sixth down the window; it grows downwards (default)" },
+    center: { classes: "dialog-middle", description: "It opens in the middle of the window; its head stays there and it grows downwards (default)" },
+    top: { classes: "dialog-middle dialog-line", description: "Its head a sixth down the window, whatever its height; it grows downwards" },
   },
 } as const;
-export const KAESO_DIALOG_DEFAULT_VARIANTS = { size: "md", anchor: "top" } as const;
+export const KAESO_DIALOG_DEFAULT_VARIANTS = { size: "md", anchor: "center" } as const;
 
 const BACKDROP = "fixed inset-0 z-50 bg-overlay backdrop-motion away";
 const DIALOG_VIEWPORT = "foot:phone-dialog-room fixed inset-0 z-50 flex flex-col items-center px-16 py-24";
 const DIALOG_POPUP =
-  "relative flex dialog-limits min-h-0 flex-col overflow-hidden rounded-dialog layer-tone bg-raised text-fg shadow-dialog outline-none dialog-motion away foot:phone-dialog foot:phone-plate foot:w-full";
+  "relative flex dialog-limits min-h-0 shrink-0 flex-col overflow-hidden rounded-dialog layer-tone bg-raised text-fg shadow-dialog outline-none dialog-motion away foot:phone-dialog foot:phone-plate foot:w-full";
 
 const DialogBusy = createContext(false);
 const LayerSlots = createContext({ toolbar: true, footerStart: true });
 /** A dialog whose description only counts its steps shows it on the title's line. */
 export const StepCount = createContext(false);
+/** Which of its pages a dialog with steps or layers shows. In any dialog another title is another page too. */
+export const DialogPage = createContext(0);
 
 function isComposing(e: KeyboardEvent): boolean {
   // Safari ends composition before the Enter that confirms it, leaving only keyCode 229: https://bugs.webkit.org/show_bug.cgi?id=165004
@@ -139,6 +141,7 @@ function DialogFrame({
   hideClose,
   headerStart,
   size = "md",
+  anchor = KAESO_DIALOG_DEFAULT_VARIANTS.anchor,
   className,
   inline,
   busy,
@@ -147,12 +150,13 @@ function DialogFrame({
   const { ref, under, scrolled, check } = useScrolledUnder<HTMLDivElement>();
   const slots = use(LayerSlots);
   const beside = use(StepCount);
+  const page = `${use(DialogPage)} ${typeof title === "string" ? title : ""}`;
   // Over a foot a line says that there is more; without one, and without a bar on top, its rows fade as a list's do.
   const fades = !footer && !footerStart && !toolbar;
   const [box, boxRef] = useBox(inline);
   const quiet = useNoKeyboardYet();
   const frameRef = useMemo(() => mergeRefs(quiet.arrived, boxRef, rootRef), [quiet.arrived, boxRef, rootRef]);
-  useResizeMotion(box, check);
+  useResizeMotion(box, check, inline || anchor === "top" ? undefined : page);
   useKeepFocus(box, inline);
   const t = useUiText();
   const Title = inline ? "h2" : BaseDialog.Title;
@@ -162,104 +166,106 @@ function DialogFrame({
   return (
     <DialogBusy value={!!busy}>
       <StepCount value={false}>
-        <div
-          ref={frameRef}
-          data-dialog-frame=""
-          inert={!inline && quiet.inert}
-          className={cn(
-            "@container flex min-h-0 flex-col",
-            inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
-            KAESO_DIALOG_VARIANTS.size[size].classes,
-            className,
-          )}
-          onKeyDown={(e: KeyboardEvent) => {
-            // A key held down answers one question, not the next ones too.
-            if (e.key === "Enter" && e.repeat && !(e.target as HTMLElement).matches("textarea, [contenteditable]")) return e.preventDefault();
-            if (onSubmit && !busy && submitsOnEnter(e)) {
-              e.preventDefault();
-              onSubmit();
-            }
-          }}
-        >
+        <DialogPage value={0}>
           <div
-            data-dialog-header=""
-            data-layer-handle=""
+            ref={frameRef}
+            data-dialog-frame=""
+            inert={!inline && quiet.inert}
             className={cn(
-              "flex shrink-0 items-start gap-x-12 px-20 pt-20 transition-control",
-              beside ? "pb-8" : "flex-wrap pb-16",
-              !inline && "foot:phone-layer-grip",
-              scrolled && !toolbar && !fades && "hairline-b-strong",
+              "@container flex min-h-0 flex-col",
+              inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
+              KAESO_DIALOG_VARIANTS.size[size].classes,
+              className,
             )}
+            onKeyDown={(e: KeyboardEvent) => {
+              // A key held down answers one question, not the next ones too.
+              if (e.key === "Enter" && e.repeat && !(e.target as HTMLElement).matches("textarea, [contenteditable]")) return e.preventDefault();
+              if (onSubmit && !busy && submitsOnEnter(e)) {
+                e.preventDefault();
+                onSubmit();
+              }
+            }}
           >
-            {headerStart && (
-              <span data-dialog-start="" className="-ms-8 -me-8 -my-4 flex h-32 min-w-0 items-center">
-                {headerStart}
-              </span>
-            )}
-            <Title
+            <div
+              data-dialog-header=""
+              data-layer-handle=""
               className={cn(
-                "min-w-0",
-                // The count of the steps never breaks; a long task before it gives way.
-                beside
-                  ? "truncate text-body leading-24 font-medium text-fg-secondary"
-                  : "flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere",
+                "flex shrink-0 items-start gap-x-12 px-20 pt-20 transition-control",
+                beside ? "pb-8" : "flex-wrap pb-16",
+                !inline && "foot:phone-layer-grip",
+                scrolled && !toolbar && !fades && "hairline-b-strong",
               )}
             >
-              {title}
-            </Title>
-            {beside && description && (
-              <Description className="flex-1 text-body leading-24 whitespace-nowrap text-fg-tertiary tabular">{description}</Description>
+              {headerStart && (
+                <span data-dialog-start="" className="-ms-8 -me-8 -my-4 flex h-32 min-w-0 items-center">
+                  {headerStart}
+                </span>
+              )}
+              <Title
+                className={cn(
+                  "min-w-0",
+                  // The count of the steps never breaks; a long task before it gives way.
+                  beside
+                    ? "truncate text-body leading-24 font-medium text-fg-secondary"
+                    : "flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere",
+                )}
+              >
+                {title}
+              </Title>
+              {beside && description && (
+                <Description className="flex-1 text-body leading-24 whitespace-nowrap text-fg-tertiary tabular">{description}</Description>
+              )}
+              {close && (
+                <span data-dialog-close="" className="-me-10 -my-4 flex h-32 items-center">
+                  {close}
+                </span>
+              )}
+              {!beside && description && (
+                <Description className="basis-full pt-4 text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
+              )}
+            </div>
+            {toolbar && (
+              <div
+                data-dialog-toolbar=""
+                hidden={!slots.toolbar}
+                className={cn("flex shrink-0 flex-wrap items-center gap-8 px-20 pb-12 transition-control", scrolled && "hairline-b-strong")}
+              >
+                {toolbar}
+              </div>
             )}
-            {close && (
-              <span data-dialog-close="" className="-me-10 -my-4 flex h-32 items-center">
-                {close}
-              </span>
+            {/* Under its last line as much room as the target of a text link reaches over it, 12px for a finger, or the body would scroll
+              by that and say there is more. The foot gives as much of its own, so nothing moves. */}
+            {children && (
+              <div
+                ref={ref}
+                data-dialog-body=""
+                className={cn(
+                  "min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 scrollbar-quiet",
+                  footer || footerStart ? "pb-6 coarse:pb-12" : "pb-20",
+                  fades && "scroll-more",
+                )}
+                style={{ ["--k-plate-end" as string]: footer || footerStart ? "6px" : "20px" }}
+              >
+                <GutterContent>
+                  <RaisedContent dialog>{children}</RaisedContent>
+                </GutterContent>
+              </div>
             )}
-            {!beside && description && (
-              <Description className="basis-full pt-4 text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
+            {(footer || footerStart) && (
+              <div
+                data-dialog-footer=""
+                className={cn("dialog-actions px-20 pb-20 transition-control", children ? "pt-14 coarse:pt-8" : "pt-4", under && "hairline-t-strong")}
+              >
+                {footerStart && (
+                  <div hidden={!slots.footerStart} className="mr-auto flex min-w-0 items-center gap-8">
+                    {footerStart}
+                  </div>
+                )}
+                {footer}
+              </div>
             )}
           </div>
-          {toolbar && (
-            <div
-              data-dialog-toolbar=""
-              hidden={!slots.toolbar}
-              className={cn("flex shrink-0 flex-wrap items-center gap-8 px-20 pb-12 transition-control", scrolled && "hairline-b-strong")}
-            >
-              {toolbar}
-            </div>
-          )}
-          {/* Under its last line as much room as the target of a text link reaches over it, 12px for a finger, or the body would scroll
-              by that and say there is more. The foot gives as much of its own, so nothing moves. */}
-          {children && (
-            <div
-              ref={ref}
-              data-dialog-body=""
-              className={cn(
-                "min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 scrollbar-quiet",
-                footer || footerStart ? "pb-6 coarse:pb-12" : "pb-20",
-                fades && "scroll-more",
-              )}
-              style={{ ["--k-plate-end" as string]: footer || footerStart ? "6px" : "20px" }}
-            >
-              <GutterContent>
-                <RaisedContent dialog>{children}</RaisedContent>
-              </GutterContent>
-            </div>
-          )}
-          {(footer || footerStart) && (
-            <div
-              data-dialog-footer=""
-              className={cn("dialog-actions px-20 pb-20 transition-control", children ? "pt-14 coarse:pt-8" : "pt-4", under && "hairline-t-strong")}
-            >
-              {footerStart && (
-                <div hidden={!slots.footerStart} className="mr-auto flex min-w-0 items-center gap-8">
-                  {footerStart}
-                </div>
-              )}
-              {footer}
-            </div>
-          )}
-        </div>
+        </DialogPage>
       </StepCount>
     </DialogBusy>
   );
@@ -285,7 +291,7 @@ function choseToLeave(details: BaseDialog.Root.ChangeEventDetails): boolean {
 }
 
 const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref) {
-  const { open, defaultOpen, onOpenChange, trigger, size = "md", anchor = "top", inline, busy, persistent, unsaved } = props;
+  const { open, defaultOpen, onOpenChange, trigger, size = "md", anchor = KAESO_DIALOG_DEFAULT_VARIANTS.anchor, inline, busy, persistent, unsaved } = props;
   const [asking, setAsking] = useState(false);
   const actions = useRef<BaseDialog.Root.Actions | null>(null);
   const shown = useArrives(open);
@@ -401,7 +407,7 @@ function AlertFrame({
   const t = useUiText();
   const [box, boxRef] = useBox(inline);
   const frameRef = useMemo(() => mergeRefs(boxRef, rootRef), [boxRef, rootRef]);
-  useResizeMotion(box);
+  useResizeMotion(box, undefined, inline ? undefined : "");
   const cancelLabel = cancelProp ?? t("alertDialog.cancel", "Cancel");
   const [typeBefore, typeAfter = ""] = t("alertDialog.typeToConfirm", "Type {text} to confirm").split("{text}");
   const Title = inline ? "h2" : BaseAlertDialog.Title;
@@ -517,7 +523,7 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
       {trigger && <BaseAlertDialog.Trigger render={trigger} />}
       <BaseAlertDialog.Portal container={container}>
         <BaseAlertDialog.Backdrop data-backdrop="" className={BACKDROP} forceRender={overSheet} />
-        <BaseAlertDialog.Viewport className={cn(DIALOG_VIEWPORT, KAESO_DIALOG_VARIANTS.anchor.top.classes)} onMouseDown={keepFocusOnBackdrop}>
+        <BaseAlertDialog.Viewport className={cn(DIALOG_VIEWPORT, KAESO_DIALOG_VARIANTS.anchor.center.classes)} onMouseDown={keepFocusOnBackdrop}>
           <BaseAlertDialog.Popup
             ref={popupRef}
             data-phone-layer=""
@@ -537,7 +543,7 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
 AlertDialog.displayName = "AlertDialog";
 
 export const KAESO_LAYER_DIALOG_VARIANTS = KAESO_DIALOG_VARIANTS;
-export const KAESO_LAYER_DIALOG_DEFAULT_VARIANTS = { size: "md", anchor: "top" } as const;
+export const KAESO_LAYER_DIALOG_DEFAULT_VARIANTS = { size: "md", anchor: "center" } as const;
 
 export interface DialogLayer {
   title: ReactNode;
@@ -599,77 +605,79 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
   };
   return (
     <LayerSlots value={{ toolbar: !!current.toolbar, footerStart: !!current.footerStart }}>
-      <Dialog
-        ref={ref}
-        {...props}
-        anchor={anchor}
-        title={current.title}
-        description={current.description}
-        toolbar={
-          stack.some((l) => l.toolbar)
-            ? stack.map((l, i) =>
-                l.toolbar ? (
-                  <div key={i} hidden={i !== index} className="contents" onFocus={remember(i)}>
-                    {l.toolbar}
-                  </div>
-                ) : null,
-              )
-            : undefined
-        }
-        footerStart={
-          stack.some((l) => l.footerStart)
-            ? stack.map((l, i) =>
-                l.footerStart ? (
-                  <div key={i} hidden={i !== index} className="contents" onFocus={remember(i)}>
-                    {l.footerStart}
-                  </div>
-                ) : null,
-              )
-            : undefined
-        }
-        footer={
-          current.footer
-            ? stack.map((l, i) =>
-                l.footer ? (
-                  <div key={i} hidden={i !== index} className="contents" onFocus={remember(i)}>
-                    {l.footer}
-                  </div>
-                ) : null,
-              )
-            : undefined
-        }
-        headerStart={
-          index > 0 ? (
-            <Button
-              variant="quiet"
-              size="sm"
-              key="back"
-              data-enter="forward"
-              icon={icons.chevronLeft}
-              aria-label={t("dialog.back", "Back")}
-              onClick={() => go(index - 1)}
-              disabled={!!props.busy}
+      <DialogPage value={index}>
+        <Dialog
+          ref={ref}
+          {...props}
+          anchor={anchor}
+          title={current.title}
+          description={current.description}
+          toolbar={
+            stack.some((l) => l.toolbar)
+              ? stack.map((l, i) =>
+                  l.toolbar ? (
+                    <div key={i} hidden={i !== index} className="contents" onFocus={remember(i)}>
+                      {l.toolbar}
+                    </div>
+                  ) : null,
+                )
+              : undefined
+          }
+          footerStart={
+            stack.some((l) => l.footerStart)
+              ? stack.map((l, i) =>
+                  l.footerStart ? (
+                    <div key={i} hidden={i !== index} className="contents" onFocus={remember(i)}>
+                      {l.footerStart}
+                    </div>
+                  ) : null,
+                )
+              : undefined
+          }
+          footer={
+            current.footer
+              ? stack.map((l, i) =>
+                  l.footer ? (
+                    <div key={i} hidden={i !== index} className="contents" onFocus={remember(i)}>
+                      {l.footer}
+                    </div>
+                  ) : null,
+                )
+              : undefined
+          }
+          headerStart={
+            index > 0 ? (
+              <Button
+                variant="quiet"
+                size="sm"
+                key="back"
+                data-enter="forward"
+                icon={icons.chevronLeft}
+                aria-label={t("dialog.back", "Back")}
+                onClick={() => go(index - 1)}
+                disabled={!!props.busy}
+                className="animate-layer-in"
+              />
+            ) : null
+          }
+        >
+          {stack.map((l, i) => (
+            <div
+              data-dialog-layer=""
+              key={i}
+              ref={(el) => {
+                sections.current[i] = el;
+              }}
+              hidden={i !== index}
+              {...(i === index && enter ? { "data-enter": enter } : {})}
               className="animate-layer-in"
-            />
-          ) : null
-        }
-      >
-        {stack.map((l, i) => (
-          <div
-            data-dialog-layer=""
-            key={i}
-            ref={(el) => {
-              sections.current[i] = el;
-            }}
-            hidden={i !== index}
-            {...(i === index && enter ? { "data-enter": enter } : {})}
-            className="animate-layer-in"
-            onFocus={remember(i)}
-          >
-            {l.content}
-          </div>
-        ))}
-      </Dialog>
+              onFocus={remember(i)}
+            >
+              {l.content}
+            </div>
+          ))}
+        </Dialog>
+      </DialogPage>
     </LayerSlots>
   );
 });

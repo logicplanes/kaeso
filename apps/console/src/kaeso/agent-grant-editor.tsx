@@ -193,7 +193,6 @@ export function AgentGrantEditor({
       title={title}
       description={description}
       size="lg"
-      anchor="top"
       footer={
         <Dialog.Close>
           <Button variant="primary">{common.done()}</Button>

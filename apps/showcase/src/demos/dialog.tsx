@@ -21,7 +21,7 @@ export const meta = {
     "The title names the dialog; the description is its accessible description.",
     "The footer line appears only while content scrolls under it.",
     "In steps, Continue and Back move focus to the new step's first field, or by the same rule to its primary or safe action when it has none, and the step's number and question are announced.",
-    "The dialog keeps its head where every dialog has it while its content changes: it grows or shrinks downwards to the new height from the size it has, and the body scrolls between the header and the footer when the content is taller than the screen. With reduced motion the size and the step change at once.",
+    "The dialog opens in the middle of the window and keeps its head there while its content changes: it grows or shrinks downwards to the new height from the size it has, and the body scrolls between the header and the footer when the content is taller than the screen. With reduced motion the size and the step change at once.",
   ],
 };
 export const examples = [
