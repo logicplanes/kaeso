@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Button, Dialog, NumberInput, Select, Skeleton, Text } from "@logicplanes/kaeso-ui";
 import { api, data, ifMatch } from "~/api/client";
@@ -21,8 +21,10 @@ export const agentProtectionQuery = (org: string, project: string) =>
 
 type InARow = "repeats" | "errors" | "stalls";
 const IN_A_ROW: InARow[] = ["repeats", "errors", "stalls"];
+type RuleId = InARow | "bursts";
+const RULES: RuleId[] = [...IN_A_ROW, "bursts"];
 
-const ruleName = (rule: InARow | "bursts") =>
+const ruleName = (rule: RuleId) =>
   ({
     repeats: () => t("limits.protection.repeats", "Repeated steps"),
     errors: () => t("limits.protection.errors", "Repeated errors"),
@@ -30,7 +32,7 @@ const ruleName = (rule: InARow | "bursts") =>
     bursts: () => t("limits.protection.bursts", "Bursts"),
   })[rule]();
 
-const ruleHint = (rule: InARow | "bursts") =>
+const ruleHint = (rule: RuleId) =>
   ({
     repeats: () => t("limits.protection.repeatsHint", "The same tool calls get the same results, request after request."),
     errors: () => t("limits.protection.errorsHint", "The same error again and again, one a retry can't fix."),
@@ -118,6 +120,14 @@ function Editor({
   const problem = protectionProblem(draft);
   const set = (patch: Partial<AgentProtectionSettings>) => setDraft((d) => ({ ...d, ...patch }));
   const lock = locked ? { disabled: true, disabledReason: locked } : {};
+  const slows = RULES.some((r) => draft[r].action === "slow");
+  // A rule's numbers are out of sight while it is off, so one that can't be saved goes back to what is stored.
+  const act = (rule: RuleId, action: string) =>
+    setDraft((d) => {
+      const next = { ...d, [rule]: { ...d[rule], action } };
+      if (action === "off" && protectionProblem({ ...view, [rule]: next[rule] })) next[rule] = { ...view[rule], action } as never;
+      return RULES.some((r) => next[r].action === "slow") || whole(next.slow_seconds, 1, 60) ? next : { ...next, slow_seconds: view.slow_seconds };
+    });
   return (
     <Dialog
       open
@@ -126,7 +136,7 @@ function Editor({
       unsaved={unsaved}
       size="md"
       title={t("limits.protection.title", "Agent protection")}
-      description={t("limits.protection.hint", "Brakes for agents that keep going; each rule watches a session's requests through Kaeso in a row.")}
+      description={t("limits.protection.hint", "Brakes for agents that keep going; each rule watches one session's requests.")}
       onSubmit={() => canManage && !problem && save.mutate(draft)}
       footer={
         canManage ? (
@@ -156,85 +166,91 @@ function Editor({
     >
       <div className="flex flex-col gap-20">
         {IN_A_ROW.map((rule) => (
-          <div key={rule} className="flex flex-col gap-8">
-            <div className="flex flex-col gap-2">
-              <Text weight="medium">{ruleName(rule)}</Text>
-              <Text variant="small" tone="secondary">
-                {ruleHint(rule)}
-              </Text>
-            </div>
-            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
-              <Select
-                label={t("limits.protection.action", "Action")}
-                fullWidth
-                value={draft[rule].action}
-                onValueChange={(a) => set({ [rule]: { ...draft[rule], action: a } })}
-                options={actions()}
-                {...lock}
-              />
-              <NumberInput
-                label={t("limits.protection.after", "After")}
-                unit={t("limits.protection.inARow", "in a row")}
-                value={String(draft[rule].after)}
-                onValueChange={(v) => set({ [rule]: { ...draft[rule], after: number(v) } })}
-                min="3"
-                max="1000"
-                step="1"
-                {...lock}
-              />
-            </div>
-          </div>
+          <Rule key={rule} rule={rule} action={draft[rule].action} onActionChange={(action) => act(rule, action)} locked={locked}>
+            <NumberInput
+              label={t("limits.protection.after", "After")}
+              unit={t("limits.protection.inARow", "in a row")}
+              value={String(draft[rule].after)}
+              onValueChange={(v) => set({ [rule]: { ...draft[rule], after: number(v) } })}
+              min="3"
+              max="1000"
+              step="1"
+              {...lock}
+            />
+          </Rule>
         ))}
-        <div className="flex flex-col gap-8">
-          <div className="flex flex-col gap-2">
-            <Text weight="medium">{ruleName("bursts")}</Text>
-            <Text variant="small" tone="secondary">
-              {ruleHint("bursts")}
-            </Text>
-          </div>
-          {/* Two numbers with their units need a row of their own, beside each other; three in a row cut "60" short. */}
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
-            <Select
-              className="sm:col-span-2"
-              label={t("limits.protection.action", "Action")}
-              fullWidth
-              value={draft.bursts.action}
-              onValueChange={(a) => set({ bursts: { ...draft.bursts, action: a } })}
-              options={actions()}
-              {...lock}
-            />
-            <NumberInput
-              label={t("limits.protection.atLeast", "At least")}
-              unit={t("limits.protection.perMinute", "a minute")}
-              value={String(draft.bursts.per_minute)}
-              onValueChange={(v) => set({ bursts: { ...draft.bursts, per_minute: number(v) } })}
-              min="10"
-              step="1"
-              {...lock}
-            />
-            <NumberInput
-              label={t("limits.protection.timesUsual", "Times its usual")}
-              unit="×"
-              value={String(draft.bursts.factor)}
-              onValueChange={(v) => set({ bursts: { ...draft.bursts, factor: number(v) } })}
-              min="2"
-              max="100"
-              step="1"
-              {...lock}
-            />
-          </div>
-        </div>
-        <NumberInput
-          label={t("limits.protection.slowSeconds", "A slowed session's requests wait")}
-          unit={t("limits.protection.seconds", "seconds")}
-          value={String(draft.slow_seconds)}
-          onValueChange={(v) => set({ slow_seconds: number(v) })}
-          min="1"
-          max="60"
-          step="1"
-          {...lock}
-        />
+        <Rule rule="bursts" action={draft.bursts.action} onActionChange={(action) => act("bursts", action)} locked={locked}>
+          <NumberInput
+            label={t("limits.protection.atLeast", "At least")}
+            unit={t("limits.protection.perMinute", "a minute")}
+            value={String(draft.bursts.per_minute)}
+            onValueChange={(v) => set({ bursts: { ...draft.bursts, per_minute: number(v) } })}
+            min="10"
+            step="1"
+            {...lock}
+          />
+          <NumberInput
+            label={t("limits.protection.timesUsual", "Times its usual")}
+            unit="×"
+            value={String(draft.bursts.factor)}
+            onValueChange={(v) => set({ bursts: { ...draft.bursts, factor: number(v) } })}
+            min="2"
+            max="100"
+            step="1"
+            {...lock}
+          />
+        </Rule>
+        {slows && (
+          <NumberInput
+            label={t("limits.protection.slowSeconds", "A slowed session's requests wait")}
+            unit={t("limits.protection.seconds", "seconds")}
+            value={String(draft.slow_seconds)}
+            onValueChange={(v) => set({ slow_seconds: number(v) })}
+            min="1"
+            max="60"
+            step="1"
+            {...lock}
+          />
+        )}
       </div>
     </Dialog>
+  );
+}
+
+/** What it watches, what then happens, and its numbers once something happens. */
+function Rule({
+  rule,
+  action,
+  onActionChange,
+  locked,
+  children,
+}: {
+  rule: RuleId;
+  action: string;
+  onActionChange: (action: string) => void;
+  locked: string | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <div role="group" aria-label={ruleName(rule)} className="flex flex-col gap-8">
+      <div className="flex items-start justify-between gap-16">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <Text weight="medium">{ruleName(rule)}</Text>
+          <Text variant="small" tone="secondary">
+            {ruleHint(rule)}
+          </Text>
+        </div>
+        <Select
+          className="w-160 shrink-0"
+          aria-label={t("limits.protection.actionOf", "{rule}: action", { rule: ruleName(rule) })}
+          fullWidth
+          value={action}
+          onValueChange={onActionChange}
+          options={actions()}
+          {...(locked ? { disabled: true, disabledReason: locked } : {})}
+        />
+      </div>
+      {action !== "off" && <div className="grid grid-cols-2 gap-12">{children}</div>}
+    </div>
   );
 }

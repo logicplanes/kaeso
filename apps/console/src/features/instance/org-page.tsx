@@ -499,45 +499,37 @@ function ScheduleDeletionDialog({ o, days, onClose }: { o: InstanceOrgView; days
     <StepDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={t("instance.deleteNamed", "Delete {name}", { name: o.name })}
+      title={t("instance.deleteNamed", "Delete organization?")}
       tone="danger"
       submitLabel={t("instance.deleteOrg", "Delete organization")}
       submitting={schedule.isPending}
       onSubmit={() => matches && schedule.mutate()}
       steps={[
         {
-          id: "what",
-          title: t("instance.whatHappens", "What happens"),
+          id: "confirm",
           description: t(
             "instance.whatHappensHint",
             "Its keys stop at once; it stays read-only for {count, plural, one {# day} other {# days}}, then goes for good.",
-            {
-              count: days,
-            },
+            { count: days },
           ),
-          content: (
-            <KeyValue
-              items={[
-                { label: t("common.organization", "Organization"), value: o.name },
-                { label: t("common.members", "Members"), value: formatNumber(o.members) },
-                { label: t("common.projects", "Projects"), value: formatNumber(o.projects) },
-              ]}
-            />
-          ),
-        },
-        {
-          id: "confirm",
-          title: t("instance.typeNameToConfirm", "Type its name to confirm"),
-          description: t("instance.scheduleConfirmHint", "Its members and the instance admins are told by email."),
           blockedReason: matches ? undefined : t("instance.typeNameBlocked", "Type {name} to confirm", { name: o.name }),
           content: (
-            <Input
-              aria-label={t("instance.orgName", "Organization name")}
-              placeholder={o.name}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              autoComplete="off"
-            />
+            <div className="flex flex-col gap-16">
+              <KeyValue
+                items={[
+                  { label: t("common.organization", "Organization"), value: o.name },
+                  { label: t("common.members", "Members"), value: formatNumber(o.members) },
+                  { label: t("common.projects", "Projects"), value: formatNumber(o.projects) },
+                  { label: t("instance.toldByEmail", "Told by email"), value: t("instance.toldByEmailWho", "Its members and the instance admins"), wrap: true },
+                ]}
+              />
+              <Input
+                label={t("instance.typeNameBlocked", "Type {name} to confirm", { name: o.name })}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
           ),
         },
       ]}

@@ -316,6 +316,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
     <>
       <StepDialog
         open
+        size="md"
         unsaved={unsaved}
         onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
         result={result}
@@ -325,14 +326,15 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
         onSubmit={() => name.trim() && url.trim() && kinds.length > 0 && create.mutate()}
         steps={[
           {
-            id: "where",
-            title: t("org.webhooks.where", "Where do events go?"),
-            description: t("org.webhooks.whereHint", "An https address, or http to a network this install allows."),
+            id: "webhook",
+            description: t("org.webhooks.whereHint", "Events go to an https address, or to http in a network this install allows."),
             blockedReason: !name.trim()
               ? t("org.webhooks.nameIt", "Give the webhook a name")
               : !url.trim()
                 ? t("org.webhooks.urlNeeded", "Enter the receiver's URL")
-                : undefined,
+                : kinds.length === 0
+                  ? t("org.webhooks.chooseKinds", "Choose at least one notice")
+                  : undefined,
             content: (
               <div className="flex flex-col gap-16">
                 <Input
@@ -359,23 +361,6 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
                     { value: "slack", label: t("org.webhooks.formatSlackHint", "Slack: one line of text, for chat") },
                   ]}
                 />
-              </div>
-            ),
-          },
-          {
-            id: "what",
-            title: t("org.webhooks.what", "What does it receive?"),
-            description: t("org.webhooks.whatHint", "Whatever people chose for their own emails, the webhook gets these."),
-            blockedReason: kinds.length === 0 ? t("org.webhooks.chooseKinds", "Choose at least one notice") : undefined,
-            content: (
-              <div className="flex flex-col gap-16">
-                <Field label={t("org.webhooks.receives", "Receives")}>
-                  <CheckboxGroup aria-label={t("org.webhooks.receives", "Receives")} value={kinds} onValueChange={setKinds}>
-                    {WEBHOOK_KINDS.map((k) => (
-                      <Checkbox key={k} value={k} label={kindName(k, k)} />
-                    ))}
-                  </CheckboxGroup>
-                </Field>
                 <Select
                   label={t("org.webhooks.project", "Events of")}
                   fullWidth
@@ -386,6 +371,15 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
                     ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name })),
                   ]}
                 />
+                <Field label={t("org.webhooks.receives", "Receives")}>
+                  <CheckboxGroup aria-label={t("org.webhooks.receives", "Receives")} value={kinds} onValueChange={setKinds}>
+                    <div className="grid grid-cols-1 gap-x-16 sm:grid-cols-2">
+                      {WEBHOOK_KINDS.map((k) => (
+                        <Checkbox key={k} value={k} label={kindName(k, k)} />
+                      ))}
+                    </div>
+                  </CheckboxGroup>
+                </Field>
               </div>
             ),
           },

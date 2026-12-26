@@ -40,40 +40,33 @@ export function DeleteNowDialog({ org, onClose, inTable = false }: { org: Instan
     <StepDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={t("instance.deleteOrgNow", "Delete {name} now", { name: org.name })}
+      title={t("instance.deleteOrgNow", "Delete organization now?")}
       tone="danger"
       submitLabel={t("instance.deleteNow", "Delete now")}
       submitting={remove.isPending}
       onSubmit={() => matches && remove.mutate()}
       steps={[
         {
-          id: "what",
-          title: t("instance.whatIsDeleted", "What is deleted"),
-          description: t("instance.whatIsDeletedHint", "Projects, keys, provider keys, settings, usage and logs, for good."),
-          content: (
-            <KeyValue
-              items={[
-                { label: t("common.organization", "Organization"), value: org.name },
-                { label: t("common.members", "Members"), value: formatNumber(org.members) },
-                { label: t("common.projects", "Projects"), value: formatNumber(org.projects) },
-                ...(org.deletion_due_at ? [{ label: t("instance.scheduledFor", "Scheduled for"), value: formatDate(org.deletion_due_at) }] : []),
-              ]}
-            />
-          ),
-        },
-        {
           id: "confirm",
-          title: t("instance.typeNameToConfirm", "Type its name to confirm"),
-          description: t("instance.deleteNowConfirmHint", "This can't be undone; members lose it at once."),
+          description: t("instance.whatIsDeletedHint", "Projects, keys, provider keys, settings, usage and logs go for good, at once."),
           blockedReason: matches ? undefined : t("instance.typeNameBlocked", "Type {name} to confirm", { name: org.name }),
           content: (
-            <Input
-              aria-label={t("instance.orgName", "Organization name")}
-              placeholder={org.name}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              autoComplete="off"
-            />
+            <div className="flex flex-col gap-16">
+              <KeyValue
+                items={[
+                  { label: t("common.organization", "Organization"), value: org.name },
+                  { label: t("common.members", "Members"), value: formatNumber(org.members) },
+                  { label: t("common.projects", "Projects"), value: formatNumber(org.projects) },
+                  ...(org.deletion_due_at ? [{ label: t("instance.scheduledFor", "Scheduled for"), value: formatDate(org.deletion_due_at) }] : []),
+                ]}
+              />
+              <Input
+                label={t("instance.typeNameBlocked", "Type {name} to confirm", { name: org.name })}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
           ),
         },
       ]}
