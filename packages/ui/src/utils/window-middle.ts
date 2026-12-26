@@ -1,5 +1,5 @@
 /** The room over a dialog that opens in the middle of the window (`dialog-middle`); one at a phone's foot has none. */
-const roomOver = (box: HTMLElement) => {
+export const roomOver = (box: HTMLElement) => {
   const room = box.parentElement;
   return room && getComputedStyle(room, "::before").content !== "none" ? room : null;
 };

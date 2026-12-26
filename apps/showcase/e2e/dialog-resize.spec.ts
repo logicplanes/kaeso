@@ -86,7 +86,7 @@ async function geometry(dialog: Locator) {
     return {
       height: r.height,
       width: r.width,
-      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight), innerWidth < phone ? Infinity : innerHeight - r.top - 24),
+      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight)),
       cx: r.left + r.width / 2 - innerWidth / 2,
       cy: r.top + r.height / 2 - innerHeight / 2,
       top: r.top,

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { findPlace } from "./window-middle.js";
+import { findPlace, roomOver } from "./window-middle.js";
 
 interface Size {
   w: number;
@@ -42,7 +42,7 @@ export function resizeSources(box: Element): Element[] {
 
 /** Moves a box to the size its content takes. One with a `page` stands in the middle of the window: its head stays where it opened,
     and another page that would stand far from the middle finds it anew, in the same movement. */
-export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void) | undefined, page?: number | undefined) {
+export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void) | undefined, page?: string | undefined) {
   const settled = useRef(onSettle);
   const sync = useRef<((turned?: boolean) => void) | null>(null);
   const shown = useRef(page);
@@ -101,7 +101,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       const style = getComputedStyle(box);
       const duration = ms(style.getPropertyValue("--k-duration-dialog"));
       const easing = style.getPropertyValue("--k-ease-drawer").trim() || "ease-out";
-      if (running && origin && size && near(to, size)) return play(origin, to, duration, easing, at);
+      if (running && origin && size && near(to, size) && Math.abs(to.top - size.top) < 0.5) return play(origin, to, duration, easing, at);
       size = to;
       const resized = view !== (view = viewport());
       if (
@@ -138,11 +138,15 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     box.addEventListener("pointerdown", hold);
     // A window of another size has another middle.
     const recentre = () => {
+      if (!roomOver(box)) return;
       stop();
       findPlace(box);
       size = sizeOf(box);
+      view = viewport();
+      settled.current?.();
     };
     if (centred) window.addEventListener("resize", recentre);
+    else box.parentElement?.style.removeProperty("--k-head");
     const observer = new ResizeObserver(() => change());
     sync.current = (turned) => {
       const now = new Set(resizeSources(box));

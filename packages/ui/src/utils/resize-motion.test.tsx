@@ -44,7 +44,7 @@ let runs: FakeAnimation[] = [];
 const ROOM = 24;
 let above = '""';
 
-function Box({ rows, onSettle, page }: { rows: string[]; onSettle?: () => void; page?: number }) {
+function Box({ rows, onSettle, page }: { rows: string[]; onSettle?: () => void; page?: string | undefined }) {
   const [box, setBox] = useState<HTMLElement | null>(null);
   useResizeMotion(box, onSettle, page);
   return (
@@ -323,11 +323,11 @@ describe("a box that stands in the middle of the window", () => {
     return ROOM + (head ? Math.min(Number(head[1]), free) : free / 2);
   };
   const open = () => {
-    const view = render(<Box rows={["Name"]} page={0} />);
+    const view = render(<Box rows={["Name"]} page="0" />);
     observer().fire();
     return view;
   };
-  const turn = (view: ReturnType<typeof render>, page: number, h: number) => {
+  const turn = (view: ReturnType<typeof render>, page: string | undefined, h: number) => {
     size = { w: 560, h };
     view.rerender(<Box rows={["Name"]} page={page} />);
   };
@@ -355,10 +355,10 @@ describe("a box that stands in the middle of the window", () => {
   });
   it("finds the middle again with another page, in one movement with its size, and stays where that is near", () => {
     const view = open();
-    turn(view, 1, 260);
+    turn(view, "1", 260);
     expect(box().offsetTop, "20px off").toBe(234);
     finish(runs[0]!);
-    turn(view, 2, 500);
+    turn(view, "2", 500);
     expect(box().offsetTop).toBe(134);
     expect(runs[1]!.keyframes).toEqual([
       { width: "560px", height: "260px", marginTop: "100px" },
@@ -367,11 +367,11 @@ describe("a box that stands in the middle of the window", () => {
   });
   it("holds a page that was too tall for its head at the place it rose to, so the next one starts from there", () => {
     const view = open();
-    turn(view, 1, 720);
+    turn(view, "1", 720);
     expect(box().offsetTop).toBe(24);
     expect(runs[0]!.keyframes[0]).toHaveProperty("marginTop", "210px");
     finish(runs[0]!);
-    turn(view, 0, 300);
+    turn(view, "0", 300);
     expect(box().offsetTop).toBe(234);
     expect(runs[1]!.keyframes[0]).toHaveProperty("marginTop", "-210px");
   });
@@ -386,16 +386,48 @@ describe("a box that stands in the middle of the window", () => {
   it("doesn't move while it closes, nor where it has no room over it, as at a phone's foot", () => {
     const view = open();
     box().setAttribute("data-ending-style", "");
-    turn(view, 1, 600);
+    turn(view, "1", 600);
     expect(box().offsetTop).toBe(144);
     expect(runs).toEqual([]);
     view.unmount();
     above = "none";
     size = { w: 560, h: 300 };
     const phone = open();
-    turn(phone, 1, 600);
+    turn(phone, "1", 600);
     expect(room().style.getPropertyValue("--k-head")).toBe("");
     expect(runs[0]!.keyframes[0]).not.toHaveProperty("marginTop");
+  });
+  it("takes the next change up again after the window changed its size, and says that it has settled", () => {
+    const settled = vi.fn();
+    render(<Box rows={["Name"]} page="0" onSettle={settled} />);
+    observer().fire();
+    change({ h: 400 });
+    settled.mockClear();
+    resizeWindow(1000);
+    expect(settled).toHaveBeenCalledOnce();
+    change({ h: 460 });
+    expect(runs).toHaveLength(2);
+  });
+  it("goes on moving at a phone's foot when the window changes its size", () => {
+    above = "none";
+    open();
+    change({ h: 400 });
+    resizeWindow(600);
+    expect(runs[0]!.cancelled).toBe(false);
+  });
+  it("starts anew from where it is when a page has the very height it was growing to, but another place", () => {
+    const view = open();
+    change({ h: 500 });
+    reached = { w: 560, h: 380 };
+    turn(view, "1", 500);
+    expect(box().offsetTop).toBe(134);
+    expect(runs[1]!.keyframes[0]).toEqual({ width: "560px", height: "380px", marginTop: "100px" });
+  });
+  it("gives the room over it back to the stylesheet when it stands in the middle no more", () => {
+    const view = open();
+    expect(room().style.getPropertyValue("--k-head")).toBe("0 1 210px");
+    turn(view, undefined, 300);
+    expect(room().style.getPropertyValue("--k-head")).toBe("");
   });
   it("leaves a box without a page alone", () => {
     render(<Box rows={["Name"]} />);

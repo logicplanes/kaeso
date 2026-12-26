@@ -76,8 +76,7 @@ window.kaesoResize = {
     return {
       height: r.height,
       width: r.width,
-      // Beyond a phone it keeps 24px to the window's foot, and what needs more scrolls.
-      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight), matchMedia("(pointer: coarse) and (max-width: 639px)").matches ? Infinity : innerHeight - r.top - 24),
+      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight)),
       cx: r.left + r.width / 2 - innerWidth / 2,
       cy: r.top + r.height / 2 - innerHeight / 2,
       top: r.top,
@@ -339,7 +338,7 @@ for (const [viewport, colorScheme] of [
 ] as const) {
   test.describe(() => {
     test.use({ hasTouch: viewport.width < 640 });
-    test(`two-factor setup turns into the recovery codes in the same dialog, its head held or on a phone its foot (${viewport.width}px, ${colorScheme})`, async ({
+    test(`two-factor setup turns into the recovery codes in the same dialog, in the middle of the window or on a phone at its foot (${viewport.width}px, ${colorScheme})`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme });
@@ -351,15 +350,14 @@ for (const [viewport, colorScheme] of [
       const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
       await expect(dialog.getByRole("img", { name: "QR code to add Kaeso to an authenticator app" })).toBeVisible();
       await anchoredAtNaturalSize(page, dialog);
-      const top = await heldTop(page, dialog);
       const secret = ((await dialog.locator("code").first().textContent()) ?? "").replace(/ /g, "");
       const motion = await record(page, async () => {
         await dialog.getByRole("textbox", { name: "Code from the app" }).fill(totp(secret));
         await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();
       });
       const codes = page.getByRole("dialog", { name: "Store your recovery codes" });
-      expect(top === null ? footHeld(motion) : motion.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
-      if (moved(motion)) expectAnchoredAndSmooth(motion, top);
+      expectTurned(motion, viewport.width < 640, viewport.height);
+      if (moved(motion)) expectSmooth(motion, "h");
       await anchoredAtNaturalSize(page, codes);
       await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();
       const recovery = (await codes.locator("pre").first().innerText()).trim().split(/\s+/)[0] ?? "";

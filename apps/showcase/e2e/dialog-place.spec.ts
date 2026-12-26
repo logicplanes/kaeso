@@ -73,6 +73,7 @@ test("a dialog grows downwards from where it opened, rises only 24px over the wi
   const risen = await place(page);
   expect(risen.top).toBeLessThan(low.top);
   expect(risen.bottom).toBe(24);
+  expect(risen.height, "it rises before its body scrolls").toBe(grown.height);
 
   await page.setViewportSize({ width: 1000, height: 800 });
   const wide = await place(page);
