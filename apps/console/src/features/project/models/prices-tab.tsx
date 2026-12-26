@@ -50,7 +50,7 @@ import { usePartyName } from "../keys/party";
 import { CSV_PRICES, parsePricesCsv, pricesCsv, type ParsedPrices } from "./price-csv";
 import { t } from "~/i18n";
 import { CodeText } from "~/kaeso/code-text";
-import { useEdited } from "~/kaeso/unsaved";
+import { askIf, useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 
 type PriceKey = (typeof CSV_PRICES)[number];
@@ -794,6 +794,7 @@ function kpmrPlaceholder(price: string, prices: Prices): string {
 function RemoveDialog({ org, project, row, onClose }: { org: string; project: string; row: ProjectPriceView; onClose: (done: boolean) => void }) {
   const [starts, setStarts] = useState<Starts>("now");
   const [day, setDay] = useState<Date | null>(null);
+  const unsaved = useEdited([starts, day]);
   const remove = useApiMutation({
     mutationFn: async () =>
       data(
@@ -817,6 +818,7 @@ function RemoveDialog({ org, project, row, onClose }: { org: string; project: st
   return (
     <Dialog
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose(false)}
       busy={remove.isPending}
       size="sm"
@@ -851,6 +853,7 @@ function RemoveDialog({ org, project, row, onClose }: { org: string; project: st
 function ImportDialog({ org, project, rows, onClose }: { org: string; project: string; rows: readonly ProjectPriceView[]; onClose: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+  const unsaved = askIf(!!file);
   const [now] = useState(() => new Date());
   const parsed = useMemo(() => (file ? parsePricesCsv(file.text, now, rows) : null), [file, now, rows]);
   const upload = useApiMutation({
@@ -881,6 +884,7 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
   return (
     <Dialog
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       busy={upload.isPending}
       size="sm"

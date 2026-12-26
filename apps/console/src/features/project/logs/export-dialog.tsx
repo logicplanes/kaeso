@@ -17,6 +17,7 @@ import {
   type ExportNames,
   type ToolExportNames,
 } from "./export";
+import { useEdited } from "~/kaeso/unsaved";
 
 interface DialogProps {
   org: string;
@@ -88,11 +89,13 @@ interface StepsProps extends DialogProps {
 
 function ExportSteps({ org, project, canContent, open, onClose, title, summary, applied, jsonlHint, contentHint, progress, done, request }: StepsProps) {
   const [format, setFormat] = useState<ExportFormat>("csv");
+  const unsaved = useEdited(format);
   const needs = useNeedsRight(org, project);
   return (
     <StepDialog
       open={open}
       onOpenChange={(next) => !next && onClose()}
+      unsaved={unsaved}
       title={title}
       submitLabel={common.export()}
       onSubmit={() => {

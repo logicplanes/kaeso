@@ -34,6 +34,7 @@ import { t } from "~/i18n";
 import { dayWithinYear } from "~/format/short-date";
 import { cellWidth, columnWidth } from "~/format/text-width";
 import { PageFilters } from "~/shell/settings-page";
+import { useEdited } from "~/kaeso/unsaved";
 
 const STATE_MAX = 208;
 const BADGE_PADDING = 16;
@@ -289,6 +290,7 @@ function CreateOrgDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [owner, setOwner] = useState<string | null>(null);
+  const unsaved = useEdited([name, owner]);
   const [query, setQuery] = useState("");
   const users = useInfiniteQuery({ ...instanceUsersQuery(query, "active"), placeholderData: keepPreviousData });
   const options = (users.data?.pages.flatMap((p) => p.data) ?? []).map((u) => ({
@@ -311,6 +313,7 @@ function CreateOrgDialog({ onClose }: { onClose: () => void }) {
     <Dialog
       busy={create.isPending}
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("instance.createOrg", "Create organization")}

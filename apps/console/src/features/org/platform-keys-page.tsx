@@ -320,6 +320,7 @@ function RotatePlatformKeyDialog({ org, k, onClose }: { org: string; k: OrgKeyVi
         submitLabel={t("org.platformKeys.rotateKey", "Rotate key")}
         submitting={rotate.isPending}
         onSubmit={() => choices.ready && rotate.mutate(choices.body)}
+        unsaved={choices.unsaved}
         steps={rotationSteps(choices, k.name, maxDays, "org")}
       />
       {reveal.confirm}

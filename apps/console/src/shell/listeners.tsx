@@ -107,9 +107,10 @@ function takePlace(place: number): () => void {
   return stop;
 }
 
-const hasWindow = () => !!document.querySelector("[data-phone-layer][data-open] [data-dialog-frame]");
+const hasWindow = () => !!document.querySelector("[data-phone-layer][data-open]:is([role=alertdialog], :has([data-dialog-frame]))");
 
-// Back closes the window on the page before it leaves the page, and that asks first when something was entered. On a phone,
+// Back closes the window or the question on the page before it leaves the page: a window asks first when something was entered,
+// and a question is answered with Cancel. On a phone,
 // where back is a gesture, it closes whatever lies on the page, as in an app.
 function BackClosesLayers() {
   const router = useRouter();

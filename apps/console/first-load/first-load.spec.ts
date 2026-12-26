@@ -1,4 +1,4 @@
-import { expect, type Browser, type Request } from "@playwright/test";
+import { expect, type Browser, type Page as Tab, type Request } from "@playwright/test";
 import { ORIGIN, test, type Answers } from "./answers";
 import { inPage } from "./browser.js";
 import { file, frames, lazyFiles, pageFiles } from "./build";
@@ -15,10 +15,12 @@ interface Load {
   last?: string;
   /** A file the server no longer has. */
   gone?: string;
+  /** What to look at once the page stands. */
+  then?: (tab: Tab) => Promise<void>;
 }
 
 /** Opens a page in a browser that has never seen the console, and says what went wrong on the way. */
-async function load(browser: Browser, answers: Answers, page: Page, { frame, last, gone }: Load = {}) {
+async function load(browser: Browser, answers: Answers, page: Page, { frame, last, gone, then }: Load = {}) {
   const signedIn = page.path !== "/sign-in";
   answers.serve(ORIGIN + page.path, signedIn);
   const context = await browser.newContext();
@@ -71,6 +73,7 @@ async function load(browser: Browser, answers: Answers, page: Page, { frame, las
     }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
+  if (!problems.length) await then?.(tab);
   const missing = answers.missing();
   if (missing.length) problems.push(`asked for what src/test/first-load.ts doesn't answer: ${missing.join(", ")}`);
   await context.close();
@@ -99,15 +102,18 @@ for (const [index, page] of PAGES.entries()) {
 }
 
 test("the sign-in stands before the names of the other pages' files are asked for, and another page asks for them first", async ({ browser, answers }) => {
+  const known = (tab: Tab) => tab.waitForFunction("globalThis.kaesoFiles?.length > 100", undefined, { timeout: 10_000 }).then(() => undefined);
   for (const page of PAGES.filter(({ name }) => name === "sign-in" || name === "limits")) {
-    const { problems, files } = await load(browser, answers, page);
+    const { problems, files } = await load(browser, answers, page, { then: known });
     expect(problems).toEqual([]);
-    const at = files.indexOf(pageFiles);
+    const names = files.indexOf(pageFiles);
     const own = files.findIndex((path) => lazyFiles.has(path) && path !== pageFiles);
-    expect(page.name === "limits" ? at >= 0 && at < own : at < 0 || at > own, `${page.name}: ${files.join(", ")}`).toBe(true);
+    expect(own, page.name).toBeGreaterThanOrEqual(0);
+    expect(names < own, `${page.name}: ${files.join(", ")}`).toBe(page.name === "limits");
   }
 });
 
-test("a page opens without the names of the pages' files, as after an update that took them away", async ({ browser, answers }) => {
-  for (const page of PAGES) expect((await load(browser, answers, page, { gone: pageFiles })).problems, page.name).toEqual([]);
-});
+for (const page of PAGES)
+  test(`${page.name}: opens without the names of the pages' files, as after an update that took them away`, async ({ browser, answers }) => {
+    expect((await load(browser, answers, page, { gone: pageFiles })).problems).toEqual([]);
+  });

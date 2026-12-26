@@ -26,7 +26,7 @@ import { asKeyState, usePartyName } from "./party";
 import { useProjectRights } from "~/auth/rights";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
-import { leaveUnsaved } from "~/kaeso/unsaved";
+import { leaveUnsaved, useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { archiveKeyHint } from "~/kaeso/archive-key";
 
@@ -291,6 +291,7 @@ function RenameKeyDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const [name, setName] = useState(k.name);
+  const unsaved = useEdited([name]);
   const trimmed = name.trim();
   const rename = useApiMutation({
     mutationFn: () => run(trimmed),
@@ -309,6 +310,7 @@ function RenameKeyDialog({
     <Dialog
       busy={rename.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={onOpenChange}
       size="sm"
       title={t("keys.renameTitle", "Rename key")}
@@ -381,6 +383,7 @@ function RotateKeyFlow({ org, project, k, open, onClose }: { org: string; projec
         submitLabel={t("keys.rotateKey", "Rotate key")}
         submitting={rotate.isPending}
         onSubmit={() => choices.ready && rotate.mutate(choices.body)}
+        unsaved={choices.unsaved}
         steps={rotationSteps(choices, k.name, maxDays, "project")}
       />
       {reveal.confirm}

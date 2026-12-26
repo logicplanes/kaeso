@@ -16,6 +16,7 @@ import { CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-contro
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 import { NO_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorMissing, type SecondFactorValue } from "./second-factor";
+import { useEdited } from "~/kaeso/unsaved";
 
 export function ProfilePage() {
   const me = useQuery(meQuery);
@@ -168,6 +169,7 @@ function ChangeEmailDialog({
 }) {
   const [next, setNext] = useState("");
   const [factor, setFactor] = useState<SecondFactorValue>(NO_SECOND_FACTOR);
+  const unsaved = useEdited([next, factor]);
   const reason = !next.trim() ? t("account.enterNewEmail", "Enter the new address") : twoFactor ? secondFactorMissing(factor) : undefined;
   const ready = !reason;
   const change = useApiMutation({
@@ -182,6 +184,7 @@ function ChangeEmailDialog({
     <Dialog
       busy={change.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={setOpen}
       size="sm"
       title={t("account.changeEmail", "Change email")}

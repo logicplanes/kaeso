@@ -1,8 +1,9 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
+import { sessionItem } from "~/test/fixtures/instance-account";
 import { apiKey, projectData, projectMember, projectPath } from "~/test/fixtures/project";
-import { requests } from "~/test/network";
+import { on, requests } from "~/test/network";
 import { asPhone, onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
@@ -157,5 +158,22 @@ describe("the browser's Back on a computer", () => {
 
     act(() => router.history.back());
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("limits")));
+  });
+
+  it("answers a question with Cancel first, and never confirms it", async () => {
+    signedIn();
+    on("GET", "me/sessions", { data: [sessionItem(), sessionItem({ id: "ses_laptop", current: false })] });
+    const { user, router } = await renderApp("/settings/account/appearance");
+    await act(() => router.navigate({ href: "/settings/account/sessions" }));
+    await user.click(await screen.findByRole("button", { name: "End session" }));
+    await screen.findByRole("alertdialog", { name: "End this session?" });
+
+    act(() => router.history.back());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(router.state.location.pathname).toBe("/settings/account/sessions");
+    expect(requests("DELETE", "me/sessions/:session")).toHaveLength(0);
+
+    act(() => router.history.back());
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/account/appearance"));
   });
 });

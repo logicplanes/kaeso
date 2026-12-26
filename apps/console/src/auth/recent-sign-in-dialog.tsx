@@ -26,6 +26,7 @@ import {
   type TotpChallenge,
 } from "./sign-in-api";
 import { showSsoError } from "./sso-errors";
+import { useEdited } from "~/kaeso/unsaved";
 
 type Step =
   | { kind: "choose" }
@@ -73,6 +74,7 @@ export default function RecentSignInDialog() {
   const [step, setStep] = useState<Step>({ kind: "choose" });
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const unsaved = useEdited([password, code]);
   const [busy, setBusy] = useState(false);
   const email = session.user.email ?? "";
   const loading = confirm.isPending || (shell && methods.isPending);
@@ -253,6 +255,7 @@ export default function RecentSignInDialog() {
     <Dialog
       busy={busy}
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && cancel()}
       size="sm"
       title={withoutSso ? t("auth.other.title", "Sign in another way") : t("auth.recent.title", "Sign in again to continue")}

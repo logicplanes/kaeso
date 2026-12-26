@@ -381,7 +381,7 @@ describe("RouteEditorPage", () => {
     expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast"));
   });
 
-  it("goes one page back after Leave, however often Back was pressed while it asked", async () => {
+  it("answers another Back with Cancel while it asks, and goes one page back after Leave", async () => {
     setUp();
     const { user, router } = await renderApp(projectPath("limits"));
     await act(() => router.navigate({ href: projectPath("keys") }));
@@ -390,11 +390,15 @@ describe("RouteEditorPage", () => {
     await user.click(screen.getByRole("button", { name: "Remove step" }));
     act(() => router.history.back());
     const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
-    // The address is the editor's again while it asks, so another Back asks the same question.
+    // The address is the editor's again while it asks, so another Back can't skip a page.
     await waitFor(() => expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast")));
     act(() => router.history.back());
+    await waitFor(() => expect(ask).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast"));
+    act(() => router.history.back());
+    const again = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
     await waitFor(() => expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast")));
-    await user.click(within(ask).getByRole("button", { name: "Leave" }));
+    await user.click(within(again).getByRole("button", { name: "Leave" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("keys")));
   });
 

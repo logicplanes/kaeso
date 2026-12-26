@@ -37,6 +37,7 @@ import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { t } from "~/i18n";
 import { orgSignIn } from "./sign-in";
 import { PageSection } from "~/shell/settings-page";
+import { useEdited } from "~/kaeso/unsaved";
 
 const TOUCHED = [["instance", "orgs"], ["session"], ["me", "memberships"]];
 
@@ -289,6 +290,7 @@ function AppointOwnerDialog({
 }) {
   const session = useSession();
   const [user, setUser] = useState<string | null>(null);
+  const unsaved = useEdited([user]);
   const [query, setQuery] = useState("");
   const users = useInfiniteQuery({ ...instanceUsersQuery(query, "active"), enabled: open, placeholderData: keepPreviousData });
   const me = session.user.id;
@@ -308,6 +310,7 @@ function AppointOwnerDialog({
     <Dialog
       busy={appoint.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={setOpen}
       size="sm"
       title={t("instance.addOwnerTitle", "Add owner")}
@@ -410,6 +413,7 @@ function Rename({ o }: { o: InstanceOrgView }) {
 
 function RenameDialog({ o, open, onOpenChange }: { o: InstanceOrgView; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [name, setName] = useState(o.name);
+  const unsaved = useEdited([name]);
   const trimmed = name.trim();
   const rename = useApiMutation({
     mutationFn: async () => data(await api.PATCH("/platform/v1/instance/orgs/{org}", { params: { path: { org: o.id } }, body: { name: trimmed } })),
@@ -431,6 +435,7 @@ function RenameDialog({ o, open, onOpenChange }: { o: InstanceOrgView; open: boo
     <Dialog
       busy={rename.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={onOpenChange}
       size="sm"
       title={t("instance.renameOrg", "Rename organization")}

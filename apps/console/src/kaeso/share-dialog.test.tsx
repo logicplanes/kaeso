@@ -194,6 +194,7 @@ describe("sharing a page as a read-only link", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "Title" }), " ");
     expect(create, "spaces are no title").toHaveAttribute("aria-disabled", "true");
     await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Close without saving" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Share a read-only link" })).not.toBeInTheDocument());
     expect(requests("POST", LINKS)).toHaveLength(0);
   });

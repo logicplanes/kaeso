@@ -456,6 +456,11 @@ describe("KeySheet", () => {
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate" }));
     const dialog = await screen.findByRole("dialog", { name: /Rotate key/ });
+    await user.click(within(dialog).getByRole("combobox", { name: "The old key stops" }));
+    await user.click(await screen.findByRole("option", { name: "Immediately" }));
+    await user.click([...document.querySelectorAll("[data-backdrop]")].at(-1) as Element);
+    const ask = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await user.click(within(ask).getByRole("button", { name: "Go back" }));
     await user.click(await within(dialog).findByRole("combobox", { name: "The new key expires" }));
     await user.click(await screen.findByRole("option", { name: "On a date" }));
     await hoverReason(user, within(dialog).getByRole("button", { name: "Rotate key" }), "Pick the day it expires");
@@ -463,7 +468,7 @@ describe("KeySheet", () => {
     await user.click(await screen.findByRole("option", { name: "Never" }));
     await user.click(within(dialog).getByRole("button", { name: "Rotate key" }));
     expect(await screen.findByRole("dialog", { name: "Key rotated" })).toBeInTheDocument();
-    expect(requests("POST", `${KEY}/rotate`).map((r) => r.body)).toEqual([{ grace_hours: 24 }]);
+    expect(requests("POST", `${KEY}/rotate`).map((r) => r.body)).toEqual([{ grace_hours: 0 }]);
     await user.keyboard("{Escape}");
     expect(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).toBeInTheDocument();
   });

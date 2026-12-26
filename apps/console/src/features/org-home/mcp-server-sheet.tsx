@@ -555,6 +555,7 @@ function ServerProjectsDialog({
   onClose: () => void;
 }) {
   const [chosen, setChosen] = useState<string[]>(server.projects);
+  const unsaved = useEdited([chosen]);
   const save = useApiMutation({
     mutationFn: async () =>
       data(
@@ -577,6 +578,7 @@ function ServerProjectsDialog({
     <Dialog
       busy={save.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("orgHome.mcp.projectsTitle", "Projects that use it")}

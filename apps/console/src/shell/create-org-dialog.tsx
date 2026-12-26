@@ -9,11 +9,13 @@ import { useApiMutation } from "~/auth/mutation";
 import { membershipsQuery, sessionQuery } from "~/auth/session";
 import { t } from "~/i18n";
 import { disabledUntil } from "~/shell/disabled-until";
+import { useEdited } from "~/kaeso/unsaved";
 
 export default function CreateOrgDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  const unsaved = useEdited([name]);
   const create = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/me/orgs", { body: { name: name.trim() } })),
     invalidates: [sessionQuery.queryKey, membershipsQuery.queryKey],
@@ -33,6 +35,7 @@ export default function CreateOrgDialog({ onClose }: { onClose: () => void }) {
     <Dialog
       busy={create.isPending}
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("shell.createOrg", "Create organization")}

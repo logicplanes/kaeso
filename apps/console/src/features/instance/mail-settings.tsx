@@ -5,6 +5,7 @@ import type { SettingsView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 
 const transportName = (transport: string) =>
   transport === "smtp" ? t("instance.transportSmtp", "SMTP server") : transport === "log" ? t("instance.transportLog", "Gateway log") : transport;
@@ -44,6 +45,7 @@ export function Mail({ settings }: { settings: SettingsView }) {
 
 function TestEmailDialog({ open, onOpenChange: setOpen }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [to, setTo] = useState("");
+  const unsaved = useEdited([to]);
   const send = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/instance/settings/test-email", { body: to.trim() ? { to: to.trim() } : {} })),
     onSuccess: (r) => {
@@ -57,6 +59,7 @@ function TestEmailDialog({ open, onOpenChange: setOpen }: { open: boolean; onOpe
     <Dialog
       busy={send.isPending}
       open={open}
+      unsaved={unsaved}
       onOpenChange={setOpen}
       size="sm"
       title={t("instance.sendTestEmail", "Send test email")}

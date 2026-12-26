@@ -1708,6 +1708,7 @@ describe("Export dialog", () => {
     await user.click(within(dialog).getByRole("radio", { name: "JSON Lines", description: /^Metadata/ }));
     expect(within(dialog).getByRole("radio", { name: "JSON Lines", description: /^Metadata/ })).toBeChecked();
     await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Close without saving" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Export requests" })).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Export" }));
     const again = await screen.findByRole("dialog", { name: "Export requests" });
