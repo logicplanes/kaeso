@@ -128,12 +128,26 @@ test("an SVG holds no script, no outside reference and nothing that follows the 
     ["<text>Example</text>", /live text/],
     ['<s:script xmlns:s="http://www.w3.org/2000/svg">1</s:script>', /s:script/],
     ["<foreignObject/>", /foreignObject/],
+    ["<!-- <script> -->", /a comment/],
+    ["<!-<!---->-<script>1</script>", /a comment/],
+    [`<g id=' xmlns="'/><script>1</script><g id='"'/>`, /<script>/],
+    ['<é:script xmlns:é="http://www.w3.org/2000/svg">1</é:script>', /é:script/],
+    ['<g xmlns:a="https://example.com/a"/>', /outside reference/],
+    ['<g fill="a"onload="x()"/>', /a script/],
+    ['<g/onload="x()"/>', /a script/],
+    ['<image href="data:image/svg+xml;base64,PHN2Zz4="/>', /outside reference/],
+    ['<rect style="fill:u&#114;l(a.svg)"/>', /an escaped character/],
+    ["<style>rect{fill:\\75rl(a.svg)}</style>", /an escaped character/],
+    ['<g id="&#0114;"/>', /an escaped character/],
+    ['<g id="&#x72;"/>', /an escaped character/],
     ['<rect fill="u"><animate values="https://example.com"/></rect>', /animate/],
     ["<style>rect{fill:light-dark(red,blue)}</style>", /follows the computer/],
     ['<style>rect{mask:image-set("a.png" 1x)}</style>', /outside reference/],
   ])
     assert.match(unsafe(SVG.replace("</svg>", `${bad}</svg>`)).join(), what);
   assert.deepEqual(unsafe(SVG.replace("</svg>", '<use href="#a"/><g fill="url(#b)"/></svg>')), []);
+  assert.deepEqual(unsafe(SVG.replace("</svg>", '<image href="data:image/png;base64,ab//cd=="/></svg>')), []);
+  assert.deepEqual(unsafe(SVG.replace("</svg>", '<g id="&#231;&#30334;"/></svg>')), []);
   assert.match(unsafe(`<!DOCTYPE svg [<!ENTITY a "b">]>${SVG}`).join(), /entity/);
   assert.match(unsafe("<svg/>").join(), /no viewBox/);
 });

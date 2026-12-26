@@ -66,22 +66,25 @@ const DRAWS = new Set(
   ).split(" "),
 );
 
-/** What in an SVG could run, load something or look different from the owner's file. */
+// The only addresses with "//" a drawing may hold: the two names of its own format, and a picture's base64 letters.
+const NAMESPACE = /\sxmlns(?::\w+)?=(["'])http:\/\/www\.w3\.org\/(?:2000\/svg|1999\/xlink)\1/g;
+const PICTURE = /href\s*=\s*(["'])data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=\s]*\1/g;
+
+// A CSS escape, or a character reference that can stand for a letter or sign of the code. One above 127 only writes a name.
+const ESCAPED = /\\|&#(?!(?:12[89]|1[3-9]\d|[2-9]\d\d|[1-9]\d{3,});)/;
+
+/** What in an SVG could run, load something or look different from the owner's file. Such a file is refused, never cleaned. */
 export function unsafe(svg) {
   const found = new Set();
-  const text = svg.replace(/<!--[\s\S]*?-->/g, "").replace(/\sxmlns(:\w+)?=("[^"]*"|'[^']*')/g, "");
-  if (/<!(?:DOCTYPE|ENTITY)|<!\[CDATA\[|<\?(?!xml )/i.test(text)) found.add("a document type, an entity or a processing instruction");
-  for (const [, name] of text.matchAll(/<([\w:.-]+)/g))
+  if (/<!|<\?(?!xml )/.test(svg)) found.add("a comment, a document type, an entity or a processing instruction");
+  if (ESCAPED.test(svg)) found.add("an escaped character, which can hide a script or an address");
+  for (const [, name] of svg.matchAll(/<(?![/?!])([^\s/>]*)/g))
     if (!DRAWS.has(name)) found.add(name === "text" ? "live text, which needs a font" : `<${name}>, which no drawing needs`);
-  if (/\son[a-z]+\s*=|javascript:/i.test(text)) found.add("a script");
-  if (
-    /(?:href|src)\s*=\s*["'](?!#|data:image\/(?:png|jpeg|webp);)|url\(\s*["']?(?!#)|@import|image-set|\/\//i.test(
-      text.replace(/(?:href|src)\s*=\s*"data:image\/[^"]*"/g, ""),
-    )
-  )
-    found.add("an outside reference");
-  if (/prefers-|light-dark|@media/i.test(text)) found.add("a rule that follows the computer and not Kaeso's own light and dark");
-  if (!/viewBox=/.test(text)) found.add("no viewBox");
+  if (/(?<![\w-])on[a-z]+\s*=|javascript:/i.test(svg)) found.add("a script");
+  const addresses = svg.replace(NAMESPACE, " ").replace(PICTURE, " ");
+  if (/(?:href|src)\s*=\s*(?!["']#)|url\(\s*["']?(?!#)|@import|image-set|\/\//i.test(addresses)) found.add("an outside reference");
+  if (/prefers-|light-dark|@media/i.test(svg)) found.add("a rule that follows the computer and not Kaeso's own light and dark");
+  if (!/viewBox=/.test(svg)) found.add("no viewBox");
   return [...found];
 }
 
@@ -338,7 +341,6 @@ export function tables(registry) {
       mark.room &&
         `room: ${JSON.stringify(mark.room)
           .replace(/"(\w+)":/g, " $1: ")
-          .replace(/,(?=\S)/g, ",")
           .replace(/\}/g, " }")}`,
     ].filter(Boolean);
     return `    ${quote(mark.id)}: { ${fields.join(", ")} },`;
