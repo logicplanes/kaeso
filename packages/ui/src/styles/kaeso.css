@@ -2901,6 +2901,9 @@
 @utility phone-tile-name {
   display: -webkit-box;
   overflow: hidden;
+  /* Room for the dots of an Ü, which stand higher than so close a line. */
+  margin-top: -2px;
+  padding-top: 2px;
   line-height: 18px;
   hyphens: auto;
   overflow-wrap: anywhere;
