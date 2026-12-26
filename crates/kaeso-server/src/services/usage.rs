@@ -737,8 +737,6 @@ pub async fn flush(state: &AppState) -> Result<usize, StoreError> {
     flush_locked(state).await
 }
 
-// The open write closes at every flush, so its journal file stops growing; then what waits goes
-// out oldest first, each under its own id.
 /// As [`flush`], but asks once its turn has come whether to write at all: `None` when not.
 pub async fn flush_if(
     state: &AppState,
@@ -751,6 +749,8 @@ pub async fn flush_if(
     flush_locked(state).await.map(Some)
 }
 
+// The open write closes at every flush, so its journal file stops growing; then what waits goes
+// out oldest first, each under its own id.
 async fn flush_locked(state: &AppState) -> Result<usize, StoreError> {
     close_open_write(state).await;
     let mut written = 0;

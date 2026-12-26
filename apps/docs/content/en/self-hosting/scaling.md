@@ -35,7 +35,7 @@ echo GATEWAY_REPLICAS=2 >> .env
 docker compose up -d --wait
 ```
 
-Compose starts `gateway-1`, `gateway-2` and so on, each with its own memory and process limits ([container limits](configuration.md#container-limits)). Caddy resolves `gateway` through Docker's DNS every second, sends each request to the gateway with the fewest open connections, and skips one that fails for 5 seconds. `docker compose exec gateway` reaches the first one, which is enough for `kaeso-instance setup-link` and the other commands.
+Compose starts `gateway-1`, `gateway-2` and so on, each with its own memory and process limits ([container limits](configuration.md#container-limits)). Caddy resolves `gateway` through Docker's DNS every second, sends each request to the gateway with the fewest open connections, and sends nothing to a gateway for a second after it failed. `docker compose exec gateway` reaches the first one, which is enough for `kaeso-instance setup-link` and the other commands.
 
 The updater handles every replica: it stops all of them, then starts the new ones one by one and waits for each to be healthy, so no old gateway runs against a database the new one is migrating ([the updater](upgrades.md#the-updater)).
 
@@ -51,7 +51,7 @@ Measured on 2026-11-07 with Docker 29.5 on an Apple M-series Mac, each gateway l
 
 Three gateways serve twice the completions of one at half the latency, and 2.8 times the streams, whose translation costs CPU on every event. Completions gain less than the number of gateways because Caddy, the mock provider and the load generator shared the same machine; on separate hosts, or with a CPU each, the gain stays close to it. Long streams that wait on a real provider gain capacity as well: each gateway holds its own `KAESO_SERVER_MAX_CONNECTIONS` ([configuration](configuration.md#settings)).
 
-A gateway that restarts, for an update or after a crash, costs nothing while the others serve. Caddy stops sending to it within 5 seconds and returns once it is healthy.
+A gateway that stops or restarts costs no new request while another serves: when Caddy can't connect to it, it sends the request to another gateway and leaves the first one out for a second. A gateway that is told to stop finishes what it is answering. When one crashes, those answers break off. Caddy doesn't send a model request again then, because the provider may already have charged for it.
 
 ## On a managed platform
 
