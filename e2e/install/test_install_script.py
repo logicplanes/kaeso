@@ -1212,6 +1212,20 @@ def test_images_that_cannot_be_downloaded_are_told_apart(answer, said, tmp_path)
     assert ("connection" in result.stderr or "reaches" in result.stderr) == (answer not in (DISK_FULL, "toomanyrequests: You have reached your pull rate limit."))
 
 
+@pytest.mark.parametrize(("free", "full"), [("20", True), ("99", True), ("100", False), ("50000", False), ("", False)])
+def test_a_start_that_failed_names_a_full_disk(free, full, tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    env = {**docker_for_updates(tmp_path, state, '"compose ps -a --format {{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}" | "compose logs "*) ;;')}
+    stub(tmp_path, "df", f'printf "Filesystem 1048576-blocks Used Available Capacity Mounted on\\n/dev/a 5000 4900 {free} 99%% /\\n"')
+    (tmp_path / "log").write_text("dependency failed to start: container kaeso-postgres-1 is unhealthy\n")
+    result = run_part('here=/srv/kaeso; updated=; explain_failure log', tmp_path, env)
+    assert result.returncode == 1
+    assert "kaeso-postgres-1 is unhealthy" in result.stderr
+    assert (f"Docker's disk is full ({free} MB free)" in result.stderr) == full, result.stderr
+    assert ("Fix the cause above" in result.stderr) != full
+
+
 def test_a_download_that_was_cut_off_goes_on(tmp_path):
     state = tmp_path / "state"
     state.mkdir()

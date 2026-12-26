@@ -388,7 +388,7 @@ get_docker() {
   say "Installing Docker Engine with Docker's script from get.docker.com; this takes a minute"
   script="$(mktemp)"
   log="$(mktemp)"
-  download https://get.docker.com "$script" || fail "Couldn't download Docker's script from https://get.docker.com."
+  download https://get.docker.com "$script" || fail "Couldn't download Docker's script from https://get.docker.com. Check the connection and run the installer again, or install Docker Engine by hand: https://docs.docker.com/engine/install/"
   if ! $sudo sh "$script" </dev/null >"$log" 2>&1; then
     tail -n 20 "$log" >&2
     rm -f "$script" "$log"
@@ -1154,7 +1154,7 @@ check_settings() {
 # A download that failed may only have been cut off. What Docker says to the second one tells why it failed.
 download_again() {
   said="$(docker compose pull --quiet </dev/null 2>&1)" && return 0
-  printf '%s\n' "$said" | tail -n 3 >&2
+  printf '%s\n' "$said" | tail -n 1 >&2
   case "$said" in
     *[Nn]"o space left on device"*) fail "$(disk_is_full) and run the installer again. Kaeso's images take about 5 GB." ;;
     *oomanyrequests* | *"oo many requests"* | *"oo Many Requests"*)
@@ -1163,11 +1163,15 @@ download_again() {
   fail "Couldn't download Kaeso's images. Check that this machine reaches ghcr.io and Docker Hub on port 443, and run the installer again."
 }
 
-disk_is_full() {
+# Nothing where Docker's disk isn't this machine's, as with Docker Desktop.
+free_megabytes() {
   root="$(docker info --format '{{.DockerRootDir}}' </dev/null 2>/dev/null)" || root=
-  free=
-  [ ! -d "$root" ] || free="$(df -Ph "$root" 2>/dev/null | awk 'NR == 2 { print $4 }')"
-  printf '%s' "Docker's disk is full${free:+ ($free free in $root)}. Free some space, for example with docker image prune --all, which deletes the images no container uses,"
+  [ ! -d "$root" ] || df -Pm "$root" 2>/dev/null | awk 'NR == 2 { print $4 }'
+}
+
+disk_is_full() {
+  free="$(free_megabytes)"
+  printf '%s' "Docker's disk is full${free:+ ($free MB free)}. Free some space, for example with docker image prune --all, which deletes the images no container uses,"
 }
 
 is_install() {
@@ -1594,6 +1598,11 @@ explain_failure() {
     printf '\n%s, the last lines of its log:\n' "$service" >&2
     docker compose logs --no-log-prefix --tail 15 "$service" </dev/null >&2 || true
   done
+  # A database without room often can't even log that.
+  free="$(free_megabytes)"
+  if [ "${free:-1000}" -lt 100 ] 2>/dev/null; then
+    fail "Kaeso didn't start. $(disk_is_full) and run the installer again."
+  fi
   if refuses_its_data; then
     fail "Kaeso didn't start: a newer release changed its database already, and an older one can't run on it. Run the installer again with --update, which brings Kaeso to the newest release."
   fi
