@@ -2,7 +2,7 @@
 # updates.sh FROM TO [updater|installer] [back]: an install of FROM with data in it, updated to TO, on a machine nobody uses.
 . "$(dirname "$0")/common.sh"
 from=$1 to=$2 how=${3:-updater} back=${4:-}
-case_="$OUT/$from-to-$to-$how"; mkdir -p "$case_"; exec > >(tee "$case_/run.txt") 2>&1
+case_="$OUT/$from-to-$to-$how${NEW:+-new}"; mkdir -p "$case_"; exec > >(tee "$case_/run.txt") 2>&1
 export KAESO_NO_OPEN=yes
 gone; installer "$from"; installer "$to"
 say "install $from"; s=$(date +%s); sh "install-$from.sh" --version "$from" --domain localhost </dev/null >"$case_/install.txt" 2>&1; ends; echo "took $(( $(date +%s) - s )) s"; tail -n 30 "$case_/install.txt" | sed 's/#token=.*/#token=…/'
@@ -12,7 +12,7 @@ cd kaeso; docker compose exec -T postgres pg_dump -U kaeso -Fc kaeso > ../before
 person counts kaeso > "$case_/counts-before.json"
 person watch "$url" "$case_/state.json" "$case_/watch.txt" 1500 & w=$!
 sleep 3; say "update by the $how"; s=$(date +%s)
-if [ "$how" = updater ]; then person update "$url" "$case_/state.json"; ends; else sh "install-$to.sh" --update --version "$to" </dev/null; ends; fi
+if [ "$how" = updater ]; then person update "$url" "$case_/state.json"; ends; else sh "${NEW:-install-$to.sh}" --update --version "$to" </dev/null; ends; fi
 echo "took $(( $(date +%s) - s )) s"; sleep 45; kill $w; wait $w 2>/dev/null
 say "what page, API and model API answered meanwhile"; cat "$case_/watch.txt"
 say "afterwards"; person still "$url" "$case_/state.json"; person counts kaeso > "$case_/counts-after.json"
