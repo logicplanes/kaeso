@@ -1,11 +1,11 @@
-import { lazy } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { PROJECT_RIGHTS_KEY } from "~/auth/session";
 import { setViewAs, useViewAs, type ViewAs } from "~/auth/view-as";
 import { Late } from "~/shell/late";
+import { lazyReady } from "./lazy-ready";
 
-const ViewAsBanner = lazy(() => import("./view-as-banner"));
+const ViewAsBanner = lazyReady(() => import("./view-as-banner").then((m) => m.default));
 
 function useChangeViewAs(): (view: ViewAs | null) => Promise<void> {
   const queryClient = useQueryClient();

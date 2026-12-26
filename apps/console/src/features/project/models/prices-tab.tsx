@@ -50,7 +50,7 @@ import { usePartyName } from "../keys/party";
 import { CSV_PRICES, parsePricesCsv, pricesCsv, type ParsedPrices } from "./price-csv";
 import { t } from "~/i18n";
 import { CodeText } from "~/kaeso/code-text";
-import { askIf, useEdited } from "~/kaeso/unsaved";
+import { useAskIf, useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 
 type PriceKey = (typeof CSV_PRICES)[number];
@@ -853,7 +853,7 @@ function RemoveDialog({ org, project, row, onClose }: { org: string; project: st
 function ImportDialog({ org, project, rows, onClose }: { org: string; project: string; rows: readonly ProjectPriceView[]; onClose: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
-  const unsaved = askIf(!!file);
+  const unsaved = useAskIf(!!file);
   const [now] = useState(() => new Date());
   const parsed = useMemo(() => (file ? parsePricesCsv(file.text, now, rows) : null), [file, now, rows]);
   const upload = useApiMutation({

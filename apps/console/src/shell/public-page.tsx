@@ -1,8 +1,9 @@
-import { lazy, type ComponentProps } from "react";
+import { type ComponentProps } from "react";
 import { AuthLayout } from "@logicplanes/kaeso-ui";
 import { Late } from "~/shell/late";
+import { lazyReady } from "./lazy-ready";
 
-const PublicLegalLinks = lazy(() => import("./legal-links").then((m) => ({ default: m.PublicLegalLinks })));
+const PublicLegalLinks = lazyReady(() => import("./legal-links").then((m) => m.PublicLegalLinks));
 
 export function PublicPage({ legal = true, ...props }: ComponentProps<typeof AuthLayout> & { legal?: boolean }) {
   return (

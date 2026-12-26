@@ -5,6 +5,8 @@ import { file, late, shell } from "./build";
 const PATH = "/orgs/org_northwind/projects/proj_checkout/logs";
 const SHOWS = "gpt-5.4-mini";
 const ELSEWHERE = "http://elsewhere.example/";
+// Data the suite has no answer for, and a viewport key WebKit doesn't know.
+const NOT_OURS = /^Failed to load resource|interactive-widget/;
 
 /** Opens the console with one of its files on its way for as long as the test wants, or gone from the server. */
 async function open(browser: Browser, answers: Answers, { path = PATH, waitsFor, gone }: { path?: string; waitsFor?: string; gone?: string }) {
@@ -13,6 +15,9 @@ async function open(browser: Browser, answers: Answers, { path = PATH, waitsFor,
   const tab = await context.newPage();
   const consoles: number[] = [];
   const missed: number[] = [];
+  const errors: string[] = [];
+  tab.on("pageerror", (error) => errors.push(error.message));
+  tab.on("console", (message) => message.type() === "error" && !NOT_OURS.test(message.text()) && errors.push(message.text()));
   let arrives = () => {};
   const arrived = new Promise<void>((resolve) => (arrives = resolve));
   let asked = () => {};
@@ -46,7 +51,7 @@ async function open(browser: Browser, answers: Answers, { path = PATH, waitsFor,
     await expect(tab.locator("body *").first()).toBeAttached();
     await tab.waitForTimeout(500);
   }
-  return { tab, arrives, /** When the browser asked for the console's page. */ consoles, /** When it asked for the file that is gone. */ missed };
+  return { tab, arrives, errors, /** When the browser asked for the console's page. */ consoles, /** When it asked for the file that is gone. */ missed };
 }
 
 interface Link {
@@ -94,7 +99,7 @@ for (const [what, waitsFor] of Object.entries(ON_THEIR_WAY)) {
 }
 
 // What the page shows or does only with the part.
-const PARTS: Record<keyof typeof late, (tab: Page) => Promise<unknown>> = {
+const PARTS: Record<"release-banner" | "listeners", (tab: Page) => Promise<unknown>> = {
   "release-banner": (tab) => expect(tab.locator("main").getByText("Running now")).toBeVisible(),
   // A key pressed before they are there is lost.
   listeners: (tab) =>
@@ -117,6 +122,23 @@ for (const part of ["release-banner", "listeners"] as const)
     arrives();
     await PARTS[part](tab);
     await expect(tab.getByText("Part of the console couldn't load")).toHaveCount(0);
+    await tab.context().close();
+  });
+
+// What it cancels is no failure: in the log it would look like one of the console's.
+for (const [part, path] of [
+  ["release-banner", "/orgs/org_northwind"],
+  ["listeners", "/orgs/org_northwind"],
+  ["palette-ui", "/orgs/org_northwind"],
+  ["toast", "/orgs/org_northwind"],
+  ["route-prefetch", PATH.replace("logs", "analytics")],
+  ["allowed-networks", PATH.replace("logs", "settings")],
+] as const)
+  test(`whoever leaves while the page's part "${part}" is still on its way leaves no error in the log`, async ({ browser, answers }) => {
+    const { tab, errors } = await open(browser, answers, { path, waitsFor: late[part] });
+    await press(tab, ELSEWHERE);
+    await expect(tab.getByRole("heading", { name: "Elsewhere" })).toBeVisible();
+    expect(errors).toEqual([]);
     await tab.context().close();
   });
 

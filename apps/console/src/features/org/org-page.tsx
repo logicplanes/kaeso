@@ -1,4 +1,4 @@
-import { Suspense, lazy, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Empty, icons } from "@logicplanes/kaeso-ui";
 import { useLeaveGoneOrg } from "~/auth/rights";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -6,8 +6,9 @@ import { useMembership, useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { SettingsPage } from "~/shell/settings-page";
 import { Contained } from "~/shell/late";
+import { lazyReady } from "~/shell/lazy-ready";
 
-const ScheduledForDeletion = lazy(() => import("~/auth/org-access").then((m) => ({ default: m.ScheduledForDeletion })));
+const ScheduledForDeletion = lazyReady(() => import("~/auth/org-access").then((m) => m.ScheduledForDeletion));
 
 export function OrgPage({
   org,
