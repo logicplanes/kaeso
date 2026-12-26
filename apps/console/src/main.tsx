@@ -27,9 +27,14 @@ watch.observe(root, { childList: true, subtree: true });
 const router = createAppRouter();
 translateRoutes(router);
 router.subscribe("onRendered", drawn);
-void loadPageChunks(router, window.location.pathname);
 
-void load(resolve(storedChoice())).then((initial) => {
+// The names of the pages' files, to fetch what a page imports along with it. The sign-in needs none and has them after its load.
+const PAGE_FILES = "KAESO_PAGE_FILES";
+const nameFiles = () => (PAGE_FILES.startsWith("/") ? import(/* @vite-ignore */ PAGE_FILES).catch(() => undefined) : undefined);
+const named = Promise.resolve(window.location.pathname === "/sign-in" ? window.addEventListener("load", () => void nameFiles()) : nameFiles());
+void named.then(() => loadPageChunks(router, window.location.pathname));
+
+void Promise.all([load(resolve(storedChoice())), named]).then(([initial]) => {
   apply(initial);
   createRoot(root).render(
     <StrictMode>

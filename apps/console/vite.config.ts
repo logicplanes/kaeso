@@ -252,12 +252,60 @@ function resolvePreloads(file: string, deps: string[], { hostId }: { hostId: str
   );
 }
 
+// Vite writes the names of every page's files into the entry, to fetch what a page imports along with it: a sixth of the
+// entry, and nothing the sign-in needs. The entry keeps the names of the sign-in's; the others go into a file of their own,
+// which src/boot.js asks for beside the entry on every other page, and src/main.tsx once the sign-in is in.
+const PAGE_FILES = "KAESO_PAGE_FILES";
+const FILE_LIST = /const __vite__mapDeps=\(i,m=__vite__mapDeps,d=\(m\.f\|\|\(m\.f=(\[[^\]]*\])\)\)\)=>i\.map\(i=>d\[i\]\);/;
+function pageFiles(): Plugin {
+  return {
+    name: "kaeso-page-files",
+    apply: "build",
+    enforce: "post",
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        const entry = Object.values(bundle).find((f) => f.type === "chunk" && f.isEntry);
+        const [declared, list] = (entry?.type === "chunk" && FILE_LIST.exec(entry.code)) || [];
+        if (entry?.type !== "chunk" || !declared || !list)
+          return this.error("Vite writes the entry's list of files in another way now: see pageFiles() in vite.config.ts");
+        const files = JSON.parse(list) as string[];
+        const signIn: Record<number, string> = {};
+        const imported = new Set<number>();
+        for (const [, name, deps = ""] of entry.code.matchAll(/import\(`\.\/([\w.-]+)`\)[^`]*?__vite__mapDeps\(\[([\d,]*)\]\)/g)) {
+          const chunk = bundle[`assets/${name}`];
+          const first = chunk?.type === "chunk" && /\/src\/routes\/sign-in\.tsx/.test(chunk.facadeModuleId ?? "");
+          // The file a page asks for itself needs no name here.
+          for (const i of deps.split(",").filter(Boolean).map(Number)) {
+            const file = files[i] as string;
+            if (file === `assets/${name}`) continue;
+            imported.add(i);
+            // A stylesheet that isn't named isn't loaded at all.
+            if (first || file.endsWith(".css")) signIn[i] = file;
+          }
+        }
+        const names = files.map((f, i) => (imported.has(i) ? f.replace(/^assets\/|\.js$/g, "") : "")).join(" ");
+        const source = `globalThis.kaesoFiles="${names}".split(" ").map(f=>f&&"assets/"+f+(f.endsWith(".css")?"":".js"))`;
+        const fileName = `assets/page-files-${createHash("sha256").update(source).digest("base64url").slice(0, 8)}.js`;
+        this.emitFile({ type: "asset", fileName, source });
+        const known = JSON.stringify(signIn).replace(/"(\d+)":/g, "$1:");
+        entry.code = entry.code
+          .replace(declared, `const __vite__mapDeps=(i,d=globalThis.kaesoFiles??${known})=>i.flatMap(i=>d[i]||[]);`)
+          .replace(PAGE_FILES, `/${fileName}`);
+        const early = bundle["theme-init.js"];
+        if (early?.type === "asset") early.source = String(early.source).replace(PAGE_FILES, `/${fileName}`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
   cacheDir,
   plugins: [
     libraryBuild(),
     uiEntryImports(),
     routePreloads(),
+    pageFiles(),
     catalogs(),
     themeInit(),
     fontPreload(),
