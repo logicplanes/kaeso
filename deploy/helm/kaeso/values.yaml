@@ -135,12 +135,12 @@ edge:
     loadBalancerClass: ""
     # Networks the load balancer takes connections from; all when empty.
     loadBalancerSourceRanges: []
-    # Local keeps the client's address on its way to the edge; the cluster's default replaces it with a
-    # node's. Then leave trustedProxies empty.
+    # Local keeps the client's address on its way to the edge, and trustedProxies stays empty then. The
+    # cluster's default replaces it with a node's.
     externalTrafficPolicy: ""
-  # A stopping edge takes connections for this many seconds, until the Service has dropped it, then ends
-  # when its last stream has, at terminationGracePeriodSeconds at the latest. Keep that no shorter than
-  # the gateway's.
+  # A stopping edge takes connections for this many seconds, until the Service has dropped it. Open
+  # WebSockets, such as Realtime sessions, end then; the edge itself ends with its last stream, at
+  # terminationGracePeriodSeconds at the latest. Keep that no shorter than the gateway's.
   preStopSeconds: 5
   terminationGracePeriodSeconds: 75
   resources:

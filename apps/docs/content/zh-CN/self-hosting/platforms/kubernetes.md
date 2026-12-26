@@ -219,7 +219,7 @@ networkPolicy:
 
 ### 升级与多个网关
 
-升级会逐个替换边缘服务的 Pod，正在停止的 Pod 会让其中的流继续运行，最长到 `edge.terminationGracePeriodSeconds`。边缘服务通过网关的 Service 访问网关，每个新连接都会交给一个已就绪的网关。如果某个网关拒绝连接，边缘服务会在一秒多的时间内重试。可能已经到达网关的模型请求绝不会被重新发送。
+升级会逐个替换边缘服务的 Pod，正在停止的 Pod 会让其中的流继续运行，最长到 `edge.terminationGracePeriodSeconds`。打开的 WebSocket（例如 Realtime 会话）会在 Pod 收到停止指令后经过 `edge.preStopSeconds` 结束，默认为 5 秒，最长 60 秒。边缘服务通过网关的 Service 访问网关，每个新连接都会交给一个已就绪的网关。如果某个网关拒绝连接，边缘服务会在一秒多的时间内重试。可能已经到达网关的模型请求绝不会被重新发送。
 
 ### 自行设置路径规则
 

@@ -219,7 +219,7 @@ Für einen Load Balancer der Cloud setzen Sie `edge.service.type: LoadBalancer`,
 
 ### Updates und mehrere Gateways
 
-Ein Upgrade ersetzt die Pods des Edge einzeln, und ein Pod, der stoppt, lässt seine Streams weiterlaufen, höchstens bis `edge.terminationGracePeriodSeconds`. Der Edge erreicht die Gateways über ihren Service, der jede neue Verbindung an eines gibt, das bereit ist. Weist ein Gateway eine Verbindung ab, versucht es der Edge gut eine Sekunde lang erneut. Eine Modellanfrage, die ein Gateway schon erreicht haben kann, sendet er nie noch einmal.
+Ein Upgrade ersetzt die Pods des Edge einzeln, und ein Pod, der stoppt, lässt seine Streams weiterlaufen, höchstens bis `edge.terminationGracePeriodSeconds`. Ein offener WebSocket, etwa eine Realtime-Sitzung, endet, sobald `edge.preStopSeconds` nach dem Stoppbefehl vergangen sind: standardmäßig 5, höchstens 60 Sekunden. Der Edge erreicht die Gateways über ihren Service, der jede neue Verbindung an eines gibt, das bereit ist. Weist ein Gateway eine Verbindung ab, versucht es der Edge gut eine Sekunde lang erneut. Eine Modellanfrage, die ein Gateway schon erreicht haben kann, sendet er nie noch einmal.
 
 ### Eigene Pfadregeln
 

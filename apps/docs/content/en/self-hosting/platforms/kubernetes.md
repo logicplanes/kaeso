@@ -219,7 +219,7 @@ For a cloud load balancer, set `edge.service.type: LoadBalancer`, with its `anno
 
 ### Updates and several gateways
 
-An upgrade replaces the edge's pods one at a time, and a stopping one lets its streams run on, up to `edge.terminationGracePeriodSeconds`. The edge reaches the gateways through their Service, which gives each new connection to one that is ready. When a gateway refuses a connection, the edge tries again for a little over a second. It never sends a model request again that may have reached a gateway.
+An upgrade replaces the edge's pods one at a time, and a stopping one lets its streams run on, up to `edge.terminationGracePeriodSeconds`. An open WebSocket, such as a Realtime session, ends `edge.preStopSeconds` after the pod is told to stop, 5 by default and 60 at most. The edge reaches the gateways through their Service, which gives each new connection to one that is ready. When a gateway refuses a connection, the edge tries again for a little over a second. It never sends a model request again that may have reached a gateway.
 
 ### Path rules of your own
 
