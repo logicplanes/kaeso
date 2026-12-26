@@ -4,6 +4,31 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.11.5] - 2026-12-26
+
+Kaeso 0.11.5 gives Analytics one table with the same columns wherever usage is listed, each with a CSV download, and replaces an organization's Breakdown with a Provider keys tab. After going back to an earlier release, an alias that only a newer Kaeso can read can now be found and deleted. Key access is named Models, Tools and Platform API in the console and documentation, and two Safari and Analytics loading problems are fixed. Nothing in this release is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.11.4...v0.11.5](https://github.com/logicplanes/kaeso/compare/v0.11.4...v0.11.5)
+
+### Changed
+
+- Analytics has one table wherever usage is listed: Models, Keys, Members, Projects and every breakdown share the same columns in the same order, and every table can be downloaded as CSV, where only the breakdowns could be before. In the CSV the count is headed "Failed" and the rate "Error rate", where the breakdowns called the count "Errors"; the columns it had keep their place and new ones follow. Short of room, whole columns leave, the least asked for first and media first, and sorting also works by change, share and name. ([#2265](https://github.com/logicplanes/kaeso/pull/2265))
+- A project's Analytics Breakdown keeps what has no tab: by day, route, client, repository, branch and source. An organization has the tab Provider keys in place of Breakdown, showing its usage by the provider key each request was last sent with. The old `analytics/breakdown` addresses for model, key, member and project lead to their tabs, and an organization's leads to Provider keys. In the CSV of an organization's models and service accounts, the first column is the name the tab shows, with the id in the second column as before. ([#2273](https://github.com/logicplanes/kaeso/pull/2273))
+- On a phone, the dangerous button in "Edit item" and "Edit limit" has the last row to itself, under Cancel and Save, and full-width buttons in a dialog or sheet are 48px high. Create eval lines up its fields. A key's details and its badge in the lists now say Models, Tools and Platform API, as the Create key form does, and so does the documentation in three languages. `KeyDisplay` keeps its properties and the value `inference` in the API stays. In Chinese, a provider is 服务商 everywhere. ([#2268](https://github.com/logicplanes/kaeso/pull/2268))
+- The gateway's 403 for a key that can't call models now says "This API key can't call models. Create one that can.", and starting an eval with such a key says "This key can't call models; use one that can to run evals." Status, error type, code and the `inference` value of a key's `access` are the same. The console shows both in German and Chinese and still recognizes the old sentences, so it can talk to an older gateway. ([#2269](https://github.com/logicplanes/kaeso/pull/2269))
+- Windows, sheets and menus get several fixes. In Safari's engine a window no longer seems to jump as it opens, a question or window over a sheet dims it once, and a sheet in the page's card has the card's corners. On a phone with a home bar, windows stand above it. A key's sheet keeps the previous key until the new one is fully loaded. The library's `formatDuration` takes `decimals` and `List` takes `keepSubtitle`. ([#2272](https://github.com/logicplanes/kaeso/pull/2272))
+
+### Fixed
+
+- After going back to an earlier release, an alias whose route has a rule or a step that release doesn't know refuses requests, and used to be in no list and couldn't be deleted. The console now lists it as "Needs a newer Kaeso" with its models and can delete it, and `kaeso alias delete` finds it by name. `GET` on the aliases list answers with one more field, `unreadable`, holding id, name and models. Removing or moving a model it uses is still refused, and the message now also says that deleting the alias is a way. ([#2266](https://github.com/logicplanes/kaeso/pull/2266))
+- In Safari, pressing a download or another link that leads nowhere while a page still loads no longer leaves the overview without its banner or the console without its shortcuts. For the banner, the console also no longer says that a part couldn't load. Parts that load after their page are asked for once more when they fail; code that is gone, as after an update, fails both times and the console says so as before. ([#2271](https://github.com/logicplanes/kaeso/pull/2271))
+
+#### Console
+
+- Analytics no longer asks without end for an organization's list of projects that couldn't be loaded, for example while the gateway limits requests. Overview, Projects and Cost and efficiency now ask once, keep their rows and name the projects by their ids. ([#2267](https://github.com/logicplanes/kaeso/pull/2267))
+
 ## [0.11.4] - 2026-12-25
 
 Kaeso 0.11.4 lets the console and the Platform API read long lists of keys, members, service accounts and projects in one answer of up to 1,000 rows. Dialogs ask everything in one window and say what a deletion takes with it, and everything that opens over a page shares one look. In Safari, a link pressed while the console is still loading now leads to its page. Nothing in this release is labelled breaking.
@@ -2994,7 +3019,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.4...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.5...HEAD
+[0.11.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.5
 [0.11.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.4
 [0.11.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.3
 [0.11.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.2
