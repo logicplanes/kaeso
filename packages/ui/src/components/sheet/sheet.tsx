@@ -1,4 +1,4 @@
-import { GutterContent, InsetContent } from "../../utils/inset.js";
+import { GutterContent, InsetContent, PlateContent } from "../../utils/inset.js";
 import { usePortalContainer } from "../../utils/portal-context.js";
 import { forwardRef, useCallback, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
@@ -99,7 +99,9 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
         data-dialog-body=""
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 pb-20 scrollbar-quiet"
       >
-        <GutterContent>{children}</GutterContent>
+        <GutterContent>
+          <PlateContent on={false}>{children}</PlateContent>
+        </GutterContent>
       </div>
       {footer && (
         <div data-sheet-footer="" className={cn("dialog-actions px-20 pt-16 pb-20 transition-control", under && "hairline-t-strong")}>

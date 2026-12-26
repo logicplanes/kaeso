@@ -661,7 +661,7 @@ const Section = forwardRef<HTMLDivElement, AppSidebarSectionProps>(function AppS
           <Icon
             icon={icons.chevronRight}
             size="xs"
-            className="shrink-0 text-fg-tertiary transition-transform duration-180 ease-move group-aria-expanded/dt:rotate-90 group-aria-expanded/dt:opacity-0 group-hover/dt:opacity-100 group-focus-visible/dt:opacity-100"
+            className="shrink-0 collapse-turn text-fg-tertiary group-aria-expanded/dt:opacity-0 group-hover/dt:opacity-100 group-focus-visible/dt:opacity-100"
           />
         </button>
         {action}

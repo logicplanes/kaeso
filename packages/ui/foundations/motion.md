@@ -6,7 +6,7 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 
 - **How often decides.** Something people do many times a day, or from the keyboard, happens at once: the command palette, shortcuts such as `[` for the sidebar, Escape, Enter on a focused trigger. A popup opened or closed from the keyboard appears and goes without motion (Base UI's `data-instant`, and dialogs and sheets while the last input was a key).
 - **Every animation has a job:** feedback that a press landed, where a popup or sheet came from, that a value or a state changed. Nothing moves for its own sake.
-- **Only `transform` and `opacity`.** Width, height, margins and positions change at once; whatever has to travel is drawn in place with a transform. A sidebar that collapses changes the page's layout once and slides the sidebar and the page on the compositor; `AppFrame`'s page follows by itself, and a page beside a `Sidebar` in a layout of your own marks its column with `data-sidebar-follows`.
+- **Only `transform` and `opacity`**, and the height of a collapsible. Width, height, margins and positions change at once; whatever has to travel is drawn in place with a transform. A sidebar that collapses changes the page's layout once and slides the sidebar and the page on the compositor; `AppFrame`'s page follows by itself, and a page beside a `Sidebar` in a layout of your own marks its column with `data-sidebar-follows`.
 - **Interruptible.** Anything that can reverse halfway uses transitions or the Web Animations API, starting from where it is, never a keyframe that restarts.
 
 ## Durations
@@ -22,7 +22,7 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 | `--k-duration-screen`, `--k-duration-close-screen`   | A phone's navigation arriving over the whole screen, leaving          |
 | `--k-duration-toast-in`, `--k-duration-toast-out`    | A toast arriving, leaving                                             |
 | `--k-duration-indicator`                             | Tab and segment indicators, the switch thumb                          |
-| `--k-duration-disclosure`                            | A collapsible's content fading in                                     |
+| `--k-duration-disclosure`                            | A collapsible opening; it closes in four fifths of it                 |
 | `--k-duration-chart`                                 | Chart values changing                                                 |
 | `--k-duration-roll`                                  | A number's digits rolling to a new value                              |
 | `--k-duration-check`, `--k-duration-radio`           | The checkmark drawing in, the radio dot                               |
