@@ -24,7 +24,7 @@ export const docs = {
       actions: 'Ghost buttons that open the page behind the cell: "Request logs", "Limits".',
       children: "The cell's content: a `Readout`, then a chart, a meter or a `RankList`.",
       href: "Turns the title into a link with a chevron, to the page that tells the cell's whole story.",
-      lead: "What stands above the title, across the cell: `MetricTabs` with `figures` over the chart they pick.",
+      lead: "What stands above the title, across the cell: `MetricTabs` with `figures` over the chart they pick. Alone in its cell it ends the cell, for figures over a table.",
       title: 'What the cell shows: "Cache hit", "Models by requests".',
     },
   },

@@ -187,7 +187,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       <span className="flex min-w-0 items-center gap-8">
         {picture && <Avatar name={picture.name} size={20} decorative {...(picture.src ? { src: picture.src } : {})} />}
         <span className={wrap ? "flex min-w-0 flex-col" : "flex min-w-0 items-center gap-8"}>
-          <span className={wrap ? TWO_LINES : "min-w-0 truncate"}>{name}</span>
+          <span className={wrap ? TWO_LINES : "max-w-full shrink-0 truncate"}>{name}</span>
           {inTable && beside && (
             <Text variant="small" tone="secondary" truncate>
               {beside}

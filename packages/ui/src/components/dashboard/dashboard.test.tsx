@@ -258,6 +258,16 @@ describe("Dashboard", () => {
     expect(screen.getByText("48%").parentElement).toHaveClass("text-metric");
     expect(screen.getByText("↑0.5%").parentElement?.parentElement).toHaveTextContent("↑0.5% better");
   });
+  it("keeps nothing free under a lead that stands alone", () => {
+    const { rerender } = render(<DashboardCell lead={<p>Totals</p>} />);
+    const section = () => screen.getByText("Totals").closest("section") as HTMLElement;
+    expect(section()).not.toHaveClass("pb-20");
+    expect(section().children).toHaveLength(1);
+    rerender(<DashboardCell lead={<p>Totals</p>}>Chart</DashboardCell>);
+    expect(section()).toHaveClass("pb-20");
+    expect(section()).toHaveTextContent("TotalsChart");
+  });
+
   it("puts a cell's lead above its title", () => {
     render(
       <Dashboard aria-label="Usage in the period" surface="cards">

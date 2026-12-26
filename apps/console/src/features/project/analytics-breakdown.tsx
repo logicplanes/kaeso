@@ -191,29 +191,32 @@ export function Breakdown({
         rows={{ data: ranked, label: rankLabel, href: logs ? logHref : undefined, loading: waiting, failed, onRetry }}
       />
       {(listed || by === "day") && (
-        <UsageTable
-          key={by}
-          aria-label={t("project.overview.usageBreakdown", "Usage breakdown")}
-          heading={header}
-          rows={sorted}
-          name={label}
-          nameText={by === "day" ? (r) => r.key : labelText}
-          loadNames={() => Promise.resolve(labelText)}
-          changes={compared && o.compare ? changes : undefined}
-          shares={by !== "day"}
-          follows={by === "day"}
-          cached={by === "route"}
-          tall={by === "route" || by === "branch"}
-          showCost={showCost}
-          money={money}
-          metric={metric}
-          href={logs ? logHref : undefined}
-          file={`usage-${by}-${from}-${to}.csv`}
-          cacheFirst
-          loading={waiting}
-          failed={failed}
-          onRetry={onRetry}
-        />
+        // By day the figures over it have no chart to control but the table itself.
+        <div id={by === "day" ? "overview-chart" : undefined}>
+          <UsageTable
+            key={by}
+            aria-label={t("project.overview.usageBreakdown", "Usage breakdown")}
+            heading={header}
+            rows={sorted}
+            name={label}
+            nameText={by === "day" ? (r) => r.key : labelText}
+            loadNames={() => Promise.resolve(labelText)}
+            changes={compared && o.compare ? changes : undefined}
+            shares={by !== "day"}
+            follows={by === "day"}
+            cached={by === "route"}
+            tall={by === "route" || by === "branch"}
+            showCost={showCost}
+            money={money}
+            metric={metric}
+            href={logs ? logHref : undefined}
+            file={`usage-${by}-${from}-${to}.csv`}
+            cacheFirst
+            loading={waiting}
+            failed={failed}
+            onRetry={onRetry}
+          />
+        </div>
       )}
     </>
   );

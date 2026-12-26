@@ -227,6 +227,7 @@ describe("AnalyticsPage", () => {
     const days = () => bodyRows(table).map((r) => /\d+ Oct/.exec(r.textContent ?? "")?.[0]);
     await waitFor(() => expect(days()).toEqual(["14 Oct", "13 Oct", "12 Oct"]));
     expect(screen.queryByRole("figure")).not.toBeInTheDocument();
+    expect(document.getElementById(screen.getByRole("tab", { name: /^Tokens/ }).getAttribute("aria-controls") ?? "")).toContainElement(table);
     await user.click(screen.getByRole("tab", { name: /^Tokens/ }));
     expect(days()).toEqual(["13 Oct", "14 Oct", "12 Oct"]);
     expect(within(table).getByRole("columnheader", { name: /Tokens/ })).toHaveAttribute("aria-sort", "descending");
