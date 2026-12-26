@@ -2262,17 +2262,18 @@
       },
       "files": {
         "light": {
-          "file": "brands/minimax/light.jpg",
-          "sha256": "d095a4fff8770ace5d8b537a9f642e3c4f1230a56a36177a16537d36d84b2e33",
+          "file": "brands/minimax/light.svg",
+          "sha256": "2d0eb2ad0bc76c944c003beca5a6a4175164ce706399646230a575a96b7d7ed8",
+          "size": [80, 67.1],
           "from": {
-            "url": "https://github.com/MiniMax-AI.png",
-            "page": "https://github.com/MiniMax-AI",
+            "url": "https://raw.githubusercontent.com/MiniMax-AI/MiniMax-01/15dcc3fda65084dec7b6d786ef865630f8b7df31/figures/minimax.svg",
+            "page": "https://github.com/MiniMax-AI/MiniMax-01",
             "retrieved": "2026-12-26",
-            "sha256": "d095a4fff8770ace5d8b537a9f642e3c4f1230a56a36177a16537d36d84b2e33"
+            "sha256": "1de341543d54099467e1c786020fe003b3a5edaf84151f31798f3e432fba9e6b"
           }
         }
       },
-      "fit": "tile",
+      "fit": "mark",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://www.minimax.io/brand-vi",
       "conditions": [
@@ -2648,19 +2649,18 @@
       },
       "files": {
         "light": {
-          "file": "brands/nvidia/light.png",
-          "sha256": "9a83452ed76142bde01c62322544aaa52526c6318b47b1e3ac1f4d8eecc11a02",
-          "size": [85.7, 85.7],
+          "file": "brands/nvidia/light.svg",
+          "sha256": "863f9ff11b95c4cec09c5e3c7ff87f18b75771a6cd1cad3f935b341c3cc39bbd",
+          "size": [80, 52.8],
           "from": {
-            "url": "https://github.com/NVIDIA.png",
-            "page": "https://github.com/NVIDIA",
+            "url": "https://raw.githubusercontent.com/NVIDIA-NeMo/Curator/54bd31323c38760b0d388675e47858e689f11045/fern/assets/NVIDIA_symbol.svg",
+            "page": "https://github.com/NVIDIA-NeMo/Curator",
             "retrieved": "2026-12-26",
-            "sha256": "9a83452ed76142bde01c62322544aaa52526c6318b47b1e3ac1f4d8eecc11a02"
+            "sha256": "e4ce995fd6d33591ba5dbeeb517332ed5146bb6018049b48215a365fafdd29e8"
           }
         }
       },
       "fit": "mark",
-      "ground": "light",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://www.nvidia.com/en-us/about-nvidia/legal-info/logo-brand-usage/",
       "conditions": [
