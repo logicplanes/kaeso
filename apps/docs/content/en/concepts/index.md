@@ -15,7 +15,7 @@ These pages explain how Kaeso works, so you know what to expect before you rely 
 - **Member.** A person in an organization. A member has an organization role, and a project role in each of their projects.
 - **Service account.** A project member for software, such as a deployment or a job. Its keys keep working when the people who made them leave.
 - **Right, role.** A right allows one kind of action, such as `keys.all.view`. A role is a named set of rights ([rights](rights.md)).
-- **API key.** `sk-kso-…`, the key of a member or service account in one project. With inference access it calls models, and with platform access it manages the project ([API keys](../console/api-keys.md)).
+- **API key.** `sk-kso-…`, the key of a member or service account in one project. With **Models** checked it calls models, and with **Platform API** it manages the project ([API keys](../console/api-keys.md)).
 - **Platform key.** `sk-kso-org-…`, a key that manages a whole organization on the Platform API. It never calls models.
 - **Provider.** A company whose models Kaeso calls, such as OpenAI, Anthropic or Groq. Its id, such as `groq`, names it in model names and settings ([providers](providers.md)).
 - **Provider key.** The organization's key for a model provider, such as OpenAI or Anthropic, which Kaeso uses to call the provider. Apps never see it ([provider keys](../console/provider-keys.md)).

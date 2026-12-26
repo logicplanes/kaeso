@@ -291,9 +291,9 @@ export interface KeyDisplayProps {
 
 function accessLabels(t: UiText) {
   return {
-    inference: t("keyDisplay.inference", "Inference"),
-    platform: t("keyDisplay.platform", "Platform"),
-    both: t("keyDisplay.inferenceAndPlatform", "Inference + platform"),
+    inference: t("keyDisplay.inference", "Models"),
+    platform: t("keyDisplay.platform", "Platform API"),
+    both: t("keyDisplay.inferenceAndPlatform", "Models and Platform API"),
   };
 }
 

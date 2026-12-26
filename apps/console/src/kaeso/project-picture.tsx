@@ -56,7 +56,9 @@ const subscribe = (l: () => void) => {
 };
 
 export function useProjectColors(org: string): Map<string, string> {
-  const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !!org }).data;
+  // A list that failed is asked for again by the page that needs it, not by each picture as it mounts: a page that draws
+  // its rows anew while it loads would never stop asking.
+  const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !!org, retryOnMount: false }).data;
   const urls = (projects ?? []).flatMap((p) => (p.avatar_url ? [p.avatar_url] : []));
   const key = urls.join(" ");
   useEffect(() => {

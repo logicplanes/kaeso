@@ -15,7 +15,7 @@ Diese Seiten erklären, wie Kaeso arbeitet, damit Sie wissen, was Sie erwartet, 
 - **Mitglied.** Eine Person in einer Organisation. Ein Mitglied hat eine Organisationsrolle und in jedem seiner Projekte eine Projektrolle.
 - **Dienstkonto.** Ein Projektmitglied für Software, etwa ein Deployment oder einen Job. Seine Schlüssel funktionieren weiter, wenn die Personen gehen, die sie erstellt haben.
 - **Recht, Rolle.** Ein Recht erlaubt eine Art von Aktion, etwa `keys.all.view`. Eine Rolle ist eine benannte Menge von Rechten ([Rechte](rights.md)).
-- **API-Schlüssel.** `sk-kso-…`, der Schlüssel eines Mitglieds oder Dienstkontos in einem Projekt. Mit Inferenzzugriff ruft er Modelle auf, mit Plattformzugriff verwaltet er das Projekt ([API-Schlüssel](../console/api-keys.md)).
+- **API-Schlüssel.** `sk-kso-…`, der Schlüssel eines Mitglieds oder Dienstkontos in einem Projekt. Mit **Modelle** ruft er Modelle auf, mit **Plattform-API** verwaltet er das Projekt ([API-Schlüssel](../console/api-keys.md)).
 - **Plattform-Schlüssel.** `sk-kso-org-…`, ein Schlüssel, der eine ganze Organisation über die Platform API verwaltet. Er ruft nie Modelle auf.
 - **Anbieter.** Ein Unternehmen, dessen Modelle Kaeso aufruft, etwa OpenAI, Anthropic oder Groq. Seine ID, etwa `groq`, bezeichnet es in Modellnamen und Einstellungen ([Anbieter](providers.md)).
 - **Anbieter-Schlüssel.** Der Schlüssel der Organisation für einen Modellanbieter wie OpenAI oder Anthropic, mit dem Kaeso den Anbieter aufruft. Apps sehen ihn nie ([Anbieter-Schlüssel](../console/provider-keys.md)).

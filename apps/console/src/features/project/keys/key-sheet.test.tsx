@@ -42,7 +42,7 @@ describe("KeySheet", () => {
     // Sentences wrap on a narrow sheet instead of ending in an ellipsis.
     expect(within(dialog).getByText(/by Ada Okafor \(you\)/)).not.toHaveClass("truncate");
     expect(within(dialog).getByText(/1 Jan 2099/)).not.toHaveClass("truncate");
-    expect(dialog).toHaveTextContent("Inference + platform");
+    expect(dialog).toHaveTextContent("Models and Platform API");
     expect(dialog).toHaveTextContent("key_web");
     expect(within(dialog).getByText("Limits")).toBeInTheDocument();
     expect(within(dialog).getByText("Models")).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe("KeySheet", () => {
     on("GET", TOOL_ACCESS, { all: false, tools: ["tool_get_me"], effective: ["tool_get_me"] });
     await renderApp(projectPath("keys?key=key_web"));
     const dialog = await sheet();
-    expect(dialog).toHaveTextContent("Inference and tools");
+    expect(dialog).toHaveTextContent("Models and Tools");
     expect(await within(dialog).findByText("x__get_me")).toBeInTheDocument();
   });
 
@@ -73,7 +73,7 @@ describe("KeySheet", () => {
     await user.click(screen.getByRole("gridcell", { name: /nightly-batch/ }));
     const second = await sheet("nightly-batch");
     await waitFor(() => expect(second).toHaveTextContent("key_batch"));
-    expect(second).toHaveTextContent("Inference + platform");
+    expect(second).toHaveTextContent("Models and Platform API");
     expect(second).not.toHaveTextContent("key_web");
   });
 

@@ -150,7 +150,7 @@ function ChooseDialog({ org, project, current, onClose }: { org: string; project
           description={t("project.guardrails.addFirst", "Add one under Organization settings › Guardrails first.")}
         />
       ) : (
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col">
           {ordered.map((g) => {
             const i = live.indexOf(g.id);
             return (

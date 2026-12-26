@@ -158,7 +158,7 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
           { label: t("keys.for", "For"), value: partyName(k.principal) },
           {
             label: t("keys.access", "Access"),
-            value: k.tools ? t("keys.accessWithTools", "{access} and tools", { access: accessLabel(k.access) }) : accessLabel(k.access),
+            value: accessLabel(k.access, k.tools),
           },
           {
             label: common.created(),
