@@ -138,6 +138,17 @@ describe("organization invitations", () => {
     expect(inviteQueries()).toEqual(["true", "false"]);
   });
 
+  it("promises no email under All where the install sends none and nobody was invited yet", async () => {
+    signedIn();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    on("GET", "orgs/:org/members", paged([member()]));
+    on("GET", "orgs/:org/invites", paged([]));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("tab", { name: "All" }));
+    expect(await screen.findByText("No invitations yet")).toBeInTheDocument();
+    expect(screen.getByText("Each invitation works for 21 days.")).toBeInTheDocument();
+  });
+
   it("lists the invitations from every page", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member()]));

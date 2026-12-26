@@ -63,6 +63,14 @@ describe("instance general page", () => {
     expect(screen.queryByText("SMTP server")).not.toBeInTheDocument();
   });
 
+  it("says what can't work while the install sends no email", async () => {
+    signedIn();
+    settingsApi({ account_creation: "everyone", mail: { transport: "log", host: null, port: null, from: "kaeso@example.com" } as never });
+    await renderApp(PATH);
+    expect(await screen.findByText("Without email, only invited people can create an account.")).toBeInTheDocument();
+    expect(within(section("Sign-in page")).getByText("Not offered while this install sends no email.")).toBeInTheDocument();
+  });
+
   it("says which of passwords and sign-in links the configuration turned off", async () => {
     signedIn();
     settingsApi({ sign_in: { password: false, magic_link: true } });

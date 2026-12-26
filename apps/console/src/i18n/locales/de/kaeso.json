@@ -231,6 +231,7 @@
   "kaeso.providerKey.nameBlocked": "Dem Schlüssel einen Namen geben",
   "kaeso.providerKey.namePlaceholder": "Produktion",
   "kaeso.providerKey.noSpaces": "Der Schlüssel darf keine Leerzeichen oder Zeilenumbrüche enthalten",
+  "kaeso.providerKey.otherProvider": "Das sieht nach einem Schlüssel von {other} aus: Er beginnt mit {prefix}.",
   "kaeso.providerKey.paste": "{provider}-API-Schlüssel einfügen",
   "kaeso.providerKey.pasteBlocked": "{provider}-API-Schlüssel einfügen",
   "kaeso.providerKey.pasteNew": "Neuen {provider}-Schlüssel einfügen",

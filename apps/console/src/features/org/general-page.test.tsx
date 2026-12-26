@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ALL_ORG_RIGHTS, ORG, exchangeRates, membership, org, signedIn, whoAmI, withRights } from "~/test/fixtures";
 import { OTHER_USER, THIRD_USER, hoverReason, member, notifications, roleGrant } from "~/test/fixtures/org";
+import { methods } from "~/test/fixtures/public";
 import { apiError, json, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { atFixtureTime } from "~/test/clock";
@@ -382,6 +383,15 @@ describe("deleting the organization", () => {
     await user.click(within(dialog).getByRole("button", { name: "Delete organization" }));
     expect(await notifications().findByText("Northwind Labs is scheduled for deletion")).toBeInTheDocument();
     expect(requests("DELETE", "orgs/:org")).toHaveLength(1);
+  });
+
+  it("says that nobody is told of the deletion where the install sends no email", async () => {
+    signedIn();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Delete organization" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
+    expect(within(dialog).getByText("Nobody is told by email here; it's deleted for good after 7 days.")).toBeInTheDocument();
   });
 
   it("says why when the deletion is refused, and keeps the dialog with what was typed", async () => {

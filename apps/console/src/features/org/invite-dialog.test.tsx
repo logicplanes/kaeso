@@ -58,6 +58,17 @@ describe("inviting members", () => {
     expect(notifications().queryByText(/sent/)).not.toBeInTheDocument();
   });
 
+  it("names the one invitation it created where the install sends no email", async () => {
+    signedIn();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    on("GET", "orgs/:org/members", paged([member()]));
+    on("POST", "orgs/:org/invites", ({ body }: { body: InviteBody }) => invite({ email: body.email }));
+    const { user, dialog } = await openDialog();
+    await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
+    await user.click(await within(dialog).findByRole("button", { name: "Create invitation" }));
+    expect(await notifications().findByText("Invitation for grace@example.com created")).toBeInTheDocument();
+  });
+
   it("sends to an address that was typed but not added yet", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member()]));

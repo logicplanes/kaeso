@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { USER, signedIn } from "~/test/fixtures";
 import { instanceUser } from "~/test/fixtures/instance-account";
 import { invite, notifications, paged } from "~/test/fixtures/org";
+import { methods } from "~/test/fixtures/public";
 import { apiError, noContent, on, requests } from "~/test/network";
 import { atFixtureTime } from "~/test/clock";
 import { renderApp } from "~/test/render";
@@ -51,6 +52,29 @@ describe("invitations to the install", () => {
     expect(within(await row("old@example.com")).queryByRole("button")).not.toBeInTheDocument();
     expect(await row("odd@example.com")).toHaveTextContent("Bounced");
     expect(requests("GET", INVITES).map((r) => r.query.get("pending"))).toEqual(["true", "false"]);
+  });
+
+  it("says that nobody was told where the install sends no email, and copies the command for a link", async () => {
+    signedIn();
+    api();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    const { user } = await renderApp(PATH);
+    await user.click(within(await row("lin@example.com")).getByRole("button", { name: "Actions for the invitation to lin@example.com" }));
+    expect(screen.getByText(/^Nobody was told of these invitations\./)).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Resend" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("menuitem", { name: "Copy command for the link" }));
+    expect(await notifications().findByText("Command copied; run it where the gateway runs")).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe("kaeso-instance user invite-link lin@example.com");
+  });
+
+  it("shows no notice where the install sends no email and nobody is invited", async () => {
+    signedIn();
+    api();
+    on("GET", INVITES, paged([]));
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    await renderApp(PATH);
+    expect(await screen.findByText("No pending invitations")).toBeInTheDocument();
+    expect(screen.queryByText("This install doesn't send email")).not.toBeInTheDocument();
   });
 
   it("resends and revokes a pending invitation", async () => {

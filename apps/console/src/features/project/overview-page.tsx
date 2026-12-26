@@ -50,9 +50,9 @@ export function OverviewPage({ org, project, search }: { org: string; project: s
         <Dashboard aria-label={t("project.home.label", "This project at a glance")} columns={3} surface="cards" busy={home.refreshing} headingLevel={2}>
           <HomeChart
             home={home}
-            unused={(text) => (
+            unused={(chart) => (
               <ProjectStep org={org} project={project} never={home.never}>
-                {text}
+                {chart}
               </ProjectStep>
             )}
           />

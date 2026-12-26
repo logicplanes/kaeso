@@ -3,6 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ORG, PROJECT, USER, membership, org, providers, signedIn, whoAmI, without } from "~/test/fixtures";
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, limit, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
+import { methods } from "~/test/fixtures/public";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import type { LimitView } from "~/api/generated/types";
@@ -437,6 +438,16 @@ describe("LimitsPage", () => {
     expect(requests("POST", LIMITS).map((r) => r.body)).toEqual([
       { level: "member", user: "usr_grace", kind: "request_rate", amount: "80", period: "minute", models: ["cm_sonnet"], hard: true, alert_thresholds: [] },
     ]);
+  });
+
+  it("says that only webhooks get a budget's alerts where the install sends no email", async () => {
+    signedIn();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    stubProject({ limits: [] });
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: "Add limit" });
+    await user.click(within(dialog).getByRole("button", { name: /^More options/ }));
+    expect(await within(dialog).findByText("Percent of the amount; this install sends no email, so only webhooks get them.")).toBeInTheDocument();
   });
 
   it("adds a soft daily token budget for a service account", async () => {

@@ -511,6 +511,7 @@
   "kaeso.providerKey.newCodeFirst": "Get a new code first",
   "kaeso.providerKey.noSpaces": "The key can't contain spaces or line breaks",
   "kaeso.providerKey.openSignIn": "Open the {product} sign-in page",
+  "kaeso.providerKey.otherProvider": "This looks like a key from {other}: it starts with {prefix}.",
   "kaeso.providerKey.ownAccount": "Use your own account only; sharing it breaks {provider}'s terms.",
   "kaeso.providerKey.paste": "Paste your {provider} API key",
   "kaeso.providerKey.pasteAddressBlocked": "Paste the address of the page that didn't load",

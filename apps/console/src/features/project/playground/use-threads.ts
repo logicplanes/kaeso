@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isApiError, translateGatewayMessage } from "~/api/errors";
+import { translateGatewayMessage } from "~/api/errors";
 import { streamPlayground, type PlaygroundRequest } from "~/api/playground";
 import { t } from "~/i18n";
-import { applyEvent, endResponse, isLive, newResponse, type Mode, type ResponseState, type Turn } from "./responses";
+import { applyEvent, endResponse, failedWith, isLive, newResponse, type Mode, type ResponseState, type Turn } from "./responses";
 import type { DecisionQuestion } from "@logicplanes/kaeso-ui/playground";
 import type { TurnFile } from "./attachments";
 import type { MediaRun } from "./media";
@@ -133,14 +133,7 @@ export function useThreads(
             : endResponse(state, "failed", performance.now(), t("playground.streamEnded", "The stream ended before the model finished. Try again."));
       } catch (e) {
         if (controller.signal.aborted) state = endResponse(state, "stopped", performance.now());
-        else
-          state = endResponse(
-            state,
-            "failed",
-            performance.now(),
-            isApiError(e) ? e.message : t("playground.connectionClosed", "The connection closed before the reply finished. Try again."),
-            isApiError(e) ? e.requestId : null,
-          );
+        else state = failedWith(state, e, performance.now());
       } finally {
         controllers.current.delete(turn.id);
         finished.current.delete(turn.id);
@@ -163,15 +156,7 @@ export function useThreads(
         state = await media(controller.signal, report, { ...turn.response, status: "streaming" });
       } catch (e) {
         const now = performance.now();
-        state = controller.signal.aborted
-          ? endResponse(turn.response, "stopped", now)
-          : endResponse(
-              turn.response,
-              "failed",
-              now,
-              isApiError(e) ? e.message : t("playground.connectionClosed", "The connection closed before the reply finished. Try again."),
-              isApiError(e) ? e.requestId : null,
-            );
+        state = controller.signal.aborted ? endResponse(turn.response, "stopped", now) : failedWith(turn.response, e, now);
       } finally {
         controllers.current.delete(turn.id);
       }

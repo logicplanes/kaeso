@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentProtectionSettings, AgentProtectionView } from "~/api/generated/types";
 import { signedIn, without } from "~/test/fixtures";
 import { limit, projectData, projectPath } from "~/test/fixtures/project";
+import { methods } from "~/test/fixtures/public";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { protectionProblem } from "./agent-protection";
@@ -104,6 +105,15 @@ describe("agent protection", () => {
       bursts: { action: "stop", per_minute: 80, factor: 4 },
       slow_seconds: 20,
     });
+  });
+
+  it("offers alerts to webhooks alone where the install sends no email", async () => {
+    signedIn();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    on("GET", PROTECTION, view());
+    const { user, dialog } = await open();
+    await user.click(within(dialog).getByRole("combobox", { name: "Bursts: action" }));
+    expect(await screen.findByRole("option", { name: /^Alert.*To webhooks; this install sends no email/ })).toBeInTheDocument();
   });
 
   it("takes back a number that can't be saved when its rule is turned off, where nobody would see it", async () => {

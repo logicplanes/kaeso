@@ -84,6 +84,8 @@
   "logs.inspector.loadFailed": "Diese Anfrage konnte nicht geladen werden.",
   "logs.inspector.message": "Meldung",
   "logs.inspector.messageFrom": "Meldung von {provider}",
+  "logs.inspector.providerKey": "Anbieter-Schlüssel",
+  "logs.inspector.replaceKey": "Ersetzen",
   "logs.inspector.metadata": "Metadaten",
   "logs.inspector.microseconds": "{us} µs",
   "logs.inspector.modelRequestedAs": "Modell, angefragt als {model}",

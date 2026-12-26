@@ -41,8 +41,8 @@ export function PeriodSwitch({ home }: { home: Home }) {
   );
 }
 
-/** The period's figures, and the chosen one by day against the days before; `unused` says what to do where there are none. */
-export function HomeChart({ home, unused }: { home: Home; unused: (text: string) => ReactNode }) {
+/** The period's figures, and the chosen one by day against the days before; `unused` says what to do where none went through, or shows the chart it is given. */
+export function HomeChart({ home, unused }: { home: Home; unused: (chart: ReactNode) => ReactNode }) {
   const [view, setView] = useState<"chart" | "table">("chart");
   const phone = usePhone();
   const { now, metric, money, compared } = home;
@@ -62,6 +62,34 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
   const empty = !home.loading && !now.isLoadingError && home.rows.length === 0 && !compared;
   const nothing = t("kaeso.usage.noRequests", "No requests in this period");
   const other = view === "chart" ? t("kaeso.home.viewTable", "View as table") : t("kaeso.home.viewChart", "View as chart");
+  const chart = (
+    <Late quiet fallback={<Skeleton shape="chart" />} failed={(again) => <Missing size="sm" again={again} />}>
+      <TimeseriesChart
+        aria-label={m.label()}
+        series={series}
+        kind="area"
+        height={CHART_HEIGHT}
+        hideLegend
+        view={view}
+        axis={phone ? "inside" : "beside"}
+        shares={false}
+        formatValue={formatWith(metric, money)}
+        {...(metric === "requests" ? { formatAxis: short } : {})}
+        loading={home.loading}
+        error={now.isLoadingError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
+        onRetry={() => void now.refetch()}
+        // Without its days it is a plain plate: they would be drawn as zero.
+        empty={home.loading || empty}
+        emptyText={nothing}
+        timeZone="UTC"
+        tickAt="points"
+        formatTime={(time: Date) => dayLabel(utcDay(time))}
+        partial={partialBuckets(home.from, home.today, "day", home.today)}
+      />
+    </Late>
+  );
+  // Where nothing went through yet, what to do first may stand in the chart's place.
+  const starts = home.rows.length ? home.rows.every((row) => row.errors >= row.requests) : home.idle;
   return (
     <DashboardCell
       className="col-span-full"
@@ -96,30 +124,7 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
     >
       <CellInset grow>
         <div id="home-chart" className="mt-8">
-          <Late quiet fallback={<Skeleton shape="chart" />} failed={(again) => <Missing size="sm" again={again} />}>
-            <TimeseriesChart
-              aria-label={m.label()}
-              series={series}
-              kind="area"
-              height={CHART_HEIGHT}
-              hideLegend
-              view={view}
-              axis={phone ? "inside" : "beside"}
-              shares={false}
-              formatValue={formatWith(metric, money)}
-              {...(metric === "requests" ? { formatAxis: short } : {})}
-              loading={home.loading}
-              error={now.isLoadingError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
-              onRetry={() => void now.refetch()}
-              // Without its days it is a plain plate: they would be drawn as zero.
-              empty={home.loading || empty}
-              emptyText={home.idle ? <Late>{unused(nothing)}</Late> : nothing}
-              timeZone="UTC"
-              tickAt="points"
-              formatTime={(time: Date) => dayLabel(utcDay(time))}
-              partial={partialBuckets(home.from, home.today, "day", home.today)}
-            />
-          </Late>
+          {starts ? <Late fallback={<Skeleton shape="chart" />}>{unused(chart)}</Late> : chart}
         </div>
       </CellInset>
     </DashboardCell>

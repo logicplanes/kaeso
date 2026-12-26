@@ -84,6 +84,8 @@
   "logs.inspector.loadFailed": "无法加载此请求。",
   "logs.inspector.message": "消息",
   "logs.inspector.messageFrom": "来自 {provider} 的消息",
+  "logs.inspector.providerKey": "服务商密钥",
+  "logs.inspector.replaceKey": "更换密钥",
   "logs.inspector.metadata": "元数据",
   "logs.inspector.microseconds": "{us} µs",
   "logs.inspector.modelRequestedAs": "模型（请求为 {model}）",

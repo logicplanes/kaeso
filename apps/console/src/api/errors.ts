@@ -9,8 +9,18 @@ export class ApiError extends Error {
   readonly param: string | null;
   readonly requestId: string | null;
   readonly right: string | null;
+  /** The gateway's own words, before they are translated. */
+  readonly said: string | null;
 
-  constructor(init: { type: ErrorType | "network"; status: number; message: string; param?: string | null; requestId?: string | null; right?: string | null }) {
+  constructor(init: {
+    type: ErrorType | "network";
+    status: number;
+    message: string;
+    param?: string | null;
+    requestId?: string | null;
+    right?: string | null;
+    said?: string;
+  }) {
     super(init.message);
     this.name = "ApiError";
     this.type = init.type;
@@ -18,6 +28,7 @@ export class ApiError extends Error {
     this.param = init.param ?? null;
     this.requestId = init.requestId ?? null;
     this.right = init.right ?? null;
+    this.said = init.said ?? null;
   }
 
   get unreachable(): boolean {
@@ -46,6 +57,7 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
       param: error.param ?? null,
       requestId,
       right: error.right ?? null,
+      said: error.message,
     });
   }
   return new ApiError({

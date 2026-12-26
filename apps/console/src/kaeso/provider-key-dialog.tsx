@@ -68,6 +68,17 @@ function keyPlaceholder(provider: ProviderView | undefined): string | undefined 
   return provider?.key_prefix ? `${provider.key_prefix}…` : undefined;
 }
 
+/** The provider whose own prefix `secret` starts with, where it's a longer one than the chosen provider's and nobody else's. */
+export function otherProvider(list: readonly ProviderView[], chosen: ProviderView | undefined, secret: string): ProviderView | null {
+  const own = chosen?.key_prefix;
+  if (!own) return null;
+  const typed = secret.trim();
+  const starts = list.flatMap((p) => (p.key_prefix && typed.startsWith(p.key_prefix) ? [{ provider: p, prefix: p.key_prefix }] : []));
+  const longest = Math.max(0, ...starts.map((s) => s.prefix.length));
+  const [first, ...others] = starts.filter((s) => s.prefix.length === longest);
+  return first && !others.length && first.provider.id !== chosen.id ? first.provider : null;
+}
+
 function ProviderChoice({ choices, value, onChoose }: { choices: ProviderPickerOption[]; value: string | null; onChoose: (provider: string) => void }) {
   const step = useStepDialog();
   return (
@@ -322,6 +333,7 @@ export function ProviderKeyDialog({
     },
   });
 
+  const foreign = otherProvider(providers.list, known, secret);
   const keyStep: DialogStep = {
     id: "key",
     title: (
@@ -358,6 +370,14 @@ export function ProviderKeyDialog({
           secret
           label={t("kaeso.providerKey.secret", "{provider} API key", { provider: label })}
           {...(keyPlaceholder(known) ? { placeholder: keyPlaceholder(known) } : {})}
+          {...(foreign
+            ? {
+                description: t("kaeso.providerKey.otherProvider", "This looks like a key from {other}: it starts with {prefix}.", {
+                  other: foreign.name,
+                  prefix: String(foreign.key_prefix),
+                }),
+              }
+            : {})}
           value={secret}
           onChange={(e) => setSecret(e.target.value)}
           autoComplete="off"
@@ -814,6 +834,7 @@ export function ProviderKeyDialog({
       submitting={save.isPending}
       onSubmit={() => provider && ready && (signingIn && !pastes && attempt ? poll.mutate(attempt.attempt) : save.mutate())}
       steps={steps}
+      counted={!!provider}
     />
   );
 }

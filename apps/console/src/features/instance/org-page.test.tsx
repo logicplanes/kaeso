@@ -4,6 +4,7 @@ import type { InstanceOrgUsage, InstanceOrgView, MemberView, ProjectView } from 
 import { ORG, USER, project, signedIn, whoAmI } from "~/test/fixtures";
 import { instanceOrg, instanceUser, member, orgUsage } from "~/test/fixtures/instance-account";
 import { fill, hoverReason, notifications, paged } from "~/test/fixtures/org";
+import { methods } from "~/test/fixtures/public";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { atFixtureTime } from "~/test/clock";
@@ -335,6 +336,16 @@ describe("deleting the organization from the instance", () => {
     expect(await notifications().findByText("Northwind Labs will be deleted on 22 Oct 2026")).toBeInTheDocument();
     expect(requests("POST", "instance/orgs/:org/schedule-deletion")).toHaveLength(1);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization?" })).not.toBeInTheDocument());
+  });
+
+  it("says that nobody is told of the deletion where the install sends no email", async () => {
+    signedIn();
+    orgData();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    const { user } = await renderApp(path());
+    await user.click(await screen.findByRole("button", { name: "Delete organization" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
+    expect(within(dialog).getByText("Nobody; this install sends no email")).toBeInTheDocument();
   });
 
   it("says it's scheduled when the API gives no date", async () => {
