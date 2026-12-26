@@ -6,6 +6,8 @@ import { toast } from "~/shell/toast";
 import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
 import { t } from "~/i18n";
+import { askAnew, isLostPart } from "./late";
+import { Missing } from "./missing";
 
 export function RouteError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
@@ -13,9 +15,11 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   useEffect(() => {
     if (isApiError(error)) {
       if (error.type !== "not_found" && error.type !== "permission_denied") toastApiError(error, { id: `load:${error.type}:${error.message}` });
-    } else toast.error(t("shell.routeError.unexpected", "This page hit an unexpected error; reload to try again."), { id: "route-error" });
+    } else if (!isLostPart(error))
+      toast.error(t("shell.routeError.unexpected", "This page hit an unexpected error; reload to try again."), { id: "route-error" });
   }, [error]);
   const retry = async () => {
+    askAnew(error);
     await queryClient.invalidateQueries({ predicate: (query) => query.state.status === "error" });
     reset();
     await router.invalidate();
@@ -61,18 +65,22 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     <>
       <PageHeader start={<AppFrame.MenuButton />} title={t("shell.routeError.header", "Couldn't load this page")} />
       <AppFrame.Body>
-        <Empty
-          size="lg"
-          tone="error"
-          icon={icons.warning}
-          title={t("shell.routeError.title", "This page couldn't load")}
-          description={isApiError(error) ? error.message : t("shell.routeError.description", "Try again in a moment.")}
-          actions={
-            <Button leadingIcon={icons.retry} onClick={() => void retry()}>
-              {t("common.tryAgain", "Try again")}
-            </Button>
-          }
-        />
+        {isLostPart(error) ? (
+          <Missing again={() => void retry()} />
+        ) : (
+          <Empty
+            size="lg"
+            tone="error"
+            icon={icons.warning}
+            title={t("shell.routeError.title", "This page couldn't load")}
+            description={isApiError(error) ? error.message : t("shell.routeError.description", "Try again in a moment.")}
+            actions={
+              <Button leadingIcon={icons.retry} onClick={() => void retry()}>
+                {t("common.tryAgain", "Try again")}
+              </Button>
+            }
+          />
+        )}
       </AppFrame.Body>
     </>
   );

@@ -1,11 +1,12 @@
-import { lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "~/api/client";
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import { useWhatsNewAsked } from "./whats-new-request";
 import { Late } from "~/shell/late";
+import { lazyReady } from "./lazy-ready";
 
-const WhatsNew = lazy(() => import("./late-windows").then((late) => late.whatsNewDialog()));
+const WhatsNew = lazyReady(() => import("./late-windows").then(async (late) => (await late.whatsNewDialog()).default));
 
 export function WhatsNewHost() {
   const news = useQuery(whatsNewQuery);

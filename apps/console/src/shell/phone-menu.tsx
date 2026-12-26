@@ -39,7 +39,7 @@ const FIRST = new Set(["members", "limits", "audit-log"]);
 const at = (pathname: string, href: string) => pathname === href || pathname === `${href}/`;
 const under = (pathname: string, href: string) => at(pathname, href) || pathname.startsWith(`${href}/`);
 
-const search = lazyModule(() => import("./phone-search"), { base: () => import.meta.url });
+const search = lazyModule(() => import("./late-windows").then((late) => late.phoneSearch()), { base: () => import.meta.url });
 
 // Its code comes with the first touch of the field; what can't be loaded says so here, not in place of the whole console.
 function Search(props: PhoneSearchProps) {

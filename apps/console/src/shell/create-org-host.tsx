@@ -1,7 +1,8 @@
-import { lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Late } from "~/shell/late";
+import { lazyReady } from "./lazy-ready";
 
-const CreateOrgDialog = lazy(() => import("./create-org-dialog"));
+const CreateOrgDialog = lazyReady(() => import("./create-org-dialog").then((m) => m.default));
 
 const listeners = new Set<() => void>();
 

@@ -227,7 +227,7 @@ describe("CommandList", () => {
     seen.length = 0;
     rerender(list(["best", "a", "b", "c", "north"]));
     expect(seen).toEqual(["north"]);
-    fireEvent.mouseMove(screen.getByRole("option", { name: "c" }));
+    fireEvent.mouseMove(screen.getByRole("option", { name: "c" }), { movementX: 4 });
     rerender(list(["best", "a", "b", "more", "c", "north"]));
     expect(seen).toEqual(["north"]);
     HTMLElement.prototype.scrollIntoView = original;

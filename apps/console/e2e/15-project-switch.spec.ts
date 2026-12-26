@@ -68,7 +68,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   await expect.poll(() => body.evaluate((el) => (el as unknown as Scroller).scrollTop)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Search" }).click();
   await page.keyboard.type("Switch project");
-  await page.getByRole("option", { name: /Switch project/ }).click();
+  await page.getByRole("option", { name: /^Switch project/ }).click();
   await page.keyboard.type("Switch narrow");
   await page.getByRole("option", { name: "Switch narrow" }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${narrow}/analytics/models$`));
@@ -89,7 +89,7 @@ test("switching projects client-side shows the new project's data, at its top, w
 
   await page.getByRole("button", { name: "Search" }).click();
   await page.keyboard.type("Switch project");
-  await page.getByRole("option", { name: /Switch project/ }).click();
+  await page.getByRole("option", { name: /^Switch project/ }).click();
   await page.keyboard.type("Switch wide");
   await page.getByRole("option", { name: "Switch wide" }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${wide}/analytics/models$`));

@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useBlocker, useRouter, type ShouldBlockFn } from "@tanstack/react-router";
 import { AlertDialog, type UnsavedQuestion } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
+import { useEntered } from "./entered";
 
 const question = (): UnsavedQuestion => ({
   title: t("kaeso.unsaved.title", "Close without saving?"),
@@ -103,13 +104,16 @@ export function useUnsaved(changed: boolean, param: string | readonly string[] =
 }
 
 /** A dialog's `unsaved`: the question once something in it was changed, and `null` while nothing would be lost. */
-export const askIf = (changed: boolean): UnsavedQuestion | null => (changed ? question() : null);
+export function useAskIf(changed: boolean): UnsavedQuestion | null {
+  useEntered(changed);
+  return changed ? question() : null;
+}
 
-/** `askIf` the fields differ from what the dialog opened with; the dialog mounts anew on every open. */
+/** `useAskIf` the fields differ from what the dialog opened with; the dialog mounts anew on every open. */
 export function useEdited(fields: unknown): UnsavedQuestion | null {
   const now = JSON.stringify(fields);
   const [first] = useState(now);
-  return askIf(now !== first);
+  return useAskIf(now !== first);
 }
 
 export interface ShownOnce {

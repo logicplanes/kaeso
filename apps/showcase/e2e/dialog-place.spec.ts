@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { atRest, stands } from "../../../packages/ui/test/stands";
+import { watchWindows } from "../../../packages/ui/test/windows";
 import { hydrated, open } from "./support";
 
 test.use({ reducedMotion: "no-preference" });
@@ -89,5 +90,58 @@ test("in a low window a tall dialog keeps 24px to both edges, and in the app for
   await atRest(page);
   expect(await place(page)).toMatchObject({ top: 24, bottom: 24 });
   await page.evaluate(() => document.documentElement.style.setProperty("--k-shell-titlebar", "52px"));
-  expect(await place(page)).toMatchObject({ top: 52, bottom: 24 });
+  expect(await place(page)).toMatchObject({ top: 52, bottom: 52 });
+});
+
+const PAGES = ["alert-dialog", "dialog", "dialog-scope", "layer-dialog", "command-palette"];
+
+for (const screen of [
+  { name: "a computer", width: 1440, height: 900, touch: false },
+  { name: "a low window", width: 1100, height: 560, touch: false },
+  { name: "a narrow window", width: 600, height: 460, touch: false },
+  { name: "a tablet", width: 820, height: 1180, touch: true },
+  { name: "a phone", width: 390, height: 844, touch: true },
+])
+  test.describe(screen.name, () => {
+    test.use({ viewport: { width: screen.width, height: screen.height }, hasTouch: screen.touch });
+
+    test("every example's window has its place", async ({ page }) => {
+      const off: string[] = [];
+      await page.exposeFunction("offPlace", (message: string) => off.push(message));
+      await page.addInitScript({ content: watchWindows("offPlace") });
+      let opened = 0;
+      for (const component of PAGES) {
+        await open(page, `/components/${component}/examples`);
+        const examples = await page.locator("[id^=ex-]:has(.pv-stage button)").evaluateAll((all) => all.map((el) => ({ id: el.id, buttons: el.querySelectorAll(".pv-stage button").length })));
+        // Counted before the first window opens: an example's window stands in its stage, with buttons of its own until it has closed.
+        for (const { id, buttons } of examples)
+          for (let i = 0; i < buttons; i++) {
+            const trigger = page.locator(`#${id} .pv-stage button`).nth(i);
+            await trigger.scrollIntoViewIfNeeded();
+            await hydrated(page);
+            await trigger.click();
+            await stands(box(page));
+            await page.waitForTimeout(300);
+            opened++;
+            await page.keyboard.press("Escape");
+            await expect(page.locator("[role=dialog], [role=alertdialog]"), `${component}, ${id}: closed and gone`).toHaveCount(0);
+          }
+      }
+      expect(opened).toBeGreaterThan(10);
+      expect(off).toEqual([]);
+    });
+  });
+
+test("a window beside its place is told", async ({ page }) => {
+  const off: string[] = [];
+  await page.exposeFunction("offPlace", (message: string) => off.push(message));
+  await page.addInitScript({ content: watchWindows("offPlace") });
+  const trigger = await example(page, "alert-dialog", "delete");
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("[role=alertdialog] { left: 12px }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  });
+  await trigger.click();
+  await expect.poll(() => off).toEqual([expect.stringMatching(/^the window “Delete this key\?” is 12px beside the middle/)]);
 });

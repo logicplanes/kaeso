@@ -1,4 +1,4 @@
-import { lazy, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { areaKeys, type Area } from "./areas";
 import { useCreateAction } from "./create-action";
@@ -7,6 +7,7 @@ import { useGoKeys } from "./go-keys";
 import { isPaletteOpen } from "./palette-store";
 import { onShortcutSheet, openShortcutSheet } from "./shortcuts-store";
 import { Late } from "~/shell/late";
+import { lazyReady } from "./lazy-ready";
 
 const AREA_OF: Record<string, Area | undefined> = { Digit1: "home", Digit2: "project", Digit3: "settings" };
 
@@ -14,8 +15,9 @@ function typing(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest("input, textarea, select, [contenteditable=true], [role=combobox]");
 }
 
+// A notice is a dialog by its role too, but it lies beside the page and not on it.
 function layerOpen(): boolean {
-  return !!document.querySelector("[role=dialog], [role=menu], [role=listbox]");
+  return !!document.querySelector("[role=dialog]:not(.k-toast), [role=menu], [role=listbox]");
 }
 
 export function ShortcutsHost() {
@@ -80,7 +82,7 @@ export function ShortcutsHost() {
   return <ShortcutSheetHost />;
 }
 
-const ShortcutSheet = lazy(() => import("./late-windows").then((late) => late.shortcutSheet()));
+const ShortcutSheet = lazyReady(() => import("./late-windows").then(async (late) => (await late.shortcutSheet()).default));
 
 function ShortcutSheetHost() {
   const [open, setOpen] = useState(false);

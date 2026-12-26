@@ -37,6 +37,17 @@ A surface that already pads its content by the gutter, such as a dialog, a sheet
 
 The same holds at the right edge: the last box ends on the gutter, the last column's text 12px inside it.
 
+## Where a layer stands
+
+| Layer                                               | On a computer and a tablet                                                                                                                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A dialog, a question, a step, the search            | The middle of the window, in both directions, to the pixel. In a window too low for it, 24px stay free above and below and its body scrolls |
+| A side sheet: a request, a key, a member            | Its edge of the page's card                                                                                                                 |
+| A menu, a select, a picker, a date field, a tooltip | Beside its control, on the other side where there is no room                                                                                |
+| A notice                                            | The foot of the window                                                                                                                      |
+
+The component sees to it; a page never places a layer. Browser zoom only makes the window smaller, so the same holds there. On a phone all of them but tooltips and notices come from the foot of the screen, as below.
+
 ## On a phone
 
 A phone is a finger, and a screen narrower than 640px or, held sideways, lower than 480px (`hooks/use-phone.ts`, the variant `phone`; `foot` is one held upright). A small window of a desktop is none, and neither is a tablet: there an app with an `AppSidebar` keeps its rail, its 52px header, and menus, pickers and dialogs where they always are. What only needs room goes by the page's own width instead, such as a row on two lines.

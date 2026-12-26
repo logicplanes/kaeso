@@ -147,7 +147,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
     },
     microsoft: { image: new URL("../../../brands/microsoft/light.svg", import.meta.url).href, size: [70.7, 70.7] },
     "mind-lab": { image: new URL("../../../brands/mind-lab/light.png", import.meta.url).href, fill: true },
-    minimax: { image: new URL("../../../brands/minimax/light.jpg", import.meta.url).href, fill: true },
+    minimax: { image: new URL("../../../brands/minimax/light.svg", import.meta.url).href, size: [80, 67.1] },
     mistral: {
       image: new URL("../../../brands/mistral/light.svg", import.meta.url).href,
       size: [92.3, 92.3],
@@ -168,7 +168,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
     "nex-agi": { image: new URL("../../../brands/nex-agi/light.svg", import.meta.url).href, size: [67.8, 67.8] },
     "nomic-ai": { image: new URL("../../../brands/nomic-ai/light.svg", import.meta.url).href, fill: true },
     "nous-research": { image: new URL("../../../brands/nous-research/light.svg", import.meta.url).href, size: [57.4, 80], on: "light" },
-    nvidia: { image: new URL("../../../brands/nvidia/light.png", import.meta.url).href, size: [85.7, 85.7], on: "light" },
+    nvidia: { image: new URL("../../../brands/nvidia/light.svg", import.meta.url).href, size: [80, 52.8] },
     ollama: {
       image: new URL("../../../brands/ollama/light.svg", import.meta.url).href,
       dark: new URL("../../../brands/ollama/dark.svg", import.meta.url).href,

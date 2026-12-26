@@ -331,6 +331,9 @@ test("every window with a mouse has the sidebar's rail, and the panel comes over
   await expect(panel).toHaveAttribute("data-panel-over");
   await page.keyboard.press("Escape");
   await expect(panel).not.toHaveAttribute("data-panel-over");
+  // The pointer still rests where it pressed, on the button that opens the panel for whoever rests on it. Nobody moved it.
+  await page.waitForTimeout(1000);
+  await expect(panel).not.toHaveAttribute("data-panel-over");
   await button.click();
   await panel.getByRole("link", { name: "Providers" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Providers" })).toBeVisible();

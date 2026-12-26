@@ -1,8 +1,9 @@
-import { lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { onRecentSignInChange, settleRecentSignIn } from "./recent-sign-in-store";
 import { Late } from "~/shell/late";
+import { lazyReady } from "~/shell/lazy-ready";
 
-const RecentSignInDialog = lazy(() => import("./recent-sign-in-dialog"));
+const RecentSignInDialog = lazyReady(() => import("./recent-sign-in-dialog").then((m) => m.default));
 
 export function RecentSignInHost() {
   const [open, setOpen] = useState(false);

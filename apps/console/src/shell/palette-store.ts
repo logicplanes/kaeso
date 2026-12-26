@@ -1,3 +1,8 @@
+import type { CommandPalettePending } from "@logicplanes/kaeso-ui";
+
+/** The window that stands in the search's place while its code loads. It comes with the shell's listeners, so the first load does without. */
+export const waiting: { Window?: typeof CommandPalettePending } = {};
+
 type Listener = (open: boolean) => void;
 const listeners = new Set<Listener>();
 

@@ -96,7 +96,14 @@ const SHOTS: Shot[] = [
   shot(
     "console/images/command-palette",
     (s) => project(s),
-    async (page) => {
+    async (page, s) => {
+      const opened = [
+        ["key", "checkout-web", "keys"],
+        ["model", "Claude Sonnet 4.5", "models"],
+        ["member", MEMBER, "members"],
+        ["service-account", "checkout-worker", "service-accounts"],
+      ].map(([kind, label, page]) => ({ kind, id: label, label, href: project(s, `/${page}`) }));
+      await page.evaluate((recent) => localStorage.setItem("kaeso:recent", recent), JSON.stringify(opened));
       await page.keyboard.press("Meta+k");
       await page.getByRole("dialog").waitFor();
     },

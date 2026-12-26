@@ -1,4 +1,3 @@
-import { lazy } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Empty, Tabs, icons } from "@logicplanes/kaeso-ui";
@@ -18,9 +17,10 @@ import { PeriodPicker } from "~/kaeso/period-picker";
 import { Share } from "~/kaeso/share";
 import { t } from "~/i18n";
 import { Late } from "~/shell/late";
-import { MissingPart } from "~/shell/missing-part";
+import { lazyReady } from "~/shell/lazy-ready";
+import { Missing } from "~/shell/missing";
 
-const OrgKeyUsage = lazy(() => import("./org-key-usage").then((m) => ({ default: m.OrgKeyUsage })));
+const OrgKeyUsage = lazyReady(() => import("./org-key-usage").then((m) => m.OrgKeyUsage));
 
 const DIM: Partial<Record<OrgView, Dimension>> = { projects: "project", models: "model", members: "member" };
 
@@ -77,7 +77,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
           ) : view === "efficiency" ? (
             <Efficiency o={o} />
           ) : view === "provider-keys" ? (
-            <Late quiet failed={<MissingPart />}>
+            <Late quiet failed={(again) => <Missing again={again} />}>
               <OrgKeyUsage o={o} initial={search.metric} org={org} ready={ready} />
             </Late>
           ) : view && DIM[view] ? (

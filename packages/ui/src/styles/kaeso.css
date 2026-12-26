@@ -1572,6 +1572,7 @@
 @utility phone-picker {
   position: fixed;
   width: auto;
+  height: auto;
   inset: calc(56px + env(safe-area-inset-top, 0px)) 8px var(--k-foot);
 }
 /* The grip a layer is dragged away by, at the middle of its head. */
@@ -2552,6 +2553,7 @@
     --k-bg-raised: #1a1a1a;
     --k-raised-hover: #242424;
     --k-item-hover: #282828;
+    --k-item-chosen: #363636;
     --k-fill-1: #212121;
     --k-fill-2: #2c2c2c;
     --k-fill-3: #363636;
@@ -2561,13 +2563,14 @@
   }
 }
 @utility dialog-limits {
-  max-height: calc(100dvh - 24px - max(24px, var(--k-shell-titlebar, 0px)));
+  max-height: calc(100dvh - 2 * max(24px, var(--k-shell-titlebar, 0px)));
   max-width: calc(100vw - 32px);
 }
 /* A dialog opens in the middle of the window, between two rooms of one height. `--k-head` keeps the one above it as it was then
-   (utils/window-middle.ts), so it grows downwards; 24px over the window's foot that room gives way and the dialog
-   rises, up to 24px below the window's top, in the app for Mac to the line of its buttons. Then its body scrolls. */
+   (utils/window-middle.ts), so it grows downwards; 24px over the window's foot that room gives way and the dialog rises, and as
+   high as the window lets it, its body scrolls. The app for Mac has the line of its buttons above, and as much is free below. */
 @utility dialog-middle {
+  padding-block: max(24px, var(--k-shell-titlebar, 0px));
   &::before,
   &::after {
     content: "";
@@ -2575,7 +2578,6 @@
   }
   &::before {
     flex: var(--k-head, 1);
-    min-height: max(0px, var(--k-shell-titlebar, 0px) - 24px);
   }
 }
 /* The room over one that has its head a sixth down the window whatever its height. */
@@ -2601,11 +2603,13 @@
 @utility sheet-limits-y {
   max-height: calc(100dvh - 64px);
 }
-@utility pt-palette {
-  padding-top: 20vh;
+/* The search window: as high for one result as for many, so its head stands still in the middle of the window while someone types. */
+@utility palette-room {
+  height: min(512px, calc(100dvh - 2 * max(24px, var(--k-shell-titlebar, 0px))));
 }
-@utility palette-limits {
-  max-height: min(560px, calc(100dvh - 25vh));
+/* One of its rows is always chosen, and the eye has to land on it at once. */
+@utility palette-tone {
+  --k-item-hover: var(--k-item-chosen, var(--k-fill-2));
 }
 @utility picker-limits {
   max-height: min(480px, 70dvh);

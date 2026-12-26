@@ -1,10 +1,12 @@
-import { lazy, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { later } from "./use-phone";
 import { Late } from "~/shell/late";
-import { onPaletteOpen, setPaletteShown } from "./palette-store";
+import { lazyReady } from "./lazy-ready";
+import { onPaletteOpen, setPaletteShown, waiting } from "./palette-store";
 
-const PaletteUI = lazy(() => import("./palette-ui"));
+const PaletteUI = lazyReady(() => import("./late-windows").then(async (late) => (await late.palette()).default));
+const preload = () => void Promise.allSettled([PaletteUI.preload()]);
 
 const typesIntoPalette = (target: EventTarget | null) => target instanceof Element && target.closest("[data-palette-input]") !== null;
 
@@ -13,26 +15,6 @@ export function CommandPaletteHost() {
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState("");
   useEffect(() => setPaletteShown(open), [open]);
-  useEffect(() => {
-    if (!open) return;
-    // In the field before the next key, which may land there already and would bring only what the field holds.
-    const type = (change: (q: string) => string) => flushSync(() => setQuery(change));
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typesIntoPalette(e.target)) return;
-      if (e.key.length === 1) {
-        e.preventDefault();
-        e.stopPropagation();
-        type((q) => q + e.key);
-      } else if (e.key === "Backspace") {
-        e.preventDefault();
-        e.stopPropagation();
-        type((q) => q.slice(0, -1));
-      }
-    };
-    // Before anything else hears it: the focus may still be in the sidebar, where a letter leads to the row it begins.
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open]);
   const show = useCallback((o: boolean) => {
     if (o) {
       setLoaded(true);
@@ -42,22 +24,35 @@ export function CommandPaletteHost() {
   }, []);
   useEffect(() => onPaletteOpen(show), [show]);
   useEffect(() => {
-    const t = setTimeout(() => void import("./palette-ui"), later());
+    const t = setTimeout(preload, later());
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
+    // In the field before the next key, which may land there already and would bring only what the field holds.
+    const type = (change: (q: string) => string) => flushSync(() => setQuery(change));
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
+      const { key } = e;
+      if (e.metaKey || e.ctrlKey) {
+        // The code is on its way before the second key of the two is down.
+        preload();
+        if (key.toLowerCase() !== "k") return;
         show(!open);
-      }
+      } else if (!open || e.altKey || typesIntoPalette(e.target)) return;
+      else if (key.length === 1) type((q) => q + key);
+      else if (key === "Backspace") type((q) => q.slice(0, -1));
+      // Only its window stands there yet: Enter would press what has the focus behind it.
+      else if ((key !== "Escape" && key !== "Enter") || document.querySelector("[data-palette-input]")) return;
+      else if (key === "Escape") setOpen(false);
+      e.preventDefault();
+      e.stopPropagation();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Before anything else hears it: the focus may still be in the sidebar, where a letter leads to the row it begins.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open, show]);
   if (!loaded) return null;
   return (
-    <Late asked={open} onFail={() => setOpen(false)}>
+    <Late asked={open} onFail={() => setOpen(false)} fallback={open && waiting.Window && <waiting.Window query={query} />}>
       <PaletteUI open={open} onOpenChange={show} query={query} onQueryChange={setQuery} />
     </Late>
   );

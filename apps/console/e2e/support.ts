@@ -1,4 +1,5 @@
 import { test as base, expect, type Browser, type BrowserContext, type Cookie, type Locator, type Page } from "@playwright/test";
+import { watchWindows } from "../../../packages/ui/test/windows";
 import { STACK_URLS } from "./stack";
 
 export { expect };
@@ -8,6 +9,7 @@ const FAILED_REQUEST = /^Failed to load resource: the server responded with a st
 const UNKNOWN_VIEWPORT_KEY = /^Viewport argument key "interactive-widget" not recognized and ignored\./;
 
 const REPORT = "__kaesoE2eBrowserError";
+const OFF_PLACE = "__kaesoE2eWindowOffPlace";
 type ErrorGlobals = {
   addEventListener(type: "error", listener: (e: { error: unknown; message: string }) => void): void;
 } & Record<string, ((message: string) => void) | undefined>;
@@ -35,6 +37,8 @@ export const test = base.extend<{ browserErrors: undefined }>({
             if (!e.error) g[binding]?.(e.message);
           });
         }, REPORT);
+        await c.exposeBinding(OFF_PLACE, ({ page }, message: string) => report(page, message));
+        await c.addInitScript({ content: watchWindows(OFF_PLACE) });
         c.pages().forEach(watchPage);
         c.on("page", watchPage);
       };

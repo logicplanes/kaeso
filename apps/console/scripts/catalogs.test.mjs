@@ -13,6 +13,9 @@ describe("the catalogs a translated language loads", () => {
     expect(plan.shell).not.toContain("errors.sessionEnded");
     expect(plan.late).toEqual(expect.arrayContaining(["shell.feedback.send", "shell.whatsNew.notesOf"]));
     expect(plan.shell).not.toContain("shell.feedback.send");
+    // What people also call each page is only for a search, and nobody searches before the page is there.
+    expect(plan.late).toEqual(expect.arrayContaining(["shell.pageWords.limits", "shell.palette.searchDocs"]));
+    expect(plan.shell.filter((k) => k.startsWith("shell.pageWords."))).toEqual([]);
     const logs = plan.routes.get("/_app/orgs/$org/projects/$project/logs");
     expect(logs?.file).toBe("src/routes/_app/orgs/$org/projects/$project/logs.tsx");
     expect(logs?.texts).toEqual(expect.arrayContaining(["logs.inspector.overview"]));

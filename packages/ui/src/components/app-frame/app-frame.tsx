@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type HTMLAttributes,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -370,6 +371,9 @@ function usePendingDismiss(pending: boolean, toggle: RefObject<HTMLElement | nul
 /** How long the next page may take to bring its own menu button. */
 const HANDOVER = 10_000;
 
+// No place at all, so the next one differs from it.
+const AWAY = { x: NaN, y: NaN };
+
 const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function AppFrameMenuButton({ className }, ref) {
   const { openNav, closeNav, coming, prepareNav, toggle, navOpen, sheetReady, left } = useAppFrame();
   const wide = useWide();
@@ -391,6 +395,30 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
   const { collapsed, setCollapsed, peeking, setPeeking, shortcut, railed } = useSidebar();
   const intent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(intent.current), []);
+  // Where the pointer was last. A panel that closes over a pointer at rest leaves it on the button, and the browser says it came.
+  const last = useRef(AWAY);
+  const still = ({ clientX: x, clientY: y }: { clientX: number; clientY: number }) => {
+    const was = last.current;
+    last.current = { x, y };
+    return x - was.x === 0 && y - was.y === 0;
+  };
+  useEffect(() => {
+    if (!peeking) return;
+    const doc = own.current?.ownerDocument ?? document;
+    doc.addEventListener("pointermove", still, true);
+    return () => doc.removeEventListener("pointermove", still, true);
+  }, [peeking]);
+  const clear = () => {
+    clearTimeout(intent.current);
+    intent.current = undefined;
+  };
+  const rest = (e: ReactPointerEvent) => {
+    if (still(e) || intent.current || !collapsed || !wide || peeking) return;
+    intent.current = setTimeout(() => {
+      intent.current = undefined;
+      setPeeking(true);
+    }, PEEK_DELAY);
+  };
   const t = useUiText();
   return (
     <Button
@@ -398,13 +426,17 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
       size="sm"
       ref={refs}
       onPointerDown={wide ? undefined : prepareNav}
-      onPointerEnter={() => {
-        clearTimeout(intent.current);
-        if (collapsed && wide && !peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
+      onPointerEnter={(e) => {
+        clear();
+        rest(e);
       }}
+      onPointerMove={rest}
       onPointerLeave={(e) => {
-        clearTimeout(intent.current);
-        if ((!railed && !sheetReady.current) || !peeking) return setPeeking(false);
+        clear();
+        if ((!railed && !sheetReady.current) || !peeking) {
+          last.current = AWAY;
+          return setPeeking(false);
+        }
         const doc = e.currentTarget.ownerDocument;
         intent.current = setTimeout(() => {
           if (!doc.querySelector("[data-nav-sheet], [data-panel-over]")?.matches(":hover")) setPeeking(false);
@@ -416,7 +448,7 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
       {...(wide ? {} : { "aria-haspopup": "dialog" as const, "aria-expanded": navOpen, tooltip: false })}
       shortcut={wide && collapsed && shortcut ? ["["] : undefined}
       onClick={(e) => {
-        clearTimeout(intent.current);
+        clear();
         if (collapsed && wide) setCollapsed(false, { animate: e.detail > 0 });
         // Pressed again while the navigation or its code is on its way, it takes the press back.
         else if (navOpen || coming.current) closeNav();

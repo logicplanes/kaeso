@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
+import { useInDialog } from "../../utils/inset.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Empty } from "../empty/empty.js";
 import { Button } from "../button/button.js";
@@ -40,6 +41,8 @@ export const RankList = forwardRef<
   }
 >(function RankList({ items, loading, rows = 5, fill, empty, error, onRetry, onOpen, "aria-label": ariaLabel, className }, ref) {
   const t = useUiText();
+  // In a dialog its words stand under the title, as in a cell under the cell's; the rows' plates reach out beside them.
+  const outset = useInDialog() && "-mx-12 foot:mx-0";
   const list = useRef<HTMLOListElement | null>(null);
   const tops = useRef(new Map<string, number>());
   const seen = useRef<Set<string> | null>(null);
@@ -71,7 +74,7 @@ export const RankList = forwardRef<
   }, [order]);
   if (loading)
     return (
-      <ol ref={ref} aria-label={ariaLabel} aria-busy className={cn("flex flex-col gap-2", className)}>
+      <ol ref={ref} aria-label={ariaLabel} aria-busy className={cn("flex flex-col gap-2", outset, className)}>
         {Array.from({ length: rows }, (_, i) => (
           <li key={i} className={cn("flex h-36 items-center justify-between gap-12 px-12 foot:h-44 foot:px-0", onOpen && "coarse:h-44")}>
             <Skeleton shape="line" className={SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]} />
@@ -147,7 +150,7 @@ export const RankList = forwardRef<
         else if (ref) ref.current = el;
       }}
       aria-label={ariaLabel}
-      className={cn("flex flex-col gap-2", fill && "flex-1", className)}
+      className={cn("flex flex-col gap-2", outset, fill && "flex-1", className)}
       style={{ "--k-rank-note": snug(56, "secondary"), "--k-rank-value": snug(64, "value") } as CSSProperties}
     >
       {items.map((item) => {

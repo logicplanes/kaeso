@@ -246,7 +246,7 @@ test("a search result names its page and shows a line of the text that matched, 
   await page.getByPlaceholder("Search the documentation").fill("rate limit");
   const result = page.getByRole("option", { name: /^Rate limits ?, Keys and limits ?, A request over a rate limit/ });
   await expect(result).toBeVisible();
-  const marked = await result.locator(".font-semibold").allTextContents();
+  const marked = await result.locator("[data-found]").allTextContents();
   expect(marked.map((m) => m.toLowerCase())).toEqual(expect.arrayContaining(["rate", "limit"]));
   const lines = await result.evaluate((el) => [...el.querySelectorAll(".truncate")].map((line) => line.getBoundingClientRect().top));
   expect(lines.at(-1)).toBeGreaterThan(lines[0] ?? 0);

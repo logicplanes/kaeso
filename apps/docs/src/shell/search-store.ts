@@ -23,6 +23,17 @@ export function setSearchOpen(next: boolean): void {
 
 export const openSearch = () => setSearchOpen(true);
 
+/** Opens the search with what an address asks for, as in `/?search=limits`, and takes that out of the address again. */
+export function searchFromAddress(): void {
+  const address = new URL(location.href);
+  const asked = address.searchParams.get("search")?.trim();
+  if (!asked) return;
+  address.searchParams.delete("search");
+  history.replaceState(history.state, "", address);
+  setSearchOpen(true);
+  setSearchQuery(asked);
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

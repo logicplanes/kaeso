@@ -1,4 +1,3 @@
-import { lazy } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useProjectRights } from "~/auth/rights";
 import { AppFrame, Tabs } from "@logicplanes/kaeso-ui";
@@ -22,10 +21,10 @@ import { t } from "~/i18n";
 import { PeriodPicker } from "~/kaeso/period-picker";
 import { Share } from "~/kaeso/share";
 import { Late } from "~/shell/late";
-import { MissingPart } from "~/shell/missing-part";
+import { lazyReady } from "~/shell/lazy-ready";
+import { Missing } from "~/shell/missing";
 
-const loadParts = () => import("./analytics-breakdown");
-const Breakdown = lazy(() => loadParts().then((m) => ({ default: m.Breakdown })));
+const Breakdown = lazyReady(() => import("./analytics-breakdown").then((m) => m.Breakdown));
 
 const DIM: Partial<Record<ProjectView, Dimension>> = { models: "model", keys: "key", members: "member" };
 
@@ -93,7 +92,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
             // them, the cell grew and moved what's under it when they came.
             !o.spendPending && <Efficiency o={o} />
           ) : view === "breakdown" ? (
-            <Late quiet failed={<MissingPart />}>
+            <Late quiet failed={(again) => <Missing again={again} />}>
               <Breakdown
                 o={o}
                 {...(search.metric ? { initial: search.metric } : {})}
