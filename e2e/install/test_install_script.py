@@ -585,6 +585,16 @@ def test_the_setup_link_comes_from_the_running_gateway_under_either_name_and_a_f
         assert "Sign in there" not in result.stdout
 
 
+@pytest.mark.parametrize(("env", "said"), [("KAESO_MAIL_TRANSPORT=log\n", True), ("KAESO_SMTP_HOST=smtp.example.com\n", False)])
+def test_an_install_that_sends_no_email_says_so_at_the_end(env, said, tmp_path):
+    (tmp_path / ".env").write_text(env)
+    result = run_part(f'here="{tmp_path}"; say_no_email', tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert ("sends no email yet" in result.stdout) is said, result.stdout
+    assert (f"{tmp_path}/.env" in result.stdout) is said
+    assert ("kaeso-instance user invite-link <email>" in result.stdout) is said
+
+
 def test_the_setup_link_stays_closed_when_the_output_is_not_a_terminal(tmp_path):
     env = stub(tmp_path, "uname", "echo Darwin")
     stub(tmp_path, "open", f'touch "{tmp_path}/opened"')
