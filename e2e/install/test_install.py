@@ -259,18 +259,21 @@ def test_two_gateway_replicas_share_the_edge_and_one_serves_while_the_other_is_d
     assert gateways == {f"{PROJECT}-gateway-1": "healthy", f"{PROJECT}-gateway-2": "healthy"}
     probe = lambda: httpx.get(f"{install.url}/platform/v1/auth/methods", timeout=10).status_code
     assert probe() == 200
-    answered = []
+    asked, lost = 0, []
+    began = time.monotonic()
     stop = subprocess.Popen(["docker", "stop", f"{PROJECT}-gateway-1"], stdout=subprocess.DEVNULL)
     try:
         # From the signal until Docker's DNS and the edge have forgotten the address.
         end = None
         while end is None or time.monotonic() < end:
-            answered.append(probe())
+            answer = httpx.get(f"{install.url}/platform/v1/auth/methods", timeout=10)
+            asked += 1
+            if answer.status_code != 200:
+                lost.append(f"{time.monotonic() - began:.2f} s: {answer.status_code} {answer.text[:200]}")
             if end is None and stop.poll() is not None:
                 assert stop.returncode == 0
                 end = time.monotonic() + 3
-        lost = len(answered) - answered.count(200)
-        assert lost == 0, f"{lost} of {len(answered)} requests lost\n{recent_logs(install, 'caddy')}"
+        assert lost == [], f"{len(lost)} of {asked} requests lost, by the time since the signal"
         session = owner.get("/platform/v1/auth/session")
         assert session.status_code == 200, f"the session, kept in PostgreSQL, is valid on any replica: {session.text}"
     finally:
