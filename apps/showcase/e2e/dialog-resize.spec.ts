@@ -54,7 +54,7 @@ async function still(page: Page) {
   await page.evaluate(async () => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
     const busy = () =>
-      document.querySelector("[data-resizing], [data-starting-style], [data-ending-style]") ||
+      document.querySelector("[data-resizing], [data-starting-style], [data-arriving], [data-ending-style]") ||
       document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
     await frame();
     while (busy()) await frame();

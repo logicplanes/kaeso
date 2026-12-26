@@ -80,7 +80,8 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
         >
           {layer.phone && (
             <PhoneLayerHead
-              className={HEAD[padding]}
+              // Its first field stands as far under the title as in a dialog.
+              className={cn(HEAD[padding], title && padding === "form" && "mb-12")}
               // Base UI keeps the focus in it, and the page behind it away from screen readers, only while it holds a close button.
               close={
                 <PopoverClose>

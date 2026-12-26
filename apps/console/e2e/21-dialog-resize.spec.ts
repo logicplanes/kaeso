@@ -48,7 +48,7 @@ window.kaesoResize = {
   frame: () => new Promise((resolve) => requestAnimationFrame(resolve)),
   async still() {
     const busy = () =>
-      document.querySelector("[data-resizing], [data-starting-style], [data-ending-style]") ||
+      document.querySelector("[data-resizing], [data-starting-style], [data-arriving], [data-ending-style]") ||
       document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
     await this.frame();
     while (busy()) await this.frame();

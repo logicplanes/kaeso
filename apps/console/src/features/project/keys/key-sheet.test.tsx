@@ -77,6 +77,45 @@ describe("KeySheet", () => {
     expect(second).not.toHaveTextContent("key_web");
   });
 
+  it("keeps the key it shows until all of the next one is there, and never leaves its title or a section empty in between", async () => {
+    signedIn();
+    const batch = apiKey({ id: "key_batch", name: "nightly-batch" });
+    projectData({ keys: [apiKey(), batch] });
+    let arrive = () => {};
+    const limits = new Promise<void>((resolve) => (arrive = resolve));
+    on("GET", KEY, ({ params }: { params: Record<string, string> }) => (params.key === "key_batch" ? batch : apiKey()));
+    on("GET", "orgs/:org/projects/:project/limits", async ({ query }: { query: URLSearchParams }) => {
+      if (query.get("key") === "key_batch") await limits;
+      return page([]);
+    });
+    const { user } = await renderApp(projectPath("keys?key=key_web"));
+    const dialog = await sheet();
+    await within(dialog).findByText(/^No limits on this key/);
+
+    await user.click(screen.getByRole("gridcell", { name: /nightly-batch/ }));
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/limits").some((r) => r.query.get("key") === "key_batch")).toBe(true));
+    expect(dialog).toHaveAccessibleName("checkout-web");
+    expect(dialog).toHaveTextContent("key_web");
+    expect(within(dialog).queryByRole("status")).toBeNull();
+    arrive();
+    const next = await sheet("nightly-batch");
+    expect(next).toHaveTextContent("key_batch");
+    expect(within(next).getByText(/^No limits on this key/)).toBeInTheDocument();
+  });
+
+  it("shows that a key is on its way when it takes longer than goes unnoticed, instead of the one before it", async () => {
+    signedIn();
+    const batch = apiKey({ id: "key_batch", name: "nightly-batch" });
+    projectData({ keys: [apiKey(), batch] });
+    on("GET", KEY, ({ params }: { params: Record<string, string> }) => (params.key === "key_batch" ? new Promise(() => {}) : apiKey()));
+    const { user } = await renderApp(projectPath("keys?key=key_web"));
+    const dialog = await sheet();
+    await user.click(screen.getByRole("gridcell", { name: /nightly-batch/ }));
+    expect(dialog).toHaveTextContent("key_web");
+    await waitFor(() => expect(dialog).toHaveAccessibleName("Key"));
+    expect(dialog).not.toHaveTextContent("key_web");
+  });
+
   it("names a service account's key and says when it expired", async () => {
     signedIn();
     projectData({ keys: [apiKey()], accounts: [serviceAccount()], members: [projectMember()] });

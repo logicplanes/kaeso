@@ -151,7 +151,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         {canManage && (
           <Menu>
             <Menu.Trigger>
-              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("orgHome.mcp.actions", "Server actions")} />
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("orgHome.mcp.actions", "Server actions")} className="-mr-8" />
             </Menu.Trigger>
             <Menu.Content align="end">
               <Menu.Item icon={icons.refresh} onClick={() => refresh.mutate()}>

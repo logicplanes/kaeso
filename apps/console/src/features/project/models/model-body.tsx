@@ -168,7 +168,7 @@ export function ModelBody({
           {canManage && (
             <Menu>
               <Menu.Trigger>
-                <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("models.actions", "Model actions")} />
+                <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("models.actions", "Model actions")} className="-mr-8" />
               </Menu.Trigger>
               <Menu.Content align="end">
                 <Menu.Item icon={icons.delete} variant="danger" onClick={() => setRemoving(true)}>

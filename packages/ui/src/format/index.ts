@@ -24,7 +24,8 @@ export interface Formatters {
   formatUSD(amount: string, options?: { significant?: number | undefined; decimals?: number | undefined }): string;
   /** A price per million tokens, exactly as set: at least two decimals and up to six ("$0.075", "$4.00", "$1.25"). */
   formatPrice(amount: string): string;
-  formatDuration(ms: number, options?: { precise?: boolean | undefined }): string;
+  /** `decimals`: as many for every value under a minute, so the seconds of a column line up; without it 9.0 s is "9 s". */
+  formatDuration(ms: number, options?: { precise?: boolean | undefined; decimals?: number | undefined }): string;
   /** A cached date formatter in this language. English writes the day first with three-letter months ("20 Sep 2026", "Mon 21 Sep"), the console's English everywhere. */
   dateFormatter(options: Intl.DateTimeFormatOptions, locale?: string): (value: DateInput) => string;
   formatDate(value: DateInput, options?: { time?: boolean | undefined; utc?: boolean | undefined; seconds?: boolean | undefined }): string;
@@ -260,15 +261,19 @@ function bind(settings: () => FormatSettings): Formatters {
     })(d);
   }
 
-  function formatDuration(ms: number, options: { precise?: boolean | undefined } = {}): string {
+  function formatDuration(ms: number, options: { precise?: boolean | undefined; decimals?: number | undefined } = {}): string {
     const whole = Math.round(ms);
     if (whole < 1000) return t("format.milliseconds", "{ms} ms", { ms: String(whole) });
     const places = options.precise ? 2 : 1;
     const secondsTo = (digits: number) => Math.round(ms / 10 ** (3 - digits)) / 10 ** digits;
     const seconds = (digits: number) =>
       t("format.seconds", "{s} s", {
-        s: formatNumber(secondsTo(digits), { minimumFractionDigits: options.precise ? digits : 0, maximumFractionDigits: digits }),
+        s: formatNumber(secondsTo(digits), {
+          minimumFractionDigits: options.precise || options.decimals !== undefined ? digits : 0,
+          maximumFractionDigits: digits,
+        }),
       });
+    if (options.decimals !== undefined && secondsTo(options.decimals) < 60) return seconds(options.decimals);
     if (secondsTo(places) < 10) return seconds(places);
     if (secondsTo(places - 1) < 60) return seconds(places - 1);
     const total = secondsTo(0);

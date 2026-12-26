@@ -1,7 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Sheet, Skeleton } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { KeyView } from "~/api/generated/types";
+import { limitsQuery } from "~/api/queries/limits";
+import { modelAccessQuery } from "~/api/queries/members";
+import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import { onPress } from "~/shell/on-press";
 import { useRememberRecent } from "~/shell/recent";
@@ -18,7 +22,34 @@ export const keyQuery = (org: string, project: string, key: string) => ({
     data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/keys/{key}", { params: { path: { org, project, key } } })),
 });
 
-export function KeySheet({ org, project, keyId, onClose }: { org: string; project: string; keyId: string | undefined; onClose: () => void }) {
+/** As long as a wait goes unnoticed: a key that takes longer shows that it is on its way instead of the one before it. */
+const UNNOTICED = 300;
+
+/** The key the sheet shows: when another one is chosen, the one before it until all of the new one is there, so nothing blinks. */
+function useShownKey(org: string, project: string, chosen: string | undefined): string | undefined {
+  const limits = useProjectRights(org, project).has("limits.view");
+  const key = chosen ?? "";
+  const loading = useQueries({
+    queries: [
+      { ...keyQuery(org, project, key), enabled: !!chosen },
+      { ...modelAccessQuery(org, project, { kind: "key", id: key }), enabled: !!chosen && limits },
+      { ...limitsQuery(org, project, { key }), enabled: !!chosen && limits },
+    ],
+    combine: (parts) => parts.some((part) => part.isLoading),
+  });
+  const [shown, setShown] = useState<string>();
+  const there = chosen && loading ? shown : chosen;
+  if (there !== shown) setShown(there);
+  useEffect(() => {
+    if (!chosen || shown === undefined || shown === chosen) return;
+    const timer = setTimeout(() => setShown(undefined), UNNOTICED);
+    return () => clearTimeout(timer);
+  }, [chosen, shown]);
+  return chosen && (shown ?? chosen);
+}
+
+export function KeySheet({ org, project, keyId: chosen, onClose }: { org: string; project: string; keyId: string | undefined; onClose: () => void }) {
+  const keyId = useShownKey(org, project, chosen);
   return (
     <Sheet
       open={!!keyId}

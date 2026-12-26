@@ -1,5 +1,6 @@
-import { forwardRef, useCallback, useEffect, useState, type ReactNode } from "react";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { cn } from "./cn.js";
+import { arriveDrawn } from "./arrive-drawn.js";
 import { usePhoneSheet } from "../hooks/use-phone.js";
 import { usePhoneSheets } from "../theme/theme-provider.js";
 import { watchKeyboard } from "./keyboard.js";
@@ -36,6 +37,7 @@ export function usePhoneLayer<T extends HTMLElement>(enabled = true): { ref: (el
   const close = useCallback(() => {
     if (el) escape(el);
   }, [el]);
+  useLayoutEffect(() => (el ? arriveDrawn(el) : undefined), [el]);
   useSwipeDismiss(el, "bottom", close, phone, HANDLE);
   useEffect(() => (phone && el ? watchKeyboard() : undefined), [phone, el]);
   return { ref: setEl, phone };
