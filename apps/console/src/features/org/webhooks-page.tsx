@@ -371,7 +371,10 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
                     ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name })),
                   ]}
                 />
-                <Field label={t("org.webhooks.receives", "Receives")}>
+                <Field
+                  label={t("org.webhooks.receives", "Receives")}
+                  description={t("org.webhooks.whatHint", "Whatever people chose for their own emails, the webhook gets these.")}
+                >
                   <CheckboxGroup aria-label={t("org.webhooks.receives", "Receives")} value={kinds} onValueChange={setKinds}>
                     <div className="grid grid-cols-1 gap-x-16 sm:grid-cols-2">
                       {WEBHOOK_KINDS.map((k) => (

@@ -250,9 +250,7 @@ describe("organization invitations", () => {
     await user.click(within(await cellOf("revoked@example.com")).getByRole("button", { name: "Invite again" }));
     const dialog = await screen.findByRole("dialog", { name: "Invite members" });
     expect(within(dialog).getByText("revoked@example.com")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    expect(within(dialog).getByRole("radio", { name: /Developer/ })).toBeChecked();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(within(dialog).getByRole("combobox", { name: "Role in the organization" })).toHaveTextContent("Developer");
     expect(within(dialog).getAllByRole("combobox", { name: "Project" })).toHaveLength(1);
     await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
     expect(await notifications().findByText("Invitation sent to revoked@example.com")).toBeInTheDocument();
@@ -263,8 +261,7 @@ describe("organization invitations", () => {
 
     await user.click(within(await cellOf("norole@example.com")).getByRole("button", { name: "Invite again" }));
     const again = await screen.findByRole("dialog", { name: "Invite members" });
-    await user.click(within(again).getByRole("button", { name: "Continue" }));
-    expect(within(again).getByRole("radio", { name: /Member/ })).toBeChecked();
+    expect(within(again).getByRole("combobox", { name: "Role in the organization" })).toHaveTextContent("Member");
   });
 
   it("revokes the selected pending invitations with one confirmation and names any that failed", async () => {

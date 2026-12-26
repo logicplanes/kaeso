@@ -273,7 +273,6 @@ describe("LimitsPage", () => {
     stubProject({ limits: [] });
     const { user } = await renderApp(projectPath("limits?add=true"));
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.type(await within(dialog).findByRole("spinbutton", { name: "Amount" }), "25");
     await user.keyboard("{Escape}");
     const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
@@ -289,9 +288,7 @@ describe("LimitsPage", () => {
     const { user } = await renderApp(projectPath("limits?add=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    expect(within(dialog).getByText("Who does it apply to?")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    expect(await within(dialog).findByText("What's the limit?")).toBeInTheDocument();
+    expect(within(dialog).getByText("A request passes its key's, its member's and the project's limits.")).toBeInTheDocument();
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add limit" }), "Enter an amount");
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "25");
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
@@ -367,7 +364,6 @@ describe("LimitsPage", () => {
 
     await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.type(await within(dialog).findByRole("spinbutton", { name: "Amount" }), "300");
     await hoverReason(
       user,
@@ -416,12 +412,10 @@ describe("LimitsPage", () => {
 
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
     expect(within(dialog).getByRole("radio", { name: "Member" })).toHaveAttribute("aria-checked", "true");
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Choose a member or service account");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add limit" }), "Choose a member or service account");
     await user.click(within(dialog).getByRole("combobox", { name: "Member or service account" }));
     expect(await screen.findByRole("option", { name: /ci-deploy/ })).toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: /Grace Hopper/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
 
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "80");
     await hoverReason(
@@ -431,7 +425,7 @@ describe("LimitsPage", () => {
     );
     await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Request rate/ }));
-    expect(within(dialog).getByText("Rates count over a sliding minute and always refuse requests above them.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Counted over a sliding minute; requests above it are refused.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /Claude Sonnet 4.5/ }));
     await user.keyboard("{Escape}");
@@ -455,11 +449,10 @@ describe("LimitsPage", () => {
     await user.click(within(dialog).getByRole("radio", { name: "Member" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Member or service account" }));
     await user.click(await screen.findByRole("option", { name: /ci-deploy/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
     await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Token budget/ }));
-    await user.click(within(dialog).getByRole("radio", { name: "Day" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Period" }));
+    await user.click(await screen.findByRole("option", { name: /^Day/ }));
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "1.5");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add limit" }), "Requests and tokens are whole numbers.");
     await user.clear(within(dialog).getByRole("spinbutton", { name: "Amount" }));
@@ -468,6 +461,7 @@ describe("LimitsPage", () => {
     const hard = within(dialog).getByRole("switch", { name: "Refuse requests when used up" });
     await user.click(hard);
     expect(within(dialog).getByText("Alerts only: requests continue past it.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "More options Alerts at 50, 80, 100%" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Alert at" }), "25{Enter}");
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
 
@@ -484,16 +478,12 @@ describe("LimitsPage", () => {
     const { user } = await renderApp(projectPath("limits?add=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
     await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Tool call budget/ }));
-    const perSession = within(dialog).getByRole("switch", { name: "Each agent session on its own" });
-    expect(perSession).toBeChecked();
-    expect(perSession).toHaveAttribute("aria-disabled", "true");
-    expect(within(dialog).queryByRole("radio", { name: "Month" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("combobox", { name: "Period" }), "it always counts one session").not.toBeInTheDocument();
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "300");
     expect(within(dialog).getByText("Up to 300 tool calls in each agent session.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "More options No alerts" }));
     expect(within(dialog).getByText("Percent of the amount; at most one alert an hour, whichever session crosses it.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
 
@@ -503,21 +493,23 @@ describe("LimitsPage", () => {
     ]);
   });
 
-  it("counts a spend budget per agent session once the switch is on, and back per month once it is off", async () => {
+  it("counts a spend budget per agent session as its period, without the alerts of a month", async () => {
     signedIn();
     stubProject({ limits: [] });
     on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) => limit({ ...body, id: "lim_new" } as never));
     const { user } = await renderApp(projectPath("limits?add=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
-    const perSession = within(dialog).getByRole("switch", { name: "Each agent session on its own" });
-    await user.click(perSession);
-    expect(within(dialog).queryByRole("radio", { name: "Month" })).not.toBeInTheDocument();
-    await user.click(perSession);
-    expect(within(dialog).getByRole("radio", { name: "Month" })).toHaveAttribute("aria-checked", "true");
-    await user.click(perSession);
+    const period = within(dialog).getByRole("combobox", { name: "Period" });
+    const choose = async (name: RegExp) => {
+      await user.click(period);
+      await user.click(await screen.findByRole("option", { name }));
+    };
+    await choose(/^Agent session/);
+    expect(within(dialog).getByRole("button", { name: "More options No alerts" })).toBeInTheDocument();
+    await choose(/^Month/);
+    expect(within(dialog).getByRole("button", { name: "More options Alerts at 50, 80, 100%" })).toBeInTheDocument();
+    await choose(/^Agent session/);
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "5");
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
 
@@ -567,13 +559,11 @@ describe("LimitsPage", () => {
     const { user } = await renderApp(projectPath("limits?level=key&add=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Choose a key");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add limit" }), "Choose a key");
     await user.click(within(dialog).getByRole("combobox", { name: "Key" }));
     expect(await screen.findByRole("option", { name: /checkout-web/ })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /old-key/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: /deploy-key/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
     await waitFor(() =>
       expect(requests("GET", LIMITS).map((r) => Object.fromEntries(r.query))).toContainEqual({ level: "member", service_account: "sa_deploy" }),
     );
@@ -608,8 +598,6 @@ describe("LimitsPage", () => {
     await user.click(within(dialog).getByRole("radio", { name: "Key" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Key" }));
     await user.click(await screen.findByRole("option", { name: /checkout-web/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
     await waitFor(() => expect(requests("GET", LIMITS).map((r) => Object.fromEntries(r.query))).toContainEqual({ level: "member", user: USER }));
     const scope = within(dialog).getByRole("button", { name: /^Counts requests to/ });
     expect(scope).toHaveTextContent("Every provider and model");
@@ -628,7 +616,6 @@ describe("LimitsPage", () => {
     const { user } = await renderApp(projectPath("limits?add=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: /^Counts requests to/ }));
     const list = await screen.findByRole("listbox");
     expect(within(list).queryByRole("option", { name: /Eleven\s*Labs/ }), "only the catalogue's providers at first").not.toBeInTheDocument();
@@ -645,7 +632,6 @@ describe("LimitsPage", () => {
     const { user } = await renderApp(projectPath("limits?add=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: /^Counts requests to/ }));
     const offered = await screen.findByRole("group", { name: "Providers" });
     expect(within(offered).getByRole("option", { name: /ElevenLabs/ })).toBeInTheDocument();
@@ -660,8 +646,6 @@ describe("LimitsPage", () => {
     const { user } = await renderApp(projectPath("limits?add=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "25{Enter}");
     expect((await notifications().findAllByText("That limit already exists.")).length).toBeGreaterThan(0);
     expect(screen.getByRole("dialog", { name: /Add limit/ })).toBeInTheDocument();
@@ -884,7 +868,6 @@ describe("LimitsPage", () => {
     expect(screen.queryByRole("option", { name: /checkout-web/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /taken-key/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: /ci-deploy/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     expect(await within(dialog).findByRole("spinbutton", { name: "Amount" })).toHaveValue("100");
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
 
@@ -918,8 +901,6 @@ describe("LimitsPage", () => {
     expect(screen.queryByRole("option", { name: /Grace Hopper/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /triage-bot/ })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("option", { name: /ci-deploy/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
     await waitFor(() =>
       expect(requests("POST", LIMITS).map((r) => r.body)).toEqual([
@@ -1114,8 +1095,6 @@ describe("LimitsPage", () => {
     stubProject({ limits: [], models: models() });
     const { user } = await renderApp(projectPath("limits?add=true"));
     const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
     await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /Claude Sonnet 4.5/ }));
     await user.click(await screen.findByRole("option", { name: /^OpenAI/ }));
@@ -1130,12 +1109,7 @@ describe("windows and what a limit counts", () => {
     catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-5", effective: { ...catalogueModel().effective, display_name: "GPT-5" } }),
   ];
 
-  async function limitStep(user: ReturnType<typeof import("@testing-library/user-event").default.setup>) {
-    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await within(dialog).findByText("What's the limit?");
-    return dialog;
-  }
+  const addDialog = () => screen.findByRole("dialog", { name: "Add limit" });
 
   it("adds a rolling output token budget and shows what it would have used", async () => {
     signedIn();
@@ -1152,11 +1126,12 @@ describe("windows and what a limit counts", () => {
       limit({ ...(body as Partial<LimitView>), id: "lim_new", description: "output token budget of 5,000 tokens over 6 hours" }),
     );
     const { user } = await renderApp(projectPath("limits?add=true"));
-    const dialog = await limitStep(user);
+    const dialog = await addDialog();
     await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Token budget/ }));
-    await user.click(within(dialog).getByRole("radio", { name: "Hour" }));
-    await user.click(within(dialog).getByRole("button", { name: "More options" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Period" }));
+    await user.click(await screen.findByRole("option", { name: /^Hour/ }));
+    await user.click(within(dialog).getByRole("button", { name: /^More options/ }));
     await user.click(within(dialog).getByRole("radio", { name: "Rolling" }));
     const hours = within(dialog).getByRole("spinbutton", { name: "Last hours" });
     expect(within(dialog).getByText("The last 24 hours, freeing up hour by hour.")).toBeInTheDocument();
@@ -1194,13 +1169,14 @@ describe("windows and what a limit counts", () => {
       limit({ ...(body as Partial<LimitView>), id: `lim_${String((body.providers as string[])[0])}` }),
     );
     const { user } = await renderApp(projectPath("limits?add=true"));
-    const dialog = await limitStep(user);
+    const dialog = await addDialog();
     await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
     await user.keyboard("{Escape}");
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "200");
-    await user.click(within(dialog).getByRole("radio", { name: "Week" }));
-    await user.click(within(dialog).getByRole("button", { name: "More options" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Period" }));
+    await user.click(await screen.findByRole("option", { name: /^Week/ }));
+    await user.click(within(dialog).getByRole("button", { name: /^More options/ }));
     expect(within(dialog).queryByRole("radio", { name: "Rolling" }), "weeks don't roll").not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("combobox", { name: "Starts at" }));
     await user.click(await screen.findByRole("option", { name: "09:00" }));
@@ -1230,16 +1206,18 @@ describe("windows and what a limit counts", () => {
     on("POST", `${LIMITS}/preview`, () => ({ used: "0", amount: "30", currency: "USD", window_start: null, resets_at: null, description: "" }));
     on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) => limit({ ...(body as Partial<LimitView>), id: "lim_new" }));
     const { user } = await renderApp(projectPath("limits?add=true"));
-    const dialog = await limitStep(user);
-    expect(await within(dialog).findByText("Calendar periods in Asia/Tokyo; Total never resets.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("radio", { name: "Day" }));
-    await user.click(within(dialog).getByRole("button", { name: "More options" }));
+    const dialog = await addDialog();
+    await user.click(within(dialog).getByRole("combobox", { name: "Period" }));
+    await user.click(await screen.findByRole("option", { name: /^Day/ }));
+    await user.click(within(dialog).getByRole("button", { name: /^More options/ }));
     await user.click(within(dialog).getByRole("radio", { name: "Rolling" }));
     expect(within(dialog).getByRole("spinbutton", { name: "Last days" })).toBeInTheDocument();
     expect(within(dialog).getByText("The last 7 days, freeing up hour by hour.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("radio", { name: "Calendar" }));
     expect(within(dialog).queryByRole("spinbutton", { name: "Last days" })).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole("radio", { name: "Month" }));
+    expect(await within(dialog).findByText("In Asia/Tokyo.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("combobox", { name: "Period" }));
+    await user.click(await screen.findByRole("option", { name: /^Month/ }));
     const day = within(dialog).getByRole("spinbutton", { name: "Starts on day" });
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "30");
     await user.clear(day);
@@ -1268,7 +1246,7 @@ describe("windows and what a limit counts", () => {
     on("POST", `${LIMITS}/preview`, () => ({ used: "0", amount: "1000", currency: null, window_start: null, resets_at: null, description: "" }));
     on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) => limit({ ...(body as Partial<LimitView>), id: "lim_new" }));
     const { user } = await renderApp(projectPath("limits?add=true"));
-    const dialog = await limitStep(user);
+    const dialog = await addDialog();
     await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Token budget/ }));
     await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
@@ -1314,7 +1292,7 @@ describe("windows and what a limit counts", () => {
       return limit({ ...(body as Partial<LimitView>), id: `lim_${String(provider)}`, description: `monthly spend budget for ${String(provider)}` });
     });
     const { user } = await renderApp(projectPath("limits?add=true"));
-    const dialog = await limitStep(user);
+    const dialog = await addDialog();
     await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
     await user.keyboard("{Escape}");

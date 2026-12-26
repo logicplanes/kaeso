@@ -130,7 +130,6 @@ describe("LimitsSection", () => {
     expect(section).not.toHaveTextContent("$");
     await startDraft(user, section);
     expect(within(section).getByText("€")).toBeInTheDocument();
-    expect(within(section).getByText("EUR")).toBeInTheDocument();
   });
 
   it("adds a member limit once it's below the project's", async () => {
@@ -174,7 +173,8 @@ describe("LimitsSection", () => {
     await hoverReason(user, addButton(section), "Requests and tokens are whole numbers.");
     await user.clear(amount);
     await user.type(amount, "1000");
-    await user.click(within(section).getByRole("radio", { name: "Total" }));
+    await user.click(within(section).getByRole("combobox", { name: "Period" }));
+    await user.click(await screen.findByRole("option", { name: /^Total/ }));
     await user.click(within(section).getByRole("button", { name: /^Counts requests to/ }));
     await user.click(await screen.findByRole("option", { name: /Sonnet 4.5/ }));
     await user.keyboard("{Escape}");
@@ -183,6 +183,7 @@ describe("LimitsSection", () => {
     expect(within(section).getByText("A hard budget: requests are refused once it is used up.")).toBeInTheDocument();
     await user.click(hard);
     expect(within(section).getByText("Alerts only: requests continue past it.")).toBeInTheDocument();
+    await user.click(within(section).getByRole("button", { name: /^More options/ }));
     await user.click(within(section).getByRole("button", { name: "Remove 50" }));
     const alerts = within(section).getByRole("textbox", { name: "Alert at" });
     await user.type(alerts, "abc{Enter}");
@@ -216,18 +217,19 @@ describe("LimitsSection", () => {
     const { user, section } = await memberLimits([]);
 
     const amount = await startDraft(user, section);
-    await user.click(within(section).getByRole("radio", { name: "Day" }));
+    await user.click(within(section).getByRole("combobox", { name: "Period" }));
+    await user.click(await screen.findByRole("option", { name: /^Day/ }));
     await user.click(within(section).getByRole("switch", { name: /Refuse requests when used up/ }));
     await user.click(within(section).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Request rate/ }));
-    expect(within(section).getByText("Rates count over a sliding minute and always refuse requests above them.")).toBeInTheDocument();
-    expect(within(section).queryByRole("radio", { name: "Day" })).not.toBeInTheDocument();
+    expect(within(section).getByText("Counted over a sliding minute; requests above it are refused.")).toBeInTheDocument();
+    expect(within(section).queryByRole("combobox", { name: "Period" })).not.toBeInTheDocument();
     expect(within(section).queryByRole("switch")).not.toBeInTheDocument();
     expect(within(section).queryByRole("textbox", { name: "Alert at" })).not.toBeInTheDocument();
     await user.type(amount, "120");
     await user.click(within(section).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Spend budget/ }));
-    expect(within(section).getByRole("radio", { name: "Month" })).toHaveAttribute("aria-checked", "true");
+    expect(within(section).getByRole("combobox", { name: "Period" })).toHaveTextContent("Month");
     await user.click(within(section).getByRole("combobox", { name: "What it limits" }));
     await user.click(await screen.findByRole("option", { name: /Tool call rate/ }));
     expect(within(section).getByText("tool calls / min")).toBeInTheDocument();
@@ -280,7 +282,7 @@ describe("LimitsSection", () => {
     const dialog = await screen.findByRole("dialog", { name: "Edit limit" });
     expect(within(dialog).getByText("The monthly spend budget of 20 USD; to change its kind or period, remove it and add another.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("combobox", { name: "What it limits" })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole("radio", { name: "Day" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("combobox", { name: "Period" })).not.toBeInTheDocument();
     const amount = within(dialog).getByRole("spinbutton", { name: "Amount" });
     await user.clear(amount);
     await hoverReason(user, within(dialog).getByRole("button", { name: "Save limit" }), "Enter an amount above zero.");

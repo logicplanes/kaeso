@@ -275,17 +275,16 @@ describe("organizations scheduled for deletion", () => {
     const { user } = await renderApp(PATH);
     const menu = await rowMenu(user, "Contoso");
     await user.click(within(menu).getByRole("menuitem", { name: "Delete now" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Contoso now" });
-    expect(within(dialog).getByText("Projects, keys, provider keys, settings, usage and logs, for good.")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization now?" });
+    expect(within(dialog).getByText("Projects, keys, provider keys, settings, usage and logs go for good, at once.")).toBeInTheDocument();
     expect(within(dialog).getByText("22 Oct 2026")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    const typed = within(dialog).getByRole("textbox", { name: "Organization name" });
+    const typed = within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ });
     await user.type(typed, "Cont");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Delete now" }), "Type Contoso to confirm");
     await user.type(typed, "oso{Enter}");
     expect(await notifications().findByText("Contoso is deleted within minutes")).toBeInTheDocument();
     expect(requests("DELETE", "instance/orgs/:org").map((r) => r.params)).toEqual([{ org: "org_contoso" }]);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Contoso now" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization now?" })).not.toBeInTheDocument());
     expect(window.location.pathname).toBe(PATH);
   });
 
@@ -296,12 +295,11 @@ describe("organizations scheduled for deletion", () => {
     const { user } = await renderApp(PATH);
     const menu = await rowMenu(user, "Fabrikam");
     await user.click(within(menu).getByRole("menuitem", { name: "Delete now" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Fabrikam now" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization now?" });
     expect(within(dialog).queryByText("Scheduled for")).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Organization name" }), "Fabrikam{Enter}");
+    await user.type(within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ }), "Fabrikam{Enter}");
     expect((await notifications().findAllByText("A deletion is already running.")).length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Fabrikam now" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization now?" })).not.toBeInTheDocument());
   });
 
   it("offers only restoring when the install doesn't allow deleting organizations", async () => {

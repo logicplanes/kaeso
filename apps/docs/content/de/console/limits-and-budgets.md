@@ -9,8 +9,8 @@ Begrenzen Sie, wie viele Anfragen und Token und wie viel Geld die Organisation, 
 ## Limit hinzufügen
 
 1. Wählen Sie auf der Seite **Limits** eines Projekts **Limit hinzufügen**.
-2. **Für wen gilt es?** Wählen Sie das Projekt, ein Mitglied oder Dienstkonto, oder einen Schlüssel.
-3. **Welches Limit?** Wählen Sie Art, was es zählt, Betrag und Zeitraum. Wählen Sie bei einem Budget außerdem, ob es hart ist und wann es warnt. **Weitere Optionen** legt sein Fenster fest und bei Token, welche Token es zählt. Der Satz unter **Zählt Anfragen an** liest das ganze Limit vor, etwa „Bis zu 200,00 $ pro Monat für Anfragen an Anthropic.“, und sobald es gespeichert werden kann, zeigt der Dialog, was es in seinem Fenster bisher verbraucht hätte.
+2. Wählen Sie unter **Gilt für** das Projekt, ein Mitglied oder Dienstkonto, oder einen Schlüssel.
+3. Wählen Sie Art, Wert und Zeitraum, und was es zählt. Wählen Sie bei einem Budget außerdem, ob es hart ist. **Weitere Optionen** legt fest, wann es warnt, sein Fenster und bei Token, welche Token es zählt. Der Satz am Ende liest das ganze Limit vor, etwa „Bis zu 200,00 $ pro Monat für Anfragen an Anthropic.“, und sobald es gespeichert werden kann, zeigt der Dialog, was es in seinem Fenster bisher verbraucht hätte.
 4. Um anderen Anbietern dasselbe Limit mit eigenen Beträgen zu geben, wählen Sie für jeden **Weiteren Anbieter hinzufügen**. Beim Speichern entsteht ein Limit pro Anbieter.
 
 Die Seite listet jedes Limit mit seinem Verbrauch. **Alle**, **Projekt**, **Mitglieder** und **Schlüssel** zeigen je eine Ebene, und **Alle Anbieter** beschränkt die Liste auf die Limits, die einen Anbieter zählen. Die Limits eines Mitglieds, Dienstkontos oder Schlüssels stehen auch in dessen Sheet.
@@ -70,7 +70,7 @@ Fenster, Beginn und welche Token ein Limit zählt, werden beim Hinzufügen festg
 
 ## Agent-Sitzungen
 
-Ein Coding-Agent arbeitet in Sitzungen, und **Jede Agent-Sitzung für sich** zählt ein Ausgaben-, Token- oder Anfragebudget für jede Sitzung getrennt: Eine Sitzung, die aus dem Ruder läuft, wird abgelehnt, während die anderen weiterlaufen, etwa „jede Sitzung darf höchstens 5 USD ausgeben und 300 Tool-Aufrufe machen". Zwei Arten zählen nur je Sitzung: ein **Tool-Aufruf-Budget**, die Tool-Aufrufe, die das Modell in den Antworten der Sitzung macht, und ein **Zeitlimit**, die Minuten seit der ersten Anfrage der Sitzung.
+Ein Coding-Agent arbeitet in Sitzungen, und ein Ausgaben-, Token- oder Anfragebudget mit dem Zeitraum **Agent-Sitzung** zählt jede Sitzung getrennt: Eine Sitzung, die aus dem Ruder läuft, wird abgelehnt, während die anderen weiterlaufen, etwa „jede Sitzung darf höchstens 5 USD ausgeben und 300 Tool-Aufrufe machen". Zwei Arten zählen nur je Sitzung: ein **Tool-Aufruf-Budget**, die Tool-Aufrufe, die das Modell in den Antworten der Sitzung macht, und ein **Zeitlimit**, die Minuten seit der ersten Anfrage der Sitzung.
 
 - Eine Sitzung ist die Kennung, die ihr Client mit jeder Anfrage sendet: `x-claude-code-session-id` von Claude Code, `session-id` von Codex, `x-opencode-session-id` von OpenCode oder `kaeso-session-id` von jeder anderen App ([einer Sitzung folgen](request-logs.md#einer-sitzung-folgen)). Es zählen nur Modellanfragen über die API; Anfragen ohne Sitzungskennung und die, die eine [Quelle](../sources/index.md) meldet, zählen in keinem Sitzungslimit.
 - Eine Sitzung gehört dem Schlüssel und Mitglied, die sie sendeten: Ein anderer Schlüssel oder ein anderes Mitglied mit derselben Kennung zählt getrennt.

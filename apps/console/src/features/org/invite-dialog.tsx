@@ -113,15 +113,18 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
           blockedReason: reason,
           content: (
             <div className="flex flex-col gap-16">
-              <TagInput
-                label={t("org.invite.emails", "Email addresses")}
-                placeholder={t("org.invite.emailExample", "name@example.com")}
-                value={emails}
-                onValueChange={(next) => setEmails([...new Set(next.map((e) => e.toLowerCase()))])}
-                onInputValueChange={setDraft}
-                validate={(e) => looksLikeEmail(e) || t("org.invite.notAnEmail", "Not an email address; remove it or fix it")}
-                description={t("org.invite.emailsHint", "One or more, separated by commas or spaces.")}
-              />
+              {/* Enter ends an address here, so one press too many must not send the invitations. */}
+              <div role="presentation" onKeyDown={(e) => e.key === "Enter" && !e.metaKey && !e.ctrlKey && e.stopPropagation()}>
+                <TagInput
+                  label={t("org.invite.emails", "Email addresses")}
+                  placeholder={t("org.invite.emailExample", "name@example.com")}
+                  value={emails}
+                  onValueChange={(next) => setEmails([...new Set(next.map((e) => e.toLowerCase()))])}
+                  onInputValueChange={setDraft}
+                  validate={(e) => looksLikeEmail(e) || t("org.invite.notAnEmail", "Not an email address; remove it or fix it")}
+                  description={t("org.invite.emailsHint", "One or more, separated by commas or spaces.")}
+                />
+              </div>
               <div className="flex flex-col gap-6">
                 <RolePicker
                   appearance="select"

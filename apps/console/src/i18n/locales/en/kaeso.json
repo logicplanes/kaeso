@@ -228,7 +228,7 @@
   "kaeso.keyProvisions.yoursHint": "Claim a key to create it and see its secret once; it acts as you.",
   "kaeso.limitEditor.alertAt": "Alert at",
   "kaeso.limitEditor.alertAtHint": "Percent of the amount; owners, admins and key owners get an email at each.",
-  "kaeso.limitEditor.alertsAt": "Alerts at {list} %",
+  "kaeso.limitEditor.alertsAt": "Alerts at {list}%",
   "kaeso.limitEditor.allTokens": "All tokens",
   "kaeso.limitEditor.amount": "Amount",
   "kaeso.limitEditor.amountAboveZero": "Enter an amount above zero.",

@@ -9,7 +9,6 @@ import {
   firstProjectOf,
   signInAsOwner,
   signInWithPassword,
-  stepTo,
   submitSteps,
   toastText,
   withoutSaveDialog,
@@ -85,7 +84,7 @@ test("invites: an invitation is sent, resent and revoked on the Members page's I
   await expect(page.getByRole("tab", { name: "Invites", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
-test("invites: the dialog opens empty on its first step after a cancelled or a sent invitation", async ({ page }) => {
+test("invites: the dialog opens empty after a cancelled or a sent invitation", async ({ page }) => {
   await openOrgSettings(page, "Members");
   await page.getByRole("tab", { name: "Invites", exact: true }).click();
   const invite = page.getByRole("button", { name: "Invite members" });
@@ -95,13 +94,12 @@ test("invites: the dialog opens empty on its first step after a cancelled or a s
   await emails.fill("fresh@example.com");
   await emails.press("Enter");
   await expect(dialog.getByText("fresh@example.com")).toBeVisible();
-  await stepTo(dialog, dialog.getByRole("heading", { name: "What can they do in the organization?" }));
   await page.keyboard.press("Escape");
   await page.getByRole("alertdialog", { name: "Close without saving?" }).getByRole("button", { name: "Close without saving" }).click();
   await expect(dialog).toBeHidden();
 
   await invite.click();
-  await expect(dialog.getByText("Step 1 of 3")).toBeVisible();
+  await expect(dialog).toBeVisible();
   await expect(emails).toHaveValue("");
   await expect(dialog.getByText("fresh@example.com")).toHaveCount(0);
   await emails.fill("fresh@example.com");
@@ -111,10 +109,10 @@ test("invites: the dialog opens empty on its first step after a cancelled or a s
   await expect(dialog).toBeHidden();
 
   await invite.click();
-  await expect(dialog.getByText("Step 1 of 3")).toBeVisible();
+  await expect(dialog).toBeVisible();
   await expect(emails).toHaveValue("");
   await expect(dialog.getByText("fresh@example.com")).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Continue", exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(dialog.getByRole("button", { name: "Send invitation" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
@@ -352,10 +350,9 @@ test("logging: retention is shortened, storage is listed, and a deletion is queu
   await page.getByRole("tab", { name: "Deletions" }).click();
   await page.getByRole("button", { name: "Delete logs" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete request logs" });
-  await dialog.getByRole("button", { description: /^Period$/ }).click();
+  await dialog.getByRole("button", { description: /^Period/ }).click();
   await page.getByRole("option", { name: "Last 7 days" }).click();
   const typed = dialog.getByRole("textbox", { name: "Type delete to confirm" });
-  await stepTo(dialog, typed);
   await typed.fill("delete");
   await submitSteps(dialog, "Delete logs");
   await expect(toastText(page, "Deletion queued; it runs in the background")).toBeVisible();

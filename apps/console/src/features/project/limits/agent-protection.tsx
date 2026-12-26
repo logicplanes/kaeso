@@ -233,15 +233,10 @@ function Rule({
 }) {
   return (
     <div role="group" aria-label={ruleName(rule)} className="flex flex-col gap-8">
-      <div className="flex items-start justify-between gap-16">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <Text weight="medium">{ruleName(rule)}</Text>
-          <Text variant="small" tone="secondary">
-            {ruleHint(rule)}
-          </Text>
-        </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_160px] items-center gap-x-16 gap-y-4 sm:gap-y-2">
+        <Text weight="medium">{ruleName(rule)}</Text>
         <Select
-          className="w-160 shrink-0"
+          className="sm:row-span-2 sm:self-start"
           aria-label={t("limits.protection.actionOf", "{rule}: action", { rule: ruleName(rule) })}
           fullWidth
           value={action}
@@ -249,6 +244,9 @@ function Rule({
           options={actions()}
           {...(locked ? { disabled: true, disabledReason: locked } : {})}
         />
+        <Text variant="small" tone="secondary" className="col-span-2 sm:col-span-1">
+          {ruleHint(rule)}
+        </Text>
       </div>
       {action !== "off" && <div className="grid grid-cols-2 gap-12">{children}</div>}
     </div>

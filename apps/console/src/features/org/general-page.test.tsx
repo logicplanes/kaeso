@@ -370,10 +370,9 @@ describe("deleting the organization", () => {
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("Keys stop at once; it stays restorable for 7 days.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete organization" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Northwind Labs" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
     expect(within(dialog).getByText("Every API key of the organization stops working.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    const typed = within(dialog).getByRole("textbox", { name: "Organization name" });
+    const typed = within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ });
     await user.type(typed, "Northwind");
     const blocked = within(dialog).getByRole("button", { name: "Delete organization" });
     await hoverReason(user, blocked, "Type Northwind Labs to confirm");
@@ -390,24 +389,22 @@ describe("deleting the organization", () => {
     on("DELETE", "orgs/:org", apiError(409, "conflict", "Billing is still open."));
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Delete organization" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Northwind Labs" });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Organization name" }), "Northwind Labs{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
+    await user.type(within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ }), "Northwind Labs{Enter}");
     expect(await notifications().findByText("Billing is still open.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Northwind Labs" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization?" })).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Delete organization" }));
-    const again = await screen.findByRole("dialog", { name: "Delete Northwind Labs" });
-    await user.click(within(again).getByRole("button", { name: "Continue" }));
-    expect(within(again).getByRole("textbox", { name: "Organization name" })).toHaveValue("");
+    const again = await screen.findByRole("dialog", { name: "Delete organization?" });
+    expect(within(again).getByRole("textbox", { name: /^Type .* to confirm$/ })).toHaveValue("");
   });
 
   it("forgets what was typed when the dialog is closed", async () => {
     signedIn();
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Delete organization" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Northwind Labs" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Northwind Labs" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization?" })).not.toBeInTheDocument());
     expect(requests("DELETE", "orgs/:org")).toHaveLength(0);
   });
 

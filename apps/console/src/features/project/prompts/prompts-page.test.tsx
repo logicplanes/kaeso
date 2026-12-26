@@ -179,6 +179,7 @@ describe("PromptsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Add message" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 3" }), "Hi");
     await user.click(within(dialog).getByRole("button", { name: "Remove message 2" }));
+    await user.click(within(dialog).getByRole("button", { name: "Model and settings As the request says" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Model" }), "claude-haiku-4-5");
     await user.type(within(dialog).getByRole("textbox", { name: "Temperature" }), "0,5");
     await user.type(within(dialog).getByRole("textbox", { name: "Maximum output tokens" }), "200");
@@ -204,6 +205,24 @@ describe("PromptsPage", () => {
         labels: [],
       },
     });
+  });
+
+  it("opens the closed settings once the gateway refuses one of them", async () => {
+    signedIn();
+    projectData();
+    promptsApi();
+    on("POST", PROMPTS, apiError(400, "invalid_request", "A temperature is from 0 to 2.", { param: "version.settings.temperature" }));
+    const { user } = await renderApp(projectPath("prompts?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: "Create prompt" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "welcome");
+    for (const n of [1, 2]) await user.type(within(dialog).getByRole("textbox", { name: `Text of message ${n}` }), "Hi");
+    await user.click(within(dialog).getByRole("button", { name: /^Model and settings/ }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Temperature" }), "7");
+    await user.click(within(dialog).getByRole("button", { name: "Model and settings 1 setting" }));
+    await waitFor(() => expect(within(dialog).queryByRole("textbox", { name: "Temperature" })).not.toBeInTheDocument());
+    await user.click(within(dialog).getByRole("button", { name: "Create prompt" }));
+    expect(await within(dialog).findByText("A temperature is from 0 to 2.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("textbox", { name: "Temperature" })).toHaveValue("7");
   });
 
   it("offers no adding or changing a prompt without the right", async () => {
@@ -260,6 +279,7 @@ describe("PromptsPage", () => {
     expect(dialog).toHaveTextContent("Starts from v1");
     await user.clear(within(dialog).getByRole("textbox", { name: "Text of message 2" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 2" }), "Shorter");
+    await user.click(within(dialog).getByRole("button", { name: "Model and settings claude-haiku-4-5" }));
     await user.clear(within(dialog).getByRole("textbox", { name: "Temperature" }));
     on("GET", `${PROMPT}/versions`, page([version({ id: "pver_3", version: 3 }), two, version({ labels: [] })]));
     await user.click(within(dialog).getByRole("button", { name: "Add version" }));
@@ -397,6 +417,7 @@ describe("PromptsPage", () => {
     await user.click(await screen.findByRole("option", { name: "v2" }));
     await user.click(await within(sheet).findByRole("button", { name: "New version" }));
     dialog = await screen.findByRole("dialog", { name: "Add version" });
+    await user.click(within(dialog).getByRole("button", { name: /^Model and settings/ }));
     expect(within(dialog).getByRole("textbox", { name: "Model" })).toHaveValue("");
     expect(within(dialog).getByRole("textbox", { name: "Maximum output tokens" })).toHaveValue("");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));

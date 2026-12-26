@@ -89,7 +89,7 @@ export function AddMemberDialog({ org, project, existing, onClose }: { org: stri
             }))}
             value={user}
             onValueChange={(v: string | null) => setUser(v)}
-            disabled={!candidates.length}
+            loading={orgMembers.isPending}
           />
         )}
         <GrantEditor cat={cat} scope="project" roles={rolesOfScope(roles, "project")} value={grant} onChange={setGrant} giver={giver} labelled />

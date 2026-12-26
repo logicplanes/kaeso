@@ -350,6 +350,7 @@ function OrgLimitDialog({
         {!limit && firstGroup && (
           <Select
             label={t("org.limits.appliesTo", "Applies to")}
+            fullWidth
             value={group === null ? "org" : "group"}
             onValueChange={(v) => setGroup(v === "group" ? firstGroup.id : null)}
             options={[
@@ -362,6 +363,7 @@ function OrgLimitDialog({
           <>
             <Select
               label={t("org.limits.group", "Group")}
+              fullWidth
               disabled={!!limit}
               options={(groups ?? [{ id: group, name: group }]).map((g) => ({ value: g.id, label: g.name }))}
               value={group}

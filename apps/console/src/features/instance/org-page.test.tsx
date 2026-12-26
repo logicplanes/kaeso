@@ -326,16 +326,15 @@ describe("deleting the organization from the instance", () => {
     const { user } = await renderApp(path());
     expect(await screen.findByText("Read-only for 7 days, then deleted for good.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete organization" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Northwind Labs" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
     expect(within(dialog).getByText("Its keys stop at once; it stays read-only for 7 days, then goes for good.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    const typed = within(dialog).getByRole("textbox", { name: "Organization name" });
+    const typed = within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ });
     await user.type(typed, "Northwind");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Delete organization" }), "Type Northwind Labs to confirm");
     await user.type(typed, " Labs{Enter}");
     expect(await notifications().findByText("Northwind Labs will be deleted on 22 Oct 2026")).toBeInTheDocument();
     expect(requests("POST", "instance/orgs/:org/schedule-deletion")).toHaveLength(1);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Northwind Labs" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization?" })).not.toBeInTheDocument());
   });
 
   it("says it's scheduled when the API gives no date", async () => {
@@ -344,9 +343,8 @@ describe("deleting the organization from the instance", () => {
     on("POST", "instance/orgs/:org/schedule-deletion", instanceOrg({ state: "scheduled_for_deletion" }));
     const { user } = await renderApp(path());
     await user.click(await screen.findByRole("button", { name: "Delete organization" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Northwind Labs" });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Organization name" }), "Northwind Labs{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
+    await user.type(within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ }), "Northwind Labs{Enter}");
     expect(await notifications().findByText("Northwind Labs is scheduled for deletion")).toBeInTheDocument();
   });
 
@@ -356,11 +354,10 @@ describe("deleting the organization from the instance", () => {
     on("POST", "instance/orgs/:org/schedule-deletion", apiError(409, "conflict", "Deleting organizations is off."));
     const { user } = await renderApp(path());
     await user.click(await screen.findByRole("button", { name: "Delete organization" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Northwind Labs" });
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Organization name" }), "Northwind Labs{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
+    await user.type(within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ }), "Northwind Labs{Enter}");
     expect((await notifications().findAllByText("Deleting organizations is off.")).length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Northwind Labs" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization?" })).not.toBeInTheDocument());
   });
 
   it("closes the dialog with Escape without scheduling", async () => {
@@ -368,9 +365,9 @@ describe("deleting the organization from the instance", () => {
     orgData();
     const { user } = await renderApp(path());
     await user.click(await screen.findByRole("button", { name: "Delete organization" }));
-    await screen.findByRole("dialog", { name: "Delete Northwind Labs" });
+    await screen.findByRole("dialog", { name: "Delete organization?" });
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Northwind Labs" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization?" })).not.toBeInTheDocument());
     expect(requests("POST", "instance/orgs/:org/schedule-deletion")).toHaveLength(0);
   });
 
@@ -408,10 +405,9 @@ describe("an organization scheduled for deletion", () => {
     on("DELETE", "instance/orgs/:org", undefined);
     const { user } = await renderApp(path());
     await user.click(await screen.findByRole("button", { name: "Delete now" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Northwind Labs now" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization now?" });
     expect(within(dialog).getByText("Scheduled for")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Organization name" }), "Northwind Labs{Enter}");
+    await user.type(within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ }), "Northwind Labs{Enter}");
     expect(await notifications().findByText("Northwind Labs deleted")).toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe("/settings/instance/orgs"));
   });
@@ -422,9 +418,9 @@ describe("an organization scheduled for deletion", () => {
     const { user } = await renderApp(path());
     expect(await screen.findByText("Scheduled for deletion")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete now" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Northwind Labs now" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete organization now?" });
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Northwind Labs now" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization now?" })).not.toBeInTheDocument());
     expect(requests("DELETE", "instance/orgs/:org")).toHaveLength(0);
   });
 

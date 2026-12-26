@@ -260,6 +260,8 @@ export function AddItemDialog({
     },
   });
   const err = (param: string) => fieldError(add.error, param);
+  // What is wrong stays in sight, also while it is being put right.
+  const wrong = !vars || !!err("variables");
   const reason = !message.trim() ? t("project.datasets.writeMessage", "Write the message") : vars ? undefined : notAnObject();
   const inputError = add.error?.param?.startsWith("input") ? add.error.message : undefined;
   return (
@@ -297,8 +299,8 @@ export function AddItemDialog({
         <Collapsible
           title={t("project.datasets.more", "System message and variables")}
           hint={t("project.datasets.moreHint", "Optional")}
-          open={more || !vars || !!err("variables")}
-          onOpenChange={setMore}
+          open={more || wrong}
+          onOpenChange={(open) => setMore(open || wrong)}
         >
           <div className="flex flex-col gap-16">
             <Textarea

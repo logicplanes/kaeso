@@ -92,10 +92,12 @@ test("a new member joins as Member, a Viewer in the project they were invited to
   const dialog = page.getByRole("dialog", { name: "Invite members" });
   await dialog.getByRole("textbox", { name: "Email addresses" }).fill(NOOR.email);
   await dialog.getByRole("textbox", { name: "Email addresses" }).press("Enter");
-  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(dialog.getByRole("radio", { name: "Owner" })).toHaveAttribute("aria-disabled", "true");
-  await expect(dialog.getByText("Only owners can make someone an owner")).toBeVisible();
-  await expect(dialog.getByRole("radio", { name: "Member" })).toBeChecked();
+  const role = dialog.getByRole("combobox", { name: "Role in the organization" });
+  await expect(role).toHaveText(/Member/);
+  await role.click();
+  await expect(page.getByRole("option", { name: /^Owner/ })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByText("Only owners can make someone an owner")).toBeVisible();
+  await page.keyboard.press("Escape");
   await inviteToFirstProject(page, dialog, "Viewer");
   await submitSteps(dialog, "Send invitation");
   await expect(toastText(page, `Invitation sent to ${NOOR.email}`)).toBeVisible();

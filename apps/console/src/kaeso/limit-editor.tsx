@@ -264,7 +264,7 @@ export function LimitEditor({
   const providers = useMemo(() => offered.map((p) => (listed.has(p.id) ? p : { ...p, searchOnly: true })), [offered, listed]);
   const timed = !fixedKind && !rate && !onlyPerSession(value.kind);
   const alertsAt = value.alert_thresholds.length
-    ? t("kaeso.limitEditor.alertsAt", "Alerts at {list} %", { list: value.alert_thresholds.join(", ") })
+    ? t("kaeso.limitEditor.alertsAt", "Alerts at {list}%", { list: value.alert_thresholds.join(", ") })
     : t("kaeso.limitEditor.noAlerts", "No alerts");
   const alerts = (
     <TagInput

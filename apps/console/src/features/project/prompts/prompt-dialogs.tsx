@@ -104,7 +104,7 @@ const settingsHint = (d: Draft): string => {
 function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft) => void; error: Refusal; at: string }) {
   const err = (param: string) => fieldError(error, `${at}${param}`);
   const [settings, setSettings] = useState(false);
-  // What the gateway refused is never out of sight.
+  // What the gateway refused stays in sight.
   const refused = ["settings.model", "settings.reasoning_effort", "settings.temperature", "settings.max_output_tokens"].some((x) => err(x));
   const used = [...new Set(draft.messages.flatMap((m) => placeholders(m.content)))];
   const message = (i: number, m: Partial<Message>) => set({ ...draft, messages: draft.messages.map((x, j) => (j === i ? { ...x, ...m } : x)) });
@@ -164,7 +164,12 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
           ))}
         </div>
       )}
-      <Collapsible title={t("project.prompts.settings", "Model and settings")} hint={settingsHint(draft)} open={settings || refused} onOpenChange={setSettings}>
+      <Collapsible
+        title={t("project.prompts.settings", "Model and settings")}
+        hint={settingsHint(draft)}
+        open={settings || refused}
+        onOpenChange={(open) => setSettings(open || refused)}
+      >
         <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
           <Input
             label={common.model()}

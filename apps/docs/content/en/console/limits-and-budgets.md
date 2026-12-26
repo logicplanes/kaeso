@@ -9,8 +9,8 @@ Cap how many requests and tokens, and how much money, the organization, a projec
 ## Add a limit
 
 1. On a project's **Limits** page, choose **Add limit**.
-2. **Who does it apply to?** Choose the project, a member or service account, or a key.
-3. **What's the limit?** Choose its kind, what it counts, its amount and its period. For a budget, also choose whether it's hard and when it alerts. **More options** sets its window and, for tokens, which tokens it counts. The sentence under **Counts requests to** reads the whole limit back, such as "Up to $200.00 a month for requests to Anthropic.", and once the limit can be saved, the dialog shows what it would have used so far in its window.
+2. Under **Applies to**, choose the project, a member or service account, or a key.
+3. Choose its kind, its amount and period, and what it counts. For a budget, also choose whether it's hard. **More options** sets when it alerts, its window and, for tokens, which tokens it counts. The sentence at the end reads the whole limit back, such as "Up to $200.00 a month for requests to Anthropic.", and once the limit can be saved, the dialog shows what it would have used so far in its window.
 4. To give other providers the same kind of limit with amounts of their own, choose **Add another provider** for each. Saving adds one limit per provider.
 
 The page lists every limit with what has been used. **All**, **Project**, **Members** and **Keys** show one level at a time, and **All providers** narrows the list to the limits that count one provider. A member's, service account's or key's limits are also in their sheet.
@@ -70,7 +70,7 @@ A window, a start and which tokens a limit counts are set when the limit is adde
 
 ## Agent sessions
 
-A coding agent works in sessions, and **Each agent session on its own** counts a spend, token or request budget for every session apart: one session that runs away is refused while the others go on, such as "each session may spend at most 5 USD and make 300 tool calls". Two kinds count only per session: a **Tool call budget**, the tool calls the model makes in the session's replies, and a **Duration**, the minutes since the session's first request.
+A coding agent works in sessions, and a spend, token or request budget with the period **Agent session** counts every session apart: one session that runs away is refused while the others go on, such as "each session may spend at most 5 USD and make 300 tool calls". Two kinds count only per session: a **Tool call budget**, the tool calls the model makes in the session's replies, and a **Duration**, the minutes since the session's first request.
 
 - A session is the id its client sends with each request: Claude Code's `x-claude-code-session-id`, Codex's `session-id`, OpenCode's `x-opencode-session-id`, or `kaeso-session-id` from any other app ([follow a session](request-logs.md#follow-a-session)). Only model requests through the API count; requests without a session id, and those a [source](../sources/index.md) reports, count in no session limit.
 - A session belongs to the key and member that sent it: another key or member that names the same id counts apart.

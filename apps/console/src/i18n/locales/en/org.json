@@ -934,6 +934,7 @@
   "org.webhooks.url": "URL",
   "org.webhooks.urlNeeded": "Enter the receiver's URL",
   "org.webhooks.urlPlaceholder": "https://hooks.example.com/kaeso",
+  "org.webhooks.whatHint": "Whatever people chose for their own emails, the webhook gets these.",
   "org.webhooks.whereHint": "Events go to an https address, or to http in a network this install allows.",
   "org.webhooks.wholeOrg": "The whole organization",
   "org.wholeDays": "Enter whole days, at least 1"
