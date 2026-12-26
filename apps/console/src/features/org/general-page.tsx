@@ -8,6 +8,7 @@ import type { MemberView } from "~/api/generated/types";
 import { orgMembersQuery, orgQuery, orgViewKey } from "~/api/queries/orgs";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
+import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { common } from "~/i18n/common";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
@@ -374,57 +375,45 @@ function DeleteOrgDialog({
       onOpenChange(false);
       toast(t("org.delete.scheduled", "{name} is scheduled for deletion", { name: o.name }));
     },
-    onError: () => onOpenChange(false),
   });
   const matches = typed.trim() === name;
   return (
     <StepDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t("org.delete.dialog", "Delete {name}", { name })}
+      title={t("org.delete.dialog", "Delete organization?")}
       tone="danger"
       submitLabel={t("org.delete.title", "Delete organization")}
       submitting={remove.isPending}
       onSubmit={() => matches && remove.mutate()}
       steps={[
         {
-          id: "what",
-          title: t("org.delete.what", "What happens"),
-          description: t("org.delete.whatHint", "Members are told by email; it's deleted for good after {grace}.", { grace }),
-          content: (
-            <KeyValue
-              items={[
-                {
-                  label: t("org.delete.atOnce", "At once"),
-                  value: t("org.delete.atOnceText", "Every API key of the organization stops working."),
-                  wrap: true,
-                },
-                {
-                  label: t("org.delete.during", "For {grace}", { grace }),
-                  value: t("org.delete.duringText", "Members still see everything, read-only; an owner can restore it."),
-                  wrap: true,
-                },
-                {
-                  label: t("org.delete.then", "Then"),
-                  value: t("org.delete.thenText", "Projects, keys, provider keys, settings, usage and logs are removed."),
-                  wrap: true,
-                },
-              ]}
-            />
-          ),
-        },
-        {
           id: "confirm",
-          title: t("org.delete.confirm", "Type its name to confirm"),
+          description: t("org.delete.whatHint", "Members are told by email; it's deleted for good after {grace}.", { grace }),
           blockedReason: matches ? undefined : t("org.delete.typeName", "Type {name} to confirm", { name }),
           content: (
-            <Input
-              aria-label={t("org.general.name", "Organization name")}
-              placeholder={name}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              autoComplete="off"
-            />
+            <div className="flex flex-col gap-16">
+              <KeyValue
+                items={[
+                  {
+                    label: t("org.delete.atOnce", "At once"),
+                    value: t("org.delete.atOnceText", "Every API key of the organization stops working."),
+                    wrap: true,
+                  },
+                  {
+                    label: t("org.delete.during", "For {grace}", { grace }),
+                    value: t("org.delete.duringText", "Members still see everything, read-only; an owner can restore it."),
+                    wrap: true,
+                  },
+                  {
+                    label: t("org.delete.then", "Then"),
+                    value: t("org.delete.thenText", "Projects, keys, provider keys, settings, usage and logs are removed."),
+                    wrap: true,
+                  },
+                ]}
+              />
+              <TypeToConfirm word={name} value={typed} onChange={setTyped} />
+            </div>
           ),
         },
       ]}

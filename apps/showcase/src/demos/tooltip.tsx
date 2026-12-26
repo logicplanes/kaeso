@@ -1,5 +1,5 @@
 import { Button, Tooltip, icons } from "@logicplanes/kaeso-ui";
-import { TooltipSurface } from "@kaeso-ui-src/components/tooltip/tooltip";
+import { TooltipSurface } from "@kaeso-ui-src/components/tooltip/tooltip-surface";
 import { StateSection } from "~/lib/states";
 
 export const meta = {

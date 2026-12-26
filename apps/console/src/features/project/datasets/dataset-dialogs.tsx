@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { AlertDialog, Button, CodeBlock, Dialog, Input, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, CodeBlock, Collapsible, Dialog, Input, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { DatasetItemView, DatasetView } from "~/api/generated/types";
@@ -238,6 +238,7 @@ export function AddItemDialog({
   const [variables, setVariables] = useState("");
   const unsaved = useEdited([system, message, expected, variables]);
   const vars = objectValue(variables);
+  const [more, setMore] = useState(false);
   const add = useApiMutation({
     mutationFn: async () =>
       data(
@@ -259,6 +260,8 @@ export function AddItemDialog({
     },
   });
   const err = (param: string) => fieldError(add.error, param);
+  // What is wrong stays in sight, also while it is being put right.
+  const wrong = !vars || !!err("variables");
   const reason = !message.trim() ? t("project.datasets.writeMessage", "Write the message") : vars ? undefined : notAnObject();
   const inputError = add.error?.param?.startsWith("input") ? add.error.message : undefined;
   return (
@@ -284,13 +287,6 @@ export function AddItemDialog({
       }
     >
       <div className="flex flex-col gap-24">
-        <Textarea
-          label={t("project.datasets.system", "System message")}
-          optional
-          placeholder={t("project.datasets.systemPlaceholder", "Left out when an eval fills in a prompt")}
-          value={system}
-          onChange={(e) => setSystem(e.target.value)}
-        />
         <Textarea label={t("project.datasets.message", "Message")} value={message} onChange={(e) => setMessage(e.target.value)} error={inputError} autoFocus />
         <Textarea
           label={t("project.datasets.expected", "Expected reply")}
@@ -300,16 +296,31 @@ export function AddItemDialog({
           onChange={(e) => setExpected(e.target.value)}
           error={err("expected")}
         />
-        <Textarea
-          label={t("project.datasets.variables", "Prompt variables")}
-          optional
-          description={t("project.datasets.variablesHint", "Values for the variables of a library prompt an eval fills in.")}
-          placeholder={VARIABLES_EXAMPLE}
-          value={variables}
-          onChange={(e) => setVariables(e.target.value)}
-          error={err("variables") ?? (vars ? undefined : notAnObject())}
-          spellCheck={false}
-        />
+        <Collapsible
+          className="sm:-mx-12"
+          title={t("project.datasets.more", "System message and variables")}
+          hint={t("project.datasets.moreHint", "Optional")}
+          open={more || wrong}
+          onOpenChange={(open) => setMore(open || wrong)}
+        >
+          <div className="flex flex-col gap-16">
+            <Textarea
+              label={t("project.datasets.system", "System message")}
+              placeholder={t("project.datasets.systemPlaceholder", "Left out when an eval fills in a prompt")}
+              value={system}
+              onChange={(e) => setSystem(e.target.value)}
+            />
+            <Textarea
+              label={t("project.datasets.variables", "Prompt variables")}
+              description={t("project.datasets.variablesHint", "Values for the variables of a library prompt an eval fills in.")}
+              placeholder={VARIABLES_EXAMPLE}
+              value={variables}
+              onChange={(e) => setVariables(e.target.value)}
+              error={err("variables") ?? (vars ? undefined : notAnObject())}
+              spellCheck={false}
+            />
+          </div>
+        </Collapsible>
       </div>
     </Dialog>
   );

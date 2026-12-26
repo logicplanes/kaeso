@@ -186,6 +186,98 @@ describe("Dialog", () => {
     await frames();
     expect(screen.getByRole("textbox", { name: "Description" })).toHaveFocus();
   });
+  it("leaves the focus to a field that takes it itself just before the dialog would give it", async () => {
+    // Base UI looks where the focus is in a layout effect and asks for the first control in a microtask; in between, the field.
+    const ask = globalThis.queueMicrotask;
+    const between = vi.spyOn(globalThis, "queueMicrotask").mockImplementationOnce((answer) => {
+      ask(() => {
+        screen.getByRole("textbox", { name: "Address" }).focus();
+        answer();
+      });
+    });
+    render(
+      <Dialog defaultOpen title="Invite">
+        <button type="button">Paste a list</button>
+        <input aria-label="Name" onFocus={(e) => e.currentTarget.blur()} />
+        <input aria-label="Address" />
+      </Dialog>,
+    );
+    await frames();
+    between.mockRestore();
+    expect(screen.getByRole("textbox", { name: "Address" })).toHaveFocus();
+  });
+  it("opens at its top in a low window: its first field takes the focus without being scrolled to", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    render(
+      <Dialog defaultOpen title="Delete organization?">
+        <p>Every API key stops working.</p>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await frames();
+    const name = screen.getByRole("textbox", { name: "Name" });
+    expect(name).toHaveFocus();
+    const calls = focus.mock.calls.filter((_, i) => focus.mock.contexts[i] === name);
+    expect(calls).toEqual([[{ preventScroll: true }]]);
+    focus.mockRestore();
+  });
+  describe("on a touch screen", () => {
+    afterEach(() => vi.restoreAllMocks());
+    it("takes the focus itself where a field would bring the keyboard up, and leaves it to a field on a computer", async () => {
+      const Rename = () => (
+        <Dialog defaultOpen title="Rename">
+          <input aria-label="Name" />
+        </Dialog>
+      );
+      const { unmount } = render(<Rename />);
+      await frames();
+      expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+      unmount();
+      phone();
+      render(<Rename />);
+      await frames();
+      expect(screen.getByRole("dialog", { name: "Rename" })).toHaveFocus();
+    });
+    it("still starts on a first control that is no field to type in", async () => {
+      phone();
+      render(
+        <Dialog defaultOpen title="Alerts">
+          <input type="checkbox" aria-label="Email" />
+          <input aria-label="Address" />
+        </Dialog>,
+      );
+      await frames();
+      expect(screen.getByRole("checkbox", { name: "Email" })).toHaveFocus();
+    });
+    it("is inert while its content arrives, so a field with autoFocus can't bring the keyboard up", async () => {
+      phone();
+      const arrived = vi.fn();
+      const Field = () => <input aria-label="Name" ref={(el) => void (el && arrived(!!el.closest("[inert]")))} />;
+      render(
+        <Dialog defaultOpen title="Rename">
+          <Field />
+        </Dialog>,
+      );
+      await frames();
+      expect(arrived.mock.calls[0]).toEqual([true]);
+      expect(screen.getByRole("textbox", { name: "Name" }).closest("[inert]")).toBeNull();
+    });
+    it("keeps the keyboard away from the next step too", async () => {
+      phone();
+      const steps = ["Name", "Address"].map((n) => ({ id: n, title: n, content: <input aria-label={n} /> }));
+      render(<StepDialog open onOpenChange={() => {}} title="Invite" steps={steps} submitLabel="Invite" onSubmit={() => {}} />);
+      await frames();
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(screen.getByRole("textbox", { name: "Address" })).toBeVisible();
+      expect(screen.getByRole("dialog")).toHaveFocus();
+    });
+    it("asks for the word to type with the focus on Cancel", async () => {
+      phone();
+      render(<AlertDialog defaultOpen title="Delete?" description="It is gone then." confirmLabel="Delete" confirmText="acme" onConfirm={() => {}} />);
+      await frames();
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    });
+  });
   it("opened from a button outside it, gives the focus back to that button when it closes", async () => {
     render(<OpenedFromOutside />);
     const opener = screen.getByRole("button", { name: "Rename key" });

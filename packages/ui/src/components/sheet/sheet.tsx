@@ -7,6 +7,7 @@ import { cn } from "../../utils/cn.js";
 import { usePhoneLayer } from "../../utils/phone-layer.js";
 import { useLastLook } from "../../utils/last-look.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
+import { useNoKeyboardYet } from "../../utils/keyboard-field.js";
 import { useRestoreFocus } from "../../utils/restore-focus.js";
 import { useArrives } from "../../hooks/use-arrives.js";
 import { useScopedDialog } from "../../utils/dialog-scope.js";
@@ -62,6 +63,8 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
   const headRef = useCallback((el: HTMLElement | null) => setBox(grows ? (el?.parentElement ?? null) : null), [grows]);
   const { ref, under, scrolled, check } = useScrolledUnder<HTMLDivElement>();
   useResizeMotion(box, check);
+  const quiet = useNoKeyboardYet();
+  const bodyRef = useMemo(() => mergeRefs(quiet.arrived, ref), [quiet.arrived, ref]);
   const close = (
     <Button
       variant="quiet"
@@ -90,7 +93,12 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
         {/* Under the title and its actions alike, so an id on a phone keeps the header's whole width. */}
         {subtitle && <span className="min-w-0 basis-full pt-8 mono text-small text-fg-secondary wrap-break-word">{subtitle}</span>}
       </div>
-      <div ref={ref} data-dialog-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 pb-20 scrollbar-quiet">
+      <div
+        ref={bodyRef}
+        inert={!inline && quiet.inert}
+        data-dialog-body=""
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 pb-20 scrollbar-quiet"
+      >
         <GutterContent>{children}</GutterContent>
       </div>
       {footer && (

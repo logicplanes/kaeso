@@ -47,9 +47,9 @@ export function AddMemberDialog({ org, project, existing, onClose }: { org: stri
       open
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
-      size="md"
+      size="sm"
       title={t("project.members.add", "Add member")}
-      description={t("project.members.addHint", "Add someone who is already in the organization; invite others to the organization first.")}
+      description={t("project.members.addHint", "Someone who is already in the organization; others are invited there first.")}
       onSubmit={submit}
       footer={
         <>
@@ -89,7 +89,7 @@ export function AddMemberDialog({ org, project, existing, onClose }: { org: stri
             }))}
             value={user}
             onValueChange={(v: string | null) => setUser(v)}
-            disabled={!candidates.length}
+            loading={orgMembers.isPending}
           />
         )}
         <GrantEditor cat={cat} scope="project" roles={rolesOfScope(roles, "project")} value={grant} onChange={setGrant} giver={giver} labelled />

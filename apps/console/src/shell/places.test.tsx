@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { apiKey, projectData, projectPath } from "~/test/fixtures/project";
@@ -14,6 +14,11 @@ it("writes down where the pages left last were scrolled when the page goes, and 
   projectData({ keys: [apiKey()] });
   const { router } = await renderApp(projectPath("keys"));
   await screen.findByRole("gridcell", { name: /checkout-web/ });
+  // The shell's listeners come after the page; before them nobody hears it go, nor that a page is left.
+  await waitFor(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    expect(sessionStorage.getItem("kaeso:places")).not.toBeNull();
+  });
   const left = router.state.location.state.__TSR_key;
   const body = document.querySelector<HTMLElement>("main [data-frame-body]");
   if (!body) throw new Error("The page has no body to scroll.");

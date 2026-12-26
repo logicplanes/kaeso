@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from "react";
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
@@ -16,6 +16,7 @@ export function TooltipRoot({
   content,
   shortcut,
   triggerProps,
+  here,
   side = KAESO_TOOLTIP_DEFAULT_VARIANTS.side,
   shape = KAESO_TOOLTIP_DEFAULT_VARIANTS.shape,
   open,
@@ -24,7 +25,8 @@ export function TooltipRoot({
   disabled,
   delay,
   sideOffset = 8,
-}: TooltipProps & { triggerProps: TriggerPropsStore }) {
+}: TooltipProps & { triggerProps: TriggerPropsStore; here: RefObject<Event | null> }) {
+  const [met] = useState(() => cameBefore(here.current));
   // It leaves with the words it had, also where what it says changes back as it goes.
   const [last, setLast] = useState(content);
   if (open !== false && last !== content) setLast(content);
@@ -33,7 +35,7 @@ export function TooltipRoot({
   return (
     <BaseTooltip.Root
       {...(open !== undefined ? { open } : {})}
-      {...(defaultOpen !== undefined ? { defaultOpen } : {})}
+      defaultOpen={defaultOpen ?? met}
       onOpenChange={(o: boolean, details: BaseTooltip.Root.ChangeEventDetails) => {
         if (o && pressed.current) return details.cancel();
         onOpenChange?.(o);
@@ -60,6 +62,12 @@ export function TooltipRoot({
   );
 }
 TooltipRoot.displayName = "Tooltip.Root";
+
+/** Whether what came to the trigger before this code was there would have opened it: not a finger, nor a focus without its ring. */
+function cameBefore(e: Event | null): boolean {
+  if (e?.type.startsWith("focus")) return (e.target as Element).matches(":focus-visible");
+  return !!e && (e as globalThis.PointerEvent).pointerType !== "touch";
+}
 
 /** Whether the trigger has been pressed since a person came to it. They know what it is by then: its tooltip stays away, also
     when a menu it opened gives the focus back, until the pointer or the focus has left it for something else. */

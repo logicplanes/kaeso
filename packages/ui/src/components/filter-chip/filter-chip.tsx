@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { isTouch } from "../../utils/keyboard-field.js";
 import { useCompact } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { Icon, type IconData } from "../icon/icon.js";
@@ -143,7 +144,7 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
   };
   useEffect(() => {
     if (!open || !searchable || long) return;
-    const timer = setTimeout(() => search.current?.focus(), 0);
+    const timer = setTimeout(() => (isTouch() ? search.current?.removeAttribute("tabindex") : search.current?.focus()), 0);
     return () => clearTimeout(timer);
   }, [open, searchable, long]);
   return (
@@ -246,6 +247,8 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
                       <input
                         ref={search}
                         type="search"
+                        // Passed over while the menu opens on a touch screen: a keyboard would lie over the values.
+                        {...(isTouch() ? { tabIndex: -1 } : {})}
                         aria-label={
                           typeof property === "string"
                             ? t("filterChip.searchNamedValues", "Search {property} values", { property: locale === "en" ? property.toLowerCase() : property })
