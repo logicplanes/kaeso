@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
-import { ORG, OTHER_PROJECT, PROJECT, project, signedIn } from "~/test/fixtures";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { ORG, OTHER_PROJECT, PROJECT, project, roles as allRoles, signedIn } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { hoverReason, invite, member, notifications, paged, fill } from "~/test/fixtures/org";
 import { signedInReply } from "~/test/fixtures/public";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const PATH = `/settings/orgs/${ORG}/members?invite=true`;
@@ -52,6 +52,25 @@ describe("inviting members", () => {
     await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
     expect(await notifications().findByText("Invitation sent to grace@example.com")).toBeInTheDocument();
     expect(requests("POST", "orgs/:org/invites").map((r) => (r.body as InviteBody).email)).toEqual(["grace@example.com"]);
+  });
+
+  it("says nothing it doesn't know yet, and keeps the room of what is on its way", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged([member()]));
+    const arrive: (() => void)[] = [];
+    const late = (answer: unknown) => () => new Promise((resolve) => arrive.push(() => resolve(answer)));
+    on("GET", "orgs/:org/roles", late(page(allRoles)));
+    on("GET", "orgs/:org/projects", late(page([project()])));
+    const { dialog } = await openDialog();
+    expect(within(dialog).queryByText("The organization has no projects yet.")).not.toBeInTheDocument();
+    const add = within(dialog).getByRole("button", { name: "Add a project" });
+    expect(add).toBeDisabled();
+    const described = "Sees the organization and its members; works in the projects they are added to.";
+    expect(dialog.querySelector(`[data-text="${described}"]`)).toBeInTheDocument();
+
+    act(() => arrive.forEach((go) => go()));
+    expect(await within(dialog).findByText(described)).toBeInTheDocument();
+    await waitFor(() => expect(add).toBeEnabled());
   });
 
   it("adds a project and takes it out again", async () => {
