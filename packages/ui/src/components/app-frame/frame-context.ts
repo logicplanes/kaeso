@@ -1,5 +1,6 @@
 import { createContext, useContext, type RefObject } from "react";
-import { useMediaQuery, usePhone } from "../../hooks/use-phone.js";
+import { usePhone } from "../../hooks/use-compact.js";
+import { useMediaQuery } from "../../hooks/use-phone.js";
 import { useSidebar } from "../sidebar/sidebar-state.js";
 
 /**

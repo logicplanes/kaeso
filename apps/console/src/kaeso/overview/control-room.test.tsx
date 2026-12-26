@@ -92,6 +92,29 @@ describe("the analytics control room", () => {
     expect(tab(/^Tool calls/)).toBeInTheDocument();
   });
 
+  it("goes on with the clock, keeping the chart it has until the next minute's hours are in", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date("2026-10-14T10:20:30Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    signedIn();
+    projectData({});
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", PROJECT_SERVERS, { data: [] });
+    usage(USAGE, { day: [usageRow({ key: "2026-10-13", requests: 40 })] });
+    const ends: string[] = [];
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) => {
+      const to = query.get("to") ?? "";
+      if (query.get("from") === "2026-10-13T00:00:00.000Z" && !query.has("group_by")) ends.push(to);
+      return to > "2026-10-14T10:22" ? new Promise(() => {}) : { data: [bucket("2026-10-14T09:00:00Z")] };
+    });
+    await renderApp(projectPath("analytics?from=2026-10-13&to=2026-10-14"));
+    const chart = await screen.findByRole("group", { name: /^Requests/ });
+    await waitFor(() => expect(ends).toEqual(["2026-10-14T10:21:00.000Z"]));
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    await waitFor(() => expect(ends).toEqual(["2026-10-14T10:21:00.000Z", "2026-10-14T10:22:00.000Z"]));
+    expect(chart).toBeInTheDocument();
+  });
+
   it("leaves tool calls out of a project without MCP servers or calls, instead of a lasting zero", async () => {
     signedIn();
     projectData({});

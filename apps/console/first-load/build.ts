@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,6 +34,10 @@ export const lazyFiles = new Set(
     .filter((chunk) => chunk.isDynamicEntry)
     .map((chunk) => `/${chunk.file}`),
 );
+
+/** The names of the pages' files, which every page but the sign-in waits for (see pageFiles() in vite.config.ts). */
+export const pageFiles = `/assets/${readdirSync(join(dist, "assets")).find((name) => /^page-files-.*\.js$/.test(name))}`;
+lazyFiles.add(pageFiles);
 
 /** The frames the console shows while a page loads, each with the file its code is in. */
 export const frames = ["src/router.tsx", "src/shell/route-pending.tsx"].flatMap((source) =>

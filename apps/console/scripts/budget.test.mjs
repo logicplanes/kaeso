@@ -111,6 +111,25 @@ describe("the bundle budgets", () => {
     expect(measured(after)).toEqual(measured(before));
   });
 
+  it("count the names of the pages' files for every page but the sign-in", () => {
+    const { root, dist } = build({ manifest, maps: gatesMap });
+    const [without] = checkBudgets({ root, dist, budgets: [budget] }).notes;
+    const names = `globalThis.kaesoFiles="${createHash("sha512").update("names").digest("base64url")}"`;
+    writeFileSync(join(dist, "assets/page-files-AbCd1234.js"), names);
+    const [counted] = checkBudgets({ root, dist, budgets: [budget] }).notes;
+    expect(left(without) - left(counted)).toBe(gzipSync(names).length);
+
+    const signIn = build({
+      routes: ["src/routes/sign-in.tsx"],
+      manifest: { ...manifest, "src/routes/sign-in.tsx?tsr-split=component": { file: "assets/page-DmN3kq0.js", name: "page" } },
+      maps: gatesMap,
+    });
+    const own = { name: "sign-in", route: "src/routes/sign-in.tsx", target: 1, ceiling: 2 };
+    const [before] = checkBudgets({ ...signIn, budgets: [own] }).notes;
+    writeFileSync(join(signIn.dist, "assets/page-files-AbCd1234.js"), names);
+    expect(checkBudgets({ ...signIn, budgets: [own] }).notes).toEqual([before]);
+  });
+
   it("count every byte a route's own files grow by", () => {
     const hashes = ["BkR2x9aQ", "DmN3kq0", "Cw7pL2z", "D0f9Tq1", "Bx4hY7pE"];
     const [before] = checkBudgets({ ...build(release(hashes)), budgets: [budget] }).notes;

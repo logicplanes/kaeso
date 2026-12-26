@@ -43,6 +43,8 @@ import routerLink from "~/guides/code/router-link.tsx.txt?raw";
 
 <CodeView code={clientComponent} />
 
+服务器不知道窗口大小，因此 `List`、`Toolbar` 等在手机上外观不同的组件，会先按宽窗口绘制，等页面运行后再改变。如果您知道某段标记是给手机用的，例如服务器同时绘制两个版本、再由媒体查询显示其中一个，请用 `PhoneMarkup` 包住它：这样它从一开始就是手机上的样式。
+
 ## 语言
 
 组件支持英语、德语和简体中文。没有 `LocaleProvider` 时一切为英语；有了它，组件自身的文字和格式化函数都会跟随其语言，语言包只在需要时加载。在您自己的组件中，从 `useFormatters()` 获取格式化函数，这样每个页面都按自己的语言格式化，服务器同时渲染多个页面时也是如此。

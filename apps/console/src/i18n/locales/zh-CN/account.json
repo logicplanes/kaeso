@@ -346,5 +346,5 @@
   "account.change": "更改",
   "account.set": "设置",
   "account.signIn": "登录",
-  "account.signInHint": "使用单点登录时，第二重验证由您的提供商负责。"
+  "account.signInHint": "使用单点登录时，第二重验证由您的身份提供商负责。"
 }

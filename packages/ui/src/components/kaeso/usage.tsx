@@ -1,5 +1,5 @@
 import { forwardRef, type ReactNode } from "react";
-import { useCompact } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-compact.js";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";

@@ -11,7 +11,7 @@ import { Icon } from "../icon/icon.js";
 import { SwapText } from "../swap-text/swap-text.js";
 import { Table } from "../table/table.js";
 import { useRaised } from "../../utils/inset.js";
-import { useCompact } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-compact.js";
 
 import { ChartTooltip, Swatch, useSize, type TooltipRow } from "./tooltip.js";
 

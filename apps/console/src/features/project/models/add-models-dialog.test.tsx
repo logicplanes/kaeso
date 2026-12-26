@@ -387,6 +387,25 @@ describe("AddModelsDialog", () => {
     ]);
   });
 
+  it("takes a custom model's prices in the currency its provider bills in", async () => {
+    setUp();
+    on("GET", "me/exchange-rates", exchangeRates());
+    const { user, dialog } = await open();
+    await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
+    const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
+    await fill(user, within(custom).getByRole("textbox", { name: "Model id" }), "my-model");
+    await user.click(within(custom).getByRole("button", { name: "Continue" }));
+    const currency = await within(custom).findByRole("combobox", { name: "Currency" });
+    expect(currency).toHaveTextContent("USD");
+    await fill(user, within(custom).getByRole("spinbutton", { name: "Input price" }), "1");
+    await user.click(currency);
+    await user.click(await screen.findByRole("option", { name: /EUR/ }));
+    expect(currency).toHaveTextContent("EUR");
+    // The price typed in dollars stays the same money.
+    const eur = Number(exchangeRates().rates.find((r) => r.currency === "EUR")?.per_usd);
+    expect(Number((within(custom).getByRole("spinbutton", { name: "Input price" }) as HTMLInputElement).value)).toBeCloseTo(eur, 4);
+  });
+
   it("offers a custom model only the formats its provider serves", async () => {
     setUp();
     const { user, dialog } = await open();

@@ -36,6 +36,7 @@ const WITHOUT_REF = new Map([
   ["src/utils/link-provider.tsx#LinkProvider", "a context provider around its children"],
   ["src/utils/link-provider.tsx#NewTabNote", "a screen-reader note inside Link and Button, which hold the anchor's ref"],
   ["src/utils/provider-marks.tsx#ProviderMarksProvider", "a context provider around its children"],
+  ["src/utils/phone-markup.tsx#PhoneMarkup", "a context provider around its children"],
   ["src/utils/inset.tsx#InsetContent", "a context provider around its children"],
   ["src/utils/inset.tsx#GutterContent", "a context provider around its children"],
   ["src/utils/inset.tsx#RaisedContent", "a context provider around its children"],

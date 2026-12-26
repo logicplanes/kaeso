@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { join, dirname, basename } from "node:path";
@@ -202,6 +202,9 @@ export function checkBudgets({ root = ROOT, dist = join(root, "dist"), budgets =
     }
     return sizes.get(file);
   };
+  const pageFiles = readdirSync(join(dist, "assets"))
+    .filter((f) => f.startsWith("page-files-") && f.endsWith(".js"))
+    .map((f) => `assets/${f}`);
   const chunkOf = (src) => (manifest[src] ? src : Object.keys(manifest).find((k) => sources(manifest[k].file).some((s) => s === src || s.endsWith(`/${src}`))));
   const entry = Object.keys(manifest).find((k) => manifest[k].isEntry);
   const initial = closure(entry);
@@ -230,13 +233,10 @@ export function checkBudgets({ root = ROOT, dist = join(root, "dist"), budgets =
     }
     const keys = new Set(initial);
     for (const k of [...routeKeys, ...also.map((a) => a.key)]) closure(k, keys);
+    // Every page but the sign-in also loads the names of the pages' files first (pageFiles() in vite.config.ts).
+    const names = b.route.endsWith("/sign-in.tsx") ? [] : pageFiles;
     const bytesOf = (set) =>
-      Math.round(
-        [...set]
-          .map((k) => manifest[k]?.file)
-          .filter((f) => f?.endsWith(".js"))
-          .reduce((sum, f) => sum + gz(f), 0),
-      );
+      Math.round([...[...set].map((k) => manifest[k]?.file), ...names].filter((f) => f?.endsWith(".js")).reduce((sum, f) => sum + gz(f), 0));
     const bytes = bytesOf(keys);
     const kb = bytes / 1024;
     const left = Math.round(b.ceiling * 1024) - bytes;

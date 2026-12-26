@@ -20,8 +20,9 @@ import {
   col,
   icons,
 } from "@logicplanes/kaeso-ui";
+import { timeTaken } from "~/format/time-taken";
 import { LoadFailed } from "~/features/org/load-failed";
-import { formatBytes, formatDuration, formatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { formatBytes, formatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
 import type { ToolCallEntryView, ToolCallView } from "~/api/generated/types";
 import { toolCallFilters, toolCallQuery, toolCallsInfiniteQuery } from "~/api/queries/logs";
@@ -215,7 +216,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
             col.custom(
               { id: "server", header: t("logs.tools.serverTime", "Server time"), size: 120, priority: 3 },
               (r: ToolCallView) => r.upstream_ms ?? null,
-              (v) => (v === null ? "—" : formatDuration(v)),
+              (v) => (v === null ? "—" : timeTaken(v)),
               { align: "end" },
             ),
           ],
@@ -392,7 +393,7 @@ function phoneToolColumns({
         <span className="flex min-w-0 flex-col items-end gap-2">
           <Status tone={statusOf(r.status).tone}>{statusOf(r.status).label}</Status>
           <Text variant="small" tone="tertiary" tabular>
-            {formatDuration(r.duration_ms)}
+            {timeTaken(r.duration_ms)}
           </Text>
         </span>
       ),
@@ -443,8 +444,8 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
             { label: common.status(), value: <Status tone={status.tone}>{status.label}</Status> },
             ...(c.error_type ? [{ label: t("logs.inspector.error", "Error"), value: errorLabel(c.error_type) }] : []),
             ...(c.error_message ? [{ label: t("logs.inspector.message", "Message"), value: c.error_message, wrap: true }] : []),
-            { label: t("logs.column.duration", "Duration"), value: formatDuration(c.duration_ms) },
-            { label: t("logs.tools.serverTime", "Server time"), value: c.upstream_ms == null ? "—" : formatDuration(c.upstream_ms) },
+            { label: t("logs.column.duration", "Duration"), value: timeTaken(c.duration_ms) },
+            { label: t("logs.tools.serverTime", "Server time"), value: c.upstream_ms == null ? "—" : timeTaken(c.upstream_ms) },
           ]}
         />
       </Section>

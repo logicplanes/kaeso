@@ -15,7 +15,7 @@ import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
 import { useUiText } from "../../i18n/context.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { usePhone } from "../../hooks/use-compact.js";
 import { useSidebar } from "../sidebar/sidebar-state.js";
 import { useScrolledUnder } from "../../hooks/use-scrolled-under.js";
 

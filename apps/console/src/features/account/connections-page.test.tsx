@@ -67,6 +67,21 @@ describe("Account › Connections", () => {
     expect(requests("POST", ONE)[0]?.body).toEqual({ header: { name: "X-Api-Key", value: "k-1" } });
   });
 
+  it("connects from the keyboard, but not before the value is there", async () => {
+    signedIn();
+    on("GET", MINE, page([person({ auth_method: "header" })]));
+    on("POST", ONE, { redirect_url: null, connection: person({ auth_method: "header", connection: mcpConnection({ kind: "header" }) }) });
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    const dialog = await screen.findByRole("dialog", { name: "Connect to X" });
+    await user.click(within(dialog).getByLabelText("Value"));
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    expect(requests("POST", ONE)).toEqual([]);
+    await user.keyboard("k-1{Meta>}{Enter}{/Meta}");
+    expect(await notifications().findByText("Connected to X")).toBeInTheDocument();
+    expect(requests("POST", ONE).map((r) => r.body)).toEqual([{ header: { name: "Authorization", value: "k-1" } }]);
+  });
+
   it("asks for the header before connecting, and closes without connecting", async () => {
     signedIn();
     on("GET", MINE, page([person({ auth_method: "header", connection: mcpConnection({ kind: "header", header_name: "X-Api-Key" }) })]));

@@ -154,7 +154,8 @@ describe("a running request's cells", () => {
     expect(
       ["starting", "waiting", "retrying", "falling_back", "streaming", "thinking", "tool_call"].map((p) => phaseLabel(p as RunningState["phase"])),
     ).toEqual(["Starting", "Waiting for the provider", "Trying again", "Falling back", "Streaming", "Thinking", "Writing a tool call"]);
-    expect(elapsedText(1234)).toBe("1.23 s");
+    expect(elapsedText(1234)).toBe("1.2 s");
+    expect(elapsedText(2000)).toBe("2.0 s");
     expect(elapsedText(12_345)).toBe("12.3 s");
     expect(elapsedText(150_000)).toBe("2 min 30 s");
     expect(elapsedText(-5)).toBe("0 ms");
@@ -175,9 +176,9 @@ describe("a running request's cells", () => {
 
   it("counts its time up, then keeps how long it took", () => {
     const { rerender, container } = render(<RunningDuration running={state({ since: performance.now() - 2000 })} />);
-    expect(container).toHaveTextContent("2.00 s");
+    expect(container).toHaveTextContent("2.0 s");
     act(() => void vi.advanceTimersByTime(1300));
-    expect(container.textContent).toMatch(/^3\.[123]\d s$/);
+    expect(container.textContent).toMatch(/^3\.[123] s$/);
     rerender(<RunningDuration running={state({ ended: { status: 200, durationMs: 4100 } })} />);
     expect(container).toHaveTextContent("4.1 s");
     rerender(<RunningDuration running={state({ ended: { status: null, durationMs: null } })} />);
