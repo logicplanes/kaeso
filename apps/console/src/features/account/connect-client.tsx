@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, ClientButton, CodeBlock, Dialog, Text, type ClientMark } from "@logicplanes/kaeso-ui";
+import { Button, ClientLogo, CodeBlock, Dialog, Text, hasClientLogo, type ClientMark } from "@logicplanes/kaeso-ui";
 import { instanceOrigin } from "~/auth/addresses";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
@@ -70,18 +70,23 @@ export function ConnectClients() {
   return (
     <>
       <span className="flex gap-8">
-        {CLIENTS.map((c) => (
-          <ClientButton
-            key={c}
-            client={c}
-            name={clientName(c)}
-            aria-label={t("account.connectClient", "Add to {client}", { client: clientName(c) })}
-            onClick={() => {
+        {CLIENTS.map((c) => {
+          const add = {
+            size: "sm",
+            "aria-label": t("account.connectClient", "Add to {client}", { client: clientName(c) }),
+            onClick: () => {
               setShown(c);
               setClient(c);
-            }}
-          />
-        ))}
+            },
+          } as const;
+          return hasClientLogo(c) ? (
+            <Button key={c} {...add} icon={<ClientLogo client={c} />} />
+          ) : (
+            <Button key={c} {...add}>
+              {clientName(c)}
+            </Button>
+          );
+        })}
       </span>
       <Dialog
         open={client !== null}

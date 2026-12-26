@@ -53,6 +53,17 @@ describe("the agents tab", () => {
     expect(screen.getByText(`${window.location.origin}/mcp`)).toBeInTheDocument();
   });
 
+  it("shows a client's logo alone, named by the button that adds Kaeso to it", async () => {
+    signedIn();
+    agentApi();
+    const { user } = await renderApp("/settings/account/agents");
+    const add = await screen.findByRole("button", { name: "Add to GitHub Copilot" });
+    await waitFor(() => expect(add.querySelector("img")).toHaveAttribute("src", expect.stringContaining("github-copilot")));
+    expect(add).toHaveTextContent(/^$/);
+    await user.hover(add);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Add to GitHub Copilot");
+  });
+
   it("shows how to add this instance's MCP server to Claude, Grok Build and GitHub Copilot", async () => {
     signedIn();
     agentApi();

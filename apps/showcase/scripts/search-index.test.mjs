@@ -46,3 +46,12 @@ test("an import from another entry and a component nobody imports still reach a 
   assert.ok(index["date-picker"].parts.includes("Calendar"));
   assert.deepEqual(missing.sort(), ["charts: BarChart", "charts: Donut", "dialog: Dialog", "dialog: Dialog.Title", "orphans: Lonely"]);
 });
+
+test("a deprecated component without a page of its own is neither found nor missed", () => {
+  const old = { ...comp("OldLonely", ["alone"]), description: "Deprecated: the next minor release removes it." };
+  const { index, missing } = buildSearchIndex([page("dialog", { title: "Dialog" })], {
+    components: [registry.components[3], { entry: "dialog", components: [old] }, { entry: "orphans", components: [old] }],
+  });
+  assert.deepEqual(index.dialog.parts, ["Dialog.Title"]);
+  assert.deepEqual(missing, []);
+});

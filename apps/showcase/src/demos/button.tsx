@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Select, icons, KAESO_BUTTON_VARIANTS, type ButtonVariant, type ButtonSize } from "@logicplanes/kaeso-ui";
+import { Button, ClientLogo, Select, hasClientLogo, icons, KAESO_BUTTON_VARIANTS, type ButtonVariant, type ButtonSize } from "@logicplanes/kaeso-ui";
 import { StateMatrix, StateRow, StateCell, StateSection } from "~/lib/states";
 
 export const meta = {
@@ -7,7 +7,7 @@ export const meta = {
   description: "Starts an action. Every button is a pill; exactly one per view is ink.",
   group: "Components",
   entry: "button",
-  import: "Button",
+  import: "Button, ClientLogo",
   keyboard: [
     ["Enter", "Activates the button"],
     ["Space", "Activates the button"],
@@ -40,6 +40,13 @@ export const examples = [
   { id: "icons", title: "With icons", fn: "WithIcons", description: "A leading icon takes 2px off its side's padding so the label looks centered." },
   { id: "icon-only", title: "Icon only", fn: "IconOnly", description: "A circle of the same height, with its name in a tooltip." },
   { id: "icon-shortcut", title: "Icon only, with a shortcut", fn: "IconWithShortcut", description: "The shortcut shows in the tooltip as key caps." },
+  {
+    id: "client-logo",
+    title: "With a client's logo",
+    fn: "WithClientLogo",
+    description:
+      "A circle with the client's own logo in the icon's place; the tooltip and the accessible name say what it does. A client without a logo keeps its name.",
+  },
   {
     id: "filter-toggle",
     title: "On-or-off filter",
@@ -158,6 +165,29 @@ export function IconOnly() {
       <Button icon={icons.filter} aria-label="Filter" />
       <Button variant="ghost" icon={icons.more} aria-label="More actions" />
       <Button variant="primary" icon={icons.add} aria-label="Create key" />
+    </div>
+  );
+}
+
+const CLIENTS = [
+  { client: "chatgpt", name: "ChatGPT" },
+  { client: "claude", name: "Claude" },
+  { client: "cursor", name: "Grok Build" },
+  { client: "github-copilot", name: "GitHub Copilot" },
+] as const;
+
+export function WithClientLogo() {
+  return (
+    <div className="flex flex-wrap items-center gap-8">
+      {CLIENTS.map(({ client, name }) =>
+        hasClientLogo(client) ? (
+          <Button key={client} size="sm" icon={<ClientLogo client={client} />} aria-label={`Add to ${name}`} />
+        ) : (
+          <Button key={client} size="sm" aria-label={`Add to ${name}`}>
+            {name}
+          </Button>
+        ),
+      )}
     </div>
   );
 }
@@ -376,6 +406,30 @@ export function States() {
           ))}
         </StateMatrix>
       ))}
+      <StateMatrix title="Clients' logos × states" columns={["Rest", "Hover", "Focus", "Pressed"]}>
+        {CLIENTS.filter(({ client }) => hasClientLogo(client)).map(({ client, name }) => (
+          <StateRow key={client} label={client}>
+            {["", "hover", "focus", "pressed"].map((force) => (
+              <StateCell key={force} id={`client-${client}-${force || "rest"}`}>
+                <Button
+                  size="sm"
+                  icon={<ClientLogo client={client} />}
+                  aria-label={`Add to ${name}`}
+                  tooltip={false}
+                  {...(force ? { "data-force": force } : {})}
+                />
+              </StateCell>
+            ))}
+          </StateRow>
+        ))}
+      </StateMatrix>
+      <StateSection title="A client's logo beside other header buttons">
+        <div className="flex flex-wrap items-center gap-8">
+          <Button size="sm" icon={icons.help} aria-label="Help" />
+          <Button size="sm" icon={<ClientLogo client="github-copilot" />} aria-label="Add to GitHub Copilot" />
+          <Button size="sm">Connect</Button>
+        </div>
+      </StateSection>
       <StateSection title="Inside a sentence">
         <div className="flex max-w-320 flex-col gap-12">
           <p className="text-body text-fg-secondary">
