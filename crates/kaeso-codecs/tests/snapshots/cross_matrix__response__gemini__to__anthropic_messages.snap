@@ -659,6 +659,36 @@ expression: outcomes
       "output_tokens": 1
     }
   },
+  "service-tier-flex": {
+    "content": [
+      {
+        "signature": "kpp:reasoning:v1:eyJvcmlnaW4iOnsiZGlhbGVjdCI6ImdlbWluaSJ9LCJvcGFxdWUiOlt7Im9yaWdpbiI6eyJkaWFsZWN0IjoiZ2VtaW5pIn0sImtpbmQiOiJnZW1pbmlfdGhvdWdodF9zaWduYXR1cmUiLCJkYXRhIjoiRXEwQiJ9XX0",
+        "thinking": "",
+        "type": "thinking"
+      },
+      {
+        "text": "At 0:04.",
+        "type": "text"
+      }
+    ],
+    "id": "dmlkZW8",
+    "model": "gemini-helium",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 4060,
+      "output_tokens": 40,
+      "output_tokens_details": {
+        "thinking_tokens": 30
+      }
+    }
+  },
   "unknown-parts": {
     "content": [
       {

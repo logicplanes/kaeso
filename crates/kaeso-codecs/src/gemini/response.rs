@@ -135,6 +135,8 @@ pub(crate) fn decode_usage(raw: &Raw, origin: &Origin) -> Result<Usage, KppError
     u.input_audio_tokens = uncached("AUDIO");
     u.cache_read_audio_tokens = modality_tokens(&value, "cacheTokensDetails", "AUDIO");
     u.output_audio_tokens = modality_tokens(&value, "candidatesTokensDetails", "AUDIO");
+    let tier = value.get("serviceTier").map(Value::to_string);
+    crate::cost::note_tier(&mut u, tier.as_deref());
     u.raw = Some(RawUsage::new(origin.clone(), value));
     Ok(u)
 }

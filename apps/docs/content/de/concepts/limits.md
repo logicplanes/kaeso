@@ -26,7 +26,7 @@ Eine Anfrage ohne Ausgabelimit an ein Modell ohne Ausgabelimit und ohne Kontextf
 
 Ein hartes Budget kann etwas über seinem Betrag enden, denn die Eingabe, die eine Anfrage hält, ist mit 4 Bytes pro Token geschätzt. Code und Sprachen wie Chinesisch brauchen mehr Tokens, ebenso das, was der Anbieter selbst hinzufügt, etwa die Seiten, die er für eine Suche liest. Jede Anfrage, die noch läuft, wenn das Budget ausgeht, kann diese Differenz einmal hinzufügen; danach lehnt das Budget die nächsten ab. Auch der Durchlauf, den Claude für eine Komprimierung an einer Token-Schwelle macht, wird nicht gehalten.
 
-Unter einem Ausgabenbudget hält eine Anfrage, die Claudes Fast Mode oder Inferenz nur in den USA verlangt, den [höheren Satz](currencies.md#projektpreise). Bedient die eigene Einstellung eines OpenAI-Projekts Anfragen in einer teureren Stufe, erfährt Kaeso das erst aus der Antwort und zählt den Listenpreis.
+Unter einem Ausgabenbudget hält eine Anfrage, die Claudes Fast Mode oder Inferenz nur in den USA oder bei Google AI Studio Geminis Stufe `priority` verlangt, den [höheren Satz](currencies.md#projektpreise). Bedient die eigene Einstellung eines OpenAI-Projekts Anfragen in einer teureren Stufe, erfährt Kaeso das erst aus der Antwort und zählt den Listenpreis.
 
 ## Funktionen, die ein Ausgabenbudget nicht bepreisen kann
 
@@ -40,7 +40,7 @@ Kaeso bepreist eine Anfrage nach ihren Tokens und nach den Websuchen, die ihr An
 - die `anthropic-beta` `context-1m-…`, die lange Prompts zu einem höheren Satz abrechnet, bei einem Modell mit einem Kontextfenster unter 1.000.000 Tokens und ohne Preise für lange Prompts;
 - ein Modell ohne Eingabe- oder Ausgabepreis, außer das Projekt hat seinen [eigenen Preis](currencies.md#projektpreise) dafür gesetzt. Ein Preis von null ist ein Preis: Ein kostenloses Modell kommt durch. Embeddings und Entscheidungen brauchen nur einen Eingabepreis, und die Ausgabe einer Entscheidung wird nie berechnet.
 
-Werkzeuge, die die App selbst ausführt, sind erlaubt: Funktionen und eigene Werkzeuge, `bash`, `text_editor`, `computer` und `memory` von Anthropic sowie `local_shell`, `apply_patch`, `computer_use_preview` und die `namespace`-Tools von OpenAI, die Funktionen gruppieren. Token-Budgets und Raten lehnen diese Funktionen nicht ab, und ohne Ausgabenbudget sind alle Funktionen erlaubt.
+Werkzeuge, die die App selbst ausführt, sind erlaubt: Funktionen und eigene Werkzeuge, `bash`, `text_editor`, `computer`, `memory` und `wait` von Anthropic sowie `local_shell`, `apply_patch`, `computer_use_preview` und die `namespace`-Tools von OpenAI, die Funktionen gruppieren. Token-Budgets und Raten lehnen diese Funktionen nicht ab, und ohne Ausgabenbudget sind alle Funktionen erlaubt.
 
 Um eine solche Funktion zu nutzen, rufen Sie sie mit einem Schlüssel auf, für den kein Ausgabenbudget gilt: weder das des Schlüssels noch das seines Inhabers noch das des Projekts. Die Fehlermeldung nennt die Funktion und die Ebene des Budgets, etwa „This key has a spend budget that can't price `code_execution_20250825`; ask an admin.“ Fehlt einer Websuche nur ihre Obergrenze, in einem Projekt, das keine setzt, nennt die Meldung stattdessen das Feld, das die App senden muss, etwa „This key has a spend budget, so a web search needs `max_uses`.“
 
