@@ -229,6 +229,13 @@ pub fn notice(config: &Config, row: &Row) -> bool {
     config.usage_report.is_none() && stopped_by(config).is_none() && !decided(row)
 }
 
+/// Whether the console asks now: once a request went through, so the question never stands before
+/// someone who is still setting Kaeso up.
+pub async fn asks(state: &AppState) -> Result<bool, StoreError> {
+    Ok(notice(&state.config, &store::get(&state.pg).await?)
+        && store::went_through(&state.pg).await?)
+}
+
 #[derive(Clone, Debug)]
 pub struct Facts<'a> {
     pub version: String,

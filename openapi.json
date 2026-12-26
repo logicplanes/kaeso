@@ -69733,6 +69733,13 @@
               "null"
             ],
             "description": "The last version the user saw; `null` for someone who never signed in to the console before, who has nothing new to see."
+          },
+          "updated": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the install was updated to the running version; `false` when it was set up with it, `null` when the gateway doesn't know the release."
           }
         }
       },
@@ -69829,7 +69836,7 @@
           },
           "usage_report_notice": {
             "type": "boolean",
-            "description": "Whether the console asks this instance admin about the anonymous\nusage report: the configuration leaves it to instance admins and none\nanswered for the report's current schema (`instance/usage-report`).\nAlways `false` for everyone else."
+            "description": "Whether the console asks this instance admin about the anonymous\nusage report: the configuration leaves it to instance admins and none\nanswered for the report's current schema (`instance/usage-report`).\n`false` until a first request went through.\nAlways `false` for everyone else."
           },
           "user": {
             "$ref": "#/components/schemas/UserView",

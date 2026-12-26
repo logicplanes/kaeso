@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use kaeso_store::pg::{updates, users};
+use kaeso_store::pg::{instance, updates, users};
 use kaeso_update::Version;
 use kaeso_update::policy::Channel;
 use serde::{Deserialize, Serialize};
@@ -66,6 +66,8 @@ pub struct WhatsNewView {
     pub releases: Vec<WhatsNewRelease>,
     #[doc = "The running release, with its notes when the gateway knows them, so it can be shown again after it was seen."]
     pub running: WhatsNewRelease,
+    #[doc = "Whether the install was updated to the running version; `false` when it was set up with it, `null` when the gateway doesn't know the release."]
+    pub updated: Option<bool>,
 }
 
 fn release_page(version: &Version) -> String {
@@ -161,11 +163,26 @@ pub async fn get(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<What
         }
         _ => Vec::new(),
     };
+    let release = running_release(&running, &known);
+    let updated = match release.published_at {
+        // Set up before the release was out: it can only have come as an update.
+        Some(out) => Some(
+            instance::get(&state.pg)
+                .await?
+                .setup_completed_at
+                .is_none_or(|set_up| set_up < out)
+                || updates::last_job_to(&state.pg, &running.to_string())
+                    .await?
+                    .is_some(),
+        ),
+        None => None,
+    };
     Ok(Json(WhatsNewView {
         current: running.to_string(),
         seen,
         releases,
-        running: running_release(&running, &known),
+        running: release,
+        updated,
     }))
 }
 

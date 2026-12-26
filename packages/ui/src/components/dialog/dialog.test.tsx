@@ -186,6 +186,26 @@ describe("Dialog", () => {
     await frames();
     expect(screen.getByRole("textbox", { name: "Description" })).toHaveFocus();
   });
+  it("opens on the dialog itself where answers of one weight stand behind a link, so none is picked", async () => {
+    render(
+      <Dialog
+        open
+        title="Send a report?"
+        footer={
+          <>
+            <a href="https://docs.example.com">What's sent</a>
+            <Button>Don't send</Button>
+            <Button>Send the report</Button>
+          </>
+        }
+      >
+        <p>Once a day.</p>
+      </Dialog>,
+    );
+    await frames();
+    expect(screen.getByRole("dialog", { name: "Send a report?" })).toHaveFocus();
+  });
+
   it("leaves the focus to a field that takes it itself just before the dialog would give it", async () => {
     // Base UI looks where the focus is in a layout effect and asks for the first control in a microtask; in between, the field.
     const ask = globalThis.queueMicrotask;

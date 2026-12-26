@@ -49,7 +49,7 @@ The request carries `User-Agent: kaeso-gateway`, without the version (that's in 
 
 The report is off on every install, new or upgraded, until someone who runs it agrees:
 
-- **In the console:** an instance admin is asked once, after What's new. The question shows the exact report and has two answers of the same weight, **Send the report** and **Don't send**. Closing it without an answer sends nothing and asks again next time. The same choice is the **Send the usage report** switch under **Instance** › **Updates** › **Anonymous usage report**.
+- **In the console:** an instance admin is asked when they next open the console after a first request went through, once What's new is read. The question shows the exact report and has two answers of the same weight, **Send the report** and **Don't send**. Closing it without an answer sends nothing and asks again next time. The same choice is the **Send the usage report** switch under **Instance** › **Updates** › **Anonymous usage report**.
 - **In the configuration,** for installs nobody signs in to: `KAESO_USAGE_REPORT=on` in `.env`, or `usage_report = true` in the TOML file ([configuration](configuration.md#updates)). The configuration decides while it's set, and the console shows its choice without asking.
 
 An answer holds for the report as it is. When a release adds a field, the report gets a new `schema` number, nothing is sent and instance admins are asked again. The instance audit log records every answer with who gave it, when, and for which schema.

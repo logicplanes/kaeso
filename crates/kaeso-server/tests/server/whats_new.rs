@@ -24,6 +24,33 @@ fn release(version: &str) -> ReleaseRow {
 }
 
 #[tokio::test]
+async fn it_says_whether_the_install_was_updated_to_the_running_version() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let updated = async || app.get("/me/whats-new", &owner.cookie).await.body["updated"].clone();
+    assert_eq!(updated().await, Value::Null, "the release isn't known");
+
+    let set_up = kaeso_core::clock::Clock::now(&app.clock);
+    for (published_at, expected) in [
+        (set_up - time::Duration::hours(1), false),
+        (set_up + time::Duration::hours(1), true),
+    ] {
+        let mut tx = app.state.pg.begin().await.unwrap();
+        let running = ReleaseRow {
+            published_at,
+            ..release(RUNNING)
+        };
+        updates::replace_releases(&mut tx, &[running], None, RUNNING)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(updated().await, expected, "published {published_at}");
+    }
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn a_new_user_sees_nothing_and_an_old_one_sees_every_release_since() {
     let s = TestServices::start().await;
     let app = App::start(&s).await;

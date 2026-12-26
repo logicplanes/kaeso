@@ -5,12 +5,21 @@ import { t } from "~/i18n";
 import { dismissedRelease } from "./release-dismissed";
 import { showWhatsNew } from "~/shell/whats-new-request";
 
-// The releases newest first, the running one among them.
+// The releases newest first, the running one among them; `none` where there is nothing to tell: an install set up with
+// the release it runs has no news in it, and in its first minutes the gateway doesn't know that release yet. An older
+// gateway doesn't say at all, and counts as updated.
 export function useReleases() {
   const news = useQuery(whatsNewQuery);
   const all = news.data ? [...news.data.releases, news.data.running] : [];
   const unique = all.filter((r, i) => all.findIndex((x) => x.version === r.version) === i);
-  return { loading: news.isPending, releases: unique.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? "")), running: news.data?.running };
+  const updated = news.data?.updated;
+  const none = updated !== undefined && !updated && news.data?.releases.length === 0;
+  return {
+    loading: news.isPending,
+    none,
+    releases: unique.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? "")),
+    running: news.data?.running,
+  };
 }
 
 export function ReadWhatsNew() {
@@ -26,7 +35,8 @@ export function ReadWhatsNew() {
 // shape, a slim row. Someone who closed a release's banner most likely still has it closed, so it holds
 // no place then.
 export function ReleaseBannerPending() {
-  if (dismissedRelease() !== null) return null;
+  const { none } = useReleases();
+  if (none || dismissedRelease() !== null) return null;
   return (
     <Dashboard aria-label={t("kaeso.home.news", "News")} busy>
       <Announcement

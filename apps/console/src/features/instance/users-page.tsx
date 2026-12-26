@@ -28,7 +28,7 @@ import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import type { InstanceUserView } from "~/api/generated/types";
-import { instanceUserOrgsQuery, instanceUserQuery, instanceUsersQuery } from "~/api/queries/instance";
+import { instanceInvitesQuery, instanceUserOrgsQuery, instanceUserQuery, instanceUsersQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { useSendsEmail } from "~/auth/sends-email";
 import { useSession } from "~/auth/session";
@@ -113,6 +113,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
     [lang, phone],
   );
 
+  const invited = useQuery({ ...instanceInvitesQuery(true), meta: { quiet: true } }).data?.length;
   return (
     <InstancePage
       title={t("instance.users", "Users")}
@@ -129,7 +130,9 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
       >
         <Tabs.List aria-label={t("instance.users", "Users")}>
           <Tabs.Tab value="users">{t("instance.users", "Users")}</Tabs.Tab>
-          <Tabs.Tab value="invites">{t("org.invites.title", "Invitations")}</Tabs.Tab>
+          <Tabs.Tab value="invites" {...(invited ? { count: invited } : {})}>
+            {t("org.invites.title", "Invitations")}
+          </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="users">
           <PageFilters

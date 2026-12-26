@@ -49,7 +49,7 @@ Die Anfrage trägt `User-Agent: kaeso-gateway` ohne Version (die steht im Berich
 
 Der Bericht ist auf jeder Installation aus, neu oder aktualisiert, bis jemand, der sie betreibt, zustimmt:
 
-- **In der Konsole:** Ein Instanz-Admin wird einmal gefragt, nach „Neu in Kaeso“. Die Frage zeigt den genauen Bericht und hat zwei gleich gewichtete Antworten, **Bericht senden** und **Nicht senden**. Wer sie ohne Antwort schließt, sendet nichts und wird beim nächsten Mal wieder gefragt. Dieselbe Wahl ist der Schalter **Nutzungsbericht senden** unter **Instanz** › **Updates** › **Anonymer Nutzungsbericht**.
+- **In der Konsole:** Ein Instanz-Admin wird gefragt, wenn er die Konsole nach der ersten erfolgreichen Anfrage das nächste Mal öffnet, nach „Neu in Kaeso“. Die Frage zeigt den genauen Bericht und hat zwei gleich gewichtete Antworten, **Bericht senden** und **Nicht senden**. Wer sie ohne Antwort schließt, sendet nichts und wird beim nächsten Mal wieder gefragt. Dieselbe Wahl ist der Schalter **Nutzungsbericht senden** unter **Instanz** › **Updates** › **Anonymer Nutzungsbericht**.
 - **In der Konfiguration,** für Installationen, bei denen sich niemand anmeldet: `KAESO_USAGE_REPORT=on` in `.env` oder `usage_report = true` in der TOML-Datei ([Konfiguration](configuration.md#updates)). Solange sie gesetzt ist, entscheidet die Konfiguration, und die Konsole zeigt ihre Wahl, ohne zu fragen.
 
 Eine Antwort gilt für den Bericht, wie er ist. Bringt ein Release ein neues Feld, bekommt der Bericht eine neue `schema`-Nummer, es wird nichts gesendet, und Instanz-Admins werden erneut gefragt. Das Audit-Log der Instanz hält jede Antwort fest: wer sie gab, wann und für welches Schema.

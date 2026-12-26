@@ -215,6 +215,7 @@ export function signedIn(options: SignedInOptions = {}): WhoAmI {
       url: "https://github.com/logicplanes/kaeso/releases/tag/v40.4.2",
       art: null,
     },
+    updated: true,
   });
   on("POST", "me/whats-new/seen", noContent);
   on("GET", "me", () => me());
