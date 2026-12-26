@@ -1,5 +1,5 @@
 import { scrollEdges } from "../../hooks/scroll-edges.js";
-import { GutterContent, InsetContent } from "../../utils/inset.js";
+import { GutterContent, InsetContent, PlateContent } from "../../utils/inset.js";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
 import { forwardRef, useMemo, useRef, type ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
@@ -98,7 +98,9 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
             </BasePopover.Title>
           )}
           <InsetContent inset={false}>
-            <GutterContent padded={padding === "form"}>{children}</GutterContent>
+            <GutterContent padded={padding === "form"}>
+              <PlateContent on={false}>{children}</PlateContent>
+            </GutterContent>
             {footer && <div className={cn("dialog-actions pt-16", padding !== "form" && "px-16 pb-16")}>{footer}</div>}
           </InsetContent>
         </BasePopover.Popup>

@@ -11,7 +11,7 @@ describe("the catalogs a translated language loads", () => {
     expect(plan.shell).toEqual(expect.arrayContaining(["shell.loading", "common.save", "errors.gatewayAnswered"]));
     expect(plan.errors).toEqual(expect.arrayContaining(["errors.sessionEnded", "errors.wait.seconds"]));
     expect(plan.shell).not.toContain("errors.sessionEnded");
-    expect(plan.late).toEqual(expect.arrayContaining(["shell.feedback.send", "shell.whatsNew.hide"]));
+    expect(plan.late).toEqual(expect.arrayContaining(["shell.feedback.send", "shell.whatsNew.notesOf"]));
     expect(plan.shell).not.toContain("shell.feedback.send");
     // What people also call each page is only for a search, and nobody searches before the page is there.
     expect(plan.late).toEqual(expect.arrayContaining(["shell.words.limits", "shell.palette.searchDocs"]));

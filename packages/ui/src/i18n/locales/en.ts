@@ -38,6 +38,7 @@ const en: Readonly<Record<string, string>> = {
   "codeBlock.showAllLines": "Show all {count} lines",
   "codeBlock.showLess": "Show less",
   "codeBlock.titledCode": "{title} code",
+  "collapsible.fault": "Check the fields inside",
   "combobox.add": "Add “{label}”",
   "combobox.loading": "Loading…",
   "combobox.loadingResults": "Loading results",

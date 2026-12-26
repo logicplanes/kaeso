@@ -23,6 +23,10 @@ const anchoredList = (box: HTMLElement) =>
   [...document.querySelectorAll("[data-side][data-align]")].some(
     (p) => !box.contains(p) && p.getClientRects().length > 0 && p.querySelector("[role=listbox], [role=menu]"),
   );
+// A part that opens grows by itself, frame by frame, or is there at once from the keyboard, and the box with it. One that
+// comes or goes with the whole content is no part that opens.
+const partHeads = (box: HTMLElement) => new Map([...box.querySelectorAll("[data-part-head]")].map((h) => [h, h.getAttribute("aria-expanded")]));
+const partMoves = (box: HTMLElement) => [...box.querySelectorAll(".collapse-motion")].some((p) => p.getAnimations?.().length);
 const LEAVING = "[data-ending-style], [data-closed]";
 const isBody = (el: Element) => el.hasAttribute("data-dialog-body");
 
@@ -57,6 +61,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     if (!box || typeof ResizeObserver === "undefined") return;
     let size: Size | null = null;
     let view = viewport();
+    let heads = partHeads(box);
     let motion: Animation | null = null;
     let origin: Size | null = null;
     let pressed = false;
@@ -104,6 +109,9 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       if (running && origin && size && near(to, size) && Math.abs(to.top - size.top) < 0.5) return play(origin, to, duration, easing, at);
       size = to;
       const resized = view !== (view = viewport());
+      const were = heads;
+      heads = partHeads(box);
+      const parted = [...heads].some(([h, open]) => were.has(h) && were.get(h) !== open);
       if (
         !from ||
         near(from, to) ||
@@ -111,6 +119,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
         !duration ||
         reducedMotion() ||
         anchoredList(box) ||
+        (!turned && (parted || partMoves(box))) ||
         typeof box.animate !== "function" ||
         box.matches(LEAVING)
       ) {
