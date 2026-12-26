@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { stands } from "../../../packages/ui/test/stands";
 import { open } from "./support";
 
 // Between two pixels: 2.625 is a common phone's, and no whole number of days fits its width.
@@ -25,7 +26,7 @@ test("a chosen range is one surface: no line between two of its days", async ({ 
   await open(page, "/components/date-picker/examples");
   await page.getByRole("button", { description: "Period" }).first().tap();
   const dialog = page.getByRole("dialog", { name: "Choose a date range" });
-  await expect(dialog).toBeVisible();
+  await stands(dialog);
   const week = await dialog.evaluate((el) => {
     const days = [...el.querySelectorAll(".k-range-middle")].slice(0, 6).map((day) => day.getBoundingClientRect());
     const first = days[0]!;
@@ -40,7 +41,7 @@ test("a sheet over the whole screen has no line at its edge", async ({ page }) =
   await open(page, "/components/sheet/examples");
   await page.getByRole("button", { name: "Open request" }).tap();
   const sheet = page.getByRole("dialog", { name: "POST /v1/messages" });
-  await expect(sheet).toBeVisible();
+  await stands(sheet);
   expect(await sheet.boundingBox()).toMatchObject({ x: 0, y: 0, width: 393, height: 852 });
   await expect(sheet).toHaveCSS("box-shadow", "none");
 });
@@ -52,7 +53,7 @@ test("above a home bar a plate keeps its four corners clear of the display's rou
   await open(page, "/components/popover/examples");
   await page.locator("#ex-form").getByRole("button", { name: "Rename" }).tap();
   const plate = page.getByRole("dialog", { name: "Rename key" });
-  await expect(plate).toBeVisible();
+  await stands(plate);
   expect(await foot(plate), "without a home bar").toBeCloseTo(8, 0);
   await phone.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } });
   await expect.poll(() => foot(plate), "over a home bar").toBeCloseTo(34, 0);

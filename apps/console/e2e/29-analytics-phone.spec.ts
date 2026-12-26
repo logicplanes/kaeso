@@ -1,4 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
+import { stands } from "../../../packages/ui/test/stands";
 import { expect, test, signInToProject } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -123,7 +124,7 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
   await phone.goto(projectPath);
   await phone.getByRole("button", { description: "Period" }).tap();
   const picker = phone.getByRole("dialog", { name: "Choose a date range" });
-  await expect(picker).toBeVisible();
+  await stands(picker);
   // The days wait for Custom, so the presets stay within the thumb's reach.
   await expect(picker.getByRole("textbox", { name: "Start date" })).toBeHidden();
   await picker.getByRole("option", { name: "Custom" }).tap();
@@ -131,6 +132,7 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
     const field = picker.getByRole("textbox", { name });
     expect(await field.evaluate((el) => (el as unknown as Measured).scrollWidth <= (el as unknown as Measured).clientWidth)).toBe(true);
   }
+  await stands(picker);
   expect(await overflow(phone)).toEqual([]);
   await phone.keyboard.press("Escape");
 
