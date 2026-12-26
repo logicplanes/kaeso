@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ClientButton } from "./client-button.js";
+import { CLIENT_MARK_COLORS, CLIENT_MARKS, ClientButton } from "./client-button.js";
 import { KAESO_IDENTITY_VARIANTS, ProviderBadge } from "./identity.js";
-import { SourceBadge } from "./source-badge.js";
+import { SOURCE_MARK_LOOKS, SourceBadge } from "./source-badge.js";
+import { VENDOR_MARKS } from "./vendor-marks.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 
@@ -252,6 +253,10 @@ describe("an owner's mark on a source and a client", () => {
     await loaded();
     expect(screen.getByRole("button", { name: "Add to Claude" }).querySelector("[aria-hidden]")).toHaveAttribute("data-theme", "light");
     expect(pictures(screen.getByRole("img", { name: "own-icon" }))[0]).toHaveAttribute("src", "/favicon.png");
+  });
+
+  it("keeps the deprecated tables of drawings, empty, until the next minor release", () => {
+    expect([CLIENT_MARKS, CLIENT_MARK_COLORS, SOURCE_MARK_LOOKS, VENDOR_MARKS]).toEqual([{}, {}, {}, {}]);
   });
 
   it("shows only the name of a client without a mark", () => {

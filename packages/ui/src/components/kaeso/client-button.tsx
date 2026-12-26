@@ -1,9 +1,9 @@
 import { forwardRef } from "react";
 import { cn } from "../../utils/cn.js";
 import { BrandPicture, fitting, tileFor, useBrandMark } from "./brand-mark.js";
-import { CLIENT_MARKS, type ClientMark } from "./client-marks.js";
+import { CLIENT_MARK_COLORS, CLIENT_MARKS, type ClientMark } from "./client-marks.js";
 
-export { CLIENT_MARKS, type ClientMark };
+export { CLIENT_MARK_COLORS, CLIENT_MARKS, type ClientMark };
 
 export const KAESO_CLIENT_BUTTON_VARIANTS = {} as const;
 export const KAESO_CLIENT_BUTTON_DEFAULT_VARIANTS = {} as const;

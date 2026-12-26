@@ -3,9 +3,9 @@ import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { BrandPicture, coversEdge, fitting, hasBrandMark, tileFor, useBrandMark } from "./brand-mark.js";
-import { SOURCE_MARKS } from "./source-marks.js";
+import { SOURCE_MARK_LOOKS, SOURCE_MARKS } from "./source-marks.js";
 
-export { SOURCE_MARKS };
+export { SOURCE_MARK_LOOKS, SOURCE_MARKS };
 
 /** The tile is a provider tile, in the same four sizes. */
 export const KAESO_SOURCE_BADGE_VARIANTS = {
