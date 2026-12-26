@@ -154,7 +154,8 @@ describe("a running request's cells", () => {
     expect(
       ["starting", "waiting", "retrying", "falling_back", "streaming", "thinking", "tool_call"].map((p) => phaseLabel(p as RunningState["phase"])),
     ).toEqual(["Starting", "Waiting for the provider", "Trying again", "Falling back", "Streaming", "Thinking", "Writing a tool call"]);
-    expect(elapsedText(1234)).toBe("1.23 s");
+    expect(elapsedText(1234)).toBe("1.2 s");
+    expect(elapsedText(2000)).toBe("2.0 s");
     expect(elapsedText(12_345)).toBe("12.3 s");
     expect(elapsedText(150_000)).toBe("2 min 30 s");
     expect(elapsedText(-5)).toBe("0 ms");

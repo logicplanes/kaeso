@@ -31,7 +31,7 @@ export function AccessView({
         hint={t("kaeso.rights.everyRightHint", "With where each comes from")}
         className="sm:-mx-12"
       >
-        <RightsMatrix readOnly searchable aria-label={label} groups={groups} className="max-sm:-mx-12" />
+        <RightsMatrix readOnly searchable aria-label={label} groups={groups} className="-mx-12" />
       </Collapsible>
     </div>
   );
