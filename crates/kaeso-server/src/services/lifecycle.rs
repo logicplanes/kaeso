@@ -257,7 +257,7 @@ pub fn check_readable(aliases: &ProjectAliases, model: Uuid) -> ApiResult<()> {
     match aliases.unreadable_using(model) {
         None => Ok(()),
         Some(alias) => Err(ApiError::Conflict(format!(
-            "The alias `{}` uses this model, but this version of Kaeso can't read its route; update Kaeso first.",
+            "Kaeso can't read the alias `{}`, which uses this model; update Kaeso or delete the alias.",
             alias.name
         ))),
     }

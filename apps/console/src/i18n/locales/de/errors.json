@@ -13,7 +13,7 @@
   "errors.aliasTaken": "Den Alias `{name}` gibt es in diesem Projekt schon.",
   "errors.aliasSpelledLike": "Der Alias `{other}` unterscheidet sich von diesem Namen nur in Groß- und Kleinschreibung, `_` oder `-`; wählen Sie einen anderen Namen.",
   "errors.aliasUnreadable": "Diese Kaeso-Version kann den Alias `{alias}` nicht lesen, den eine neuere gespeichert hat; aktualisieren Sie Kaeso, um ihn zu nutzen.",
-  "errors.aliasUnreadableUses": "Der Alias `{alias}` nutzt dieses Modell, aber diese Kaeso-Version kann seine Route nicht lesen; aktualisieren Sie zuerst Kaeso.",
+  "errors.aliasUnreadableUses": "Kaeso kann den Alias `{alias}` nicht lesen, der dieses Modell nutzt; aktualisieren Sie Kaeso oder löschen Sie den Alias.",
   "errors.aliasOnlyWithRoute": "Senden Sie `alias` nur zusammen mit `route`.",
   "errors.mediaUnreadable": "Kaeso kann diese Anfrage für das Modell nicht lesen; prüfen Sie seine Einstellungen.",
   "errors.playgroundVideoExpired": "Die Dateien des Videos sind abgelaufen; erstellen Sie das Video erneut.",

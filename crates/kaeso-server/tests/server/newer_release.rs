@@ -339,7 +339,29 @@ async fn an_unreadable_alias_keeps_its_name_and_the_models_it_uses() {
     assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
     assert_eq!(
         r.body["error"]["message"],
-        "The alias `gpt-4o` uses this model, but this version of Kaeso can't read its route; update Kaeso first."
+        "Kaeso can't read the alias `gpt-4o`, which uses this model; update Kaeso or delete the alias."
+    );
+    let list = env
+        .app
+        .get(&aliases, &env.owner.cookie)
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(list.body["data"], json!([]));
+    let listed = &list.body["unreadable"];
+    assert_eq!(listed.as_array().unwrap().len(), 1, "{listed}");
+    assert_eq!(
+        (&listed[0]["id"], &listed[0]["name"]),
+        (&json!(alias), &json!("gpt-4o"))
+    );
+    let targets: Vec<&Value> = listed[0]["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| &m["target"])
+        .collect();
+    assert!(
+        targets.contains(&&json!("anthropic/claude-haiku-4-5")),
+        "{targets:?}"
     );
     let unused = model_id(&env, "gpt-4o-mini").await;
     env.app
@@ -349,6 +371,39 @@ async fn an_unreadable_alias_keeps_its_name_and_the_models_it_uses() {
             None,
             Some(&env.owner.cookie),
         )
+        .await
+        .expect_status(StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn an_unreadable_alias_can_be_deleted_and_its_name_and_models_are_free_again() {
+    let env = env().await;
+    let (alias, private) = hiding(&env).await;
+    let kept = stored(&env, "SELECT route FROM aliases").await;
+    let path = format!("{}/aliases/{alias}", base(&env));
+    let delete = async |path: &str| {
+        env.app
+            .call(Method::DELETE, path, None, Some(&env.owner.cookie))
+            .await
+    };
+    delete(&path).await.expect_status(StatusCode::NO_CONTENT);
+    assert_eq!(delete(&path).await.status, StatusCode::NOT_FOUND);
+
+    let audit = env
+        .app
+        .get(
+            &format!("{}/audit-log?action=alias.delete", base(&env)),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(
+        audit.body["data"][0]["before"],
+        json!({ "name": "gpt-4o", "route": kept }),
+        "what was deleted, as the newer release stored it"
+    );
+    let r = ask(&env, "gpt-4o").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    delete(&format!("{}/models/{private}", base(&env)))
         .await
         .expect_status(StatusCode::NO_CONTENT);
 }

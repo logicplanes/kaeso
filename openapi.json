@@ -16463,7 +16463,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/List_AliasView"
+                  "$ref": "#/components/schemas/AliasList"
                 }
               }
             }
@@ -16767,7 +16767,7 @@
         "tags": [
           "models"
         ],
-        "summary": "Removes an alias.",
+        "summary": "Removes an alias, also one only a newer version of Kaeso can read.",
         "description": "**Right:** `models.manage` on the project in the path.",
         "operationId": "deleteOrgsOrgProjectsProjectAliasesAlias",
         "parameters": [
@@ -39353,6 +39353,42 @@
         ],
         "pattern": "^alias_[0-9a-hjkmnp-tv-z]{26}$"
       },
+      "AliasList": {
+        "type": "object",
+        "description": "The project's aliases.",
+        "required": [
+          "data",
+          "has_more",
+          "unreadable"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AliasView"
+            },
+            "description": "The aliases."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow: never, the list is complete."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Always `null`."
+          },
+          "unreadable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnreadableAliasView"
+            },
+            "description": "The aliases a newer version of Kaeso saved with a step or a rule this\none doesn't know. Requests that name one are refused until Kaeso is\nupdated or the alias is deleted."
+          }
+        }
+      },
       "AliasUpdate": {
         "type": "object",
         "description": "Alias changes.",
@@ -47937,88 +47973,6 @@
                   "type": "string",
                   "description": "The name its user gave it.",
                   "example": "Release helper"
-                }
-              }
-            },
-            "description": "The items."
-          },
-          "has_more": {
-            "type": "boolean",
-            "description": "Whether more items follow."
-          },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Pass as `after` to get the next page; `null` on the last page."
-          }
-        }
-      },
-      "List_AliasView": {
-        "type": "object",
-        "description": "A page of results.",
-        "required": [
-          "data",
-          "has_more"
-        ],
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "description": "An alias: a name apps send as `model`, and the route requests take.",
-              "required": [
-                "id",
-                "name",
-                "route",
-                "models",
-                "shadows_model",
-                "spelled_like",
-                "created_at",
-                "updated_at"
-              ],
-              "properties": {
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "Created."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/AliasId",
-                  "description": "Id."
-                },
-                "models": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RouteModel"
-                  },
-                  "description": "Every model the route names, in the order the route first names them."
-                },
-                "name": {
-                  "type": "string",
-                  "description": "The name apps send as `model`.",
-                  "example": "chat-default"
-                },
-                "route": {
-                  "$ref": "#/components/schemas/RouteStep",
-                  "description": "The route: the steps a request takes, from the first model to its\nfallbacks."
-                },
-                "shadows_model": {
-                  "type": "boolean",
-                  "description": "Whether the name is also a real model's name, which the alias hides\nin this project."
-                },
-                "spelled_like": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "The project's other aliases whose names differ from this one only in\ncase, `_` or `-`. A request that spells the name out, such as `Opus 5.5`\nfor `opus-5.5`, reaches neither this alias nor them; exact names still do.\nCreating or renaming refuses such names, so this lists pairs saved before."
-                },
-                "updated_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "Last changed."
                 }
               }
             },
@@ -68228,6 +68182,33 @@
           }
         },
         "additionalProperties": false
+      },
+      "UnreadableAliasView": {
+        "type": "object",
+        "description": "An alias whose route only a newer version of Kaeso can read.",
+        "required": [
+          "id",
+          "name",
+          "models"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AliasId",
+            "description": "Id."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteModel"
+            },
+            "description": "Every model the stored route names."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name apps send as `model`.",
+            "example": "chat-default"
+          }
+        }
       },
       "Unsubscribe": {
         "type": "object",
