@@ -384,7 +384,7 @@ export default defineConfig({
             },
             {
               name: "ui",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](cn|button|logo|text|section|input-group|field|use-phone)-[\w-]+\.js$|[\\/]src[\\/]shell[\\/](title\.ts|public-page\.tsx)$|[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](alert|close|search)\.js$/,
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](cn|button|logo|link|text|section|input-group|field|use-phone)-[\w-]+\.js$|[\\/]src[\\/]shell[\\/](title\.ts|public-page\.tsx)$|[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](alert|close|search)\.js$/,
             },
             { name: "gates", test: /[\\/]src[\\/](auth[\\/](route-gates|recent-sign-in-store)|shell[\\/](last|place)|api[\\/]queries[\\/]projects)\.ts$/ },
             // The browser sign-in and the app's bridge load together everywhere but on the Desktop page; split, they cost sign-in 0.2 kB.

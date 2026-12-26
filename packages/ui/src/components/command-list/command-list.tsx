@@ -519,7 +519,8 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
           aria-autocomplete="list"
           aria-label={placeholder ?? t("commandList.search", "Search")}
           {...(active >= 0 && options.length > 0 ? { "aria-activedescendant": optionId(active) } : {})}
-          {...(autoFocus ? { autoFocus: true, "data-autofocus": "" } : {})}
+          // In a picker on a touch screen its list comes first: a keyboard nobody asked for yet would lie over it.
+          {...(autoFocus && !(coarse && fromFrame) ? { autoFocus: true, "data-autofocus": "" } : {})}
           type="text"
           autoComplete="off"
           spellCheck={false}

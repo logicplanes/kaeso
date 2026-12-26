@@ -71,7 +71,7 @@ describe("MembersPage", () => {
     await screen.findByRole("grid", { name: "Members" });
     await user.click(screen.getByRole("button", { name: "Add member" }));
     const dialog = await screen.findByRole("dialog", { name: "Add member" });
-    expect(within(dialog).getByText("Add someone who is already in the organization; invite others to the organization first.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Someone who is already in the organization; others are invited there first.")).toBeInTheDocument();
     const add = within(dialog).getByRole("button", { name: "Add member" });
     expect(add).toHaveAttribute("aria-disabled", "true");
     await hoverReason(user, add, "Choose someone to add first.");

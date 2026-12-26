@@ -6,7 +6,10 @@ import { FilterChip } from "./filter-chip.js";
 import { Menu } from "../menu/menu.js";
 import { phone } from "../../../test/phone.js";
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 const MODELS = [
   "gpt-5.4-mini",
@@ -211,7 +214,16 @@ describe("FilterChip", () => {
   });
   it("searches a short list when asked to", async () => {
     render(<FilterChip property="Key" operator="is" value="any" values={[{ value: "k1", label: "ci-runner" }]} searchable defaultValuesOpen />);
-    expect(await screen.findByRole("searchbox", { name: "Search key values" })).toBeInTheDocument();
+    const search = await screen.findByRole("searchbox", { name: "Search key values" });
+    await waitFor(() => expect(search).toHaveFocus());
+  });
+  it("shows a phone its values before the keyboard", async () => {
+    phone();
+    render(<FilterChip property="Key" operator="is" value="any" values={[{ value: "k1", label: "ci-runner" }]} searchable defaultValuesOpen />);
+    const search = await screen.findByRole("searchbox", { name: "Search key values" });
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(search).not.toHaveFocus();
+    expect(search).not.toHaveAttribute("tabindex");
   });
   it("says when its values close without a choice", async () => {
     const onOpen = vi.fn();

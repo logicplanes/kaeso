@@ -260,11 +260,15 @@ describe("DatasetsPage", () => {
     let dialog = await screen.findByRole("dialog", { name: "Add item" });
     const add = within(dialog).getByRole("button", { name: "Add item" });
     await hoverReason(user, add, /Write the message/);
-    await user.type(within(dialog).getByRole("textbox", { name: /^System message/ }), "Be brief.");
+    const more = within(dialog).getByRole("button", { name: "System message and variables Optional" });
+    await user.click(more);
+    await user.type(within(dialog).getByRole("textbox", { name: "System message" }), "Be brief.");
     await user.type(within(dialog).getByRole("textbox", { name: "Message" }), "When?");
     await user.type(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }), "[[1]");
     expect(within(dialog).getByText(/Write a JSON object/)).toBeInTheDocument();
     await hoverReason(user, add, /Write a JSON object/);
+    await user.click(more);
+    expect(within(dialog).getByText(/Write a JSON object/), "what is wrong stays in sight").toBeInTheDocument();
     await user.clear(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }));
     await user.type(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }), '{{"company": "Acme"}');
     await user.type(within(dialog).getByRole("textbox", { name: /^Expected reply/ }), '{{"when": "tomorrow"}');

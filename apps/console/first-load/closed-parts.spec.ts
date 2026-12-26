@@ -68,3 +68,33 @@ test("after a download that failed once, the next press fetches it and takes the
   await expect(notice(tab)).toHaveCount(0);
   await tab.context().close();
 });
+
+test("a button's name shows for whoever was already on it when the code for it came, and goes when they leave", async ({ browser, answers }) => {
+  for (const by of ["pointer", "keyboard"]) {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const tab = await context.newPage();
+    await served(tab, answers);
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await tab.route(/\/assets\/tooltip-root-[^?]+\.js$/, async (route) => {
+      await arrived;
+      await route.fallback();
+    });
+    await tab.goto(`${ORIGIN}${project}/keys`);
+    const button = tab.getByRole("button", { name: "Collapse sidebar" }).first();
+    await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
+    if (by === "pointer") await button.hover();
+    else {
+      await tab.keyboard.press("Tab");
+      await button.focus();
+    }
+    const tooltip = tab.getByRole("tooltip");
+    await expect(tooltip).toHaveCount(0);
+    arrive();
+    await expect(tooltip, by).toContainText("Collapse sidebar");
+    if (by === "pointer") await tab.mouse.move(700, 600);
+    else await tab.keyboard.press("Tab");
+    await expect(tooltip.filter({ hasText: "Collapse sidebar" }), `${by} left`).toHaveCount(0);
+    await context.close();
+  }
+});

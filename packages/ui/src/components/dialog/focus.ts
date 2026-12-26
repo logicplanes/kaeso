@@ -1,3 +1,4 @@
+import { bringsKeyboard } from "../../utils/keyboard-field.js";
 import { KAESO_BUTTON_VARIANTS } from "../button/button.js";
 
 const DIALOG_FIELD =
@@ -14,7 +15,7 @@ export function initialDialogControl(frame: HTMLElement, scope?: HTMLElement | u
   const actions = footer ? [...footer.querySelectorAll<HTMLElement>("button, a[href]")].filter(usable) : [];
   const { primary, danger, "danger-secondary": dangerSecondary } = KAESO_BUTTON_VARIANTS.variant;
   const safe = actions.filter((a) => !a.classList.contains(danger.classes) && !a.classList.contains(dangerSecondary.classes));
-  return (
+  const first =
     (toolbar && firstUsable(toolbar, "[data-autofocus]")) ??
     (content && (firstUsable(content, "[data-autofocus]") ?? firstUsable(content, DIALOG_FIELD))) ??
     (toolbar && firstUsable(toolbar, DIALOG_FIELD)) ??
@@ -23,13 +24,14 @@ export function initialDialogControl(frame: HTMLElement, scope?: HTMLElement | u
     (content && firstUsable(content, FOCUSABLE)) ??
     // Nothing to answer: the dialog itself takes the focus then, since a ring round the way out would ask to leave.
     [...frame.querySelectorAll<HTMLElement>(FOCUSABLE)].find((el) => usable(el) && !el.closest("[data-dialog-close]")) ??
-    null
-  );
+    null;
+  // A keyboard on the screen comes when a person asks for it: until then the dialog itself has the focus.
+  return bringsKeyboard(first) ? frame.closest<HTMLElement>("[data-phone-layer]") : first;
 }
 
 export function focusDialogSection(section: HTMLElement | null | undefined, previous?: HTMLElement | null | undefined) {
   const frame = section?.closest<HTMLElement>("[data-dialog-frame]");
   if (!section || !frame || frame.closest("[data-closed]")) return;
-  const back = previous?.isConnected && frame.contains(previous) && usable(previous) ? previous : null;
+  const back = previous?.isConnected && frame.contains(previous) && usable(previous) && !bringsKeyboard(previous) ? previous : null;
   (back ?? initialDialogControl(frame, section) ?? frame.closest<HTMLElement>("[data-phone-layer]"))?.focus({ preventScroll: true });
 }

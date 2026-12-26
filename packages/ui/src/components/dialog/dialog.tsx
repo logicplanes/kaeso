@@ -30,6 +30,7 @@ import { useUiText } from "../../i18n/context.js";
 import { Button } from "../button/button.js";
 import { Input } from "../input/input.js";
 import { focusDialogSection, initialDialogControl } from "./focus.js";
+import { isTouch, useNoKeyboardYet } from "../../utils/keyboard-field.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { useTurn } from "./turn.js";
@@ -149,7 +150,8 @@ function DialogFrame({
   // Over a foot a line says that there is more; without one, and without a bar on top, its rows fade as a list's do.
   const fades = !footer && !footerStart && !toolbar;
   const [box, boxRef] = useBox(inline);
-  const frameRef = useMemo(() => mergeRefs(boxRef, rootRef), [boxRef, rootRef]);
+  const quiet = useNoKeyboardYet();
+  const frameRef = useMemo(() => mergeRefs(quiet.arrived, boxRef, rootRef), [quiet.arrived, boxRef, rootRef]);
   useResizeMotion(box, check);
   useKeepFocus(box, inline);
   const t = useUiText();
@@ -163,6 +165,7 @@ function DialogFrame({
         <div
           ref={frameRef}
           data-dialog-frame=""
+          inert={!inline && quiet.inert}
           className={cn(
             "@container flex min-h-0 flex-col",
             inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
@@ -262,10 +265,16 @@ function DialogFrame({
   );
 }
 
-function focusFirstControl(): HTMLElement | true {
+/** Focuses what a dialog opens on, without scrolling to it: a low window would open below the lines a person has to read first. */
+function focusFirstControl(): boolean {
   const open = [...document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog]")].pop();
   const frame = open?.querySelector<HTMLElement>("[data-dialog-frame]");
-  return (frame && initialDialogControl(frame)) ?? open ?? true;
+  const first = (frame && initialDialogControl(frame)) ?? open;
+  if (!first) return true;
+  // Its content took the focus itself; Base UI's default, the first button, would take it away again.
+  if (open?.contains(document.activeElement)) return false;
+  first.focus({ preventScroll: true });
+  return false;
 }
 
 // Dialog.Close around a Cancel button is a choice to leave, and the question's answer closes through the actions; the close
@@ -484,7 +493,10 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
   const cancelRef = useRef<HTMLButtonElement>(null);
   const focus = useRestoreFocus(
     isOpen,
-    () => (props.tone === "info" && !props.confirmText && confirmRef.current) || (props.tone === "leave" && cancelRef.current) || true,
+    () =>
+      (props.tone === "info" && !props.confirmText && confirmRef.current) ||
+      ((props.tone === "leave" || (props.confirmText && isTouch())) && cancelRef.current) ||
+      true,
   );
   const container = usePortalContainer();
   const overSheet = use(OverNonModalSheet);

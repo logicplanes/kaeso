@@ -66,7 +66,6 @@ export function scopeList(scope: LimitScope, models: readonly ScopeModel[], prov
 }
 
 export function scopeSentence(scope: LimitScope, models: readonly ScopeModel[], providerName: (id: string) => string): string {
-  if (everyRequest(scope)) return t("kaeso.limitScope.every", "Counts every request.");
   return t("kaeso.limitScope.counts", "Counts requests to {list}.", { list: scopeList(scope, models, providerName) });
 }
 

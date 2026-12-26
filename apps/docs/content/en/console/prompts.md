@@ -14,7 +14,7 @@ You need the right **View prompts** to see the page and **Manage prompts** to ch
 2. Enter a name of lowercase letters, digits and single hyphens, such as `support-reply`. Apps use this name, so it is unique among the project's prompts that aren't archived.
 3. Write its first version's messages. System messages come first, then user and assistant messages, and the text may hold variables written as `{{name}}`.
 4. Give variables a default if requests may leave them out. A variable without a default needs a value in every request.
-5. Optionally choose a model, a temperature, the most output tokens and a reasoning effort. A request's own settings win over these.
+5. Optionally, under **Model and settings**, choose a model, a temperature, the most output tokens and a reasoning effort. A request's own settings win over these.
 6. Keep **Label it production** on to make it the version apps get, and choose **Create prompt**.
 
 ## Add versions and move labels

@@ -1,23 +1,21 @@
 import {
-  forwardRef,
   isValidElement,
   useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
-  type FocusEvent,
-  type PointerEvent,
+  type HTMLAttributes,
   type ReactElement,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import { usePortalContainer } from "../../utils/portal-context.js";
 import { joinIds } from "../../utils/hidden-description.js";
-import { cn } from "../../utils/cn.js";
 import { lazyModule, useLazyModuleRetried } from "../../utils/lazy-module.js";
+import { focusMoves } from "../../utils/move-focus.js";
 import { HandedTrigger, triggerPropsStore, type TriggerPropsStore } from "./trigger-props.js";
-import { Kbd } from "../kbd/kbd.js";
 
 export const KAESO_TOOLTIP_VARIANTS = {
   side: {
@@ -54,6 +52,8 @@ export interface TooltipProps {
 }
 
 const tooltipRoot = lazyModule(() => import("./tooltip-root.js"), { base: () => import.meta.url });
+
+const UNTIL_LOADED = ["onPointerEnter", "onFocus", "onPointerLeave", "onBlur", "onPointerDown", "onKeyDown"] as const;
 
 const words = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -127,57 +127,33 @@ function useDescription(content: ReactNode, store: TriggerPropsStore, off: boole
 export function Tooltip(props: TooltipProps) {
   const [mod, retry] = useLazyModuleRetried(tooltipRoot, true);
   const [store] = useState(triggerPropsStore);
-  const own = (isValidElement(props.children) ? props.children.props : {}) as OwnDescription & {
-    onPointerEnter?: ((e: PointerEvent<Element>) => void) | undefined;
-    onFocus?: ((e: FocusEvent<Element>) => void) | undefined;
-  };
+  const own = (isValidElement(props.children) ? props.children.props : {}) as OwnDescription & HTMLAttributes<Element>;
+  // What brought a person to the trigger while the code is on its way: they won't come again, so it opens once it can.
+  const here = useRef<Event>(null);
+  useEffect(() => {
+    if (mod) here.current = null;
+  }, [mod]);
   const description = useDescription(props.content, store, !!props.disabled, own);
   if (!isValidElement(props.children)) return props.children;
-  const describedBy = description.props;
-  const retryOnIntent = mod
-    ? describedBy
-    : {
-        ...describedBy,
-        onPointerEnter: (e: PointerEvent<Element>) => {
-          own.onPointerEnter?.(e);
-          retry();
-        },
-        onFocus: (e: FocusEvent<Element>) => {
-          own.onFocus?.(e);
-          retry();
-        },
+  const extra: Record<string, unknown> = { ...description.props };
+  if (!mod)
+    for (const [i, on] of UNTIL_LOADED.entries())
+      extra[on] = (e: SyntheticEvent<Element>) => {
+        (own[on] as ((e: SyntheticEvent<Element>) => void) | undefined)?.(e);
+        // They come with the first two, and leave or press it, knowing what it is, with the others.
+        here.current = i < 2 && !focusMoves() ? e.nativeEvent : null;
+        if (i < 2) retry();
       };
   return (
     <>
-      <HandedTrigger store={store} merge={mod?.mergeTriggerProps} extra={retryOnIntent}>
+      <HandedTrigger store={store} merge={mod?.mergeTriggerProps} extra={extra}>
         {props.children}
       </HandedTrigger>
       {description.node}
       {/* A disabled tooltip never opens, so it mounts none of the popup machinery: text that might be cut off (every table cell) and every
           pill button keep one here until they need it. The trigger stays the same element when it turns on or off, as it does when the code loads. */}
-      {mod && !props.disabled && <mod.TooltipRoot {...props} triggerProps={store} />}
+      {mod && !props.disabled && <mod.TooltipRoot {...props} here={here} triggerProps={store} />}
     </>
   );
 }
 Tooltip.displayName = "Tooltip";
-
-export interface TooltipSurfaceProps {
-  children: ReactNode;
-  shortcut?: string[] | string[][] | undefined;
-  shape?: keyof typeof KAESO_TOOLTIP_VARIANTS.shape | undefined;
-}
-
-export const TooltipSurface = forwardRef<HTMLDivElement, TooltipSurfaceProps>(function TooltipSurface({ children, shortcut, shape = "pill" }, ref) {
-  return (
-    <div
-      ref={ref}
-      role="tooltip"
-      data-theme="dark"
-      className={cn("inline-flex items-center gap-8 bg-tooltip text-small font-medium text-fg shadow-xs", KAESO_TOOLTIP_VARIANTS.shape[shape].classes)}
-    >
-      <span>{children}</span>
-      {shortcut && <Kbd keys={shortcut} />}
-    </div>
-  );
-});
-TooltipSurface.displayName = "TooltipSurface";
