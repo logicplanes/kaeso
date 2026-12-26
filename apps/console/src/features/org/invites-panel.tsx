@@ -172,7 +172,11 @@ export function InvitesPanel({ org }: { org: string }) {
           />
         }
       />
-      {!mails && !!list.length && <NoEmail>{t("org.invites.noMail", "Nobody was told of these invitations.")}</NoEmail>}
+      {!mails && !!list.length && (
+        <div className="mb-16">
+          <NoEmail>{t("org.invites.noMail", "Nobody was told of these invitations.")}</NoEmail>
+        </div>
+      )}
       <List
         density="comfortable"
         aria-label={t("org.invites.title", "Invitations")}
