@@ -38,13 +38,21 @@ describe("a part split from its page", () => {
     expect(loads).toBe(1);
   });
 
-  it("tries again after its code failed to load", async () => {
+  it("asks once more for code whose loading was cancelled, and draws it", async () => {
     let loads = 0;
-    const Ready = lazyReady(() => (++loads === 1 ? Promise.reject(new Error("offline")) : Promise.resolve(Banner)));
+    const Ready = lazyReady(() => (++loads === 1 ? Promise.reject(new TypeError("Importing a module script failed.")) : Promise.resolve(Banner)));
+    render(page(<Ready title="Kaeso 40.4.2" />));
+    expect(await screen.findByText("Kaeso 40.4.2")).toBeInTheDocument();
+    expect(loads).toBe(2);
+  });
+
+  it("tries again later after its code failed to load twice", async () => {
+    let loads = 0;
+    const Ready = lazyReady(() => (++loads <= 2 ? Promise.reject(new Error("offline")) : Promise.resolve(Banner)));
     await expect(Ready.preload()).rejects.toThrow("offline");
     await Ready.preload();
     render(page(<Ready title="Kaeso 40.4.2" />));
     expect(screen.getByText("Kaeso 40.4.2")).toBeInTheDocument();
-    expect(loads).toBe(2);
+    expect(loads).toBe(3);
   });
 });
