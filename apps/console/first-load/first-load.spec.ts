@@ -1,7 +1,7 @@
 import { expect, type Browser, type Request } from "@playwright/test";
 import { ORIGIN, test, type Answers } from "./answers";
 import { inPage } from "./browser.js";
-import { file, frames, lazyFiles } from "./build";
+import { file, frames, lazyFiles, pageFiles } from "./build";
 import { PAGES, type Page } from "./pages";
 
 // The moments a frame's file can arrive in, in steps of React's scheduler after the console asked for it. The one that once
@@ -13,10 +13,12 @@ interface Load {
   frame?: { file: string; step: number };
   /** The file that arrives after all others. */
   last?: string;
+  /** A file the server no longer has. */
+  gone?: string;
 }
 
 /** Opens a page in a browser that has never seen the console, and says what went wrong on the way. */
-async function load(browser: Browser, answers: Answers, page: Page, { frame, last }: Load = {}) {
+async function load(browser: Browser, answers: Answers, page: Page, { frame, last, gone }: Load = {}) {
   const signedIn = page.path !== "/sign-in";
   answers.serve(ORIGIN + page.path, signedIn);
   const context = await browser.newContext();
@@ -45,6 +47,7 @@ async function load(browser: Browser, answers: Answers, page: Page, { frame, las
       return route.fulfill(await answers.answer(request.url(), request.method(), request.postData())).catch(() => {});
     }
     files.push(pathname);
+    if (pathname === gone) return route.fulfill({ status: 404, headers: { "cache-control": "no-store" } });
     if (pathname === last) for (let quiet = 0; quiet < 5; quiet = open ? 0 : quiet + 1) await new Promise((resolve) => setTimeout(resolve, 40));
     else open++;
     const { contentType, body } = file(pathname);
@@ -94,3 +97,17 @@ for (const [index, page] of PAGES.entries()) {
     for (const last of lazy) expect((await load(browser, answers, page, { last })).problems, `${last} after all others`).toEqual([]);
   });
 }
+
+test("the sign-in stands before the names of the other pages' files are asked for, and another page asks for them first", async ({ browser, answers }) => {
+  for (const page of PAGES.filter(({ name }) => name === "sign-in" || name === "limits")) {
+    const { problems, files } = await load(browser, answers, page);
+    expect(problems).toEqual([]);
+    const at = files.indexOf(pageFiles);
+    const own = files.findIndex((path) => lazyFiles.has(path) && path !== pageFiles);
+    expect(page.name === "limits" ? at >= 0 && at < own : at < 0 || at > own, `${page.name}: ${files.join(", ")}`).toBe(true);
+  }
+});
+
+test("a page opens without the names of the pages' files, as after an update that took them away", async ({ browser, answers }) => {
+  for (const page of PAGES) expect((await load(browser, answers, page, { gone: pageFiles })).problems, page.name).toEqual([]);
+});
