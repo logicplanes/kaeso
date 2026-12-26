@@ -1,7 +1,8 @@
+import { timeTaken } from "~/format/time-taken";
 import { SummaryFacts } from "~/kaeso/summary-facts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Spinner, Status, StatusCode, Text, VisuallyHidden } from "@logicplanes/kaeso-ui";
-import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
+import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { RunningPhase } from "~/api/generated/types";
 import { locale, t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -20,8 +21,8 @@ export const phaseLabel = (phase: RunningPhase): string =>
     tool_call: t("logs.running.toolCall", "Writing a tool call"),
   })[phase];
 
-// Under a minute in tenths of a second, so the count moves; after that in whole seconds.
-export const elapsedText = (ms: number): string => formatDuration(Math.max(0, ms), { precise: ms < 60_000 });
+// Under a minute in tenths of a second, so the count moves and keeps its figures when it ends; after that in whole seconds.
+export const elapsedText = (ms: number): string => timeTaken(Math.max(0, ms));
 
 /** Text a clock writes straight into the page, so a count that moves redraws no row; with reduced motion it shows `still` and
  * never moves. `bare` takes the type of what holds it, such as a tile's figures. */
@@ -78,7 +79,7 @@ export function RunningStatus({ running, spinner }: { running: RunningState; spi
 }
 
 export function RunningDuration({ running, bare }: { running: RunningState; bare?: boolean | undefined }) {
-  const took = running.ended && (running.ended.durationMs === null ? "—" : formatDuration(running.ended.durationMs));
+  const took = running.ended && (running.ended.durationMs === null ? "—" : timeTaken(running.ended.durationMs));
   if (took) return bare ? took : <Text tabular>{took}</Text>;
   return <Ticking bare={bare} still="—" text={(now) => elapsedText(now - running.since)} />;
 }
@@ -149,7 +150,7 @@ export function RunningSummary({ row, output }: { row: LiveRow; output: Readonly
           },
           {
             label: t("logs.running.firstOutput", "First output"),
-            value: running.firstOutputMs === null ? "—" : formatDuration(running.firstOutputMs),
+            value: running.firstOutputMs === null ? "—" : timeTaken(running.firstOutputMs),
             detail: running.firstOutputMs === null ? phaseLabel(running.phase) : t("logs.inspector.fromProvider", "From the provider"),
           },
           {

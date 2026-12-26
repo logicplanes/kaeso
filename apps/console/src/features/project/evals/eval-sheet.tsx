@@ -20,7 +20,8 @@ import {
   Text,
   icons,
 } from "@logicplanes/kaeso-ui";
-import { formatDate, formatDuration, formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { formatDate, formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { timeTaken } from "~/format/time-taken";
 import { api, data } from "~/api/client";
 import { saveExport } from "~/api/download";
 import { isApiError } from "~/api/errors";
@@ -187,7 +188,7 @@ function Summary({ run }: { run: EvalView }) {
                 })}
                 <Table.Cell>{formatNumber(c.failed)}</Table.Cell>
                 <Table.Cell>{shown.money.cost(shown.amount)}</Table.Cell>
-                <Table.Cell>{c.mean_latency_ms != null ? formatDuration(c.mean_latency_ms) : passRate(0, 0)}</Table.Cell>
+                <Table.Cell>{c.mean_latency_ms != null ? timeTaken(c.mean_latency_ms) : passRate(0, 0)}</Table.Cell>
               </Table.Row>
             );
           })}
@@ -317,7 +318,7 @@ function ResultDialog({ org, project, run, item, onClose }: { org: string; proje
                       wrap: true,
                     })),
                     ...r.feedback.map((f) => ({ label: f.name, value: formatNumber(f.score, { maximumFractionDigits: 2 }) })),
-                    ...(r.latency_ms != null ? [{ label: t("project.evals.time", "Time"), value: formatDuration(r.latency_ms) }] : []),
+                    ...(r.latency_ms != null ? [{ label: t("project.evals.time", "Time"), value: timeTaken(r.latency_ms) }] : []),
                     ...(r.request_id
                       ? [
                           {

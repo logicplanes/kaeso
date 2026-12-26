@@ -1,3 +1,4 @@
+import { timeTaken } from "~/format/time-taken";
 import { SummaryFacts } from "~/kaeso/summary-facts";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -48,7 +49,7 @@ import { mediaCount, mediaLabel } from "./media";
 import { decisionAnswers, decisionView, embeddingsView, isKnownReplyForm, replyView, requestView, type DecisionView } from "./render";
 import { collectMedia, forReading } from "./logged-media";
 import { MediaList } from "./kept-media";
-import { microseconds, seconds, startedLabel } from "./timing";
+import { microseconds, startedLabel } from "./timing";
 import { logMessage, useGatewayErrors } from "./messages";
 import { CodeText } from "~/kaeso/code-text";
 import { useProjectRights } from "~/auth/rights";
@@ -307,7 +308,7 @@ export function labelDetail(l: RouteLabelView): string {
   const model = l.model ?? t("logs.inspector.removedDecider", "A removed decision model");
   if (l.label === ELSE && l.unclassified) return unclassifiedLabel[l.unclassified]();
   if (l.cached) return t("logs.inspector.labelCached", "{model}, as an earlier request with the same text", { model });
-  const duration = seconds(l.duration_ms);
+  const duration = timeTaken(l.duration_ms);
   return typeof l.probability === "number"
     ? t("logs.inspector.labelSure", "{model}, {percent} sure, in {duration}", { model, percent: formatPercent(l.probability / 100), duration })
     : t("logs.inspector.labelIn", "{model}, in {duration}", { model, duration });
@@ -420,7 +421,7 @@ function Overview({
         items={[
           {
             label: t("logs.column.duration", "Duration"),
-            value: known(e.duration_ms) ? seconds(e.duration_ms) : "—",
+            value: known(e.duration_ms) ? timeTaken(e.duration_ms) : "—",
             detail: (
               <Tooltip content={formatDate(e.started_at, { time: true, seconds: true })}>
                 <time dateTime={e.started_at}>{startedLabel(e.started_at)}</time>
@@ -429,7 +430,7 @@ function Overview({
           },
           {
             label: t("logs.column.firstByte", "First byte"),
-            value: known(e.ttfb_ms) ? seconds(e.ttfb_ms) : "—",
+            value: known(e.ttfb_ms) ? timeTaken(e.ttfb_ms) : "—",
             detail: known(e.ttfb_ms) ? t("logs.inspector.fromProvider", "From the provider") : t("logs.inspector.noneArrived", "None arrived"),
           },
           {
@@ -606,8 +607,8 @@ function Overview({
                               {f.skipped
                                 ? t("logs.inspector.skippedRecently", "Skipped; it failed moments ago")
                                 : f.retried
-                                  ? t("logs.inspector.failedTriedAgain", "Failed after {duration}; tried again", { duration: seconds(f.duration_ms) })
-                                  : t("logs.inspector.failedAfter", "Failed after {duration}", { duration: seconds(f.duration_ms) })}
+                                  ? t("logs.inspector.failedTriedAgain", "Failed after {duration}; tried again", { duration: timeTaken(f.duration_ms) })
+                                  : t("logs.inspector.failedAfter", "Failed after {duration}", { duration: timeTaken(f.duration_ms) })}
                             </Text>
                           </span>
                         ))}
@@ -798,7 +799,7 @@ function Overview({
                     {t("logs.inspector.guardrailRun", "{phase}: {action} in {duration}", {
                       phase: guardrailPhaseLabel(g.phase),
                       action: guardrailActionLabel(g.action),
-                      duration: seconds(g.duration_ms),
+                      duration: timeTaken(g.duration_ms),
                     })}
                   </Text>
                   {g.category && (
@@ -833,7 +834,7 @@ function Overview({
             items={[
               { label: t("logs.inspector.events", "Events"), value: formatNumber(sp.events) },
               { label: t("logs.inspector.bytesSent", "Bytes sent"), value: formatBytes(sp.bytes) },
-              { label: t("logs.inspector.firstByteSent", "First byte sent"), value: known(sp.first_byte_ms) ? seconds(sp.first_byte_ms) : common.none() },
+              { label: t("logs.inspector.firstByteSent", "First byte sent"), value: known(sp.first_byte_ms) ? timeTaken(sp.first_byte_ms) : common.none() },
               { label: t("logs.inspector.keepalives", "Keepalives"), value: formatNumber(sp.keepalives) },
             ]}
           />

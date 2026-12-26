@@ -160,4 +160,19 @@ describe("time columns on a server-rendered page", () => {
     expect([...cells(container, "late")].map((t) => t.textContent)).toEqual(["15 Oct 2026, 01:30", "10 h ago", expect.any(String)]);
     act(() => root.unmount());
   });
+
+  it("writes durations with one decimal, so a column's figures stand under each other", () => {
+    render(
+      <DataTable
+        aria-label="Times"
+        data={[
+          { id: "a", took: 9000 },
+          { id: "b", took: 9240 },
+          { id: "c", took: 12_000 },
+        ]}
+        columns={[col.duration<{ id: string; took: number }>({ id: "took", header: "Took" }, (r) => r.took)]}
+      />,
+    );
+    expect(screen.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["9.0 s", "9.2 s", "12.0 s"]);
+  });
 });
