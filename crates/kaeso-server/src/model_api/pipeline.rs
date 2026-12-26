@@ -2724,11 +2724,12 @@ fn lifecycle_headers(state: &AppState, entry: &Entry) -> Option<super::errors::L
 }
 
 // One try of a step through the keys of the project's pool for its provider, in the order this
-// request tries them: a weighted draw that keeps each caller (its API key, service account or
-// member) on one key, so the provider's prompt cache keeps working, with the keys held moments
-// ago last. A key that is refused, out of credit, signed out or rate limited gives way to the
-// next, which keeps the step's reservation and the time it has left since `began`, as a try made
-// again does. Gives the answer or the last failure, and how many keys it sent the request to.
+// request tries them: by priority, and among keys of one priority a weighted draw that keeps each
+// caller (its API key, service account or member) on one key, so the provider's prompt cache keeps
+// working, with the keys held moments ago last. A key that is refused, out of credit, signed out or
+// rate limited gives way to the next, which keeps the step's reservation and the time it has left
+// since `began`, as a try made again does. Gives the answer or the last failure, and how many keys
+// it sent the request to.
 #[inline(never)]
 async fn attempt_pool(
     state: &AppState,
@@ -3153,12 +3154,13 @@ async fn attempt(
     let chatgpt = account.filter(|a| a.method == AuthMethod::ChatGpt);
     let mut output_cap = None;
     if let Some(a) = chatgpt {
-        let stage =
-            super::accounts::media_api(kind).map_or(Stage::Capability, |api| Stage::NeedsApiKey {
+        let stage = super::accounts::needs_api_key(kind).map_or(Stage::Capability, |api| {
+            Stage::NeedsApiKey {
                 product: a.product,
                 provider: eff.provider.name().to_owned(),
                 api,
-            });
+            }
+        });
         let prepared = super::accounts::prepare(&mut req, a, eff.provider.name(), ingress)
             .map_err(fail(stage))?;
         plan.dialect = prepared.dialect;
