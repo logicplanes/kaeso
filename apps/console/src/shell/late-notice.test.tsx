@@ -41,7 +41,7 @@ describe("the notice about a part that couldn't load", () => {
     expect(await screen.findByText(TITLE)).toBeInTheDocument();
     server.gone = false;
     act(openFeedback);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
   });
 
@@ -54,7 +54,7 @@ describe("the notice about a part that couldn't load", () => {
     await waitFor(() => expect(console.error).toHaveBeenCalled());
     server.gone = false;
     act(openShortcutSheet);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
     await act(async () => answer(true));
     expect(asked).toHaveBeenCalled();
     await new Promise((resolve) => setTimeout(resolve, 100));
