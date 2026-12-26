@@ -62,6 +62,15 @@ export const shell = (() => {
   return { own: `/${own.file}`, imported: `/${imported.file}` };
 })();
 
+/** Parts whose code comes after their page's: one of the overview's, and what the console's frame listens with. */
+export const late = Object.fromEntries(
+  ["src/features/org-home/release-banner.tsx", "src/shell/listeners.tsx"].map((key) => {
+    const chunk = manifest[key];
+    if (!chunk) throw new Error(`The build has no file of its own for ${key}.`);
+    return [key.slice(key.lastIndexOf("/") + 1, -4), `/${chunk.file}`];
+  }),
+) as Record<"release-banner" | "listeners", string>;
+
 /** The files of the translated languages: the texts every page needs, and each route's by its source file. */
 export const catalogs = JSON.parse(readFileSync(join(dist, ".vite/catalogs.json"), "utf8")) as Record<
   "de" | "zh-CN",
