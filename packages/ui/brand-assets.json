@@ -30,6 +30,44 @@
       "conditions": []
     },
     {
+      "id": "apodex",
+      "owner": "Apodex",
+      "rightsHolder": "Apodex US, Inc.",
+      "product": "Apodex models",
+      "shownFor": {
+        "maker": ["apodex"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/apodex/light.png",
+          "sha256": "df96a06c8d2b04c3df9a5b50c577192358078136cce253c9d42fa22e37017587",
+          "from": {
+            "url": "https://framerusercontent.com/images/NRIb1Fkhdp2SFH7PMIaS3huQKlU.png",
+            "page": "https://www.apodex.com",
+            "retrieved": "2026-12-26",
+            "sha256": "df96a06c8d2b04c3df9a5b50c577192358078136cce253c9d42fa22e37017587"
+          }
+        },
+        "dark": {
+          "file": "brands/apodex/dark.png",
+          "sha256": "6cb0505d077b3162a95259d13cabd1ca8fa16f82932d53dd78fd3d824efc96c1",
+          "from": {
+            "url": "https://framerusercontent.com/images/j5cdLhBXncGBDWZbjptw28mfd1U.png",
+            "page": "https://www.apodex.com",
+            "retrieved": "2026-12-26",
+            "sha256": "6cb0505d077b3162a95259d13cabd1ca8fa16f82932d53dd78fd3d824efc96c1"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://www.apodex.com/policies/consumer-terms-of-service",
+        "clause": "The owner's terms ask for prior written permission for the use of its name, logos and trademarks."
+      }
+    },
+    {
       "id": "assemblyai",
       "owner": "AssemblyAI",
       "rightsHolder": "AssemblyAI, Inc.",
@@ -129,6 +167,35 @@
       "ground": "light",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "conditions": []
+    },
+    {
+      "id": "baichuan",
+      "owner": "Baichuan",
+      "rightsHolder": "百川智能科技有限公司",
+      "product": "Baichuan models",
+      "shownFor": {
+        "maker": ["baichuan"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/baichuan/light.png",
+          "sha256": "d18e6691e8fc0b5912663afff031f7809b5314d1c98a3a447ba2cafc8832c7f4",
+          "size": [74.8, 74.8, 2, 0],
+          "from": {
+            "url": "https://www.baichuan-ai.com/apple-touch-icon.png",
+            "page": "https://www.baichuan-ai.com",
+            "retrieved": "2026-12-26",
+            "sha256": "d18e6691e8fc0b5912663afff031f7809b5314d1c98a3a447ba2cafc8832c7f4"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://www.baichuan-ai.com/article/user-agreement",
+        "clause": "The owner's user agreement asks for its prior written authorisation for copying or displaying its product's content, icons and trade marks among it."
+      }
     },
     {
       "id": "baidu",
@@ -250,6 +317,35 @@
       "terms": {
         "url": "https://bfl.ai/legal/terms-of-service",
         "clause": "The owner's terms allow the use of its name and logo in accordance with its brand guidelines."
+      }
+    },
+    {
+      "id": "bytedance",
+      "owner": "ByteDance",
+      "rightsHolder": "Bytedance Ltd",
+      "product": "ByteDance Seed and Doubao models",
+      "shownFor": {
+        "maker": ["bytedance"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/bytedance/light.png",
+          "sha256": "2b523fa8b75dee9f77de898de6c72fa15d83d04446d6777d7f7761ba1a4e89f8",
+          "size": [75.9, 75.9],
+          "from": {
+            "url": "https://lf3-static.bytednsdoc.com/obj/eden-cn/shjpmmv_ljuhklafi/ljhwZthlaukjlkulzlp/images/Pn04bTfD5oKbB3x1NFLcQ3Bxn1b-20261029135132-20261029150506.png",
+            "page": "https://www.bytedance.com/?locale=en",
+            "retrieved": "2026-12-26",
+            "sha256": "2b523fa8b75dee9f77de898de6c72fa15d83d04446d6777d7f7761ba1a4e89f8"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://docs.volcengine.com/docs/legal-agreements/volcano-engine-termsof-service",
+        "clause": "The terms of the owner's service Volcengine, §5.1, ask for prior written consent for the use of its and its affiliates' marks."
       }
     },
     {
@@ -618,6 +714,64 @@
       }
     },
     {
+      "id": "dots-studio",
+      "owner": "Dots Studio",
+      "rightsHolder": "棋行科技（上海）有限公司",
+      "product": "Dots Studio models",
+      "shownFor": {
+        "maker": ["dotsstudio"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/dots-studio/light.png",
+          "sha256": "6ca2db70ad3f819bba05dffb7d559bc308ec0f324bf878bd5098e2ada5ca0746",
+          "from": {
+            "url": "https://github.com/studio-dots-ai.png?size=460",
+            "page": "https://github.com/studio-dots-ai",
+            "retrieved": "2026-12-26",
+            "sha256": "6ca2db70ad3f819bba05dffb7d559bc308ec0f324bf878bd5098e2ada5ca0746"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://agree.xiaohongshu.com/h5/terms/ZXXY20260812002/-1",
+        "clause": "The owner's terms §5.1 ask for prior written consent for the use of its and its affiliates' marks."
+      }
+    },
+    {
+      "id": "elorian",
+      "owner": "Elorian",
+      "rightsHolder": "Elorian AI, Inc.",
+      "product": "Elorian models",
+      "shownFor": {
+        "maker": ["elorian"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/elorian/light.svg",
+          "sha256": "99a2c7827a6e0015226cc1d76599c670eb1d0dc3bda14d84a206d922018e2c0c",
+          "size": [74.3, 66.9],
+          "from": {
+            "url": "https://elorian.ai/assets/logo-parchment.svg",
+            "page": "https://elorian.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "99a2c7827a6e0015226cc1d76599c670eb1d0dc3bda14d84a206d922018e2c0c"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "dark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://platform.elorian.ai/terms",
+        "clause": "The owner's terms reserve the graphics and design of its service and allow their use only as expressly authorised."
+      }
+    },
+    {
       "id": "essential-ai",
       "owner": "Essential AI",
       "rightsHolder": "Essential AI Labs",
@@ -890,6 +1044,34 @@
       "attribution": "HeyGen and the HeyGen logo are trademarks of HeyGen Technology, Inc. Kaeso is not affiliated with or endorsed by HeyGen."
     },
     {
+      "id": "humansand",
+      "owner": "Humans&",
+      "rightsHolder": "humans& ai, inc.",
+      "product": "Humans& models",
+      "shownFor": {
+        "maker": ["humansand"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/humansand/light.png",
+          "sha256": "a9b0a58d2bf123a0cccd8047c6f06f5c0dd79f85cb3b5ab47e32cc832214f7d5",
+          "from": {
+            "url": "https://humansand.ai/favicon-192.png",
+            "page": "https://humansand.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "a9b0a58d2bf123a0cccd8047c6f06f5c0dd79f85cb3b5ab47e32cc832214f7d5"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://persimmon.humansand.ai/terms",
+        "clause": "The owner's terms §9(c) ask for its express written consent for the use of its name, trademark and logo."
+      }
+    },
+    {
       "id": "ibm",
       "owner": "IBM",
       "rightsHolder": "International Business Machines Corporation",
@@ -1148,6 +1330,30 @@
       }
     },
     {
+      "id": "kling-ai",
+      "owner": "Kling AI",
+      "rightsHolder": "Kling AI Pte. Ltd. and its affiliates",
+      "product": "Kling AI models",
+      "shownFor": {
+        "maker": ["kling"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/kling-ai/light.png",
+          "sha256": "6cb6f7857be8c718a6d6768da67389e169abdacbe5402933378a19a812da9995",
+          "from": {
+            "url": "https://s16-kling.klingai.com/kos/s101/nlav112918/kling-homepage-aio/logo-180x180.png",
+            "page": "https://kling.ai/",
+            "retrieved": "2026-12-26",
+            "sha256": "6cb6f7857be8c718a6d6768da67389e169abdacbe5402933378a19a812da9995"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
       "id": "koboldcpp",
       "owner": "KoboldCpp",
       "rightsHolder": "LostRuins (Concedo)",
@@ -1173,6 +1379,35 @@
       "permitted": "2026-12-11",
       "conditions": [],
       "attribution": "KoboldCpp's icon is the picture inside `niko.ico` of [LostRuins/koboldcpp](https://github.com/LostRuins/koboldcpp), shown with its owner's permission, not under the AGPL-3.0 of that repository."
+    },
+    {
+      "id": "lighton",
+      "owner": "LightOn",
+      "rightsHolder": "LightOn SA",
+      "product": "LightOn models",
+      "shownFor": {
+        "maker": ["lightonai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/lighton/light.svg",
+          "sha256": "ab0d189315a06e9fd3cd891e9ec478064383ac6c05ed35705c2c85350e4b10e5",
+          "size": [65.3, 65.3],
+          "from": {
+            "url": "https://www.lighton.ai/icon.svg?icon.3vv8rfnqmco3n.svg",
+            "page": "https://www.lighton.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "ab0d189315a06e9fd3cd891e9ec478064383ac6c05ed35705c2c85350e4b10e5"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://developers.lighton.ai/legal/terms-of-service",
+        "clause": "The owner's terms ask for prior written authorisation for the use of its trademarks, logos and branding."
+      }
     },
     {
       "id": "liquid-ai",
@@ -1486,6 +1721,89 @@
       }
     },
     {
+      "id": "mind-lab",
+      "owner": "Mind Lab",
+      "rightsHolder": "MINDAI PTE. LTD.",
+      "product": "Mind Lab models",
+      "shownFor": {
+        "maker": ["mindai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/mind-lab/light.png",
+          "sha256": "10f1912ad7251c29a900f64adc5dcf1e5e7f7756f4af66af4cb6f4ec63533fe7",
+          "from": {
+            "url": "https://mindlab-web.oss-accelerate.aliyuncs.com/mindlab-favicon.10f1912ad725.png",
+            "page": "https://www.mindlab.im",
+            "retrieved": "2026-12-26",
+            "sha256": "10f1912ad7251c29a900f64adc5dcf1e5e7f7756f4af66af4cb6f4ec63533fe7"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://mintrecursive.mindlab.im/legal?tab=terms",
+        "clause": "The owner's terms ask for prior written permission for the use of its marks."
+      }
+    },
+    {
+      "id": "mixedbread",
+      "owner": "Mixedbread",
+      "rightsHolder": "mixedbread ai inc.",
+      "product": "Mixedbread models",
+      "shownFor": {
+        "maker": ["mixedbread"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/mixedbread/light.svg",
+          "sha256": "ff7bb0a5a5567a445598ac214f67f1ac0ac95ed25a580fa31803313cda652060",
+          "size": [80.3, 45],
+          "from": {
+            "url": "https://www.mixedbread.com/brand/mixedbread-brand-kit.zip",
+            "page": "https://www.mixedbread.com/press",
+            "retrieved": "2026-12-26",
+            "sha256": "526d05a4acc558e4fe061bf28d4ef14176552eb983aab3d0ab4b44bbd0c6ada4"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.mixedbread.com/press",
+      "conditions": ["The logo's integrity must be protected by strictly enforcing minimum size and designated clear space rules."]
+    },
+    {
+      "id": "moondream",
+      "owner": "Moondream",
+      "rightsHolder": "M87 Labs, Inc.",
+      "product": "Moondream models",
+      "shownFor": {
+        "maker": ["moondream"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/moondream/light.svg",
+          "sha256": "e6bf24267e3f34387698c7a17da6d2b702848f81c2a17254ca697b723669597e",
+          "size": [71.2, 68.8, -0.6, -1.7],
+          "from": {
+            "url": "https://docs.moondream.ai/img/md_logo.svg",
+            "page": "https://docs.moondream.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "e6bf24267e3f34387698c7a17da6d2b702848f81c2a17254ca697b723669597e"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://moondream.ai/terms",
+        "clause": "The owner's terms give no right to use its marks."
+      }
+    },
+    {
       "id": "moonshot-ai",
       "owner": "Moonshot AI",
       "rightsHolder": "Moonshot AI PTE. LTD.",
@@ -1695,6 +2013,32 @@
         }
       },
       "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "nous-research",
+      "owner": "Nous Research",
+      "rightsHolder": "Nous Research, Inc.",
+      "product": "Nous Research models",
+      "shownFor": {
+        "maker": ["nousresearch"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/nous-research/light.svg",
+          "sha256": "7cbd1b716949eedb40bb362017823ea8593351216fc5d7722cf164a9fa64e729",
+          "size": [57.4, 80],
+          "from": {
+            "url": "https://nousresearch.com",
+            "page": "https://nousresearch.com",
+            "retrieved": "2026-12-26",
+            "sha256": "351abe954e6e0a1b00d7b6d7620564e626c95cce8fe6d5060da51f1f7dffee21"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "conditions": []
     },
@@ -2150,6 +2494,46 @@
       "conditions": []
     },
     {
+      "id": "recursive",
+      "owner": "Recursive",
+      "rightsHolder": "Recursive Superintelligence, Inc.",
+      "product": "Recursive models",
+      "shownFor": {
+        "maker": ["recursive"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/recursive/light.png",
+          "sha256": "67c1de28a235a00482cfc7bb3a5e7161f107c5b156888b20c457e0cb2042e55e",
+          "size": [77.9, 77.9],
+          "from": {
+            "url": "https://framerusercontent.com/images/bYF8NqVlBBdIoQc0PwLZFokYcmc.png",
+            "page": "https://recursive.com",
+            "retrieved": "2026-12-26",
+            "sha256": "67c1de28a235a00482cfc7bb3a5e7161f107c5b156888b20c457e0cb2042e55e"
+          }
+        },
+        "dark": {
+          "file": "brands/recursive/dark.png",
+          "sha256": "5573ccf7c87e4a8dbfbd58788b4ac04514bc0713a1a508333a558fdcd897372c",
+          "size": [77.9, 77.9],
+          "from": {
+            "url": "https://framerusercontent.com/images/cOMF1YO3LAGGvQwUIR3ZCZsQFSU.png",
+            "page": "https://recursive.com",
+            "retrieved": "2026-12-26",
+            "sha256": "5573ccf7c87e4a8dbfbd58788b4ac04514bc0713a1a508333a558fdcd897372c"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://recursive.com/legal/model-terms",
+        "clause": "The owner's terms §13.2 ask for its written consent for the use of its trademarks and logos."
+      }
+    },
+    {
       "id": "reflection-ai",
       "owner": "Reflection AI",
       "rightsHolder": "Reflection AI, Inc.",
@@ -2439,6 +2823,32 @@
       "attribution": "Scaleway's logo is the work of Scaleway."
     },
     {
+      "id": "sdaia",
+      "owner": "SDAIA",
+      "rightsHolder": "Saudi Data & AI Authority",
+      "product": "SDAIA models",
+      "shownFor": {
+        "maker": ["sdaia"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/sdaia/light.png",
+          "sha256": "5f7572baa8ca8e6d466b22501f8a766506c4a95a718a62818f615f6416f0f835",
+          "size": [68.8, 74.9],
+          "from": {
+            "url": "https://sdaia.gov.sa/Assets/images/LogosdaiaIcon.png",
+            "page": "https://sdaia.gov.sa/en/default.aspx",
+            "retrieved": "2026-12-26",
+            "sha256": "5f7572baa8ca8e6d466b22501f8a766506c4a95a718a62818f615f6416f0f835"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://sdaia.gov.sa/en/SDAIA/AboutPortal/Pages/CopyrightPolicy.aspx",
+      "conditions": []
+    },
+    {
       "id": "siliconflow",
       "owner": "SiliconFlow",
       "rightsHolder": "SILICONFLOW LABS PTE. LTD.",
@@ -2567,6 +2977,58 @@
       },
       "fit": "mark",
       "ground": "dark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "swiss-ai",
+      "owner": "Swiss AI Initiative",
+      "rightsHolder": "Swiss AI Initiative, a joint initiative of ETH Zurich",
+      "product": "Swiss AI Initiative models",
+      "shownFor": {
+        "maker": ["swiss-ai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/swiss-ai/light.png",
+          "sha256": "8907917dc1115ecebd529d93dd33037d6c86f16f1e5873ac6fe03324512e3386",
+          "size": [80.7, 80.8],
+          "from": {
+            "url": "https://static.wixstatic.com/media/a4c5cd_88a29f649c544ede9e02e755c510aab4%7Emv2.png/v1/fill/w_192%2Ch_192%2Clg_1%2Cusm_0.66_1.00_0.01/a4c5cd_88a29f649c544ede9e02e755c510aab4%7Emv2.png",
+            "page": "https://www.swiss-ai.org",
+            "retrieved": "2026-12-26",
+            "sha256": "8907917dc1115ecebd529d93dd33037d6c86f16f1e5873ac6fe03324512e3386"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://apertus-ai.org/pages/legal/",
+      "conditions": []
+    },
+    {
+      "id": "teleai",
+      "owner": "TeleAI",
+      "rightsHolder": "中电信人工智能科技（北京）有限公司",
+      "product": "TeleAI models",
+      "shownFor": {
+        "maker": ["xingchen-agi"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/teleai/light.svg",
+          "sha256": "c483b04f0756aa224430ff6ac74e64c9e002a385fd87da7c3e7ff4ded9a3720e",
+          "size": [72.8, 72.7],
+          "from": {
+            "url": "https://cdn02.teleai.com.cn/ssr_static/img/logo-mark.8dnLBbug.svg",
+            "page": "https://www.teleai.com.cn",
+            "retrieved": "2026-12-26",
+            "sha256": "c483b04f0756aa224430ff6ac74e64c9e002a385fd87da7c3e7ff4ded9a3720e"
+          }
+        }
+      },
+      "fit": "mark",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "conditions": []
     },
@@ -2769,6 +3231,34 @@
       "attribution": "Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries."
     },
     {
+      "id": "vidu",
+      "owner": "Vidu",
+      "rightsHolder": "ShengShu AI HK Limited",
+      "product": "Vidu models",
+      "shownFor": {
+        "maker": ["vidu"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/vidu/light.svg",
+          "sha256": "52def4be8d299cca673b28025b43afc75d362e64f0e6056a857f6ab46b7ace92",
+          "from": {
+            "url": "https://www.vidu.com/logo.svg",
+            "page": "https://www.vidu.com",
+            "retrieved": "2026-12-26",
+            "sha256": "52def4be8d299cca673b28025b43afc75d362e64f0e6056a857f6ab46b7ace92"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://www.vidu.com/terms",
+        "clause": "The owner's terms reserve its trademarks and logos and grant no right to them."
+      }
+    },
+    {
       "id": "vllm",
       "owner": "vLLM",
       "rightsHolder": "vLLM project",
@@ -2932,24 +3422,6 @@
       "fingerprints": ["871cfb1d88f0e3fd33d6301afaabf1b326b839e94e0e96d1be3b082038c48c9e"]
     },
     {
-      "id": "apodex-mountain",
-      "owner": "Apodex",
-      "product": "Apodex models",
-      "shownFor": {
-        "maker": ["apodex"]
-      },
-      "fingerprints": ["8470dfe92bd8b1e92207f92ebd88106658e55d7b6071de2b3dea9b67b8e9f488", "32970c1d11071028ae1e362b6d70d9232f9a46a42996c61d4bb156e3f9264c97"]
-    },
-    {
-      "id": "baichuan-symbol",
-      "owner": "Baichuan",
-      "product": "Baichuan models",
-      "shownFor": {
-        "maker": ["baichuan"]
-      },
-      "fingerprints": ["f33a85b9d4a1459289bbb4122b33cd068e48813eaaa0306a7bf3cc67e51af827"]
-    },
-    {
       "id": "bedrock-service-icon",
       "owner": "Amazon Web Services",
       "product": "Amazon Bedrock",
@@ -2957,20 +3429,6 @@
         "provider": ["amazon-bedrock"]
       },
       "fingerprints": []
-    },
-    {
-      "id": "bytedance-bars",
-      "owner": "ByteDance",
-      "product": "ByteDance Seed and Doubao models",
-      "shownFor": {
-        "maker": ["bytedance"]
-      },
-      "fingerprints": [
-        "9fe52781d6239a61da134e96b13f2d247a4c37f4700b801fb10b1f2775ee64cc",
-        "6145bf00ad7b098f538632ab2f5a1ce994a00c7151e848b46da620fc1d87ba4d",
-        "e6b2e02616188e7bd0bcb31319afbdaaeedcdffa59bb50d29587979a5e7a85bb",
-        "bd6d84996aa718e87f0ced0fc9e27b8d40a50d68d61bc895b04ab714441fca02"
-      ]
     },
     {
       "id": "claude-code-mark",
@@ -3022,15 +3480,6 @@
       "fingerprints": ["0fef51305d46cab68d1dd431e23812b3272d4f629cfad1acbd6cc1bf2c5c9be6", "9e5b210b4ba71f3195596d2d930a67981f5ea2ed8c56a71056618815dd3cac8c"]
     },
     {
-      "id": "dotsstudio-sail",
-      "owner": "Dots Studio",
-      "product": "Dots Studio models",
-      "shownFor": {
-        "maker": ["dotsstudio"]
-      },
-      "fingerprints": ["6130c7d03ab483d0b9595d248928376290ee868a6983ff1e0557a8dedc3490f2"]
-    },
-    {
       "id": "elevenlabs-icon",
       "owner": "ElevenLabs",
       "product": "ElevenLabs API",
@@ -3038,15 +3487,6 @@
         "provider": ["elevenlabs"]
       },
       "fingerprints": ["b50975f2a980f92a0494ebe7f170386cf9c2ae40fd6e076f100c0cc6b36a4b24"]
-    },
-    {
-      "id": "elorian-mark",
-      "owner": "Elorian",
-      "product": "Elorian models",
-      "shownFor": {
-        "maker": ["elorian"]
-      },
-      "fingerprints": ["f9f03847c6396d12c0ab447053d65246b2fd4dda7dab587902a05d7892d6a183"]
     },
     {
       "id": "gemini-cli-mark",
@@ -3091,15 +3531,6 @@
       "fingerprints": ["df6a026ec71c2c910dfa4c7aa57118c7632eb0a180f177439141d6b60b0db9e0"]
     },
     {
-      "id": "humansand-ampersand",
-      "owner": "Humans&",
-      "product": "Humans& models",
-      "shownFor": {
-        "maker": ["humansand"]
-      },
-      "fingerprints": ["2e06d8944050f321a4f5cab0303cd298acca439111df9fb79407a5fbd42eb146"]
-    },
-    {
       "id": "hunyuan-symbol",
       "owner": "Tencent",
       "product": "Tencent Hunyuan models",
@@ -3126,15 +3557,6 @@
       "fingerprints": ["bc1d864a3dafd29ff85e087ce2eea47ea361f7db87679bbe26e57c3ad216feb7"]
     },
     {
-      "id": "kling-symbol",
-      "owner": "Kling AI",
-      "product": "Kling AI models",
-      "shownFor": {
-        "maker": ["kling"]
-      },
-      "fingerprints": ["94f08a127a99f210da28d7cd26927ecd40afd96d30fcdb70fc3718c5f9b51bc6"]
-    },
-    {
       "id": "kt-logo",
       "owner": "KT",
       "product": "KT models",
@@ -3142,24 +3564,6 @@
         "maker": ["kt"]
       },
       "fingerprints": ["8ac791f6e6c643426f3172a1495cdecd02c9f066ae3220a7a1811fefa7e431a3", "cd25bb00cae11786743012e30296f2627ebeb4990fe9455e9d0395daa9eb3e7c"]
-    },
-    {
-      "id": "lighton-star",
-      "owner": "LightOn",
-      "product": "LightOn models",
-      "shownFor": {
-        "maker": ["lightonai"]
-      },
-      "fingerprints": ["f38c86d69f13ad9822eaa1811cc3f4abcfaea30433ebc9a1a322f9e954542fb0"]
-    },
-    {
-      "id": "mindlab-symbol",
-      "owner": "Mind Lab",
-      "product": "Mind Lab models",
-      "shownFor": {
-        "maker": ["mindai"]
-      },
-      "fingerprints": ["db6f95478ae3bc1e06b822b1dac60f47cf947e684fa679dc894ee9a320f20b41"]
     },
     {
       "id": "minimax-symbol",
@@ -3186,82 +3590,6 @@
       ]
     },
     {
-      "id": "mixedbread-logomark",
-      "owner": "Mixedbread",
-      "product": "Mixedbread models",
-      "shownFor": {
-        "maker": ["mixedbread"]
-      },
-      "fingerprints": [
-        "e194d5838b8337de01d3dc577e07d60d59efd95613776b58ed4e599e8701d018",
-        "73ec2e0538bcb1fb00fbcdc4dde282375e9e38c1736f0a64ba31d99229116c57",
-        "f125546d29e3c80a7e46ceca586a70971e28d9fa0b727b8979682d6dabb01a9c",
-        "04bdc8c6b2c9cf796146a8b1599099647192cd39d93f8b4fc708b5d7a49d9c30",
-        "91c3374ba226414b34683b5bcc8b73cc9abf2f7b0d79dacce14564e073d2b3ba",
-        "be4a716c779410c6b5adf6d0b6a0fe07a4c0c5a8979d2bfe8876deb65708cd92",
-        "793fe9306b3a0b35b07fc7cf8bd1713dbea6fda6487c384811aba3f16fdf9ba8",
-        "ca23c1492c933d8d3576f44d38cb9f8288a6b16533a3618dd05bf671df1505c7",
-        "b2533c9e4fb10bdd5e0210b72cc1b9d9314d4b86d47cf814d2bf56f493771b76",
-        "44fb8770b2e6b4fa7861a1d739abbfee5a252ba40793ab27ea5142d4fdd69fb3",
-        "32b2ca3c1bc6ebcc00a8bfd45e89a48b99fc1273010c6b46e0c41919ffd1f1cc",
-        "b081bb71c9f2cecf04643737dd57350723f2b7d224e63cb78b938126788e5c57",
-        "d688eb65fbf2c8ccf7e9a4343e7efb5c81459f5ba4cf3ccd072d5d61b767ea0d",
-        "a6b3369b3303a32f25006624e4c3a8144adb816de2b9552773acc1aece8af6fd",
-        "bd987c3af8efb3f85fbf184d61ba998b4208ef5db5804ab80019bfe32af409f7",
-        "ab975a2d19f827479fd71c3a08f260126fc27a7ce2fb8b4c6b626e8885c42288",
-        "417fa5189e5d0ee14be8009866d8636abf63426fe7f6c3ec0f2f812cc10574e1",
-        "f6bd40f0195cab4327af04cfc5e632f721f8312890dd8ce2c64da0dcb6445896",
-        "4b6549828cf0461ca3893bed5f7080fe67e2aca3f2b8d16d58962fa29cde62b2",
-        "2e080962d446ef66c1891d471de5e942466b88571679853a02ef070260be8847",
-        "81361312fab176124a33d0dd8e2632f7e72512939a781bd217fd8e36a9d08512",
-        "74023311daa0d4b357a026cd1700a34308327d3237dada012e6a6ac956b91d3d",
-        "910d35483fc92ea43f3a537c1ac92566cf33fb66eacdd35a481fae4ee173b550",
-        "7cb1acd39be10526b66923f1e32788b79beeba2f20bbe161fa7b52b7dd806be8",
-        "6afb4cc5b2e2d6be2792fa2ab1fb8038d2fee3a6543a2995b9fc093056530aff",
-        "6c524228a2a39640db86c175732ce83363f76a9423fd7ccef2c401be80c0f6b2",
-        "f595342454e702e3213d3722cab930e0cf4f5c703bbdf9f850671fbca9c580f1",
-        "17363d98da7e0af219c4ca4f4e351ed65f8c2bb38261c1748b733b0c8e0842ee",
-        "441f8c47453a935b214128d91e3a8b116c3786a3c748a0eb4d50942f220cb061",
-        "3538a1c84c4da2ea095dca4d6dfdd5910573843cac9924aa63a1ff018436fe3a",
-        "a1f57b1b974fbc82a572b58dc3bd2fee3208759d23489eeeb129fa426ab5ccaa",
-        "a899ee4121de5e3d8141e96bf1445abf4f0c5ea76bdd51827ca47c4104bdf95e",
-        "f14fe7fe2d139c3e153186795f8c9aa1672496c804d2bc5962a10a527421e508",
-        "956f857efebff525dd8b7daee5f6e294f2ef016b1f52ef54f6481c946628082e",
-        "ac1a82ba54c84115df60c9e407ef49d99a744a2b37863c9de915fab6ccc6aeb2",
-        "baaf2b8fc7f86b09bb513591554dd16d0b3f3fb8a8c584f33b1a1b677f46f988",
-        "2bf60eddc739d90843ba9ddf9c7701069f2b5dc73348cac1857a4bb8878b5fcf",
-        "15ab86a971450ec4a2d89493a7f37725a4247543725b30c6bee2e4d5d6887aa8",
-        "f8418dcc438495d7819bedb60903ba8019008a2b264617f97cbf5c908b2e7a88",
-        "a368124d322624b8d0cbd6ca5eabe4118dd34186315a1c6f627fd2ea1a29f826",
-        "603e2feb5e2195b98d73a1cc20f4668c249e50b2e8f2d7d76497c2cd6c4ca13c",
-        "c929c02110cc9e58c268a0a44d0cfa62a3b1765533a1007ecfd80c0fe4cde8ed",
-        "3d1eb250c5a2aaf2393c99951baec4436b772cd32c7452d143e8888b63edb039",
-        "479172d029d0a053d7df010c068bf496acf39537b0017a7a1720cb4882bef3ee",
-        "62def2ac58f5236410a75e7c10902cb39678c86119ebf144b38af3be8232e915",
-        "6b0ed581bb3aa5ad571f19581736428ea57867ff9c05db854734c74508c735b3",
-        "31218df6cec5ecd6be277e8e2ab7df33cad9397fe5ea34f363a61fc6e2a2ad37",
-        "cd7b4156ba7d3561774504723b5e92c2d819c032135594c6fcdb7ad2ee3db9c2",
-        "c73af85099825b5750fe839bcd335a4094719102a456a6b44a106751e8051b8d",
-        "f9bcb0950993cfbb93e81a989ab7f4e0d8d2ff5f9bc1fd29f3b15d0ef0229b9f",
-        "f09f9ba523776bff9b77725f524c5b3e324dc89bc572bfd086a216a54d339b6b",
-        "d5da7c00ae202b6d5adf48f397e359240a75912cd081c5330cf9a75b0261d3d9",
-        "5995446eb9aee0de83952aac78dd62db5320959b6c421212a9fbc6be47aca2a0",
-        "48e3d99d6260612aee8cc607497456d1eed94c29a7a05fa3f4ace2a12b8fff37",
-        "d8c67a9b7c5c1eee407fe3cb425bf3d133c285580b9b417f8ad1217802d2a4d2",
-        "2b565c63c9ee4552390d2aabf4c39742a2b776b24b3d237e220ee5ac85c69c1e",
-        "07c20c3a9c86e563fc0a223e8f02c908c8c1157c930d72e3c5f94fbff04eaa63",
-        "5e5f02593ee897aab5bda807923399934174633c3e67ad67cd2e7b544c4861ac",
-        "8c9f72032928a92b554a189217fcbbd1b40444fde671bff23c9c69893efd734b",
-        "4643cf803b41d702519f1b8ce80564ce4b889ce879deed4617bc4ab671b8d362",
-        "d3c01e9762e8d0d18d10cf567d83151ef64b01a0cb67be5fc7e309452a2caac5",
-        "5cb3f9d85264b8ac9deee745578665131ddd299a5007528d2f0c66c912968c39",
-        "2a3932a2b292f8760eac615cd49d042af0cd70ccc445be162cc86779340606de",
-        "175392e3023f23d6846707d9aa6bd2c76a3d2e37b2528b81514ac0873f38a98d",
-        "9bb8d07f64d9e0bdbe7c02a648773326804ee2dfdc2f90e021a82cc3bda7d789",
-        "b60a328d857fd9d742e8c3805d0a58d9a877835b58b63a8c4e11a0b3e9e973e9"
-      ]
-    },
-    {
       "id": "mlx-lm",
       "owner": "Apple",
       "product": "MLX LM",
@@ -3269,32 +3597,6 @@
         "provider": ["mlx-lm"]
       },
       "fingerprints": []
-    },
-    {
-      "id": "moondream-moon",
-      "owner": "Moondream",
-      "product": "Moondream models",
-      "shownFor": {
-        "maker": ["moondream"]
-      },
-      "fingerprints": [
-        "f11700557a29862326fc4cb670f097ba5c620bba5ed8a9af2ad24e420c02db41",
-        "9b0f73db791becd5781fb338ad6aaa4d6a44fdafc0b7424557a68894f6950bac",
-        "27e1d11c716afb979d20a6b862a004a7a89bb2011cbc3912caf860bb794bee21",
-        "3abe700b6909f1a661e895ef07c55fc5f6f433b19593d1a1e0b21254978e5ee6",
-        "deeb5ed556b6cebffbfaea6f3a4177e8274619312a10e8e27c2f846f35c779c6",
-        "b05ae644fef197c11c892ccf29d73a1fe3ead09862e0f624b153f8ffd73e9a08",
-        "9e60b0705ec95de1ed33c4cc47cede5e0a899b7edf1824f2bb738308e6f24a03"
-      ]
-    },
-    {
-      "id": "nous-girl",
-      "owner": "Nous Research",
-      "product": "Nous Research models",
-      "shownFor": {
-        "maker": ["nousresearch"]
-      },
-      "fingerprints": ["812bcc3a9b0e99c7014f612e79db1df334a3f84f7744f8c0aed81bf102a1cfe7"]
     },
     {
       "id": "novita-symbol",
@@ -3359,15 +3661,6 @@
       ]
     },
     {
-      "id": "recursive-triangle",
-      "owner": "Recursive",
-      "product": "Recursive models",
-      "shownFor": {
-        "maker": ["recursive"]
-      },
-      "fingerprints": ["7d1dfe728431f97c857254a1607b81085cac9e0385cfe426ea8b2f7f6511a393"]
-    },
-    {
       "id": "sakana-fish",
       "owner": "Sakana AI",
       "product": "Sakana AI models",
@@ -3411,71 +3704,6 @@
       ]
     },
     {
-      "id": "sdaia-triangles",
-      "owner": "SDAIA",
-      "product": "SDAIA models",
-      "shownFor": {
-        "maker": ["sdaia"]
-      },
-      "fingerprints": [
-        "ebcfcabc751a3e140668cf47e86cc545024b5b39b1ac95a33973497a12aee81b",
-        "2a37e0feeec7aede6eb5173ea8b36ad13d403ddfbc314a8a8b5fbb457b527bef",
-        "edcce2dbad35e63ebbae4b45dbcfaf2ec0337163786f8f79279cef3e3144ee16",
-        "248462d3d85a975d980be8eb8285097c38c28106a4d9331ead3dde9ca4da259f",
-        "6dae51deb1596cb81c5ca492f7a9a0ef39efaf3c31bdb44a03c7cd02d2d1e7be",
-        "866ad2af1bc82b9d7fbdb5540f751b11b4391b2fb729b4183690fbdcd7ab0d57",
-        "5bc0dc61f7bc80b4bd0d4f96fde6195ed7c0c67a83a33ff3848d2b60f4da2c57",
-        "f12363fc883fe67e15d52bbf111b5348787fae59f8d2c9e84ab1f1dbac8d225d",
-        "0331f24da7cb6c85fd495053597aa2e63d58fa3583f2af4e7869f95011de66fe",
-        "c4741f8fe62d110536d9c894af6f002c530f33833bf0e45ec77db0441398278a",
-        "1987c7fc0f1df2154488ffa7a5f5b7b31aa102d92ceb4ad8123dea138bc2b933",
-        "a36ca75b4880b736523d88b6566bb4d94739d0bd104c204dfafc2932a8345c0a",
-        "44f43fba192607d21a5c31a36a6a7bdc545339e53f7bc9d06251d1d7a232db50",
-        "99e5299f827b7cc4da4152a1e2d146bdc99bd57088124c638d91ee512fcdf681",
-        "9eeece4aa9019f33b7fbfeda35c3034fbb7fb373175d70d15724fa7f01f0bf35",
-        "51e990012b0765bc252f6e3cf37e0ecb84644553414f6813cc5647b1df07a7f1",
-        "dabc8e2d1f0657ba46c8026ff3b7a01ef6334a597d999f50cfac7c80c09c70ac",
-        "c9e9485dae2941fc5571cc72c08041ff28c44664e3581f35a64585f30583a76a",
-        "9c19db5f599befc930958b6c8813f5355fa996682e501d83f19713e9e23faca4",
-        "96228a8b6b1ddd24a1c6bf59d0be740cbe2f74967a77bf5d89c56725219496fc",
-        "140c47ee40011140dcdfa54f1e4554e15c59a7f00fdef0d5254f983a45f91b34",
-        "6b0e33bb89fe88947933ce50a1fd36485731565995ac217b5228dc984b6952ab",
-        "51dbdd9d39e042b76dd003a76b26959c121bebc67cf09a63be64baf07b5257fb",
-        "3a50b5427ee8904a67aaa4d6b2b4a4ba62b8511a44f4dac92b3bed9d700ad745",
-        "d5c7cda520039402fbb7f7dde136c8a62394c682f73dcc168492a4b8cf72a819",
-        "ccdb604b233f9c10ac441df205292d2958fd2290f4379b2da9a1888575ebedb1",
-        "4fd92dba0e44cf1d4bd84a895e02546c83105b41673f1ea33b41ce65512c4b12",
-        "93bb4771a7b2f9b606a00996911e2cf20fcddc385a968fa8e50d79adc3b41a52",
-        "0a0ff583aa626ef2cce2de7b3a5dcd622a795703996e1cf48cadae974658b40a",
-        "03c8b86d24ee33d5647cbc638c326c70982ee257cd3a7bf0d5a7ce771666aaeb",
-        "35fd8b6214abb052d1d919021b60d890864fe353c5c027cb333cbf6ff4cd150c",
-        "f7336bcffc3787e38ee5d8e2f7f3c0849dd3d450c29891b44a65c75701e84a57",
-        "5f3fe2f87b71974af62cadeac11964e4bcadb1375f0f7906b72b2882de64dc12",
-        "f5163b693d208df49f0e29b44c581dbb593d0ccbc67cc436d75b5424b2c774cb",
-        "8af95319dda17d7a8b21030582846eed36512d855b9ea993a7443ab6cfe3361c",
-        "d40d3fc3dc4b4d31b7b649722dd861e3a58fabe93347ff5e10b0793764f57823",
-        "e541f469ff2afc2addda2d8b66e03a05369729e47dba6bfa0b996b0f2a151d1c",
-        "ebcd84441081ced8fbcdd23e4fcdf59992afbc21829ed50f3936e1b7007a92e4",
-        "d088a997f1b7f18e0caab4b0afe5365f990629457560c76721fdfa8be35f94d3",
-        "2f9a02c6bad82a7c7f0ef1f1378b361874d959555c61adc7aad3047bbe4a9313",
-        "ba40d4803471962eabdf206b6b640e3037b931a5ffbd354292ba1f27e747e653",
-        "073296dde3f432fb9ef7236075205f239bb51b4018501e33299e045f18a7e5e5",
-        "e3898492c1e2c14b886f4ddfa06024e787e790df14cb4acc6f19fe73cbfec08e",
-        "de997070809af1acf9a83d4ead117011aec85a9d83079b807d6585d63f067a68",
-        "d95b856e7bc8f3c8f28f319f277488d1d5cb3c6d7d8b9cd23c8f8d7b938e0b94",
-        "e024cb17348ff685df4041ee725f4ef67efad22b6d425079c8ff3152650a0e74",
-        "21763b81379333b57937add76fe13b06f0c60b7288ba6f69362c58f6cd89dd37",
-        "4b14f12ec41d44355b4dcda7fa9899b09c98c10af883e069fa7465bb1d2debf4",
-        "8b6642109e04564c84ec6dd60bb29888fc4b9665298d5513df051e126810a37a",
-        "53f9b00450c3d4faa65a3086d1182d7bfe0f6dd38fb1cbe72f142ee4038bf4f1",
-        "c15c0af966fb9d1cff3680823d153ed18cb5ae6379402e4c3465d741f1420127",
-        "945c75ad6d3c6c0af4150e021cb8e406649053cccd8a2c2431458515fca76dbb",
-        "3f29f9c3ddb6845dbf501f451f65f54af56691c14a524b645c20dd51d9d8b030",
-        "9c79612db9555301f5d566de7c308b9865d6d8eeb62a39a94252f9e72eeda9aa",
-        "c403c10a6a5da10282f9f215afaab27eaee60a98dbcc887a38fa925e3c641ab3"
-      ]
-    },
-    {
       "id": "spacex-x",
       "owner": "SpaceX",
       "product": "Grok API, Grok models",
@@ -3485,19 +3713,6 @@
       "fingerprints": ["48f19ca88ec082ed9a2ec5d221864e9c8b040d2ed55f7ee1717258820079ff6d"]
     },
     {
-      "id": "swiss-ai-mountains",
-      "owner": "Swiss AI Initiative",
-      "product": "Swiss AI Initiative models",
-      "shownFor": {
-        "maker": ["swiss-ai"]
-      },
-      "fingerprints": [
-        "12f70c6d9dbce856a66524c3750c1067a1fbbee318c941e8b620220e1284e928",
-        "a41e00c52ecccd0c833ad4c5235fc5b6d47ef3676d2258a1b2701b60e15d7e42",
-        "825506f9a5d07da7dc5621f86ff7a01d71c0b6672cf8862ee004bdd3c4d5ada0"
-      ]
-    },
-    {
       "id": "tabbyapi-cat",
       "owner": "TabbyAPI",
       "product": "TabbyAPI",
@@ -3505,19 +3720,6 @@
         "provider": ["tabbyapi"]
       },
       "fingerprints": ["2b7d734d2dc576df119330d93438ff31cfb8c67d5e0e969374a18c161b604ad8"]
-    },
-    {
-      "id": "teleai-shield",
-      "owner": "TeleAI",
-      "product": "TeleAI models",
-      "shownFor": {
-        "maker": ["xingchen-agi"]
-      },
-      "fingerprints": [
-        "05ba2018524ec2a335cd1b75cfa18e25bd937e7cdc74b13fb933e4301eb01e1e",
-        "a0fa80a0a53a0d48d3972b80f850b8ed0a58cb06bbc8c2bac5307e8fb841ef76",
-        "6921d74f877b2b09e3d2e42124bd514e526e11819f0138ae04373b56f1f7b778"
-      ]
     },
     {
       "id": "tencent-cloud-symbol",
@@ -3553,15 +3755,6 @@
         "66fd78a712813d523c24c03df27e44d8ec34722435d6ffd616af20c5f9adb5c7",
         "4d3f0bd68834b6a3c9a492cc0ddb092e6b92ab84118bd63d62af9b73d7ad122f"
       ]
-    },
-    {
-      "id": "vidu-logo",
-      "owner": "Vidu",
-      "product": "Vidu models",
-      "shownFor": {
-        "maker": ["vidu"]
-      },
-      "fingerprints": ["825d2281182cfdc575b1c2d8e8b5520e692ac28d54831fa9a1027265413ad6ee"]
     },
     {
       "id": "volcengine-peaks",
