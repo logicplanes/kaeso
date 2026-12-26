@@ -71,8 +71,9 @@ describe("KeysPage", () => {
 
     const row = async (name: RegExp) => within(await screen.findByRole("gridcell", { name }));
     expect((await row(/expiring-soon/)).getByText("Expires in 5 days")).toHaveClass("text-warning-text");
-    // The id and the owner need the line under the name; what the key may do is in its sheet.
-    expect((await row(/expiring-soon/)).queryByText(/Platform API/)).toBeNull();
+    // Which keys can manage things is seen here too, before the owner, who gives way.
+    expect((await row(/expiring-soon/)).getByText("Platform API")).toHaveClass("shrink-0");
+    expect((await row(/checkout-web/)).queryByText("Platform API")).toBeNull();
     expect((await row(/replaced/)).getByText(/^Replaced; stops/)).toHaveClass("text-warning-text");
     expect((await row(/old-key/)).getByText("Expired")).toHaveClass("text-danger-text");
     expect((await row(/checkout-web/)).queryByText(/Expires/)).toBeNull();
@@ -82,8 +83,8 @@ describe("KeysPage", () => {
   });
 
   it.each([
-    [767, false],
-    [768, true],
+    [819, false],
+    [820, true],
   ])("at %dpx beside the rail, leaves a key's name the room of its expiry, and says there only what ends soon", async (width, column) => {
     onScreen({ width });
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -358,6 +359,37 @@ describe("KeysPage", () => {
 
     expect(await screen.findByRole("gridcell", { name: /second-page/ })).toBeInTheDocument();
     expect(screen.getByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
+  });
+
+  it("says under a key's name what it can do beyond models, at every width of a list with columns", async () => {
+    const resize = onScreen({ width: 1440, height: 900 });
+    signedIn();
+    projectData({
+      members: [projectMember()],
+      keys: [apiKey(), apiKey({ id: "key_ci", name: "ci-deploy", access: "platform" }), apiKey({ id: "key_tf", name: "terraform", access: "both" })],
+    });
+    await renderApp(projectPath("keys"));
+    const row = async (name: RegExp) => within(await screen.findByRole("gridcell", { name }));
+    for (const width of [1440, 1300, 1024, 700]) {
+      resize({ width, height: 900 });
+      expect((await row(/ci-deploy/)).getByText("Platform API")).toBeInTheDocument();
+      expect((await row(/terraform/)).getByText("Models and Platform API")).toBeInTheDocument();
+      expect((await row(/checkout-web/)).queryByText(/Models|Platform API/)).toBeNull();
+    }
+  });
+
+  it("names the owners once the keys' names have their room, and shows their pictures before", async () => {
+    const resize = onScreen({ width: 1320, height: 900 });
+    signedIn();
+    projectData({ members: [projectMember()], keys: [apiKey()] });
+    await renderApp(projectPath("keys"));
+    const cell = await screen.findByRole("gridcell", { name: /checkout-web/ });
+    await waitFor(() => expect(cell).toHaveTextContent("Ada Okafor"));
+    expect(screen.getByText("Owner")).toBeInTheDocument();
+    resize({ width: 1319, height: 900 });
+    expect(cell).not.toHaveTextContent("Ada Okafor");
+    expect(within(cell).getByRole("img", { name: "Ada Okafor" })).toBeInTheDocument();
+    expect(screen.queryByText("Owner")).toBeNull();
   });
 
   it("holds an owner's place in a wide window until their name is in", async () => {
