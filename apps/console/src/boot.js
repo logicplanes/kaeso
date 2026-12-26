@@ -12,7 +12,8 @@
   new MutationObserver(tint).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
 
   const path = location.pathname;
-  // The names of the pages' files, which the entry waits for everywhere but at the sign-in (see pageFiles() in vite.config.ts); the development server has none.
+  // The names of the pages' files, which the console waits for everywhere but at the sign-in: pageFiles() in vite.config.ts
+  // writes them and puts their address here. The development server has none.
   const files = "KAESO_PAGE_FILES";
   if (files.startsWith("/") && path !== "/sign-in") {
     const link = document.createElement("link");
