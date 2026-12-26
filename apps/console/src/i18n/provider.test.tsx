@@ -1,9 +1,15 @@
+import { useEffect, useLayoutEffect } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { change, load, t } from "~/i18n";
+import { queryClient } from "~/query";
 import { signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { I18nProvider } from "./provider";
 
 const PATH = "/settings/account/appearance";
 
@@ -18,6 +24,50 @@ describe("the console's language", () => {
     expect(await screen.findByRole("heading", { name: "Darstellung", level: 1 })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("de");
     expect(window.localStorage.getItem("kaeso:locale")).toBe("de");
+  });
+
+  it("draws no page in another language before that of the account, nor asks for its data twice", async () => {
+    signedIn({ session: whoAmI({ locale: "de" }) });
+    const titles = new Set<string>();
+    const watch = new MutationObserver(() => {
+      for (const h of document.querySelectorAll("h1, h2")) titles.add(h.textContent ?? "");
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await renderApp("/settings/account/profile");
+    await screen.findByRole("heading", { name: "Profil", level: 1 });
+    watch.disconnect();
+    expect([...titles]).not.toContain("Profile");
+    expect(requests("GET", "me")).toHaveLength(1);
+  });
+
+  it("shows a language that is known before the first paint's effects have run", async () => {
+    const acting = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean | undefined };
+    const before = acting.IS_REACT_ACT_ENVIRONMENT;
+    acting.IS_REACT_ACT_ENVIRONMENT = false;
+    const order: string[] = [];
+    function Page() {
+      useEffect(() => void order.push("effects"), []);
+      // As a session that answers at once: after the commit, before what waits for the paint.
+      useLayoutEffect(() => void Promise.resolve().then(() => (order.push("known"), change("de"))), []);
+      return <p>{t("account.appearance", "Appearance")}</p>;
+    }
+    const at = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(at);
+    try {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <I18nProvider initial={await load("en")}>
+            <Page />
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+      await vi.waitFor(() => expect(at).toHaveTextContent("Darstellung"));
+      expect(order.slice(0, 2)).toEqual(["known", "effects"]);
+    } finally {
+      root.unmount();
+      at.remove();
+      acting.IS_REACT_ACT_ENVIRONMENT = before;
+    }
   });
 
   it("loads the page's data again in the new language", async () => {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { stands } from "../../../packages/ui/test/stands";
 import { holdClock, open } from "./support";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "no-preference" });
@@ -18,8 +19,7 @@ test("the phone navigation follows a finger toward its edge, stays when the fing
   const toggle = page.locator("[data-open-nav]").first();
   await toggle.tap();
   const sheet = page.locator("[data-nav-sheet]");
-  await expect(sheet).toBeVisible();
-  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await stands(sheet);
   const touch = await finger(page);
 
   await touch.down(200);

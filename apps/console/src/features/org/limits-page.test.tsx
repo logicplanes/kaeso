@@ -270,7 +270,7 @@ describe("the organization's limits", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "Counts requests in" }));
     await user.click(await screen.findByRole("option", { name: "Checkout assistant" }));
     await user.keyboard("{Escape}");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save limit" }));
     await waitFor(() => expect(requests("PATCH", ONE)).toHaveLength(1));
     const [patch] = requests("PATCH", ONE);
     expect(patch?.body).toEqual({
@@ -363,7 +363,7 @@ describe("the organization's limits", () => {
     };
     await user.click(within(await edit()).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await user.click(within(await edit()).getByRole("button", { name: "Save" }));
+    await user.click(within(await edit()).getByRole("button", { name: "Save limit" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(requests("PATCH", ONE)).toHaveLength(1);
   });
@@ -491,7 +491,7 @@ describe("the organization's limits", () => {
     const amount = within(dialog).getByRole("spinbutton", { name: "Amount" });
     await user.clear(amount);
     await user.type(amount, "100");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save limit" }));
     expect(
       (await notifications().findAllByText("First lower the limits that allow more than this one: the project in Checkout assistant (500).")).length,
     ).toBeGreaterThan(0);

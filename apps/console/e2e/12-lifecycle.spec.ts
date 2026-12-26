@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, NEW_PASSWORD, OWNER, openFirstProject, signInAsOwner, signInWithPassword, stepTo, toastText } from "./support";
+import { expect, test, NEW_PASSWORD, OWNER, openFirstProject, signInAsOwner, signInWithPassword, toastText } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -18,11 +18,10 @@ async function expectNoToasts(page: Page) {
 test("a scheduled organization stays readable without refused requests, sorts first for instance admins, and is restored", async ({ page }) => {
   await openGeneral(page);
   await page.getByRole("button", { name: "Delete organization" }).click();
-  const dialog = page.getByRole("dialog", { name: `Delete ${OWNER.org}` });
+  const dialog = page.getByRole("dialog", { name: "Delete organization?" });
   await expect(dialog.getByText(/it's deleted for good after \d+ days?\./)).toBeVisible();
   await expect(dialog.getByText("Members still see everything, read-only; an owner can restore it.")).toBeVisible();
-  const name = dialog.getByRole("textbox", { name: "Organization name" });
-  await stepTo(dialog, name);
+  const name = dialog.getByRole("textbox", { name: `Type ${OWNER.org} to confirm` });
   await expect(dialog.getByRole("button", { name: "Delete organization" })).toBeDisabled();
   await name.fill(OWNER.org);
   await dialog.getByRole("button", { name: "Delete organization" }).click();
@@ -77,10 +76,8 @@ test("an instance admin deletes a scheduled organization now from the Organizati
 
   await page.goto(`/settings/orgs/${org}/general`);
   await page.getByRole("button", { name: "Delete organization" }).click();
-  const schedule = page.getByRole("dialog", { name: `Delete ${name}` });
-  const typed = schedule.getByRole("textbox", { name: "Organization name" });
-  await stepTo(schedule, typed);
-  await typed.fill(name);
+  const schedule = page.getByRole("dialog", { name: "Delete organization?" });
+  await schedule.getByRole("textbox", { name: `Type ${name} to confirm` }).fill(name);
   await schedule.getByRole("button", { name: "Delete organization" }).click();
   await expect(toastText(page, `${name} is scheduled for deletion`)).toBeVisible();
 
@@ -89,9 +86,8 @@ test("an instance admin deletes a scheduled organization now from the Organizati
   await table.getByRole("row").filter({ hasText: name }).click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: "Restore organization" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Delete now" }).click();
-  const dialog = page.getByRole("dialog", { name: `Delete ${name} now` });
-  const confirm = dialog.getByRole("textbox", { name: "Organization name" });
-  await stepTo(dialog, confirm);
+  const dialog = page.getByRole("dialog", { name: "Delete organization now?" });
+  const confirm = dialog.getByRole("textbox", { name: `Type ${name} to confirm` });
   await expect(dialog.getByRole("button", { name: "Delete now" })).toBeDisabled();
   await confirm.fill(name);
   await dialog.getByRole("button", { name: "Delete now" }).click();
@@ -129,10 +125,8 @@ test("an instance admin manages an organization from its instance page: rename, 
   await expect(page.getByText("2 owners")).toBeVisible();
 
   await page.getByRole("button", { name: "Delete organization" }).click();
-  const schedule = page.getByRole("dialog", { name: "Delete Northwind Logistics" });
-  const typed = schedule.getByRole("textbox", { name: "Organization name" });
-  await stepTo(schedule, typed);
-  await typed.fill("Northwind Logistics");
+  const schedule = page.getByRole("dialog", { name: "Delete organization?" });
+  await schedule.getByRole("textbox", { name: "Type Northwind Logistics to confirm" }).fill("Northwind Logistics");
   await schedule.getByRole("button", { name: "Delete organization" }).click();
   await expect(toastText(page, /^Northwind Logistics will be deleted on /)).toBeVisible();
   await expect(page.getByText(/^Deletion on /)).toBeVisible();

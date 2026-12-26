@@ -224,12 +224,13 @@ export function ModelForm({
       min="0"
       step="0.01"
       prefix={currencySymbol(value.currency)}
+      align="start"
       unit={t("models.unit.perMillionTokens", "per M tokens")}
       description={inOrgCurrency(value[key], value.currency, orgCurrency, rates)}
     />
   );
   return (
-    <div className="flex flex-col gap-20">
+    <div className="flex flex-col gap-16">
       <Input
         label={t("models.field.displayName", "Display name")}
         value={value.display_name}

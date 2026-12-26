@@ -639,6 +639,21 @@ describe("a subtitle beside its title", () => {
     expect(screen.getByText("checkout-worker")).toHaveClass("min-w-0", "shrink", "truncate");
   });
 
+  it("puts a note under both in a row no taller for it, and leaves it out where the row has its second line already", () => {
+    const items = [
+      { id: "a", title: "checkout-web", subtitle: "1rl3Rs…GfOZ" },
+      { id: "b", title: "checkout-worker", subtitle: "KtppSv…KwKG", note: "Platform API" },
+    ];
+    const { rerender } = render(<List aria-label="Keys" keepSubtitle items={items} />);
+    const note = screen.getByText("Platform API");
+    expect(note.parentElement).toContainElement(screen.getByText("KtppSv…KwKG"));
+    expect(note.parentElement).toHaveClass("flex-col");
+    const [plain, noted] = screen.getAllByRole("gridcell");
+    expect(noted?.className).toBe(plain?.className);
+    rerender(<List aria-label="Keys" keepSubtitle density="comfortable" items={items} />);
+    expect(screen.queryByText("Platform API")).toBeNull();
+  });
+
   it("draws its rows on a surface of their own when asked, outside a settings section too", () => {
     render(<List aria-label="Instances" inset items={[{ id: "a", title: "Work", subtitle: "kaeso.example.com" }]} />);
     expect(screen.getByRole("grid", { name: "Instances" })).toHaveClass("rounded-group", "shadow-xs");

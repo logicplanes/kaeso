@@ -69,6 +69,12 @@ export function translateRoutes(router: AnyRouter): void {
   routes = router;
 }
 
+/** Remembers a choice in this browser and shows the console in it. */
+export function change(choice: LocaleChoice): Promise<void> {
+  storeChoice(choice);
+  return show(resolve(choice));
+}
+
 export async function load(next: Locale, instead?: "en"): Promise<Loaded> {
   wanted = next;
   const english: Loaded = { locale: "en", messages: {}, ui: {}, provider };

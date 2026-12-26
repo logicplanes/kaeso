@@ -229,6 +229,13 @@ impl MockGrok {
     pub fn end_sessions(&self) {
         locked(&self.inner.sessions).clear();
     }
+
+    /// Access tokens run out; their refresh tokens still work.
+    pub fn end_access_tokens(&self) {
+        for session in locked(&self.inner.sessions).iter_mut() {
+            session.access = String::from("run out");
+        }
+    }
 }
 
 fn now() -> i64 {

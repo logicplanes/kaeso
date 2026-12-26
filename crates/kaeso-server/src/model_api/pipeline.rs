@@ -620,6 +620,8 @@ pub struct Failure {
     // The provider's 404 is about something the request names, such as a file, while the
     // model is served: a refusal of this request, which holds no route step.
     pub not_found_in_request: bool,
+    // The provider refused an account's token, and another try can end differently.
+    pub renewed: bool,
 }
 
 impl Failure {
@@ -631,6 +633,7 @@ impl Failure {
             provider_said: None,
             dropped: false,
             not_found_in_request: false,
+            renewed: false,
         }
     }
 
@@ -2468,6 +2471,7 @@ async fn tries(
                     provider_said: None,
                     dropped: false,
                     not_found_in_request: false,
+                    renewed: false,
                 }),
                 0,
             );
@@ -2737,7 +2741,7 @@ async fn attempt_pool(
 ) -> (Result<Done, Failure>, u32) {
     let caller = sh.caller;
     let provider = entry.provider.to_string();
-    let pool = match credentials::resolve(
+    let pool = match credentials::pool(
         state,
         OrgId::from_uuid(caller.org_id),
         ProjectId::from_uuid(caller.project_id),
@@ -2746,9 +2750,7 @@ async fn attempt_pool(
     .await
     {
         // A video job is polled and fetched later with the project's first key, so it starts there.
-        Ok(primary) if primary.pool.len() > 1 && sh.kind != RequestKind::Video => {
-            primary.pool.clone()
-        }
+        Ok(pool) if pool.len() > 1 && sh.kind != RequestKind::Video => pool,
         _ => {
             return (
                 attempt_with(state, rec, sh, entry, app_req, at, None).await,
@@ -2808,7 +2810,9 @@ async fn attempt_pool(
     (tried, keys + 1)
 }
 
-// One try with one key of the pool, or the project's own key for `None`.
+// One try with one key of the pool, or the project's own key for `None`. An account whose access
+// token the provider refused is renewed and tried once more, before the pool or the route counts
+// the refusal against it; the second try keeps the first's reservation and the time it has left.
 async fn attempt_with(
     state: &AppState,
     rec: &mut Recording,
@@ -2818,6 +2822,18 @@ async fn attempt_with(
     at: TryAt,
     key: Option<Uuid>,
 ) -> Result<Done, Failure> {
+    let began = tokio::time::Instant::now();
+    let (shared, own) = (Arc::clone(app_req), (**app_req).clone());
+    let tried = in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await;
+    if !matches!(&tried, Err(f) if f.renewed) {
+        return tried;
+    }
+    rec.attempt_failed(Instant::now());
+    let left = at.again.or(rec.step_wait).unwrap_or(Duration::MAX);
+    let at = TryAt {
+        step_timeout: at.step_timeout,
+        again: Some(left.saturating_sub(began.elapsed())),
+    };
     let (shared, own) = (Arc::clone(app_req), (**app_req).clone());
     in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await
 }
@@ -2852,6 +2868,19 @@ async fn hold_pool_key(
             .await;
     }
     true
+}
+
+// A step's timeouts with `left` of its time: for the first byte of a stream, else for the answer.
+fn with_left(timeouts: Timeouts, left: Duration, stream: bool) -> Timeouts {
+    Timeouts {
+        first_byte: timeouts.first_byte.min(left),
+        request: if stream {
+            timeouts.request
+        } else {
+            timeouts.request.min(left)
+        },
+        ..timeouts
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2936,6 +2965,7 @@ async fn attempt(
             provider_said: None,
             dropped: false,
             not_found_in_request: false,
+            renewed: false,
         }
     };
     {
@@ -3021,15 +3051,7 @@ async fn attempt(
     .with_step_override(step_timeout, stream)
     .shortened_to(timeout, stream);
     let timeouts = match again {
-        Some(left) => Timeouts {
-            first_byte: timeouts.first_byte.min(left),
-            request: if stream {
-                timeouts.request
-            } else {
-                timeouts.request.min(left)
-            },
-            ..timeouts
-        },
+        Some(left) => with_left(timeouts, left, stream),
         None => {
             rec.step_wait = Some(if stream {
                 timeouts.first_byte
@@ -3039,12 +3061,19 @@ async fn attempt(
             timeouts
         }
     };
+    let wait = if stream {
+        timeouts.first_byte
+    } else {
+        timeouts.request
+    };
+    let asked = tokio::time::Instant::now();
     let credential = credentials::for_provider_member(
         state,
         OrgId::from_uuid(caller.org_id),
         ProjectId::from_uuid(caller.project_id),
         &eff.provider,
         member,
+        wait,
     )
     .await
     .map_err(|e| match e {
@@ -3076,6 +3105,8 @@ async fn attempt(
             format!("Kaeso cannot renew the {product} account's access right now. Try again shortly."),
         )),
     })?;
+    // What an account's renewal took is part of the step's time.
+    let left_to_send = wait.saturating_sub(asked.elapsed());
     if !credential.is_keyless() {
         rec.outcome().credential_id = Some(credential.id.uuid());
     }
@@ -3515,6 +3546,7 @@ async fn attempt(
             provider_said: None,
             dropped: false,
             not_found_in_request: false,
+            renewed: false,
         }
     };
     let cut_key = output_cap.as_ref().map(OutputCap::cache_key);
@@ -3674,6 +3706,7 @@ async fn attempt(
         .measured(entry)
         .then(|| measurements::Measuring::of(caller.org_id, entry));
     let gathers = streams_upstream && !stream && kind == RequestKind::Generate;
+    let timeouts = with_left(timeouts, left_to_send, stream);
     let deadline = tokio::time::Instant::now() + timeouts.request;
     let late = |_: tokio::time::error::Elapsed| {
         let e = UpstreamError::Timeout("request");
@@ -3775,6 +3808,7 @@ async fn attempt(
             provider_said: None,
             dropped: false,
             not_found_in_request: false,
+            renewed: false,
         }
     };
     let billed = match plan.dialect {
@@ -4188,6 +4222,23 @@ async fn attempt(
                         }
                         Probe::Inconclusive(_) | Probe::Failed(_) => {}
                     }
+                }
+                if err.kind == ErrorKind::Authentication
+                    && account.is_some()
+                    && Box::pin(credentials::renew_refused(
+                        state,
+                        OrgId::from_uuid(caller.org_id),
+                        ProjectId::from_uuid(caller.project_id),
+                        eff.provider.id(),
+                        member,
+                        &credential,
+                        wait.saturating_sub(asked.elapsed()),
+                    ))
+                    .await
+                {
+                    let mut failure = fail(Stage::KeyRefused)(err);
+                    failure.renewed = true;
+                    return Err(failure);
                 }
                 if let Some(mut refused) =
                     refused_custom_key(&err, &eff.provider, credential.is_keyless())

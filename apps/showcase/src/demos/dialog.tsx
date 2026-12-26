@@ -17,7 +17,7 @@ export const meta = {
     ["mod Enter", "Submits from anywhere in the dialog"],
   ],
   a11y: [
-    "Focus moves into the dialog and returns to the trigger when it closes. It lands on the first field (or the control marked data-autofocus); without one, on the primary action, or on the safe one, such as Cancel, when the primary action destroys or is unavailable; then on the first control. Never on the dialog box itself.",
+    "Focus moves into the dialog and returns to the trigger when it closes. It lands on the first field (or the control marked data-autofocus); without one, on the primary action, or on the safe one, such as Cancel, when the primary action destroys or is unavailable; then on the first control. On a touch screen a field to type in never takes it by itself, since that would bring the keyboard up; the dialog has it then.",
     "The title names the dialog; the description is its accessible description.",
     "The footer line appears only while content scrolls under it.",
     "In steps, Continue and Back move focus to the new step's first field, or by the same rule to its primary or safe action when it has none, and the step's number and question are announced.",

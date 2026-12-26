@@ -768,6 +768,7 @@ mod tests {
             provider_said: None,
             dropped: false,
             not_found_in_request: false,
+            renewed: false,
         }
     }
 

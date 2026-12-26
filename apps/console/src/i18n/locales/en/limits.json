@@ -35,7 +35,7 @@
   "limits.observedShort": "{amount} reported by sources",
   "limits.orgGroup": "Organization",
   "limits.orgManage": "Change the {limit} in the organization's settings",
-  "limits.protection.action": "Action",
+  "limits.protection.actionOf": "{rule}: action",
   "limits.protection.after": "After",
   "limits.protection.afterRange": "Each rule trips after 3 to 1,000 requests in a row.",
   "limits.protection.alert": "Alert",
@@ -46,7 +46,7 @@
   "limits.protection.errors": "Repeated errors",
   "limits.protection.errorsHint": "The same error again and again, one a retry can't fix.",
   "limits.protection.factorRange": "A burst is 2 to 100 times the session's usual minute.",
-  "limits.protection.hint": "Brakes for agents that keep going; each rule watches a session's requests through Kaeso in a row.",
+  "limits.protection.hint": "Brakes for agents that keep going; each rule watches one session's requests.",
   "limits.protection.inARow": "in a row",
   "limits.protection.loadFailed": "Agent protection couldn't load",
   "limits.protection.loading": "Loading agent protection",
@@ -79,8 +79,5 @@
   "limits.sortUsed": "Most used",
   "limits.title": "Limits",
   "limits.use": "{kind} use",
-  "limits.whatHint": "Rates refuse requests above them; budgets refuse or alert once used up.",
-  "limits.whatTitle": "What's the limit?",
-  "limits.whoHint": "A request passes its key's, its member's and the project's limits.",
-  "limits.whoTitle": "Who does it apply to?"
+  "limits.whoHint": "A request passes its key's, its member's and the project's limits."
 }

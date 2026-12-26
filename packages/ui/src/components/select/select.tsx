@@ -145,6 +145,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     [ref],
   );
   const byValue = new Map(options.map((o) => [o.value, o]));
+  // An option may stand for nothing in particular, such as "The model's default" with the value "": that is an answer too.
+  const answered = (props.value ?? props.defaultValue) === "" && byValue.has("");
   const textOf = (v: string) => {
     const o = byValue.get(v);
     return o?.textValue ?? (typeof o?.label === "string" ? o.label : v);
@@ -192,7 +194,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         {icon && <Icon icon={icon} size={INPUT_ICON_SIZE[size]} className="text-fg-tertiary group-disabled/trigger:text-fg-disabled" />}
         <BaseSelect.Value
           className={cn(
-            "min-w-0 flex-1 truncate text-left data-placeholder:font-regular data-placeholder:text-fg-tertiary group-disabled/trigger:data-placeholder:text-fg-disabled",
+            "min-w-0 flex-1 truncate text-left",
+            !answered && "data-placeholder:font-regular data-placeholder:text-fg-tertiary group-disabled/trigger:data-placeholder:text-fg-disabled",
             multiple && "flex items-center",
           )}
           placeholder={placeholder}
@@ -210,7 +213,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                 </>
               );
             }
-            return value == null || value === "" ? placeholder : (byValue.get(String(value))?.label ?? String(value));
+            return value == null ? placeholder : (byValue.get(String(value))?.label ?? (value === "" ? placeholder : String(value)));
           }}
         </BaseSelect.Value>
         <BaseSelect.Icon className="flex shrink-0 text-fg-tertiary group-disabled/trigger:text-fg-disabled">

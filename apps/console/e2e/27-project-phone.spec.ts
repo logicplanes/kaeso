@@ -1,4 +1,5 @@
 import { devices, type Browser, type Page } from "@playwright/test";
+import { atRest, stands } from "../../../packages/ui/test/stands";
 import { expect, test, signInToProject } from "./support";
 
 const LONG_KEY = "checkout-web-production-eu-central-frankfurt-blue-green-deployment";
@@ -44,15 +45,10 @@ async function visitAll(browser: Browser, page: Page, places: Place[], device: k
   for (const place of places) {
     await phone.goto(`${origin}${place.path}`);
     await expect(phone.locator("main")).toBeVisible();
-    if (place.dialog) await expect(phone.getByRole("dialog").first()).toBeVisible();
+    if (place.dialog) await stands(phone.getByRole("dialog").first());
     await expect(phone.locator("[aria-busy=true]")).toHaveCount(0);
     await phone.evaluate("document.fonts.ready.then(() => true)");
-    // The console's Trusted Types policy refuses waitForFunction's string predicate; evaluate takes a string.
-    await expect
-      .poll(() =>
-        phone.evaluate("document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity).length"),
-      )
-      .toBe(0);
+    await atRest(phone);
     for (const problem of (await phone.evaluate(sideways(width))) as string[]) problems.push(`${place.name}: ${problem}`);
   }
   await context.close();

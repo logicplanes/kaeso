@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::Duration;
 
 use kaeso_core::id::{CredentialId, OrgId, ProjectId};
 use kaeso_core::provider::AuthMethod;
@@ -6,7 +7,7 @@ use kaeso_core::providers::{CustomAuth, CustomProvider, ProviderRef};
 use kaeso_crypto::{CryptoError, Sealed};
 use kaeso_store::StoreError;
 use kaeso_store::pg::credentials::{self, KeyInUse, SealedRow};
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -186,20 +187,22 @@ pub async fn for_provider(
     project: ProjectId,
     provider: &ProviderRef,
 ) -> Result<std::sync::Arc<Resolved>, ResolveError> {
-    for_provider_member(state, org, project, provider, None).await
+    for_provider_member(state, org, project, provider, None, Duration::MAX).await
 }
 
-/// The project's key for the provider, or with `member` that key of the project's pool.
+/// The project's key for the provider, or with `member` that key of the project's pool. An
+/// account that is due is waited for `within` at most.
 pub async fn for_provider_member(
     state: &AppState,
     org: OrgId,
     project: ProjectId,
     provider: &ProviderRef,
     member: Option<Uuid>,
+    within: Duration,
 ) -> Result<std::sync::Arc<Resolved>, ResolveError> {
     match provider.custom() {
         Some(c) if c.auth() == CustomAuth::None => Ok(std::sync::Arc::new(Resolved::keyless(c))),
-        _ => resolve_member(state, org, project, provider.id(), member)
+        _ => resolve_member(state, org, project, provider.id(), member, within)
             .await
             .map_err(|e| match e {
                 ResolveError::Missing { .. } => ResolveError::Missing {
@@ -216,7 +219,21 @@ pub async fn resolve(
     project: ProjectId,
     provider: &str,
 ) -> Result<std::sync::Arc<Resolved>, ResolveError> {
-    resolve_member(state, org, project, provider, None).await
+    resolve_member(state, org, project, provider, None, Duration::MAX).await
+}
+
+/// The keys the project draws from for the provider, also while its first key can't make requests,
+/// such as an account that is signed out.
+pub async fn pool(
+    state: &AppState,
+    org: OrgId,
+    project: ProjectId,
+    provider: &str,
+) -> Result<Vec<kaeso_store::pg::credentials::PoolMember>, ResolveError> {
+    Ok(cached(state, org, project, provider, None)
+        .await?
+        .pool
+        .clone())
 }
 
 async fn resolve_member(
@@ -225,6 +242,7 @@ async fn resolve_member(
     project: ProjectId,
     provider: &str,
     member: Option<Uuid>,
+    within: Duration,
 ) -> Result<std::sync::Arc<Resolved>, ResolveError> {
     let resolved = cached(state, org, project, provider, member).await?;
     if let Some(stopped) = resolved.stopped {
@@ -238,15 +256,22 @@ async fn resolve_member(
     if let Some(stopped) = account.stopped {
         return Err(stopped.error(product));
     }
+    let now = state.clock.now();
     if !due(
         resolved.method,
         account.expires_at,
         account.earliest_refresh_at,
-        state.clock.now(),
+        now,
     ) {
         touch(state, &resolved);
         return Ok(resolved);
     }
+    // A token that still works leaves the request half of its time when the renewal hangs.
+    let within = if now < account.expires_at {
+        within / 2
+    } else {
+        within
+    };
     renew(
         state,
         Renewal {
@@ -256,7 +281,9 @@ async fn resolve_member(
             member,
             product,
             stale: resolved.clone(),
+            refused: false,
         },
+        within,
     )
     .await?;
     let renewed = cached(state, org, project, provider, member).await?;
@@ -271,6 +298,47 @@ async fn resolve_member(
             Ok(renewed)
         }
     }
+}
+
+/// Renews an account whose access token the provider refused before Kaeso held it for due, such as
+/// one the provider ended early or one noted by a clock that was wrong. Waits `within` at most.
+/// Returns whether another try can end differently: with a new token, or because the account turned
+/// out to be signed out.
+pub async fn renew_refused(
+    state: &AppState,
+    org: OrgId,
+    project: ProjectId,
+    provider: &str,
+    member: Option<Uuid>,
+    refused: &std::sync::Arc<Resolved>,
+    within: Duration,
+) -> bool {
+    if refused.account.is_none() {
+        return false;
+    }
+    let renewal = Renewal {
+        org,
+        project,
+        provider: provider.to_owned(),
+        member,
+        product: product_of(provider),
+        stale: refused.clone(),
+        refused: true,
+    };
+    if let Err(e) = renew(state, renewal, within).await {
+        tracing::info!(error = %e, credential = %refused.id, "an account whose token the provider refused was not renewed");
+    }
+    match cached(state, org, project, provider, member).await {
+        Ok(now) => {
+            now.id == refused.id
+                && (now.account.is_some_and(|a| a.stopped.is_some()) || !same_token(&now, refused))
+        }
+        Err(_) => false,
+    }
+}
+
+fn same_token(a: &Resolved, b: &Resolved) -> bool {
+    a.secret.expose_secret() == b.secret.expose_secret()
 }
 
 /// One of an org's keys by its id, whichever projects use it, with an account's access renewed
@@ -318,6 +386,7 @@ pub async fn by_id(
         method: resolved.method,
         product,
         cached: Some(account),
+        refused: None,
     };
     renew_locked(state, hosts, &locked, time::Duration::ZERO).await?;
     let renewed = read().await?;
@@ -344,18 +413,24 @@ struct Renewal {
     member: Option<Uuid>,
     product: &'static str,
     stale: std::sync::Arc<Resolved>,
+    // The provider refused `stale`'s token, so it is renewed whatever date is noted for it.
+    refused: bool,
 }
 
 // OpenAI rotates the refresh token as it answers, so the answer must be stored even when
 // the request that asked for it is gone: a lost rotation signs the account out at the next
-// renewal. The work runs as its own task, which shutdown waits for, and the request awaits it.
-async fn renew(state: &AppState, renewal: Renewal) -> Result<(), ResolveError> {
+// renewal. The work runs as its own task, which shutdown waits for, and the request awaits it
+// `within` at most; the task then ends without it.
+async fn renew(state: &AppState, renewal: Renewal, within: Duration) -> Result<(), ResolveError> {
     let (done, outcome) = tokio::sync::oneshot::channel();
     let st = state.clone();
     state.in_flight.finish(async move {
         let _ = done.send(renewed(&st, renewal).await);
     });
-    outcome.await.unwrap_or(Ok(()))
+    match tokio::time::timeout(within, outcome).await {
+        Ok(Ok(renewed)) => renewed,
+        Ok(Err(_)) | Err(_) => Ok(()),
+    }
 }
 
 fn outdated(cached: Option<Account>, row: &SealedRow) -> bool {
@@ -372,16 +447,26 @@ fn current(method: AuthMethod, account: Option<Account>, now: OffsetDateTime) ->
 
 // One renewal per credential at a time: the flight keeps this instance's requests from
 // queueing on the database, and the advisory lock with the re-read row keeps other
-// replicas from spending a rotating refresh token twice, which signs the account out.
+// replicas from spending a rotating refresh token twice, which signs the account out. Those who
+// waited for a renewal that failed take its result: asking again, one after another, each would
+// wait as long as the sign-in service takes to fail.
 async fn renewed(state: &AppState, r: Renewal) -> Result<(), ResolveError> {
     let Some(hosts) = state.accounts.hosts(r.stale.method) else {
         return Ok(());
     };
     let org = r.org;
     let id = r.stale.id.uuid();
-    let _flight = state.caches.refreshes.board(&id.to_string()).await;
+    let flight = state.caches.refreshes.board(&id.to_string()).await;
     let cached_now = cached(state, org, r.project, &r.provider, r.member).await?;
-    if current(r.stale.method, cached_now.account, state.clock.now()) {
+    if r.refused {
+        // Another request renewed it meanwhile, or the provider refuses new tokens as well.
+        if !same_token(&cached_now, &r.stale) || state.caches.refused_tokens.contains_key(&id) {
+            return Ok(());
+        }
+    } else if current(r.stale.method, cached_now.account, state.clock.now()) {
+        return Ok(());
+    }
+    if flight.waited() {
         return Ok(());
     }
     let account = Locked {
@@ -390,10 +475,13 @@ async fn renewed(state: &AppState, r: Renewal) -> Result<(), ResolveError> {
         method: r.stale.method,
         product: r.product,
         cached: cached_now.account,
+        refused: r.refused.then(|| r.stale.secret.clone()),
     };
-    renew_locked(state, hosts, &account, time::Duration::ZERO)
-        .await
-        .map(|_| ())
+    if renew_locked(state, hosts, &account, time::Duration::ZERO).await? && r.refused {
+        tracing::info!(credential = %r.stale.id, "renewed an account's access token the provider refused before it was due");
+        state.caches.refused_tokens.insert(id, ()).await;
+    }
+    Ok(())
 }
 
 struct Locked {
@@ -402,6 +490,8 @@ struct Locked {
     method: AuthMethod,
     product: &'static str,
     cached: Option<Account>,
+    // The access token the provider refused, renewed though it isn't due.
+    refused: Option<SecretString>,
 }
 
 // Renews under the credential's lock with its row read again, so two replicas never spend a
@@ -421,11 +511,16 @@ async fn renew_locked(
     let now = state.clock.now();
     let expires_at = row.expires_at.unwrap_or(now);
     let tokens = tokens(&state.keyring, &row)?;
+    // Another gateway may have renewed it since; the provider's word counts for its token alone.
+    let refused = a
+        .refused
+        .as_ref()
+        .is_some_and(|t| t.expose_secret() == tokens.access_token);
     if row.auth_error.is_some()
-        || !due_within(a.method, expires_at, tokens.earliest_refresh_at, now, ahead)
+        || !(refused || due_within(a.method, expires_at, tokens.earliest_refresh_at, now, ahead))
     {
         tx.commit().await.map_err(StoreError::from)?;
-        if outdated(a.cached, &row) {
+        if a.refused.is_some() || outdated(a.cached, &row) {
             forget_org(state, org.uuid()).await;
         }
         return Ok(false);
@@ -641,6 +736,7 @@ pub async fn renew_ahead(state: &AppState) -> Result<crate::jobs::Ran, StoreErro
             method,
             product: product_of(&row.provider),
             cached: None,
+            refused: None,
         };
         let _flight = state.caches.refreshes.board(&row.id.to_string()).await;
         match renew_locked(state, hosts, &account, RENEW_AHEAD).await {

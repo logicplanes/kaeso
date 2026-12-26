@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
-import { ORG, OTHER_PROJECT, PROJECT, project, signedIn } from "~/test/fixtures";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { ORG, OTHER_PROJECT, PROJECT, project, roles as allRoles, signedIn } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { hoverReason, invite, member, notifications, paged, fill } from "~/test/fixtures/org";
 import { signedInReply } from "~/test/fixtures/public";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const PATH = `/settings/orgs/${ORG}/members?invite=true`;
@@ -23,16 +23,13 @@ describe("inviting members", () => {
     on("GET", "orgs/:org/members", paged([member()]));
     on("POST", "orgs/:org/invites", ({ body }: { body: InviteBody }) => invite({ email: body.email }));
     const { user, dialog, router } = await openDialog();
-    expect(within(dialog).getByText("Who are you inviting?")).toBeInTheDocument();
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Add at least one email address");
+    expect(within(dialog).getByText("Each gets a link by email that works for 21 days.")).toBeInTheDocument();
+    await hoverReason(user, within(dialog).getByRole("button", { name: /^Send/ }), "Add at least one email address");
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "Grace@Example.com");
     await user.keyboard("{Enter}");
     expect(await within(dialog).findByText("grace@example.com")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    expect(await within(dialog).findByText("What can they do in the organization?")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("radio", { name: /Developer/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    expect(await within(dialog).findByText("Add the projects they join, each with a role; or add them later.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("combobox", { name: "Role in the organization" }));
+    await user.click(await screen.findByRole("option", { name: /Developer/ }));
     await user.click(within(dialog).getByRole("button", { name: "Add a project" }));
     expect(within(dialog).getByRole("combobox", { name: "Project" })).toHaveTextContent("Checkout assistant");
     await user.click(within(dialog).getByRole("combobox", { name: "Role in the project" }));
@@ -46,16 +43,55 @@ describe("inviting members", () => {
     expect(router.state.location.search).toEqual({});
   });
 
-  it("takes an address that was typed but not added yet when Continue is pressed", async () => {
+  it("sends to an address that was typed but not added yet", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member()]));
+    on("POST", "orgs/:org/invites", ({ body }: { body: InviteBody }) => invite({ email: body.email }));
     const { user, dialog } = await openDialog();
     await user.type(within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    expect(await within(dialog).findByText("What can they do in the organization?")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Back" }));
-    expect(await within(dialog).findByText("grace@example.com")).toBeInTheDocument();
-    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
+    expect(await notifications().findByText("Invitation sent to grace@example.com")).toBeInTheDocument();
+    expect(requests("POST", "orgs/:org/invites").map((r) => (r.body as InviteBody).email)).toEqual(["grace@example.com"]);
+  });
+
+  it("says when roles and projects can't be loaded, and loads them again", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged([member()]));
+    const down = apiError(503, "unavailable", "The gateway is starting.");
+    on("GET", "orgs/:org/roles", down);
+    on("GET", "orgs/:org/projects", down);
+    const { user, dialog } = await openDialog();
+    expect(await within(dialog).findByText("The roles couldn't load")).toBeInTheDocument();
+    expect(await within(dialog).findByText("The projects couldn't load")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Loading…")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("The organization has no projects yet.")).not.toBeInTheDocument();
+    await user.type(within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Send invitation" }), "The roles couldn't load");
+
+    on("GET", "orgs/:org/roles", page(allRoles));
+    on("GET", "orgs/:org/projects", page([project()]));
+    for (const again of within(dialog).getAllByRole("button", { name: "Try again" })) await user.click(again);
+    expect(await within(dialog).findByRole("combobox", { name: "Role in the organization" })).toHaveTextContent("Member");
+    expect(await within(dialog).findByRole("button", { name: "Add a project" })).toBeInTheDocument();
+  });
+
+  it("says nothing it doesn't know yet, and keeps the room of what is on its way", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged([member()]));
+    const arrive: (() => void)[] = [];
+    const late = (answer: unknown) => () => new Promise((resolve) => arrive.push(() => resolve(answer)));
+    on("GET", "orgs/:org/roles", late(page(allRoles)));
+    on("GET", "orgs/:org/projects", late(page([project()])));
+    const { dialog } = await openDialog();
+    expect(within(dialog).queryByText("The organization has no projects yet.")).not.toBeInTheDocument();
+    const add = within(dialog).getByRole("button", { name: "Add a project" });
+    expect(add).toBeDisabled();
+    const described = "Sees the organization and its members; works in the projects they are added to.";
+    expect(dialog.querySelector(`[data-text="${described}"]`)).toBeInTheDocument();
+
+    act(() => arrive.forEach((go) => go()));
+    expect(await within(dialog).findByText(described)).toBeInTheDocument();
+    await waitFor(() => expect(add).toBeEnabled());
   });
 
   it("adds a project and takes it out again", async () => {
@@ -64,8 +100,6 @@ describe("inviting members", () => {
     const { user, dialog } = await openDialog();
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
     await user.keyboard("{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Add a project" }));
     await user.click(within(dialog).getByRole("button", { name: "Remove this project" }));
     expect(within(dialog).queryByRole("combobox", { name: "Project" })).not.toBeInTheDocument();
@@ -86,8 +120,6 @@ describe("inviting members", () => {
     const { user, dialog } = await openDialog();
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
     await user.keyboard("{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Add a project" }));
     await user.click(within(dialog).getByRole("button", { name: "Add a project" }));
     const second = () => within(dialog).getAllByRole("combobox", { name: "Project" })[1] as HTMLElement;
@@ -119,8 +151,6 @@ describe("inviting members", () => {
     const { user, dialog } = await openDialog();
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
     await user.keyboard("{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Send invitation" }));
     const again = await screen.findByRole("dialog", { name: "Sign in again to continue" });
     await user.click(within(again).getByRole("button", { name: "Cancel" }));
@@ -147,13 +177,24 @@ describe("inviting members", () => {
     const { user, dialog } = await openDialog();
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "a@example.com, b@example.com");
     await user.keyboard("{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Send 2 invitations" }));
     const again = await screen.findByRole("dialog", { name: "Sign in again to continue" });
     await fill(user, within(again).getByLabelText("Password"), "correct horse battery");
     await user.click(within(again).getByRole("button", { name: "Sign in" }));
     expect(await notifications().findByText("2 invitations sent")).toBeInTheDocument();
     expect(requests("POST", "orgs/:org/invites").map((r) => (r.body as InviteBody).email)).toEqual(["a@example.com", "b@example.com", "b@example.com"]);
+  });
+
+  it("sends nothing when Enter is pressed once more after an address", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged([member()]));
+    on("POST", "orgs/:org/invites", ({ body }: { body: InviteBody }) => invite({ email: body.email }));
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com{Enter}{Enter}");
+    expect(within(dialog).getByText("grace@example.com")).toBeInTheDocument();
+    expect(requests("POST", "orgs/:org/invites")).toHaveLength(0);
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    expect(await notifications().findByText("Invitation sent to grace@example.com")).toBeInTheDocument();
   });
 
   it("refuses text that isn't an email address", async () => {
@@ -163,16 +204,15 @@ describe("inviting members", () => {
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace");
     await user.keyboard("{Enter}");
     expect(await within(dialog).findByText("Not an email address; remove it or fix it")).toBeInTheDocument();
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "grace isn't an email address");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    expect(within(dialog).getByText("Who are you inviting?")).toBeInTheDocument();
+    await hoverReason(user, within(dialog).getByRole("button", { name: /^Send/ }), "grace isn't an email address");
+    await user.click(within(dialog).getByRole("button", { name: /^Send/ }));
+    expect(requests("POST", "orgs/:org/invites")).toHaveLength(0);
     await user.click(within(dialog).getByRole("button", { name: "Remove grace" }));
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    expect(await within(dialog).findByText("What can they do in the organization?")).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Send invitation" })).not.toHaveAttribute("aria-disabled", "true"));
   });
 
-  it("stays on the addresses while the one being typed isn't an email address, whichever key moves on", async () => {
+  it("sends nothing while the one being typed isn't an email address, whichever key is pressed", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member()]));
     const { user, dialog } = await openDialog();
@@ -180,10 +220,9 @@ describe("inviting members", () => {
     await fill(user, field, "ada@example.com");
     await user.keyboard("{Enter}");
     await user.type(field, "bob");
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "bob isn't an email address");
+    await hoverReason(user, within(dialog).getByRole("button", { name: /^Send/ }), "bob isn't an email address");
     await user.click(field);
     await user.keyboard("{Meta>}{Enter}{/Meta}");
-    expect(within(dialog).getByText("Who are you inviting?")).toBeInTheDocument();
     expect(requests("POST", "orgs/:org/invites")).toHaveLength(0);
   });
 
@@ -197,11 +236,9 @@ describe("inviting members", () => {
     const emails = within(dialog).getByRole("textbox", { name: "Email addresses" });
     await user.click(emails);
     await user.paste("A@example.com, taken@example.com; b@example.com nope bad a@example.com");
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "nope, bad aren't email addresses");
+    await hoverReason(user, within(dialog).getByRole("button", { name: /^Send/ }), "nope, bad aren't email addresses");
     await user.click(within(dialog).getByRole("button", { name: "Remove nope" }));
     await user.click(within(dialog).getByRole("button", { name: "Remove bad" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Send 3 invitations" }));
     expect((await notifications().findAllByText("taken@example.com: Already a member.")).length).toBeGreaterThan(0);
     expect(await notifications().findByText("2 invitations sent")).toBeInTheDocument();
@@ -217,8 +254,6 @@ describe("inviting members", () => {
     on("POST", "orgs/:org/invites", apiError(422, "invalid_request", "That address can't be invited.", { param: "email" }));
     const { user, dialog } = await openDialog();
     await user.type(within(dialog).getByRole("textbox", { name: "Email addresses" }), "a@example.com{Enter}b@example.com{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Send 2 invitations" }));
     expect((await notifications().findAllByText("a@example.com: That address can't be invited.")).length).toBeGreaterThan(0);
     expect((await notifications().findAllByText("b@example.com: That address can't be invited.")).length).toBeGreaterThan(0);
@@ -233,8 +268,6 @@ describe("inviting members", () => {
     );
     const { user, dialog } = await openDialog();
     await user.type(within(dialog).getByRole("textbox", { name: "Email addresses" }), "a@example.com{Enter}b@example.com{Enter}c@example.com{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Send 3 invitations" }));
     expect((await notifications().findAllByText("Kaeso is busy; try again.")).length).toBeGreaterThan(0);
     expect(notifications().queryByText(/b@example.com:/)).not.toBeInTheDocument();
@@ -250,8 +283,6 @@ describe("inviting members", () => {
     const { user, dialog, router } = await openDialog();
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
     await user.keyboard("{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     on("POST", "orgs/:org/invites", apiError(401, "authentication", "Sign in to continue."));
     on("GET", "auth/session", apiError(401, "authentication", "Sign in to continue."));
     await user.click(await within(dialog).findByRole("button", { name: "Send invitation" }));
@@ -265,8 +296,6 @@ describe("inviting members", () => {
     const { user, dialog } = await openDialog();
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
     await user.keyboard("{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     expect(await within(dialog).findByText("The organization has no projects yet.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Add a project" })).not.toBeInTheDocument();
   });
@@ -277,8 +306,6 @@ describe("inviting members", () => {
     const { user, dialog } = await openDialog();
     await fill(user, within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
     await user.keyboard("{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Add a project" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Project" }));
     await user.click(await screen.findByRole("option", { name: "Support triage" }));

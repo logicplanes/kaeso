@@ -500,7 +500,7 @@ function TwoFactorDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-20">
+      <div className="flex flex-col gap-16">
         {s ? (
           <div className="flex flex-col items-start gap-20 sm:flex-row">
             <QRCode value={s.otpauth_uri} label={t("account.qrCode", "QR code to add Kaeso to an authenticator app")} />

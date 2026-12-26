@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
+import { atRest, stands } from "../../../packages/ui/test/stands";
 import { expect, test, expectSignedIn, NEW_PASSWORD, OWNER, openFirstProject, signInAsOwner, signInWithPassword } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -45,15 +46,6 @@ interface Geometry {
 
 const IN_PAGE = `
 window.kaesoResize = {
-  frame: () => new Promise((resolve) => requestAnimationFrame(resolve)),
-  async still() {
-    const busy = () =>
-      document.querySelector("[data-resizing], [data-starting-style], [data-arriving], [data-ending-style]") ||
-      document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
-    await this.frame();
-    while (busy()) await this.frame();
-    await this.frame();
-  },
   start() {
     const box = [...document.querySelectorAll("[role=dialog]")].find((d) => d.querySelector("[data-dialog-frame]"));
     const samples = [];
@@ -100,13 +92,11 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript({ content: IN_PAGE });
 });
 
-const still = (page: Page) => page.evaluate("window.kaesoResize.still()");
-
 async function record(page: Page, act: () => Promise<unknown>): Promise<Motion> {
-  await still(page);
+  await atRest(page);
   await page.evaluate("window.kaesoResize.start()");
   await act();
-  await still(page);
+  await atRest(page);
   return (await page.evaluate("window.kaesoResize.stop()")) as Motion;
 }
 
@@ -116,7 +106,7 @@ const onPhone = (page: Page) => page.evaluate<boolean>(`matchMedia("(pointer: co
 
 async function atTheFoot(dialog: Locator) {
   // It has come up from below only then.
-  await still(dialog.page());
+  await atRest(dialog.page());
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
   expect(Math.abs(g.bottom - FLOAT)).toBeLessThanOrEqual(1);
@@ -132,7 +122,7 @@ const heldTop = async (page: Page) => ((await onPhone(page)) ? null : anchorTop(
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   if (await onPhone(page)) return atTheFoot(dialog);
   // A dialog just opened is still on its last pixels of the way, and says so by its motion, not by `data-resizing`.
-  await still(page);
+  await atRest(page);
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
   expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);
@@ -215,21 +205,41 @@ for (const viewport of [
       // A phone is a finger, too: a window this narrow with a mouse has its dialogs where every window has them.
       test.use({ colorScheme, hasTouch: viewport.name === "phone" });
 
-      test("deleting logs: each step at its own height, there and back, with the dialog's top edge (on a phone its foot) held throughout", async ({ page }) => {
+      test("a window with a field starts in it; on a phone no field takes the focus by itself, which would bring the keyboard up", async ({ page }) => {
+        await signInAsOwner(page);
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.goto("/settings/account/profile");
+        await page.evaluate(
+          `document.addEventListener("focusin", (e) => { if (e.target.matches("input, textarea")) document.documentElement.setAttribute("data-e2e-typed", ""); })`,
+        );
+        await page.getByRole("button", { name: "Change email" }).click();
+        const dialog = page.getByRole("dialog", { name: "Change email" });
+        const phone = viewport.name === "phone";
+        await stands(dialog);
+        await expect(phone ? dialog : dialog.getByLabel("New email")).toBeFocused();
+        await expect(page.locator("html[data-e2e-typed]")).toHaveCount(phone ? 0 : 1);
+        await dialog.getByLabel("New email").fill("someone@example.com");
+        await expect(dialog.getByLabel("New email")).toBeFocused();
+      });
+
+      test("connecting an identity provider: each step at its own height, there and back, with the dialog's top edge (on a phone its foot) held throughout", async ({ page }) => {
         await signInAsOwner(page);
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         const org = /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
-        await page.goto(`/settings/orgs/${org}/logging?tab=deletions`);
-        await page.getByRole("button", { name: "Delete logs" }).click();
-        const dialog = page.getByRole("dialog", { name: "Delete request logs" });
-        await dialog.getByRole("button", { description: /^Period$/ }).click();
-        await page.getByRole("option", { name: "Last 7 days" }).click();
+        await page.goto(`/settings/orgs/${org}/security`);
+        await page.getByRole("button", { name: "Connect an identity provider" }).click();
+        const dialog = page.getByRole("dialog", { name: "Connect an identity provider" });
+        await dialog.getByLabel("Issuer URL").fill("https://login.example.com");
         const heights = [(await anchoredAtNaturalSize(page, dialog)).height];
-        for (const heading of ["From which projects?", "Type delete to confirm"]) {
+        for (const heading of ["Which app signs people in?", "Which email domains sign in with it?"]) {
           const motion = await record(page, () => footerButton(dialog, "Continue").click());
           await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
           if (moved(motion)) expectAnchoredAndSmooth(motion, await heldTop(page));
           heights.push((await anchoredAtNaturalSize(page, dialog)).height);
+          if (heights.length > 2) break;
+          await dialog.getByLabel("Client id").fill("kaeso-console");
+          await dialog.getByLabel("Client secret").fill("a-secret-of-the-app");
+          await anchoredAtNaturalSize(page, dialog);
         }
         const back = await record(page, () => footerButton(dialog, "Back").click());
         const top = await heldTop(page);

@@ -102,11 +102,11 @@ export function useUnsaved(changed: boolean, param: string | readonly string[] =
   };
 }
 
-/** A dialog's `unsaved`: the question, once something in it was changed. */
-export const askIf = (changed: boolean): UnsavedQuestion | undefined => (changed ? question() : undefined);
+/** A dialog's `unsaved`: the question once something in it was changed, and `null` while nothing would be lost. */
+export const askIf = (changed: boolean): UnsavedQuestion | null => (changed ? question() : null);
 
 /** `askIf` the fields differ from what the dialog opened with; the dialog mounts anew on every open. */
-export function useEdited(fields: unknown): UnsavedQuestion | undefined {
+export function useEdited(fields: unknown): UnsavedQuestion | null {
   const now = JSON.stringify(fields);
   const [first] = useState(now);
   return askIf(now !== first);

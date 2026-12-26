@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, RolePicker, Select, StepDialog, TagInput, Text, icons } from "@logicplanes/kaeso-ui";
+import { Button, Field, RolePicker, Select, Skeleton, StepDialog, TagInput, Text, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { isApiError, type ApiError } from "~/api/errors";
 import { orgProjectsQuery } from "~/api/queries/projects";
+import { rolesQuery } from "~/api/queries/rights";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgGiver } from "~/auth/givers";
 import { projectRightsQuery, useSession } from "~/auth/session";
@@ -11,8 +12,9 @@ import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
-import { roleOptions, rolesOfScope, useRoles } from "~/kaeso/roles";
+import { roleOptions, rolesOfScope } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
+import { LoadFailed } from "./load-failed";
 
 export type ProjectRole = { project_id: string; role: string };
 
@@ -33,7 +35,8 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
   const projects = useQuery(orgProjectsQuery(org));
   const session = useSession();
   const cat = useCatalogue(org);
-  const allRoles = useRoles(org);
+  const rolesLoad = useQuery(rolesQuery(org));
+  const allRoles = rolesLoad.data;
   const giver = useOrgGiver(org);
   const queryClient = useQueryClient();
   const [emails, setEmails] = useState<string[]>(from ? [from.email] : []);
@@ -45,6 +48,9 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
   const orgRoles = rolesOfScope(allRoles, "org");
   const projectRoles = rolesOfScope(allRoles, "project");
   const available = projects.data ?? [];
+  // Until the names are here, an id would stand in the field.
+  const onTheirWay = (value: string) => [{ value, label: t("org.invite.loading", "Loading…") }];
+  const chosen = orgRoles?.find((r) => r.id === role);
 
   const send = useApiMutation({
     mutationFn: async (batch: Batch) => {
@@ -83,6 +89,7 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
   const typed = [...new Set([...emails, ...draft.split(/[\s,;]+/).flatMap((e) => (e ? [e.toLowerCase()] : []))])];
   const invalid = typed.filter((e) => !looksLikeEmail(e));
   const nextProject = available.find((p) => !roles.some((r) => r.project_id === p.id));
+  const rolesFailed = t("org.invite.rolesFailed", "The roles couldn't load");
   const reason = !typed.length
     ? t("org.invite.addEmail", "Add at least one email address")
     : invalid.length
@@ -90,7 +97,9 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
           count: invalid.length,
           addresses: invalid.join(", "),
         })
-      : undefined;
+      : rolesLoad.isLoadingError
+        ? rolesFailed
+        : undefined;
 
   return (
     <StepDialog
@@ -99,93 +108,125 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
       unsaved={unsaved}
       title={t("org.invite.title", "Invite members")}
       submitLabel={
-        emails.length > 1
-          ? t("org.invite.sendMany", "{count, plural, one {Send # invitation} other {Send # invitations}}", { count: emails.length })
+        typed.length > 1
+          ? t("org.invite.sendMany", "{count, plural, one {Send # invitation} other {Send # invitations}}", { count: typed.length })
           : t("org.invite.send", "Send invitation")
       }
       submitting={send.isPending}
-      onSubmit={() => !reason && send.mutate({ emails, sent: [], refused: [] })}
+      onSubmit={() => !reason && send.mutate({ emails: typed, sent: [], refused: [] })}
       steps={[
         {
-          id: "who",
-          title: t("org.invite.who", "Who are you inviting?"),
-          description: t("org.invite.whoHint", "Type or paste one or more addresses; each link works for 21 days."),
+          id: "invite",
+          description: t("org.invite.whoHint", "Each gets a link by email that works for 21 days."),
           blockedReason: reason,
           content: (
-            <TagInput
-              label={t("org.invite.emails", "Email addresses")}
-              placeholder={t("org.invite.emailExample", "name@example.com")}
-              value={emails}
-              onValueChange={(next) => setEmails([...new Set(next.map((e) => e.toLowerCase()))])}
-              onInputValueChange={setDraft}
-              validate={(e) => looksLikeEmail(e) || t("org.invite.notAnEmail", "Not an email address; remove it or fix it")}
-            />
-          ),
-        },
-        {
-          id: "role",
-          title: t("org.invite.role", "What can they do in the organization?"),
-          description: t("org.invite.roleHint", "Their role; you can change it, or customize their rights, once they join."),
-          content: (
-            <RolePicker
-              aria-label={t("org.invite.orgRole", "Role in the organization")}
-              roles={roleOptions(cat, orgRoles, giver)}
-              value={role}
-              onValueChange={setRole}
-            />
-          ),
-        },
-        {
-          id: "projects",
-          title: t("org.invite.projects", "Which projects?"),
-          description: t("org.invite.projectsHint", "Add the projects they join, each with a role; or add them later."),
-          content: (
-            <div className="flex flex-col gap-12">
-              {roles.map((pr, i) => (
-                <div key={pr.project_id} className="flex items-center gap-8">
-                  <div className="min-w-0 flex-1 basis-140">
-                    <Select
-                      aria-label={common.project()}
-                      fullWidth
-                      value={pr.project_id}
-                      onValueChange={(project_id) => setRoles(roles.map((r, j) => (j === i ? { ...r, project_id } : r)))}
-                      options={available
-                        .filter((p) => p.id === pr.project_id || !roles.some((r) => r.project_id === p.id))
-                        .map((p) => ({ value: p.id, label: p.name }))}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1 basis-140">
-                    <RolePicker
-                      appearance="select"
-                      aria-label={t("org.invite.projectRole", "Role in the project")}
-                      fullWidth
-                      value={pr.role}
-                      onValueChange={(next) => setRoles(roles.map((r, j) => (j === i ? { ...r, role: next } : r)))}
-                      roles={roleOptions(cat, projectRoles, held[i]?.data ? { held: held[i].data.rights, isOwner: giver.isOwner } : null)}
-                    />
-                  </div>
-                  <Button
-                    variant="ghost"
-                    icon={icons.close}
-                    aria-label={t("org.invite.removeProject", "Remove this project")}
-                    size="sm"
-                    onClick={() => setRoles(roles.filter((_, j) => j !== i))}
-                  />
-                </div>
-              ))}
-              {nextProject ? (
-                <div className="flex">
-                  <Button size="sm" leadingIcon={icons.add} onClick={() => setRoles([...roles, { project_id: nextProject.id, role: "developer" }])}>
-                    {t("org.invite.addProject", "Add a project")}
-                  </Button>
-                </div>
+            <div className="flex flex-col gap-16">
+              {/* Enter ends an address here, so one press too many must not send the invitations. */}
+              <div role="presentation" onKeyDown={(e) => e.key === "Enter" && !e.metaKey && !e.ctrlKey && e.stopPropagation()}>
+                <TagInput
+                  label={t("org.invite.emails", "Email addresses")}
+                  placeholder={t("org.invite.emailExample", "name@example.com")}
+                  value={emails}
+                  onValueChange={(next) => setEmails([...new Set(next.map((e) => e.toLowerCase()))])}
+                  onInputValueChange={setDraft}
+                  validate={(e) => looksLikeEmail(e) || t("org.invite.notAnEmail", "Not an email address; remove it or fix it")}
+                  description={t("org.invite.emailsHint", "One or more, separated by commas or spaces.")}
+                />
+              </div>
+              {rolesLoad.isLoadingError ? (
+                <LoadFailed size="sm" query={rolesLoad} title={rolesFailed} />
               ) : (
-                roles.length === 0 && (
-                  <Text variant="small" tone="secondary">
-                    {t("org.invite.noProjects", "The organization has no projects yet.")}
-                  </Text>
-                )
+                <div className="flex flex-col gap-6">
+                  <RolePicker
+                    appearance="select"
+                    label={t("org.invite.orgRole", "Role in the organization")}
+                    fullWidth
+                    roles={allRoles ? roleOptions(cat, orgRoles, giver) : onTheirWay(role)}
+                    value={role}
+                    onValueChange={setRole}
+                  />
+                  {allRoles ? (
+                    chosen?.description && (
+                      <Text variant="small" tone="secondary">
+                        {chosen.description}
+                      </Text>
+                    )
+                  ) : (
+                    // The lines of what Member says of itself, so nothing under it moves when the roles arrive.
+                    <Text variant="small">
+                      <Skeleton
+                        text={t("rights.role.org.member.description", "Sees the organization and its members; works in the projects they are added to.")}
+                      />
+                    </Text>
+                  )}
+                </div>
               )}
+              <Field label={t("org.invite.projects", "Projects")} optional>
+                {projects.isLoadingError ? (
+                  <LoadFailed size="sm" query={projects} title={t("orgHome.projectsFailed", "The projects couldn't load")} />
+                ) : (
+                  <div className="flex flex-col gap-12">
+                    {roles.map((pr, i) => (
+                      <div key={pr.project_id} className="flex flex-wrap items-center gap-8 sm:flex-nowrap">
+                        <div className="min-w-0 flex-1 basis-full sm:basis-140">
+                          <Select
+                            aria-label={common.project()}
+                            fullWidth
+                            value={pr.project_id}
+                            onValueChange={(project_id) => setRoles(roles.map((r, j) => (j === i ? { ...r, project_id } : r)))}
+                            options={
+                              projects.data
+                                ? available
+                                    .filter((p) => p.id === pr.project_id || !roles.some((r) => r.project_id === p.id))
+                                    .map((p) => ({ value: p.id, label: p.name }))
+                                : onTheirWay(pr.project_id)
+                            }
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1 basis-140">
+                          <RolePicker
+                            appearance="select"
+                            aria-label={t("org.invite.projectRole", "Role in the project")}
+                            fullWidth
+                            value={pr.role}
+                            onValueChange={(next) => setRoles(roles.map((r, j) => (j === i ? { ...r, role: next } : r)))}
+                            roles={
+                              allRoles
+                                ? roleOptions(cat, projectRoles, held[i]?.data ? { held: held[i].data.rights, isOwner: giver.isOwner } : null)
+                                : onTheirWay(pr.role)
+                            }
+                          />
+                        </div>
+                        <Button
+                          variant="ghost"
+                          icon={icons.close}
+                          aria-label={t("org.invite.removeProject", "Remove this project")}
+                          size="sm"
+                          onClick={() => setRoles(roles.filter((_, j) => j !== i))}
+                        />
+                      </div>
+                    ))}
+                    {nextProject || !projects.data ? (
+                      <div className="flex">
+                        <Button
+                          size="sm"
+                          leadingIcon={icons.add}
+                          disabled={!nextProject}
+                          onClick={() => nextProject && setRoles([...roles, { project_id: nextProject.id, role: "developer" }])}
+                        >
+                          {t("org.invite.addProject", "Add a project")}
+                        </Button>
+                      </div>
+                    ) : (
+                      roles.length === 0 && (
+                        <Text variant="small" tone="secondary">
+                          {t("org.invite.noProjects", "The organization has no projects yet.")}
+                        </Text>
+                      )
+                    )}
+                  </div>
+                )}
+              </Field>
             </div>
           ),
         },
