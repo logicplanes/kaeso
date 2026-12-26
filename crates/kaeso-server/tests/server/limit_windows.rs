@@ -704,6 +704,7 @@ async fn a_rolling_budget_says_when_a_request_that_fits_it_can_try_again() {
             succeeded: true,
             requests: 1,
             tool_calls: 0,
+            write: uuid::Uuid::nil(),
         },
     )
     .await

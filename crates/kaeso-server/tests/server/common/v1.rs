@@ -84,10 +84,15 @@ pub struct Env {
 impl Env {
     // Another gateway of the same install: the same databases, Valkey, clock and mock provider.
     pub async fn second_gateway(&self) -> App {
+        self.second_gateway_with(&[]).await
+    }
+
+    pub async fn second_gateway_with(&self, own: &[(&str, &str)]) -> App {
         let extra: Vec<(&str, &str)> = self
             .extra
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
+            .chain(own.iter().copied())
             .collect();
         self.app.second_instance_with(&self.services, &extra).await
     }
