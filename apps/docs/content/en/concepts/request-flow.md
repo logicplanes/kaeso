@@ -34,7 +34,7 @@ Kaeso translates every request rather than passing it through, and sends it once
 
 The gateway reads the API key from `x-api-key`, `x-goog-api-key` or `xi-api-key`, or else from `Authorization: Bearer`. The key decides the project, and acts there with the rights of its member or service account.
 
-The key needs inference access, and its owner needs the right `api.request`. An organization's platform keys never call models. After too many requests with unknown keys from one address, that address gets 429 for a while.
+The key must be able to call models, and its owner needs the right `api.request`. An organization's platform keys never call models. After too many requests with unknown keys from one address, that address gets 429 for a while.
 
 ## The request
 

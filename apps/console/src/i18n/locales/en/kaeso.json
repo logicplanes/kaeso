@@ -141,6 +141,7 @@
   "kaeso.createKey.forServiceAccount": "Service account {name}",
   "kaeso.createKey.inference": "Models",
   "kaeso.createKey.keyFor": "For {name}.",
+  "kaeso.createKey.keyForMember": "For {name}; it acts as them and calls models only.",
   "kaeso.createKey.limit": "Limit",
   "kaeso.createKey.limitNumber": "Limit {number}",
   "kaeso.createKey.nameHint": "Shown in request logs and alerts.",

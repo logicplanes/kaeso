@@ -230,7 +230,7 @@ Ein Modell, das keine Inhalte erzeugt, nennt als Ausgabemodalität, was es erzeu
 
 ## Schlüssel
 
-Senden Sie einen API-Schlüssel mit Inferenzzugriff in einem dieser Header, an jedem Endpunkt:
+Senden Sie einen API-Schlüssel, der Modelle aufrufen darf, in einem dieser Header, an jedem Endpunkt:
 
 ```text
 Authorization: Bearer sk-kso-…
@@ -326,7 +326,7 @@ Ein Browser erlaubt einer Webseite den Aufruf eines anderen Origins nur, wenn di
 Die SDKs von OpenAI und Anthropic laufen im Browser nur, wenn die App `dangerouslyAllowBrowser: true` übergibt.
 
 > [!WARNING]
-> Wer eine Seite nutzt, kann den Schlüssel darin lesen. Geben Sie einer Browser-App einen eigenen Schlüssel nur mit Inferenzzugriff, kurzer Laufzeit, nur den nötigen Modellen und engen Limits. Oder lassen Sie Ihr eigenes Backend kurzlebige Schlüssel ausgeben ([API-Schlüssel](../console/api-keys.md)).
+> Wer eine Seite nutzt, kann den Schlüssel darin lesen. Geben Sie einer Browser-App einen eigenen Schlüssel, der nur Modelle aufruft, mit kurzer Laufzeit, nur den nötigen Modellen und engen Limits. Oder lassen Sie Ihr eigenes Backend kurzlebige Schlüssel ausgeben ([API-Schlüssel](../console/api-keys.md)).
 
 ## Was Kaeso nicht tut
 

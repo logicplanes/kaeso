@@ -380,7 +380,7 @@ export function ItemDialog({
         footer={
           <>
             {canManage && (
-              <Button className="mr-auto" variant="danger-secondary" onClick={() => setRemoving(true)}>
+              <Button className="mr-auto foot:basis-full" variant="danger-secondary" onClick={() => setRemoving(true)}>
                 {t("project.datasets.removeItem", "Remove item")}
               </Button>
             )}

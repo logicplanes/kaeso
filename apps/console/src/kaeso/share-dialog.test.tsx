@@ -188,6 +188,11 @@ describe("sharing a page as a read-only link", () => {
     await user.click(await screen.findByRole("button", { name: "Share" }));
     const dialog = await screen.findByRole("dialog", { name: "Share a read-only link" });
     await user.clear(within(dialog).getByRole("textbox", { name: "Title" }));
+    const create = within(dialog).getByRole("button", { name: "Create link" });
+    await hoverReason(user, create, "Give the link a title");
+    await user.click(create);
+    await user.type(within(dialog).getByRole("textbox", { name: "Title" }), " ");
+    expect(create, "spaces are no title").toHaveAttribute("aria-disabled", "true");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Share a read-only link" })).not.toBeInTheDocument());
     expect(requests("POST", LINKS)).toHaveLength(0);

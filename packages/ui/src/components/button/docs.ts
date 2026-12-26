@@ -8,7 +8,7 @@ export const docs = {
       count: "A count after the label.",
       disabledReason:
         "Why the button is disabled, shown as a tooltip and read out as the button's description. The button stays focusable so people can reach it.",
-      fullWidth: "Fills the width of its container.",
+      fullWidth: "Fills the width of its container; in a dialog or sheet on a phone it is 48px high, as the buttons at the foot are.",
       download:
         "With `href`, saves the file the link points to under this name instead of opening it, such as a generated image (`blob:` and `data:` links included).",
       href: "Renders a link that looks like the button.",

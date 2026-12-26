@@ -230,7 +230,7 @@ A model that makes no content lists what it makes as its output modality, in Ope
 
 ## Keys
 
-Send an API key with inference access in one of these headers, on any endpoint:
+Send an API key that can call models in one of these headers, on any endpoint:
 
 ```text
 Authorization: Bearer sk-kso-…
@@ -326,7 +326,7 @@ A browser lets a web page call another origin only when that origin answers with
 The OpenAI and Anthropic SDKs refuse to run in a browser unless the app passes `dangerouslyAllowBrowser: true`.
 
 > [!WARNING]
-> Everyone who uses a page can read the key it holds. Give a browser app its own key with inference access only, a short expiry, only the models it needs and tight limits. Or have your own backend hand out short-lived keys ([API keys](../console/api-keys.md)).
+> Everyone who uses a page can read the key it holds. Give a browser app its own key that calls nothing but models, a short expiry, only the models it needs and tight limits. Or have your own backend hand out short-lived keys ([API keys](../console/api-keys.md)).
 
 ## What Kaeso doesn't do
 

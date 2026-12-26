@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { listOf } from "./list";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 
 const titled = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
@@ -64,12 +65,16 @@ export const DIALECTS: Record<string, string> = {
 };
 export const dialectLabel = (d: string) => DIALECTS[d] ?? d;
 
-const ACCESS: Record<string, () => string> = {
-  inference: () => t("format.access.inference", "Inference"),
-  platform: () => t("format.access.platform", "Platform"),
-  both: () => t("format.access.both", "Inference + platform"),
-};
-export const accessLabel = (a: string) => ACCESS[a]?.() ?? titled(a);
+/** What a key can call, in the words of the form that creates one. */
+export function accessLabel(access: string, tools = false): string {
+  const known = ["inference", "platform", "both"].includes(access);
+  return listOf([
+    ...(known ? [] : [titled(access)]),
+    ...(access === "inference" || access === "both" ? [t("kaeso.createKey.inference", "Models")] : []),
+    ...(tools ? [t("kaeso.createKey.tools", "Tools")] : []),
+    ...(access === "platform" || access === "both" ? [t("kaeso.createKey.platform", "Platform API")] : []),
+  ]);
+}
 
 const API = "API";
 const SOURCES: Record<string, () => string> = {

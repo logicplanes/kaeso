@@ -111,7 +111,8 @@ export function buttonClasses({
     shape === "pill" && trailing && variant !== "link" && TRAILING_ICON_PADDING[size],
     variant === "link" && "-mx-2 h-auto rounded-code px-2 align-baseline outline-offset-0",
     KAESO_BUTTON_VARIANTS.variant[variant].classes,
-    fullWidth && "w-full",
+    // Under a thumb a full-width button in a layer is as high as the buttons at its foot.
+    fullWidth && "w-full foot:in-data-phone-layer:min-h-48",
   );
 }
 

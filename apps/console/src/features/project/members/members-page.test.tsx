@@ -452,7 +452,7 @@ describe("MemberSheet", () => {
 
     await user.click(within(sheet).getByRole("button", { name: "Create key" }));
     const dialog = await screen.findByRole("dialog", { name: /Create key/ });
-    expect(dialog).toHaveTextContent("For Grace Hopper.");
+    expect(dialog).toHaveTextContent("For Grace Hopper; it acts as them and calls models only.");
     expect(within(dialog).queryByRole("combobox", { name: "For" })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Create key/ })).not.toBeInTheDocument());
