@@ -37,19 +37,20 @@ flowchart LR
 | Gateway Deployment and Service | The `kaeso-gateway` image, 2 replicas, ready on `/readyz` and alive on `/healthz` at port 8080. It runs as a non-root user with a read-only root file system, no capabilities and no privilege escalation, as the Compose package runs it |
 | Metrics Service | Port 9100 alone, so no Ingress or route ever reaches the metrics. A `ServiceMonitor` for the Prometheus Operator is optional |
 | Console Deployment and Service | The `kaeso-console` image at port 3000, read-only, with scratch space for Caddy |
+| Edge Deployment and Service | Optional, for a tunnel or load balancer that knows no paths: one address at port 8080 that sends each path to the gateway or the console ([without an Ingress](#without-an-ingress)) |
 | Migration Job | `kaeso-instance migrate`, as a Helm hook before an install or upgrade reaches the gateways, so they never migrate side by side, or after it when it starts a bundled PostgreSQL or ClickHouse. It waits up to a minute for each to start |
 | Ingress, or HTTPRoute | The APIs to the gateway and every other path to the console, on one host; with `apiUrl`, a second one for [the model API's own hostname](../domains-and-tls.md#with-the-helm-chart) |
-| PodDisruptionBudgets, HorizontalPodAutoscaler | At most one gateway and one console down at a time; scaling the gateways on CPU is optional |
+| PodDisruptionBudgets, HorizontalPodAutoscaler | At most one gateway, one console and one edge down at a time; scaling the gateways on CPU is optional |
 | Secret `<release>-generated` | The master keys the chart made, and the bundled stores' passwords |
 | Bundled stores | Optional single StatefulSets of PostgreSQL, ClickHouse and Valkey, each on its own, with the images the Compose package pins |
-| NetworkPolicies | Optional, one for each bundled store: only the gateway, and for PostgreSQL and ClickHouse the migration Job, reach it, and the store opens no connection |
+| NetworkPolicies | Optional, one for each bundled store: only the gateway, and for PostgreSQL and ClickHouse the migration Job, reach it, and the store opens no connection. The edge's lets it connect only to the gateway, the console and DNS |
 
 The [updater](../upgrades.md#the-updater) drives Docker and isn't part of the chart; a Helm install updates with `helm upgrade`.
 
 ## Before you start
 
 - A cluster with Kubernetes 1.30 or later, and Helm 3.14 or later.
-- An ingress controller, or an implementation of the Gateway API, and a certificate for the domain, such as one cert-manager makes.
+- An ingress controller, an implementation of the Gateway API, or [a tunnel or load balancer](#without-an-ingress), and a certificate for the domain, such as one cert-manager makes.
 - PostgreSQL, Valkey or Redis with `maxmemory-policy noeviction`, and ClickHouse when you keep [request logs](../installation.md#choose-how-to-keep-request-logs). Production clusters use managed services or operators; the bundled stores are for trying Kaeso out.
 - An SMTP server ([email](../email.md)).
 
@@ -184,13 +185,53 @@ Streams can stay silent for minutes, and image and audio uploads run to 64 MiB. 
 
 For the Gateway API, set `httpRoute.enabled` and `httpRoute.parentRefs` to your Gateway, and `ingress.enabled` to false. `httpRoute.timeouts`, such as `{ request: "0s" }`, turns the route's timeout off where your implementation supports it.
 
+## Without an Ingress
+
+A tunnel, or a load balancer that knows no paths, forwards a hostname to one address. Pointed at the console's Service, it brings up the sign-in page, but every call to `/platform` or `/v1` gets the console's page instead of an answer. `edge.enabled: true` adds the one address it needs: the Service `<release>-edge`, whose pods run `kaeso-edge` from the console's image. It sends each path to the gateway or the console as the Ingress does, passes streams on unbuffered, and serves the host of `apiUrl` too. With an Ingress or an HTTPRoute you don't need it, and it can also run beside one.
+
+For a Cloudflare Tunnel whose `cloudflared` pods run in the namespace `cloudflared`:
+
+```yaml title="values.yaml"
+ingress:
+  enabled: false
+edge:
+  enabled: true
+  trustedProxies: 10.244.0.0/16 # your pod network
+  clientIpHeaders: CF-Connecting-IP
+networkPolicy:
+  enabled: true
+  edgeClients:
+    - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cloudflared } }
+```
+
+In the tunnel, set the service of the public hostname `kaeso.example.com` to `http://kaeso-edge.kaeso:8080`, and that of `apiUrl`'s host to the same. The edge speaks HTTP: TLS ends at Cloudflare or your load balancer.
+
+### The client's address
+
+[Allowed networks](../../console/api-keys.md#allowed-networks), limits by address and the logs go by the client's address, which only the proxy in front of the edge knows.
+
+- **Nothing set:** the edge believes no header, whoever sends it. Every request then counts as coming from the tunnel's pod, so allowed networks refuse everyone, and wrong keys from one client throttle all of them.
+- **`edge.trustedProxies`** names the networks whose word the edge takes, such as your pod network. Whoever can connect to the edge from there can name any address, so let only the tunnel connect: `networkPolicy.edgeClients` above does that where the network plugin enforces policies. The chart refuses a network of all addresses.
+- **`edge.clientIpHeaders`** names the header, `X-Forwarded-For` by default. Take one the proxy always sets itself: Cloudflare puts the client into `CF-Connecting-IP`. The edge reads `X-Forwarded-For` from the right, so what a client wrote into it doesn't count either ([settings of the edge](index.md#settings-of-the-edge)).
+- **`gateway.trustedProxies`** has to cover the edge's pods, or the gateway takes the edge for the client. Its default does in most clusters; add your pod network when it has public addresses.
+
+For a cloud load balancer, set `edge.service.type: LoadBalancer`, with its `annotations`, `loadBalancerClass` and `loadBalancerSourceRanges`. If it passes connections on, `edge.service.externalTrafficPolicy: Local` keeps the client's address, and `trustedProxies` stays empty. If it is an HTTP proxy that writes `X-Forwarded-For`, name its network.
+
+### Updates and several gateways
+
+An upgrade replaces the edge's pods one at a time, and a stopping one lets its streams run on, up to `edge.terminationGracePeriodSeconds`. The edge reaches the gateways through their Service, which gives each new connection to one that is ready. When a gateway refuses a connection, the edge tries again for a little over a second. It never sends a model request again that may have reached a gateway.
+
+### Path rules of your own
+
+A tunnel or proxy with path rules can do without the edge. Send `/v1`, `/v1beta`, `/v2`, `/platform`, `/mcp`, `/oauth`, `/ingest`, `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`, each with everything below it, to `<release>-gateway:8080`, and every other path to `<release>-console:3000`. Compare the list with this page when you upgrade, since a release can add a path. The gateway reads the client only from `X-Forwarded-For`, from the networks in `gateway.trustedProxies`.
+
 ## Settings
 
 The chart sets what Kubernetes decides, and you set the rest:
 
 - `gateway.env` takes [settings](../configuration.md#settings) as variables, such as `KAESO_CORS_ALLOWED_ORIGINS`; `gateway.extraEnv` and `gateway.extraEnvFrom` take them in Kubernetes' own form, such as from a Secret.
 - `gateway.config` takes settings in the configuration file's form, such as `{ upstream: { request_timeout: 900s } }`. The chart renders it to a TOML file and restarts the gateways when it changes.
-- `gateway.trustedProxies` names the networks whose `X-Forwarded-For` the gateway believes. Its default covers the private ranges most pod networks use; name your ingress controller's pod network to be exact.
+- `gateway.trustedProxies` names the networks whose `X-Forwarded-For` the gateway believes. Its default covers the private ranges most pod networks use; name your ingress controller's pod network to be exact, and with [the edge](#without-an-ingress) that of the edge's pods.
 - `searchEngines: true` lets search engines and AI crawlers index the sign-in page ([search engines](../domains-and-tls.md#search-engines)). The chart passes it to the gateway and the console, and refuses `KAESO_SEARCH_ENGINES` in `gateway.env` and `search_engines` in `gateway.config`, which would reach the gateway alone.
 - `serviceAccount.annotations` gives the pods a cloud identity, such as `eks.amazonaws.com/role-arn`.
 
@@ -222,7 +263,7 @@ migrations:
     create: true
 ```
 
-These Istio policies refuse everything in the namespace `kaeso` but what the release `kaeso` needs. The gateway and the Job reach the bundled stores, the ingress controller in the namespace `ingress` reaches the gateway and the console, and Prometheus in `monitoring` reaches the metrics. Both need a sidecar too, because Istio knows a caller's namespace only from its certificate:
+These Istio policies refuse everything in the namespace `kaeso` but what the release `kaeso` needs. The gateway and the Job reach the bundled stores, the ingress controller in the namespace `ingress` reaches the gateway and the console, and Prometheus in `monitoring` reaches the metrics. With [the edge](#without-an-ingress), add its namespace `kaeso` and your tunnel's to those that reach ports 3000 and 8080. All of them need a sidecar too, because Istio knows a caller's namespace only from its certificate:
 
 ```yaml title="policies.yaml"
 apiVersion: security.istio.io/v1
@@ -330,7 +371,7 @@ helm rollback kaeso --namespace kaeso
 
 ## What was validated
 
-CI renders the chart with its default values, its bundled values and every mix of bundled stores and stores of your own, and checks the manifests against Kubernetes' schemas. On a kind cluster it installs the chart with the bundled stores and the images of the change, opens the setup link, sends a request to a mock provider and finds it in the request log, then upgrades while requests keep running and checks that none failed. With NetworkPolicies on, it checks that a pod with the gateway's labels reaches each bundled store and one with the migration's reaches PostgreSQL and ClickHouse, while a pod without those labels, or with them in another namespace, reaches none. It then switches Valkey to one of its own and checks that the other stores kept their data and passwords, and turns the bundled ClickHouse off and on again and finds the earlier requests in it. A second install bundles only Valkey, with its NetworkPolicy, in a namespace that enforces the restricted Pod Security Standard, and serves a request with PostgreSQL and ClickHouse of its own (`e2e/kubernetes`). Its migration runs as a service account of its own. A third install starts the migration Job before the stores are ready, on a ClickHouse volume whose first start was interrupted, and serves and logs a request. The policies under [service mesh](#service-mesh) were tried by hand with Istio 1.32 on a kind cluster. The chart has not been installed on a managed cluster such as EKS, GKE or AKS.
+CI renders the chart with its default values, its bundled values and every mix of bundled stores and stores of your own, and checks the manifests against Kubernetes' schemas. On a kind cluster it installs the chart with the bundled stores and the images of the change, opens the setup link, sends a request to a mock provider and finds it in the request log, then upgrades while requests keep running, to the gateway and through the edge, and checks that none failed. Through the edge it also opens the console, reads a stream, and checks that a caller can't choose its own address. With NetworkPolicies on, it checks that a pod with the gateway's labels reaches each bundled store and one with the migration's reaches PostgreSQL and ClickHouse, while a pod without those labels, or with them in another namespace, reaches none. It then switches Valkey to one of its own and checks that the other stores kept their data and passwords, and turns the bundled ClickHouse off and on again and finds the earlier requests in it. A second install bundles only Valkey, with its NetworkPolicy, in a namespace that enforces the restricted Pod Security Standard, and serves a request with PostgreSQL and ClickHouse of its own (`e2e/kubernetes`). Its migration runs as a service account of its own. A third install starts the migration Job before the stores are ready, on a ClickHouse volume whose first start was interrupted, and serves and logs a request. The policies under [service mesh](#service-mesh) were tried by hand with Istio 1.32 on a kind cluster. The chart has not been installed on a managed cluster such as EKS, GKE or AKS.
 
 ## Next steps
 

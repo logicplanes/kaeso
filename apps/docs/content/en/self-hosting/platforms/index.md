@@ -61,7 +61,7 @@ The managed stacks on AWS and Google Cloud are not one click: you choose a regio
 
 ## Settings of the edge
 
-`kaeso-edge` listens on `PORT`, 8080 by default, and reads these variables. Each template sets what its platform needs; set them yourself when you run the edge elsewhere.
+`kaeso-edge` listens on `PORT`, 8080 by default, and reads these variables. Each template sets what its platform needs; set them yourself when you run the edge elsewhere. The Helm chart has [an edge of its own](kubernetes.md#without-an-ingress), which trusts no proxy until you name one.
 
 | Variable | Default | What it does |
 | --- | --- | --- |

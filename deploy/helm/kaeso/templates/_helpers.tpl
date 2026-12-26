@@ -336,6 +336,22 @@ sign-in of agents and what sources report. Everything else is the console's.
 {{- concat (include "kaeso.modelApiPaths" . | fromJsonArray) (list "/platform" "/mcp" "/oauth" "/ingest" "/.well-known/oauth-authorization-server" "/.well-known/oauth-protected-resource") | toJson -}}
 {{- end -}}
 
+{{/* A list as the edge takes it: separated by spaces, whether it was written with commas or spaces. */}}
+{{- define "kaeso.spaced" -}}
+{{- . | replace "," " " | splitList " " | compact | join " " -}}
+{{- end -}}
+
+{{/* The proxies whose headers the edge believes. A network of every address would let each caller choose its own. */}}
+{{- define "kaeso.edgeTrustedProxies" -}}
+{{- $networks := include "kaeso.spaced" .Values.edge.trustedProxies -}}
+{{- range splitList " " $networks -}}
+{{- if hasSuffix "/0" . -}}
+{{- fail (printf "edge.trustedProxies holds %s, so every caller could choose its own address: name the network of the tunnel or load balancer in front of the edge" .) -}}
+{{- end -}}
+{{- end -}}
+{{- $networks -}}
+{{- end -}}
+
 {{/* A bundled store's StatefulSet volume claim. */}}
 {{- define "kaeso.bundledClaim" -}}
 volumeClaimTemplates:
