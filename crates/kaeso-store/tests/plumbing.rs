@@ -1318,9 +1318,15 @@ async fn new_sessions_read_only(admin: &mut sqlx::PgConnection, database: &str, 
     .unwrap();
 }
 
+// A refused write, or a new connection that finds its server read-only, makes every pool in the
+// process check its older connections. A test that expects its own first write to be refused can't
+// overlap either in another test, so each test that causes one holds this.
+static REFUSALS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 // A standby still answers, and would serve reads, until a write is refused on it.
 #[tokio::test]
 async fn a_pool_and_its_locks_keep_no_connection_to_a_server_that_takes_no_writes() {
+    let _alone = REFUSALS.lock().await;
     let s = TestServices::start().await;
     let (mut admin, database) = database_of(&s).await;
     new_sessions_read_only(&mut admin, &database, true).await;
@@ -1343,10 +1349,6 @@ async fn a_pool_and_its_locks_keep_no_connection_to_a_server_that_takes_no_write
     pool.close().await;
     s.cleanup().await;
 }
-
-// A refused write makes every pool in the process check its older connections, so a test that
-// expects its own first write to be refused can't overlap another test's refusal.
-static REFUSALS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[tokio::test]
 async fn a_write_refused_as_read_only_replaces_every_connection_opened_before_it() {

@@ -51,6 +51,9 @@ async fn model_requests_are_measured() {
         )
         .await;
     }
+    // A reply under no limit ends before its request is charged, which is when its tokens, cost and
+    // times are counted.
+    env.app.state.in_flight.settled().await;
     let text = handle.render();
     for needle in [
         "kaeso_auth_failures_total{method=\"api_key\",reason=\"throttled\"} 1",
@@ -133,6 +136,7 @@ async fn model_requests_are_measured() {
         Some(messages("house-model-7", "Hi")),
     )
     .await;
+    env.app.state.in_flight.settled().await;
     let text = handle.render();
     assert!(
         text.contains("provider=\"anthropic\",model=\"custom\"}"),
