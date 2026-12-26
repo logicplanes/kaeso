@@ -846,7 +846,7 @@
 /* A key beside a row's name is never cut: with less room the start that every key shares gives way, then the key. */
 @utility key-start {
   @container subtitle (width < 9rem) {
-    display: none;
+    text-indent: -7ch;
   }
 }
 @utility key-whole {
@@ -2350,9 +2350,17 @@
     border-start-end-radius: 8px;
     border-end-end-radius: 8px;
   }
-  /* Each day reaches a pixel under the next one: where a day's width is a fraction of a pixel, a line of the plate showed between them. */
-  .k-cal td:has(+ :is(.k-range-middle, .k-range-end)) {
-    box-shadow: 1px 0 var(--k-fill-2);
+  /* The range is one surface: where a day ends between two pixels, a line of the plate showed. A strip lies under each seam. */
+  .k-cal {
+    isolation: isolate;
+  }
+  .k-cal td:has(+ :is(.k-range-middle, .k-range-end))::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0 -2px 0 auto;
+    width: 4px;
+    background: var(--k-fill-2);
+    content: "";
   }
   .k-cal td.k-range-start:is(.k-range-end, :last-child, :has(+ .invisible)),
   .k-cal td.k-range-end:is(:first-child, .invisible + td) {

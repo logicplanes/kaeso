@@ -314,12 +314,16 @@ export const KeyDisplay = forwardRef<HTMLSpanElement, KeyDisplayProps>(function 
   ref,
 ) {
   const t = useUiText();
-  const start = /^sk-kso-/.exec(redacted)?.[0] ?? "";
   return (
     <span ref={ref} className={cn("group/key inline-flex max-w-full min-w-0 items-center gap-8", className)}>
-      <span className={cn("min-w-0 truncate mono text-small key-whole", state === "active" ? "text-fg" : "text-fg-secondary")}>
-        {start && <span className="key-start">{start}</span>}
-        {redacted.slice(start.length)}
+      <span
+        className={cn(
+          "min-w-0 truncate mono text-small key-whole",
+          redacted.startsWith("sk-kso-") && "key-start",
+          state === "active" ? "text-fg" : "text-fg-secondary",
+        )}
+      >
+        {redacted}
       </span>
       {stateBadge && state !== "active" && <Badge tone={KEY_TONE[state] === "warning" ? "warning" : "neutral"}>{stateLabels(t)[state]}</Badge>}
       {access && <Badge tone="outline">{accessLabels(t)[access]}</Badge>}

@@ -132,6 +132,70 @@ test("disabling a key can be undone, and a disabled key is refused", async ({ pa
   expect((await request.get("/v1/models", { headers: { authorization: `Bearer ${secret}` } })).status()).toBe(200);
 });
 
+test("a key's sheet lies flush in the page's card, its actions keep the edges of its text, and a question over it dims both once", async ({ page }) => {
+  await openKeys(page);
+  await row(page, "checkout-web").click();
+  const sheet = page.getByRole("dialog", { name: "checkout-web" });
+  await expect(sheet.getByRole("link", { name: "See requests" })).toBeVisible();
+
+  const corners = () =>
+    sheet.evaluate((el) => {
+      const round = (of: Element) => ((s) => [s.borderTopRightRadius, s.borderBottomRightRadius])(getComputedStyle(of));
+      const card = document.querySelector('[data-app-frame="screen"] main')!;
+      const [a, b] = [el.getBoundingClientRect(), card.getBoundingClientRect()];
+      return { flush: [a.top - b.top, a.right - b.right, a.bottom - b.bottom].map(Math.round), sheet: round(el), card: round(card) };
+    });
+  const web = await corners();
+  expect(web.flush).toEqual([0, 0, 0]);
+  expect(web.sheet).toEqual(web.card);
+  await page.evaluate(() => document.documentElement.style.setProperty("--k-shell-corner", "18px"));
+  expect((await corners()).sheet, "in the app for Mac").toEqual(["18px", "18px"]);
+
+  const edges = await sheet.evaluate((el) => {
+    const icon = (name: string) => el.querySelector(`[aria-label="${name}"] svg`)!.getBoundingClientRect();
+    const link = [...el.querySelectorAll("a")].find((a) => a.textContent === "See requests")!;
+    return {
+      right: Math.abs(icon("Key actions").right - icon("Close").right),
+      left: Math.abs(link.querySelector("svg")!.getBoundingClientRect().left - el.querySelector("dt")!.getBoundingClientRect().left),
+    };
+  });
+  expect(edges.right, "Key actions under Close").toBeLessThanOrEqual(3);
+  expect(edges.left, "See requests under the labels").toBeLessThanOrEqual(3);
+
+  const light = async () => {
+    const box = (await sheet.boundingBox())!;
+    const at = [
+      { x: 4, y: 450 },
+      { x: box.x + 6, y: 450 },
+    ];
+    const shot = (await page.screenshot()).toString("base64");
+    return page.evaluate(
+      async ({ shot, at }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${shot}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const drawing = canvas.getContext("2d")!;
+        drawing.drawImage(image, 0, 0);
+        const scale = image.width / innerWidth;
+        return at.map(({ x, y }) => drawing.getImageData(x * scale, y * scale, 1, 1).data[1]!);
+      },
+      { shot, at },
+    );
+  };
+  const before = await light();
+  await sheet.getByRole("button", { name: "Key actions" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  const question = page.getByRole("alertdialog", { name: "Archive key?" });
+  await expect(question).toBeVisible();
+  await expect.poll(async () => (await light())[0]! / before[0]!).toBeLessThan(0.95);
+  const [ground, plate] = (await light()).map((l, i) => l / before[i]!) as [number, number];
+  expect(Math.abs(plate - ground), `the sheet keeps ${plate} of its light, the page ${ground}`).toBeLessThan(0.02);
+  await question.getByRole("button", { name: "Cancel" }).click();
+});
+
 test("archiving says what happens and moves the key out of the list", async ({ page }) => {
   await openKeys(page);
   await row(page, "checkout-web").click();
