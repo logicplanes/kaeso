@@ -18,7 +18,9 @@ import { ShownPage, ShownPlace } from "./shown-place";
 // Under this the panel would leave the page less than the 768px it has always had, so it starts hidden.
 const PANEL_FROM = 1080;
 
-const ShellListeners = lazy(() => import("./listeners"));
+const listeners = () => import("./listeners");
+// Asked once more when it fails, for the reason lazy-ready.tsx gives.
+const ShellListeners = lazy(() => listeners().catch(listeners));
 const settingsSidebar = lazyModule(() => import("./settings-sidebar"), { base: () => import.meta.url });
 
 if (location.pathname.startsWith("/settings")) preload(settingsSidebar);

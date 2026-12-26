@@ -13,6 +13,7 @@ export function DeleteAliasDialog({
   org,
   project,
   alias,
+  unreadable = false,
   open,
   onOpenChange,
   onDeleted,
@@ -20,6 +21,7 @@ export function DeleteAliasDialog({
   org: string;
   project: string;
   alias: Pick<AliasView, "id" | "name"> & Partial<Pick<AliasView, "spelled_like" | "shadows_model">>;
+  unreadable?: boolean | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted?: (() => void) | undefined;
@@ -46,12 +48,18 @@ export function DeleteAliasDialog({
       tone="danger"
       title={t("models.alias.deleteTitle", "Delete alias?")}
       description={
-        other !== undefined && !more && !alias.shadows_model
-          ? tRich("models.alias.deleteReaches", "Requests that send {name} then reach {other}: only case, underscores or hyphens differ.", {
+        unreadable
+          ? tRich("models.alias.deleteUnreadable", "The route of {name} is lost for good; requests are refused, unless a model has the same name.", {
               name: <Named>{alias.name}</Named>,
-              other: <Named>{other}</Named>,
             })
-          : tRich("models.alias.deleteHint", "Requests that send {name} are refused, unless a model has the same name.", { name: <Named>{alias.name}</Named> })
+          : other !== undefined && !more && !alias.shadows_model
+            ? tRich("models.alias.deleteReaches", "Requests that send {name} then reach {other}: only case, underscores or hyphens differ.", {
+                name: <Named>{alias.name}</Named>,
+                other: <Named>{other}</Named>,
+              })
+            : tRich("models.alias.deleteHint", "Requests that send {name} are refused, unless a model has the same name.", {
+                name: <Named>{alias.name}</Named>,
+              })
       }
       confirmLabel={t("models.alias.delete", "Delete alias")}
       loading={remove.isPending}

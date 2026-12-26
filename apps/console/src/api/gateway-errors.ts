@@ -75,6 +75,8 @@ const messages = (): Rule[] => [
   rule("errors.bearerKey", () => t("errors.bearerKey", "Send the key as `Authorization: Bearer <key>`.")),
   rule("errors.keyNoPlatformAccess", () => t("errors.keyNoPlatformAccess", "This key has no Platform API access; use a key with platform access.")),
   rule("errors.keyNoToolAccess", () => t("errors.keyNoToolAccess", "This key has no tool access; use a key with tool access to call tools.")),
+  rule("errors.keyCallsNoModels", () => t("errors.keyCallsNoModels", "This key can't call models; use one that can to run evals.")),
+  // An older gateway says it with these words.
   rule("errors.keyNoInferenceAccess", () =>
     t("errors.keyNoInferenceAccess", "This key has no inference access; use a key with inference access to run evals."),
   ),
@@ -999,7 +1001,7 @@ const messages = (): Rule[] => [
     t("errors.aliasUnreadable", "This version of Kaeso can't read the alias `{alias}`, which a newer one saved; update Kaeso to use it.", v),
   ),
   rule("errors.aliasUnreadableUses", (v) =>
-    t("errors.aliasUnreadableUses", "The alias `{alias}` uses this model, but this version of Kaeso can't read its route; update Kaeso first.", v),
+    t("errors.aliasUnreadableUses", "Kaeso can't read the alias `{alias}`, which uses this model; update Kaeso or delete the alias.", v),
   ),
   rule("errors.aliasOnlyWithRoute", () => t("errors.aliasOnlyWithRoute", "Send `alias` only with `route`.")),
   rule("errors.routeModel", () => t("errors.routeModel", "This model is not in the project's catalogue.")),
@@ -1541,6 +1543,8 @@ const messages = (): Rule[] => [
   rule("errors.modelApi.platformKey", () =>
     t("errors.modelApi.platformKey", "Org platform keys manage Kaeso through the Platform API and cannot call models. Use a project API key."),
   ),
+  rule("errors.modelApi.keyCallsNoModels", () => t("errors.modelApi.keyCallsNoModels", "This API key can't call models. Create one that can.")),
+  // An older gateway says it with these words.
   rule("errors.modelApi.platformOnly", () =>
     t("errors.modelApi.platformOnly", "This API key has Platform API access only. Create a key with inference access to call models."),
   ),

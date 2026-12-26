@@ -1,14 +1,14 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { ORIGIN, test, type Answers } from "./answers";
-import { file, shell } from "./build";
+import { file, late, shell } from "./build";
 
 const PATH = "/orgs/org_northwind/projects/proj_checkout/logs";
 const SHOWS = "gpt-5.4-mini";
 const ELSEWHERE = "http://elsewhere.example/";
 
 /** Opens the console with one of its files on its way for as long as the test wants, or gone from the server. */
-async function open(browser: Browser, answers: Answers, { waitsFor, gone }: { waitsFor?: string; gone?: string }) {
-  answers.serve(ORIGIN + PATH, true);
+async function open(browser: Browser, answers: Answers, { path = PATH, waitsFor, gone }: { path?: string; waitsFor?: string; gone?: string }) {
+  answers.serve(ORIGIN + path, true);
   const context = await browser.newContext();
   const tab = await context.newPage();
   const consoles: number[] = [];
@@ -39,7 +39,7 @@ async function open(browser: Browser, answers: Answers, { waitsFor, gone }: { wa
     await route.fulfill({ contentType, body }).catch(() => {});
   });
   await tab.goto(ELSEWHERE);
-  await tab.goto(ORIGIN + PATH, { waitUntil: "commit" });
+  await tab.goto(ORIGIN + path, { waitUntil: "commit" });
   if (waitsFor) {
     await isAsked;
     // The frame that stands in for the page comes from the console's own code, which has asked for the rest by then.
@@ -92,6 +92,33 @@ for (const [what, waitsFor] of Object.entries(ON_THEIR_WAY)) {
     await tab.context().close();
   });
 }
+
+// What the page shows or does only with the part.
+const PARTS: Record<keyof typeof late, (tab: Page) => Promise<unknown>> = {
+  "release-banner": (tab) => expect(tab.locator("main").getByText("Running now")).toBeVisible(),
+  // A key pressed before they are there is lost.
+  listeners: (tab) =>
+    expect(async () => {
+      await tab.keyboard.press("?");
+      await expect(tab.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 }),
+};
+
+for (const part of ["release-banner", "listeners"] as const)
+  test(`after a link that leads nowhere, the page has its part "${part}", which was still on its way, and doesn't say that one is missing`, async ({
+    browser,
+    answers,
+  }) => {
+    const { tab, arrives } = await open(browser, answers, { path: "/orgs/org_northwind", waitsFor: late[part] });
+    await expect(tab.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+    await Promise.all([tab.waitForResponse(`${ELSEWHERE}nothing`), press(tab, `${ELSEWHERE}nothing`)]);
+    // Long enough for a failure to show; nothing in the page says that one didn't come.
+    await tab.waitForTimeout(500);
+    arrives();
+    await PARTS[part](tab);
+    await expect(tab.getByText("Part of the console couldn't load")).toHaveCount(0);
+    await tab.context().close();
+  });
 
 test("a file that is gone, as after an update, reloads the console once, and at once", async ({ browser, answers }) => {
   const { tab, consoles, missed } = await open(browser, answers, { gone: shell.own });

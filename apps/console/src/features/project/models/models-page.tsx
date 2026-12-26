@@ -26,7 +26,7 @@ import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { docsPage } from "~/format/docs";
 import type { CatalogueModelView, RetiringModelView } from "~/api/generated/types";
 import { api, data } from "~/api/client";
-import { aliasesQuery, catalogueQuery, retiringQuery } from "~/api/queries/models";
+import { aliasListQuery, catalogueQuery, retiringQuery } from "~/api/queries/models";
 import { projectCatalogue } from "~/api/queries/invalidation";
 import { projectPricesQuery } from "~/api/queries/prices";
 import { useApiMutation } from "~/auth/mutation";
@@ -130,7 +130,8 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
     if (asks) setAdding(true);
   }
   const catalogue = useQuery(catalogueQuery(org, project));
-  const aliases = useQuery(aliasesQuery(org, project));
+  const aliases = useQuery(aliasListQuery(org, project));
+  const aliasCount = aliases.data ? aliases.data.data.length + aliases.data.unreadable.length : 0;
   const retiring = useQuery(retiringQuery(org, project));
   const retiringById = useMemo(() => new Map((retiring.data?.data ?? []).map((m) => [m.id, m])), [retiring.data]);
   const prices = useOrgPrices(org);
@@ -369,7 +370,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
               <Tabs.Tab value="catalogue" {...(catalogue.data ? { count: catalogue.data.length } : {})}>
                 {t("models.catalogue", "Catalogue")}
               </Tabs.Tab>
-              <Tabs.Tab value="aliases" {...(aliases.data ? { count: aliases.data.length } : {})}>
+              <Tabs.Tab value="aliases" {...(aliases.data ? { count: aliasCount } : {})}>
                 {t("models.aliases", "Aliases")}
               </Tabs.Tab>
               <Tabs.Tab value="prices">{t("models.prices.title", "Prices")}</Tabs.Tab>
@@ -389,8 +390,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                 {t("models.prices.set", "Set price")}
               </Button>
             ) : undefined
-          ) : (tab === "catalogue" && bare) || (tab === "aliases" && aliases.isSuccess && aliases.data.length === 0) ? undefined : phone &&
-            tab === "catalogue" ? (
+          ) : (tab === "catalogue" && bare) || (tab === "aliases" && aliases.isSuccess && aliasCount === 0) ? undefined : phone && tab === "catalogue" ? (
             <>
               {canManage && (
                 <PhoneActions

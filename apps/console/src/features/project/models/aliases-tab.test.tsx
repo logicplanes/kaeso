@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ORG, OTHER_PROJECT, PROJECT, signedIn, without } from "~/test/fixtures";
 import { notifications } from "~/test/fixtures/org";
 import type { AliasView } from "~/api/generated/types";
 import { alias, catalogueModel, modelRoute, modelsApi, projectData, projectPath } from "~/test/fixtures/project";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { queryClient } from "~/query";
 import { asPhone } from "~/test/phone";
@@ -14,6 +14,16 @@ const PLAYGROUND_MODELS = ["orgs", ORG, "projects", PROJECT, "playground", "mode
 const OTHER_PLAYGROUND_MODELS = ["orgs", ORG, "projects", OTHER_PROJECT, "playground", "models"];
 const playgroundReloads = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated;
 const ONE_ALIAS = "orgs/:org/projects/:project/aliases/:alias";
+
+const UNREADABLE = {
+  id: "al_newer",
+  name: "private",
+  models: [
+    { catalogue_model_id: "cm_sonnet", target: "anthropic/claude-sonnet-4-5" },
+    { catalogue_model_id: "cm_haiku", target: "anthropic/claude-haiku-4-5" },
+  ],
+};
+const REFUSED = apiError(409, "conflict", "This version of Kaeso can't read the alias `private`, which a newer one saved; update Kaeso to use it.");
 
 const models = () => [
   catalogueModel(),
@@ -250,6 +260,85 @@ describe("AliasesTab", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Delete alias?" })).not.toBeInTheDocument());
     expect(playgroundReloads(PLAYGROUND_MODELS)).toBe(true);
     expect(playgroundReloads(OTHER_PLAYGROUND_MODELS)).toBe(false);
+  });
+
+  it("shows an alias only a newer Kaeso can read, and deletes it after saying what that means", async () => {
+    signedIn();
+    projectData({
+      aliases: [alias()],
+      unreadableAliases: [UNREADABLE],
+    });
+    modelsApi({ models: models() });
+    on("DELETE", ONE_ALIAS, () => undefined);
+    const { user } = await renderApp(projectPath("models?tab=aliases"));
+
+    const row = await screen.findByRole("gridcell", { name: /^private/ });
+    expect(row).toHaveTextContent("Claude Sonnet 4.5 and claude-haiku-4-5");
+    expect(screen.getByRole("tab", { name: /^Aliases/ })).toHaveTextContent("2");
+    await user.hover(within(row).getByText("Needs a newer Kaeso"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "A newer version of Kaeso saved this alias; requests for private are refused until you update Kaeso or delete the alias.",
+    );
+    await user.click(screen.getByRole("button", { name: "Actions for private" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Delete"]);
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
+    expect(confirm).toHaveTextContent("The route of private is lost for good; requests are refused, unless a model has the same name.");
+    await user.click(within(confirm).getByRole("button", { name: "Delete alias" }));
+    expect(await notifications().findByText("Alias private deleted")).toBeInTheDocument();
+    expect(requests("DELETE", ONE_ALIAS).map((r) => r.params.alias)).toEqual(["al_newer"]);
+  });
+
+  it("shows the aliases of a gateway that doesn't know the field for unreadable ones yet", async () => {
+    setUp();
+    on("GET", ALIASES, page(aliases()));
+    await renderApp(projectPath("models?tab=aliases"));
+    expect(await screen.findByRole("gridcell", { name: /^fast/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Aliases/ })).toHaveTextContent("2");
+  });
+
+  it.each(["a press", "Enter"])("opens, with %s, a page that says why an alias can't be read and deletes it", async (how) => {
+    signedIn();
+    projectData({ aliases: [alias()], unreadableAliases: [UNREADABLE] });
+    modelsApi({ models: models() });
+    on("GET", ONE_ALIAS, REFUSED);
+    on("DELETE", ONE_ALIAS, () => undefined);
+    const { user, router } = await renderApp(projectPath("models?tab=aliases"));
+
+    const row = await screen.findByRole("gridcell", { name: /^private/ });
+    if (how === "Enter") {
+      act(() => row.focus());
+      await user.keyboard("{Enter}");
+    } else await user.click(within(row).getByText("private"));
+
+    expect(await screen.findByText("This alias needs a newer Kaeso")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(projectPath("models/aliases/al_newer"));
+    expect(screen.getByRole("heading", { name: "private" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(queryClient.getQueryState(["orgs", ORG, "projects", PROJECT, "aliases", "one", "al_newer"])).toMatchObject({
+        status: "error",
+        fetchStatus: "idle",
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/This version of Kaeso can't read/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete alias" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
+    await user.click(within(confirm).getByRole("button", { name: "Delete alias" }));
+    expect(await notifications().findByText("Alias private deleted")).toBeInTheDocument();
+    expect(requests("DELETE", ONE_ALIAS).map((r) => r.params.alias)).toEqual(["al_newer"]);
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("models")));
+  });
+
+  it("says at the address of an alias it can't read what to do, without a button for someone who may only look", async () => {
+    signedIn({ projectRights: without("models.manage") });
+    projectData({ aliases: [alias()], unreadableAliases: [UNREADABLE] });
+    modelsApi({ models: models() });
+    on("GET", ONE_ALIAS, REFUSED);
+    await renderApp(projectPath("models/aliases/al_newer"));
+    expect(await screen.findByText("This alias needs a newer Kaeso")).toBeInTheDocument();
+    expect(screen.getByText("A newer Kaeso saved it; requests are refused until you update Kaeso or delete the alias.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete alias" })).not.toBeInTheDocument();
   });
 
   it("says where requests go once one of two aliases that spell alike is deleted", async () => {

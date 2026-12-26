@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM aliases WHERE project_id = $1 AND id = $2 RETURNING name, route",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "aliases",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "route",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "aliases",
+            "name": "route"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ad1accce6302f4dd0dfddbf4f0412795e0fcc0622213936600d5fc89e8d94dbb"
+}
