@@ -241,6 +241,8 @@ export function styleProblems(locale, key, english, translated) {
   if (/"/.test(text)) problems.push(`uses straight quotes; write ${locale === "de" ? "„…“" : "“…”"}`);
   if (locale === "de" && INFORMAL.test(text)) problems.push("says „du“; address the reader with „Sie“");
   if (locale === "zh-CN" && text.includes("你")) problems.push("says 你; address the reader with 您");
+  if (locale === "zh-CN" && /(?<!身份)提供商|身份提供方/.test(text))
+    problems.push("calls a provider 提供商 or 身份提供方; an identity provider is 身份提供商, a model provider 服务商");
   if (locale === "zh-CN" && ASCII_BESIDE_HAN.test(text)) problems.push("uses ASCII punctuation in Chinese text; use full-width punctuation");
   return problems;
 }
