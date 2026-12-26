@@ -297,6 +297,7 @@ export function AddItemDialog({
           error={err("expected")}
         />
         <Collapsible
+          className="sm:-mx-12"
           title={t("project.datasets.more", "System message and variables")}
           hint={t("project.datasets.moreHint", "Optional")}
           open={more || wrong}

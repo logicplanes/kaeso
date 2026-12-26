@@ -265,10 +265,14 @@ function DialogFrame({
   );
 }
 
-function focusFirstControl(): HTMLElement | true {
+/** Focuses what a dialog opens on, without scrolling to it: a low window would open below the lines a person has to read first. */
+function focusFirstControl(): boolean {
   const open = [...document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog]")].pop();
   const frame = open?.querySelector<HTMLElement>("[data-dialog-frame]");
-  return (frame && initialDialogControl(frame)) ?? open ?? true;
+  const first = (frame && initialDialogControl(frame)) ?? open;
+  if (!first || open?.contains(document.activeElement)) return true;
+  first.focus({ preventScroll: true });
+  return false;
 }
 
 // Dialog.Close around a Cancel button is a choice to leave, and the question's answer closes through the actions; the close

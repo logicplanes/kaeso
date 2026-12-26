@@ -248,7 +248,7 @@ function Rule({
           {ruleHint(rule)}
         </Text>
       </div>
-      {action !== "off" && <div className="grid grid-cols-2 gap-12">{children}</div>}
+      {action !== "off" && <div className="grid gap-12 sm:grid-cols-2">{children}</div>}
     </div>
   );
 }

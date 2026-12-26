@@ -186,6 +186,21 @@ describe("Dialog", () => {
     await frames();
     expect(screen.getByRole("textbox", { name: "Description" })).toHaveFocus();
   });
+  it("opens at its top in a low window: its first field takes the focus without being scrolled to", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    render(
+      <Dialog defaultOpen title="Delete organization?">
+        <p>Every API key stops working.</p>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await frames();
+    const name = screen.getByRole("textbox", { name: "Name" });
+    expect(name).toHaveFocus();
+    const calls = focus.mock.calls.filter((_, i) => focus.mock.contexts[i] === name);
+    expect(calls).toEqual([[{ preventScroll: true }]]);
+    focus.mockRestore();
+  });
   describe("on a touch screen", () => {
     afterEach(() => vi.restoreAllMocks());
     it("takes the focus itself where a field would bring the keyboard up, and leaves it to a field on a computer", async () => {

@@ -384,7 +384,7 @@ describe("deleting the organization", () => {
     expect(requests("DELETE", "orgs/:org")).toHaveLength(1);
   });
 
-  it("closes the dialog and says why when the deletion is refused", async () => {
+  it("says why when the deletion is refused, and keeps the dialog with what was typed", async () => {
     signedIn();
     on("DELETE", "orgs/:org", apiError(409, "conflict", "Billing is still open."));
     const { user } = await renderApp(PATH);
@@ -392,10 +392,8 @@ describe("deleting the organization", () => {
     const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
     await user.type(within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ }), "Northwind Labs{Enter}");
     expect(await notifications().findByText("Billing is still open.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization?" })).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Delete organization" }));
-    const again = await screen.findByRole("dialog", { name: "Delete organization?" });
-    expect(within(again).getByRole("textbox", { name: /^Type .* to confirm$/ })).toHaveValue("");
+    expect(within(dialog).getByRole("textbox", { name: "Type Northwind Labs to confirm" })).toHaveValue("Northwind Labs");
+    expect(within(dialog).getByRole("button", { name: "Delete organization" })).toBeEnabled();
   });
 
   it("forgets what was typed when the dialog is closed", async () => {
@@ -403,9 +401,13 @@ describe("deleting the organization", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Delete organization" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Type Northwind Labs to confirm" }), "Northwind");
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization?" })).not.toBeInTheDocument());
     expect(requests("DELETE", "orgs/:org")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Delete organization" }));
+    const again = await screen.findByRole("dialog", { name: "Delete organization?" });
+    expect(within(again).getByRole("textbox", { name: "Type Northwind Labs to confirm" })).toHaveValue("");
   });
 
   it("isn't offered when the install doesn't allow deleting organizations", async () => {

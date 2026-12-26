@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Input, KeyValue, StepDialog } from "@logicplanes/kaeso-ui";
+import { KeyValue, StepDialog } from "@logicplanes/kaeso-ui";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { InstanceOrgView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
+import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { t } from "~/i18n";
 
 const TOUCHED = [["instance", "orgs"], ["session"], ["me", "memberships"]];
@@ -33,7 +34,6 @@ export function DeleteNowDialog({ org, onClose, inTable = false }: { org: Instan
       onClose();
       if (!inTable) void navigate({ to: "/settings/instance/orgs" });
     },
-    onError: () => onClose(),
   });
   const matches = typed.trim() === org.name;
   return (
@@ -60,12 +60,7 @@ export function DeleteNowDialog({ org, onClose, inTable = false }: { org: Instan
                   ...(org.deletion_due_at ? [{ label: t("instance.scheduledFor", "Scheduled for"), value: formatDate(org.deletion_due_at) }] : []),
                 ]}
               />
-              <Input
-                label={t("instance.typeNameBlocked", "Type {name} to confirm", { name: org.name })}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                autoComplete="off"
-              />
+              <TypeToConfirm word={org.name} value={typed} onChange={setTyped} />
             </div>
           ),
         },

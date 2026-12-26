@@ -595,6 +595,7 @@
   "kaeso.limitScope.more": "{count, plural, other {另外 # 个}}",
   "kaeso.limitScope.counts": "统计发往 {list} 的请求。",
   "kaeso.limitScope.moreNamed": "另外 {count} 个：{names}",
+  "kaeso.typeToConfirm": "输入 {word} 以确认",
   "kaeso.limitScope.plus": "+{count}",
   "kaeso.limitEditor.requestBudgetHelp": "每小时、每日、每周、每月或总计的请求数",
   "kaeso.limitEditor.rollingHours": "滚动窗口为 1 到 720 小时。",

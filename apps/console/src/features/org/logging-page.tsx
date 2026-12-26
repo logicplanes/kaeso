@@ -11,7 +11,6 @@ import {
   DateRangePicker,
   Empty,
   Field,
-  Input,
   Link,
   NumberInput,
   Section,
@@ -34,6 +33,7 @@ import { logDeletionsQuery, logSettingsQuery, logStorageQuery, orgViewKey } from
 import { orgProjectsQuery, projectListKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
+import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { docsPage } from "~/format/docs";
@@ -616,12 +616,7 @@ function DeleteLogsDialog({ org, onClose }: { org: string; onClose: () => void }
                   ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name })),
                 ]}
               />
-              <Input
-                label={t("org.logging.typeToConfirm", "Type {word} to confirm", { word })}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                autoComplete="off"
-              />
+              <TypeToConfirm word={word} value={typed} onChange={setTyped} />
             </div>
           ),
         },

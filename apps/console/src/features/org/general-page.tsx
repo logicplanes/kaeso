@@ -8,6 +8,7 @@ import type { MemberView } from "~/api/generated/types";
 import { orgMembersQuery, orgQuery, orgViewKey } from "~/api/queries/orgs";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
+import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { common } from "~/i18n/common";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
@@ -374,7 +375,6 @@ function DeleteOrgDialog({
       onOpenChange(false);
       toast(t("org.delete.scheduled", "{name} is scheduled for deletion", { name: o.name }));
     },
-    onError: () => onOpenChange(false),
   });
   const matches = typed.trim() === name;
   return (
@@ -412,12 +412,7 @@ function DeleteOrgDialog({
                   },
                 ]}
               />
-              <Input
-                label={t("org.delete.typeName", "Type {name} to confirm", { name })}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                autoComplete="off"
-              />
+              <TypeToConfirm word={name} value={typed} onChange={setTyped} />
             </div>
           ),
         },

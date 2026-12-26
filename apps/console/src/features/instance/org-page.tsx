@@ -33,6 +33,7 @@ import { CopyValue, EmptyRow } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
 import { InstancePage } from "./instance-page";
 import { DeleteNowDialog, useRestoreOrg } from "./org-deletion";
+import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { t } from "~/i18n";
 import { orgSignIn } from "./sign-in";
 import { PageSection } from "~/shell/settings-page";
@@ -492,7 +493,6 @@ function ScheduleDeletionDialog({ o, days, onClose }: { o: InstanceOrgView; days
       );
       onClose();
     },
-    onError: () => onClose(),
   });
   const matches = typed.trim() === o.name;
   return (
@@ -523,12 +523,7 @@ function ScheduleDeletionDialog({ o, days, onClose }: { o: InstanceOrgView; days
                   { label: t("instance.toldByEmail", "Told by email"), value: t("instance.toldByEmailWho", "Its members and the instance admins"), wrap: true },
                 ]}
               />
-              <Input
-                label={t("instance.typeNameBlocked", "Type {name} to confirm", { name: o.name })}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                autoComplete="off"
-              />
+              <TypeToConfirm word={o.name} value={typed} onChange={setTyped} />
             </div>
           ),
         },

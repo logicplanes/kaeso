@@ -341,7 +341,7 @@ function OrgLimitDialog({
             {...(blocker ? { disabledReason: blocker } : {})}
             onClick={() => save.mutate()}
           >
-            {limit ? common.save() : t("org.limits.add", "Add limit")}
+            {limit ? t("kaeso.limits.save", "Save limit") : t("org.limits.add", "Add limit")}
           </Button>
         </>
       }

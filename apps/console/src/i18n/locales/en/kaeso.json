@@ -682,6 +682,7 @@
   "kaeso.toolAccess.projectTools": "Every tool the project offers",
   "kaeso.toolAccess.saved": "Tools saved",
   "kaeso.toolAccess.title": "Tools",
+  "kaeso.typeToConfirm": "Type {word} to confirm",
   "kaeso.unsaved.close": "Close without saving",
   "kaeso.unsaved.goBack": "Go back",
   "kaeso.unsaved.hint": "What you entered here is lost.",

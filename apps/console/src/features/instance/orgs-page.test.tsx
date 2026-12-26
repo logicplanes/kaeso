@@ -288,7 +288,7 @@ describe("organizations scheduled for deletion", () => {
     expect(window.location.pathname).toBe(PATH);
   });
 
-  it("closes the dialog and says why when deleting now is refused", async () => {
+  it("says why when deleting now is refused, and keeps the dialog with what was typed", async () => {
     signedIn();
     orgs();
     on("DELETE", "instance/orgs/:org", apiError(409, "conflict", "A deletion is already running."));
@@ -299,7 +299,8 @@ describe("organizations scheduled for deletion", () => {
     expect(within(dialog).queryByText("Scheduled for")).not.toBeInTheDocument();
     await user.type(within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ }), "Fabrikam{Enter}");
     expect((await notifications().findAllByText("A deletion is already running.")).length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization now?" })).not.toBeInTheDocument());
+    expect(within(dialog).getByRole("textbox", { name: "Type Fabrikam to confirm" })).toHaveValue("Fabrikam");
+    expect(within(dialog).getByRole("button", { name: "Delete now" })).toBeEnabled();
   });
 
   it("offers only restoring when the install doesn't allow deleting organizations", async () => {

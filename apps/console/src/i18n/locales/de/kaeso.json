@@ -595,6 +595,7 @@
   "kaeso.limitScope.more": "{count, plural, one {# weiteres} other {# weitere}}",
   "kaeso.limitScope.counts": "Zählt Anfragen an {list}.",
   "kaeso.limitScope.moreNamed": "{count} weitere: {names}",
+  "kaeso.typeToConfirm": "Zur Bestätigung {word} eingeben",
   "kaeso.limitScope.plus": "+{count}",
   "kaeso.limitEditor.requestBudgetHelp": "Anfragen pro Stunde, Tag, Woche, Monat oder insgesamt",
   "kaeso.limitEditor.rollingHours": "Ein rollierendes Fenster umfasst 1 bis 720 Stunden.",

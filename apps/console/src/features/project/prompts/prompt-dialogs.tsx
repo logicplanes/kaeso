@@ -165,6 +165,7 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
         </div>
       )}
       <Collapsible
+        className="sm:-mx-12"
         title={t("project.prompts.settings", "Model and settings")}
         hint={settingsHint(draft)}
         open={settings || refused}

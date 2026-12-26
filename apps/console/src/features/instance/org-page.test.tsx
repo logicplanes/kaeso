@@ -348,7 +348,7 @@ describe("deleting the organization from the instance", () => {
     expect(await notifications().findByText("Northwind Labs is scheduled for deletion")).toBeInTheDocument();
   });
 
-  it("closes the dialog and says why when scheduling is refused", async () => {
+  it("says why when scheduling is refused, and keeps the dialog with what was typed", async () => {
     signedIn();
     orgData();
     on("POST", "instance/orgs/:org/schedule-deletion", apiError(409, "conflict", "Deleting organizations is off."));
@@ -357,7 +357,7 @@ describe("deleting the organization from the instance", () => {
     const dialog = await screen.findByRole("dialog", { name: "Delete organization?" });
     await user.type(within(dialog).getByRole("textbox", { name: /^Type .* to confirm$/ }), "Northwind Labs{Enter}");
     expect((await notifications().findAllByText("Deleting organizations is off.")).length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete organization?" })).not.toBeInTheDocument());
+    expect(within(dialog).getByRole("textbox", { name: "Type Northwind Labs to confirm" })).toHaveValue("Northwind Labs");
   });
 
   it("closes the dialog with Escape without scheduling", async () => {

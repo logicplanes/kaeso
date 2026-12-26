@@ -408,9 +408,9 @@ describe("log deletions", () => {
     await user.click(await screen.findByRole("option", { name: "Checkout assistant" }));
     const typed = within(dialog).getByRole("textbox", { name: "Type delete to confirm" });
     await fill(user, typed, "remove");
-    expect(within(dialog).getAllByText("Type delete to confirm")).toHaveLength(1);
+    expect(screen.queryByText("Type delete to confirm"), "the reason, one piece of text").not.toBeInTheDocument();
     await user.hover(within(dialog).getByRole("button", { name: "Delete logs" }));
-    await waitFor(() => expect(screen.getAllByText("Type delete to confirm")).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText("Type delete to confirm")).toHaveLength(1));
     await user.unhover(within(dialog).getByRole("button", { name: "Delete logs" }));
     await user.clear(typed);
     await fill(user, typed, " delete ");
