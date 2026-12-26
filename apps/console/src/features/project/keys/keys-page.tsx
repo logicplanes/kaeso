@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   AppFrame,
   Avatar,
-  Badge,
   Button,
   Combobox,
   Empty,
@@ -35,7 +34,7 @@ import { t } from "~/i18n";
 import { PhoneActions } from "~/kaeso/phone-actions";
 import { PhoneFilters } from "~/kaeso/phone-filters";
 import { common } from "~/i18n/common";
-import { useBelowDesktop, useBelowTablet, usePhone } from "~/shell/use-phone";
+import { useBelowDesktop, useBelowExpiry, useBelowOwners, usePhone } from "~/shell/use-phone";
 import { useRowUsage } from "~/kaeso/row-usage";
 import { patchSearch, type SearchPatch } from "~/search";
 import { LastUsed } from "~/kaeso/last-used";
@@ -84,8 +83,9 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   const phone = usePhone();
   // Below 1280px the header can't hold the title, the tabs and three buttons in one row.
   const wide = !useBelowDesktop();
+  const owners = !useBelowOwners();
   // Beside the rail of a small window the names need the room; a key that expires soon says so where it was last used.
-  const tight = useBelowTablet();
+  const tight = useBelowExpiry();
   const [query, setQuery] = useState("");
   const list = useMemo(() => findKeys(keys.data ?? [], query, search.sort), [keys.data, query, search.sort]);
   const narrowed = !!owner || !!query.trim();
@@ -110,6 +110,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         .map((k) => {
           // Every key starts alike: the row shows where they differ.
           const tail = k.redacted.replace(/^sk-kso-/, "");
+          const more = k.access !== "inference";
           const expiry = expiryText(k);
           const due = tight ? expiryDue(k) : null;
           const who = partyLabel(k.principal);
@@ -125,7 +126,12 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
             title: k.name,
             subtitle: phone ? (
               <span className="flex min-w-0 items-center gap-6">
-                <KeyDisplay redacted={tail} state={asKeyState(k.state)} stateBadge={false} copy={false} />
+                <KeyDisplay className="shrink-0" redacted={tail} state={asKeyState(k.state)} stateBadge={false} copy={false} />
+                {["platform", "both"].includes(k.access) && (
+                  <Text variant="small" tone="secondary" className="shrink-0">
+                    {accessLabel("platform")}
+                  </Text>
+                )}
                 {who.waits ? (
                   <NameOnItsWay />
                 ) : (
@@ -135,24 +141,16 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 )}
               </span>
             ) : (
-              <span className="flex items-center gap-8">
-                <KeyDisplay redacted={tail} state={asKeyState(k.state)} stateBadge={false} copy={false} />
-                {/* It takes the room that the name and the key leave, and steps aside where that is too little to read. */}
-                {k.access !== "inference" && (
-                  <span className="w-0 flex-1 subtitle-room">
-                    <Badge tone="outline" className="subtitle-sliver:invisible">
-                      {accessLabel(k.access)}
-                    </Badge>
-                  </span>
-                )}
-              </span>
+              <KeyDisplay redacted={tail} state={asKeyState(k.state)} stateBadge={false} copy={false} />
             ),
+            // What a key may do is the key's: it stands under its name, and on a phone before the owner's.
+            note: more && accessLabel(k.access),
             meta: phone ? (
               usage.cells(k.id, k.name)
             ) : (
               <span className="flex items-center gap-24">
-                {!wide && picture}
-                {wide && (
+                {!owners && picture}
+                {owners && (
                   <span className="flex w-140 min-w-0 items-center gap-8">
                     {picture}
                     {who.waits ? (
@@ -319,7 +317,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 title: t("keys.heading.key", "Key"),
                 meta: (
                   <span className="flex items-center gap-24">
-                    {wide && <span className="w-140">{t("keys.heading.owner", "Owner")}</span>}
+                    {owners && <span className="w-140">{t("keys.heading.owner", "Owner")}</span>}
                     {usage.headings}
                     {!tight && <span className="w-140 text-right">{t("keys.heading.expires", "Expires")}</span>}
                   </span>

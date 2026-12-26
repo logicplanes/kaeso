@@ -13,4 +13,9 @@ export const useBelowTablet = () => useMediaQuery("(max-width: 767px)");
 
 export const useBelowDesktop = () => useMediaQuery("(max-width: 1279px)");
 
+/** Where the keys' names need the room of a column more than it does: of when each key ends, and of its owner's name. Both come a little later
+    than the window's own steps, since in the app for Mac the page is narrower than in a browser. */
+export const useBelowExpiry = () => useMediaQuery("(max-width: 819px)");
+export const useBelowOwners = () => useMediaQuery("(max-width: 1319px)");
+
 export const useBelowWide = () => useMediaQuery("(max-width: 1439px)");
