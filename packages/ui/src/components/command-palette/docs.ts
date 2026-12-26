@@ -9,7 +9,7 @@ export const docs = {
       defaultQuery: "Start with this query (documentation).",
       elsewhere: "Where a search can go on, such as another site's search: rows under what it found, and in its place when it found nothing.",
       emptyText: 'Defaults to "No results for “claude”" (naming the query) in the provider\'s language.',
-      filter: "Finds and orders the items by the query (default true); false shows them as given, for a search that ranks its own results.",
+      filter: "Filters and orders the items by the query (default true); false shows them as given, for a search that ranks its own results.",
       groups:
         "The commands, in groups with a heading each. An item's `hint` says where it belongs, `keywords` what else people call it, `leading` draws a mark in place of its `icon`, `action` names what Enter does with it, and `children` open a page of their own.",
       hotkey: "Open with ⌘K / Ctrl+K anywhere (default true).",
