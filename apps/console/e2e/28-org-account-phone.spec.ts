@@ -1,4 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
+import { stands } from "../../../packages/ui/test/stands";
 import { NEW_PASSWORD, OWNER, expect, expectSignedIn, signInWithPassword, test } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -122,7 +123,7 @@ test("the organization's pages, its settings, the account and the instance fit a
 
   await phone.goto(`/settings/orgs/${org}/members?tab=roles&role=org:admin`);
   const sheet = phone.getByRole("dialog", { name: "Admin" });
-  await expect(sheet).toBeVisible();
+  await stands(sheet);
   // The sheet's actions stay in its footer, on screen while the rights scroll under them.
   await expect(sheet.locator("[data-sheet-footer]").getByRole("button", { name: "Duplicate" })).toBeInViewport();
   expect(await sideways(phone)).toEqual([]);

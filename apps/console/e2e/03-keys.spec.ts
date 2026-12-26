@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { stands } from "../../../packages/ui/test/stands";
 import { expect, test, signInToProject, submitSteps } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -154,6 +155,7 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
   const sheet = page.getByRole("dialog", { name: "checkout-web" });
   const card = page.locator('[data-app-frame="screen"] main');
   await expect(sheet.getByRole("link", { name: "See requests" })).toBeVisible();
+  await stands(sheet);
 
   const place = async (of: Locator) => {
     const box = (await of.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
@@ -161,9 +163,8 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
   };
   const corner = "border-top-right-radius";
   const foot = "border-bottom-right-radius";
-  await expect.poll(async () => Math.round((await place(sheet)).right - (await place(card)).right)).toBe(0);
   const [lies, under] = [await place(sheet), await place(card)];
-  expect([lies.top - under.top, lies.bottom - under.bottom].map(Math.round)).toEqual([0, 0]);
+  expect([lies.top - under.top, lies.right - under.right, lies.bottom - under.bottom].map(Math.round)).toEqual([0, 0, 0]);
   await expect(card).toHaveCSS(corner, "12px");
   await expect(sheet).toHaveCSS(corner, "12px");
   await expect(sheet).toHaveCSS(foot, "12px");
@@ -196,10 +197,10 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
   await sheet.getByRole("button", { name: "Key actions" }).click();
   await page.getByRole("menuitem", { name: "Archive" }).click();
   const question = page.getByRole("alertdialog", { name: "Archive key?" });
-  await expect(question).toBeVisible();
+  await stands(question);
   const kept = async () => (await light()).map((now, i) => now / (before[i] ?? 0));
-  await expect.poll(async () => (await kept())[0], "the page is dimmed").toBeLessThan(0.95);
   const [ground = 0, plate = 0] = await kept();
+  expect(ground, "the page is dimmed").toBeLessThan(0.95);
   expect(Math.abs(plate - ground), `the sheet keeps ${plate} of its light, the page ${ground}`).toBeLessThan(0.02);
   await question.getByRole("button", { name: "Cancel" }).click();
 });

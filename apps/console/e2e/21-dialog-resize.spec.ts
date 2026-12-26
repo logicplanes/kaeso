@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
+import { atRest, stands } from "../../../packages/ui/test/stands";
 import { expect, test, expectSignedIn, NEW_PASSWORD, OWNER, openFirstProject, signInAsOwner, signInWithPassword } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -45,15 +46,6 @@ interface Geometry {
 
 const IN_PAGE = `
 window.kaesoResize = {
-  frame: () => new Promise((resolve) => requestAnimationFrame(resolve)),
-  async still() {
-    const busy = () =>
-      document.querySelector("[data-resizing], [data-starting-style], [data-arriving], [data-ending-style]") ||
-      document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
-    await this.frame();
-    while (busy()) await this.frame();
-    await this.frame();
-  },
   start() {
     const box = [...document.querySelectorAll("[role=dialog]")].find((d) => d.querySelector("[data-dialog-frame]"));
     const samples = [];
@@ -100,13 +92,11 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript({ content: IN_PAGE });
 });
 
-const still = (page: Page) => page.evaluate("window.kaesoResize.still()");
-
 async function record(page: Page, act: () => Promise<unknown>): Promise<Motion> {
-  await still(page);
+  await atRest(page);
   await page.evaluate("window.kaesoResize.start()");
   await act();
-  await still(page);
+  await atRest(page);
   return (await page.evaluate("window.kaesoResize.stop()")) as Motion;
 }
 
@@ -116,7 +106,7 @@ const onPhone = (page: Page) => page.evaluate<boolean>(`matchMedia("(pointer: co
 
 async function atTheFoot(dialog: Locator) {
   // It has come up from below only then.
-  await still(dialog.page());
+  await atRest(dialog.page());
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
   expect(Math.abs(g.bottom - FLOAT)).toBeLessThanOrEqual(1);
@@ -132,7 +122,7 @@ const heldTop = async (page: Page) => ((await onPhone(page)) ? null : anchorTop(
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   if (await onPhone(page)) return atTheFoot(dialog);
   // A dialog just opened is still on its last pixels of the way, and says so by its motion, not by `data-resizing`.
-  await still(page);
+  await atRest(page);
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
   expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);
@@ -225,6 +215,7 @@ for (const viewport of [
         await page.getByRole("button", { name: "Change email" }).click();
         const dialog = page.getByRole("dialog", { name: "Change email" });
         const phone = viewport.name === "phone";
+        await stands(dialog);
         await expect(phone ? dialog : dialog.getByLabel("New email")).toBeFocused();
         await expect(page.locator("html[data-e2e-typed]")).toHaveCount(phone ? 0 : 1);
         await dialog.getByLabel("New email").fill("someone@example.com");

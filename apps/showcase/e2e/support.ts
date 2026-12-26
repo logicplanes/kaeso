@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Page, Request } from "@playwright/test";
+import { atRest } from "../../../packages/ui/test/stands";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const components = `${dist}components`;
@@ -70,21 +71,12 @@ function watchNetwork(page: Page): Network {
   return network;
 }
 
-async function atRest(page: Page) {
+async function drawn(page: Page) {
   await page.evaluate(async () => {
-    const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const moving = () => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
-    const transitioning = () => document.querySelector("[data-starting-style], [data-arriving], [data-ending-style]");
-    const idle = () => new Promise((resolve) => (typeof requestIdleCallback === "function" ? requestIdleCallback(resolve, { timeout: 1000 }) : setTimeout(resolve)));
     await document.fonts.ready;
-    await idle();
-    await frames();
-    while (moving().length > 0 || transitioning()) {
-      await Promise.all(moving().map((a) => a.finished.catch(() => undefined)));
-      await idle();
-      await frames();
-    }
+    await new Promise((resolve) => (typeof requestIdleCallback === "function" ? requestIdleCallback(resolve, { timeout: 1000 }) : setTimeout(resolve)));
   });
+  await atRest(page);
 }
 
 export async function settle(page: Page) {
@@ -94,7 +86,7 @@ export async function settle(page: Page) {
   do {
     seen = network.started;
     await network.quiet();
-    await atRest(page);
+    await drawn(page);
   } while (seen !== network.started);
 }
 

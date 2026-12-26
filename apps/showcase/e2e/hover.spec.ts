@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { stands } from "../../../packages/ui/test/stands";
 import { open } from "./support";
 
 const look = (el: Locator) =>
@@ -69,7 +70,7 @@ test("a select opened by a click shows its open ring at once and keeps it when t
   await open(page, "/components/select/examples");
   const trigger = page.getByRole("combobox").first();
   await trigger.click();
-  await expect(page.getByRole("listbox")).toBeVisible();
+  await stands(page.getByRole("listbox"));
   await settled(trigger);
   const open_ = await look(trigger);
   expect(open_.ring).toContain("0px 0px 0px 1.5px");
@@ -85,7 +86,7 @@ test("a menu button keeps its open fill when the pointer moves from it into the 
   await settled(trigger);
   const hovered = await look(trigger);
   await trigger.click();
-  await expect(page.getByRole("menu")).toBeVisible();
+  await stands(page.getByRole("menu"));
   await settled(trigger);
   const open_ = await look(trigger);
   expect(open_.fill).not.toBe(hovered.fill);
@@ -126,7 +127,7 @@ test.describe("on a phone", () => {
     await open(page, "/components/date-picker/examples");
     await page.getByRole("button", { description: "Period", exact: true }).first().tap();
     const calendar = page.getByRole("dialog", { name: "Choose a date range" });
-    await expect(calendar).toBeVisible();
+    await stands(calendar);
     const day = calendar
       .locator("td.k-day:not(.k-selected, .k-range-start, .k-range-end, .k-range-middle, .k-disabled, .k-outside, .k-today) > button")
       .first();
