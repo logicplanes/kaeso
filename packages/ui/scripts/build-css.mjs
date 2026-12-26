@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
+import { withoutUnread, writtenOut } from "./written-out.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const styles = join(root, "src/styles");
@@ -79,12 +80,6 @@ if (published.compiler.build(documented) !== css) {
     `foundations/*.md documents utilities that dist/styles.css lacks: ${missing.join(" ")}. Add them to src/styles/tailwind.css with @source inline(...).`,
   );
 }
-// Tailwind registers the parts of a shadow, a ring and a weight that no utility here ever reads: they stay out of what is sent.
-function withoutUnread(sheet) {
-  const read = (name) => sheet.includes(`var(${name}`);
-  return sheet
-    .replace(/@property (--tw-[\w-]+)\{[^}]*\}/g, (rule, name) => (read(name) ? rule : ""))
-    .replace(/(?<=[{;])(--tw-[\w-]+):[^;{}]*(?:;|(?=\}))/g, (declaration, name) => (read(name) ? declaration : ""));
-}
-writeFileSync(join(dist, "styles.css"), withoutUnread(optimize(css, { file: join(dist, "styles.css"), minify: true }).code));
+const minified = (sheet) => optimize(sheet, { file: join(dist, "styles.css"), minify: true }).code;
+writeFileSync(join(dist, "styles.css"), withoutUnread(minified(writtenOut(minified(css)))));
 console.log("@logicplanes/kaeso-ui: wrote styles.css, tailwind.css and fonts");

@@ -11,10 +11,7 @@
   }
 }
 @custom-variant active {
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]) {
-    @slot;
-  }
-  &[data-pressed]:not([data-disabled]) {
+  &:is(:active:not(:disabled, [data-disabled], [aria-disabled="true"]), [data-pressed]:not([data-disabled])) {
     @slot;
   }
   &[data-force~="pressed"] {
@@ -22,14 +19,14 @@
   }
 }
 @custom-variant focus-visible (:root:not([data-k-pointer]) &:focus-visible, &[data-force~="focus"]);
-@custom-variant disabled (&:disabled, &[data-disabled], &[aria-disabled="true"], &[data-force~="disabled"]);
-@custom-variant open (&[data-popup-open], &[data-open], &[aria-expanded="true"], &[data-force~="open"]);
-@custom-variant checked (&[data-checked], &[aria-checked="true"], &[data-force~="checked"]);
-@custom-variant indeterminate (&[data-indeterminate], &[aria-checked="mixed"]);
-@custom-variant selected (&[data-selected], &[aria-selected="true"], &[aria-current="page"], &[data-active], &[data-force~="selected"]);
-@custom-variant highlighted (&[data-highlighted], &[data-force~="highlighted"]);
-@custom-variant invalid (&[aria-invalid="true"], &[data-invalid], &[data-force~="invalid"]);
-@custom-variant readonly (&[readonly], &[data-readonly], &[aria-readonly="true"]);
+@custom-variant disabled (&:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]));
+@custom-variant open (&:is([data-popup-open], [data-open], [aria-expanded="true"], [data-force~="open"]));
+@custom-variant checked (&:is([data-checked], [aria-checked="true"], [data-force~="checked"]));
+@custom-variant indeterminate (&:is([data-indeterminate], [aria-checked="mixed"]));
+@custom-variant selected (&:is([data-selected], [aria-selected="true"], [aria-current="page"], [data-active], [data-force~="selected"]));
+@custom-variant highlighted (&:is([data-highlighted], [data-force~="highlighted"]));
+@custom-variant invalid (&:is([aria-invalid="true"], [data-invalid], [data-force~="invalid"]));
+@custom-variant readonly (&:is([readonly], [data-readonly], [aria-readonly="true"]));
 @custom-variant coarse (@media (pointer: coarse));
 /* A phone, as hooks/use-phone.ts says it: a finger, and a screen narrower than 640px or, held sideways, lower than 480px. */
 @custom-variant phone {
@@ -72,7 +69,7 @@
     }
   }
 }
-@custom-variant dragging (&[data-dragging], &[data-force~="dragging"]);
+@custom-variant dragging (&:is([data-dragging], [data-force~="dragging"]));
 @custom-variant reduced (@media (prefers-reduced-motion: reduce));
 @custom-variant dialog-narrow (@container (width < 24rem));
 @custom-variant subtitle-sliver (@container subtitle (width < 4rem));
@@ -217,8 +214,7 @@
   &:where([data-force~="hover"]) {
     background-color: var(--k-ink-hover);
   }
-  &[data-popup-open],
-  &[data-force~="open"] {
+  &:is([data-popup-open], [data-force~="open"]) {
     background-color: var(--k-ink-pressed);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
@@ -231,10 +227,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     background-color: var(--k-fill-2);
     color: var(--k-text-disabled);
     box-shadow: none;
@@ -255,8 +248,7 @@
   &:where([data-force~="hover"]) {
     filter: brightness(1.08);
   }
-  &[data-popup-open],
-  &[data-force~="open"] {
+  &:is([data-popup-open], [data-force~="open"]) {
     filter: brightness(0.94);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
@@ -269,10 +261,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     background-color: var(--k-fill-2);
     color: var(--k-text-disabled);
     box-shadow: none;
@@ -366,10 +355,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
@@ -399,10 +385,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     color: var(--k-text-disabled);
   }
 }
@@ -430,10 +413,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     color: var(--k-text-disabled);
   }
 }
@@ -464,10 +444,7 @@
       transform: scale(0.96);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
@@ -549,18 +526,14 @@
   &[data-force~="focus"] {
     box-shadow: inset 0 0 0 1.5px var(--k-ink);
   }
-  &[aria-invalid="true"],
-  &[data-force~="invalid"] {
+  &:is([aria-invalid="true"], [data-force~="invalid"]) {
     box-shadow: inset 0 0 0 1px var(--k-danger);
     &:is([data-popup-open], [data-force~="open"], [data-force~="focus"]),
     :root:not([data-k-pointer]) &:focus-visible {
       box-shadow: inset 0 0 0 1.5px var(--k-danger);
     }
   }
-  &:disabled,
-  &[data-disabled],
-  &[aria-disabled="true"],
-  &[data-force~="disabled"] {
+  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
     background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
@@ -913,9 +886,7 @@
 @utility away {
   transition-property: opacity, transform, filter;
   /* Next to nothing, but not nothing, and a surface of its own already: so Safari draws it before it moves (utils/arrive-drawn.ts). */
-  &[data-starting-style],
-  &[data-arriving],
-  &[data-ending-style] {
+  &:is([data-starting-style], [data-arriving], [data-ending-style]) {
     opacity: var(--k-gone, 0.01);
     transform: var(--k-away, none);
     will-change: opacity, transform;
@@ -2264,8 +2235,7 @@
   height: var(--collapsible-panel-height);
   transition: var(--k-duration-disclosure) var(--k-ease-drawer);
   transition-property: height, opacity;
-  &[data-starting-style],
-  &[data-ending-style] {
+  &:is([data-starting-style], [data-ending-style]) {
     height: 0;
     opacity: 0;
   }
