@@ -168,7 +168,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
             control={<Text tone="secondary">{agent.last_used_at ? formatRelative(agent.last_used_at) : t("common.never", "Never")}</Text>}
           />
           <SettingsRow
-            title={t("account.revokeAgentTitle", "Revoke agent")}
+            title={t("account.revokeAgentTitle", "Revoke access")}
             description={t("account.revokeAgentHint", "It's signed out at once and can't act for you any more.")}
             control={
               <Button size="sm" variant="danger-secondary" onClick={() => setRevoking(true)}>

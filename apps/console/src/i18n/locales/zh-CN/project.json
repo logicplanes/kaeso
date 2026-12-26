@@ -536,7 +536,7 @@
   "project.datasets.edit": "编辑数据集",
   "project.datasets.archived": "已归档数据集 {name}",
   "project.datasets.archiveTitle": "归档数据集？",
-  "project.datasets.archiveHint": "{name}{count, plural, =0 {} other { 及其 # 个条目}}仍可供以往的评估读取。此操作无法撤销。",
+  "project.datasets.archiveHint": "{name} {count, plural, =0 {} other {及其 # 个条目}}仍可供以往的评估读取。此操作无法撤销。",
   "project.datasets.archive": "归档数据集",
   "project.datasets.itemAdded": "已添加条目",
   "project.datasets.writeMessage": "请输入消息",
