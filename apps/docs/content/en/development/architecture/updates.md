@@ -100,7 +100,7 @@ The release is created only when `release.json` and every image verify with `gh 
 | Field | Meaning |
 | --- | --- |
 | `commit` | The commit the Release workflow ran on, which the attestations name, not the release commit on top of it ([commits and attestations](../releasing.md#commits-and-attestations)) |
-| `manual` | True when the workflow's **manual** input says so, or when the `docker-proxy` or `docker-filter` service, apart from its image, the `docker_filter` volume or the `docker` network differs from the previous release's, as the `yaml` package parses both files |
+| `manual` | True when the workflow's **manual** input says so, or when the `docker-proxy` or `docker-filter` service, apart from its image and what it depends on, the `docker_filter` volume or the `docker` network differs from the previous release's, as the `yaml` package parses both files |
 | `updater_protocol` | The updater protocol the release needs. It is 2 for every release since the updater applies `compose.yaml` and replaces itself |
 | `manual_since` | The newest release up to this one with `manual: true`, carried over from the previous release's `release.json` |
 | `migrations` | The latest PostgreSQL and ClickHouse migration of the release |
@@ -213,7 +213,7 @@ The proxy reaches Docker only through `docker-filter`, which runs the updater im
 
 A refused call gets a `403` in Docker's error format, and the filter logs it. Inspecting a container of the install still shows its environment, so the updater can read the install's passwords. That is why the updater stays opt-in. A release that changes `compose.yaml` can configure the install as it likes within the filter's limits, so the release's signature is what an apply trusts.
 
-`docker-proxy` and `docker-filter` can't be recreated through the proxy, so `scripts/release-manifest.mjs` marks a release manual when either service, the `docker_filter` volume or the `docker` network changes. A new tag of the updater image alone doesn't count, so `docker-filter` keeps the version the installer last started.
+`docker-proxy` and `docker-filter` can't be recreated through the proxy, so `scripts/release-manifest.mjs` marks a release manual when either service, the `docker_filter` volume or the `docker` network changes. A new tag of the updater image alone doesn't count, nor does the order the two start in, which is no part of a container. So `docker-filter` keeps the version the installer last started.
 
 `guard.rs` checks every body before it goes out. A new container must take its name, and every `HostConfig` field that can widen a container, from the one it replaces. These fields cover:
 
