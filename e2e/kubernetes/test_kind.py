@@ -1,6 +1,7 @@
 """A fresh install of the chart on a kind cluster with the bundled stores and their NetworkPolicies:
-the setup link, a request to the mock provider that the request log records, which pods reach the
-stores, an upgrade that keeps serving, and one that switches a store to one of your own. Then a second
+the setup link, a request to the mock provider that the request log records, the chart's edge with its
+NetworkPolicy, which pods reach the stores, an upgrade that keeps serving, and one that switches a store
+to one of your own. Then a second
 install that bundles only Valkey, with its NetworkPolicy, in a namespace that enforces the restricted
 Pod Security Standard, and whose migration has a service account of its own. And a third whose migration
 starts before the stores do, on a ClickHouse volume whose first start was interrupted.
@@ -240,14 +241,18 @@ def base_values(url: str) -> list[str]:
     ]
 
 
-def ready_gateway(namespace: str, release: str) -> str | None:
-    selector = f"app.kubernetes.io/instance={release},app.kubernetes.io/component=gateway"
+def ready_pod(namespace: str, release: str, component: str) -> str | None:
+    selector = f"app.kubernetes.io/instance={release},app.kubernetes.io/component={component}"
     pods = json.loads(kubectl("get", "pods", "-l", selector, "-o", "json", namespace=namespace).stdout)["items"]
     for pod in pods:
         conditions = pod["status"].get("conditions", [])
         if not pod["metadata"].get("deletionTimestamp") and any(c["type"] == "Ready" and c["status"] == "True" for c in conditions):
             return pod["metadata"]["name"]
     return None
+
+
+def ready_gateway(namespace: str, release: str) -> str | None:
+    return ready_pod(namespace, release, "gateway")
 
 
 class Migration:
@@ -350,7 +355,12 @@ def upgrade(install, *extra: str) -> None:
 def install(own_stores):
     port = free_port()
     run("kubectl", "create", "namespace", NAMESPACE)
-    values = [*base_values(f"http://localhost:{port}"), "--set", "bundled.enabled=true", "--set", "networkPolicy.enabled=true"]
+    values = [
+        *base_values(f"http://localhost:{port}"),
+        "--set", "bundled.enabled=true",
+        "--set", "networkPolicy.enabled=true",
+        "--set", "edge.enabled=true",
+    ]
     yield from installed("kaeso", NAMESPACE, values)
 
 
@@ -428,11 +438,68 @@ def test_a_fresh_install_serves_a_request_and_records_it(install, key):
     poll(lambda: logged(install) >= 1, "the request in the bundled ClickHouse", seconds=60)
 
 
+@contextlib.contextmanager
+def edge_url(install):
+    """The edge through a port-forward of its own. To the edge, its callers come from 127.0.0.1."""
+    port = free_port()
+    pod = poll(lambda: ready_pod(install["namespace"], install["release"], "edge"), "a ready edge")
+    forward = subprocess.Popen(
+        ["kubectl", "--namespace", install["namespace"], "port-forward", f"pod/{pod}", f"{port}:8080"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    url = f"http://localhost:{port}"
+
+    def healthy() -> bool:
+        try:
+            return httpx.get(f"{url}/kaeso-edge/healthz", timeout=2).text == "ok"
+        except httpx.HTTPError:
+            return False
+
+    try:
+        poll(healthy, "the edge answering through port-forward", seconds=60)
+        yield url, pod
+    finally:
+        forward.terminate()
+        forward.wait()
+
+
+def test_the_edge_is_one_address_for_the_console_the_platform_api_and_the_model_api(install, key):
+    assert f"http://kaeso-edge.{NAMESPACE}:8080" in install["notes"]
+    with edge_url(install) as (url, _):
+        page = httpx.get(f"{url}/", timeout=30)
+        assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+        # The session's cookie goes to any port of localhost.
+        session = httpx.get(f"{url}/platform/v1/auth/session", cookies=install["http"].cookies, timeout=30)
+        assert session.status_code == 200 and session.json()["memberships"], session.text
+        client = openai.OpenAI(base_url=f"{url}/v1", api_key=key, max_retries=0)
+        ask = {"model": "gpt-6-luna", "messages": [{"role": "user", "content": "Hello"}]}
+        assert client.chat.completions.create(**ask).choices[0].message.content
+        chunks = list(client.chat.completions.create(**ask, stream=True))
+        assert len(chunks) > 1 and "".join(c.choices[0].delta.content or "" for c in chunks if c.choices)
+
+
+FORGED = "203.0.113.7"
+
+
+def seen_through_the_edge(install, key: str, tag: str, headers: dict[str, str]) -> str:
+    """The client's address in the request log, for a request that sends these headers to the edge."""
+    with edge_url(install) as (url, _):
+        body = {"model": "gpt-6-luna", "messages": [{"role": "user", "content": "Hello"}]}
+        r = httpx.post(f"{url}/v1/chat/completions", json=body, headers={"authorization": f"Bearer {key}", "kaeso-tags": tag, **headers}, timeout=30)
+        assert r.status_code == 200, r.text
+    [row] = poll(lambda: logs(install, tag=tag), f"the request {tag} in the request log", seconds=60)
+    return row["client_ip"]
+
+
+def test_a_caller_cannot_choose_its_address_through_the_edge(install, key):
+    every = {"X-Forwarded-For": FORGED, "X-Real-IP": FORGED, "CF-Connecting-IP": FORGED, "Forwarded": f"for={FORGED}"}
+    assert seen_through_the_edge(install, key, "kind-edge-forged", every) == "127.0.0.1", "as it connected"
+
+
 LOAD = """
 ok=0; failed=0; end=$(( $(date +%s) + 600 ))
 while [ ! -f /tmp/stop ] && [ "$(date +%s)" -lt "$end" ]; do
   if wget -q -O /dev/null -T 30 --header "Authorization: Bearer $KEY" --header "Content-Type: application/json" \
-      --post-data '{"model":"gpt-6-luna","messages":[{"role":"user","content":"Hi"}]}' http://kaeso-gateway:8080/v1/chat/completions; then
+      --post-data '{"model":"gpt-6-luna","messages":[{"role":"user","content":"Hi"}]}' "http://$TO/v1/chat/completions"; then
     ok=$((ok + 1))
   else
     failed=$((failed + 1))
@@ -445,18 +512,25 @@ echo "ok=$ok failed=$failed"
 
 def test_an_upgrade_migrates_first_and_keeps_serving(install, key):
     console, console_tag = tag_of("KAESO_TEST_CONSOLE_IMAGE", "kaeso-console:ci")
-    kubectl(
-        "run", "load", f"--image={REGISTRY}/{console}:{console_tag}", "--image-pull-policy=Never", "--restart=Never",
-        f"--env=KEY={key}", "--command", "--", "sh", "-c", LOAD,
-    )
-    kubectl("wait", "--for=condition=Ready", "pod/load", "--timeout=120s")
+    loads = {"load": "kaeso-gateway:8080", "load-edge": "kaeso-edge:8080"}
+    for load, to in loads.items():
+        kubectl(
+            "run", load, f"--image={REGISTRY}/{console}:{console_tag}", "--image-pull-policy=Never", "--restart=Never",
+            f"--env=KEY={key}", f"--env=TO={to}", "--command", "--", "sh", "-c", LOAD,
+        )
+    kubectl("wait", "--for=condition=Ready", *(f"pod/{load}" for load in loads), "--timeout=120s")
     time.sleep(5)
-    upgrade(install, "--set-string", f"gateway.podAnnotations.kaeso-test/upgraded={int(time.time())}")
+    before = {component: ready_pod(NAMESPACE, install["release"], component) for component in ("gateway", "edge")}
+    now = int(time.time())
+    upgrade(install, *(arg for component in before for arg in ("--set-string", f"{component}.podAnnotations.kaeso-test/upgraded={now}")))
+    for component, pod in before.items():
+        assert ready_pod(NAMESPACE, install["release"], component) != pod, f"the upgrade replaced the {component}"
     time.sleep(5)
-    kubectl("exec", "load", "--", "touch", "/tmp/stop")
-    kubectl("wait", "--for=jsonpath={.status.phase}=Succeeded", "pod/load", "--timeout=120s")
-    counts = dict(part.split("=") for part in kubectl("logs", "load").stdout.split())
-    assert int(counts["ok"]) > 20 and counts["failed"] == "0", counts
+    for load in loads:
+        kubectl("exec", load, "--", "touch", "/tmp/stop")
+        kubectl("wait", "--for=jsonpath={.status.phase}=Succeeded", f"pod/{load}", "--timeout=120s")
+        counts = dict(part.split("=") for part in kubectl("logs", load).stdout.split())
+        assert int(counts["ok"]) > 20 and counts["failed"] == "0", (load, counts)
     jobs = kubectl("get", "jobs", "-o", "name").stdout
     assert "kaeso-migrate" not in jobs, "the migration ran and its Job went away once it succeeded"
 
@@ -512,6 +586,25 @@ def test_an_evicted_gateway_finishes_its_request_and_the_budget_keeps_the_other(
     poll(lambda: logs(install, tag="kind-evicted"), "the request of the evicted gateway in the request log", seconds=60)
 
 
+def test_an_evicted_edge_finishes_its_stream(install, key):
+    with edge_url(install) as (url, pod):
+        content = "[mock:fail=gpt-6-luna stream:text-basic-stream 12000] Hello"
+        answers = []
+
+        def slow() -> None:
+            body = {"model": "gpt-6-luna", "stream": True, "messages": [{"role": "user", "content": content}]}
+            answers.append(httpx.post(f"{url}/v1/chat/completions", timeout=90, headers={"authorization": f"Bearer {key}"}, json=body))
+
+        asking = threading.Thread(target=slow)
+        asking.start()
+        time.sleep(2)
+        evicted = evict(pod)
+        assert evicted.returncode == 0, evicted.stderr
+        asking.join()
+        assert answers and answers[0].status_code == 200 and "[DONE]" in answers[0].text, answers and answers[0].text
+    kubectl("rollout", "status", f"deployment/{install['release']}-edge", "--timeout=3m")
+
+
 def test_a_store_that_loses_its_pod_restarts_no_gateway(install, key):
     def restarts() -> dict[str, int]:
         return {name: p["status"]["containerStatuses"][0]["restartCount"] for name, p in gateways(install).items()}
@@ -555,6 +648,27 @@ def test_only_the_gateway_and_the_migration_reach_the_bundled_stores(install):
         assert not connects(f"other-to-{store}", host, port), f"a pod of anything else is kept from {store}"
         elsewhere = connects(f"elsewhere-to-{store}", host, port, labels("gateway"), STORES_NAMESPACE)
         assert not elsewhere, f"the gateway's labels in another namespace don't reach {store}"
+
+
+def test_the_edge_opens_connections_only_to_the_gateway_and_the_console(install):
+    release = install["release"]
+    labels = f"app.kubernetes.io/name=kaeso,app.kubernetes.io/instance={release},app.kubernetes.io/component=edge"
+    for name, host, port, reached in (
+        ("gateway", f"{release}-gateway", 8080, True),
+        ("console", f"{release}-console", 3000, True),
+        ("metrics", f"{release}-gateway-metrics", 9100, False),
+        ("mock", f"mock.{STORES_NAMESPACE}", 8080, False),
+    ):
+        assert connects(f"edge-to-{name}", host, port, labels) == reached, name
+        assert connects(f"any-to-{name}", host, port), f"{name} is there for other pods"
+
+
+def test_the_edge_takes_the_clients_address_from_the_proxy_it_is_told_to_trust(install, key):
+    """As behind a tunnel: here the port-forward, whose connections reach the edge from its own pod."""
+    upgrade(install, "--set", "edge.trustedProxies=127.0.0.0/8", "--set", "edge.clientIpHeaders=CF-Connecting-IP")
+    from_the_proxy = {"CF-Connecting-IP": "198.51.100.4", "X-Forwarded-For": f"{FORGED}, 198.51.100.4"}
+    assert seen_through_the_edge(install, key, "kind-edge-tunnel", from_the_proxy) == "198.51.100.4"
+    assert seen_through_the_edge(install, key, "kind-edge-other-header", {"X-Forwarded-For": FORGED}) == "127.0.0.1", "not the header it was told"
 
 
 def generated(namespace: str, name: str) -> dict[str, str]:
@@ -659,6 +773,8 @@ def restricted(own_stores):
         "--set", "clickhouse.existingSecret=own-stores", "--set", "clickhouse.key=clickhouse",
         "--set", "gateway.replicaCount=1",
         "--set", "console.replicaCount=1",
+        "--set", "edge.enabled=true",
+        "--set", "edge.replicaCount=1",
         "--set", "networkPolicy.enabled=true",
         "--set", "migrations.serviceAccount.create=true",
     ]
