@@ -51,7 +51,7 @@ Gemessen am 7. November 2026 mit Docker 29.5 auf einem Apple-M-Mac, jedes Gatewa
 
 Drei Gateways bedienen doppelt so viele Completions wie eines bei halber Latenz und das 2,8-Fache der Streams, deren Übersetzung bei jedem Ereignis CPU kostet. Completions gewinnen weniger als die Zahl der Gateways, weil Caddy, der Mock-Anbieter und der Lastgenerator dieselbe Maschine teilten; auf getrennten Hosts oder mit je einer CPU bleibt der Gewinn nahe daran. Lange Streams, die auf einen echten Anbieter warten, gewinnen ebenfalls Kapazität: Jedes Gateway hat sein eigenes `KAESO_SERVER_MAX_CONNECTIONS` ([Konfiguration](configuration.md#einstellungen)).
 
-Ein Gateway, das stoppt oder neu startet, kostet keine neue Anfrage, solange ein anderes läuft: Kann Caddy keine Verbindung zu ihm aufbauen, schickt es die Anfrage an ein anderes Gateway und lässt das erste eine Sekunde lang aus. Ein Gateway, das stoppen soll, beendet zuerst seine laufenden Antworten. Stürzt eines ab, brechen diese Antworten ab. Caddy sendet eine Modellanfrage dann nicht noch einmal, weil der Anbieter sie schon berechnet haben kann.
+Ein Gateway, das stoppt oder neu startet, kostet fast nie eine Anfrage, solange ein anderes läuft: Kann Caddy keine Verbindung zu ihm aufbauen, schickt es die Anfrage an ein anderes Gateway und lässt das erste eine Sekunde lang aus. Ein Gateway, das stoppen soll, beantwortet auch die Anfragen noch, die es schon erreicht haben; scheitern kann nur eine, die genau in dem Moment ankommt, in dem es schließt. Stürzt eines ab, brechen seine laufenden Antworten ab. Caddy sendet eine Modellanfrage dann nicht noch einmal, weil der Anbieter sie schon berechnet haben kann.
 
 ## Auf einer verwalteten Plattform
 
