@@ -74,6 +74,7 @@ export const ALLOWED = [
   { path: ".github/workflows/claude-security.yml", version: "0.13.0", why: "the review plugin's version, which only shares the number" },
   { path: "deny.toml", version: "0.9.0", why: "sqlx-sqlite's version in an advisory's reason, which only shares the number" },
   { path: "osv-scanner.toml", version: "0.9.0", why: "as above" },
+  { path: "crates/kaeso-store/src/clickhouse/clients_corpus.tsv", why: "versions of other products in the user agents they send" },
 ];
 
 const lineAt = (text, index) => text.slice(0, index).split("\n").length;
