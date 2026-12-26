@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,6 +8,15 @@ import type { Block, Inline } from "./ast";
 import { TextProvider } from "~/i18n/text";
 import { Markdown, diagramMinWidth, tableAsEntries } from "./render";
 import { CODE_TAB_STORAGE_KEY, forgetCodeTab } from "./code-tab";
+
+const { marks } = JSON.parse(readFileSync(join(import.meta.dirname, "../../../../packages/ui/brand-assets.json"), "utf8")) as {
+  marks: { id: string; shownFor: { provider?: string[] } }[];
+};
+/** What a provider's tile holds: its owner's picture, or Kaeso's icon once that owner's marks are taken out. */
+const drawnFor = (provider: string) => {
+  const mark = marks.find(({ shownFor }) => shownFor.provider?.includes(provider));
+  return mark ? `img[src*="/brands/${mark.id}"]` : "svg";
+};
 
 const draw = (blocks: Block[]) => render(<Markdown blocks={blocks} />).container;
 
@@ -38,9 +49,9 @@ describe("Markdown", () => {
       },
     ]);
     const cell = (row: number) => within(c).getAllByRole("row")[row + 1]?.firstElementChild as Element;
-    await waitFor(() => expect(cell(0).querySelector('[aria-hidden] img[src*="/brands/cartesia"]')).not.toBeNull());
+    await waitFor(() => expect(cell(0).querySelector(`[aria-hidden] ${drawnFor("cartesia")}`)).not.toBeNull());
     // Docker's guidelines leave no room for its symbol in a table, so its row keeps the provider icon.
-    expect(cell(1).querySelectorAll("[aria-hidden] [role=img] svg")).toHaveLength(1);
+    await waitFor(() => expect(cell(1).querySelectorAll("[aria-hidden] [role=img] svg")).toHaveLength(1));
     expect(cell(1).querySelector('img[src*="/brands/docker"]')).toBeNull();
     expect(cell(2).querySelector("[role=img]")).toBeNull();
     expect(c.querySelectorAll("[role=img]")).toHaveLength(2);
@@ -62,7 +73,7 @@ describe("Markdown", () => {
     ]);
     expect(c.querySelectorAll("tbody td:first-child [role=img]")).toHaveLength(sites.length);
     const xinference = screen.getByRole("link", { name: /^xinference/ }).closest("td");
-    await waitFor(() => expect(xinference?.querySelector('[role=img] img[src*="/brands/xinference"]')).not.toBeNull());
+    await waitFor(() => expect(xinference?.querySelector(`[role=img] ${drawnFor("xinference")}`)).not.toBeNull());
   });
 
   it("folds a collapsed fence after eight lines, with a way to show the rest", () => {

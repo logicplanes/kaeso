@@ -1,27 +1,16 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g clip-path="url(#clip0_697_485)">
-<mask id="mask0_697_485" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
-<path d="M1024 0H0V1024H1024V0Z" fill="white"/>
-</mask>
-<g mask="url(#mask0_697_485)">
-<path d="M1024 0H0V1024H1024V0Z" fill="white"/>
-<path d="M493.734 882.385L306.067 794.071V310.799C306.067 287.853 316.106 262.385 332.331 246.16L375.725 202.766L565.427 820.066C578.769 863.169 534.56 901.597 493.734 882.385Z" fill="url(#paint0_linear_697_485)"/>
-<path d="M755.325 400.302L541.278 164.851C508.049 128.299 451.013 126.942 416.083 161.872L332.329 246.158C316.341 264.43 307.206 283.639 307.206 306.585V789.857L735.82 532.689C782.636 504.599 792.05 440.701 755.325 400.302Z" fill="url(#paint1_linear_697_485)"/>
-</g>
-</g>
-<defs>
-<linearGradient id="paint0_linear_697_485" x1="-34.7804" y1="309.569" x2="562.195" y2="880.589" gradientUnits="userSpaceOnUse">
-<stop stop-color="#FE9E58"/>
-<stop offset="0.396099" stop-color="#E470EC"/>
-<stop offset="1" stop-color="#442FBA"/>
-</linearGradient>
-<linearGradient id="paint1_linear_697_485" x1="648.056" y1="305.356" x2="51.0808" y2="876.376" gradientUnits="userSpaceOnUse">
-<stop stop-color="#FFA052"/>
-<stop offset="0.396099" stop-color="#E36CFA" stop-opacity="0.8"/>
-<stop offset="1" stop-color="#442FBA" stop-opacity="0.7"/>
-</linearGradient>
-<clipPath id="clip0_697_485">
-<rect width="1024" height="1024" fill="white"/>
-</clipPath>
-</defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="258.75 -0.0000004 262.5 417.8200931">
+  <defs>
+    <linearGradient id="pv-icon-color-0" x1="116.497404" y1="525.793334" x2="448.655576" y2="208.072368" gradientTransform="translate(0 572.535422) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fe9e58"/>
+      <stop offset=".4" stop-color="#e470ec"/>
+      <stop offset="1" stop-color="#442fba"/>
+    </linearGradient>
+    <linearGradient id="pv-icon-color-1" x1="441.928089" y1="486.008713" x2="109.769917" y2="168.287746" gradientTransform="translate(0 572.535422) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffa052"/>
+      <stop offset=".4" stop-color="#e36cfa" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#442fba" stop-opacity=".7"/>
+    </linearGradient>
+  </defs>
+  <path d="M363.17042,414.996364l-104.42042-49.140246V96.964223c0-12.756967,5.579877-26.945193,14.623836-35.968417l24.144887-24.144887,105.561285,343.463125c7.426009,23.978939-17.175227,45.364999-39.88884,34.682351h-.020747v-.000032Z" fill="url(#pv-icon-color-0)"/>
+      <path d="M508.724252,146.768246L389.638517,15.755252c-18.482033-20.328171-50.218877-21.095663-69.655103-1.659443l-46.609594,46.899997c-8.898762,10.164089-13.980803,20.846745-13.980803,33.624452v268.891918l238.482638-143.085437c26.053242-15.6195,31.280495-51.173055,10.848597-73.658493Z" fill="url(#pv-icon-color-1)"/>
 </svg>

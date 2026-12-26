@@ -381,7 +381,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         { id: "provider", header: t("common.provider", "Provider"), size: 192, minWidth: 128, priority: 1, grow: true },
         (r: Row) => r,
         (r: Row) => (
-          <span className="flex min-w-0 items-center gap-8">
+          <span className="flex min-w-0 items-center gap-10 sm:gap-12">
             {r.first ? <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="xl" /> : <span aria-hidden className="w-40 shrink-0" />}
             <Text
               weight={r.first ? "medium" : undefined}

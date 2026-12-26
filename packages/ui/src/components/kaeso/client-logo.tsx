@@ -20,7 +20,7 @@ export interface ClientLogoProps {
 export const ClientLogo = forwardRef<HTMLSpanElement, ClientLogoProps>(function ClientLogo({ client, className }, ref) {
   const { mark: found, pending, onError } = useBrandMark("client", client);
   const mark = fitting(found, TILE);
-  const { className: corners, style, ...theme } = tileFor(mark);
+  const { className: ground, style, ...theme } = tileFor(mark);
   return (
     <span
       ref={ref}
@@ -28,7 +28,7 @@ export const ClientLogo = forwardRef<HTMLSpanElement, ClientLogoProps>(function 
       data-client={client}
       {...theme}
       style={{ width: TILE, height: TILE, ...style }}
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-avatar", coversEdge(mark) && "bg-raised", corners, className)}
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-avatar", (coversEdge(mark) || mark?.alone) && ground, className)}
     >
       {mark ? <BrandPicture mark={mark} tile={TILE} onError={onError} /> : pending ? null : <Icon icon={icons.agent} />}
     </span>

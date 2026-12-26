@@ -2,7 +2,7 @@ import { forwardRef } from "react";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
-import { BrandPicture, coversEdge, fitting, hasBrandMark, tileFor, useBrandMark } from "./brand-mark.js";
+import { BrandPicture, fitting, hasBrandMark, tileFor, useBrandMark } from "./brand-mark.js";
 import { SOURCE_MARK_LOOKS, SOURCE_MARKS } from "./source-marks.js";
 
 export { SOURCE_MARK_LOOKS, SOURCE_MARKS };
@@ -61,20 +61,14 @@ export const SourceBadge = forwardRef<HTMLSpanElement, SourceBadgeProps>(functio
   const label = name?.trim() || SOURCE_NAMES[kind] || kind;
   const { mark: found, pending, onError } = useBrandMark(hasBrandMark("source", kind) ? "source" : "client", kind);
   const mark = fitting(found, TILE[size]);
-  const { className: corners, ...theme } = tileFor(mark);
+  const { className: ground, ...theme } = tileFor(mark);
   const tile = (
     <span
       aria-hidden={withName || decorative || undefined}
       {...(!withName && !decorative ? { role: "img", "aria-label": label } : {})}
       data-source={kind}
       {...theme}
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center text-fg",
-        !coversEdge(mark) && "shadow-ring",
-        "bg-raised",
-        KAESO_SOURCE_BADGE_VARIANTS.size[size].classes,
-        corners,
-      )}
+      className={cn("inline-flex shrink-0 items-center justify-center text-fg", KAESO_SOURCE_BADGE_VARIANTS.size[size].classes, ground)}
     >
       {mark ? (
         <BrandPicture mark={mark} tile={TILE[size]} onError={onError} />
@@ -90,7 +84,7 @@ export const SourceBadge = forwardRef<HTMLSpanElement, SourceBadgeProps>(functio
       </span>
     );
   return (
-    <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center gap-8 text-body text-fg", className)}>
+    <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center text-body text-fg", size === "xl" ? "gap-12" : "gap-8", className)}>
       {tile}
       <span className="min-w-0 truncate">{label}</span>
     </span>

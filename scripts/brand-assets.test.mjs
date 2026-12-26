@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
+  builds,
   IDENTIFIES,
   DRAWINGS,
   LOGO_HOSTS,
@@ -335,6 +336,51 @@ test("an app icon with corners of its own names its background color, which the 
   assert.match(problems(mark({ files: { light: { ...light, size, behind: "#ff6900" } } })), /files\.light\.behind is the background color/);
   const source = { files: { light: { name: "light.svg", behind: "#ff6900" } }, fit: "tile", shownFor: { provider: ["example"] } };
   assert.equal(entryOf("example", source).files.light.behind, "#ff6900");
+});
+
+test("a mark whose owner forbids changes quotes the owner and gets no color behind it, and an icon with its own background stands alone", () => {
+  const { size, ...light } = mark().files.light;
+  const conditions = ["Do not modify our logo in any way."];
+  const asIs = (over) => mark({ asIs: true, conditions, ...over });
+  assert.equal(problems(asIs()), "");
+  assert.match(problems(asIs({ conditions: [] })), /asIs needs the owner's sentence in conditions/);
+  assert.match(problems(asIs({ asIs: "yes" })), /asIs is true or left out/);
+  assert.match(problems(asIs({ fit: "tile", files: { light } })), /stands alone: a tile would cut its corners/);
+  const icon = (over, file = {}) => asIs({ fit: "tile", alone: true, files: { light: { ...light, ...file } }, ...over });
+  assert.equal(problems(icon()), "");
+  assert.match(problems(icon({}, { behind: "#ff6900" })), /no color of Kaeso's goes behind it/);
+  assert.match(problems(icon({ ground: "light" })), /on no ground of Kaeso's/);
+  assert.match(problems(icon({ asIs: undefined })), /one its owner forbids changes to/);
+  assert.match(problems(icon({ alone: "yes" })), /alone is true or left out/);
+  const row = (entry) => Object.values(tables(book({ marks: [entry] })))[0];
+  assert.match(row(icon()), /fill: true, alone: true/);
+  assert.match(row(asIs({ alone: true })), /size: \[\d+, \d+\], alone: true/);
+  assert.doesNotMatch(row(asIs()), /alone|example: \{[^}]*(fill|[bB]ehind)/);
+});
+
+test("a square icon that stands alone is at most 8 % smaller than a tile, and no other icon has a size", () => {
+  const { size, ...light } = mark().files.light;
+  const icon = (side, over) =>
+    mark({ asIs: true, alone: true, conditions: ["Do not crop our logo."], fit: "tile", files: { light: { ...light, size: [side, side] } }, ...over });
+  assert.equal(problems(icon(92)), "");
+  assert.equal(problems(icon(95)), "");
+  for (const side of [91, 100]) assert.match(problems(icon(side)), /up to 8 % smaller than a tile/);
+  assert.match(problems(icon(95, { files: { light: { ...light, size: [95, 93] } } })), /up to 8 % smaller than a tile/);
+  assert.match(problems(icon(95, { asIs: undefined, alone: undefined })), /has a size only where it stands alone/);
+  assert.match(Object.values(tables(book({ marks: [icon(95)] })))[0], /size: \[95, 95\], alone: true/);
+});
+
+test("a folder's source.json says what stands alone and how large", () => {
+  const source = { asIs: true, alone: true, conditions: ["Keep clear space."], shownFor: { provider: ["example"] } };
+  const icon = entryOf("example", { ...source, fit: "tile", size: 95, files: { light: { name: "light.svg" } } });
+  assert.deepEqual([icon.asIs, icon.alone, icon.files.light.size], [true, true, [95, 95]]);
+});
+
+test("a change isn't held up by the builds from before it, which the check reads as soon as nothing changes", () => {
+  const base = mkdtempSync(join(tmpdir(), "builds-"));
+  mkdirSync(join(base, "packages/ui/dist"), { recursive: true });
+  assert.deepEqual(builds(undefined, base), ["packages/ui/dist"]);
+  for (const command of ["--take-out", "--add", "--bring-back", "--write"]) assert.deepEqual(builds(command, base), []);
 });
 
 test("an owner's JPEG ships as it is", () => {

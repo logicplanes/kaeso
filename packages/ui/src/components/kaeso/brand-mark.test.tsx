@@ -5,7 +5,7 @@ import { Button } from "../button/button.js";
 import { TooltipProvider } from "../tooltip/tooltip-provider.js";
 import { CLIENT_MARK_COLORS, CLIENT_MARKS, ClientButton } from "./client-button.js";
 import { ClientLogo } from "./client-logo.js";
-import { useHasClientLogo } from "./client-marks.js";
+import { useHasClientLogo, type ClientMark } from "./client-marks.js";
 import { KAESO_IDENTITY_VARIANTS, ProviderBadge } from "./identity.js";
 import { SOURCE_MARK_LOOKS, SourceBadge } from "./source-badge.js";
 import { VENDOR_MARKS } from "./vendor-marks.js";
@@ -15,10 +15,10 @@ import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 vi.mock("./brand-keys.js", () => ({
   BRAND_ROOMS: { "provider roomy": { width: 82, height: 66 } },
   BRAND_KEYS: {
-    provider: " square pair app round small own-icon roomy never ",
+    provider: " square pair app round small own-icon roomy never alone clear ",
     maker: " meta ",
-    client: " chatgpt claude ",
-    source: " gemini_cli codex own-icon ",
+    client: " chatgpt claude lone ",
+    source: " gemini_cli codex own-icon lone ",
   },
 }));
 const brandMarks = vi.hoisted(() => vi.fn());
@@ -35,13 +35,16 @@ vi.mock("./brands.js", () => {
         small: { image: "/small.svg", size: [70, 70], from: 28 },
         roomy: { image: "/roomy.svg", size: [70, 42], from: 0, room: { tile: { width: 82, height: 66 }, ground: "bg-mark-docker-model-runner-ground" } },
         never: { image: "/never.svg", size: [70, 70], on: "dark" },
+        alone: { image: "/alone.svg", fill: true, alone: true },
+        clear: { image: "/clear.svg", size: [150, 150], alone: true },
       },
       maker: { meta: { image: "/meta.svg", size: [80, 54] } },
-      client: { chatgpt: plain, claude: { image: "/claude.svg", size: [70, 70], on: "light" } },
+      client: { chatgpt: plain, claude: { image: "/claude.svg", size: [70, 70], on: "light" }, lone: { image: "/lone.svg", size: [150, 150], alone: true } },
       source: {
         "own-icon": { image: "/large.svg", size: [70, 80], from: 40, small: { image: "/favicon.png", size: [60, 68] } },
         gemini_cli: plain,
         codex: { image: "/codex.svg", size: [70, 70], on: "light" },
+        lone: { image: "/lone.svg", fill: true, alone: true },
       },
     })),
   };
@@ -122,6 +125,49 @@ describe("an owner's mark on a provider's tile", () => {
     expect(light).toHaveStyle({ width: "20px", height: "20px", backgroundColor: "#ff6900" });
     expect(dark).toHaveStyle({ width: "20px", height: "20px", backgroundColor: "#fcfaf6" });
     expect(pictures(screen.getByRole("img", { name: "App" }))[0]!.style.backgroundColor).toBe("");
+  });
+
+  it("puts nothing of its own around a mark that stands alone: no ring, no background, no line over it, no corner cut", async () => {
+    render(
+      <>
+        <ProviderBadge provider="alone" name="Icon" size="xl" />
+        <ProviderBadge provider="clear" name="Symbol" size="xl" />
+        <SourceBadge kind="lone" name="Source" size="xl" />
+      </>,
+    );
+    await loaded();
+    for (const [name, side] of [
+      ["Icon", "40px"],
+      ["Symbol", "60px"],
+      ["Source", "40px"],
+    ] as const) {
+      const tile = screen.getByRole("img", { name });
+      expect(tile).toHaveClass("size-40", "contain-layout");
+      for (const own of ["shadow-ring", "bg-raised", "overflow-hidden"]) expect(tile, name).not.toHaveClass(own);
+      expect(tile.children).toHaveLength(1);
+      expect(pictures(tile)[0]).toHaveStyle({ width: side, height: side });
+    }
+  });
+
+  it.each([
+    ["md", "gap-8"],
+    ["xl", "gap-12"],
+  ] as const)("leaves the space around a mark free between a %s tile and the name beside it", (size, gap) => {
+    render(
+      <>
+        <ProviderBadge provider="clear" name="Symbol" size={size} withName />
+        <SourceBadge kind="lone" name="Source" size={size} withName />
+      </>,
+    );
+    for (const name of ["Symbol", "Source"]) expect(screen.getByText(name).parentElement).toHaveClass(gap);
+  });
+
+  it("gives a mark that stands alone a background in forced colors and in print only, where a dark one would vanish", async () => {
+    render(<ProviderBadge provider="clear" name="Symbol" />);
+    await loaded();
+    const tile = screen.getByRole("img", { name: "Symbol" });
+    expect(tile).toHaveClass("forced-colors:bg-raised", "print:bg-raised");
+    expect(tile.getAttribute("style")).toMatch(/forced-color-adjust: none/);
   });
 
   it.each(Object.keys(KAESO_IDENTITY_VARIANTS.provider))("draws no mark smaller than its owner allows on a %s tile", async (name) => {
@@ -289,6 +335,20 @@ describe("an owner's mark on a source and a client", () => {
     await loaded();
     expect(document.querySelector("[data-client=claude]")).toHaveAttribute("data-theme", "light");
     expect(document.querySelector("[data-client=claude]")).toHaveClass("bg-raised");
+  });
+
+  it("draws a client's logo with its clear space in the file as wide as the round button, so the drawing is as large as the others", async () => {
+    render(
+      <>
+        <ClientLogo client={"lone" as ClientMark} />
+        <ClientLogo client="chatgpt" />
+      </>,
+    );
+    await loaded();
+    const lone = document.querySelector("[data-client=lone]")!;
+    expect(pictures(lone)[0]).toHaveStyle({ width: "34px", height: "34px" });
+    for (const logo of [lone, document.querySelector("[data-client=chatgpt]")!])
+      for (const own of ["shadow-ring", "bg-raised", "overflow-hidden"]) expect(logo).not.toHaveClass(own);
   });
 
   it("says which client has a logo, and none has on a site that shows no company's", () => {

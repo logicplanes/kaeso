@@ -5,6 +5,7 @@ import type { CustomProviderDetection, CustomProviderView, ProviderView, ServerV
 import { ADMIN_ORG_RIGHTS, ORG, providers, signedIn, withRights } from "~/test/fixtures";
 import { fill, hoverReason, notifications } from "~/test/fixtures/org";
 import { catalogueModel, modelsApi, projectData, projectPath } from "~/test/fixtures/project";
+import { drawnFor, picturesOf } from "~/test/marks";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { deleteConsequence, idFromName } from "./custom-providers";
@@ -142,7 +143,7 @@ describe("custom providers", () => {
     await user.click(await screen.findByRole("button", { name: "Add custom provider" }));
     const dialog = await screen.findByRole("dialog", { name: "Add custom provider" });
     const vllm = await within(dialog).findByRole("radio", { name: /vLLM/ });
-    await waitFor(() => expect(vllm.querySelector('img[src*="/brands/vllm"]')).not.toBeNull());
+    await waitFor(() => expect(vllm.querySelector(`[role=img] ${drawnFor("vllm")}`)).not.toBeNull());
     const other = within(dialog).getByRole("radio", { name: /Other server or proxy/ });
     expect(other.querySelector("svg")).not.toBeNull();
     expect(other.querySelector("[role=img]")).toHaveTextContent("");
@@ -188,8 +189,7 @@ describe("custom providers", () => {
     expect(symbols()).toHaveLength(0);
     await pickSoftware(user, dialog, "Docker Model Runner");
     expect(await within(dialog).findByRole("link", { name: /^Docker Model Runner/ })).toHaveAttribute("href", MODEL_SERVER_SITES["docker-model-runner"]);
-    // Its versions for light and for dark, of which the page shows one.
-    await waitFor(() => expect(symbols()).toHaveLength(2));
+    await waitFor(() => expect(symbols()).toHaveLength(picturesOf("docker-model-runner")));
     await user.click(within(dialog).getByRole("button", { name: "Back" }));
     await pickSoftware(user, dialog, "Xinference");
     expect(await within(dialog).findByRole("link", { name: /^Xinference/ })).toHaveAttribute("href", "https://xinference.co");
