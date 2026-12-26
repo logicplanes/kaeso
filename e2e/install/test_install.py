@@ -272,7 +272,7 @@ def test_two_gateway_replicas_share_the_edge_and_one_serves_while_the_other_is_d
         lost = len(answered) - answered.count(200)
         assert lost == 0, f"{lost} of {len(answered)} requests lost\n{recent_logs(install, 'caddy')}"
         session = owner.get("/platform/v1/auth/session")
-        assert session.status_code == 200, "the session, kept in PostgreSQL, is valid on any replica"
+        assert session.status_code == 200, f"the session, kept in PostgreSQL, is valid on any replica: {session.text}"
     finally:
         stop.wait()
         subprocess.run(["docker", "start", f"{PROJECT}-gateway-1"], check=True, capture_output=True)

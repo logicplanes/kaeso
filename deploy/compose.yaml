@@ -421,11 +421,12 @@ configs:
       			refresh 1s
       		}
       		lb_policy least_conn
-      		fail_duration 5s
-      		# A gateway that has just stopped, or whose name isn't answered for a moment: Caddy tries again
-      		# while it has no connection. A request that may have reached a gateway isn't sent again, as a model
-      		# call costs money; without the matcher, Caddy would do so with a GET.
-      		lb_retries 2
+      		fail_duration 1s
+      		# Without a connection to a gateway, such as one that has just stopped, Caddy tries another, for a
+      		# little longer than fail_duration: so one that refused a connection as it started is asked again
+      		# when it is the only one left. A request that may have reached a gateway isn't sent again, as a
+      		# model call costs money; without the matcher, Caddy would do so with a GET.
+      		lb_retries 5
       		lb_try_interval 250ms
       		lb_retry_match {
       			expression false

@@ -35,7 +35,7 @@ echo GATEWAY_REPLICAS=2 >> .env
 docker compose up -d --wait
 ```
 
-Compose startet `gateway-1`, `gateway-2` und so weiter, jedes mit eigenen Speicher- und Prozessgrenzen ([Container-Grenzen](configuration.md#container-grenzen)). Caddy löst `gateway` jede Sekunde über Dockers DNS auf, sendet jede Anfrage an das Gateway mit den wenigsten offenen Verbindungen und lässt eines, das scheitert, 5 Sekunden lang aus. `docker compose exec gateway` erreicht das erste, was für `kaeso-instance setup-link` und die anderen Befehle genügt.
+Compose startet `gateway-1`, `gateway-2` und so weiter, jedes mit eigenen Speicher- und Prozessgrenzen ([Container-Grenzen](configuration.md#container-grenzen)). Caddy löst `gateway` jede Sekunde über Dockers DNS auf, sendet jede Anfrage an das Gateway mit den wenigsten offenen Verbindungen und lässt eines, das scheitert, eine Sekunde lang aus. `docker compose exec gateway` erreicht das erste, was für `kaeso-instance setup-link` und die anderen Befehle genügt.
 
 Der Updater behandelt jedes Replikat: Er stoppt alle, startet dann die neuen nacheinander und wartet, bis jedes gesund ist, damit kein altes Gateway gegen eine Datenbank läuft, die das neue gerade migriert ([der Updater](upgrades.md#der-updater)).
 
@@ -51,7 +51,7 @@ Gemessen am 7. November 2026 mit Docker 29.5 auf einem Apple-M-Mac, jedes Gatewa
 
 Drei Gateways bedienen doppelt so viele Completions wie eines bei halber Latenz und das 2,8-Fache der Streams, deren Übersetzung bei jedem Ereignis CPU kostet. Completions gewinnen weniger als die Zahl der Gateways, weil Caddy, der Mock-Anbieter und der Lastgenerator dieselbe Maschine teilten; auf getrennten Hosts oder mit je einer CPU bleibt der Gewinn nahe daran. Lange Streams, die auf einen echten Anbieter warten, gewinnen ebenfalls Kapazität: Jedes Gateway hat sein eigenes `KAESO_SERVER_MAX_CONNECTIONS` ([Konfiguration](configuration.md#einstellungen)).
 
-Ein Gateway, das neu startet, für ein Update oder nach einem Absturz, kostet nichts, während die anderen bedienen. Caddy schickt ihm innerhalb von 5 Sekunden nichts mehr und kehrt zurück, sobald es gesund ist.
+Ein Gateway, das stoppt oder neu startet, kostet keine neue Anfrage, solange ein anderes läuft: Kann Caddy keine Verbindung zu ihm aufbauen, schickt es die Anfrage an ein anderes Gateway und lässt das erste eine Sekunde lang aus. Ein Gateway, das stoppen soll, beendet zuerst seine laufenden Antworten. Stürzt eines ab, brechen diese Antworten ab. Caddy sendet eine Modellanfrage dann nicht noch einmal, weil der Anbieter sie schon berechnet haben kann.
 
 ## Auf einer verwalteten Plattform
 

@@ -199,28 +199,35 @@ fn the_edge_takes_the_client_address_from_the_nearest_untrusted_hop() {
     );
 }
 
-// A model call costs money, so Caddy tries again only while it has no connection to a gateway.
+// A model call costs money, so Caddy tries again only while it has no connection to a gateway. In the
+// Compose package it leaves a gateway that refused one out for `fail_duration`; were that longer than
+// the tries, requests would fail while the only gateway left is one that refused as it started.
 #[test]
 fn both_edges_try_again_only_while_they_have_no_connection() {
-    for caddyfile in [config("caddyfile"), edge_caddyfile()] {
-        let gateway: Vec<&str> = caddyfile
+    let tries = |caddyfile: &str| -> Vec<String> {
+        caddyfile
             .lines()
             .map(str::trim)
             .skip_while(|l| *l != "(gateway) {")
-            .skip_while(|l| !l.starts_with("lb_retries"))
-            .take(5)
-            .collect();
-        assert_eq!(
-            gateway,
-            [
-                "lb_retries 2",
-                "lb_try_interval 250ms",
-                "lb_retry_match {",
-                "expression false",
-                "}",
-            ]
-        );
-    }
+            .take_while(|l| !l.starts_with("transport"))
+            .skip_while(|l| !l.starts_with("fail_duration") && !l.starts_with("lb_try"))
+            .filter(|l| !l.starts_with('#'))
+            .take_while(|l| !l.starts_with("flush_interval"))
+            .map(str::to_owned)
+            .collect()
+    };
+    let only_without_a_connection = [
+        "lb_try_interval 250ms",
+        "lb_retry_match {",
+        "expression false",
+        "}",
+    ];
+    let compose = tries(&config("caddyfile"));
+    assert_eq!(compose[..2], ["fail_duration 1s", "lb_retries 5"]);
+    assert_eq!(compose[2..], only_without_a_connection);
+    let edge = tries(&edge_caddyfile());
+    assert_eq!(edge[..1], ["lb_try_duration 1250ms"]);
+    assert_eq!(edge[1..], only_without_a_connection);
 }
 
 #[test]

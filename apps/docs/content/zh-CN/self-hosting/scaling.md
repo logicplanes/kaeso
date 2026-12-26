@@ -35,7 +35,7 @@ echo GATEWAY_REPLICAS=2 >> .env
 docker compose up -d --wait
 ```
 
-Compose 会启动 `gateway-1`、`gateway-2` 等，每个都有自己的内存和进程数上限（[容器限制](configuration.md#容器限制)）。Caddy 每秒通过 Docker 的 DNS 解析 `gateway`，把每个请求发给打开连接最少的网关，并在某个网关失败后 5 秒内跳过它。`docker compose exec gateway` 连接到第一个网关，对 `kaeso-instance setup-link` 和其他命令来说足够了。
+Compose 会启动 `gateway-1`、`gateway-2` 等，每个都有自己的内存和进程数上限（[容器限制](configuration.md#容器限制)）。Caddy 每秒通过 Docker 的 DNS 解析 `gateway`，把每个请求发给打开连接最少的网关，并在某个网关失败后一秒内跳过它。`docker compose exec gateway` 连接到第一个网关，对 `kaeso-instance setup-link` 和其他命令来说足够了。
 
 更新器会处理每个副本：先停止全部，再逐个启动新的并等待各自健康，这样不会有旧网关在新网关迁移数据库时继续运行（[更新器](upgrades.md#更新器)）。
 
@@ -51,7 +51,7 @@ Compose 会启动 `gateway-1`、`gateway-2` 等，每个都有自己的内存和
 
 三个网关处理的补全是一个的两倍，延迟减半；流则是 2.8 倍，因为流的每个事件的翻译都消耗 CPU。补全的增益小于网关数量，因为 Caddy、模拟服务商和负载生成器共用同一台机器；在不同主机上，或者每个网关各有一个 CPU 时，增益接近网关数量。等待真实服务商的长流同样获得容量：每个网关有自己的 `KAESO_SERVER_MAX_CONNECTIONS`（[配置](configuration.md#设置)）。
 
-一个网关因更新或崩溃而重启时，其他网关照常服务，没有代价。Caddy 会在 5 秒内停止向它发送请求，并在它恢复健康后重新启用。
+只要还有其他网关在运行，某个网关停止或重启就不会损失任何新请求：如果 Caddy 无法连接到它，会将请求发送到另一个网关，并在一秒内不再使用前者。收到停止信号的网关会先完成正在进行的回答。如果网关崩溃，这些回答会中断。此时 Caddy 不会重新发送模型请求，因为提供商可能已经对其计费。
 
 ## 在托管平台上
 
