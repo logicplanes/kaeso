@@ -51,6 +51,7 @@
   "org.invite.addProject": "添加项目",
   "org.invite.emailExample": "name@example.com",
   "org.invite.emails": "邮箱地址",
+  "org.invite.loading": "正在加载…",
   "org.invite.failed": "{email}：{message}",
   "org.invite.noProjects": "该组织还没有项目。",
   "org.invite.notAnEmail": "不是电子邮件地址；请删除或更正",

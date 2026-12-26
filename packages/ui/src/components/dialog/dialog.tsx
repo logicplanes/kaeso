@@ -270,7 +270,9 @@ function focusFirstControl(): boolean {
   const open = [...document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog]")].pop();
   const frame = open?.querySelector<HTMLElement>("[data-dialog-frame]");
   const first = (frame && initialDialogControl(frame)) ?? open;
-  if (!first || open?.contains(document.activeElement)) return true;
+  if (!first) return true;
+  // Its content took the focus itself; Base UI's default, the first button, would take it away again.
+  if (open?.contains(document.activeElement)) return false;
   first.focus({ preventScroll: true });
   return false;
 }

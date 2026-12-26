@@ -51,6 +51,7 @@
   "org.invite.addProject": "Projekt hinzufügen",
   "org.invite.emailExample": "name@example.com",
   "org.invite.emails": "E-Mail-Adressen",
+  "org.invite.loading": "Wird geladen…",
   "org.invite.failed": "{email}: {message}",
   "org.invite.noProjects": "Die Organisation hat noch keine Projekte.",
   "org.invite.notAnEmail": "Keine E-Mail-Adresse; entfernen oder korrigieren Sie sie",
