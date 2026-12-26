@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
-import { atRest } from "../../../packages/ui/test/stands";
+import { atRest, stands } from "../../../packages/ui/test/stands";
 import { expect, test, expectSignedIn, NEW_PASSWORD, OWNER, openFirstProject, signInAsOwner, signInWithPassword } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -215,6 +215,7 @@ for (const viewport of [
         await page.getByRole("button", { name: "Change email" }).click();
         const dialog = page.getByRole("dialog", { name: "Change email" });
         const phone = viewport.name === "phone";
+        await stands(dialog);
         await expect(phone ? dialog : dialog.getByLabel("New email")).toBeFocused();
         await expect(page.locator("html[data-e2e-typed]")).toHaveCount(phone ? 0 : 1);
         await dialog.getByLabel("New email").fill("someone@example.com");
