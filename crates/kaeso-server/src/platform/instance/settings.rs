@@ -522,7 +522,7 @@ pub async fn test_email(
     };
     crate::platform::auth::require_mail(
         &state,
-        "This install sends no email; set KAESO_MAIL_TRANSPORT to smtp and KAESO_SMTP_HOST to your mail server.",
+        "This install sends no email; set KAESO_MAIL_TRANSPORT to smtp and KAESO_SMTP_HOST first.",
     )?;
     let lang = crate::services::mail_lang::of_address(
         &state.pg,

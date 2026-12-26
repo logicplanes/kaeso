@@ -199,7 +199,7 @@ pub async fn change_email(
     refuse_managed(&state, current.as_deref()).await?;
     require_mail(
         &state,
-        "This install sends no email, so a new address can't be confirmed; ask its operator to set up SMTP.",
+        "This install can't email a new address to confirm it; its operator can set up SMTP.",
     )?;
     ctx.require_recent_sign_in()?;
     let email = validate_email("email", &req.email)?;
