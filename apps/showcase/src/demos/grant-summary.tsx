@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "GrantSummary",
   description: "What an agent may do in a few short lines, each after a check mark, as on its consent page.",
-  group: "Kaeso",
+  moved: { to: "rights-matrix", says: "GrantSummary is a part of the page where people let an agent act for them." },
   entry: "kaeso",
   import: "GrantSummary",
   a11y: ["A list named by `aria-label`; the check marks are decorative."],

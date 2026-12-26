@@ -5,7 +5,7 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 export const meta = {
   title: "KeyDisplay",
   description: "Kaeso's identities: a redacted key with its state, a model with its provider and capabilities, an HTTP status, a request's timing.",
-  group: "Kaeso",
+  group: "Small marks",
   entry: "kaeso",
   import: "KeyDisplay, ModelLabel, ProviderBadge, StatusCode, RequestTimeline",
   a11y: [

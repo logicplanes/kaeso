@@ -66,6 +66,7 @@ function useTitleFit(ref: { current: HTMLSpanElement | null }, width: number | n
   return at === null ? null : TITLE_SIZES[at]!;
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const ReleaseArt = forwardRef<SVGSVGElement, ReleaseArtProps>(function ReleaseArt(
   { seed, label, art, src, title, eyebrow, shape = "banner", flush, className },
   ref,

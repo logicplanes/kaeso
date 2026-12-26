@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Icon",
   description: "Kaeso's own icons, in currentColor. One icon per Kaeso concept, in a line form and a filled form.",
-  group: "Components",
+  group: "Small marks",
   entry: "icon",
   import: "Icon, icons",
   a11y: ["Icons are decorative by default (aria-hidden). Pass label when the icon alone carries meaning."],

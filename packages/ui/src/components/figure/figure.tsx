@@ -55,6 +55,7 @@ function useFocused(focus: number) {
   return content;
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const Figure = forwardRef<HTMLElement, FigureProps>(function Figure(
   { children, label, caption, surface = "well", fit = "scroll", focus = 0.5, className },
   ref,

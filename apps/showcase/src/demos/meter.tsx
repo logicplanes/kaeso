@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Meter",
   description: "A limit or quota: label and value, a 6px track cut square, threshold ticks and a caption. Progress for work.",
-  group: "Components",
+  group: "Charts and numbers",
   entry: "meter",
   import: "Meter, Progress",
   a11y: ["role=meter with the value as text (“$32.10 of $50.00”).", "Color supports the value and the caption; it never replaces them."],

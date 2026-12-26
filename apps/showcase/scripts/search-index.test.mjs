@@ -63,3 +63,25 @@ test("a deprecated component without a page of its own is neither found nor miss
   assert.deepEqual(index.dialog.parts, ["Dialog.Title"]);
   assert.deepEqual(missing, []);
 });
+
+test("a page that moved is no page of the search, and its name is found where it leads", () => {
+  const { index, missing } = buildSearchIndex(
+    [
+      page("bar-chart", { entry: "charts", import: "BarChart" }),
+      page("donut", { title: "Donut", entry: "charts", import: "Donut", moved: { to: "bar-chart", says: "Gone." } }),
+    ],
+    { components: registry.components.slice(0, 1) },
+  );
+  assert.deepEqual(Object.keys(index), ["bar-chart"]);
+  assert.deepEqual(index["bar-chart"].was, ["donut"]);
+  assert.deepEqual(index["bar-chart"].props, ["bars"], "what the other took goes with it");
+  assert.deepEqual(missing, []);
+});
+
+test("a page that moved and leads to no component is found at the overview", () => {
+  const { index } = buildSearchIndex(
+    [page("bar-chart", { entry: "charts", import: "BarChart" }), page("donut", { entry: "charts", import: "Donut", moved: { says: "A helper." } })],
+    { components: registry.components.slice(0, 1) },
+  );
+  assert.deepEqual(index[""].was, ["donut"]);
+});

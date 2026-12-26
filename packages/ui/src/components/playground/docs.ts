@@ -13,7 +13,7 @@ export const docs = {
   },
   CompareGrid: {
     description:
-      "Columns side by side to compare models: equal widths of at least 320px, a header, a body that scrolls on its own and a footer each. When the columns don't fit, Previous column and Next column reach the hidden ones. A column's body follows its end as content arrives while the reader is there, lets go the moment they scroll up, and follows again when they return to the end or its `followKey` changes. Removing a column is instant, so offer Undo in a toast.",
+      "Used inside Kaeso; no component to choose. Columns side by side to compare models: equal widths of at least 320px, a header, a body that scrolls on its own and a footer each. When the columns don't fit, Previous column and Next column reach the hidden ones. A column's body follows its end as content arrives while the reader is there, lets go the moment they scroll up, and follows again when they return to the end or its `followKey` changes. Removing a column is instant, so offer Undo in a toast.",
     props: {
       active: "The column on screen on a phone, or scrolled to when the columns don't fit.",
       addLabel: "The add circle's name. Defaults to \"Add model\" in the provider's language.",
@@ -62,7 +62,7 @@ export const docs = {
   },
   DecisionQuestions: {
     description:
-      "The questions a decision model was asked, read only, in the order the app sent them: each with its name, type and instructions, then what its answers mean: what yes and no mean, each option's value and description, or each level's number, label and description. A hairline sits between questions; a question without instructions or an option without a description says so.",
+      "Used inside Kaeso; no component to choose. The questions a decision model was asked, read only, in the order the app sent them: each with its name, type and instructions, then what its answers mean: what yes and no mean, each option's value and description, or each level's number, label and description. A hairline sits between questions; a question without instructions or an option without a description says so.",
     props: {
       "aria-label": "The list's accessible name (\"Questions\" by default, in the provider's language).",
       layout: "The list of questions, a hairline between them.",
@@ -71,7 +71,7 @@ export const docs = {
   },
   DecisionResponse: {
     description:
-      "A decision model's answers, one row per question in the order asked, a hairline between rows: its name, type and the confidence when the provider gives one, the instructions when asked for, then a probability bar for every option or level with the answer's bar marked, and a score's value on its scale. Labels, bars and values line up in columns. A box question draws its box on the image and gives its edges as numbers. While the answers are on their way every row holds its room with quiet placeholders, so nothing moves when they arrive; a missing answer reads “No answer”, a refused question says so in its row, and a failure shows its error in place of the answers.",
+      "Used inside Kaeso; no component to choose. A decision model's answers, one row per question in the order asked, a hairline between rows: its name, type and the confidence when the provider gives one, the instructions when asked for, then a probability bar for every option or level with the answer's bar marked, and a score's value on its scale. Labels, bars and values line up in columns. A box question draws its box on the image and gives its edges as numbers. While the answers are on their way every row holds its room with quiet placeholders, so nothing moves when they arrive; a missing answer reads “No answer”, a refused question says so in its row, and a failure shows its error in place of the answers.",
     props: {
       answers:
         "The answers in question order: a yes probability, a chosen option index with a probability per option, a score with a probability per level, a box's four edges from 0 to 1, or a refusal with its reason. A probability left out reads “Not given”; a missing answer reads “No answer”.",
@@ -89,7 +89,7 @@ export const docs = {
   },
   MediaResponse: {
     description:
-      "What an image, speech, sound or video model made, in the place a text response takes: images in a grid of squares, audio in a player a row tall, a video in a 16:9 player, each with Download. While it is made, quiet placeholders of the same size hold the room; a video job shows its progress, the seconds it has taken and Cancel. A stop or a failure reads as in ResponseView.",
+      "Used inside Kaeso; no component to choose. What an image, speech, sound or video model made, in the place a text response takes: images in a grid of squares, audio in a player a row tall, a video in a 16:9 player, each with Download. While it is made, quiet placeholders of the same size hold the room; a video job shows its progress, the seconds it has taken and Cancel. A stop or a failure reads as in ResponseView.",
     props: {
       "aria-label": 'The response\'s accessible name ("GPT Image 2 response" in a comparison). Defaults to "Response" in the provider\'s language.',
       error: 'Why it failed, shown under "No response" with status "error".',
@@ -141,7 +141,7 @@ export const docs = {
   },
   ParameterPanel: {
     description:
-      "A request's parameters: system instructions, temperature, top P, maximum output tokens, and, for a model that reasons, reasoning effort and summary; for media models, the image size, count and quality, the voice, the length in seconds and whether a transcript is in English. Unset values are the model's defaults; Reset returns to them (instructions stay). With a `trigger`, it opens in a 320px popover with a Close button beside its title, and focus stays inside until it closes.",
+      "Used inside Kaeso; no component to choose. A request's parameters: system instructions, temperature, top P, maximum output tokens, and, for a model that reasons, reasoning effort and summary; for media models, the image size, count and quality, the voice, the length in seconds and whether a transcript is in English. Unset values are the model's defaults; Reset returns to them (instructions stay). With a `trigger`, it opens in a 320px popover with a Close button beside its title, and focus stays inside until it closes.",
     props: {
       align: "How the popover lines up with its trigger.",
       defaultOpen: "Whether the popover starts open, when the component keeps its own state.",
@@ -168,7 +168,7 @@ export const docs = {
   },
   ProbabilityBar: {
     description:
-      "One probability as a 6px bar beside its label and its value in whole percents, with “<1%” and “>99%” where rounding would mislead. The chosen option's bar takes the data colour and its label and value take medium weight, so it doesn't rely on colour. A probability the provider left out reads “Not given” over an empty track. The bar grows only without reduced motion.",
+      "Used inside Kaeso; no component to choose. One probability as a 6px bar beside its label and its value in whole percents, with “<1%” and “>99%” where rounding would mislead. The chosen option's bar takes the data colour and its label and value take medium weight, so it doesn't rely on colour. A probability the provider left out reads “Not given” over an empty track. The bar grows only without reduced motion.",
     props: {
       "aria-label": "The meter's accessible name, when the label isn't plain text.",
       highlight: "Marks the bar as the answer: the data colour, medium-weight text, and “chosen” after its value for screen readers.",
@@ -180,7 +180,7 @@ export const docs = {
   },
   QuestionEditor: {
     description:
-      "Typed questions for a decision model: each with a type (Yes/no, Choice, Score, and Box when the model draws boxes), a name, instructions, and what its answers mean: what yes and no mean, each option's value and description, each level's label and description from level 0 up. Add and remove questions, options and levels with buttons; Enter in an option or a level adds the next one below it, and focus follows every addition and removal.",
+      "Used inside Kaeso; no component to choose. Typed questions for a decision model: each with a type (Yes/no, Choice, Score, and Box when the model draws boxes), a name, instructions, and what its answers mean: what yes and no mean, each option's value and description, each level's label and description from level 0 up. Add and remove questions, options and levels with buttons; Enter in an option or a level adds the next one below it, and focus follows every addition and removal.",
     props: {
       allowBox: "Offers the Box type, for a model that answers with a box on an image.",
       "aria-label": 'The group\'s accessible name ("Questions" by default).',
@@ -195,7 +195,7 @@ export const docs = {
   },
   Reasoning: {
     description:
-      "A model's reasoning behind a quiet disclosure, closed by default: a chevron, then “Thought for 4.2 s” when it is done, or “Thinking” with the latest line beside it while it streams. Opened, the reasoning reads in small secondary text under the title, beside a line under the chevron. The Playground and the request log (ConversationView) show reasoning with it.",
+      "Used inside Kaeso; no component to choose. A model's reasoning behind a quiet disclosure, closed by default: a chevron, then “Thought for 4.2 s” when it is done, or “Thinking” with the latest line beside it while it streams. Opened, the reasoning reads in small secondary text under the title, beside a line under the chevron. The Playground and the request log (ConversationView) show reasoning with it.",
     props: {
       children: "What the open disclosure shows in place of `text`, such as why the reasoning can't be shown.",
       defaultOpen: "Whether it starts open.",

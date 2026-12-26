@@ -23,6 +23,7 @@ export interface ThemeMenuProps {
   "data-force"?: string | undefined;
 }
 
+/** @deprecated The next minor release removes it; `Segmented` with `useTheme`. */
 export const ThemeMenu = forwardRef<HTMLButtonElement, ThemeMenuProps>(function ThemeMenu(
   { display = "menu", variant = "ghost", size = "sm", side = "bottom", align = "end", "data-force": force },
   ref,

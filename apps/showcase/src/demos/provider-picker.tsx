@@ -77,7 +77,7 @@ const servers: ProviderPickerOption[] = [
 export const meta = {
   title: "ProviderPicker",
   description: "Choosing a provider from any number of them: connected ones first with their key counts, then the rest.",
-  group: "Kaeso",
+  group: "Fields",
   entry: "kaeso",
   import: "ProviderPicker",
   keyboard: [

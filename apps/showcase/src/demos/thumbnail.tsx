@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Thumbnail",
   description: "A square image someone sent, such as a photo in a request's conversation, cropped to fill a well.",
-  group: "Components",
+  group: "Requests and routes",
   entry: "thumbnail",
   import: "Thumbnail",
   a11y: [

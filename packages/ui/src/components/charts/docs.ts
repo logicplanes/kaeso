@@ -37,7 +37,7 @@ export const docs = {
   },
   Donut: {
     description:
-      "A ring of shares with the total in the center and a legend beside it, or under it when narrow, its rows divided by hairlines. Use it for a few parts of one whole.",
+      "Deprecated: the next minor release removes it. A ring of shares with the total in the center and a legend beside it, or under it when narrow, its rows divided by hairlines. Use it for a few parts of one whole.",
     props: {
       "aria-label": 'The chart\'s accessible name ("Requests by model").',
       empty:
@@ -59,7 +59,7 @@ export const docs = {
   },
   Heatmap: {
     description:
-      "A grid of cells shaded on a five-step ramp, for one value across two dimensions such as hour by weekday. One tab stop: the arrow keys move between cells and show each value, the table toggle lists them all, and a grid wider than its column scrolls with a fade at the edge.",
+      "Deprecated: the next minor release removes it. A grid of cells shaded on a five-step ramp, for one value across two dimensions such as hour by weekday. One tab stop: the arrow keys move between cells and show each value, the table toggle lists them all, and a grid wider than its column scrolls with a fade at the edge.",
     props: {
       "aria-label": 'The chart\'s accessible name ("Requests by model").',
       columnLabelEvery: "Labels every nth column, starting with the first (3 by default), so dense columns stay readable.",
@@ -71,7 +71,7 @@ export const docs = {
   },
   Sankey: {
     description:
-      "A flow diagram, such as requests from keys to models to providers, with ribbons as wide as each flow. Hovering a node, or reaching it with the arrow keys, highlights its paths. Each column keeps room for its labels; when narrow, the values go first, then long names end in an ellipsis.",
+      "Deprecated: the next minor release removes it. A flow diagram, such as requests from keys to models to providers, with ribbons as wide as each flow. Hovering a node, or reaching it with the arrow keys, highlights its paths. Each column keeps room for its labels; when narrow, the values go first, then long names end in an ellipsis.",
     props: {
       "aria-label": 'The chart\'s accessible name ("Requests by model").',
       empty: "Shows the empty state (`emptyText`) in place of the data. By default it shows when no link carries a value.",

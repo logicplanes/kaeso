@@ -4,7 +4,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "ThemeMenu",
   description: "A circle that opens system, light or dark, stored as `kaeso:theme`; its icon shows the theme in use.",
-  group: "Components",
+  moved: { to: "segmented", says: "ThemeMenu is deprecated: the next minor release removes it. System, light and dark are three icons in a Segmented." },
   entry: "theme-menu",
   import: "ThemeMenu",
   keyboard: [

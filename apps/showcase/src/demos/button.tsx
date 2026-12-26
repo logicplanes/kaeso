@@ -5,7 +5,7 @@ import { StateMatrix, StateRow, StateCell, StateSection } from "~/lib/states";
 export const meta = {
   title: "Button",
   description: "Starts an action. Every button is a pill; exactly one per view is ink.",
-  group: "Components",
+  group: "Buttons and links",
   entry: "button",
   import: "Button, ClientLogo",
   keyboard: [

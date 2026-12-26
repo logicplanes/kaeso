@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Kbd",
   description: "Key caps and shortcuts: ⌘ ⌥ ⇧ ⌃ on macOS, words elsewhere; sequences like G then M.",
-  group: "Components",
+  group: "Small marks",
   entry: "kbd",
   import: "Kbd",
   a11y: [

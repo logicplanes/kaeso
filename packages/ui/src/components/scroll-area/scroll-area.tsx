@@ -32,6 +32,7 @@ const Bar = ({ orientation }: { orientation: "vertical" | "horizontal" }) => (
   </BaseScrollArea.Scrollbar>
 );
 
+/** Used inside Kaeso; no component to choose. */
 export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(function ScrollArea(
   { children, orientation = "vertical", className, viewportClassName, "aria-label": label },
   ref,

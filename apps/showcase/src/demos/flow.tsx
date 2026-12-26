@@ -19,7 +19,7 @@ const edges: [string, string][] = [
 export const meta = {
   title: "Flow",
   description: "A node-and-connector diagram for the route: app → Kaeso → provider and model.",
-  group: "Components",
+  group: "Requests and routes",
   entry: "flow",
   import: "Flow",
 };

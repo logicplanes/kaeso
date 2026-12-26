@@ -13,7 +13,7 @@ import darkRegion from "~/guides/code/dark-region.tsx?raw";
 
 ## 选择主题
 
-`ThemeProvider` 会记住用户的选择（跟随系统、浅色或深色），并在文档上设置 `data-theme`。`ThemeMenu` 是对应的控件：带菜单的图标按钮，或通过 `display="segmented"` 将三个选项并排显示；`useTheme()` 用于读取和设置（`theme` 是所选项，`resolvedTheme` 是实际显示的主题）。页面上的每个 `ThemeProvider` 都会跟随同一选择。
+`ThemeProvider` 会记住用户的选择（跟随系统、浅色或深色），并在文档上设置 `data-theme`。`useTheme()` 用于读取和设置（`theme` 是所选项，`resolvedTheme` 是实际显示的主题）；对应的控件是将三个选项并排显示的 `Segmented`。页面上的每个 `ThemeProvider` 都会跟随同一选择。
 
 <CodeView code={themeControl} />
 

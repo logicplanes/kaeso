@@ -88,4 +88,5 @@ const Item = forwardRef<HTMLButtonElement, ButtonGroupItemProps>(function Button
 });
 Item.displayName = "ButtonGroup.Item";
 
+/** @deprecated The next minor release removes it; a choice is `Segmented`, two actions are two `Button`s. */
 export const ButtonGroup = Object.assign(Root, { Item });

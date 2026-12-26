@@ -3,10 +3,10 @@ import {
   Badge,
   Banner,
   Button,
-  ButtonGroup,
   Checkbox,
   CheckboxGroup,
   Combobox,
+  DatePicker,
   Autocomplete,
   Dialog,
   Status,
@@ -133,12 +133,8 @@ function Cells() {
           </Button>
           <Button variant="ghost">{t("Cancel")}</Button>
         </Cell>
-        <Cell slug="button-group">
-          <ButtonGroup aria-label={t("Export")}>
-            <ButtonGroup.Item>CSV</ButtonGroup.Item>
-            <ButtonGroup.Item>JSON</ButtonGroup.Item>
-            <ButtonGroup.Item>NDJSON</ButtonGroup.Item>
-          </ButtonGroup>
+        <Cell slug="date-picker">
+          <DatePicker aria-label={t("Expires")} defaultValue={new Date(2027, 0, 1)} />
         </Cell>
         <Cell slug="input">
           <Input aria-label={t("Key name")} placeholder="checkout-web" />

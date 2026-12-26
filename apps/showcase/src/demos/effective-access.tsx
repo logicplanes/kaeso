@@ -5,7 +5,7 @@ import { PROJECT_GROUPS, withGrants } from "~/fixtures/rights";
 export const meta = {
   title: "EffectiveAccess",
   description: "What someone can do at a glance: a row per group, in words, under the roles it comes from.",
-  group: "Kaeso",
+  group: "Rows and tables",
   entry: "kaeso",
   import: "EffectiveAccess",
   a11y: ["A definition list: each group is a term, what is granted its description.", "A source chip with a detail says it in a tooltip."],

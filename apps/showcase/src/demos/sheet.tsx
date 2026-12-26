@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Sheet",
   description: "A panel from the edge that keeps the list behind it readable: the request inspector, details.",
-  group: "Components",
+  group: "Layers",
   entry: "sheet",
   import: "Sheet",
   keyboard: [["Escape", "Closes"]],

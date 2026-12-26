@@ -30,7 +30,7 @@ for attempt in range(3):
 export const meta = {
   title: "Markdown",
   description: "Markdown from a model or a person, safely: headings, lists, tables, code blocks and links, with raw HTML kept as text.",
-  group: "Playground",
+  group: "Text and code",
   entry: "markdown",
   import: "Markdown",
   barrel: false,

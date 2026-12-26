@@ -7,7 +7,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "FlowCanvas",
   description: "An editable route drawn as a tree: conditions and splits branch downward, and each model's fallback hangs straight under it.",
-  group: "Components",
+  group: "Requests and routes",
   entry: "flow-canvas",
   import: "FlowCanvas",
   barrel: false,

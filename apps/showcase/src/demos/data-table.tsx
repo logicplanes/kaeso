@@ -141,7 +141,7 @@ const modelColumns: ColumnDef<ModelRow, any>[] = [
 export const meta = {
   title: "DataTable",
   description: "The console's table: a 36px header on a strong rule, 40px rows on hairlines, numbers right, sorting, resizing, selection, virtualization.",
-  group: "Components",
+  group: "Rows and tables",
   entry: "data-table",
   import: "DataTable, col",
   keyboard: [

@@ -4,7 +4,7 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 export const meta = {
   title: "SettingsGroup",
   description: "Settings rows in a rounded group, title and description left, the control right.",
-  group: "Layout",
+  group: "Rows and tables",
   entry: "settings",
   import: "SettingsGroup, SettingsRow",
   variants: "SETTINGS",

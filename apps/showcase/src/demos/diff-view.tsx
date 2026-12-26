@@ -21,7 +21,7 @@ const raised = { name: "Daily spend", period: "day", amount_usd: 120, alert_at: 
 export const meta = {
   title: "DiffView",
   description: "Two versions in one column: removed lines on red, added on green, changed words marked, unchanged runs folded.",
-  group: "Components",
+  group: "Text and code",
   entry: "code-block",
   import: "DiffView",
   a11y: [

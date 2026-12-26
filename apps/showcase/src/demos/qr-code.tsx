@@ -6,7 +6,7 @@ const uri = "otpauth://totp/Kaeso:owner%40example.com?secret=JBSWY3DPEHPK3PXP&is
 export const meta = {
   title: "QRCode",
   description: "A scannable code drawn as one SVG path: dark modules on white in both themes, with a quiet zone.",
-  group: "Components",
+  group: "Requests and routes",
   entry: "qr-code",
   import: "QRCode",
   a11y: ["The code is an image with a label that says what it is for; always offer the same value as text next to it."],

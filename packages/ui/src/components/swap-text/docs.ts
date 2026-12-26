@@ -2,7 +2,8 @@ import type { ComponentDocs } from "../../component-docs.js";
 
 export const docs = {
   SwapText: {
-    description: "Text that changes with state without changing size: all alternatives sit in one grid cell, only the current one is visible.",
+    description:
+      "Used inside Kaeso; no component to choose. Text that changes with state without changing size: all alternatives sit in one grid cell, only the current one is visible.",
     props: {
       align: "Aligns the shorter labels at the start or in the center of the reserved width.",
       children: "What is shown now.",

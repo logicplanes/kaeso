@@ -4,7 +4,7 @@ import { StateSection, Matrix } from "~/lib/states";
 export const meta = {
   title: "CopyButton",
   description: "Copy a value: a read-only pill field, a copy circle, or inline text that copies itself.",
-  group: "Components",
+  group: "Buttons and links",
   entry: "copy-button",
   import: "CopyButton",
   keyboard: [

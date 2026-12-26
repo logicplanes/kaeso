@@ -6,7 +6,7 @@ export const meta = {
   title: "ResponseMetrics",
   description:
     "A response's numbers on one line: time to first token, total time, tokens in and out, reasoning, cost. Empty before a response; while one streams it shows what is known so far.",
-  group: "Playground",
+  group: "Requests and routes",
   entry: "playground",
   import: "ResponseMetrics, formatLatency",
   barrel: false,

@@ -11,15 +11,16 @@ interface Props {
   description?: string;
   path?: string;
   notFound?: boolean;
+  movedTo?: string;
 }
-const { title, description, path, notFound = false } = Astro.props;
+const { title, description, path, notFound = false, movedTo } = Astro.props;
 const NavWordmark = Logo.Wordmark;
 const lang = docsLangOf(Astro.params.lang);
 const t = (s: string) => docsText(lang, s);
 const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(lang, path);
 ---
 
-<Base title={title} description={description} path={path} notFound={notFound}>
+<Base title={title} description={description} path={path} notFound={notFound} movedTo={movedTo}>
   <div class="isolate flex h-dvh w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row">
     <DocsSidebar client:load transition:persist="docs-sidebar" sections={sections(lang)} path={here} />
     <header class="shrink-0 bg-panel safe-area-bar lg:hidden">

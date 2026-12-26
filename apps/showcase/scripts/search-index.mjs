@@ -28,7 +28,8 @@ export function shownWords(code, skip = new Set()) {
 /**
  * The search index, and the registry's components no page holds. A page holds what it imports, from any entry, with its
  * parts; an entry shared by many pages (charts, playground) would otherwise lend every page the others' props. What no
- * page imports (a toast page imports the function, not Toaster) goes to the page named after its entry, unless it is deprecated.
+ * page imports (a toast page imports the function, not Toaster) goes to the page named after its entry, unless it is deprecated. A
+ * page that moved is found by its name where it leads.
  */
 export function buildSearchIndex(pages, registry) {
   const all = registry.components.flatMap((e) => e.components.map((c) => ({ entry: e.entry, c })));
@@ -57,9 +58,12 @@ export function buildSearchIndex(pages, registry) {
   }
   const index = {};
   for (const page of pages) {
+    if (page.moved) continue;
     const main = (page.import ?? page.title.replace(/\s+/g, "")).split(",")[0].trim();
     const own = [...new Set(held.get(page.slug))];
+    const was = pages.filter((p) => p.moved?.to === page.slug).map((p) => p.slug);
     index[page.slug] = {
+      ...(was.length ? { was } : {}),
       parts: [...new Set(own.map((c) => c.name).filter((n) => n !== main))],
       props: [...new Set(own.flatMap((c) => c.props.filter((p) => !HIDDEN_PROPS.has(p.name) && !p.deprecated).map((p) => p.name)))],
       description: norm(page.description ?? ""),
@@ -70,5 +74,8 @@ export function buildSearchIndex(pages, registry) {
       })),
     };
   }
+  // A name that leads to no component is found at the overview.
+  const homeless = pages.filter((p) => p.moved && !p.moved.to).map((p) => p.slug);
+  if (homeless.length) index[""] = { was: homeless, parts: [], props: [], description: "", examples: [] };
   return { index, missing };
 }

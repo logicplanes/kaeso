@@ -15,7 +15,7 @@ const body = {
 export const meta = {
   title: "JsonView",
   description: "A folding JSON tree: copy any path, highlight a search.",
-  group: "Components",
+  group: "Text and code",
   entry: "code-block",
   import: "JsonView",
   keyboard: [

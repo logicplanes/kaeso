@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Sparkline",
   description: "One series inline: 80×24, the last point as a dot.",
-  group: "Charts",
+  group: "Charts and numbers",
   entry: "charts",
   import: "Sparkline",
 };

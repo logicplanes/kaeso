@@ -4,7 +4,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "Slider",
   description: "A 4px track, an ink range and an ink thumb; a value bubble while dragging; ticks and ranges.",
-  group: "Components",
+  group: "Fields",
   entry: "slider",
   import: "Slider",
   keyboard: [

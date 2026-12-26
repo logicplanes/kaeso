@@ -26,7 +26,10 @@ const links = [
 export const meta = {
   title: "Sankey",
   description: "Requests from keys to models to providers; hover a node to follow its path.",
-  group: "Charts",
+  moved: {
+    to: "dashboard",
+    says: "Sankey is deprecated: the next minor release removes it. Where requests go is shown by one ranked list for keys, models and providers each, in a Dashboard.",
+  },
   entry: "charts",
   import: "Sankey",
 };

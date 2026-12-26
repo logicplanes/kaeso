@@ -29,7 +29,7 @@ const stream = [
 export const meta = {
   title: "KeyValue",
   description: "Label and value pairs for sheets: 13 secondary labels, 14 values, copyable, in columns where it's wide.",
-  group: "Components",
+  group: "Rows and tables",
   entry: "key-value",
   import: "KeyValue",
 };

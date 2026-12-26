@@ -20,7 +20,7 @@ export const meta = {
   title: "App sidebar",
   description:
     "An app's navigation in two parts: a narrow rail of its areas that always stays, and beside it the panel of the area shown, one card with the page. The console uses it.",
-  group: "Layout",
+  group: "Frame",
   entry: "app-sidebar",
   import: "AppSidebar, AppSidebarFilter, AppSidebarSectionAction",
   keyboard: [

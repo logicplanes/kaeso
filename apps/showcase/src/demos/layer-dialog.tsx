@@ -6,7 +6,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "LayerDialog",
   description: "A second layer slides over the first (add model → review values); Back returns.",
-  group: "Components",
+  group: "Layers",
   entry: "dialog",
   import: "LayerDialog",
   keyboard: [

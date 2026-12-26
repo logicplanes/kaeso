@@ -4,9 +4,9 @@ import Shell from "./Shell.astro";
 import CodeView from "~/components/CodeView.astro";
 import CopyPage from "~/components/CopyPage";
 import { docsText, inlineCode } from "~/lib/locale";
-import { docsLangOf } from "~/lib/languages";
+import { docsLangOf, localizedPath } from "~/lib/languages";
 import { sourceUrl } from "~/lib/release";
-import type { DemoPage, DocPageData } from "~/lib/demos";
+import { demos, type DemoPage, type DocPageData } from "~/lib/demos";
 interface Props {
   page: DemoPage;
   doc: DocPageData;
@@ -14,6 +14,7 @@ interface Props {
 const { page, doc } = Astro.props;
 const lang = docsLangOf(Astro.params.lang);
 const t = (s: string) => docsText(lang, s);
+const instead = page.instead ?? [];
 const description = page.description.replace(/\s+/g, " ").trim();
 const markdown = [
   `# ${page.title}`,
@@ -25,6 +26,8 @@ const markdown = [
   "```",
   "",
   ...(doc.uses ? ["What the examples below use:", "", "```tsx", doc.uses, "```", ""] : []),
+  ...(page.kinds.length ? ["## Kinds", "", ...page.kinds.map((k) => `- **${k.name}**${k.says ? `: ${k.says}` : ""}`), ""] : []),
+  ...(instead.length ? ["## When to use another", "", ...instead.map((x) => `- ${x.when}: ${demos[x.use]?.title ?? x.use}`), ""] : []),
   ...page.examples.flatMap((e) => [`## ${e.title}`, "", ...(e.description ? [e.description, ""] : []), "```tsx", doc.snippets[e.id] ?? e.code, "```", ""]),
 ].join("\n");
 ---
@@ -51,10 +54,69 @@ const markdown = [
     <div class="mt-40">
       <slot name="primary" />
     </div>
-    <CodeView class="mt-12" code={doc.importLine} />
+    {page.kinds.length > 0 && (
+      <section class="mt-56">
+        <h2 id="kinds" class="scroll-mt-24 text-title-sm font-semibold text-fg">
+          {t("Kinds")}
+        </h2>
+        <ul class="mt-16 flex flex-wrap gap-1 overflow-hidden rounded-group bg-line shadow-frame">
+          <slot name="kinds" />
+        </ul>
+      </section>
+    )}
+
+    {page.conditions.length > 0 && (
+      <section class="mt-56">
+        <h2 id="states" class="scroll-mt-24 text-title-sm font-semibold text-fg">
+          {t("States")}
+        </h2>
+        <ul class="mt-16 flex flex-wrap gap-1 overflow-hidden rounded-group bg-line shadow-frame">
+          <slot name="conditions" />
+        </ul>
+      </section>
+    )}
+
+    {instead.length > 0 && (
+      <section class="mt-56">
+        <h2 id="when-another" class="scroll-mt-24 text-title-sm font-semibold text-fg">
+          {t("When to use another")}
+        </h2>
+        <ul class="mt-12 flex flex-col">
+          {instead.map((x) => (
+            <li class="flex flex-col gap-4 py-12 hairline-b sm:flex-row sm:items-baseline sm:justify-between sm:gap-24">
+              <span class="text-body text-fg-secondary text-pretty">{t(x.when)}</span>
+              <a
+                href={localizedPath(lang, `/components/${x.use}`)}
+                class="shrink-0 self-start text-body font-medium text-fg underline decoration-fg-tertiary underline-offset-3 focus-ring"
+              >
+                {demos[x.use]?.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {page.examples.length > 1 && (
+      <section class="mt-56">
+        <h2 id="examples" class="scroll-mt-24 text-title-sm font-semibold text-fg">
+          {t("Examples")}
+        </h2>
+        <div class="mt-16 flex flex-col gap-40">
+          <slot name="examples" />
+        </div>
+      </section>
+    )}
+
+    <section class="mt-56">
+      <h2 id="import" class="scroll-mt-24 text-title-sm font-semibold text-fg">
+        {t("Import")}
+      </h2>
+      <CodeView class="mt-12" code={doc.importLine} />
+    </section>
 
     {doc.props.length > 0 && (
-      <section class="mt-64">
+      <section class="mt-56">
         <h2 id="props" class="scroll-mt-24 text-title-sm font-semibold text-fg">
           {t("Props")}
         </h2>

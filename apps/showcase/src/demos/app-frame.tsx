@@ -6,7 +6,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "AppFrame",
   description: "The console frame: the sidebar on the frame's quiet ground, the content on a panel set 8px inside it and scrolling by itself.",
-  group: "Layout",
+  group: "Frame",
   entry: "app-frame",
   import: "AppFrame",
   a11y: [

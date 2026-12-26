@@ -4,7 +4,7 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 export const meta = {
   title: "ContextMenu",
   description: "The same menu on right-click and the context-menu key.",
-  group: "Components",
+  group: "Layers",
   entry: "menu",
   import: "ContextMenu",
   keyboard: [

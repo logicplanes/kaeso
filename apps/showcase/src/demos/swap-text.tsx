@@ -7,7 +7,7 @@ const STATUSES = ["Streaming", "Done", "Failed"];
 export const meta = {
   title: "SwapText",
   description: "Text that changes with state in a place sized for its widest version, so nothing around it moves.",
-  group: "Components",
+  moved: { to: "button", says: "SwapText is a helper inside other components: a Button keeps its width by itself while its label changes." },
   entry: "swap-text",
   import: "SwapText",
   a11y: [

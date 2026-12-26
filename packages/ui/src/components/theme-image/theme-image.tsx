@@ -19,6 +19,7 @@ export interface ThemeImageProps {
   "aria-describedby"?: string | undefined;
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const ThemeImage = forwardRef<HTMLSpanElement, ThemeImageProps>(function ThemeImage(
   { light, dark, alt, width, height, className, "aria-describedby": describedBy },
   ref,

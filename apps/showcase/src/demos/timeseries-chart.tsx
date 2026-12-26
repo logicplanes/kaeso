@@ -14,7 +14,7 @@ function useMoney() {
 export const meta = {
   title: "TimeseriesChart",
   description: "Spend over time: y labels on the right, a dashed grid, smart time ticks, a crosshair and tooltip.",
-  group: "Charts",
+  group: "Charts and numbers",
   entry: "charts",
   import: "TimeseriesChart",
   keyboard: [

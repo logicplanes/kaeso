@@ -5,7 +5,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Attachments",
   description: "The files sent with a prompt: images as thumbnails, other files by name, each with a remove button while it waits.",
-  group: "Playground",
+  group: "Requests and routes",
   entry: "playground",
   import: "Attachments",
   barrel: false,

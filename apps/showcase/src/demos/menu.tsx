@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Menu",
   description: "A dropdown on a plate: radius 14, 34px rows, room between groups, icons that wake on highlight.",
-  group: "Components",
+  group: "Layers",
   entry: "menu",
   import: "Menu",
   keyboard: [

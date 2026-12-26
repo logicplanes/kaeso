@@ -16,6 +16,7 @@ export interface SwapTextProps extends Omit<HTMLAttributes<HTMLSpanElement>, "ch
   wrap?: boolean | undefined;
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const SwapText = forwardRef<HTMLSpanElement, SwapTextProps>(function SwapText(
   { children, reserve, align = "center", wrap = false, className, ...props },
   ref,

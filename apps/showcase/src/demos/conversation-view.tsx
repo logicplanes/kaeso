@@ -5,7 +5,10 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "ConversationView",
   description: "A model conversation from a request log: roles, prose, tool calls and results, reasoning, images, refusals.",
-  group: "Kaeso",
+  moved: {
+    to: "response-view",
+    says: "ConversationView is deprecated: the next minor release removes it. A thread is drawn by ResponseView, a logged request by Markdown and JsonView.",
+  },
   entry: "kaeso",
   import: "ConversationView",
   variants: "CONVERSATION",

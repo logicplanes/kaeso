@@ -108,7 +108,7 @@ function Question({ question, index }: { question: DecisionQuestion; index: numb
   );
 }
 
-/** The questions a decision model was asked, as an app sent them: each with its type, instructions, and what yes and no, each option or each level means. */
+/** The questions a decision model was asked, as an app sent them: each with its type, instructions, and what yes and no, each option or each level means. Used inside Kaeso; no component to choose. */
 export const DecisionQuestions = forwardRef<HTMLOListElement, DecisionQuestionsProps>(function DecisionQuestions(
   { questions, layout = "list", "aria-label": ariaLabel, className },
   ref,

@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Heading",
   description: "Headings on the title tokens, balanced across lines.",
-  group: "Components",
+  group: "Text and code",
   entry: "heading",
   import: "Heading",
   a11y: ["The document level follows from the size; set level when the outline needs another one."],

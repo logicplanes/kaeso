@@ -58,6 +58,7 @@ function codeOf(fn, src) {
   return dedent(src.slice(fn.getStart(), fn.getEnd()).replace(/^export\s+/, ""));
 }
 
+const families = JSON.parse(readFileSync(join(root, "src/lib/families.json"), "utf8"));
 const reader = exampleReader(join(root, "src"));
 const out = {};
 const used = {};
@@ -68,6 +69,8 @@ for (const file of files) {
   const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let meta = {};
   let examples = [];
+  let kinds = [];
+  let conditions = [];
   const fns = {};
   const exportsList = [];
   for (const st of sf.statements) {
@@ -76,8 +79,11 @@ for (const file of files) {
     if (ts.isVariableStatement(st)) {
       for (const d of st.declarationList.declarations) {
         const name = d.name.getText();
-        if ((name === "meta" || name === "examples") && !d.initializer) throw new Error(`${file}: ${name} has no value`);
+        const data = ["meta", "examples", "kinds", "conditions"].includes(name);
+        if (data && !d.initializer) throw new Error(`${file}: ${name} has no value`);
         if (name === "meta") meta = literal(d.initializer, `${file}: meta`);
+        else if (name === "kinds") kinds = literal(d.initializer, `${file}: kinds`);
+        else if (name === "conditions") conditions = literal(d.initializer, `${file}: conditions`);
         else if (name === "examples") examples = literal(d.initializer, `${file}: examples`);
         else if (d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer))) fns[name] = d.initializer;
       }
@@ -87,6 +93,8 @@ for (const file of files) {
     }
   }
   if (!meta?.title) throw new Error(`${file}: export const meta = { title, description, group, … } is required`);
+  if (!meta.moved && !families.includes(meta.group)) throw new Error(`${file}: meta.group is one of ${families.join(", ")}`);
+  for (const cell of [...kinds, ...conditions]) if (!fns[cell.fn]) throw new Error(`${file}: "${cell.name}" names missing function ${cell.fn}`);
   const shown = [];
   const snippets = {};
   for (const ex of examples) {
@@ -106,10 +114,17 @@ for (const file of files) {
     slug,
     ...meta,
     examples,
+    kinds,
+    conditions,
     dos,
     donts,
     hasStates: exportsList.includes("States"),
   };
+}
+const home = (slug) => out[slug] && !out[slug].moved;
+for (const page of Object.values(out)) {
+  const to = [...(page.moved?.to ? [page.moved.to] : []), ...(page.instead ?? []).map((x) => x.use)];
+  for (const slug of to) if (!home(slug)) throw new Error(`${page.slug}.tsx: leads to ${slug}, which is no page of its own`);
 }
 writeFileSync(join(genDir, "demos.json"), `${JSON.stringify(out, null, 2)}\n`);
 writeFileSync(join(genDir, "titles.json"), `${JSON.stringify(Object.fromEntries(Object.entries(out).map(([slug, page]) => [slug, page.title])))}\n`);
@@ -138,7 +153,7 @@ for (const [slug, page] of Object.entries(out)) {
     uses: sharedCode(used[slug], `import { ${names} } from "${from}";`),
     snippets: used[slug].snippets,
     importLine: `import { ${names} } from "${from}";`,
-    props: (own?.props ?? [])
+    props: (page.moved ? [] : (own?.props ?? []))
       .filter((p) => !HIDDEN_PROPS.has(p.name) && !p.deprecated)
       .map((p) => ({ name: p.name, type: typeOf(p.type), default: p.default, description: norm(p.description) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
@@ -217,7 +232,7 @@ const wrapDir = join(genDir, "islands");
 rmSync(wrapDir, { recursive: true, force: true });
 mkdirSync(wrapDir, { recursive: true });
 for (const [slug, page] of Object.entries(out)) {
-  const names = [...new Set([...page.examples.map((e) => e.fn), ...(page.hasStates ? ["States"] : [])])];
+  const names = [...new Set([...page.examples, ...page.kinds, ...page.conditions].map((e) => e.fn).concat(page.hasStates ? ["States"] : []))];
   writeFileSync(
     join(wrapDir, `${slug}.tsx`),
     `import { PortalContainer, TooltipProvider } from "@logicplanes/kaeso-ui";\nimport { DocsLocale } from "~/lib/locale";\nimport * as D from "~/demos/${slug}";\n\n${names.map((n) => `export function ${n}() {\n  return (\n    <DocsLocale>\n      <TooltipProvider>\n        <PortalContainer>\n          <D.${n} />\n        </PortalContainer>\n      </TooltipProvider>\n    </DocsLocale>\n  );\n}`).join("\n\n")}\n`,
@@ -229,12 +244,40 @@ mkdirSync(localizedPagesDir, { recursive: true });
 const ident = (s) => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase()).replace(/^[a-z]/, (c) => c.toUpperCase());
 for (const [slug, page] of Object.entries(out)) {
   const D = `D${ident(slug)}`;
-  const previews = `  <Preview slot="primary" example={page.examples[0]}>\n    <${D}.${page.examples[0].fn} client:visible />\n  </Preview>`;
+  const first = page.examples[0];
+  if (!first && !page.moved) throw new Error(`${slug}.tsx: a page needs an example`);
+  const cells = (name) =>
+    page[name].length
+      ? `\n  <Fragment slot="${name}">\n${page[name].map((c, i) => `    <Specimen cell={page.${name}[${i}]}>\n      <${D}.${c.fn} client:visible />\n    </Specimen>`).join("\n")}\n  </Fragment>`
+      : "";
+  const rest =
+    page.examples.length > 1
+      ? `\n  <Fragment slot="examples">\n${page.examples
+          .slice(1)
+          .map((ex, i) => `    <Preview example={page.examples[${i + 1}]} heading level={3}>\n      <${D}.${ex.fn} client:visible />\n    </Preview>`)
+          .join("\n")}\n  </Fragment>`
+      : "";
+  const previews = first
+    ? `  <Preview slot="primary" example={page.examples[0]}>\n    <${D}.${first.fn} client:visible />\n  </Preview>${cells("kinds")}${cells("conditions")}${rest}`
+    : "";
   writeFileSync(
     join(localizedPagesDir, `${slug}.astro`),
-    `---
+    page.moved
+      ? `---
+import MovedPage from "~/layouts/MovedPage.astro";
+import { demos } from "~/lib/demos";
+import { prepareDocsPage } from "~/lib/locale";
+import { languagePaths } from "~/lib/languages";
+
+export const getStaticPaths = languagePaths;
+await prepareDocsPage(Astro.params.lang);
+---
+
+<MovedPage page={demos["${slug}"]} />
+`
+      : `---
 import DocPage from "~/layouts/DocPage.astro";
-import Preview from "~/components/Preview.astro";
+import Preview from "~/components/Preview.astro";${page.kinds.length || page.conditions.length ? `\nimport Specimen from "~/components/Specimen.astro";` : ""}
 import * as ${D} from "~/generated/islands/${slug}";
 import { demos, docPages } from "~/lib/demos";
 import { prepareDocsPage } from "~/lib/locale";
@@ -251,6 +294,7 @@ ${previews}
 </DocPage>
 `,
   );
+  if (!first) continue;
   mkdirSync(join(localizedPagesDir, slug), { recursive: true });
   writeFileSync(
     join(localizedPagesDir, slug, "examples.astro"),
@@ -304,7 +348,9 @@ const guide = [
 ];
 const fence = (code) => ["```tsx", code, "```", ""];
 for (const page of Object.values(out).sort((a, b) => a.title.localeCompare(b.title))) {
-  guide.push(`## ${page.title}`, "", page.description ?? "", "", `\`${docPages[page.slug].importLine}\``, "");
+  guide.push(`## ${page.title}`, "", ...(page.moved ? [page.moved.says, ""] : []), page.description ?? "", "", `\`${docPages[page.slug].importLine}\``, "");
+  if (page.instead?.length) guide.push("### When to use another", "", ...page.instead.map((x) => `- ${x.when}: ${out[x.use].title}`), "");
+  if (page.kinds.length) guide.push("### Kinds", "", ...page.kinds.map((k) => `- **${k.name}**${k.says ? `: ${k.says}` : ""}`), "");
   if (page.keyboard?.length) guide.push("### Keyboard", "", "| Key | Action |", "|---|---|", ...page.keyboard.map(([k, a]) => `| ${k} | ${a} |`), "");
   if (page.a11y?.length) guide.push("### Accessibility", "", ...page.a11y.map((n) => `- ${n}`), "");
   if (page.dos.length || page.donts.length) {
@@ -329,7 +375,7 @@ for (const page of Object.values(out).sort((a, b) => a.title.localeCompare(b.tit
       );
   }
   const { uses, snippets } = docPages[page.slug];
-  guide.push("### Examples", "", ...(uses ? ["What the examples below use:", "", ...fence(uses)] : []));
+  if (page.examples.length) guide.push("### Examples", "", ...(uses ? ["What the examples below use:", "", ...fence(uses)] : []));
   for (const ex of page.examples) guide.push(`#### ${ex.title}`, "", ...(ex.description ? [ex.description, ""] : []), ...fence(snippets[ex.id]));
 }
 writeFileSync(join(root, "../../packages/ui/ai/component-guides.md"), `${guide.join("\n").replace(/\n{3,}/g, "\n\n")}\n`);
@@ -341,7 +387,10 @@ mkdirSync(join(genDir, "interface"), { recursive: true });
 
 const shown = new Set();
 for (const page of Object.values(out)) {
-  shown.add(norm(page.description ?? ""));
+  if (page.moved) shown.add(norm(page.moved.says));
+  else shown.add(norm(page.description ?? ""));
+  for (const x of page.instead ?? []) shown.add(norm(x.when));
+  for (const cell of [...page.kinds, ...page.conditions]) for (const text of [cell.name, cell.says]) if (text) shown.add(norm(text));
   for (const ex of page.examples) {
     shown.add(norm(ex.title));
     if (ex.description) shown.add(norm(ex.description));

@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Figure",
   description: "A diagram or image set apart from the text: centred on a well, with a caption, scrolling sideways only when it can't shrink to fit.",
-  group: "Components",
+  moved: { to: "markdown", says: "Figure is a part of the documentation's text: the frame around a diagram." },
   entry: "figure",
   import: "Figure",
   a11y: [

@@ -2,7 +2,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 
 export const docs = {
   ThemeMenu: {
-    description: "System, light or dark, stored as `kaeso:theme`.",
+    description: "Deprecated: the next minor release removes it. System, light or dark, stored as `kaeso:theme`.",
     props: {
       display:
         "One circle that opens the choices (`menu`), or the three choices side by side as icons with the current one raised (`segmented`), for the foot of a sidebar where one tap changes the theme.",

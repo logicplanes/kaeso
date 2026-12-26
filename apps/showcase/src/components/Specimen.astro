@@ -1,0 +1,21 @@
+---
+import { docsText } from "~/lib/locale";
+import { docsLangOf } from "~/lib/languages";
+import type { DemoCell } from "~/lib/demos";
+interface Props {
+  cell: DemoCell;
+}
+const { cell } = Astro.props;
+const lang = docsLangOf(Astro.params.lang);
+---
+
+<li class:list={["flex min-w-0 grow flex-col bg-panel", cell.wide ? "basis-full" : "basis-full sm:basis-240"]}>
+  <div class="flex min-h-120 flex-1 items-center justify-center overflow-x-auto p-24">
+    <slot />
+  </div>
+  {/* Room for two lines beside others, so the controls of a row stand on one line whatever their captions take. */}
+  <p class:list={["px-20 pb-16 text-small text-fg-secondary text-pretty", cell.says && !cell.wide && "sm:min-h-52"]}>
+    <span class="font-medium text-fg">{docsText(lang, cell.name)}</span>
+    {cell.says && <span> {docsText(lang, cell.says)}</span>}
+  </p>
+</li>

@@ -9,8 +9,6 @@ if (!existsSync(components)) throw new Error("Build the showcase first: pnpm bui
 
 const slugs = readdirSync(components)
   .filter((f) => f.endsWith(".html"))
-  // An old address that leads to another page is no page of its own.
-  .filter((f) => !readFileSync(`${components}/${f}`, "utf8").includes('http-equiv="refresh"'))
   .map((f) => f.slice(0, -".html".length))
   .sort();
 const withPage = (name: string) =>
@@ -20,7 +18,10 @@ const withPage = (name: string) =>
     .map((d) => `/components/${d}/${name}`);
 
 export const overviewPages = ["/", "/installation", "/theming", "/for-agents"];
-export const componentPages = slugs.map((s) => `/components/${s}`);
+/** An old address that leads to another page is no page of its own. */
+const moves = (slug: string) => readFileSync(`${components}/${slug}.html`, "utf8").includes('http-equiv="refresh"');
+export const componentPages = slugs.filter((s) => !moves(s)).map((s) => `/components/${s}`);
+export const movedPages = slugs.filter(moves).map((s) => `/components/${s}`);
 export const localizedPages = ["de", "zh-CN"].flatMap((lang) => [...overviewPages, "/components/button", "/404"].map((p) => (p === "/" ? `/${lang}` : `/${lang}${p}`)));
 export const examplePages = withPage("examples");
 export const statesPages = withPage("states");

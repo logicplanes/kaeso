@@ -165,7 +165,7 @@ test.describe("for search engines and link previews", () => {
 test.describe("search beyond names", () => {
   const cases = {
     en: {
-      section: "Components",
+      section: "Buttons and links",
       reasons: [
         ["destructive", "Example: Danger"],
         ["archive project", "Example: Danger"],
@@ -174,7 +174,7 @@ test.describe("search beyond names", () => {
       ],
     },
     de: {
-      section: "Komponenten",
+      section: "Buttons und Links",
       reasons: [
         ["zerstörerischen", "Beispiel: Gefahr"],
         ["archive project", "Beispiel: Gefahr"],
@@ -183,7 +183,7 @@ test.describe("search beyond names", () => {
       ],
     },
     "zh-CN": {
-      section: "组件",
+      section: "按钮与链接",
       reasons: [
         ["破坏性", "示例：危险"],
         ["archive project", "示例：危险"],

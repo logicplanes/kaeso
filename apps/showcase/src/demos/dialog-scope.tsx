@@ -6,7 +6,7 @@ export const meta = {
   title: "DialogScope",
   description:
     "Opens a dialog's flow fresh every time: the first step, empty fields, no earlier result or secret. The content stays as it was while the dialog closes.",
-  group: "Components",
+  moved: { to: "dialog", says: "DialogScope draws nothing. It stands around the component that holds a Dialog, so that every opening starts afresh." },
   entry: "dialog",
   import: "DialogScope",
   a11y: [

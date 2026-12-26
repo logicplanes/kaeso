@@ -7,7 +7,7 @@ export const meta = {
   title: "Phone navigation",
   description:
     "An app's navigation on a phone, filling the screen: where one is, a search field, the pages of an area and, in the thumb's reach, the areas. The console uses it.",
-  group: "Layout",
+  group: "Frame",
   entry: "phone-nav",
   import: "PhoneNav, PhoneNavPending",
   keyboard: [["Escape", "Empties the search field, then closes the menu"]],

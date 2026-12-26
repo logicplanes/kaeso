@@ -10,7 +10,7 @@ export const meta = {
     ["← →", "Moves between cells"],
     ["Home, End", "Moves to the first cell, or the next empty one"],
   ],
-  group: "Components",
+  group: "Fields",
   entry: "input",
   import: "OTPInput",
   a11y: [

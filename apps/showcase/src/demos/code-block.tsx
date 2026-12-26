@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "CodeBlock",
   description: "Highlighted code on a well in Kaeso's syntax palette, in every common language: copy in the header or on hover, tabs, line numbers, collapse.",
-  group: "Components",
+  group: "Text and code",
   entry: "code-block",
   import: "CodeBlock",
   a11y: [

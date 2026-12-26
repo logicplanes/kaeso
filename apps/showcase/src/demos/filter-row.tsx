@@ -6,7 +6,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "FilterRow",
   description: "Pill tabs at the start and filters at the end, between a page's header and its list. Grows with its content and wraps on a narrow screen.",
-  group: "Layout",
+  group: "Bars over a list",
   entry: "filter-row",
   import: "FilterRow",
   keyboard: [

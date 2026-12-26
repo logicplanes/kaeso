@@ -5,7 +5,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "Switch",
   description: "A pill track and a round thumb that travels in 180ms.",
-  group: "Components",
+  group: "Choosing one or some",
   entry: "switch",
   import: "Switch",
   keyboard: [["Space", "Toggles"]],

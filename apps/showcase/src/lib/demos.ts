@@ -10,6 +10,16 @@ export interface DemoExample {
   minHeight?: number;
 }
 
+/** One kind or one state of a component, drawn beside the others. */
+export interface DemoCell {
+  name: string;
+  /** A few words on when to take it. */
+  says?: string;
+  fn: string;
+  /** Takes a row of its own. */
+  wide?: boolean;
+}
+
 export interface DemoSnippet {
   fn: string;
   code: string;
@@ -19,7 +29,12 @@ export interface DemoPage {
   slug: string;
   title: string;
   description: string;
-  group: string;
+  /** Its family in the menu, one of families.json; none once it moved. */
+  group?: string;
+  /** The page is gone: where its address leads (the overview without `to`) and why, in one sentence. */
+  moved?: { to?: string; says: string };
+  /** When another component fits better, and which. */
+  instead?: { when: string; use: string }[];
   entry?: string;
   import?: string;
   /** What stands in the component's place while its code loads: a state of it, so it has no entry of its own. */
@@ -29,6 +44,8 @@ export interface DemoPage {
   keyboard?: string[][];
   a11y?: string[];
   examples: DemoExample[];
+  kinds: DemoCell[];
+  conditions: DemoCell[];
   dos: DemoSnippet[];
   donts: DemoSnippet[];
   hasStates: boolean;

@@ -6,7 +6,7 @@ export const meta = {
   title: "DecisionQuestions",
   description:
     "The questions a decision model was asked, read only: each with its type and instructions, then what yes and no, each option or each level means.",
-  group: "Playground",
+  moved: { to: "response-view", says: "DecisionQuestions is a part of the request log: what a decision model was asked." },
   entry: "playground",
   import: "DecisionQuestions",
   barrel: false,

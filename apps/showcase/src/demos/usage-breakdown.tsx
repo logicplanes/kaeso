@@ -5,7 +5,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "UsageBreakdown",
   description: "Token kinds in their fixed colors, and limits with their scope, window, kind and reset.",
-  group: "Kaeso",
+  group: "Charts and numbers",
   entry: "kaeso",
   import: "UsageBreakdown, LimitMeter",
   a11y: [

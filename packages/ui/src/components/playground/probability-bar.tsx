@@ -40,6 +40,7 @@ function known(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+/** Used inside Kaeso; no component to choose. */
 export const ProbabilityBar = forwardRef<HTMLDivElement, ProbabilityBarProps>(function ProbabilityBar(
   { value, label, highlight = false, pending = false, layout = "inline", "aria-label": ariaLabel, className },
   ref,

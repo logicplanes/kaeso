@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Field",
   description: "A label, a control and its help, wired together; an error shows under the control.",
-  group: "Components",
+  group: "Fields",
   entry: "field",
   import: "Field, Fieldset",
   a11y: [

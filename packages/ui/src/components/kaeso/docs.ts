@@ -20,7 +20,7 @@ export const docs = {
   },
   ConversationView: {
     description:
-      "A model conversation from a request log: role captions, prose, tool calls and results, reasoning, images, refusals. Inline images show; remote ones are links, so viewing a log never fetches them.",
+      "Deprecated: the next minor release removes it. A model conversation from a request log: role captions, prose, tool calls and results, reasoning, images, refusals. Inline images show; remote ones are links, so viewing a log never fetches them.",
     props: {
       density: "How much room each message gets.",
       footer: "Content after the last message, such as a composer.",
@@ -39,7 +39,8 @@ export const docs = {
     },
   },
   GrantSummary: {
-    description: "What an agent or a key may do, one short line each after a check mark, on a flat cut plate with 20px inside, the note under a hairline.",
+    description:
+      "Used inside Kaeso; no component to choose. What an agent or a key may do, one short line each after a check mark, on a flat cut plate with 20px inside, the note under a hairline.",
     props: {
       action: "A small button after the note (or alone, at the end), such as Customize.",
       "aria-label": 'The list\'s accessible name ("What it can do").',

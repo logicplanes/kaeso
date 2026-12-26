@@ -1,4 +1,6 @@
 export interface SearchEntry {
+  /** The pages that lead here now, by their last path segment. */
+  was?: string[];
   parts: string[];
   props: string[];
   description: string;
@@ -31,8 +33,9 @@ export function searchKeywords(entry: SearchEntry, t: Translate): string[] {
   return [...entry.parts, ...entry.props, entry.description, t(entry.description), ...entry.examples.flatMap((e) => exampleTexts(e, t))];
 }
 
-export function matchReason(label: string, entry: SearchEntry, query: string, t: Translate, labels: MatchLabels): string | null {
-  const name = label.toLowerCase();
+export function matchReason(label: string, entry: SearchEntry, query: string, t: Translate, labels: MatchLabels, section = ""): string | null {
+  // What the name and the section's name already say needs no reason.
+  const name = `${label} ${section}`.toLowerCase();
   const words = query
     .toLowerCase()
     .split(/\s+/)

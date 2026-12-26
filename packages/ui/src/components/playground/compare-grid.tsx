@@ -365,4 +365,5 @@ const Column = forwardRef<HTMLElement, CompareColumnProps>(function CompareGridC
 });
 Column.displayName = "CompareGrid.Column";
 
+/** Used inside Kaeso; no component to choose. */
 export const CompareGrid = Object.assign(Root, { Column });

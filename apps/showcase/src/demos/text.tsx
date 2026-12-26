@@ -4,7 +4,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Text",
   description: "Text in the type scale: one scale, used the same way everywhere.",
-  group: "Components",
+  group: "Text and code",
   entry: "text",
   import: "Text",
   a11y: [

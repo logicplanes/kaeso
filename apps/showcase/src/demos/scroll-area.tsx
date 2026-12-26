@@ -6,7 +6,7 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "ScrollArea",
   description: "A scroll container with thin scrollbars that appear on hover, fading at every edge with more to scroll to.",
-  group: "Components",
+  moved: { says: "ScrollArea is a helper inside other components, for a box with a height of its own. A wide table scrolls sideways by itself." },
   entry: "scroll-area",
   import: "ScrollArea",
   a11y: [

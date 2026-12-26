@@ -54,6 +54,12 @@ test("the place that holds most of the query wins over an earlier kind", () => {
   assert.equal(matchReason("Button", button, "loading", english, EN), "Prop: loading");
 });
 
+test("words of the section's name need no reason: the rest of the query gives it", () => {
+  const described = { ...button, description: "A link or a button, and what it does." };
+  assert.equal(matchReason("Button", described, "links and buttons pressed", english, EN, "Links and buttons"), "Prop: pressed");
+  assert.equal(matchReason("Button", described, "links", english, EN, "Links and buttons"), null);
+});
+
 test("a word still being typed names no reason", () => {
   assert.equal(matchReason("Button", button, "va", english, EN), null);
   assert.equal(matchReason("Button", button, "var", english, EN), "Prop: variant");
@@ -72,8 +78,9 @@ test("the keywords carry every text in both languages, so the palette finds what
 const at = (path) => new URL(`../src/${path}`, import.meta.url);
 const pages = readdirSync(at("demos"))
   .filter((f) => !f.startsWith("_"))
-  .map((f) => {
-    const demo = readFileSync(at(`demos/${f}`), "utf8");
+  .map((f) => [f, readFileSync(at(`demos/${f}`), "utf8")])
+  .filter(([, demo]) => !/^  moved: /m.test(demo))
+  .map(([f, demo]) => {
     const text = (key) => new RegExp(`export const meta = \\{[\\s\\S]*?${key}:\\s*(["'])(.*?)\\1,`).exec(demo)?.[2] ?? "";
     return { slug: f.slice(0, -4), label: text("title"), entry: { parts: [], props: [], description: text("description"), examples: [] } };
   })
@@ -120,7 +127,7 @@ test("the words other libraries use lead to the page, with or without a space", 
     calendar: "DatePicker",
     divider: "Separator",
     "line chart": "TimeseriesChart",
-    "pie chart": "Donut",
+    "pie chart": "ShareBar",
     "text field": "Input",
     form: "Field",
     label: "Field",

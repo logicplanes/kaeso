@@ -398,6 +398,7 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
 });
 PanelBody.displayName = "ParameterPanel";
 
+/** Used inside Kaeso; no component to choose. */
 export const ParameterPanel = forwardRef<HTMLDivElement, ParameterPanelProps>(function ParameterPanel(
   { trigger, title: titleProp, open, defaultOpen, onOpenChange, side = "bottom", align = "end", ...panel },
   ref,

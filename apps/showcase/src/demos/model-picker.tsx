@@ -16,7 +16,7 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "ModelPicker",
   description: "A model from a catalogue of any size: searchable, grouped by provider, recent models on top. The start of a comparison column's header.",
-  group: "Playground",
+  group: "Fields",
   entry: "playground",
   import: "ModelPicker",
   barrel: false,
