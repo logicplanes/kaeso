@@ -17,6 +17,13 @@ describe("creating an account", () => {
     expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/sign-in");
   });
 
+  it("leads to setting up on an install without a user, where no administrator could invite anyone", async () => {
+    on("GET", "auth/methods", methods({ set_up: false }));
+    const { router } = await renderApp("/sign-up");
+    expect(await screen.findByText("This page needs the setup link")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/setup");
+  });
+
   it("never draws the form on an install by invitation, however late its answer arrives", async () => {
     let answer: (value: unknown) => void = () => undefined;
     const late = new Promise((resolve) => (answer = resolve));

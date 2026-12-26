@@ -23,7 +23,8 @@ describe("useCopy", () => {
 
   it("gives the focus back after the hidden text area had it", async () => {
     vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
-    document.execCommand = vi.fn(() => document.activeElement?.tagName === "TEXTAREA");
+    // A browser focuses the field it selects; happy-dom doesn't.
+    document.execCommand = vi.fn(() => (document.querySelector("textarea")?.focus(), document.activeElement?.tagName === "TEXTAREA"));
     const button = document.body.appendChild(document.createElement("button"));
     button.focus();
     const { result } = renderHook(() => useCopy());

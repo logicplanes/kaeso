@@ -85,7 +85,7 @@ export function OrgStep({ org, never, children }: { org: string; never: boolean 
     return (
       <Step
         title={t("orgHome.firstProject", "Create the first project")}
-        hint={t("orgHome.noProjectsHint", "A project holds the keys, models and limits of one app or team.")}
+        hint={t("orgHome.noProjectsYetHint", "A project holds the keys, models and limits of one app or team.")}
         action={t("orgHome.createProject", "Create project")}
         href={`${orgPath(org)}/projects?create=true`}
       />

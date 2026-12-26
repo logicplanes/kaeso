@@ -59,7 +59,9 @@ export const SecretReveal = forwardRef<HTMLDivElement, SecretRevealProps>(functi
   const tabs = snippets || [
     { label: ".env", lang: "dotenv" as const, code: `KAESO_BASE_URL=${baseUrl}/v1\nKAESO_API_KEY=${secret}` },
     // Pasted into a shell, a command has to work as it stands; code reads the key from where the .env put it.
-    ...sdkSnippets({ baseUrl, ...(model ? { model } : {}) }).map((tab) => (tab.lang === "bash" ? { ...tab, code: `KAESO_API_KEY=${secret}\n${tab.code}` } : tab)),
+    ...sdkSnippets({ baseUrl, ...(model ? { model } : {}) }).map((tab) =>
+      tab.lang === "bash" ? { ...tab, code: `KAESO_API_KEY=${secret}\n${tab.code}` } : tab,
+    ),
   ];
   const copiedText = (text: string | undefined) => {
     if (text?.includes(secret)) onCopied?.();
