@@ -21,7 +21,7 @@ async function tasksOf(work: () => Promise<unknown>): Promise<number> {
   return count;
 }
 
-describe("highlighting on a slow machine", () => {
+describe("highlighting on a slow machine", { timeout: 20_000 }, () => {
   it("gives the page its turn after every pattern a language readies, and colours the code all the same", async () => {
     const code = 'const key = "sk-kso";\n\nexport default key;';
     let tokens: CodeToken[][] | null = null;
@@ -32,7 +32,22 @@ describe("highlighting on a slow machine", () => {
     expect(text(tokens)).toEqual(code.split("\n"));
     expect(tokens![0]).toContainEqual({ content: '"sk-kso"', className: "text-code-string" });
     expect(tokens![2]).toContainEqual({ content: "export", className: "text-code-keyword" });
-  }, 20_000);
+  });
+
+  it("keeps its colours when a language it can embed loads while it is stopped", async () => {
+    vi.resetModules();
+    const { highlight: reference } = await import("./highlighter.js");
+    const code = "# Title\n\n> quote with `code`\n\n- one\n  - two *it*\n\nText [a](https://example.com)";
+    await reference("a", "yaml");
+    const expected = await reference(code, "markdown");
+    vi.resetModules();
+    const { highlight: fresh } = await import("./highlighter.js");
+    await fresh("x", "markdown");
+    const stopped = fresh(code, "markdown");
+    for (let task = 0; task < 40; task++) await new Promise((resolve) => setTimeout(resolve));
+    await fresh("a", "yaml");
+    expect(await stopped).toEqual(expected);
+  });
 
   it("has the first lines at once when later ones meet patterns no code has used", async () => {
     await highlight("local a = 1", "lua");

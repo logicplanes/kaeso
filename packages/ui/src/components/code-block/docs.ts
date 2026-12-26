@@ -15,7 +15,7 @@ export const docs = {
       onCopy: "Called with the code once the copy circle copied it.",
       onTabChange: "Called with the label of the tab a person chooses, to remember it.",
       tab: "The label of the tab to show, such as a language the reader chose before. A label the block lacks leaves its own choice.",
-      tabs: "Several versions: \"Python · Node · curl\", shown as pill tabs in the title bar, the chosen one raised on the plate as in a segmented control. Labels stay on one line and the bar scrolls sideways when they don't fit; a tab's `title` names its file beside them. Tabs of similar length share the tallest one's height, so the page below stays where it is; a block that opens on a much shorter tab grows once and keeps that height, and a tab of more than 24 lines takes its own only while it is shown.",
+      tabs: "Several versions: \"Python · Node · curl\", shown as pill tabs in the title bar, the chosen one raised on the plate as in a segmented control. Labels stay on one line and the bar scrolls sideways when they don't fit; a tab's `title` names its file beside them. Tabs of similar length share the height of the one with the most lines, so the page below stays where it is; a block that opens on a much shorter tab grows once and keeps that height, and a tab of more than 24 lines takes its own only while it is shown. Lines count before they wrap.",
       title: "A file name in the title bar.",
       wrap: "Long lines wrap instead of scrolling sideways: code in a narrow column (a model's response). They break at spaces, never inside a flag or a name unless it is wider than the line, and then after a separator such as / or _. `phone` wraps them only below 640px, with wrapped parts indented, and scrolls from there up.",
     },

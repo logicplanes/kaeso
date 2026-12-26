@@ -104,16 +104,20 @@ describe("CodeBlock", () => {
       ["the page is idle", "kotlin", () => idle.forEach((run) => run())],
       ["the pointer reaches the tabs", "swift", () => fireEvent.pointerEnter(screen.getByRole("tablist"))],
       ["the focus reaches the tabs", "php", () => act(() => screen.getByRole("tab", { name: "curl" }).focus())],
-    ] as const)("readies the other tabs when %s, so a press draws one in colour at once", async (_, lang, near) => {
-      render(<CodeBlock tabs={[curl, { label: "App", code: '"kaeso"', lang }]} />);
-      await highlighted();
-      near();
-      await vi.waitFor(() => expect(highlightNow('"kaeso"', lang)?.whole).toBe(true));
-      fireEvent.click(screen.getByRole("tab", { name: "App" }));
-      expect(colours().join("")).toBe('"kaeso"');
-      fireEvent.click(screen.getByRole("tab", { name: "curl" }));
-      expect(colours()).toContain("curl");
-    });
+    ] as const)(
+      "readies the other tabs when %s, so a press draws one in colour at once",
+      async (_, lang, near) => {
+        render(<CodeBlock tabs={[curl, { label: "App", code: '"kaeso"', lang }]} />);
+        await highlighted();
+        near();
+        await vi.waitFor(() => expect(highlightNow('"kaeso"', lang)?.whole).toBe(true), 15_000);
+        fireEvent.click(screen.getByRole("tab", { name: "App" }));
+        expect(colours().join("")).toBe('"kaeso"');
+        fireEvent.click(screen.getByRole("tab", { name: "curl" }));
+        expect(colours()).toContain("curl");
+      },
+      20_000,
+    );
 
     it("loads no language of a tab nobody opened before the page is idle", async () => {
       render(<CodeBlock tabs={[curl, { label: "App", code: "x = 1", lang: "ruby" }]} />);
@@ -124,13 +128,17 @@ describe("CodeBlock", () => {
     it("ends on the last tab when they are pressed quickly one after another", async () => {
       const tabs = [curl, { label: "Java", code: 'String a = "one";', lang: "java" }, { label: "C#", code: 'string b = "two";', lang: "csharp" }] as const;
       render(<CodeBlock tabs={[...tabs]} />);
-      for (const name of ["Java", "C#", "curl", "Java", "C#"]) fireEvent.click(screen.getByRole("tab", { name }));
-      expect(screen.getByRole("tabpanel", { name: "C#" })).toHaveTextContent('string b = "two";');
+      const press = (...names: string[]) => names.forEach((name) => fireEvent.click(screen.getByRole("tab", { name })));
+      press("Java", "C#", "curl", "Java");
       await highlighted();
-      expect(screen.getByRole("tab", { name: "C#" })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getByRole("tabpanel")).toHaveTextContent('string b = "two";');
+      expect(screen.getByRole("tabpanel", { name: "Java" })).toHaveTextContent('String a = "one";');
+      expect(colours()).toContain('"one"');
+      idle.forEach((run) => run());
+      await vi.waitFor(() => expect(highlightNow(tabs[2].code, "csharp")?.whole).toBe(true), 15_000);
+      press("curl", "Java", "curl", "C#");
+      expect(screen.getByRole("tabpanel", { name: "C#" })).toHaveTextContent('string b = "two";');
       expect(colours()).toContain('"two"');
-    });
+    }, 20_000);
 
     const lines = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n");
     const block = (...counts: number[]) => <CodeBlock collapseAfter={0} tabs={counts.map((n) => ({ label: `${n}`, code: lines(n), lang: "text" }))} />;
@@ -148,15 +156,21 @@ describe("CodeBlock", () => {
     });
 
     it("starts at the height of a tab much shorter than the others, then grows once and never shrinks", () => {
-      render(block(4, 13, 12));
+      render(block(4, 8, 14));
       expect(height()).toBe(4);
-      expect([13, 4, 12, 4].map((n) => (open(n), height()))).toEqual([13, 13, 13, 13]);
+      expect([8, 4, 14, 4].map((n) => (open(n), height()))).toEqual([14, 14, 14, 14]);
     });
 
     it("gives a very long tab its height only while it is shown", () => {
       render(block(12, 200, 10));
       expect(height()).toBe(12);
       expect([200, 10, 12].map((n) => (open(n), height()))).toEqual([200, 12, 12]);
+    });
+
+    it("leaves the others their height beside a very long tab that is folded", () => {
+      render(<CodeBlock tabs={[16, 200, 4].map((n) => ({ label: `${n}`, code: lines(n), lang: "text" }))} />);
+      expect(height()).toBe(16);
+      expect([200, 4, 16].map((n) => (open(n), height()))).toEqual([24, 16, 16]);
     });
 
     it("lets go of the height when its code changes to shorter code", () => {

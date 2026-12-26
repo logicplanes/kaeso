@@ -11,6 +11,7 @@ type Highlighter = {
     o: { lang: string; theme: string; tokenizeMaxLineLength?: number | undefined; grammarState?: GrammarState | undefined },
   ) => { tokens: { content: string; color?: string | undefined; fontStyle?: number | undefined }[][]; grammarState?: GrammarState | undefined };
   loadLanguage: (...l: unknown[]) => Promise<void>;
+  getLanguage: (name: string) => object;
 };
 type CreateEngine = typeof import("shiki/engine/javascript").createJavaScriptRegexEngine;
 let instance: Promise<Highlighter> | null = null;
@@ -149,9 +150,17 @@ function painter(h: Highlighter, code: string, lang: string) {
   const source = code.split("\n");
   const lines: CodeToken[][] = [];
   let state: GrammarState | undefined;
+  let built = h.getLanguage(lang);
   return {
     lines,
     advance(until: number, betweenLines: boolean): boolean {
+      // Shiki builds a grammar anew when a language it can embed loads, as YAML in Markdown. A state from before means nothing to the new one.
+      const now = h.getLanguage(lang);
+      if (now !== built) {
+        built = now;
+        state = undefined;
+        lines.length = 0;
+      }
       pauseAt = until;
       try {
         while (lines.length < source.length) {
@@ -203,7 +212,7 @@ function start(h: Highlighter, code: string, lang: Exclude<CodeLang, "text">, id
 
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve));
 
-/** The tokens, worked out in short tasks, so the page answers in between however large the grammar or the code. */
+/** The tokens, worked out in short tasks, so the page answers in between. A single pattern can't be split: the largest take tens of milliseconds. */
 export async function tokens(code: string, lang: Exclude<CodeLang, "text">): Promise<CodeToken[][]> {
   const id = await grammar(lang);
   const work = start(await getHighlighter(), code, lang, id);

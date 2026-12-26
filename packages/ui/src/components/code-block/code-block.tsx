@@ -60,16 +60,21 @@ const ROOM_MAX_LINES = 24;
 
 /**
  * How many lines the block makes room for, so that the page below it stays where it is when the tab changes: from the start as many as its
- * tallest tab has, unless that left more than a third of the plate empty; then the most it has shown, so it grows once and never shrinks.
+ * tallest tab has, unless that left more than a third of the plate empty; then it grows to them with the first taller tab, and stays.
  */
-function useRoom(tabs: readonly CodeTab[] | undefined, collapseAfter: number, shown: number): number {
+function useRoom(tabs: readonly CodeTab[] | undefined, collapseAfter: number, tab: number): number {
   const [kept, setKept] = useState(0);
-  if (!tabs || shown > ROOM_MAX_LINES) return shown;
-  const heights = tabs.map(({ code }) => Math.min(shownText(code).split("\n").length, collapseAfter || Infinity));
-  const tallest = Math.max(shown, ...heights.filter((lines) => lines <= ROOM_MAX_LINES));
-  const room = shown * 3 >= tallest * 2 ? tallest : Math.max(shown, Math.min(kept, tallest));
-  if (room > kept) setKept(room);
-  return room;
+  const heights = (tabs ?? []).map(({ code }) => {
+    const all = shownText(code).split("\n").length;
+    const shown = Math.min(all, collapseAfter || Infinity);
+    return all > ROOM_MAX_LINES && shown >= ROOM_MAX_LINES ? 0 : shown;
+  });
+  const shown = heights[tab] ?? 0;
+  const tallest = Math.max(0, ...heights);
+  const grown = kept > 0 && shown > kept;
+  const room = grown || shown * 3 >= tallest * 2 ? tallest : Math.max(shown, Math.min(kept, tallest));
+  if (shown > 0 && room > kept) setKept(room);
+  return shown > 0 ? room : 0;
 }
 
 export interface CodeTab {
@@ -145,7 +150,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
   const tokenLines = highlighted && highlighted.lang === grammar && highlighted.text === text ? highlighted.tokens : instant?.tokens;
   const collapsed = collapseAfter > 0 && lines.length > collapseAfter && !expanded;
   const visible = collapsed ? collapseAfter : lines.length;
-  const room = useRoom(tabs, collapseAfter, visible);
+  const room = useRoom(tabs, collapseAfter, tab);
   const several = (tabs?.length ?? 0) > 1;
   const latest = useRef(tabs);
   useEffect(() => {
