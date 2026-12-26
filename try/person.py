@@ -164,9 +164,11 @@ def update(url, state):
     status, text = web.ask("POST", "/platform/v1/instance/updates/check", {})
     print("check:", status, text[:300] if status >= 400 else "")
     view = web.json("GET", "/platform/v1/instance/updates")
-    print("before:", json.dumps({k: view.get(k) for k in ("current", "version", "latest", "updater", "mode", "blocked", "error")})[:700])
+    print("before:", json.dumps({k: view.get(k) for k in ("current", "state", "updater", "check")})[:600])
     latest = view.get("latest") or {}
     version = latest.get("version") if isinstance(latest, dict) else latest
+    if not version:
+        return 1
     status, text = web.ask("POST", "/platform/v1/instance/updates/apply", {"version": version})
     print("apply", version, status, text[:400])
     if status >= 400:

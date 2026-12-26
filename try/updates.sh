@@ -37,6 +37,11 @@ elif [ "$back" = backup ]; then
   curl -fsSLo compose.yaml "$R/download/v$from/compose.yaml"; docker compose up -d --wait; echo "up ended with $?"
   set +x; cd ..; person still "$url" "$case_/state.json"; (cd kaeso; docker compose ps gateway --format '{{.Image}} {{.Status}}'; docker compose logs --no-log-prefix --tail 8 gateway)
 fi
+if [ -n "${NET:-}" ]; then
+  say "EDGE_SUBNET changed in .env, then the new installer again (Compose $(docker compose version --short))"
+  echo EDGE_SUBNET=10.83.31.0/24 >> kaeso/.env; sh "$NET" </dev/null 2>&1 | sed -E 's/#token=.*/#token=…/' | tail -n 6; echo "-> ${PIPESTATUS[0]}"
+  docker network inspect kaeso_edge --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'; person still "$url" "$case_/state.json"; (cd kaeso; docker compose ps -a --format '{{.Name}} {{.Status}}')
+fi
 (cd kaeso; docker compose logs --no-color > "$case_/logs.txt" 2>&1; docker logs kaeso-updater-1 > "$case_/updater.txt" 2>&1)
 sed -i 's/ks-[A-Za-z0-9_-]*/ks-…/g; s/#token=[^ "]*/#token=…/g' "$case_"/*.txt; rm -f "$case_/state.json"
 gone
