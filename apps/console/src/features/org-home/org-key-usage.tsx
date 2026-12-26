@@ -9,6 +9,7 @@ import { t } from "~/i18n";
 import { BreakdownLead, breakdownMetrics } from "~/kaeso/overview/breakdown-lead";
 import type { Overview } from "~/kaeso/overview/data";
 import type { MetricId } from "~/kaeso/overview/metrics";
+import { useOnce } from "~/kaeso/overview/parts";
 import { useRowChanges } from "~/kaeso/overview/row-changes";
 import { useProviders } from "~/kaeso/providers";
 import { UsageTable } from "~/kaeso/usage-rows";
@@ -51,24 +52,28 @@ export function OrgKeyUsage({ o, initial, org, ready }: { o: Overview; initial?:
       </span>
     );
   };
+  // The ranking over the table is as long as its rows, which nobody knows before they are in.
+  const listed = useOnce(!loading);
   const rows = { loading, failed: usage.isError, onRetry: () => void usage.refetch() };
   return (
     <>
       <BreakdownLead o={o} by="billed_to" metric={metric} onMetric={setMetric} rows={{ ...rows, data: ranked, label: (r) => label(r, nameLines(false)) }} />
-      <UsageTable
-        {...rows}
-        aria-label={t("kaeso.analytics.tableLabel", "{dimension} in the period", { dimension: t("orgHome.providerKeys", "Provider keys") })}
-        heading={t("orgHome.providerKeys", "Provider keys")}
-        rows={sortUsage(ranked, [{ id: metric, desc: true }])}
-        name={(r) => label(r)}
-        nameText={nameText}
-        loadNames={() => Promise.resolve(nameText)}
-        changes={o.compare ? changes : undefined}
-        showCost={o.showCost}
-        money={o.money}
-        metric={metric}
-        file={`usage-billed_to-${o.from}-${o.to}.csv`}
-      />
+      {listed && (
+        <UsageTable
+          {...rows}
+          aria-label={t("kaeso.analytics.tableLabel", "{dimension} in the period", { dimension: t("orgHome.providerKeys", "Provider keys") })}
+          heading={t("orgHome.providerKeys", "Provider keys")}
+          rows={sortUsage(ranked, [{ id: metric, desc: true }])}
+          name={(r) => label(r)}
+          nameText={nameText}
+          loadNames={() => Promise.resolve(nameText)}
+          changes={o.compare ? changes : undefined}
+          showCost={o.showCost}
+          money={o.money}
+          metric={metric}
+          file={`usage-billed_to-${o.from}-${o.to}.csv`}
+        />
+      )}
     </>
   );
 }

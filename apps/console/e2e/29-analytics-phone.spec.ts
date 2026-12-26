@@ -110,7 +110,7 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
     `${projectPath}?period=12m`,
     orgPath,
     ...["model", "member", "billed_to"].map((by) => `${orgPath}/breakdown?by=${by}`),
-    ...["reliability", "efficiency", "projects", "models", "members", "breakdown"].map((view) => `${orgPath}/${view}`),
+    ...["reliability", "efficiency", "projects", "models", "members", "provider-keys"].map((view) => `${orgPath}/${view}`),
   ])
     await fits(phone, path);
 
@@ -118,8 +118,8 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
   const groupBy = phone.getByRole("combobox", { name: "Group by" });
   await expect(groupBy).toHaveText(/By day/);
   await groupBy.tap();
-  await phone.getByRole("option", { name: "By model" }).tap();
-  await expect.poll(() => new URL(phone.url()).searchParams.get("by")).toBe("model");
+  await phone.getByRole("option", { name: "By route" }).tap();
+  await expect.poll(() => new URL(phone.url()).searchParams.get("by")).toBe("route");
 
   await phone.goto(projectPath);
   await phone.getByRole("button", { description: "Period" }).tap();

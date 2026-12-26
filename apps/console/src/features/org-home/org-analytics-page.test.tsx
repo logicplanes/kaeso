@@ -332,6 +332,24 @@ describe("organization analytics", () => {
     expect(names).toEqual(["Acme Claude", "OpenAI production", "Removed key", "No provider"]);
   });
 
+  it("tells removed keys apart by their id on a phone too, and compares all time with nothing", async () => {
+    onPhone();
+    signedIn();
+    on("GET", "orgs/:org/usage/span", { first_day: "2026-10-01", last_day: "2026-10-07" });
+    usage({ billed_to: wrap([usageRow("cred_gone", { requests: 2 }), usageRow("cred_lost", { requests: 1 })]) });
+    const files: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (files.push(b as Blob), "blob:csv"));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const { user } = await renderApp(`/orgs/${ORG}/analytics/provider-keys?period=all`);
+    const table = await breakdown("Provider keys");
+    const id = await within(table).findByText("cred_gone");
+    expect(id.parentElement).toHaveClass("flex-col");
+    expect(id.parentElement).toHaveTextContent("Removed key");
+    await user.click(screen.getByRole("button", { name: "Download CSV" }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    expect((await (files[0] as Blob).text()).split("\r\n")[0]).not.toContain("Change");
+  });
+
   it("names members, former members and service accounts in the breakdown by member", async () => {
     signedIn();
     on("GET", "orgs/:org/members", page([member(), member({ user: { id: "usr_grace", name: "Grace Hopper", email: "grace@example.com" } })]));
@@ -534,9 +552,10 @@ describe("organization analytics", () => {
     );
     usage({ project: wrap([usageRow(PROJECT, { requests: 12, cost: "1.25" })]) });
     await renderApp(`/orgs/${ORG}/analytics?${PERIOD}`);
-    const table = await breakdown();
-    expect(await within(table).findByText(PROJECT)).toBeInTheDocument();
-    expect(within(table).queryByRole("link", { name: "Checkout assistant" })).not.toBeInTheDocument();
+    await breakdown();
+    const table = () => screen.getByLabelText("Projects in the period", { selector: "[role=grid], [role=table]" });
+    await waitFor(() => expect(within(table()).getByText(PROJECT)).toBeInTheDocument());
+    expect(within(table()).queryByRole("link", { name: "Checkout assistant" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
     expect((await screen.findAllByText(PROJECT)).length).toBeGreaterThan(0);
   });

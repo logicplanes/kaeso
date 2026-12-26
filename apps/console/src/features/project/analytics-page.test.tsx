@@ -754,7 +754,10 @@ describe("AnalyticsPage", () => {
     const { router } = await renderApp(projectPath(`analytics?${PERIOD}`));
     const column = async (by: string, wait: string) => {
       if (by !== "day") await router.navigate({ to: projectPath("analytics/breakdown"), search: { from: "2026-10-01", to: "2026-10-14", by } } as never);
-      await waitFor(async () => expect(within(await breakdown()).getByText(wait)).toBeInTheDocument());
+      await breakdown();
+      await waitFor(() =>
+        expect(within(screen.getByLabelText("Usage breakdown", { selector: "[role=grid], [role=table]" })).getByText(wait)).toBeInTheDocument(),
+      );
       await userEvent.click(screen.getByRole("button", { name: "Download CSV" }));
       const lines = (await (files.at(-1) as Blob).text()).trimEnd().split("\r\n");
       return { header: lines[0], names: lines.slice(1).map((l) => l.split(",")[0]) };
@@ -900,8 +903,8 @@ describe("AnalyticsPage", () => {
     const held: ((rows: unknown) => void)[] = [];
     const answer = (rows: unknown) => held.splice(0).forEach((r) => r(rows));
     on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
-    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => (query.get("group_by") === "route" ? new Promise((r) => held.push(r)) : { data: [] }));
-    const drawn = renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=route`));
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => ((query.get("group_by") ?? "day") === "day" ? new Promise((r) => held.push(r)) : { data: [] }));
+    const drawn = renderApp(projectPath(`analytics/breakdown?${PERIOD}`));
     const table = await breakdown();
     const template = () => (within(table).getAllByRole("row")[0] as HTMLElement).style.gridTemplateColumns;
     const loading = await waitFor(() => {
@@ -911,7 +914,7 @@ describe("AnalyticsPage", () => {
     answer({
       data: [
         usageRow({
-          key: "openai_chat:anthropic_messages:anthropic",
+          key: "2026-10-13",
           requests: 1_234_567,
           cost: "1234.5",
           unpriced: 3,
@@ -922,6 +925,20 @@ describe("AnalyticsPage", () => {
     await drawn;
     await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("1,234,567"));
     expect(template()).toBe(loading);
+  });
+
+  it("draws the table under a ranking once the ranking's length is known", async () => {
+    signedIn();
+    projectData();
+    let come: (rows: unknown) => void = () => {};
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
+      query.get("group_by") === "route" && query.get("from") === "2026-10-01" ? new Promise((r) => (come = r)) : { data: [] },
+    );
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=route`));
+    await screen.findByRole("list", { name: "Requests by route" });
+    expect(screen.queryByLabelText("Usage breakdown", { selector: "[role=grid], [role=table]" })).not.toBeInTheDocument();
+    come({ data: [usageRow({ key: "openai_images::", requests: 2 })] });
+    await waitFor(async () => expect(bodyRows(await breakdown())[0]).toHaveTextContent("Images"));
   });
 
   it("offers a retry across the whole row when the rows fail without the right to see cost", async () => {

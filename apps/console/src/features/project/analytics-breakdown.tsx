@@ -14,6 +14,7 @@ import { isTimelineBy, type AnalyticsSearch } from "~/kaeso/overview/views";
 import { useRowChanges } from "~/kaeso/overview/row-changes";
 import { BreakdownLead, breakdownMetrics } from "~/kaeso/overview/breakdown-lead";
 import type { Overview } from "~/kaeso/overview/data";
+import { useOnce } from "~/kaeso/overview/parts";
 import type { MetricId } from "~/kaeso/overview/metrics";
 import { useProjectRights } from "~/auth/rights";
 import { clientLabel } from "~/format/clients";
@@ -170,6 +171,8 @@ export function Breakdown({
   // By the hour behind a client, a repository or a branch, the days before would be too long a read; a day is held against none.
   const compared = by !== "day" && !isTimelineBy(by);
   const changes = useRowChanges(o.comparison, compared ? by : "day", compared);
+  // The ranking over the table is as long as its rows, which nobody knows before they are in; days have none.
+  const listed = useOnce(!waiting);
   return (
     <>
       <div className="mb-12 flex min-w-0">
@@ -187,29 +190,31 @@ export function Breakdown({
         onMetric={setMetric}
         rows={{ data: ranked, label: rankLabel, href: logs ? logHref : undefined, loading: waiting, failed, onRetry }}
       />
-      <UsageTable
-        key={by}
-        aria-label={t("project.overview.usageBreakdown", "Usage breakdown")}
-        heading={header}
-        rows={sorted}
-        name={label}
-        nameText={by === "day" ? (r) => r.key : labelText}
-        loadNames={() => Promise.resolve(labelText)}
-        changes={compared && o.compare ? changes : undefined}
-        shares={by !== "day"}
-        follows={by === "day"}
-        cached={by === "route"}
-        tall={by === "route" || by === "branch"}
-        showCost={showCost}
-        money={money}
-        metric={metric}
-        href={logs ? logHref : undefined}
-        file={`usage-${by}-${from}-${to}.csv`}
-        cacheFirst
-        loading={waiting}
-        failed={failed}
-        onRetry={onRetry}
-      />
+      {(listed || by === "day") && (
+        <UsageTable
+          key={by}
+          aria-label={t("project.overview.usageBreakdown", "Usage breakdown")}
+          heading={header}
+          rows={sorted}
+          name={label}
+          nameText={by === "day" ? (r) => r.key : labelText}
+          loadNames={() => Promise.resolve(labelText)}
+          changes={compared && o.compare ? changes : undefined}
+          shares={by !== "day"}
+          follows={by === "day"}
+          cached={by === "route"}
+          tall={by === "route" || by === "branch"}
+          showCost={showCost}
+          money={money}
+          metric={metric}
+          href={logs ? logHref : undefined}
+          file={`usage-${by}-${from}-${to}.csv`}
+          cacheFirst
+          loading={waiting}
+          failed={failed}
+          onRetry={onRetry}
+        />
+      )}
     </>
   );
 }
