@@ -1,10 +1,12 @@
 import { lazy, useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { CommandPalettePending } from "@logicplanes/kaeso-ui";
 import { later } from "./use-phone";
 import { Late } from "~/shell/late";
 import { onPaletteOpen, setPaletteShown } from "./palette-store";
 
-const PaletteUI = lazy(() => import("./palette-ui"));
+const load = () => import("./palette-ui");
+const PaletteUI = lazy(load);
 
 const typesIntoPalette = (target: EventTarget | null) => target instanceof Element && target.closest("[data-palette-input]") !== null;
 
@@ -27,6 +29,11 @@ export function CommandPaletteHost() {
         e.preventDefault();
         e.stopPropagation();
         type((q) => q.slice(0, -1));
+      } else if ((e.key === "Escape" || e.key === "Enter") && !document.querySelector("[data-palette-input]")) {
+        // Only its window stands there yet: Enter would press what has the focus behind it.
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === "Escape") setOpen(false);
       }
     };
     // Before anything else hears it: the focus may still be in the sidebar, where a letter leads to the row it begins.
@@ -42,11 +49,13 @@ export function CommandPaletteHost() {
   }, []);
   useEffect(() => onPaletteOpen(show), [show]);
   useEffect(() => {
-    const t = setTimeout(() => void import("./palette-ui"), later());
+    const t = setTimeout(() => void load(), later());
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The code is on its way before the second key of the two is down.
+      if (e.key === "Meta" || e.key === "Control") void load();
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         show(!open);
@@ -57,7 +66,7 @@ export function CommandPaletteHost() {
   }, [open, show]);
   if (!loaded) return null;
   return (
-    <Late asked={open} onFail={() => setOpen(false)}>
+    <Late asked={open} onFail={() => setOpen(false)} fallback={open && <CommandPalettePending query={query} />}>
       <PaletteUI open={open} onOpenChange={show} query={query} onQueryChange={setQuery} />
     </Late>
   );

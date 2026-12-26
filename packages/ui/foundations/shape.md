@@ -16,7 +16,7 @@ Kaeso Vanguard: pills for everything on one line, cut plates for everything that
 | `rounded-group`                           | Settings groups                                                         |
 | `rounded-well`                            | Code wells, preview frames and image thumbnails                         |
 | `rounded-tooltip`                         | Tooltips that wrap; a single-line tooltip is a pill                     |
-| `rounded-palette`, `rounded-palette-item` | The command palette and its rows                                        |
+| `rounded-palette`, `rounded-palette-item` | Not used any more; use `rounded-dialog` and `rounded-item`              |
 | `rounded-sidebar`                         | Sidebar rows and the sidebar's icon buttons: full-width rows are plates |
 | `rounded-checkbox`                        | Checkboxes                                                              |
 | `rounded-org`                             | Organization avatars                                                    |
@@ -35,11 +35,11 @@ Kaeso Vanguard: pills for everything on one line, cut plates for everything that
 
 Whatever lies over the page has one of three corners, so a menu, a dialog and a phone's sheet are one family:
 
-| Corner | Use                                                                                                           |
-| ------ | ------------------------------------------------------------------------------------------------------------- |
-| 8px    | A row in a list, and a tooltip that wraps: `rounded-item`, `rounded-palette-item`, `rounded-tooltip`          |
-| 14px   | What hangs on the control that opened it, and toasts: `rounded-menu`, `rounded-popover`, `rounded-toast`      |
-| 20px   | What takes the page's place: `rounded-dialog`, `rounded-sheet`, `rounded-palette`, and every sheet on a phone |
+| Corner | Use                                                                                                      |
+| ------ | -------------------------------------------------------------------------------------------------------- |
+| 8px    | A row in a list, and a tooltip that wraps: `rounded-item`, `rounded-tooltip`                             |
+| 14px   | What hangs on the control that opened it, and toasts: `rounded-menu`, `rounded-popover`, `rounded-toast` |
+| 20px   | What takes the page's place: `rounded-dialog`, `rounded-sheet`, and every sheet on a phone               |
 
 ## Concentric corners
 

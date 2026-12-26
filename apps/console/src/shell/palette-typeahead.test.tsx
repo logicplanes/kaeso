@@ -6,6 +6,24 @@ import { renderApp } from "~/test/render";
 const PLACEHOLDER = "Search pages, projects and members";
 
 describe("the command palette before it has loaded", () => {
+  it("opens its window at once, shows in it what is typed, and closes it with Escape, before the code is there", async () => {
+    signedIn();
+    await renderApp(`/orgs/${ORG}/projects`);
+    await screen.findByRole("navigation", { name: "Console" });
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    const pending = screen.getByRole("dialog", { name: "Command palette" });
+    expect(pending).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByPlaceholderText(PLACEHOLDER)).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "k" });
+    expect(pending).toHaveTextContent("k");
+    const enter = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
+    window.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(pending).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("keeps what is typed while it loads, leaves out shortcuts and starts empty the next time", async () => {
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
