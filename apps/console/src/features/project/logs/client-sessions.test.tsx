@@ -317,4 +317,14 @@ describe("client sessions", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ client_session: SESSION, client_prompt: PROMPT }));
     expect(router.state.location.search).not.toHaveProperty("client_agent");
   });
+
+  it("goes back to the whole session when the filter for one of its prompts is removed", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ client_session: subagent })] });
+    const { user, router } = await renderApp(projectPath(`logs?client_session=${SESSION}&client_prompt=${PROMPT}`));
+    await user.click(await screen.findByRole("button", { name: "Remove the User prompt filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION }));
+    await waitFor(() => expect(lastQuery(LOGS)).not.toHaveProperty("client_prompt"));
+  });
 });

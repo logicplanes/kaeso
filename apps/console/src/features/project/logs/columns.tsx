@@ -1,7 +1,8 @@
 import { TrippedBadge } from "./agent-tripped";
 import type { ReactNode } from "react";
 import { Badge, Icon, CopyButton, Tag, ProviderBadge, StatusCode, Text, Tooltip, col, icons, useProviderTile } from "@logicplanes/kaeso-ui";
-import { dateFormatter, formatDuration, formatNumber, formatPercent, formatTimeZone, formatTokens } from "@logicplanes/kaeso-ui/format";
+import { dateFormatter, formatNumber, formatPercent, formatTimeZone, formatTokens } from "@logicplanes/kaeso-ui/format";
+import { timeTaken } from "~/format/time-taken";
 import type { ExternalSourceView, LogView, Party } from "~/api/generated/types";
 import { dialectLabel, errorKindLabel, sourceLabel } from "~/format/labels";
 import { shownCost } from "~/format/currency";
@@ -273,13 +274,13 @@ export function logColumns({
     duration: col.custom(
       { id: "duration", header: columnLabel("duration"), size: KEPT_WIDTHS.duration, priority: 2 },
       (r: LiveRow) => r.duration_ms ?? null,
-      (v, r) => (r.running ? <RunningDuration running={r.running} /> : v === null ? "—" : formatDuration(v)),
+      (v, r) => (r.running ? <RunningDuration running={r.running} /> : v === null ? "—" : timeTaken(v)),
       { align: "end" },
     ),
     ttfb: col.custom(
       { id: "ttfb", header: columnLabel("ttfb"), size: 104, priority: 4 },
       (r: LiveRow) => r.ttfb_ms ?? null,
-      (v) => (v === null ? "—" : formatDuration(v)),
+      (v) => (v === null ? "—" : timeTaken(v)),
       { align: "end" },
     ),
     tokens: col.custom(
@@ -430,7 +431,7 @@ function PhoneRequest({
         )}
         {!row.error_kind && shown.includes("duration") && (
           <Text variant="small" tone="tertiary" tabular className={shown.includes("time") ? "shrink-0 max-[374px]:hidden" : "shrink-0"}>
-            {row.running ? <RunningDuration running={row.running} bare /> : took === null ? "—" : formatDuration(took)}
+            {row.running ? <RunningDuration running={row.running} bare /> : took === null ? "—" : timeTaken(took)}
           </Text>
         )}
       </span>

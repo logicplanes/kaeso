@@ -252,7 +252,7 @@ export const Waterfall = forwardRef<HTMLDivElement, WaterfallProps>(function Wat
                 </span>
               </span>
               <span aria-hidden className="text-right text-small text-fg-tertiary tabular max-sm:hidden">
-                {f.formatDuration(duration)}
+                {f.formatDuration(duration, { decimals: 1 })}
               </span>
               <span className="text-right text-small text-fg-tertiary tabular max-sm:hidden">{row.share !== undefined && f.formatPercent(row.share, 0)}</span>
               <span className="text-right text-body font-medium text-fg tabular max-sm:col-start-2 max-sm:row-start-1">{row.value}</span>

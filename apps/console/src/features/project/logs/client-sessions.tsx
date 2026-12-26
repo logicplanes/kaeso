@@ -1,8 +1,9 @@
+import { timeTaken } from "~/format/time-taken";
 import { SummaryFacts } from "~/kaeso/summary-facts";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Badge, Collapsible, Segmented, Text, Waterfall, type FilterChipChoice, type WaterfallRow } from "@logicplanes/kaeso-ui";
-import { formatDate, formatDuration, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
+import { formatDate, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { ClientGroupView, LogView } from "~/api/generated/types";
 import { logSessionsQuery, type LogFilters } from "~/api/queries/logs";
 import { clientLabel } from "~/format/clients";
@@ -232,7 +233,7 @@ function SessionStats({ all, prompts, agents }: { all: ClientGroupView | undefin
         },
         {
           label: t("logs.session.time", "Time"),
-          value: all ? formatDuration(Date.parse(all.ended_at) - Date.parse(all.first_at)) : "",
+          value: all ? timeTaken(Date.parse(all.ended_at) - Date.parse(all.first_at)) : "",
           detail: all ? t("logs.session.startedAt", "Started {date}", { date: formatDate(all.first_at, { time: true }) }) : undefined,
         },
       ]}

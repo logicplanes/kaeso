@@ -1,15 +1,10 @@
-import { dateFormatter, formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
+import { dateFormatter, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { locale, t } from "~/i18n";
+import { timeTaken } from "~/format/time-taken";
 import { dayKey, inZone } from "~/format/zone";
 
-export function seconds(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${formatNumber(ms / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
-  return formatDuration(ms);
-}
-
 export function microseconds(us: number): string {
-  if (us >= 1000) return seconds(us / 1000);
+  if (us >= 1000) return timeTaken(us / 1000);
   return t("logs.inspector.microseconds", "{us} µs", { us: formatNumber(us, { maximumFractionDigits: 0 }) });
 }
 

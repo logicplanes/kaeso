@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Avatar, Button, CellInset, DashboardCell, ModelLabel, RankList, StatusCode, Text, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
-import { formatDuration, formatNumber, formatPercent, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { formatNumber, formatPercent, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { timeTaken } from "~/format/time-taken";
 import type { LogView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
@@ -308,7 +309,7 @@ function LiveCell({ org, project, home, latest, className }: CellProps) {
       </>
     ),
     secondary: formatRelative(l.started_at),
-    ...(phone ? {} : { value: l.duration_ms == null ? "—" : formatDuration(l.duration_ms) }),
+    ...(phone ? {} : { value: l.duration_ms == null ? "—" : timeTaken(l.duration_ms) }),
   }));
   return (
     <DashboardCell

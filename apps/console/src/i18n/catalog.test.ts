@@ -19,6 +19,8 @@ describe("the console's catalogs", () => {
     expect(styleProblems("zh-CN", "common.cancel", "Cancel", "Cancel")).toEqual(["is still the English"]);
     expect(styleProblems("de", "common.status", "Status", "Status")).toEqual([]);
     expect(styleProblems("zh-CN", "kaeso.audit.ip", "IP", "IP")).toEqual([]);
+    expect(styleProblems("zh-CN", "org.sso.a", "Sign in at the provider", "在提供商处登录")).toEqual([expect.stringContaining("身份提供商")]);
+    expect(styleProblems("zh-CN", "org.sso.a", "Sign in at the provider", "在身份提供商处登录")).toEqual([]);
     expect(styleProblems("de", "org.invite.failed", "{email}: {message}", "{email}: {message}")).toEqual([]);
     expect(styleProblems("zh-CN", "org.sso.domainExample", "example.com", "example.com")).toEqual([]);
     expect(styleProblems("de", "logs.param.topK", "Top k", "Top k")).toEqual([]);
