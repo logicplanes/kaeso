@@ -7,6 +7,7 @@ import { queryClient } from "./query";
 import { createAppRouter, loadPageChunks } from "./router";
 import { RouterLink } from "./shell/router-link";
 import { AppToaster } from "./shell/toaster";
+import { leaveLiquidGlass } from "./shell/liquid-glass";
 import { apply, load, resolve, storedChoice, translateRoutes } from "./i18n";
 import { I18nProvider } from "./i18n/provider";
 import "./styles.css";
@@ -23,6 +24,8 @@ const drawn = () => {
 };
 const watch = new MutationObserver(() => void (root.querySelector("h1") && drawn()));
 watch.observe(root, { childList: true, subtree: true });
+
+leaveLiquidGlass();
 
 const router = createAppRouter();
 translateRoutes(router);

@@ -72,7 +72,7 @@ final class ShellMessageTests: XCTestCase {
     }
 
     func testAppearanceTakesASidebarAndATransparency() {
-        XCTAssertEqual(message(["type": "appearance", "sidebar": "glass"]), .appearance(sidebar: "glass", transparency: nil))
+        XCTAssertEqual(message(["type": "appearance", "sidebar": "solid"]), .appearance(sidebar: "solid", transparency: nil))
         XCTAssertEqual(message(["type": "appearance", "transparency": NSNumber(value: 0.3)]), .appearance(sidebar: nil, transparency: 0.3))
         XCTAssertEqual(
             message(["type": "appearance", "sidebar": "solid", "transparency": NSNumber(value: 0.75)]),
@@ -84,8 +84,8 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertEqual(message(["type": "appearance", "transparency": NSNumber(value: 1.7)]), .appearance(sidebar: nil, transparency: 1))
         XCTAssertEqual(message(["type": "appearance", "transparency": NSNumber(value: -0.2)]), .appearance(sidebar: nil, transparency: 0))
         XCTAssertEqual(message(["type": "appearance", "transparency": NSNumber(value: 1)]), .appearance(sidebar: nil, transparency: 1))
-        XCTAssertEqual(message(["type": "appearance", "sidebar": "glass", "transparency": NSNumber(value: Double.nan)]), .appearance(sidebar: "glass", transparency: nil))
-        XCTAssertEqual(message(["type": "appearance", "sidebar": "glass", "transparency": NSNumber(value: Double.infinity)]), .appearance(sidebar: "glass", transparency: nil))
+        XCTAssertEqual(message(["type": "appearance", "sidebar": "solid", "transparency": NSNumber(value: Double.nan)]), .appearance(sidebar: "solid", transparency: nil))
+        XCTAssertEqual(message(["type": "appearance", "sidebar": "solid", "transparency": NSNumber(value: Double.infinity)]), .appearance(sidebar: "solid", transparency: nil))
     }
 
     func testAppearanceWithNothingToChangeIsNoMessage() {
@@ -122,7 +122,7 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertFalse(ShellMessage.theme(nil).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.frame(ShellFrame()).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.switchInstance.needsInstanceOrigin)
-        XCTAssertTrue(ShellMessage.appearance(sidebar: "glass", transparency: nil).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.appearance(sidebar: "solid", transparency: nil).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.updates(automatic: false).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.updates(automatic: true).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.checkForUpdates.needsInstanceOrigin)

@@ -212,21 +212,4 @@ final class WindowEarlierConsoleTests: XCTestCase {
         }
         harness = nil
     }
-
-    @available(macOS 26.0, *)
-    func testGlassStaysAPaneInsideTheWindowUnderTheWindowButtons() throws {
-        harness = WindowHarness(style: .glass)
-        let page = harness.show()
-        settle { page.sidebarWidth == 248 }
-        let glass = try XCTUnwrap(harness.window.contentView!.subviews.first { $0 is NSGlassEffectView } as? NSGlassEffectView)
-        let height = harness.window.frame.height
-        XCTAssertFalse(glass.isHidden)
-        XCTAssertEqual(harness.fromTop(glass), NSRect(x: 8, y: 8, width: 232, height: height - 16))
-        XCTAssertEqual(glass.cornerRadius, 18)
-
-        load(FakeConsole.html(title: "Northwind", rail: true), page, until: .console)
-        settle { page.sidebarWidth > 300 }
-        XCTAssertEqual(harness.fromTop(glass), NSRect(origin: .zero, size: harness.window.frame.size), "beside a rail it is the window's ground")
-        XCTAssertEqual(glass.cornerRadius, 0)
-    }
 }

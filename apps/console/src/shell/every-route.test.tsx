@@ -11,7 +11,6 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 
 // From the generated route tree, so a new page is walked without being listed here. The pages outside the console's frame have no sidebar.
 const tree = read("../routeTree.gen.ts");
-const KAESO_CSS = read("../../../../packages/ui/src/styles/kaeso.css");
 const byFullPath = tree.slice(tree.indexOf("export interface FileRoutesByFullPath {"));
 const ROUTES = [...byFullPath.slice(0, byFullPath.indexOf("\n}")).matchAll(/^ {2}'(\/[^']*)': typeof App/gm)]
   .map((m) => m[1] ?? "")
@@ -101,7 +100,7 @@ describe("the sidebar on every page of the console", () => {
   it("hides and shows the panel through the button the older apps for Mac press, and tells them which it is", async () => {
     signedIn();
     document.documentElement.setAttribute("data-shell", "macos");
-    document.documentElement.setAttribute("data-shell-sidebar", "glass");
+    document.documentElement.setAttribute("data-shell-sidebar", "translucent");
     await renderApp(`/settings/orgs/${ORG}/members`);
     await screen.findByRole("navigation", { name: "Settings" });
     await waitFor(() => expect(within(panel()).getByRole("link", { name: "Members" })).toHaveAttribute("aria-current", "page"));
@@ -114,33 +113,5 @@ describe("the sidebar on every page of the console", () => {
     act(() => app.toggleSidebar());
     expect(panel()).not.toHaveAttribute("data-panel-hidden");
     expect(app.sendFrame()).toMatchObject({ collapsed: false });
-  });
-
-  it("answers every rule by which the older apps for Mac move the sidebar's edges in the glass style", async () => {
-    signedIn();
-    document.documentElement.setAttribute("data-shell", "macos");
-    document.documentElement.setAttribute("data-shell-sidebar", "glass");
-    await renderApp(`/orgs/${ORG}`);
-    await screen.findByRole("navigation", { name: "Console" });
-    const theirs = OLD_RULES.filter((r) => /padding-(left|right|bottom)/.test(r.body) && document.querySelector(r.selector)?.matches("[data-sidebar-root]"));
-    expect(theirs).not.toHaveLength(0);
-    // Our answers, each with the elements it reaches: they win by !important, which none of theirs has there.
-    const answers = [...KAESO_CSS.matchAll(/(:root\[data-shell-sidebar="glass"\]:not\(\[data-shell-rail\]\)) \{([\s\S]*?)\n\}/g)].flatMap(
-      ([, root = "", block = ""]) =>
-        [...block.matchAll(/& ([^{]+) \{([^}]*)\}/g)].map(([, selector = "", body = ""]) => ({ body, selector: `${root} ${selector}` })),
-    );
-    const answered = (declaration: RegExp) => answers.filter((a) => declaration.test(a.body)).flatMap((a) => [...document.querySelectorAll(a.selector)]);
-    const root = document.querySelector(".sidebar-motion [data-sidebar-root]");
-    expect(theirs.some((r) => /padding-\w+: [^;]*!important/.test(r.body))).toBe(false);
-    for (const side of ["left", "right", "bottom"]) expect(answered(new RegExp(`padding-${side}: \\d+(px)? !important`))).toEqual([root]);
-    expect(answered(/visibility: hidden/)).toEqual([]);
-    // Hidden, the panel is out of the pane, which is as wide as the rail and its room.
-    act(() => olderMacApp().toggleSidebar());
-    expect(answered(/min-width: 68px !important/)).toEqual([document.querySelector(".sidebar-motion")]);
-    expect(answered(/visibility: hidden !important/)).toEqual([panel()]);
-    // The coming app brings a rail of its own measure and answers for itself.
-    document.documentElement.setAttribute("data-shell-rail", "");
-    expect(answered(/important/)).toEqual([]);
-    document.documentElement.removeAttribute("data-shell-rail");
   });
 });

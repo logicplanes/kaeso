@@ -59,14 +59,6 @@ enum Card {
     @MainActor static var radius: CGFloat { max(6, SystemWindow.cornerRadius - inset) }
 }
 
-// The glass pane of a sidebar without a rail floats inside the window, with the corners of a sidebar of macOS 26.
-enum GlassPane {
-    static let inset: CGFloat = 8
-    static let radius: CGFloat = 26 - inset
-    // How far shell.css moves the sidebar's rows in from the pane's edges.
-    static let padding: CGFloat = 6
-}
-
 enum WindowTitle {
     // Mission Control, the Window menu and VoiceOver read the title: the page's own while the console shows, else the instance's name.
     static func text(pageTitle: String?, instanceName: String?, mode: InstancePage.Mode, failed: Bool) -> String {

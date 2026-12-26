@@ -3,7 +3,6 @@ import Combine
 
 enum SidebarStyle: String, CaseIterable, Identifiable, Sendable {
     case translucent
-    case glass
     case solid
 
     var id: String { rawValue }
@@ -11,22 +10,12 @@ enum SidebarStyle: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .translucent: String(localized: "Translucent")
-        case .glass: String(localized: "Liquid Glass")
         case .solid: String(localized: "Solid")
         }
     }
 
-    static var glassAvailable: Bool {
-        if #available(macOS 26.0, *) { true } else { false }
-    }
-
-    static var available: [SidebarStyle] { allCases.filter { $0 != .glass || glassAvailable } }
-
     // Reduce Transparency asks for opaque windows, so every look draws as solid while it's on.
-    static func effective(_ chosen: SidebarStyle, glassAvailable: Bool = glassAvailable, reduceTransparency: Bool) -> SidebarStyle {
-        if reduceTransparency { return .solid }
-        return chosen == .glass && !glassAvailable ? .translucent : chosen
-    }
+    static func effective(_ chosen: SidebarStyle, reduceTransparency: Bool) -> SidebarStyle { reduceTransparency ? .solid : chosen }
 }
 
 @MainActor
@@ -49,8 +38,7 @@ final class AppearanceSettings: ObservableObject {
         self.defaults = defaults
         systemReducesTransparency = reduceTransparency
         reducesTransparency = reduceTransparency()
-        let saved = defaults.string(forKey: Key.sidebar).flatMap(SidebarStyle.init(rawValue:)) ?? .translucent
-        sidebar = SidebarStyle.available.contains(saved) ? saved : .translucent
+        sidebar = defaults.string(forKey: Key.sidebar).flatMap(SidebarStyle.init(rawValue:)) ?? .translucent
         transparency = defaults.object(forKey: Key.transparency) == nil ? Self.defaultTransparency : min(1, max(0, defaults.double(forKey: Key.transparency)))
         accessibility = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.systemSettingsChanged() }
@@ -65,13 +53,13 @@ final class AppearanceSettings: ObservableObject {
     var effective: SidebarStyle { SidebarStyle.effective(sidebar, reduceTransparency: reducesTransparency) }
 
     func choose(_ value: String) {
-        guard let style = SidebarStyle(rawValue: value), SidebarStyle.available.contains(style) else { return }
+        guard let style = SidebarStyle(rawValue: value) else { return }
         sidebar = style
     }
 
     // While Reduce Transparency is on, the console offers solid alone, so its choice can't promise a look the window won't draw.
     var shellState: ShellAppearance {
-        let styles = reducesTransparency ? [SidebarStyle.solid] : SidebarStyle.available
+        let styles = reducesTransparency ? [SidebarStyle.solid] : SidebarStyle.allCases
         return ShellAppearance(sidebar: effective.rawValue, transparency: transparency, styles: styles.map(\.rawValue))
     }
 
@@ -85,8 +73,6 @@ final class AppearanceSettings: ObservableObject {
 // "less" a veil of the window's color over it, toward "more" the material itself thins out, no further than text on it still reads over any picture.
 enum Translucency {
     static func veil(_ transparency: Double) -> Double { max(0, 0.5 - transparency) * 1.7 }
-    // How strongly the ground tints the glass that lies on the desktop alone.
-    static func groundTint(_ transparency: Double) -> Double { 0.9 - transparency * 0.6 }
     static func materialAlpha(_ transparency: Double) -> Double { transparency <= 0.5 ? 1 : 1 - (transparency - 0.5) * 0.6 }
 }
 

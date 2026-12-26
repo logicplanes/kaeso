@@ -1067,23 +1067,6 @@
         }
       }
     },
-    "Liquid Glass" : {
-      "comment" : "Sidebar style; the console keeps the name in every language.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liquid Glass"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liquid Glass"
-          }
-        }
-      }
-    },
     "Loading" : {
       "comment" : "Accessibility label of a loading indicator.",
       "localizations" : {

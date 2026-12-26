@@ -2961,21 +2961,6 @@
 :root[data-shell="macos"]:not([data-shell-rail]) [data-frame-nav="sidebar"] > [data-sidebar-follows] {
   margin-top: var(--k-shell-titlebar, 52px);
 }
-/* Apps for Mac from before the rail draw the glass style's pane with room of its own at the sides and the foot, which would
-   part the panel from the page and leave the rail too narrow a pane. The app from the rail on says so with data-shell-rail. */
-:root[data-shell-sidebar="glass"]:not([data-shell-rail]) {
-  & .sidebar-motion [data-sidebar-root]:has(> [data-sidebar-rail]) {
-    padding-right: 0 !important;
-    padding-bottom: 0 !important;
-    padding-left: 8px !important;
-  }
-  & .sidebar-motion:has([data-panel-hidden]) {
-    min-width: 68px !important;
-  }
-  & [data-panel-hidden]:not([data-panel-over]) {
-    visibility: hidden !important;
-  }
-}
 
 /* An app sidebar's panel slides in and out at the rail's edge, never under or over the rail. */
 @utility app-sidebar-panel {

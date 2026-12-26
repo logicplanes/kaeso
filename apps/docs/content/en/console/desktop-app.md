@@ -11,7 +11,7 @@ The Kaeso app for Mac shows the console of every install you use in a native win
 
 ## Before you begin
 
-- A Mac with macOS 14 Sonoma or later. The Liquid Glass look needs macOS 26 Tahoe or later.
+- A Mac with macOS 14 Sonoma or later.
 - The address of a Kaeso install, such as `kaeso.example.com`. Without one, try the demo.
 
 ## Install the app
@@ -129,7 +129,7 @@ Hold the back or forward button to pick a page from a list, or swipe with two fi
 
 In the app, **Account** › **Appearance** has two more rows, which browsers don't show:
 
-- **Sidebar**: how the sidebar's rail and the window's edge look, which frame the panel and the page. **Translucent** lets the desktop show through them, as through Finder's sidebar. **Liquid Glass**, on macOS 26 or later, makes them one pane of glass. **Solid** uses the console's own colors.
+- **Sidebar**: how the sidebar's rail and the window's edge look, which frame the panel and the page. **Translucent** lets the desktop show through them, as through Finder's sidebar. **Solid** uses the console's own colors.
 - **Transparency**: how much of the desktop shows through, from 0 to 100%, and 50% at first. **Solid** shows none.
 
 ![The Appearance page in the app with the rows Theme, Language, Sidebar and Transparency](images/mac-app-appearance.webp "Appearance in the app: Sidebar and Transparency are the two rows browsers don't show.")
