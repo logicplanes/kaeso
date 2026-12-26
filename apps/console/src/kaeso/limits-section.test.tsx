@@ -252,9 +252,8 @@ describe("LimitsSection", () => {
     );
 
     const amount = await startDraft(user, section);
-    expect(within(section).getByText("Counts every request.")).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: /^Counts requests to/ })).toHaveTextContent("Every provider and model");
     await user.type(amount, "10");
-    expect(within(section).getByText("Up to $10.00 a month for every request.")).toBeInTheDocument();
     await user.click(addButton(section));
     await waitFor(() => expect(requests("POST", LIMITS).map((r) => (r.body as { amount: string }).amount)).toEqual(["10"]));
   });

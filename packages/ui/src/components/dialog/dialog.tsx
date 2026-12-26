@@ -30,6 +30,7 @@ import { useUiText } from "../../i18n/context.js";
 import { Button } from "../button/button.js";
 import { Input } from "../input/input.js";
 import { focusDialogSection, initialDialogControl } from "./focus.js";
+import { isTouch, useNoKeyboardYet } from "../../utils/keyboard-field.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { useTurn } from "./turn.js";
@@ -149,7 +150,8 @@ function DialogFrame({
   // Over a foot a line says that there is more; without one, and without a bar on top, its rows fade as a list's do.
   const fades = !footer && !footerStart && !toolbar;
   const [box, boxRef] = useBox(inline);
-  const frameRef = useMemo(() => mergeRefs(boxRef, rootRef), [boxRef, rootRef]);
+  const quiet = useNoKeyboardYet();
+  const frameRef = useMemo(() => mergeRefs(quiet.arrived, boxRef, rootRef), [quiet.arrived, boxRef, rootRef]);
   useResizeMotion(box, check);
   useKeepFocus(box, inline);
   const t = useUiText();
@@ -163,6 +165,7 @@ function DialogFrame({
         <div
           ref={frameRef}
           data-dialog-frame=""
+          inert={!inline && quiet.inert}
           className={cn(
             "@container flex min-h-0 flex-col",
             inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
@@ -484,7 +487,10 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
   const cancelRef = useRef<HTMLButtonElement>(null);
   const focus = useRestoreFocus(
     isOpen,
-    () => (props.tone === "info" && !props.confirmText && confirmRef.current) || (props.tone === "leave" && cancelRef.current) || true,
+    () =>
+      (props.tone === "info" && !props.confirmText && confirmRef.current) ||
+      ((props.tone === "leave" || (props.confirmText && isTouch())) && cancelRef.current) ||
+      true,
   );
   const container = usePortalContainer();
   const overSheet = use(OverNonModalSheet);

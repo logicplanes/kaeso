@@ -11,7 +11,6 @@ const catalogue = scopeModels([sonnet, gpt]);
 
 describe("scopeSentence", () => {
   it("names a few entries, then counts the rest", () => {
-    expect(scopeSentence({ models: [], providers: [] }, catalogue, providerName)).toBe("Counts every request.");
     expect(scopeSentence({ models: [sonnet.id], providers: ["openai"] }, catalogue, providerName)).toBe(
       "Counts requests to OpenAI and Claude Sonnet 4.5 at Anthropic.",
     );

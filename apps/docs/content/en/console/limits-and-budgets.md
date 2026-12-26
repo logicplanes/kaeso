@@ -10,7 +10,7 @@ Cap how many requests and tokens, and how much money, the organization, a projec
 
 1. On a project's **Limits** page, choose **Add limit**.
 2. Under **Applies to**, choose the project, a member or service account, or a key.
-3. Choose its kind, its amount and period, and what it counts. For a budget, also choose whether it's hard. **More options** sets when it alerts, its window and, for tokens, which tokens it counts. The sentence at the end reads the whole limit back, such as "Up to $200.00 a month for requests to Anthropic.", and once the limit can be saved, the dialog shows what it would have used so far in its window.
+3. Choose its kind, its amount and period, and what it counts. For a budget, also choose whether it's hard. **More options** sets when it alerts, its window and, for tokens, which tokens it counts. For a limit on some providers or models, the sentence under **Counts requests to** reads the whole limit back, such as "Up to $200.00 a month for requests to Anthropic.", and once the limit can be saved, the dialog shows under the amount what it would have used so far in its window.
 4. To give other providers the same kind of limit with amounts of their own, choose **Add another provider** for each. Saving adds one limit per provider.
 
 The page lists every limit with what has been used. **All**, **Project**, **Members** and **Keys** show one level at a time, and **All providers** narrows the list to the limits that count one provider. A member's, service account's or key's limits are also in their sheet.

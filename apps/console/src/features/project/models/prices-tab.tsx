@@ -647,6 +647,7 @@ function PriceDialog({
       min="0"
       step="0.01"
       prefix={symbol}
+      align="start"
       unit={t("models.unit.perMillionTokens", "per M tokens")}
       placeholder={kpmr?.[k] && !existing?.current?.prices?.[k] ? kpmrPlaceholder(kpmr[k] as string, prices) : undefined}
       error={err(k)}

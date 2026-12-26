@@ -482,7 +482,7 @@ describe("LimitsPage", () => {
     await user.click(await screen.findByRole("option", { name: /Tool call budget/ }));
     expect(within(dialog).queryByRole("combobox", { name: "Period" }), "it always counts one session").not.toBeInTheDocument();
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "300");
-    expect(within(dialog).getByText("Up to 300 tool calls in each agent session.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Counted for each agent session on its own.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "More options No alerts" }));
     expect(within(dialog).getByText("Percent of the amount; at most one alert an hour, whichever session crosses it.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
@@ -601,10 +601,11 @@ describe("LimitsPage", () => {
     await waitFor(() => expect(requests("GET", LIMITS).map((r) => Object.fromEntries(r.query))).toContainEqual({ level: "member", user: USER }));
     const scope = within(dialog).getByRole("button", { name: /^Counts requests to/ });
     expect(scope).toHaveTextContent("Every provider and model");
-    expect(within(dialog).getByText("Counts every request.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/^Counts requests to .*\.$/), "the field says it").not.toBeInTheDocument();
     await user.click(scope);
     await user.click(await screen.findByRole("option", { name: /Claude Sonnet 4.5/ }));
     expect(scope).toHaveTextContent("1 provider or model");
+    expect(within(dialog).getByText("Counts requests to Claude Sonnet 4.5.")).toBeInTheDocument();
     await user.click(await screen.findByRole("option", { name: "Every provider and model" }));
     expect(scope).toHaveTextContent("Every provider and model");
   });
@@ -1141,7 +1142,6 @@ describe("windows and what a limit counts", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "Counts" }));
     await user.click(await screen.findByRole("option", { name: "Output tokens" }));
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "5000");
-    expect(within(dialog).getByText("Up to 5,000 output tokens in any 6 hours for every request.")).toBeInTheDocument();
     expect(await within(dialog).findByText("Used so far in this window: 1,200 output tokens, 24% of this amount.")).toBeInTheDocument();
     expect(requests("POST", `${LIMITS}/preview`).at(-1)?.body).toMatchObject({ level: "project", period: "hour", rolling: 6, measure: "output" });
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));

@@ -10,7 +10,7 @@ Begrenzen Sie, wie viele Anfragen und Token und wie viel Geld die Organisation, 
 
 1. Wählen Sie auf der Seite **Limits** eines Projekts **Limit hinzufügen**.
 2. Wählen Sie unter **Gilt für** das Projekt, ein Mitglied oder Dienstkonto, oder einen Schlüssel.
-3. Wählen Sie Art, Wert und Zeitraum, und was es zählt. Wählen Sie bei einem Budget außerdem, ob es hart ist. **Weitere Optionen** legt fest, wann es warnt, sein Fenster und bei Token, welche Token es zählt. Der Satz am Ende liest das ganze Limit vor, etwa „Bis zu 200,00 $ pro Monat für Anfragen an Anthropic.“, und sobald es gespeichert werden kann, zeigt der Dialog, was es in seinem Fenster bisher verbraucht hätte.
+3. Wählen Sie Art, Wert und Zeitraum, und was es zählt. Wählen Sie bei einem Budget außerdem, ob es hart ist. **Weitere Optionen** legt fest, wann es warnt, sein Fenster und bei Token, welche Token es zählt. Bei einem Limit für einzelne Anbieter oder Modelle liest der Satz unter **Zählt Anfragen an** das ganze Limit vor, etwa „Bis zu 200,00 $ pro Monat für Anfragen an Anthropic.“, und sobald es gespeichert werden kann, zeigt der Dialog unter dem Wert, was es in seinem Fenster bisher verbraucht hätte.
 4. Um anderen Anbietern dasselbe Limit mit eigenen Beträgen zu geben, wählen Sie für jeden **Weiteren Anbieter hinzufügen**. Beim Speichern entsteht ein Limit pro Anbieter.
 
 Die Seite listet jedes Limit mit seinem Verbrauch. **Alle**, **Projekt**, **Mitglieder** und **Schlüssel** zeigen je eine Ebene, und **Alle Anbieter** beschränkt die Liste auf die Limits, die einen Anbieter zählen. Die Limits eines Mitglieds, Dienstkontos oder Schlüssels stehen auch in dessen Sheet.

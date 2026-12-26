@@ -37,7 +37,10 @@ describe("windows in the editor", () => {
     expect(countText("tool_call_rate", 1, "all")).toBe("1 tool call");
     expect(countText("request_budget", 3, "all")).toBe("3 requests");
     expect(countText("token_rate", 2000, "input")).toBe("2,000 input tokens");
-    expect(limitSentence(draft({ kind: "tool_call_rate", amount: "10" }), [], (id) => id, "USD")).toBe("Up to 10 tool calls a minute.");
+    const say = (patch: Partial<LimitDraft>) => limitSentence(draft({ providers: ["openai"], ...patch }), [], () => "OpenAI", "USD");
+    expect(say({ kind: "request_rate" })).toBe("Up to 10 requests a minute to OpenAI.");
+    expect(say({ kind: "request_budget", period: "day" })).toBe("Up to 10 requests a day to OpenAI.");
+    expect(say({ kind: "token_rate" })).toBe("Up to 10 tokens a minute for requests to OpenAI.");
   });
 });
 
@@ -65,10 +68,9 @@ describe("limits of each agent session", () => {
   });
 
   it("says what each session may do", () => {
-    const say = (patch: Partial<LimitDraft>) => limitSentence(draft(patch), [], (id) => id, "USD");
-    expect(say({ period: "session", amount: "5" })).toBe("Up to $5.00 in each agent session for every request.");
-    expect(say({ kind: "tool_call_budget", period: "session", amount: "300" })).toBe("Up to 300 tool calls in each agent session.");
-    expect(say({ kind: "duration", period: "session", amount: "120" })).toBe("Up to 120 minutes in each agent session.");
+    const say = (patch: Partial<LimitDraft>) => limitSentence(draft({ providers: ["openai"], ...patch }), [], () => "OpenAI", "USD");
+    expect(say({ period: "session", amount: "5" })).toBe("Up to $5.00 in each agent session for requests to OpenAI.");
+    expect(say({ kind: "tool_call_budget", period: "session", amount: "300" })).toBe("Up to 300 tool calls in each agent session to OpenAI.");
     expect(countText("duration", 1, "all")).toBe("1 minute");
     expect(sameWindow({ kind: "spend_budget", period: "session" }, draft({ period: "session" }))).toBe(true);
     expect(sameWindow({ kind: "spend_budget", period: "total" }, draft({ period: "session" }))).toBe(false);

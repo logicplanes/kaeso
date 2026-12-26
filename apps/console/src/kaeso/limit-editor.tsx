@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Collapsible, Field, NumberInput, ScopePicker, Segmented, Select, Switch, TagInput, Text } from "@logicplanes/kaeso-ui";
+import { Collapsible, Field, NumberInput, ScopePicker, Segmented, Select, Switch, TagInput } from "@logicplanes/kaeso-ui";
 import type { LimitView, OrgLimitView } from "~/api/generated/types";
 import { orgQuery } from "~/api/queries/orgs";
 import { useInstanceZone } from "~/api/instance-zone";
@@ -200,6 +200,7 @@ export function countText(kind: LimitKind, count: number, measure: Measure): str
   return t("kaeso.limitSentence.requests", "{count, plural, one {# request} other {# requests}}", { count });
 }
 
+/** The limit read back, for one that counts only some providers and models. */
 export function limitSentence(d: LimitDraft, models: readonly ScopeModel[], providerName: (id: string) => string, currency: string): string {
   const amount = d.kind === "spend_budget" ? limitAmount(d.kind, d.amount, { currency }).short : countText(d.kind, Number(d.amount), d.measure);
   const length = rollingLength(d);
@@ -209,11 +210,7 @@ export function limitSentence(d: LimitDraft, models: readonly ScopeModel[], prov
     { period: isRate(d.kind) ? "minute" : length !== null ? "rolling" : d.period, length: length ?? "" },
   );
   // A count of requests or tool calls says where they go; money and tokens say whose requests they count.
-  const counts = d.kind === "request_rate" || d.kind === "request_budget" || d.kind === "tool_call_rate" || onlyPerSession(d.kind);
-  if (countsEverything(d.kind) || everyRequest(d))
-    return counts
-      ? t("kaeso.limitSentence.countEvery", "Up to {amount} {window}.", { amount, window })
-      : t("kaeso.limitSentence.every", "Up to {amount} {window} for every request.", { amount, window });
+  const counts = d.kind === "request_rate" || d.kind === "request_budget" || d.kind === "tool_call_budget";
   const list = scopeList(d, models, providerName);
   return counts
     ? t("kaeso.limitSentence.countTo", "Up to {amount} {window} to {list}.", { amount, window, list })
@@ -239,6 +236,7 @@ export function LimitEditor({
   where?: ReactNode;
   /** Who gets the alerts, when not the project's owners, admins and key owners. */
   alertHint?: string | undefined;
+  /** What it would have used so far, under the amount and the period it speaks of. */
   preview?: ReactNode;
 }) {
   const set = (patch: Partial<LimitDraft>) => onChange({ ...value, ...patch });
@@ -303,15 +301,18 @@ export function LimitEditor({
           options={KINDS.map((k) => ({ value: k, label: limitKindLabel(k), description: kindHelp(k, currency) }))}
         />
       )}
-      <div className={timed ? "grid grid-cols-2 gap-x-12" : "grid"}>
+      <div className={timed ? "grid grid-cols-2 gap-x-12 gap-y-8" : "grid gap-y-8"}>
         <NumberInput
           label={t("kaeso.limitEditor.amount", "Amount")}
           value={value.amount}
           onValueChange={(amount) => set({ amount })}
           min="0"
           step={value.kind === "spend_budget" ? "0.01" : "1"}
-          {...(value.kind === "spend_budget" ? { prefix: currencySymbol(currency) } : { unit: limitUnit(value.kind, currency) })}
+          {...(value.kind === "spend_budget" ? { prefix: currencySymbol(currency), align: "start" } : { unit: limitUnit(value.kind, currency) })}
           {...(rate ? { description: t("kaeso.limitEditor.rateHint", "Counted over a sliding minute; requests above it are refused.") } : {})}
+          {...(!fixedKind && onlyPerSession(value.kind)
+            ? { description: t("kaeso.limitEditor.eachSession", "Counted for each agent session on its own.") }
+            : {})}
         />
         {timed && (
           <Select
@@ -337,6 +338,7 @@ export function LimitEditor({
             ]}
           />
         )}
+        {preview}
       </div>
       {!countsEverything(value.kind) && (
         <ScopePicker
@@ -346,6 +348,15 @@ export function LimitEditor({
           models={[...models]}
           value={{ models: value.models, providers: value.providers }}
           onValueChange={(scope) => set({ models: scope.models, providers: scope.providers })}
+          description={
+            !everyRequest(value) && (
+              <span aria-live="polite">
+                {limitProblem(value, currency) === null
+                  ? limitSentence(value, models, (id) => names.name(id), currency)
+                  : scopeSentence(value, models, (id) => names.name(id))}
+              </span>
+            )
+          }
         />
       )}
       {where}
@@ -454,14 +465,6 @@ export function LimitEditor({
               </div>
             </Collapsible>
           )}
-      <div className="flex flex-col gap-2">
-        <Text variant="small" tone="secondary" aria-live="polite">
-          {limitProblem(value, currency) === null
-            ? limitSentence(value, models, (id) => names.name(id), currency)
-            : !countsEverything(value.kind) && scopeSentence(value, models, (id) => names.name(id))}
-        </Text>
-        {preview}
-      </div>
     </div>
   );
 }
