@@ -238,7 +238,6 @@ export function AddItemDialog({
   const [variables, setVariables] = useState("");
   const unsaved = useEdited([system, message, expected, variables]);
   const vars = objectValue(variables);
-  const [more, setMore] = useState(false);
   const add = useApiMutation({
     mutationFn: async () =>
       data(
@@ -260,8 +259,6 @@ export function AddItemDialog({
     },
   });
   const err = (param: string) => fieldError(add.error, param);
-  // What is wrong stays in sight, also while it is being put right.
-  const wrong = !vars || !!err("variables");
   const reason = !message.trim() ? t("project.datasets.writeMessage", "Write the message") : vars ? undefined : notAnObject();
   const inputError = add.error?.param?.startsWith("input") ? add.error.message : undefined;
   return (
@@ -296,13 +293,7 @@ export function AddItemDialog({
           onChange={(e) => setExpected(e.target.value)}
           error={err("expected")}
         />
-        <Collapsible
-          className="sm:-mx-12"
-          title={t("project.datasets.more", "System message and variables")}
-          hint={t("project.datasets.moreHint", "Optional")}
-          open={more || wrong}
-          onOpenChange={(open) => setMore(open || wrong)}
-        >
+        <Collapsible flush title={t("project.datasets.more", "System message and variables")} hint={t("project.datasets.moreHint", "Optional")}>
           <div className="flex flex-col gap-16">
             <Textarea
               label={t("project.datasets.system", "System message")}

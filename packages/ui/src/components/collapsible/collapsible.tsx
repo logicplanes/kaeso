@@ -1,28 +1,24 @@
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Collapsible as BaseCollapsible } from "@base-ui/react/collapsible";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
-import { DISCLOSURE_TRIGGER, DisclosureChevron } from "./disclosure.js";
+import { PlateContent } from "../../utils/inset.js";
+import { useControllable } from "../../utils/use-controllable.js";
+import { useUiText } from "../../i18n/context.js";
+import { icons } from "../../icons/vocabulary.js";
+import { Icon } from "../icon/icon.js";
 
 export const KAESO_COLLAPSIBLE_VARIANTS = {
   state: {
-    closed: { classes: "", description: "Closed: a pill row with the title 12px in and a chevron at its end pointing right (default)" },
-    open: { classes: "group-data-panel-open/dt:rotate-90", description: "Open: the chevron turns down in 200ms and the content shows under the title" },
+    closed: { classes: "", description: "Closed: one quiet line, the arrow before the title pointing right (default)" },
+    open: { classes: "bg-fill-1", description: "Open: the arrow turns down, and one soft surface lies under the title and its content" },
   },
 } as const;
 export const KAESO_COLLAPSIBLE_DEFAULT_VARIANTS = { state: "closed" } as const;
 
-// A title that wraps keeps its count and chevron on its first line, so the row hangs from the top, not the middle.
-const TRIGGER = "min-h-40 items-start py-10 text-body font-medium text-fg hover:bg-fill-1 active:bg-fill-2 coarse:min-h-44 coarse:py-12 max-sm:px-0";
-
-function DisclosureText({ title, hint }: { title: ReactNode; hint: ReactNode | undefined }) {
-  return (
-    <span className="flex min-w-0 flex-1 items-baseline gap-8">
-      <span className="min-w-0 flex-1">{title}</span>
-      {hint && <span className={cn("shrink-0 text-small font-regular whitespace-nowrap text-fg-secondary", figures(hint))}>{hint}</span>}
-    </span>
-  );
-}
+const HEAD =
+  "flex min-h-40 w-full cursor-pointer items-start rounded-group px-12 py-10 text-left text-body text-fg transition-control hover:bg-fill-1 active:bg-fill-2 focus-ring-inset coarse:min-h-44 coarse:py-12";
 
 export interface CollapsibleProps {
   title: ReactNode;
@@ -31,29 +27,87 @@ export interface CollapsibleProps {
   defaultOpen?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
   hint?: ReactNode | undefined;
+  flush?: boolean | undefined;
+  keepMounted?: boolean | undefined;
   className?: string | undefined;
 }
 
 export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function Collapsible(
-  { title, children, open, defaultOpen, onOpenChange, hint, className },
+  { title, children, open: openProp, defaultOpen = false, onOpenChange, hint, flush = false, keepMounted = true, className },
   ref,
 ) {
+  const t = useUiText();
+  const [open, setOpen] = useControllable(openProp, defaultOpen, onOpenChange);
+  const [faulty, setFaulty] = useState(false);
+  const isOpen = useRef(open);
+  isOpen.current = open;
+  const show = useCallback(() => {
+    if (!isOpen.current) setOpen(true);
+  }, [setOpen]);
+  const head = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open && content.current?.contains(document.activeElement)) head.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  const present = keepMounted || open;
+  useEffect(() => {
+    const inside = content.current;
+    if (!inside) return;
+    const look = () => setFaulty(!!inside.querySelector("[aria-invalid=true]"));
+    // The browser gives the focus to the field it refuses right after this event, so the part has to be open by then.
+    const refuse = () => flushSync(show);
+    look();
+    const observer = new MutationObserver(look);
+    observer.observe(inside, { subtree: true, childList: true, attributeFilter: ["aria-invalid"] });
+    inside.addEventListener("invalid", refuse, true);
+    return () => {
+      observer.disconnect();
+      inside.removeEventListener("invalid", refuse, true);
+    };
+  }, [show, present]);
+
+  useEffect(() => {
+    if (faulty) show();
+  }, [faulty, show]);
+
+  const fault = faulty && !open;
+  const summary = fault ? t("collapsible.fault", "Check the fields inside") : hint;
   return (
     <BaseCollapsible.Root
       ref={ref}
-      {...(open !== undefined ? { open } : {})}
-      {...(defaultOpen !== undefined ? { defaultOpen } : {})}
-      {...(onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {})}
-      className={cn("flex flex-col", className)}
+      open={open}
+      onOpenChange={setOpen}
+      className={cn(
+        "flex min-w-0 flex-col rounded-group soft-plate transition-control",
+        open && KAESO_COLLAPSIBLE_VARIANTS.state.open.classes,
+        flush && "-mx-12",
+        className,
+      )}
     >
-      <BaseCollapsible.Trigger className={cn(DISCLOSURE_TRIGGER, TRIGGER)}>
-        <DisclosureText title={title} hint={hint} />
-        <span className="flex h-20 shrink-0 items-center">
-          <DisclosureChevron />
+      <BaseCollapsible.Trigger ref={head} data-part-head="" className={HEAD}>
+        {/* The arrow is drawn 5px inside its box, so the box is pulled out by 5px. Turned it is wider: the point off its centre moves it 2px in. */}
+        <span style={{ margin: "0 5px 0 -5px" }} className="flex h-20 shrink-0 items-center text-fg-tertiary">
+          <Icon icon={icons.chevronRight} size="sm" style={{ transformOrigin: "56% 56%" }} className="collapse-turn" />
         </span>
+        <span className="min-w-0 font-medium">{title}</span>
+        {summary && (
+          // Its text needs 64px: with less it falls onto a second line, which is cut off.
+          <span className="pl-12 flex h-20 min-w-0 flex-1 flex-wrap overflow-hidden text-right">
+            <span className="h-20 w-0" />
+            <span
+              className={cn("min-w-0 flex-1 basis-64 truncate text-small leading-body", fault ? "text-danger-text" : cn("text-fg-secondary", figures(hint)))}
+            >
+              {summary}
+            </span>
+          </span>
+        )}
       </BaseCollapsible.Trigger>
-      <BaseCollapsible.Panel className="collapse-motion">
-        <div className="px-12 pt-4 pb-12 max-sm:px-0">{children}</div>
+      <BaseCollapsible.Panel className="collapse-motion" hiddenUntilFound={keepMounted}>
+        <div ref={content} className="collapse-body on-soft-plate">
+          <PlateContent>{children}</PlateContent>
+        </div>
       </BaseCollapsible.Panel>
     </BaseCollapsible.Root>
   );

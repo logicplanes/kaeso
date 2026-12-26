@@ -1,42 +1,188 @@
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { CodeBlock } from "../code-block/code-block.js";
+import { DiffView } from "../code-block/diff-view.js";
+import { JsonView } from "../code-block/json-view.js";
+import { Input } from "../input/input.js";
+import { Popover } from "../popover/popover.js";
 import { Collapsible } from "./collapsible.js";
 
+const head = (name: RegExp | string) => screen.getByRole("button", { name });
+const panel = (text: string) => screen.getByText(text).closest(".collapse-motion");
+
 describe("Collapsible", () => {
-  it("is a pill row whose title sits 12px in, with the chevron at its end, and its content on the title's line", async () => {
-    render(
+  it("is one quiet line, the arrow before the title, and one surface under title and content once it is open", async () => {
+    const { container } = render(
       <Collapsible title="Every right" hint="With where each comes from">
         <p>View organization</p>
       </Collapsible>,
     );
-    const trigger = screen.getByRole("button", { name: /Every right/ });
-    expect(trigger).toHaveClass("rounded-pill", "px-12", "hover:bg-fill-1", "focus-ring-inset", "coarse:min-h-44");
-    expect(trigger.className).not.toMatch(/(^|\s)-mx-/);
-    expect(trigger.lastElementChild?.querySelector("svg")).not.toBeNull();
-    expect(trigger.lastElementChild?.firstElementChild).toHaveClass("-mx-5");
-    expect(trigger.querySelector("svg")).toHaveClass("group-data-panel-open/dt:rotate-90");
-    expect(trigger.querySelector("svg")).toHaveStyle({ transformOrigin: "44% 44%" });
-    expect(trigger).toHaveClass("items-start", "py-10", "coarse:py-12");
-    expect(trigger).not.toHaveClass("items-center");
-    expect(trigger.lastElementChild).toHaveClass("h-20", "items-center");
-    const hint = screen.getByText("With where each comes from");
-    expect(hint).toHaveClass("tabular", "whitespace-nowrap");
-    expect(hint.parentElement).toHaveClass("items-baseline");
+    const trigger = head(/Every right/);
+    expect(trigger).toHaveClass("rounded-group", "px-12", "hover:bg-fill-1", "focus-ring-inset", "coarse:min-h-44");
+    expect(trigger.firstElementChild?.querySelector("svg")).toHaveClass("collapse-turn");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(container.firstElementChild).not.toHaveClass("bg-fill-1");
     await userEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("View organization").parentElement).toHaveClass("px-12");
+    expect(container.firstElementChild).toHaveClass("bg-fill-1");
+    expect(container.firstElementChild).toContainElement(screen.getByText("View organization"));
   });
-});
 
-describe("Collapsible figures", () => {
+  it("reaches past the edges of a form only when it stands in one", () => {
+    render(
+      <>
+        <Collapsible title="Retries">Three tries</Collapsible>
+        <Collapsible title="Limits" flush>
+          Budget
+        </Collapsible>
+      </>,
+    );
+    expect(panel("Budget")?.parentElement).toHaveClass("-mx-12");
+    expect(panel("Three tries")?.parentElement).not.toHaveClass("-mx-12");
+  });
+
   it("sets a hint naming a version as written", () => {
     render(
-      <Collapsible title="Changes" hint="Since 40.4.3-rc.1">
-        Body
-      </Collapsible>,
+      <>
+        <Collapsible title="Changes" hint="Since 40.4.3-rc.1">
+          Body
+        </Collapsible>
+        <Collapsible title="Limits" hint="2 settings">
+          Fields
+        </Collapsible>
+      </>,
     );
     expect(screen.getByText("Since 40.4.3-rc.1")).not.toHaveClass("tabular");
+    expect(screen.getByText("2 settings")).toHaveClass("tabular");
+  });
+
+  it("keeps closed content for the browser's search, which opens it, and leaves it out when told to", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <>
+        <Collapsible title="Retries" onOpenChange={onOpenChange}>
+          Three tries
+        </Collapsible>
+        <Collapsible title="Rights" keepMounted={false}>
+          A long table
+        </Collapsible>
+      </>,
+    );
+    expect(panel("Three tries")).toHaveAttribute("hidden", "until-found");
+    expect(screen.queryByText("A long table")).not.toBeInTheDocument();
+    act(() => void panel("Three tries")?.dispatchEvent(new Event("beforematch", { bubbles: true })));
+    await waitFor(() => expect(head("Retries")).toHaveAttribute("aria-expanded", "true"));
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true);
+    await userEvent.click(head("Rights"));
+    expect(screen.getByText("A long table")).toBeInTheDocument();
+  });
+
+  it("opens for a field the browser refuses to send", () => {
+    render(
+      <Collapsible title="More options" flush>
+        <Input label="Budget" required />
+      </Collapsible>,
+    );
+    fireEvent.invalid(screen.getByLabelText(/Budget/));
+    expect(head("More options")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens for a field that turns wrong, and says so at its head once it is closed again", async () => {
+    function Form() {
+      const [error, setError] = useState<string>();
+      return (
+        <>
+          <button type="button" onClick={() => setError("Write an amount")}>
+            Send
+          </button>
+          <button type="button" onClick={() => setError(undefined)}>
+            Correct
+          </button>
+          <Collapsible title="More options" hint="1 setting" flush>
+            <Input label="Budget" error={error} />
+          </Collapsible>
+        </>
+      );
+    }
+    render(<Form />);
+    await userEvent.click(head("Send"));
+    await waitFor(() => expect(head("More options 1 setting")).toHaveAttribute("aria-expanded", "true"));
+    await userEvent.click(head("More options 1 setting"));
+    expect(head("More options Check the fields inside")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText("Check the fields inside")).toHaveClass("text-danger-text");
+    await userEvent.click(head("Correct"));
+    await waitFor(() => expect(head("More options 1 setting")).toHaveAttribute("aria-expanded", "false"));
+  });
+
+  it("tells its owner only of a change: a fault in an open part is none", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Collapsible title="More options" defaultOpen onOpenChange={onOpenChange}>
+        <Input label="Budget" error="Write an amount" required />
+      </Collapsible>,
+    );
+    fireEvent.invalid(screen.getByLabelText(/Budget/));
+    await act(async () => undefined);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(head("More options")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("gives code in a layer opened from it its own surface again", async () => {
+    render(
+      <Collapsible title="More options" defaultOpen>
+        <Popover defaultOpen>
+          <Popover.Trigger>
+            <button type="button">Example</button>
+          </Popover.Trigger>
+          <Popover.Content title="Example">
+            <CodeBlock code="a" lang="text" />
+          </Popover.Content>
+        </Popover>
+      </Collapsible>,
+    );
+    expect((await screen.findByRole("dialog")).querySelectorAll(".rounded-well")).toHaveLength(1);
+  });
+
+  it("takes the focus to its head when it closes around it", async () => {
+    const part = (open: boolean) => (
+      <Collapsible title="More options" open={open}>
+        <Input label="Budget" />
+      </Collapsible>
+    );
+    const { rerender } = render(part(true));
+    await userEvent.click(screen.getByLabelText("Budget"));
+    rerender(part(false));
+    expect(head("More options")).toHaveFocus();
+  });
+
+  it("stays as its owner says when it is controlled", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Collapsible title="More options" open={false} onOpenChange={onOpenChange}>
+        Fields
+      </Collapsible>,
+    );
+    await userEvent.click(head("More options"));
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true);
+    expect(head("More options")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("holds code without a second surface, unless one is asked for", () => {
+    const { container } = render(
+      <Collapsible title="What's sent" defaultOpen>
+        <CodeBlock code="a" lang="text" />
+        <JsonView value={{ a: 1 }} />
+        <DiffView before="a" after="b" />
+      </Collapsible>,
+    );
+    expect(container.querySelectorAll(".rounded-well")).toHaveLength(0);
+    const { container: asked } = render(
+      <Collapsible title="Asked for" defaultOpen>
+        <CodeBlock code="a" lang="text" surface="well" />
+      </Collapsible>,
+    );
+    expect(asked.querySelectorAll(".rounded-well")).toHaveLength(1);
   });
 });

@@ -473,7 +473,6 @@
   "Search logs": "搜索日志",
   "Search models": "搜索模型",
   "Secondary": "次要",
-  "Secondary text at the end of the row.": "行末的次要文字。",
   "Section, SplitView and AuthLayout: page structure with space instead of boxes.": "Section、SplitView 和 AuthLayout：用留白而非方框构成页面结构。",
   "Select": "下拉选择",
   "Select only: fill the container.": "仅限 Select：占满容器。",
@@ -998,7 +997,6 @@
   "The sheet's heading, also its accessible name; a long one wraps.": "面板的标题，也是其无障碍名称；较长的标题会换行。",
   "A pill for a short label, or a box for several lines; a pill too long for the screen wraps into the box.": "短标签用胶囊形，多行用方框；胶囊过长超出屏幕时会换行成方框。",
   "A stacked dialog: a second layer slides over the first (add model → review values); Back returns, and Escape closes the dialog from any layer. The layers below stay as they were. Back, the title and the close circle stand on one line, with Back from the second layer on. Moving to a layer puts the focus on its first field, or its primary action; Back returns it to the control that opened the layer, scrolled where it was. Enter in a single-line field and ⌘/Ctrl+Enter call onSubmit on every layer.": "层叠对话框：第二层滑到第一层之上（添加模型 → 检查数值）；“返回”回到上一层，Escape 在任何一层都会关闭对话框。下面的层保持原样。返回按钮、标题和关闭圆形按钮在同一行，返回按钮从第二层起出现。切换到某一层时，焦点落在它的第一个字段或主要操作上；返回时焦点回到打开该层的控件，并恢复滚动位置。在单行字段中按 Enter 以及按 ⌘/Ctrl+Enter 都会在每一层调用 onSubmit。",
-  "Disclosure rows: a pill row with the title 12px in, a chevron at its end that turns in 180ms, and content that fades in at its full height.": "可展开的行：胶囊形的行，标题缩进 12px，末尾的箭头在 180 毫秒内转动，内容以完整高度淡入。",
   "Whether there is a next page; with Load more, turning it off after the last load shows “All rows shown” where focus was.": "是否还有下一页；使用“加载更多”时，最后一次加载后会在焦点所在处显示“已全部显示”。",
   "The current page, for numbered pages; previous and next stay in place and only announce themselves unavailable at the ends.": "页码分页中的当前页；上一页和下一页始终留在原位，到两端时只会报告为不可用。",
   "One line with an ellipsis; when it is cut, plain text becomes a focus stop whose tooltip shows all of it.": "单行显示并以省略号结尾；纯文本被截断时可以获得焦点，并在提示中显示完整内容。",
@@ -1432,5 +1430,15 @@
   "Buttons at the line's end, such as View as table.": "行末的按钮，例如“以表格查看”。",
   "Turns the title into a link with a chevron.": "将标题变为带箭头的链接。",
   "A second line in a cell, under its figure: a heading one level below the cell's own.": "单元格中的第二行，位于其数字下方：比单元格自身低一级的标题。",
-  "What follows shows: \"Per day, UTC\".": "下方内容所展示的是什么：“Per day, UTC”。"
+  "What follows shows: \"Per day, UTC\".": "下方内容所展示的是什么：“Per day, UTC”。",
+  "Keeps what few people need out of sight until they ask for it: the options of a form, the details of an entry. Closed it is one line that says what is inside; open, one soft surface holds the title and its content together.": "把只有少数人需要的内容收起来，需要时再展开：表单的更多选项、条目的详细信息。收起时是一行，说明里面有什么；展开后，标题和内容位于同一块柔和的底色上。",
+  "In a form": "在表单中",
+  "Its title and its fields stand on the edges of the fields around it.": "标题和字段与周围的字段左右对齐。",
+  "Text and code": "文字和代码",
+  "Text and code stand under the title.": "文字和代码位于标题下方。",
+  "The content that shows when it is open. Code in it draws no surface of its own.": "打开时显示的内容。其中的代码不再有自己的底色。",
+  "For a part of a form: its arrow, its hint and its fields stand on the edges of the fields around it, and its surface reaches 12px beyond them on both sides. Needs that much room around the form, as a dialog has.": "用于表单的一部分：箭头、提示和字段与周围的字段对齐，底色向两侧各多出 12px。表单周围需要留有这么多空间，例如在对话框中。",
+  "What is inside or chosen, in a few words, at the end of the row, such as “2 settings”. It gives way to the title when space is short.": "用几个字说明里面有什么或已选什么，显示在行末，例如“2 项设置”。空间不足时让位于标题。",
+  "Whether closed content stays in the page (default), so that the browser's search finds and opens it, what was typed stays, and a field that is refused opens it. Turn it off for content that is heavy or loads something.": "收起的内容是否保留在页面中（默认保留），这样浏览器的页内查找能找到并展开它，已输入的内容不会丢失，被拒绝的字段也会将其展开。内容较重或需要加载数据时请关闭。",
+  "Called when it opens or closes, also when the browser's search or a refused field inside opens it.": "打开或关闭时调用，浏览器的页内查找或其中被拒绝的字段将其展开时也会调用。"
 }

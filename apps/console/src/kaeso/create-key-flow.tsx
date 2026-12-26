@@ -325,7 +325,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                   </Field>
                 )}
                 <ExpiryPicker value={expiry} onChange={setExpiry} date={date} onDateChange={setDate} maxDays={maxDays} />
-                <Collapsible className="sm:-mx-12" title={t("kaeso.createKey.narrow", "Models and limits")} hint={narrowed}>
+                <Collapsible flush title={t("kaeso.createKey.narrow", "Models and limits")} hint={narrowed}>
                   <div className="flex flex-col gap-16">
                     {forMember && (
                       <Text variant="small" tone="secondary">

@@ -948,6 +948,7 @@ function RequestTab({ e, Conversation, Decision }: { e: LogEntryView; Conversati
               <Collapsible
                 title={t("logs.inspector.tools", "Tools")}
                 hint={t("logs.inspector.toolCount", "{count, plural, one {# tool} other {# tools}}", { count: view.tools.length })}
+                keepMounted={false}
               >
                 <div className="flex flex-col gap-16">
                   {view.tools.map((tool, i) => (

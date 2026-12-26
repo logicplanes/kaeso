@@ -12,6 +12,7 @@ import { Icon } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { useUiText } from "../../i18n/context.js";
 import { useScrollFadeX } from "../../hooks/use-scroll-fade.js";
+import { useOnPlate } from "../../utils/inset.js";
 import { useHydrating } from "../../hooks/use-hydrating.js";
 
 export const KAESO_CODE_BLOCK_VARIANTS = {
@@ -87,7 +88,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
     lineNumbers,
     highlightLines = [],
     collapseAfter = 24,
-    surface = "well",
+    surface: chosenSurface,
     copy = true,
     onCopy,
     wrap = false,
@@ -96,6 +97,8 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
   ref,
 ) {
   const [own, setOwn] = useState(0);
+  const plate = useOnPlate();
+  const surface = chosenSurface ?? (plate ? "plain" : "well");
   const match = chosen === undefined ? -1 : (tabs?.findIndex((item) => item.label === chosen) ?? -1);
   const tab = match >= 0 ? match : own;
   const choose = (i: number) => {
@@ -141,9 +144,11 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
   const tabTitle = tabs?.[tab]?.title;
   useScrollFadeX(scroller, "code", !!tabs);
   const header = !!(title || tabs);
+  const edge = plate && !chosenSurface && !header;
   const digits = numberWidth(lines.length);
   const codeClass = cn(
-    "relative overflow-x-auto overscroll-x-contain py-16 scrollbar-quiet scroll-fade-x focus-ring-inset",
+    "relative overflow-x-auto overscroll-x-contain scrollbar-quiet scroll-fade-x focus-ring-inset",
+    edge ? "py-4" : "py-16",
     collapsed && "overflow-y-hidden",
     copy && !header && "coarse:mr-40",
   );
@@ -159,7 +164,8 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
             <span
               key={i}
               className={cn(
-                "flex px-16 leading-code",
+                "flex leading-code",
+                !edge && "px-16",
                 wrap === true && "whitespace-pre-wrap wrap-anywhere",
                 wrap === "phone" && "max-sm:whitespace-pre-wrap max-sm:wrap-anywhere",
                 current.lang === "diff" && diffLineClass(line),
@@ -277,7 +283,12 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
         </div>
       )}
       {copy && !header && (
-        <div className="absolute top-10 right-10 opacity-0 transition-control group-hover/code:opacity-100 coarse:opacity-100 focus-within:opacity-100">
+        <div
+          className={cn(
+            "absolute opacity-0 transition-control group-hover/code:opacity-100 coarse:opacity-100 focus-within:opacity-100",
+            edge ? "top-0 right-0" : "top-10 right-10",
+          )}
+        >
           <CopyButton value={text} label={t("codeBlock.copy", "Copy code")} {...(onCopy ? { onCopy } : {})} />
         </div>
       )}
