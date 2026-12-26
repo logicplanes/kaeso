@@ -12,7 +12,7 @@ use time::Duration;
 use utoipa::ToSchema;
 
 use super::password::challenge;
-use super::{EmailSent, NO_SIGN_IN_MAIL, SignedIn, require_mail, sign_in, throttle_ip};
+use super::{EmailSent, SignedIn, require_mail, sign_in, throttle_ip};
 use crate::auth::sessions::Method;
 use crate::auth::throttle::{self, EMAILS_PER_ADDRESS, EMAILS_PER_IP, TOKENS_PER_IP};
 use crate::platform::access::Ctx;
@@ -59,7 +59,10 @@ pub async fn request(
     Body(req): Body<MagicLinkRequest>,
 ) -> ApiResult<Json<EmailSent>> {
     links_on(&state)?;
-    require_mail(&state, NO_SIGN_IN_MAIL)?;
+    require_mail(
+        &state,
+        "This install sends no email; ask its operator for a sign-in link.",
+    )?;
     throttle_ip(&state, &ctx, EMAILS_PER_IP).await?;
     let answer = Json(EmailSent::new("a sign-in link"));
     let Ok(email) = kaeso_core::email::normalize(&req.email) else {

@@ -108,7 +108,7 @@ function PasswordRow({ hasPassword, email }: { hasPassword: boolean; email: stri
             : linkTo
               ? mails
                 ? t("account.passwordByEmail", "Not set; set one through a link sent to your email.")
-                : t("account.passwordByEmailNoMail", "Not set; setting one takes a link by email, which this install doesn't send.")
+                : t("account.passwordByEmailNoMail", "Not set; this install sends no email, so ask its operator for a link to set one.")
               : t("account.passwordNotSet", "Not set; you sign in with a link or SSO.")
         }
         control={control}

@@ -10,12 +10,13 @@ import { signInMethodsQuery } from "~/auth/sign-in-api";
 import { usePageTitle } from "~/shell/title";
 import { fieldError } from "~/api/field-error";
 import { docsPage } from "~/format/docs";
-import { SIGN_IN_LINK_COMMAND, passwordHint, passwordOk, useSubmit } from "./form";
+import { passwordHint, passwordOk, useSubmit } from "./form";
 import { disabledUntil } from "~/shell/disabled-until";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 
 const SETUP_COMMAND = "kaeso-instance setup-link";
+const SIGN_IN_LINK_COMMAND = "kaeso-instance user sign-in-link";
 
 export function SetupPage() {
   usePageTitle(t("public.setUpKaeso", "Set up Kaeso"));

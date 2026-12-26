@@ -188,6 +188,7 @@ const messages = (): Rule[] => [
   rule("errors.passwordSignInOff", () => t("errors.passwordSignInOff", "Password sign-in is turned off on this install.")),
   rule("errors.magicLinkOff", () => t("errors.magicLinkOff", "Sign-in links are turned off on this install.")),
   rule("errors.noMailSignIn", () => t("errors.noMailSignIn", "This install sends no email; ask its operator for a sign-in link.")),
+  rule("errors.noMailPassword", () => t("errors.noMailPassword", "This install sends no email; ask its operator for a link to set a new password.")),
   rule("errors.noMailSignUp", () => t("errors.noMailSignUp", "This install sends no email; ask an administrator to invite you.")),
   rule("errors.noMailNewAddress", () =>
     t("errors.noMailNewAddress", "This install sends no email, so a new address can't be confirmed; ask its operator to set up SMTP."),

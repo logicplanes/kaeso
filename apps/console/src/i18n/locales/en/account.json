@@ -257,7 +257,7 @@
   "account.otherSessions": "Other sessions",
   "account.password": "Password",
   "account.passwordByEmail": "Not set; set one through a link sent to your email.",
-  "account.passwordByEmailNoMail": "Not set; setting one takes a link by email, which this install doesn't send.",
+  "account.passwordByEmailNoMail": "Not set; this install sends no email, so ask its operator for a link to set one.",
   "account.passwordChanged": "Password changed; other sessions signed out",
   "account.passwordChangedAgentsRevoked": "Password changed; other sessions and your agents signed out",
   "account.passwordHint": "Changing it signs out your other sessions.",

@@ -592,6 +592,7 @@ def test_an_install_that_sends_no_email_says_so_at_the_end(env, said, tmp_path):
     assert result.returncode == 0, result.stderr
     assert ("sends no email yet" in result.stdout) is said, result.stdout
     assert (f"{tmp_path}/.env" in result.stdout) is said
+    assert ("kaeso-instance user invite-link <email>" in result.stdout) is said
 
 
 def test_the_setup_link_stays_closed_when_the_output_is_not_a_terminal(tmp_path):

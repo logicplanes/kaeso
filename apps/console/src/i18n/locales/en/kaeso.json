@@ -355,6 +355,7 @@
   "kaeso.networks.saved": "Allowed networks saved",
   "kaeso.networks.title": "Allowed networks",
   "kaeso.networks.tooMany": "A list takes at most {max} networks.",
+  "kaeso.noEmail.commandCopied": "Command copied; run it where the gateway runs",
   "kaeso.noEmail.setUp": "Set up SMTP",
   "kaeso.overview.cacheHit": "Cache hit",
   "kaeso.overview.cacheRead": "{tokens} input tokens from cache",

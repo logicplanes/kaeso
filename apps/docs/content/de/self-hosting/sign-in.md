@@ -102,6 +102,8 @@ docker compose exec gateway kaeso-instance user sign-in-link owner@example.com
 
 Der Link funktioniert einmal, innerhalb von 15 Minuten, auch wenn Anmeldelinks per E-Mail abgeschaltet sind; Passwörter müssen Sie also nie wieder einschalten. Wer den Link hat, kann sich als diese Person anmelden. Kaeso gibt ihn nur in Ihrem Terminal aus und protokolliert oder sendet ihn nie. Das Audit-Log hält ihn als `user.sign_in_link` fest.
 
+Der Link meldet an, zum Ändern des Passworts braucht es aber weiter das aktuelle. Hat jemand seines vergessen, geben Sie mit `kaeso-instance user password-link` einen Link für ein neues aus ([Einen Link statt einer E-Mail ausgeben](email.md#einen-link-statt-einer-e-mail-ausgeben)).
+
 Ein deaktiviertes Konto erhält erst einen Link, wenn Sie es wieder aktivieren. Bei eingeschalteter Zwei-Faktor-Authentifizierung fragt auch der Link nach einem Code. Hat die Person ihren Authenticator verloren, entfernen Sie ihn zuerst mit `kaeso-instance user reset-2fa`.
 
 Der Link meldet ein verwaltetes Konto auch an, während seine Organisation Single Sign-on verlangt. Diese Sitzung öffnet das Konto der Person, ihre anderen Organisationen und, bei einem Instanz-Admin, die Verwaltung der Instanz; die Organisation, die Single Sign-on verlangt, bleibt für sie gesperrt.

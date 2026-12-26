@@ -97,7 +97,7 @@ describe("password", () => {
     on("GET", "me", me({ has_password: false }));
     on("GET", "me/sign-in-again", { password: false, magic_link: false, set_password: false, sso: [] });
     await renderApp(PATH);
-    expect(await screen.findByText("Not set; setting one takes a link by email, which this install doesn't send.")).toBeInTheDocument();
+    expect(await screen.findByText("Not set; this install sends no email, so ask its operator for a link to set one.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Email me a link" })).not.toBeInTheDocument();
   });
 

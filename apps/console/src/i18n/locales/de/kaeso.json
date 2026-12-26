@@ -126,6 +126,7 @@
   "kaeso.limitEditor.noAlerts": "Keine Warnungen",
   "kaeso.limitEditor.alertsAt": "Warnt bei {list} %",
   "kaeso.limitEditor.alertAt": "Warnen bei",
+  "kaeso.noEmail.commandCopied": "Befehl kopiert; führen Sie ihn dort aus, wo das Gateway läuft",
   "kaeso.noEmail.setUp": "SMTP einrichten",
   "kaeso.limitEditor.alertNoMail": "Prozent des Werts; diese Installation sendet keine E-Mails, nur Webhooks erhalten sie.",
   "kaeso.limitEditor.alertAtHint": "Prozent des Werts; Inhaber, Admins und Schlüsselinhaber erhalten jeweils eine E-Mail.",

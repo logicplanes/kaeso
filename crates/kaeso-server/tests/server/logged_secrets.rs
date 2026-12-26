@@ -136,6 +136,7 @@ async fn setup_links_and_sign_in_secrets_never_reach_the_log() {
         .as_str()
         .unwrap()
         .to_owned();
+    let owner = r.cookie().unwrap();
     let announced = logs.text().matches("Kaeso is not set up yet").count();
     kaeso_server::setup::announce(&app.state).await;
     assert_eq!(
@@ -185,6 +186,35 @@ async fn setup_links_and_sign_in_secrets_never_reach_the_log() {
             .unwrap()
             .to_owned(),
     );
+
+    app.post(
+        &format!("/orgs/{org}/invites"),
+        json!({ "email": "grace@example.com", "role": "member" }),
+        Some(&owner),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    let kaeso_server::services::invites::OperatorInvite::Link { url: invited, .. } =
+        kaeso_server::services::invites::operator_link(&app.state, "grace@example.com", None)
+            .await
+            .unwrap()
+    else {
+        panic!("no invitation link");
+    };
+    let kaeso_server::services::users::OperatorPassword::Link(password) =
+        kaeso_server::services::users::operator_password_link(&app.state, "owner@example.com")
+            .await
+            .unwrap()
+    else {
+        panic!("no password link");
+    };
+    secrets.extend([invited, password].map(|url| {
+        url.expose_secret()
+            .split("#token=")
+            .nth(1)
+            .unwrap()
+            .to_owned()
+    }));
 
     let logged = logs.text();
     assert!(!logged.is_empty());

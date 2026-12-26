@@ -109,7 +109,7 @@
   "public.returningToAgent": "正在返回 {host}",
   "public.runSetupLinkHere": "在网关所在的环境中运行 {command} 以生成新链接。",
   "public.setPassword": "设置密码",
-  "public.resetNoMail": "此实例不发送邮件。请向其运维人员索取登录链接。",
+  "public.resetNoMail": "此实例不发送邮件。请向其运维人员索取设置新密码的链接。",
   "public.resetNoMailCommand": "运维人员可在网关运行的位置执行 {command} 获取链接。",
   "public.setUpNoMail": "此实例尚不发送邮件。邀请他人之前，请先{link}。",
   "public.setUpAfterwards": "之后可以邀请更多人并添加组织。",

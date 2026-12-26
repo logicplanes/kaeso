@@ -46568,7 +46568,7 @@
           },
           "sends_email": {
             "type": "boolean",
-            "description": "The install sends email, so the invited address gets the link by itself.\n`false` when `mail.transport` is `log`: nobody is told, and the invitation\nwaits until the install sends email and it is sent again."
+            "description": "The install sends email, so the invited address gets the link by itself.\n`false` when `mail.transport` is `log`: nobody is told, and the operator\nprints the link on the server with `kaeso-instance user invite-link`."
           },
           "status": {
             "type": "string",
@@ -50151,7 +50151,7 @@
                 },
                 "sends_email": {
                   "type": "boolean",
-                  "description": "The install sends email, so the invited address gets the link by itself.\n`false` when `mail.transport` is `log`: nobody is told, and the invitation\nwaits until the install sends email and it is sent again."
+                  "description": "The install sends email, so the invited address gets the link by itself.\n`false` when `mail.transport` is `log`: nobody is told, and the operator\nprints the link on the server with `kaeso-instance user invite-link`."
                 },
                 "status": {
                   "type": "string",

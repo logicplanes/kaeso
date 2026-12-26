@@ -35,7 +35,20 @@ On the server, `docker compose exec gateway kaeso-instance mail test you@example
 
 Set `KAESO_MAIL_TRANSPORT=log` in `.env`. The gateway then logs the kind of each email instead of sending it, never its recipient or content.
 
-Password sign-in still works, and `kaeso-instance setup-link` prints the setup link either way. Sign-in links, invitations and alerts never arrive, so the console offers no sign-in link by email and says that nobody is told of an invitation. When someone forgets their password, print them a [sign-in link](sign-in.md#get-back-in) on the server.
+Password sign-in still works, and `kaeso-instance setup-link` prints the setup link either way. Sign-in links, invitations and alerts never arrive, so the console offers no sign-in link by email and says that nobody is told of an invitation. You print the links on the server instead and pass them on:
+
+```bash
+docker compose exec gateway kaeso-instance user invite-link grace@example.com
+docker compose exec gateway kaeso-instance user password-link grace@example.com
+```
+
+## Print a link instead of an email
+
+`kaeso-instance user invite-link` prints the link of an invitation someone made in the console. It works on an install with an SMTP server too, for the email that never arrives. The link works once, for 21 days, and the one before stops working. When several organizations invited the address, the command lists them, and `--org` names one.
+
+`kaeso-instance user password-link` prints a link to set a new password, for someone who forgot theirs. It works once, within 15 minutes, and ends every session of that person.
+
+Whoever holds a link joins or signs in as that person, so send it only to them. Kaeso prints it only in your terminal and never logs it. The audit log records that a link was made and for whom, as `invite.link`, `instance.invite_link` or `user.password_link`.
 
 ## What Kaeso sends
 

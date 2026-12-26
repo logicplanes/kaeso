@@ -40,7 +40,7 @@ These options change what it does:
 
 Run the installer again in the install's folder to start Kaeso again. It keeps the settings, the master key and your choice about the updater, and has the gateway check the settings before it starts Kaeso. A different domain, address or release isn't taken over; the installer says how to change it. A machine runs one Kaeso, so the installer refuses a second install in another folder.
 
-The installer turns on the updater, so new releases install by themselves in the [update window](upgrades.md#the-update-window), daily at 03:00 unless you change it under **Instance** › **Updates**, where you can also choose to install each one yourself. Until you [add your SMTP server](email.md), the gateway sends no email, so sign-in links and invitations reach nobody. The installer says so at the end.
+The installer turns on the updater, so new releases install by themselves in the [update window](upgrades.md#the-update-window), daily at 03:00 unless you change it under **Instance** › **Updates**, where you can also choose to install each one yourself. Until you [add your SMTP server](email.md), the gateway sends no email, so sign-in links and invitations reach nobody. The installer says so at the end; until then, [print the links on the server](email.md#print-a-link-instead-of-an-email).
 
 ## Install by hand
 
@@ -237,7 +237,7 @@ The gateway image is also Kaeso's command line. Run a command in the running gat
 docker compose exec gateway kaeso-instance user reset-2fa owner@example.com
 ```
 
-`setup-link`, `user sign-in-link` and `master-key generate` print secrets. Run them with `docker compose exec`, whose output Docker doesn't log, or in a one-off container with `docker run --rm --log-driver none`.
+`setup-link`, `user sign-in-link`, `user invite-link`, `user password-link` and `master-key generate` print secrets. Run them with `docker compose exec`, whose output Docker doesn't log, or in a one-off container with `docker run --rm --log-driver none`.
 
 ### Accounts and sign-in
 
@@ -254,6 +254,18 @@ Lists the accounts with their address, name, state, whether they are instance ad
 `kaeso-instance user sign-in-link <email>`
 
 Prints a one-time sign-in link for an active user, valid for 15 minutes ([get back in](sign-in.md#get-back-in)).
+
+#### `kaeso-instance user invite-link`
+
+`kaeso-instance user invite-link <email> [--org <org>]`
+
+Prints a new link to someone's unanswered invitation, for 21 days, and retires the one before ([print a link instead of an email](email.md#print-a-link-instead-of-an-email)). `--org` takes an organization's id, or `none` for an invitation to the install itself.
+
+#### `kaeso-instance user password-link`
+
+`kaeso-instance user password-link <email>`
+
+Prints a one-time link to set a new password for an active user, valid for 15 minutes, and retires the ones before.
 
 #### `kaeso-instance user reset-2fa`
 
