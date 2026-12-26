@@ -143,8 +143,8 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
               <Field label={t("org.invite.projects", "Projects")} optional>
                 <div className="flex flex-col gap-12">
                   {roles.map((pr, i) => (
-                    <div key={pr.project_id} className="flex items-center gap-8">
-                      <div className="min-w-0 flex-1 basis-140">
+                    <div key={pr.project_id} className="flex flex-wrap items-center gap-8 sm:flex-nowrap">
+                      <div className="min-w-0 flex-1 basis-full sm:basis-140">
                         <Select
                           aria-label={common.project()}
                           fullWidth
