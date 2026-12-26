@@ -38,6 +38,7 @@ const de: Readonly<Record<string, string>> = {
   "codeBlock.showAllLines": "Alle {count} Zeilen anzeigen",
   "codeBlock.showLess": "Weniger anzeigen",
   "codeBlock.titledCode": "Code: {title}",
+  "collapsible.fault": "Felder darin prüfen",
   "combobox.add": "„{label}“ hinzufügen",
   "combobox.loading": "Wird geladen…",
   "combobox.loadingResults": "Ergebnisse werden geladen",

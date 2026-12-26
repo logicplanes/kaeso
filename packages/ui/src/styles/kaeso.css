@@ -1204,9 +1204,6 @@
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
-  [hidden] {
-    display: none !important;
-  }
   /* Hidden text starts at its containing block's start edge, not where the line would put it: inside a
      truncated cell that spot is past the clip (truncate isn't positioned), and the page scrolled sideways to it.
      Its vertical place stays, so screen readers' cursors stay on the line. */
@@ -1258,11 +1255,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .collapse-motion {
-    animation-duration: 0s !important;
-  }
-  /* What happens at once without reduced motion stays at once with it, against the fast fade above. */
-  .collapse-motion[data-ending-style] {
-    transition-duration: 0ms !important;
+    transition-duration: 0s !important;
   }
 }
 
@@ -2254,20 +2247,48 @@
   }
 }
 
-/* A panel takes its height at once and its content fades in; closing is immediate. Animating the height would lay
-   out everything below the panel again on every frame. */
+/* A part opens and closes in height and light together. From the keyboard and with reduced motion it is there at once. */
 @utility collapse-motion {
   overflow: clip;
-  transition-property: opacity;
-  transition-duration: var(--k-duration-disclosure);
-  transition-timing-function: var(--k-ease-standard);
-  &[data-starting-style] {
+  height: var(--collapsible-panel-height);
+  transition: var(--k-duration-disclosure) var(--k-ease-drawer);
+  transition-property: height, opacity;
+  &[data-starting-style],
+  &[data-ending-style] {
+    height: 0;
     opacity: 0;
   }
   &[data-ending-style] {
-    opacity: 0;
-    transition-duration: 0ms;
+    transition-duration: calc(var(--k-duration-disclosure) * 0.8);
   }
+}
+@utility collapse-turn {
+  transition: rotate var(--k-duration-disclosure) var(--k-ease-drawer);
+  button[aria-expanded="true"] & {
+    rotate: 90deg;
+  }
+}
+:root:not([data-k-pointer]) {
+  --k-duration-disclosure: 0s;
+}
+/* Text stands under the title it belongs to, past the arrow; fields share the edge of the form around them. */
+@utility collapse-body {
+  padding: 4px 12px 12px 28px;
+  &:has(input, textarea, [role="combobox"], [data-picker]) {
+    padding-left: 12px;
+  }
+}
+/* What lies on a soft plate takes the next fill, so it stays apart from it, also on a plate on a plate. The steps are read on
+   the plate and used in it: on one element they would follow each other. */
+@utility soft-plate {
+  --k-next-1: var(--k-fill-2);
+  --k-next-2: var(--k-fill-3);
+}
+@utility on-soft-plate {
+  --k-fill-1: var(--k-next-1);
+  --k-fill-2: var(--k-next-2);
+  --k-item-hover: var(--k-next-1);
+  --k-raised-hover: var(--k-next-1);
 }
 
 @layer components {

@@ -268,7 +268,8 @@ describe("DatasetsPage", () => {
     expect(within(dialog).getByText(/Write a JSON object/)).toBeInTheDocument();
     await hoverReason(user, add, /Write a JSON object/);
     await user.click(more);
-    expect(within(dialog).getByText(/Write a JSON object/), "what is wrong stays in sight").toBeInTheDocument();
+    expect(more, "closed, its head says that something inside is wrong").toHaveAccessibleName("System message and variables Check the fields inside");
+    await user.click(more);
     await user.clear(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }));
     await user.type(within(dialog).getByRole("textbox", { name: /^Prompt variables/ }), '{{"company": "Acme"}');
     await user.type(within(dialog).getByRole("textbox", { name: /^Expected reply/ }), '{{"when": "tomorrow"}');

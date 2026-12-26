@@ -473,7 +473,6 @@
   "Search logs": "Protokolle durchsuchen",
   "Search models": "Modelle suchen",
   "Secondary": "Sekundär",
-  "Secondary text at the end of the row.": "Zweitrangiger Text am Ende der Zeile.",
   "Section, SplitView and AuthLayout: page structure with space instead of boxes.": "Section, SplitView und AuthLayout: Seitenstruktur mit Raum statt Kästen.",
   "Select": "Auswahl",
   "Select only: fill the container.": "Nur Select: füllt den Container.",
@@ -998,7 +997,6 @@
   "The sheet's heading, also its accessible name; a long one wraps.": "Die Überschrift des Sheets, zugleich sein zugänglicher Name; eine lange bricht um.",
   "A pill for a short label, or a box for several lines; a pill too long for the screen wraps into the box.": "Eine Pille für ein kurzes Label oder ein Kasten für mehrere Zeilen; eine Pille, die für den Bildschirm zu lang ist, bricht in den Kasten um.",
   "A stacked dialog: a second layer slides over the first (add model → review values); Back returns, and Escape closes the dialog from any layer. The layers below stay as they were. Back, the title and the close circle stand on one line, with Back from the second layer on. Moving to a layer puts the focus on its first field, or its primary action; Back returns it to the control that opened the layer, scrolled where it was. Enter in a single-line field and ⌘/Ctrl+Enter call onSubmit on every layer.": "Ein gestapelter Dialog: Eine zweite Ebene schiebt sich über die erste (Modell hinzufügen → Werte prüfen); „Zurück“ führt zur vorigen Ebene, Escape schließt den Dialog auf jeder Ebene. Die Ebenen darunter bleiben, wie sie waren. Zurück, der Titel und der Schließen-Kreis stehen in einer Zeile, Zurück ab der zweiten Ebene. Der Wechsel zu einer Ebene setzt den Fokus auf ihr erstes Feld oder ihre primäre Aktion; Zurück bringt ihn zu dem Element, das die Ebene geöffnet hat, an die alte Scrollposition. Enter in einem einzeiligen Feld und ⌘/Strg+Enter rufen auf jeder Ebene onSubmit auf.",
-  "Disclosure rows: a pill row with the title 12px in, a chevron at its end that turns in 180ms, and content that fades in at its full height.": "Aufklappbare Zeilen: eine Pille mit dem Titel 12px eingerückt, am Ende ein Chevron, der sich in 180 ms dreht, und ein Inhalt, der in voller Höhe einblendet.",
   "Whether there is a next page; with Load more, turning it off after the last load shows “All rows shown” where focus was.": "Ob es eine nächste Seite gibt; bei „Mehr laden“ erscheint nach dem letzten Laden „Alle Zeilen angezeigt“ dort, wo der Fokus war.",
   "The current page, for numbered pages; previous and next stay in place and only announce themselves unavailable at the ends.": "Die aktuelle Seite bei nummerierten Seiten; zurück und weiter bleiben an ihrem Platz und melden sich an den Enden nur als nicht verfügbar.",
   "One line with an ellipsis; when it is cut, plain text becomes a focus stop whose tooltip shows all of it.": "Eine Zeile mit Auslassungspunkten; wird reiner Text gekürzt, lässt er sich fokussieren und zeigt ihn vollständig im Tooltip.",
@@ -1432,5 +1430,15 @@
   "Buttons at the line's end, such as View as table.": "Schaltflächen am Ende der Zeile, etwa „Als Tabelle anzeigen“.",
   "Turns the title into a link with a chevron.": "Macht den Titel zu einem Link mit Pfeil.",
   "A second line in a cell, under its figure: a heading one level below the cell's own.": "Eine zweite Zeile in einer Zelle, unter ihrer Zahl: eine Überschrift eine Ebene unter der der Zelle.",
-  "What follows shows: \"Per day, UTC\".": "Was darunter steht: „Per day, UTC“."
+  "What follows shows: \"Per day, UTC\".": "Was darunter steht: „Per day, UTC“.",
+  "Keeps what few people need out of sight until they ask for it: the options of a form, the details of an entry. Closed it is one line that says what is inside; open, one soft surface holds the title and its content together.": "Hält aus dem Blick, was nur wenige brauchen, bis jemand danach fragt: die Optionen eines Formulars, die Einzelheiten eines Eintrags. Zugeklappt ist es eine Zeile, die sagt, was darin steht; offen hält eine ruhige Fläche Titel und Inhalt zusammen.",
+  "In a form": "In einem Formular",
+  "Its title and its fields stand on the edges of the fields around it.": "Titel und Felder stehen auf den Kanten der Felder ringsum.",
+  "Text and code": "Text und Code",
+  "Text and code stand under the title.": "Text und Code stehen unter dem Titel.",
+  "The content that shows when it is open. Code in it draws no surface of its own.": "Der Inhalt, der im geöffneten Zustand erscheint. Code darin zeichnet keine eigene Fläche.",
+  "For a part of a form: its arrow, its hint and its fields stand on the edges of the fields around it, and its surface reaches 12px beyond them on both sides. Needs that much room around the form, as a dialog has.": "Für einen Teil eines Formulars: Pfeil, Hinweis und Felder stehen auf den Kanten der Felder ringsum, und die Fläche reicht auf beiden Seiten 12px darüber hinaus. Braucht so viel Platz um das Formular, wie ihn ein Dialog hat.",
+  "What is inside or chosen, in a few words, at the end of the row, such as “2 settings”. It gives way to the title when space is short.": "Was darin steht oder gewählt ist, in wenigen Worten am Ende der Zeile, etwa „2 Einstellungen“. Bei wenig Platz weicht es dem Titel.",
+  "Whether closed content stays in the page (default), so that the browser's search finds and opens it, what was typed stays, and a field that is refused opens it. Turn it off for content that is heavy or loads something.": "Ob zugeklappter Inhalt in der Seite bleibt (Standard), damit die Suche des Browsers ihn findet und öffnet, Eingaben erhalten bleiben und ein abgelehntes Feld ihn öffnet. Für Inhalt abschalten, der schwer ist oder etwas lädt.",
+  "Called when it opens or closes, also when the browser's search or a refused field inside opens it.": "Wird beim Öffnen und Schließen aufgerufen, auch wenn die Suche des Browsers oder ein abgelehntes Feld darin es öffnet."
 }

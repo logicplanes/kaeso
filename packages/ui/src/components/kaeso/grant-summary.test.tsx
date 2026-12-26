@@ -37,10 +37,20 @@ describe("GrantSummary", () => {
       />,
     );
     const list = screen.getByRole("list", { name: "Tools it can call" });
-    expect([...list.querySelectorAll(":scope > li")].map((li) => li.textContent)).toEqual(["X2 tools", "Linear1 toollinear__get_issue"]);
-    expect(screen.queryByText("x__create_post")).toBeNull();
+    expect(
+      within(list)
+        .getAllByRole("button", { expanded: false })
+        .map((b) => b.textContent),
+    ).toEqual(["X2 tools"]);
+    expect(
+      within(list)
+        .getAllByRole("button", { expanded: true })
+        .map((b) => b.textContent),
+    ).toEqual(["Linear1 tool"]);
+    expect(screen.getByText("linear__get_issue").closest("[hidden]")).toBeNull();
+    expect(screen.getByText("x__create_post").closest("[hidden]")).not.toBeNull();
     await userEvent.click(within(list).getByRole("button", { name: /^X/ }));
-    expect(await screen.findByText("x__create_post")).toBeInTheDocument();
+    expect(screen.getByText("x__create_post").closest("[hidden]")).toBeNull();
     expect(screen.getByText("x__search_posts").closest("code")).not.toBeNull();
     expect(screen.getByText("3 tools in Northwind › Checkout")).toBeInTheDocument();
   });

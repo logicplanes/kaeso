@@ -6,7 +6,7 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 
 - **How often decides.** Something people do many times a day, or from the keyboard, happens at once: the command palette, shortcuts such as `[` for the sidebar, Escape, Enter on a focused trigger. A popup opened or closed from the keyboard appears and goes without motion (Base UI's `data-instant`, and dialogs and sheets while the last input was a key).
 - **Every animation has a job:** feedback that a press landed, where a popup or sheet came from, that a value or a state changed. Nothing moves for its own sake.
-- **Only `transform` and `opacity`.** Width, height, margins and positions change at once; whatever has to travel is drawn in place with a transform. A sidebar that collapses changes the page's layout once and slides the sidebar and the page on the compositor; `AppFrame`'s page follows by itself, and a page beside a `Sidebar` in a layout of your own marks its column with `data-sidebar-follows`.
+- **Only `transform` and `opacity`**, and the height of a collapsible. Width, height, margins and positions change at once; whatever has to travel is drawn in place with a transform. A sidebar that collapses changes the page's layout once and slides the sidebar and the page on the compositor; `AppFrame`'s page follows by itself, and a page beside a `Sidebar` in a layout of your own marks its column with `data-sidebar-follows`.
 - **Interruptible.** Anything that can reverse halfway uses transitions or the Web Animations API, starting from where it is, never a keyframe that restarts.
 
 ## Durations
@@ -22,7 +22,7 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 | `--k-duration-screen`, `--k-duration-close-screen`   | A phone's navigation arriving over the whole screen, leaving          |
 | `--k-duration-toast-in`, `--k-duration-toast-out`    | A toast arriving, leaving                                             |
 | `--k-duration-indicator`                             | Tab and segment indicators, the switch thumb                          |
-| `--k-duration-disclosure`                            | A collapsible's content fading in                                     |
+| `--k-duration-disclosure`                            | A collapsible opening; it closes in four fifths of it                 |
 | `--k-duration-chart`                                 | Chart values changing                                                 |
 | `--k-duration-roll`                                  | A number's digits rolling to a new value                              |
 | `--k-duration-check`, `--k-duration-radio`           | The checkmark drawing in, the radio dot                               |
@@ -60,7 +60,7 @@ Loading keeps one beat of 600ms on the pulse easing. The spinner is three routes
 - A surface is opaque before it has arrived (`--k-duration-fast` for the opacity), so the page's text never shows through its own for long.
 - The first tooltip waits 500ms; the next one opens at once and without motion while one has just been shown.
 - Every dialog's head stands on one line, a sixth down the window, and one too tall for that rises until it fits. A dialog whose content changes grows or shrinks downwards from the size it has, a phone's sheet upwards, in `--k-duration-dialog` on the `drawer` curve, which moves in its first frame; its foot rides on the edge. While a pointer presses something in it, the movement waits for the click, so a button never slides away from under it. Keep one dialog open through a task, and change its content, rather than closing one dialog and opening another. A new layer or step is there in the first frame, never beside the old one or after an empty one, and settles by 8px from the side it lies on.
-- A collapsible takes its height at once and fades its content in; it closes at once.
+- A collapsible opens in height and light together, and what stands under it moves along; it closes a little faster. In a dialog the dialog grows with it. From the keyboard and with reduced motion it is open or closed at once.
 - Hover effects only exist where a fine pointer can hover (`@media (hover: hover) and (pointer: fine)`), so a tap never leaves one behind.
 - A state outranks hover. An open, pressed, selected, checked or invalid control keeps its look under the pointer, so it never turns back to the hover of its resting state and switches again when the pointer leaves. A state that answers the pointer says so itself (`selected:hover:bg-fill-3`). The `hover:` variant and every hover rule in the styles add no specificity (`:where(:hover)`).
 - A tooltip never changes the look of the control it names.

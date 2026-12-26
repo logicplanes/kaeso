@@ -120,6 +120,46 @@ describe("useResizeMotion", () => {
     expect(runs).toEqual([]);
     expect(box()).not.toHaveAttribute("data-resizing");
   });
+  it("follows a part that opens inside it frame by frame, without a movement of its own", () => {
+    const settled = vi.fn();
+    render(<Box rows={["Name"]} onSettle={settled} />);
+    observer().fire();
+    const part = screen.getByText("Name");
+    part.className = "collapse-motion";
+    let moves: unknown[] = [{}];
+    Object.assign(part, { getAnimations: () => moves });
+    change({ h: 340 });
+    change({ h: 420 });
+    expect(runs).toEqual([]);
+    expect(settled).toHaveBeenCalledTimes(3);
+    moves = [];
+    change({ h: 460 });
+    expect(runs.map((run) => run.keyframes[0])).toEqual([{ width: "560px", height: "420px" }]);
+  });
+  it("has its new size at once when a part inside it opens without a movement, as from the keyboard", () => {
+    render(<Box rows={["Name"]} />);
+    const head = screen.getByText("Name");
+    head.setAttribute("data-part-head", "");
+    head.setAttribute("aria-expanded", "false");
+    observer().fire();
+    change({ h: 310 });
+    runs = [];
+    head.setAttribute("aria-expanded", "true");
+    change({ h: 420 });
+    expect(runs).toEqual([]);
+    change({ h: 460 });
+    expect(runs, "what changes after it moves again").toHaveLength(1);
+  });
+  it("moves when its whole content changes while a part in it is open", () => {
+    const { rerender } = render(<Box rows={["Name"]} />);
+    const head = screen.getByText("Name");
+    head.setAttribute("data-part-head", "");
+    head.setAttribute("aria-expanded", "true");
+    observer().fire();
+    size = { w: 560, h: 420 };
+    rerender(<Box rows={["Key created"]} />);
+    expect(runs).toHaveLength(1);
+  });
   it("grows from the old size to the new one with the dialog's duration and a curve that moves at once, and leaves nothing fixed behind", () => {
     const settled = vi.fn();
     render(<Box rows={["Name"]} onSettle={settled} />);

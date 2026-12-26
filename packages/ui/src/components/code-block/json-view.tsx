@@ -3,6 +3,7 @@ import { createContext, forwardRef, useContext, useLayoutEffect, useMemo, useRef
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
+import { useOnPlate } from "../../utils/inset.js";
 import { useCopy } from "../../hooks/use-copy.js";
 import { useUiText } from "../../i18n/context.js";
 
@@ -198,7 +199,7 @@ function Node({
           onClick={() => toggle(!open)}
           className="relative inline-flex size-20 shrink-0 cursor-pointer items-center justify-center rounded-pill text-fg-tertiary tap-target hover:bg-fill-2 hover:text-fg"
         >
-          <Icon icon={icons.chevronRight} size="xs" className={cn("transition-transform duration-180 ease-move", open && "rotate-90")} />
+          <Icon icon={icons.chevronRight} size="xs" className={cn("collapse-turn", open && "rotate-90")} />
         </button>
         <span className="min-w-0">
           {keyLabel}
@@ -248,8 +249,13 @@ function Node({
   );
 }
 
-export const JsonView = forwardRef<HTMLDivElement, JsonViewProps>(function JsonView({ value, defaultDepth = 2, query, surface = "well", className }, ref) {
+export const JsonView = forwardRef<HTMLDivElement, JsonViewProps>(function JsonView(
+  { value, defaultDepth = 2, query, surface: chosenSurface, className },
+  ref,
+) {
   const t = useUiText();
+  const plate = useOnPlate();
+  const surface = chosenSurface ?? (plate ? "plain" : "well");
   const [active, setActive] = useState("");
   const [said, setSaid] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

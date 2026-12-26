@@ -448,7 +448,7 @@ export const motion = {
     "toast-in": 220,
     "toast-out": 160,
     indicator: 180,
-    disclosure: 160,
+    disclosure: 200,
     chart: 240,
     roll: 280,
     check: 140,

@@ -240,6 +240,7 @@ export function AgentGrantEditor({
                           count: draft.rights.length + draft.projectRights.length,
                         })}
                         defaultOpen={start === "organizations"}
+                        keepMounted={false}
                       >
                         <OrgRights cat={cat} org={o} value={draft} onChange={(next) => editOrg(o.id, next)} />
                       </Collapsible>

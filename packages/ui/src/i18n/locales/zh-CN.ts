@@ -38,6 +38,7 @@ const zhCN: Readonly<Record<string, string>> = {
   "codeBlock.showAllLines": "显示全部 {count} 行",
   "codeBlock.showLess": "收起",
   "codeBlock.titledCode": "代码：{title}",
+  "collapsible.fault": "请检查其中的字段",
   "combobox.add": "添加“{label}”",
   "combobox.loading": "加载中…",
   "combobox.loadingResults": "正在加载结果",

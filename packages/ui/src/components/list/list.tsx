@@ -958,7 +958,7 @@ export const GroupHeader = forwardRef<HTMLDivElement, GroupHeaderProps>(function
           {glyph && <span className="flex size-16 items-center justify-center">{glyph}</span>}
           <span className="truncate font-medium text-fg-secondary">{title}</span>
           {count !== undefined && <span className="text-fg-tertiary tabular">{count}</span>}
-          <Icon icon={icons.chevronRight} size="xs" className={cn("text-fg-tertiary transition-transform duration-180 ease-move", !collapsed && "rotate-90")} />
+          <Icon icon={icons.chevronRight} size="xs" className={cn("collapse-turn text-fg-tertiary", !collapsed && "rotate-90")} />
         </button>
         <span className="flex-1" />
         {actions && <span className="flex shrink-0 items-center gap-4">{actions}</span>}
