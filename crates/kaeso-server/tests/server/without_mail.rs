@@ -1,5 +1,5 @@
 use axum::http::{Method, StatusCode};
-use kaeso_testkit::TestServices;
+use kaeso_testkit::services::TestServices;
 use serde_json::json;
 
 use crate::common::App;
