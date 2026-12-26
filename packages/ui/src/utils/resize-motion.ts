@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { findPlace, roomOver } from "./window-middle.js";
+import { roomOver, toMiddle } from "./window-middle.js";
 
 interface Size {
   w: number;
@@ -27,6 +27,7 @@ const anchoredList = (box: HTMLElement) =>
   [...document.querySelectorAll("[data-side][data-align]")].some(
     (p) => !box.contains(p) && p.getClientRects().length > 0 && p.querySelector("[role=listbox], [role=menu]"),
   );
+const USES = ["click", "keydown", "input"];
 const LEAVING = "[data-ending-style], [data-closed]";
 const isBody = (el: Element) => el.hasAttribute("data-dialog-body");
 
@@ -44,8 +45,9 @@ export function resizeSources(box: Element): Element[] {
   return kids.flatMap((c) => (isBody(c) ? [...c.children] : [c]));
 }
 
-/** Moves a box to the size its content takes. One with a `page` stands in the middle of the window: its head stays where it opened,
-    and another page that would stand far from the middle finds it anew, in the same movement. */
+/** Moves a box to the size its content takes. One with a `page` stands in the middle of the window, also while it loads. Its head
+    holds still from the first press or key in it on, and with another page it finds the middle anew, in the same movement. While
+    somebody searches in its list it keeps its height too, or it would shrink to the last row with every letter. */
 export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void) | undefined, page?: string | undefined) {
   const settled = useRef(onSettle);
   const sync = useRef<((turned?: boolean) => void) | null>(null);
@@ -65,6 +67,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     let motion: Animation | null = null;
     let origin: Size | null = null;
     let pressed = false;
+    let inUse = false;
     const watched = new Set<Element>();
     const stop = () => {
       motion?.cancel();
@@ -100,8 +103,11 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       const at = Number(running?.currentTime ?? 0);
       let from = running ? sizeOf(box) : size;
       stop();
-      if (centred && !from) findPlace(box);
-      if (centred && from && turned && !box.matches(LEAVING) && findPlace(box, true)) from = { ...from, away: from.top - box.offsetTop };
+      if (turned) {
+        inUse = false;
+        box.style.minHeight = "";
+      }
+      if (centred && !inUse && !box.matches(LEAVING) && toMiddle(box) && from) from = { ...from, away: from.top - box.offsetTop };
       const to = sizeOf(box);
       const style = getComputedStyle(box);
       const duration = ms(style.getPropertyValue("--k-duration-dialog"));
@@ -145,11 +151,17 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       window.addEventListener("pointercancel", release);
     };
     box.addEventListener("pointerdown", hold);
+    const use = ({ type, target }: Event) => {
+      inUse = true;
+      if (type === "input" && size && (target as Element).matches("[type=search]") && roomOver(box)) box.style.minHeight ||= `${size.h}px`;
+    };
+    if (centred) for (const kind of USES) box.addEventListener(kind, use);
     // A window of another size has another middle.
     const recentre = () => {
       if (!roomOver(box)) return;
       stop();
-      findPlace(box);
+      box.style.minHeight = "";
+      toMiddle(box);
       size = sizeOf(box);
       view = viewport();
       settled.current?.();
@@ -178,6 +190,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       sync.current = null;
       observer.disconnect();
       box.removeEventListener("pointerdown", hold);
+      for (const kind of USES) box.removeEventListener(kind, use);
       window.removeEventListener("resize", recentre);
       stop();
     };

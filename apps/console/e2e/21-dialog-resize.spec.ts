@@ -306,6 +306,26 @@ for (const viewport of [
   }
 }
 
+test("a search in a window's list moves nothing: the window keeps its height and stays in the middle", async ({ page }) => {
+  await signInAsOwner(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const org = /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
+  await page.goto(`/orgs/${org}/providers`);
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /^Add (provider )?key$/ })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Add provider key" });
+  const before = await anchoredAtNaturalSize(page, dialog);
+  for (const word of ["sil", "silicon", ""]) {
+    await dialog.getByRole("searchbox").fill(word);
+    await atRest(page);
+    const now = await geometryOf(dialog);
+    expect([now.top, now.height], `after “${word}”`).toEqual([before.top, before.height]);
+  }
+});
+
 test("a dialog that jumps to its new size in one frame fails the smoothness check", async ({ page }) => {
   await signInAsOwner(page);
   await openFirstProject(page);

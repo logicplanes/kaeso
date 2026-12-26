@@ -1144,16 +1144,15 @@ describe("StepDialog", () => {
     });
     it("keeps clear of the window's edges, and in the app for Mac of the line of its buttons", () => {
       const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
-      expect(css).toMatch(/@utility dialog-limits \{\s*max-height: calc\(100dvh - 24px - max\(24px, var\(--k-shell-titlebar, 0px\)\)\);/);
-      expect(css).toMatch(
-        /@utility dialog-middle \{[^}]*flex: 1;\s*\}\s*&::before \{\s*flex: var\(--k-head, 1\);\s*min-height: max\(0px, var\(--k-shell-titlebar, 0px\) - 24px\);/,
-      );
+      const clear = String.raw`max\(24px, var\(--k-shell-titlebar, 0px\)\)`;
+      expect(css).toMatch(new RegExp(String.raw`@utility dialog-limits \{\s*max-height: calc\(100dvh - 2 \* ${clear}\);`));
+      expect(css).toMatch(new RegExp(String.raw`@utility dialog-middle \{\s*padding-block: ${clear};`));
     });
     it("stands in the middle of the window with every step, and only the room over it says where", async () => {
       render(<Heights heights={[40, 300]} />);
       await frames();
       const dialog = screen.getByRole("dialog");
-      expect(dialog.parentElement).toHaveClass("fixed", "inset-0", "flex", "flex-col", "items-center", "dialog-middle", "py-24");
+      expect(dialog.parentElement).toHaveClass("fixed", "inset-0", "flex", "flex-col", "items-center", "dialog-middle");
       expect(dialog).toHaveClass("dialog-limits", "min-h-0");
       expect(dialog.querySelector("[data-dialog-frame]")).toHaveClass("flex-1", "min-h-0");
       await userEvent.click(screen.getByRole("button", { name: "Continue" }));
