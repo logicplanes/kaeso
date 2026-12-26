@@ -88,6 +88,28 @@ describe("exportFilters", () => {
     ]);
   });
 
+  it("writes scores, formats, the cache, slowness and costs as the filters do", () => {
+    expect(exportFilters({ min_score: 0.25, max_score: 1 })).toEqual([
+      { label: "Score at least", value: "0.25" },
+      { label: "Score at most", value: "1" },
+    ]);
+    expect(exportFilters({ ingress: "anthropic_messages", egress: "openai_responses" })).toEqual([
+      { label: "App format", value: "Anthropic Messages" },
+      { label: "Provider format", value: "OpenAI Responses" },
+    ]);
+    expect(exportFilters({ response_cache: "miss", min_duration_ms: 2500, fell_back: true })).toEqual([
+      { label: "Response cache", value: "Sent to the provider" },
+      { label: "Slower than", value: "2.5 s" },
+      { label: "Fell back", value: "Yes" },
+    ]);
+    expect(exportFilters({ min_duration_ms: 0, fell_back: false }), "neither leaves anything out").toEqual([]);
+  });
+
+  it("writes the least cost in the organization's currency, or as the address has it", () => {
+    expect(exportFilters({ min_cost: "0.5" }, { minCost: "€0.50" })).toEqual([{ label: "Cost at least", value: "€0.50" }]);
+    expect(exportFilters({ min_cost: "0.5" })).toEqual([{ label: "Cost at least", value: "0.5" }]);
+  });
+
   it("names observed requests and the source that reported them", () => {
     expect(exportFilters({ source: "observed", source_id: "src_claude" }, { source: "Claude Code, Ada's laptop" })).toEqual([
       { label: "Source", value: "Observed" },
