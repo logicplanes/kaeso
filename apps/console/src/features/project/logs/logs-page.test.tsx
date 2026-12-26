@@ -728,7 +728,7 @@ describe("LogsPage", () => {
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Client filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("menuitem", { name: "Client" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "Codex" }));
+    await user.click(await screen.findByRole("option", { name: "Codex" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ client: "codex" }));
   });
 
@@ -764,10 +764,11 @@ describe("LogsPage", () => {
         .map((o) => o.textContent),
     ).toEqual(["Grok Build", "curl"]);
     expect(screen.getByRole("group", { name: "Not in this period" })).toBeInTheDocument();
-    const search = screen.getByRole("combobox");
+    const search = screen.getByRole("combobox", { name: "Search client values" });
     await user.type(search, "goo");
     await waitFor(() => expect(screen.queryByRole("option", { name: "curl" })).not.toBeInTheDocument());
-    await user.click(screen.getByRole("option", { name: "goose" }));
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("goose");
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.search).toEqual({ client: "goose" }));
   });
 
