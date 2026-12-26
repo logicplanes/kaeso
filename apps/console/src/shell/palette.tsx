@@ -16,24 +16,6 @@ export function CommandPaletteHost() {
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState("");
   useEffect(() => setPaletteShown(open), [open]);
-  useEffect(() => {
-    if (!open) return;
-    // In the field before the next key, which may land there already and would bring only what the field holds.
-    const type = (change: (q: string) => string) => flushSync(() => setQuery(change));
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typesIntoPalette(e.target)) return;
-      const back = e.key === "Backspace";
-      if (back || e.key.length === 1) type((q) => (back ? q.slice(0, -1) : q + e.key));
-      // Only its window stands there yet: Enter would press what has the focus behind it.
-      else if (document.querySelector("[data-palette-input]") || (e.key !== "Escape" && e.key !== "Enter")) return;
-      else if (e.key === "Escape") setOpen(false);
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    // Before anything else hears it: the focus may still be in the sidebar, where a letter leads to the row it begins.
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open]);
   const show = useCallback((o: boolean) => {
     if (o) {
       setLoaded(true);
@@ -47,16 +29,27 @@ export function CommandPaletteHost() {
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
+    // In the field before the next key, which may land there already and would bring only what the field holds.
+    const type = (change: (q: string) => string) => flushSync(() => setQuery(change));
     const onKey = (e: KeyboardEvent) => {
-      // The code is on its way before the second key of the two is down.
-      if (e.key === "Meta" || e.key === "Control") preload();
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
+      const { key } = e;
+      if (e.metaKey || e.ctrlKey) {
+        // The code is on its way before the second key of the two is down.
+        preload();
+        if (key.toLowerCase() !== "k") return;
         show(!open);
-      }
+      } else if (!open || e.altKey || typesIntoPalette(e.target)) return;
+      else if (key.length === 1) type((q) => q + key);
+      else if (key === "Backspace") type((q) => q.slice(0, -1));
+      // Only its window stands there yet: Enter would press what has the focus behind it.
+      else if ((key !== "Escape" && key !== "Enter") || document.querySelector("[data-palette-input]")) return;
+      else if (key === "Escape") setOpen(false);
+      e.preventDefault();
+      e.stopPropagation();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Before anything else hears it: the focus may still be in the sidebar, where a letter leads to the row it begins.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open, show]);
   if (!loaded) return null;
   return (

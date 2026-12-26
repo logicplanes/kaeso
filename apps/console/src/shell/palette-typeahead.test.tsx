@@ -61,6 +61,24 @@ describe("the command palette before it has loaded", () => {
     expect(input).toHaveValue("keys");
   });
 
+  it("opens from a field that keeps its keys to itself, and closes with the same keys", async () => {
+    signedIn();
+    await renderApp(`/orgs/${ORG}/projects`);
+    const rail = await screen.findByRole("navigation", { name: "Console" });
+    const keeps = (e: Event) => e.stopPropagation();
+    rail.addEventListener("keydown", keeps);
+    const search = within(rail).getByRole("button", { name: "Search" });
+    fireEvent.keyDown(search, { key: "k", metaKey: true });
+    expect(screen.getByRole("dialog", { name: "Command palette" })).toBeInTheDocument();
+    fireEvent.keyDown(search, { key: "k", metaKey: true });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // Other keys with it stay the page's.
+    const copy = new KeyboardEvent("keydown", { key: "c", metaKey: true, cancelable: true });
+    window.dispatchEvent(copy);
+    expect(copy.defaultPrevented).toBe(false);
+    rail.removeEventListener("keydown", keeps);
+  });
+
   it("has each letter in the field before the next one, which may land there already", async () => {
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
