@@ -84,7 +84,8 @@ export function unsafe(svg) {
   const addresses = svg.replace(NAMESPACE, " ").replace(PICTURE, " ");
   if (/(?:href|src)\s*=\s*(?!["']#)|url\(\s*["']?(?!#)|@import|image-set|\/\//i.test(addresses)) found.add("an outside reference");
   if (/prefers-|light-dark|@media/i.test(svg)) found.add("a rule that follows the computer and not Kaeso's own light and dark");
-  if (!/viewBox=/.test(svg)) found.add("no viewBox");
+  // A picture without a viewBox scales by its own width and height.
+  if (!/viewBox=|<svg[^>]*\swidth="[\d.]+(px)?"[^>]*\sheight="[\d.]+(px)?"/.test(svg)) found.add("neither a viewBox nor a width and height");
   return [...found];
 }
 
@@ -315,7 +316,7 @@ export function sizeOf({ width, height, ratio, ink, x = 0, y = 0 }, minimum = {}
 function smallestTile({ files, minimum, room }) {
   if (room) return 0;
   if (!minimum || !files.light.size) return undefined;
-  const [width, height] = files.light.size;
+  const [width, height] = files.light.size.slice(0, 2).map((side, i) => side * (files.light.drawn?.[i] ?? 1));
   const fits = TILES.find((tile) => (tile * width) / 100 >= (minimum.width ?? 0) && (tile * height) / 100 >= (minimum.height ?? 0));
   return fits === TILES[0] ? undefined : (fits ?? 0);
 }
@@ -527,6 +528,10 @@ export function entryOf(id, source) {
       file: `brands/${id}/${theme}${extname(file.name)}`,
       sha256: file.shipped,
       ...((theme === "small" ? file.fit : source.fit) === "mark" ? { size: sizeOf(file.drawn, theme === "small" ? undefined : minimum) } : {}),
+      // An owner's smallest size is the drawing's, not that of the empty canvas around it.
+      ...(theme === "light" && source.fit === "mark" && minimum && (file.drawn.width < 1 || file.drawn.height < 1)
+        ? { drawn: [file.drawn.width, file.drawn.height] }
+        : {}),
       from: tidy({ url: file.url, page: file.page, retrieved: file.retrieved, sha256: file.sha256, redraw: file.redraw }),
     },
   ]);

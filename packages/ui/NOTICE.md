@@ -19,6 +19,7 @@ Some of these files are under a licence of their own, which covers the drawing a
 Some marks come with a line of their own:
 
 - Groq is a trademark of Groq LLC and/or its affiliates.
+- HeyGen and the HeyGen logo are trademarks of HeyGen Technology, Inc. Kaeso is not affiliated with or endorsed by HeyGen.
 - KoboldCpp's icon is the picture inside `niko.ico` of [LostRuins/koboldcpp](https://github.com/LostRuins/koboldcpp), shown with its owner's permission, not under the AGPL-3.0 of that repository.
 - OpenTelemetry's logo is shown in its official version under The Linux Foundation's trademark usage guidelines, which the CNCF artwork repository names as the terms for its logos.
 - Scaleway's logo is the work of Scaleway.

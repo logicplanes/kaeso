@@ -90,6 +90,7 @@ const LIBRARY_CHUNK = /(\/dist\/chunks\/[^/]*)-[\w-]{8}(\.js)$/;
 // One set of stand-ins gzips up to ~0.1 kB away from the average; the mean of 16 sets is within ~15 B of it.
 const DRAWS = 16;
 
+const sourceName = (key) => basename(key).replace(/\.[^.]*$/, "");
 const withoutLibraryHash = (path) => path.replace(LIBRARY_CHUNK, "$1$2");
 
 // Drawn the way Rolldown draws a hash (`encode_hash_with_base`): a 128-bit number in base 64, most significant digit
@@ -107,7 +108,12 @@ export function standIn(seed, length) {
 // a route's number moves only when the bytes it loads do. `draw` picks one of several sets of stand-ins.
 export function steadyNames(manifest, sourcesOf) {
   const owners = new Map();
-  for (const [key, chunk] of Object.entries(manifest)) if (!owners.has(chunk.file)) owners.set(chunk.file, { key, chunk });
+  // Assets with the same bytes share one file, named after one of them.
+  const names = ([key, { file }]) => basename(file).startsWith(`${sourceName(key)}-`);
+  for (const entry of Object.entries(manifest)) {
+    const [key, chunk] = entry;
+    if (!owners.has(chunk.file) || (!chunk.name && names(entry) && !names([owners.get(chunk.file).key, chunk]))) owners.set(chunk.file, { key, chunk });
+  }
   for (const [key, chunk] of Object.entries(manifest))
     for (const kind of ["css", "assets"])
       for (const [i, file] of (chunk[kind] ?? []).entries()) if (!owners.has(file)) owners.set(file, { key, chunk, kind, i });
@@ -118,7 +124,7 @@ export function steadyNames(manifest, sourcesOf) {
     const dot = base.lastIndexOf(".");
     const stem = base.slice(0, dot);
     // Named chunks and assets are `<name>-<hash>`, a CSS file takes its chunk's name, and a shared chunk is its hash alone.
-    const name = chunk.name ?? (kind || key.startsWith("_") ? undefined : basename(key).replace(/\.[^.]*$/, ""));
+    const name = chunk.name ?? (kind || key.startsWith("_") ? undefined : sourceName(key));
     const prefix = name && stem.startsWith(`${name}-`) ? name : undefined;
     const hash = prefix ? stem.slice(prefix.length + 1) : stem;
     if (!HASH.test(hash)) throw new Error(`budget: can't tell the content hash in ${file}; teach scripts/budget.mjs the file name pattern`);
