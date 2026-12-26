@@ -1,6 +1,6 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../button/button.js";
-import { Dialog, KAESO_DIALOG_VARIANTS, StepCount, type UnsavedQuestion } from "./dialog.js";
+import { Dialog, DialogPage, KAESO_DIALOG_VARIANTS, StepCount, type UnsavedQuestion } from "./dialog.js";
 import { useTurn } from "./turn.js";
 import { focusDialogSection } from "./focus.js";
 import { usePhoneSheet } from "../../hooks/use-phone.js";
@@ -220,67 +220,70 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   if (result)
     return (
       <StepCount value={false}>
-        <Dialog ref={ref} {...frame} anchor="top" size={result.size ?? size} title={result.title} description={result.description} footer={result.footer}>
-          <p className="sr-only" aria-live="polite">
-            {result.title}
-          </p>
-          <section ref={resultSection} data-enter="forward" className="flex min-w-0 animate-layer-in flex-col">
-            {result.content}
-          </section>
-        </Dialog>
+        <DialogPage value={steps.length}>
+          <Dialog ref={ref} {...frame} size={result.size ?? size} title={result.title} description={result.description} footer={result.footer}>
+            <p className="sr-only" aria-live="polite">
+              {result.title}
+            </p>
+            <section ref={resultSection} data-enter="forward" className="flex min-w-0 animate-layer-in flex-col">
+              {result.content}
+            </section>
+          </Dialog>
+        </DialogPage>
       </StepCount>
     );
   return (
     <StepCount value={steps.length > 1}>
-      <Dialog
-        ref={ref}
-        {...frame}
-        anchor="top"
-        busy={waiting}
-        {...(unsaved ? { unsaved } : {})}
-        size={size}
-        title={title}
-        description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : plain ? step?.description : undefined}
-        onSubmit={next}
-        footer={
-          <>
-            {finishes ? (
-              <Button onClick={onSubmit} loading={submitting} disabled={continuing}>
-                {finishes}
+      <DialogPage value={index}>
+        <Dialog
+          ref={ref}
+          {...frame}
+          busy={waiting}
+          {...(unsaved ? { unsaved } : {})}
+          size={size}
+          title={title}
+          description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : plain ? step?.description : undefined}
+          onSubmit={next}
+          footer={
+            <>
+              {finishes ? (
+                <Button onClick={onSubmit} loading={submitting} disabled={continuing}>
+                  {finishes}
+                </Button>
+              ) : index > 0 ? (
+                <Button onClick={() => go(index - 1)} disabled={waiting}>
+                  {t("stepDialog.back", "Back")}
+                </Button>
+              ) : (
+                <Button onClick={() => onOpenChange?.(false)} disabled={waiting}>
+                  {t("stepDialog.cancel", "Cancel")}
+                </Button>
+              )}
+              <Button
+                variant={last && tone === "danger" ? "danger" : "primary"}
+                loading={last ? submitting : continuing}
+                disabled={!!blocked}
+                {...(blocked ? { disabledReason: blocked } : {})}
+                onClick={next}
+              >
+                {last ? submitLabel : (step?.continueLabel ?? continueLabel)}
               </Button>
-            ) : index > 0 ? (
-              <Button onClick={() => go(index - 1)} disabled={waiting}>
-                {t("stepDialog.back", "Back")}
-              </Button>
-            ) : (
-              <Button onClick={() => onOpenChange?.(false)} disabled={waiting}>
-                {t("stepDialog.cancel", "Cancel")}
-              </Button>
-            )}
-            <Button
-              variant={last && tone === "danger" ? "danger" : "primary"}
-              loading={last ? submitting : continuing}
-              disabled={!!blocked}
-              {...(blocked ? { disabledReason: blocked } : {})}
-              onClick={next}
-            >
-              {last ? submitLabel : (step?.continueLabel ?? continueLabel)}
-            </Button>
-          </>
-        }
-      >
-        <p className="sr-only" aria-live="polite">
-          {refused ??
-            (announced && step && (
-              <>
-                {heardBefore}
-                {step.title}
-                {heardAfter}
-              </>
-            ))}
-        </p>
-        <StepDialogContext.Provider value={controls}>{stepList}</StepDialogContext.Provider>
-      </Dialog>
+            </>
+          }
+        >
+          <p className="sr-only" aria-live="polite">
+            {refused ??
+              (announced && step && (
+                <>
+                  {heardBefore}
+                  {step.title}
+                  {heardAfter}
+                </>
+              ))}
+          </p>
+          <StepDialogContext.Provider value={controls}>{stepList}</StepDialogContext.Provider>
+        </Dialog>
+      </DialogPage>
     </StepCount>
   );
 });

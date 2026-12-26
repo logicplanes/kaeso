@@ -40,10 +40,13 @@ let size = { w: 560, h: 300 };
 let reached = { w: 0, h: 0 };
 let tokens: Record<string, string> = {};
 let runs: FakeAnimation[] = [];
+// The room over a box that stands in the middle; at a phone's foot there is none.
+const ROOM = 24;
+let above = '""';
 
-function Box({ rows, onSettle }: { rows: string[]; onSettle?: () => void }) {
+function Box({ rows, onSettle, page }: { rows: string[]; onSettle?: () => void; page?: number }) {
   const [box, setBox] = useState<HTMLElement | null>(null);
-  useResizeMotion(box, onSettle);
+  useResizeMotion(box, onSettle, page);
   return (
     <div
       data-testid="box"
@@ -93,12 +96,19 @@ const finish = (run: FakeAnimation) => act(() => run.onfinish?.());
 beforeEach(() => {
   FakeObserver.all = [];
   runs = [];
+  above = '""';
   size = { w: 560, h: 300 };
   tokens = { "--k-duration-dialog": "200ms", "--k-ease-drawer": "cubic-bezier(0.32, 0.72, 0, 1)" };
   vi.stubGlobal("ResizeObserver", FakeObserver);
   vi.spyOn(window, "getComputedStyle").mockImplementation((el) => {
     const shown = el.hasAttribute("data-resizing") ? reached : size;
-    return { width: `${shown.w}px`, height: `${shown.h}px`, getPropertyValue: (name: string) => tokens[name] ?? "" } as unknown as CSSStyleDeclaration;
+    return {
+      width: `${shown.w}px`,
+      height: `${shown.h}px`,
+      paddingTop: `${ROOM}px`,
+      content: above,
+      getPropertyValue: (name: string) => tokens[name] ?? "",
+    } as unknown as CSSStyleDeclaration;
   });
 });
 afterEach(() => {
@@ -301,5 +311,95 @@ describe("useResizeMotion", () => {
     expect(runs[0]!.cancelled).toBe(true);
     expect(el).not.toHaveAttribute("data-resizing");
     expect(el.style.cssText).toBe("");
+  });
+});
+
+describe("a box that stands in the middle of the window", () => {
+  // A window of 768px: the room over the box is as high as `--k-head` says, or as that under it, and gives way 24px over the foot.
+  const room = () => box().parentElement!;
+  const top = (el: HTMLElement) => {
+    const free = window.innerHeight - 2 * ROOM - size.h;
+    const head = /^0 1 (.+)px$/.exec(el.parentElement!.style.getPropertyValue("--k-head"));
+    return ROOM + (head ? Math.min(Number(head[1]), free) : free / 2);
+  };
+  const open = () => {
+    const view = render(<Box rows={["Name"]} page={0} />);
+    observer().fire();
+    return view;
+  };
+  const turn = (view: ReturnType<typeof render>, page: number, h: number) => {
+    size = { w: 560, h };
+    view.rerender(<Box rows={["Name"]} page={page} />);
+  };
+  const resizeWindow = (height: number) => {
+    vi.stubGlobal("innerHeight", height);
+    act(() => void window.dispatchEvent(new Event("resize")));
+  };
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return top(this);
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => size.h);
+    vi.stubGlobal("innerHeight", 768);
+  });
+
+  it("opens there, and keeps its head where it is while what it holds grows and shrinks", () => {
+    open();
+    expect(box().offsetTop).toBe((768 - 300) / 2);
+    change({ h: 420 });
+    expect(box().offsetTop).toBe(234);
+    expect(runs[0]!.keyframes[0]).not.toHaveProperty("marginTop");
+    finish(runs[0]!);
+    change({ h: 200 });
+    expect(box().offsetTop).toBe(234);
+  });
+  it("finds the middle again with another page, in one movement with its size, and stays where that is near", () => {
+    const view = open();
+    turn(view, 1, 260);
+    expect(box().offsetTop, "20px off").toBe(234);
+    finish(runs[0]!);
+    turn(view, 2, 500);
+    expect(box().offsetTop).toBe(134);
+    expect(runs[1]!.keyframes).toEqual([
+      { width: "560px", height: "260px", marginTop: "100px" },
+      { width: "560px", height: "500px", marginTop: "0px" },
+    ]);
+  });
+  it("holds a page that was too tall for its head at the place it rose to, so the next one starts from there", () => {
+    const view = open();
+    turn(view, 1, 720);
+    expect(box().offsetTop).toBe(24);
+    expect(runs[0]!.keyframes[0]).toHaveProperty("marginTop", "210px");
+    finish(runs[0]!);
+    turn(view, 0, 300);
+    expect(box().offsetTop).toBe(234);
+    expect(runs[1]!.keyframes[0]).toHaveProperty("marginTop", "-210px");
+  });
+  it("finds it again at once when the window changes its size, also on its way", () => {
+    open();
+    change({ h: 400 });
+    resizeWindow(1000);
+    expect(runs[0]!.cancelled).toBe(true);
+    expect(box().offsetTop).toBe(300);
+    expect(runs).toHaveLength(1);
+  });
+  it("doesn't move while it closes, nor where it has no room over it, as at a phone's foot", () => {
+    const view = open();
+    box().setAttribute("data-ending-style", "");
+    turn(view, 1, 600);
+    expect(box().offsetTop).toBe(144);
+    expect(runs).toEqual([]);
+    view.unmount();
+    above = "none";
+    size = { w: 560, h: 300 };
+    const phone = open();
+    turn(phone, 1, 600);
+    expect(room().style.getPropertyValue("--k-head")).toBe("");
+    expect(runs[0]!.keyframes[0]).not.toHaveProperty("marginTop");
+  });
+  it("leaves a box without a page alone", () => {
+    render(<Box rows={["Name"]} />);
+    resizeWindow(1000);
+    expect(room().style.getPropertyValue("--k-head")).toBe("");
   });
 });

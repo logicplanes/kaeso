@@ -99,8 +99,7 @@ async function geometry(dialog: Locator) {
 }
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? PHONE) < PHONE;
-// The line on which every dialog's head stands, and how far a phone's sheet floats over the screen's foot.
-const anchorTop = (page: Page) => page.evaluate(() => innerHeight * 0.16);
+// How far a phone's sheet floats over the screen's foot.
 const FLOAT = 8;
 
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
@@ -109,7 +108,7 @@ async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
     expect(Math.abs(g.bottom - FLOAT)).toBeLessThanOrEqual(1);
     expect(g.top).toBeGreaterThanOrEqual(23);
   } else {
-    expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);
+    expect(g.top).toBeGreaterThanOrEqual(23);
     expect(g.bottom).toBeGreaterThanOrEqual(23);
   }
   expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
@@ -119,12 +118,25 @@ async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   return g;
 }
 
-async function expectAnchoredThroughout(page: Page, samples: Sample[]) {
-  const top = await anchorTop(page);
+/** While what a dialog holds grows or shrinks its head stands still, on a phone its foot. */
+function expectAnchoredThroughout(page: Page, samples: Sample[]) {
   const phone = isPhone(page);
   expect(samples.length).toBeGreaterThan(3);
   for (const s of samples) {
-    expect(Math.abs(phone ? s.bottom - FLOAT : s.top - top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(phone ? s.bottom - FLOAT : s.top - samples[0]!.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(s.cx)).toBeLessThanOrEqual(1);
+  }
+}
+
+/** Another step takes the dialog to the middle of the window, one way and in step with its size; on a phone its foot stands still. */
+function expectTurned(page: Page, samples: Sample[]) {
+  if (isPhone(page)) return expectAnchoredThroughout(page, samples);
+  const [first, last] = [samples[0]!, samples.at(-1)!];
+  expect(samples.length).toBeGreaterThan(3);
+  expect(Math.abs(last.cy)).toBeLessThanOrEqual(page.viewportSize()!.height / 20);
+  for (const s of samples) {
+    const way = last.h === first.h ? 1 : (s.h - first.h) / (last.h - first.h);
+    expect(Math.abs(s.top - (first.top + way * (last.top - first.top)))).toBeLessThanOrEqual(2);
     expect(Math.abs(s.cx)).toBeLessThanOrEqual(1);
   }
 }
@@ -155,19 +167,20 @@ for (const viewport of [
     test.describe(`${viewport.name}, ${colorScheme}`, () => {
       test.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme, hasTouch: viewport.name === "phone" });
 
-      test("a step dialog keeps its top edge, or on a phone its foot, while it grows to a taller step and shrinks back to a shorter one", async ({ page }) => {
+      test("a step dialog stands in the middle, or on a phone at the foot, while it grows to a taller step and shrinks back to a shorter one", async ({ page }) => {
         const dialog = await openExample(page, "step-heights");
         const first = await anchoredAtNaturalSize(page, dialog);
         const grow = await record(page, () => press(dialog, "Continue"));
-        await expectAnchoredThroughout(page, grow);
+        expectTurned(page, grow);
         expectSmooth(grow, "h");
         const second = await anchoredAtNaturalSize(page, dialog);
         expect(second.height).toBeGreaterThan(first.height + 40);
         const shrink = await record(page, () => press(dialog, "Back"));
-        await expectAnchoredThroughout(page, shrink);
+        expectTurned(page, shrink);
         expectSmooth(shrink, "h");
         const back = await anchoredAtNaturalSize(page, dialog);
         expect(Math.abs(back.height - first.height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(back.top - first.top)).toBeLessThanOrEqual(1);
       });
 
       test("a grow interrupted by a shrink turns around from the size it reached, without a jump", async ({ page }) => {
@@ -185,10 +198,14 @@ for (const viewport of [
             button("Back").click();
           }),
         );
-        await expectAnchoredThroughout(page, samples);
+        for (const s of samples) {
+          expect(s.top).toBeGreaterThanOrEqual(Math.min(first.top, second.top) - 1);
+          expect(s.top).toBeLessThanOrEqual(Math.max(first.top, second.top) + 1);
+        }
         expectSmooth(samples, "h", second.height - first.height);
         const end = await anchoredAtNaturalSize(page, dialog);
         expect(Math.abs(end.height - first.height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(end.top - first.top)).toBeLessThanOrEqual(1);
       });
 
       test("a step taller than the screen keeps the header and footer on screen and scrolls its body, not the page", async ({ page }) => {
@@ -205,7 +222,7 @@ for (const viewport of [
         await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
         expect(await page.evaluate(() => scrollY)).toBe(tall.scrolled);
         const shrink = await record(page, () => press(dialog, "Back"));
-        await expectAnchoredThroughout(page, shrink);
+        expectTurned(page, shrink);
         await anchoredAtNaturalSize(page, dialog);
       });
 
@@ -221,19 +238,19 @@ for (const viewport of [
             button("Create key")?.click();
           }),
         );
-        await expectAnchoredThroughout(page, samples);
+        expectTurned(page, samples);
         await expect(dialog, "the last step is there to be read").toHaveAccessibleName("Create key");
         await press(dialog, "Create key");
         await expect(dialog).toHaveAccessibleName("Key created");
       });
 
-      test("the result of the last step takes the steps' place in the same dialog, wider, from the same edge", async ({ page }) => {
+      test("the result of the last step takes the steps' place in the same dialog, wider, in the middle", async ({ page }) => {
         const dialog = await openExample(page, "result");
         await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
         await record(page, () => press(dialog, "Continue"));
         const before = await anchoredAtNaturalSize(page, dialog);
         const morph = await record(page, () => press(dialog, "Create key"));
-        await expectAnchoredThroughout(page, morph);
+        expectTurned(page, morph);
         expectSmooth(morph, "h");
         if (viewport.width > 760) expectSmooth(morph, "w");
         await expect(dialog).toHaveAccessibleName("Key created");
@@ -243,22 +260,22 @@ for (const viewport of [
         await expect(dialog.getByRole("button", { name: "Done" })).toBeFocused();
       });
 
-      test("a dialog whose content grows and shrinks, an error and revealed fields, keeps its line, or on a phone its foot, at its content's height", async ({ page }) => {
+      test("a dialog whose content grows and shrinks, an error and revealed fields, keeps its head, or on a phone its foot, at its content's height", async ({ page }) => {
         const dialog = await openExample(page, "changing");
         const first = await anchoredAtNaturalSize(page, dialog);
         const error = await record(page, () => press(dialog, "Send invitation"));
-        await expectAnchoredThroughout(page, error);
+        expectAnchoredThroughout(page, error);
         await expect(dialog.getByText("Enter a full address, like ana@northwind.example")).toBeVisible();
         const withError = await anchoredAtNaturalSize(page, dialog);
         expect(withError.height).toBeGreaterThanOrEqual(first.height);
         const reveal = await record(page, () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
-        await expectAnchoredThroughout(page, reveal);
+        expectAnchoredThroughout(page, reveal);
         expectSmooth(reveal, "h");
         const revealed = await anchoredAtNaturalSize(page, dialog);
         expect(revealed.height).toBeGreaterThan(withError.height + 40);
         await dialog.getByRole("textbox", { name: "Email address" }).fill("ana@northwind.example");
         const hide = await record(page, () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
-        await expectAnchoredThroughout(page, hide);
+        expectAnchoredThroughout(page, hide);
         expectSmooth(hide, "h");
         const last = await anchoredAtNaturalSize(page, dialog);
         expect(last.height).toBeLessThan(withError.height + 1);
@@ -398,7 +415,7 @@ test("the command palette keeps its top while its results shrink and grow smooth
   expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
 });
 
-test("a step left while its select is still closing comes back with the choice, at the same top edge and without a browser error", async ({ page }) => {
+test("a step left while its select is still closing comes back with the choice, in its place and without a browser error", async ({ page }) => {
   const dialog = await openExample(page, "steps");
   await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
   await press(dialog, "Continue");
@@ -416,11 +433,11 @@ test("a step left while its select is still closing comes back with the choice, 
 
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
-  test("a step dialog takes the new step's height at once and keeps its top edge", async ({ page }) => {
+  test("a step dialog takes the new step's height and its place at once", async ({ page }) => {
     const dialog = await openExample(page, "step-heights");
     const samples = await record(page, () => press(dialog, "Continue"));
-    await expectAnchoredThroughout(page, samples);
-    expect(new Set(samples.map((s) => Math.round(s.h))).size).toBeLessThanOrEqual(2);
+    expect(Math.abs(samples.at(-1)!.cy)).toBeLessThanOrEqual(1);
+    expect(new Set(samples.map((s) => `${Math.round(s.h)} ${Math.round(s.top)}`)).size).toBeLessThanOrEqual(2);
     await anchoredAtNaturalSize(page, dialog);
   });
 });
