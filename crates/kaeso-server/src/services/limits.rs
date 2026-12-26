@@ -554,11 +554,12 @@ return 1
 ";
 
 // Marks the counters that are missing, so charges are kept while they are built. A mark nobody
-// builds on goes by itself.
+// builds on goes by itself; one a release before this builds on stays. Like every field of a
+// counter it is a number, as those who read a rolling budget's hours take all fields for one.
 const MARK: &str = r"
 for i = 1, #KEYS do
   if redis.call('HEXISTS', KEYS[i], 'v') == 0 and redis.call('HEXISTS', KEYS[i], 'a') == 0 then
-    redis.call('HSETNX', KEYS[i], 'w', ARGV[1])
+    redis.call('HSETNX', KEYS[i], 'w', 1)
     redis.call('EXPIRE', KEYS[i], 30)
   end
 end
@@ -1788,7 +1789,6 @@ async fn mark(state: &AppState, counters: &[String]) -> Result<(), LimitsError> 
     for key in counters {
         script.key(key);
     }
-    script.arg("building");
     let mut conn = state.valkey.conn();
     tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async::<i64>(&mut conn))
         .await

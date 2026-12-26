@@ -2643,6 +2643,48 @@ async fn a_raise_that_fails_is_made_again() {
     used(&env, lim["id"].as_str().unwrap(), "56").await;
 }
 
+// The console reads a rolling budget's whole counter, also while it is built, and after a gateway of
+// an older release built it, which leaves the mark in it.
+#[tokio::test]
+async fn a_marked_counter_still_says_what_its_budget_has_used() {
+    let env = common::v1::env(None, None).await;
+    let state = &env.app.state;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let window = json!({ "level": "key", "key": id, "kind": "token_budget", "period": "hour", "rolling": 5, "amount": 1000 });
+    let ids = [
+        limit(&env, window).await["id"].clone(),
+        limit(&env, total_of(&id, 1000)).await["id"].clone(),
+    ];
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    state.in_flight.settled().await;
+    lose_counters(&env).await;
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    let limits = kaeso_server::services::limits::project_limits(state, project.uuid())
+        .await
+        .unwrap();
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    kaeso_server::services::limits::hear_others(state, limits.iter(), at).await;
+    for id in &ids {
+        used(&env, id.as_str().unwrap(), "28").await;
+    }
+
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    let mut conn = env.services.valkey.conn();
+    for l in limits.iter() {
+        let left: i64 = redis::cmd("HSETNX")
+            .arg(state.valkey.key(&l.counter(at)))
+            .arg("w")
+            .arg(1)
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(left, 1, "the build took the mark away");
+    }
+    for id in &ids {
+        used(&env, id.as_str().unwrap(), "56").await;
+    }
+}
+
 async fn budgets_of_many_keys(env: &Env, n: usize) -> Arc<Vec<kaeso_core::limits::Limit>> {
     for i in 0..n {
         let (_, id) = key_of(env, &format!("k{i}"), json!({})).await;
@@ -2667,7 +2709,8 @@ async fn budgets_marked_while_valkey_hangs_wait_no_longer_than_one_of_them() {
     let limits = budgets_of_many_keys(&env, 12).await;
     let state = &env.app.state;
     let at = kaeso_core::clock::Clock::now(&env.app.clock);
-    valkey.freeze_answers_to("building", 1);
+    // Nothing but the marks names a counter here.
+    valkey.freeze_answers_to("lim:", 1);
     let began = tokio::time::Instant::now();
     let heard = futures::future::join_all(
         limits
@@ -2696,21 +2739,17 @@ async fn budgets_missing_at_the_same_moment_share_their_questions() {
     let heard = futures::future::join_all(limits.iter().map(|l| hear_others(state, [l], at))).await;
     // This test listens in and never answers, so it passes for one gateway that is silent.
     assert!(heard.iter().all(|h| h.missing == 1), "{heard:?}");
-    // One more, so everything before it has arrived.
-    hear_others(state, [&limits[0]], at).await;
+    // Everything sent before this has arrived when this has.
+    state.valkey.ask(others::CHANNEL, "end").await.unwrap();
     let mut asked = 0;
-    let mut answered = 0;
-    while answered < asked || asked < 2 {
+    loop {
         match channel.recv().await {
-            Some(Invalidation::Message(m)) if m.starts_with("ask:") => asked += 1,
-            Some(Invalidation::Message(m)) => {
-                assert!(m.starts_with("wrote:"), "{m}");
-                answered += 1;
-            }
+            Some(Invalidation::Message(m)) if m == "end" => break,
+            Some(Invalidation::Message(m)) => asked += usize::from(m.starts_with("ask:")),
             other => panic!("{other:?}"),
         }
     }
-    assert_eq!(asked, 2, "the twelve shared one");
+    assert_eq!(asked, 1, "the twelve shared one");
     // Their marks are in place, so charges are kept until the counters are built.
     let mut conn = env.services.valkey.conn();
     for l in limits.iter() {
