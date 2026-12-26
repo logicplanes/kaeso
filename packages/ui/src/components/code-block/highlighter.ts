@@ -140,6 +140,12 @@ export interface CodeToken {
   className: string;
 }
 
+/** What `highlightNow` has: every line's tokens, or with `whole` false those of the first lines only. */
+export interface Highlighted {
+  tokens: CodeToken[][] | null;
+  whole: boolean;
+}
+
 const CACHE_MAX_ENTRIES = 64;
 const CACHE_MAX_CHARS = 400_000;
 const SYNC_MAX_CHARS = 40_000;
@@ -184,16 +190,24 @@ export async function highlight(code: string, lang: CodeLang): Promise<CodeToken
 }
 
 /**
- * The tokens without waiting: `null` where `highlight` gives `null`, the tokens when this code was highlighted before or its language has
- * loaded, and `undefined` while the language is still on its way. Code that was seen before, a second block in a language and a reply
- * that grows as it streams are so drawn in colour on their first frame.
+ * The tokens without waiting: `null` tokens where `highlight` gives `null`, the tokens when this code was highlighted before or its language
+ * has loaded, and `undefined` while the language is still on its way. Code that was seen before, a second block in a language and a reply
+ * that grows as it streams are so drawn in colour on their first frame. Code that meets much of its language for the first time gets its
+ * first lines' tokens, without `whole`; `highlight` has the rest a moment later.
  */
-export function highlightNow(code: string, lang: CodeLang): CodeToken[][] | null | undefined {
-  if (plain(code, lang)) return null;
+export function highlightNow(code: string, lang: CodeLang): Highlighted | undefined {
+  if (plain(code, lang)) return { tokens: null, whole: true };
   const text = code.replace(/\r\n?/g, "\n");
   const key = keyOf(text, lang);
   const hit = recall(key);
-  if (hit || text.length > SYNC_MAX_CHARS) return hit;
-  const tokens = runtime?.tokensNow(text, lang as Exclude<CodeLang, "text">);
-  return tokens && remember(key, tokens);
+  if (hit) return { tokens: hit, whole: true };
+  if (text.length > SYNC_MAX_CHARS) return undefined;
+  const now = runtime?.tokensNow(text, lang as Exclude<CodeLang, "text">);
+  if (now?.whole && now.tokens) remember(key, now.tokens);
+  return now;
+}
+
+/** Highlights code nobody has opened yet, one after another, so that opening it draws it in colour on its first frame. */
+export async function highlightAhead(codes: readonly { code: string; lang: CodeLang }[]): Promise<void> {
+  for (const { code, lang } of codes) await highlight(code, lang).catch(() => undefined);
 }
