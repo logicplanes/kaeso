@@ -398,9 +398,10 @@ export default defineConfig({
               test: /[\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+|icons[\\/](trend|list))\.js$/,
             },
             // Every signed-in page loads the frame, and dialogs that load late need parts of it: split, those cost each page 0.9 kB.
+            // Only the library's files: with one of the console's own, this file and "shell" need each other, and the pages don't start.
             {
               name: "frame",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](app-frame|page-header|sidebar-state|sidebar-context|when-idle)-[\w-]+\.js$/,
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](app-frame|page-header|phone-nav-head|provider-marks|sidebar-context|sidebar-state|use-compact|when-idle)-[\w-]+|icons[\\/](panel-left|question))\.js$/,
               includeDependenciesRecursively: false,
             },
             // Small helpers of Base UI that every signed-in page loads: a file of its own costs each about 0.1 kB, more than some hold.
@@ -412,7 +413,7 @@ export default defineConfig({
             // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.
             {
               name: "shell",
-              test: /[\\/]src[\\/](shell[\\/](areas|org-header|project-header|use-phone|lazy-ready|create-action|whats-new-request|view-as-host|recent|palette-store|params|project-pages|early-keys|shown-place)|api[\\/](in-time|queries[\\/](providers|credentials|whats-new|limits))|kaeso[\\/](provider-marks|org-money|tokens|usage-panels)|format[\\/](collate|docs|period|zone|buckets))\.tsx?$/,
+              test: /[\\/]src[\\/](shell[\\/](areas|org-header|project-header|use-phone|lazy-ready|create-action|whats-new-request|view-as-host|recent|palette-store|params|project-pages|early-keys|shown-place|create-org-host|pins|project-list)|api[\\/](in-time|queries[\\/](providers|credentials|whats-new|limits))|kaeso[\\/](provider-marks|providers|project-picture|org-money|tokens|usage-panels)|format[\\/](collate|docs|period|zone|buckets))\.tsx?$/,
               includeDependenciesRecursively: false,
             },
             // What every sheet on a phone shares, without what it imports. Split, each lazy part names two small files in place of
