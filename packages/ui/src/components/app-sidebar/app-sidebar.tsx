@@ -57,6 +57,8 @@ const withRail = (panel: number) => `calc(var(--k-rail-width) + ${panel}px)`;
 const noop = () => undefined;
 
 interface LeftArea {
+  /** The pages the picture is of. */
+  of: HTMLElement;
   copy: HTMLElement;
   scrolled: number;
 }
@@ -73,19 +75,25 @@ function Pages({ arrives, left, children }: { arrives: boolean; left: RefObject<
     const was = left.current;
     left.current = null;
     const motion = el.getAnimations?.() ?? [];
-    if (was && motion.length) {
-      const { copy, scrolled } = was;
-      copy.className = "absolute inset-0 -z-10 flex flex-col";
-      copy.inert = true;
-      copy.setAttribute("aria-hidden", "true");
-      for (const named of copy.querySelectorAll("[id]")) named.removeAttribute("id");
-      el.parentElement!.append(copy);
-      const list = listOf(copy);
-      if (list) list.scrollTop = scrolled;
-      void Promise.allSettled(motion.map((m) => m.finished)).then(() => copy.remove());
+    // React runs this once more for pages that stay, in development and after hiding them: those have no pages before them. And
+    // bars of a sidebar that still loaded would only be there longer.
+    const under = was && was.of !== el && motion.length && !was.copy.querySelector(".animate-skeleton") ? was.copy : null;
+    if (under) {
+      under.className = "absolute inset-0 -z-10 flex flex-col";
+      under.inert = true;
+      under.setAttribute("aria-hidden", "true");
+      for (const named of under.querySelectorAll("[id]")) named.removeAttribute("id");
+      el.parentElement!.append(under);
+      const list = listOf(under);
+      if (list) list.scrollTop = was!.scrolled;
+      void Promise.allSettled(motion.map((m) => m.finished)).then(() => under.remove());
     }
-    // They are still in the page here, as they were last seen.
-    return () => void (left.current = { copy: el.cloneNode(true) as HTMLElement, scrolled: listOf(el)?.scrollTop ?? 0 });
+    return () => {
+      // It goes with the pages it lies under, also when these leave before they have faded in.
+      under?.remove();
+      // They are still in the page here, as they were last seen.
+      left.current = { of: el, copy: el.cloneNode(true) as HTMLElement, scrolled: listOf(el)?.scrollTop ?? 0 };
+    };
   }, [left]);
   return (
     <div ref={own} className={cn("flex min-h-0 flex-1 flex-col", arrives && "area-over")}>

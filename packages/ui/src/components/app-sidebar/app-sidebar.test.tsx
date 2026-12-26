@@ -1,4 +1,4 @@
-import { createRef, useState } from "react";
+import { createRef, StrictMode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -1082,7 +1082,8 @@ it("lets another area's pages arrive while the first ones are simply there", () 
   expect(screen.queryByText("home"), "nothing stays where nothing moves").not.toBeInTheDocument();
 });
 
-it("keeps the pages before under the next ones until those have faded in, as they were seen and out of reach", async () => {
+/** Says that pages fade in, as a browser does, until the function it gives back is called. */
+function fading(): () => void {
   let done = () => {};
   const finished = new Promise<void>((resolve) => (done = resolve));
   const animated = Object.getOwnPropertyDescriptor(Element.prototype, "getAnimations");
@@ -1096,6 +1097,11 @@ it("keeps the pages before under the next ones until those have faded in, as the
     if (animated) Object.defineProperty(Element.prototype, "getAnimations", animated);
     else Reflect.deleteProperty(Element.prototype, "getAnimations");
   });
+  return () => done();
+}
+
+it("keeps the pages before under the next ones until those have faded in, as they were seen and out of reach", async () => {
+  const done = fading();
   const app = (area: string, page: string) => (
     <AppSidebar.Provider>
       <AppSidebar
@@ -1114,6 +1120,7 @@ it("keeps the pages before under the next ones until those have faded in, as the
   rerender(app("project", "project"));
   const old = screen.getByText("home on home");
   const copy = old.closest("[inert]") as HTMLElement;
+  expect(document.querySelectorAll("[data-sidebar-panel] [inert]"), "one picture, of the pages before").toHaveLength(1);
   expect(copy).toHaveAttribute("aria-hidden", "true");
   expect(copy).toHaveClass("-z-10", "absolute");
   expect(old.parentElement!.scrollTop).toBe(40);
@@ -1123,6 +1130,48 @@ it("keeps the pages before under the next ones until those have faded in, as the
   done();
   await waitFor(() => expect(screen.queryByText("home on home")).not.toBeInTheDocument());
   expect(screen.getByText("project on project")).toBeInTheDocument();
+});
+
+it("takes no picture of an area for itself where React runs each effect twice, as in development", () => {
+  fading();
+  const app = (area: string) => (
+    <StrictMode>
+      <AppSidebar.Provider>
+        <AppSidebar area={area} rail={<Rail />} panel={(shown) => <p>{shown}</p>} />
+      </AppSidebar.Provider>
+    </StrictMode>
+  );
+  const { rerender } = render(app("home"));
+  rerender(app("settings"));
+  expect(screen.getAllByText("settings")).toHaveLength(1);
+});
+
+it("never keeps two pictures when the area changes again before the fade is over, nor one of rows that were still loading", async () => {
+  const done = fading();
+  const app = (area: string) => (
+    <AppSidebar.Provider>
+      <AppSidebar
+        area={area}
+        rail={<Rail />}
+        panel={(shown) => <AppSidebar.Content>{shown === "loading" ? <AppSidebar.Loading rows={2} /> : <p>{shown}</p>}</AppSidebar.Content>}
+      />
+    </AppSidebar.Provider>
+  );
+  const { rerender } = render(app("home"));
+  const pictures = () => [...document.querySelectorAll("[data-sidebar-panel] [inert]")].map((picture) => picture.textContent);
+  rerender(app("project"));
+  expect(pictures()).toEqual(["home"]);
+  rerender(app("settings"));
+  expect(pictures()).toEqual(["project"]);
+  rerender(app("home"));
+  expect(pictures(), "back at once").toEqual(["settings"]);
+  rerender(app("loading"));
+  expect(pictures()).toEqual(["home"]);
+  rerender(app("project"));
+  expect(pictures(), "bars aren't kept").toEqual([]);
+  done();
+  await act(() => Promise.resolve());
+  expect(screen.getByText("project")).toBeInTheDocument();
 });
 
 it("gives each part's element to its ref", () => {
