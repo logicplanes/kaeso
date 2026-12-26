@@ -115,7 +115,7 @@ case "$*" in
     if [ -f "$state/refuses" ]; then echo "Error: configuration: smtp.port is not a port" >&2; exit 1; fi ;;
   "compose up "*)
     if [ -f "$state/up-fails" ]; then cat "$state/up-fails" >&2; rm -f "$state/up-fails"; exit 1; fi
-    at up
+    at up "$@"
     # Compose counts a container an update left behind as the service, and gives up on one that
     # is unhealthy already.
     if left="$(grep -oE '[0-9a-f]{12}_[a-z0-9-]+' "$state/more" 2>/dev/null)"; then
@@ -142,6 +142,7 @@ case "$*" in
     if [ -f "$state/down-fails" ]; then cat "$state/down-fails" >&2; exit 1; fi
     rm -f "$state/running-$(project)" "$state/updater" ;;
   "compose restart"*) ;;
+  "compose rm --stop --force gateway caddy caddy-init") ;;
   "compose port caddy 80") if [ -f "$state/port" ]; then cat "$state/port"; else address | sed 's#.*:#127.0.0.1:#'; fi ;;
   "compose logs --no-log-prefix --tail 15 gateway")
     [ "$(migrated)" = 20260101000000 ] || echo "Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration $(migrated) is unknown to this version); run that version or newer" ;;
