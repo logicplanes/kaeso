@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "~/api/errors";
 import { queryClient } from "~/query";
-import { signedIn, signedOut } from "~/test/fixtures";
+import { signedIn, signedOut, user as account, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { methods } from "~/test/fixtures/public";
 import { apiError, on, requests } from "~/test/network";
@@ -86,5 +86,49 @@ describe("a session that ended, found by pointing at a link", () => {
     await user.hover(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: "Notifications" }));
     await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
     expect(nextOf()).toBe(PROFILE);
+  });
+});
+
+describe("a session that ended while no tab was open", () => {
+  const DRAFT = "kaeso:playground-draft:proj_checkout";
+  beforeEach(() => {
+    window.localStorage.setItem("kaeso:owner", whoAmI().user.id);
+    window.localStorage.setItem(DRAFT, "Summarise order 4471");
+    on("GET", "auth/methods", methods());
+  });
+
+  it.each(["/orgs/org_northwind", "/sign-in", "/device"])("leaves no notes to whoever opens %s next", async (path) => {
+    signedOut();
+    await renderApp(path);
+    await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
+    expect(window.localStorage.getItem(DRAFT)).toBeNull();
+    expect(window.localStorage.getItem("kaeso:owner")).toBeNull();
+  });
+
+  it("keeps what a sign-in under way needs", async () => {
+    signedOut();
+    window.sessionStorage.setItem("kaeso:invite", "inv_token");
+    window.sessionStorage.setItem("kaeso:app-return", "/orgs/org_northwind");
+    await renderApp("/sign-in?next=%2Finvite");
+    await screen.findByRole("textbox", { name: "Email" });
+    expect(window.localStorage.getItem(DRAFT)).toBeNull();
+    expect(window.sessionStorage.getItem("kaeso:invite")).toBe("inv_token");
+    expect(window.sessionStorage.getItem("kaeso:app-return")).toBe("/orgs/org_northwind");
+  });
+
+  it("leaves none to somebody whose own session came without the sign-in page, as an emailed link's does", async () => {
+    signedIn({ session: whoAmI({ user: account({ id: "usr_grace" }) }) });
+    on("GET", "me", me());
+    await renderApp(PROFILE);
+    await screen.findByRole("textbox", { name: "Name" });
+    expect(window.localStorage.getItem(DRAFT)).toBeNull();
+    expect(window.localStorage.getItem("kaeso:owner")).toBe("usr_grace");
+  });
+
+  it("keeps them while the gateway only can't be reached", async () => {
+    on("GET", "auth/session", () => apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly."));
+    await renderApp("/sign-in");
+    await screen.findByRole("textbox", { name: "Email" });
+    expect(window.localStorage.getItem(DRAFT)).toBe("Summarise order 4471");
   });
 });

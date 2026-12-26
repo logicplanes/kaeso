@@ -893,16 +893,12 @@
     --k-away: translateY(4px) scale(0.98);
   }
 }
-/* Dialogs settle upwards onto their line. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
+/* Dialogs settle upwards into their place. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
 @utility dialog-motion {
   --k-away: translateY(6px) scale(0.985);
   transition-duration: var(--k-duration-fast), var(--k-duration-dialog), var(--k-duration-dialog);
   transition-timing-function: var(--k-ease-overlay);
   transform: var(--k-behind, none);
-  &[data-nested],
-  [data-base-ui-portal]:has(> [data-backdrop][data-open]) ~ [data-base-ui-portal] & {
-    margin-top: 56px;
-  }
 }
 @utility backdrop-motion {
   transition-duration: var(--k-duration-fast);
@@ -1600,7 +1596,8 @@
 /* A dialog on a phone, the same way: across the screen's foot, its action at the end nearest the thumb. */
 @utility phone-dialog-room {
   justify-content: flex-end;
-  &::before {
+  &::before,
+  &::after {
     content: none;
   }
   padding: 24px 8px var(--k-foot);
@@ -1611,6 +1608,7 @@
   &:has([data-dialog-toolbar]) {
     height: 100dvh;
   }
+  flex-shrink: 1;
   max-width: none;
   max-height: calc(100dvh - var(--k-foot) - 24px - env(safe-area-inset-top, 0px));
 }
@@ -2542,20 +2540,26 @@
   }
 }
 @utility dialog-limits {
-  max-height: calc(100dvh - 48px);
+  max-height: calc(100dvh - 24px - max(24px, var(--k-shell-titlebar, 0px)));
   max-width: calc(100vw - 32px);
 }
-/* Every dialog's head stands on one line, a sixth down the window, and its foot at least 24px above the window's; between them
-   the body scrolls. Only a window too low for that has it at the top, in the app for Mac under the line of its buttons. */
-@utility dialog-line {
-  &::before {
+/* A dialog opens in the middle of the window, between two rooms of one height. `--k-head` keeps the one above it as it was then
+   (utils/window-middle.ts), so it grows downwards; 24px over the window's foot that room gives way and the dialog
+   rises, up to 24px below the window's top, in the app for Mac to the line of its buttons. Then its body scrolls. */
+@utility dialog-middle {
+  &::before,
+  &::after {
     content: "";
-    flex: none;
-    height: calc(16vh - 24px);
-    @media (height < 560px) {
-      height: max(0px, var(--k-shell-titlebar, 0px) - 24px);
-    }
+    flex: 1;
   }
+  &::before {
+    flex: var(--k-head, 1);
+    min-height: max(0px, var(--k-shell-titlebar, 0px) - 24px);
+  }
+}
+/* The room over one that has its head a sixth down the window whatever its height. */
+@utility dialog-line {
+  --k-head: 0 1 calc(16vh - 24px);
 }
 
 @utility sheet-limits-x {

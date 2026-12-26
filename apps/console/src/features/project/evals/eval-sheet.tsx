@@ -282,7 +282,6 @@ function ResultDialog({ org, project, run, item, onClose }: { org: string; proje
       open
       onOpenChange={(o) => !o && onClose()}
       size="lg"
-      anchor="top"
       title={item.input ? itemTitle(item.input) : t("project.evals.itemRemoved", "An item removed from the dataset")}
     >
       <div className="flex flex-col gap-24">

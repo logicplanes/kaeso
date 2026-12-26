@@ -792,6 +792,7 @@ const messages = (): Rule[] => [
   rule("errors.share.onlyWhatYouSee", () => t("errors.share.onlyWhatYouSee", "You can share only what you can see; ask an admin for the right to see it.")),
   rule("errors.share.costs", () => t("errors.share.costs", "Showing costs needs the right to see them.")),
   rule("errors.serviceAccount.notJson", () => t("errors.serviceAccount.notJson", "Paste the service account's whole JSON key file.")),
+  rule("errors.keyPriority", () => t("errors.keyPriority", "A priority is 1 to 100.")),
   rule("errors.keyWeight", () => t("errors.keyWeight", "A weight is 1 to 100.")),
   rule("errors.scimNeedsSso", () => t("errors.scimNeedsSso", "Connect single sign-on first; SCIM manages the accounts it signs in.")),
   rule("errors.awsKey.notTaken", (v) => t("errors.awsKey.notTaken", "{provider} takes no AWS key; add an API key.", v)),

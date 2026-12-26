@@ -1142,17 +1142,18 @@ describe("StepDialog", () => {
       expect(shownStep(dialog)).toHaveAttribute("data-enter", "back");
       expect(screen.getByRole("textbox", { name: "Field 1" })).toHaveFocus();
     });
-    it("keeps the room above a tall step, and gives it up only in a low window", () => {
+    it("keeps clear of the window's edges, and in the app for Mac of the line of its buttons", () => {
       const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
-      expect(css).toMatch(/@utility dialog-line \{\s*&::before \{\s*content: "";\s*flex: none;\s*height: calc\(16vh - 24px\);\s*@media \(height < 560px\)/);
-      expect(css).toMatch(/@utility dialog-limits \{\s*max-height: calc\(100dvh - 48px\);/);
+      expect(css).toMatch(/@utility dialog-limits \{\s*max-height: calc\(100dvh - 24px - max\(24px, var\(--k-shell-titlebar, 0px\)\)\);/);
+      expect(css).toMatch(
+        /@utility dialog-middle \{[^}]*flex: 1;\s*\}\s*&::before \{\s*flex: var\(--k-head, 1\);\s*min-height: max\(0px, var\(--k-shell-titlebar, 0px\) - 24px\);/,
+      );
     });
-    it("keeps its top edge between steps: the popup hangs from the line all dialogs share, its frame fills it and nothing else pins it", async () => {
+    it("stands in the middle of the window with every step, and only the room over it says where", async () => {
       render(<Heights heights={[40, 300]} />);
       await frames();
       const dialog = screen.getByRole("dialog");
-      expect(dialog.parentElement).toHaveClass("fixed", "inset-0", "flex", "flex-col", "items-center", "dialog-line", "py-24");
-      expect(dialog.parentElement).not.toHaveClass("justify-center");
+      expect(dialog.parentElement).toHaveClass("fixed", "inset-0", "flex", "flex-col", "items-center", "dialog-middle", "py-24");
       expect(dialog).toHaveClass("dialog-limits", "min-h-0");
       expect(dialog.querySelector("[data-dialog-frame]")).toHaveClass("flex-1", "min-h-0");
       await userEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -1230,20 +1231,24 @@ describe("StepDialog", () => {
 });
 
 describe("Dialog anchor", () => {
-  it("stands on the line all dialogs share, and in the middle with anchor center", () => {
+  it("stands in the middle of the window, and with anchor top on a line of its own", () => {
     const { rerender } = render(
       <Dialog open title="Rename key">
         <p>Body</p>
       </Dialog>,
     );
-    expect(screen.getByRole("dialog").parentElement).toHaveClass("dialog-line");
+    expect(screen.getByRole("dialog").parentElement).not.toHaveClass("dialog-line");
     rerender(
-      <Dialog open anchor="center" title="Rename key">
+      <Dialog open anchor="top" title="Rename key">
         <p>Body</p>
       </Dialog>,
     );
-    expect(screen.getByRole("dialog").parentElement).toHaveClass("justify-center");
-    expect(screen.getByRole("dialog").parentElement).not.toHaveClass("dialog-line");
+    expect(screen.getByRole("dialog").parentElement).toHaveClass("dialog-line");
+    expect(screen.getByRole("dialog").parentElement!.style.getPropertyValue("--k-head")).toBe("");
+  });
+  it("is in the middle for a question too", () => {
+    render(<AlertDialog open title="Delete this key?" description="Apps that use it stop working." confirmLabel="Delete key" onConfirm={() => undefined} />);
+    expect(screen.getByRole("alertdialog").parentElement).toHaveClass("dialog-middle");
   });
 });
 

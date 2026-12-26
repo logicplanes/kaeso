@@ -240,6 +240,8 @@ version={{version}}
 
 The commands stop at the first one that fails and leave the install as it was. Docker checks every image it pulls against the digest in `compose.yaml`. The last command returns once the new gateway and console are healthy, and fails if one isn't.
 
+With the `compose.yaml` of an older release, the last command can end with `dependency docker-proxy failed to start` when a request ran for longer than half a minute meanwhile. Kaeso itself runs on the new release then, and only the updater hasn't started. Run `docker compose up -d --wait` once more.
+
 The gateway migrates the databases when it starts. Migrations only move forward and run in order, so you can skip versions.
 
 When the updater can't install a release, the console shows the installer's command with the exact version.
