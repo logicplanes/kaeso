@@ -267,6 +267,108 @@
       },
       "additionalProperties": false
     },
+    "edge": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "replicaCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "trustedProxies": {
+          "type": "string",
+          "pattern": "^[ ,]*((private_ranges|[0-9A-Fa-f:.]+(/[0-9]{1,3})?)([ ,]+|$))*$"
+        },
+        "clientIpHeaders": {
+          "type": "string",
+          "pattern": "^[ ,]*([A-Za-z0-9-]+([ ,]+|$))*$"
+        },
+        "service": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["ClusterIP", "NodePort", "LoadBalancer"]
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "nodePort": {
+              "type": ["integer", "null"],
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "annotations": {
+              "type": "object"
+            },
+            "loadBalancerClass": {
+              "type": "string"
+            },
+            "loadBalancerSourceRanges": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "externalTrafficPolicy": {
+              "type": "string",
+              "enum": ["", "Cluster", "Local"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resources": {
+          "type": "object"
+        },
+        "podDisruptionBudget": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxUnavailable": {
+              "type": ["integer", "string"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "podAnnotations": {
+          "type": "object"
+        },
+        "podLabels": {
+          "type": "object"
+        },
+        "nodeSelector": {
+          "type": "object"
+        },
+        "tolerations": {
+          "type": "array"
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "topologySpreadConstraints": {
+          "type": "array"
+        },
+        "priorityClassName": {
+          "type": "string"
+        },
+        "preStopSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "additionalProperties": false
+    },
     "migrations": {
       "type": "object",
       "properties": {
@@ -540,11 +642,31 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Give each bundled store a NetworkPolicy that lets only the gateway, the migration job and networkPolicy.storeClients reach it."
+          "description": "Give each bundled store a NetworkPolicy that lets only the gateway, the migration job and networkPolicy.storeClients reach it, and the edge one that lets it connect only to the gateway, the console and DNS."
         },
         "storeClients": {
           "type": "array",
           "description": "More NetworkPolicy peers (podSelector, namespaceSelector, ipBlock) that may reach the bundled stores.",
+          "items": {
+            "type": "object",
+            "minProperties": 1,
+            "properties": {
+              "podSelector": {
+                "type": "object"
+              },
+              "namespaceSelector": {
+                "type": "object"
+              },
+              "ipBlock": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "edgeClients": {
+          "type": "array",
+          "description": "More NetworkPolicy peers (podSelector, namespaceSelector, ipBlock) that may reach the edge; everyone when empty.",
           "items": {
             "type": "object",
             "minProperties": 1,

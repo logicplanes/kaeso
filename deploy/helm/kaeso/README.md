@@ -10,9 +10,10 @@ This chart runs the gateway and the console on Kubernetes 1.30 or later, with He
 - The console.
 - A migration Job that runs once, as a Helm hook, before an install or upgrade reaches the gateways, or after it when it starts a bundled PostgreSQL or ClickHouse. With `migrations.serviceAccount.create` it has a service account of its own, which a service mesh's policies can allow ([service mesh](https://docs.kaeso.app/self-hosting/platforms/kubernetes#service-mesh)).
 - An Ingress, or an HTTPRoute for the Gateway API, that sends the APIs to the gateway and every other path to the console. With `apiUrl`, a second one gives the model API a hostname of its own ([separate hostname](https://docs.kaeso.app/self-hosting/domains-and-tls#separate-hostname-for-the-model-api)).
+- With `edge.enabled`, one Service that takes every path and sends each to the gateway or the console, for a tunnel or load balancer that can't split paths ([without an Ingress](https://docs.kaeso.app/self-hosting/platforms/kubernetes#without-an-ingress)). It believes no header about the client's address until you name the proxy in front of it.
 - PodDisruptionBudgets, and a Secret with the master keys the chart made, kept on upgrade and uninstall.
 - With `bundled.enabled`, single copies of PostgreSQL, ClickHouse and Valkey for trying Kaeso out, or with `bundled.<store>.enabled` only the ones you name, beside stores of your own. In production, bring your own.
-- With `networkPolicy.enabled`, a NetworkPolicy for each bundled store, so only the gateway (and, for PostgreSQL and ClickHouse, the migration Job) reaches it, and the store opens no connection itself.
+- With `networkPolicy.enabled`, a NetworkPolicy for each bundled store, so only the gateway (and, for PostgreSQL and ClickHouse, the migration Job) reaches it, and the store opens no connection itself; the edge gets one that lets it reach only the gateway, the console and DNS.
 
 ## Install
 
