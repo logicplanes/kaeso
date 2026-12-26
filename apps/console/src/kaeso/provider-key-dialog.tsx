@@ -350,7 +350,7 @@ export function ProviderKeyDialog({
                   ? t("kaeso.providerKey.nameBlocked", "Give the key a name")
                   : undefined,
     content: (
-      <div className="flex flex-col gap-12">
+      <div className="flex flex-col gap-16">
         <Input
           secret
           label={t("kaeso.providerKey.secret", "{provider} API key", { provider: label })}
@@ -461,7 +461,7 @@ export function ProviderKeyDialog({
           : undefined,
     blockedReason: awsBlocked || undefined,
     content: (
-      <div className="flex flex-col gap-12">
+      <div className="flex flex-col gap-16">
         {isAws(method) && <AwsKeyFields method={method} value={aws} onValue={setAws} />}
         {!replace && awsRegions && <RegionField provider={label} regions={awsRegions} region={location} onRegion={setLocation} />}
         {!replace && (
@@ -505,7 +505,7 @@ export function ProviderKeyDialog({
       : undefined,
     blockedReason: blockedPrincipal,
     content: (
-      <div className="flex flex-col gap-12">
+      <div className="flex flex-col gap-16">
         <EntraIdFields value={principal} onValue={setPrincipal} scopes={scopes} />
         {keyEndpoint && <EndpointField rule={keyEndpoint} value={endpoint} onValue={setEndpoint} />}
         {!replace && (

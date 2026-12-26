@@ -164,7 +164,7 @@ function Editor({
         )
       }
     >
-      <div className="flex flex-col gap-20">
+      <div className="flex flex-col gap-16">
         {IN_A_ROW.map((rule) => (
           <Rule key={rule} rule={rule} action={draft[rule].action} onActionChange={(action) => act(rule, action)} locked={locked}>
             <NumberInput

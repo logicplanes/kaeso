@@ -41,7 +41,7 @@ export const docs = {
         "Enter in a single-line field and ⌘/Ctrl+Enter anywhere call this (usually the primary action); Enter in a text area, a search field, a combobox or a picker, and the Enter that confirms an input method's text, keep their own meaning.",
       open: "Whether it is open, when you control it.",
       persistent:
-        "A press outside doesn't close it or move the focus, for forms that would lose what was typed; Escape and the close circle still close it. Every StepDialog is persistent.",
+        "A press outside doesn't close it or move the focus, for forms that would lose what was typed; Escape and the close circle still close it. A StepDialog decides it itself, see its `unsaved`.",
       size: "The dialog's width.",
       unsaved:
         "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.",
@@ -74,7 +74,7 @@ export const docs = {
       onSubmit: "Enter in a single-line field and ⌘/Ctrl+Enter call this on every layer; pass the action of the layer shown.",
       open: "Whether it is open, when you control it.",
       persistent:
-        "A press outside doesn't close it, for forms that would lose what was typed; Escape and the close circle still do. Every StepDialog is persistent.",
+        "A press outside doesn't close it, for forms that would lose what was typed; Escape and the close circle still do. A StepDialog decides it itself, see its `unsaved`.",
       size: "The dialog's width.",
       unsaved:
         "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.",
@@ -101,7 +101,7 @@ export const docs = {
       submitting: "Shows that the submission is underway; until it ends, the dialog stays open and Back and Cancel wait.",
       title: 'What the whole dialog does: "Create key".',
       unsaved:
-        "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.",
+        "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once. `null` says that nothing is lost: a dialog with a single step then closes with a press outside too. Without it, with more than one step, with the `danger` tone or with a `result`, a press outside does nothing.",
       tone: "`danger` for an action that destroys something: the last step's button turns red.",
     },
   },

@@ -109,7 +109,7 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
       description: t("org.role.rightsHint", "You can give only rights you hold; what a right needs comes with it."),
       blockedReason: role.rights.length ? undefined : t("org.role.oneRight", "Give the role at least one right"),
       content: cat && (
-        <div className="flex flex-col gap-20">
+        <div className="flex flex-col gap-16">
           <Select
             label={t("org.role.startFrom", "Start from")}
             size="sm"

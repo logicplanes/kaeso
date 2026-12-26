@@ -109,7 +109,7 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
   const used = [...new Set(draft.messages.flatMap((m) => placeholders(m.content)))];
   const message = (i: number, m: Partial<Message>) => set({ ...draft, messages: draft.messages.map((x, j) => (j === i ? { ...x, ...m } : x)) });
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-16">
       <div className="flex flex-col gap-16">
         {draft.messages.map((m, i) => (
           <div key={i} className="flex flex-col gap-8">
@@ -274,7 +274,7 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
         </>
       }
     >
-      <div className="flex flex-col gap-24">
+      <div className="flex flex-col gap-16">
         <Input
           label={common.name()}
           description={t("project.prompts.nameRule", "Lowercase letters, digits and single hyphens, such as support-reply.")}

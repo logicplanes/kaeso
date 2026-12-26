@@ -68,7 +68,7 @@ export function AddMemberDialog({ org, project, existing, onClose }: { org: stri
         </>
       }
     >
-      <div className="flex flex-col gap-20">
+      <div className="flex flex-col gap-16">
         {!orgRights.has("members.view") ? (
           <Text variant="small" tone="secondary">
             {t("project.members.needsOrgMembers", "Choosing a member means seeing the organization's members. {reason}", { reason: needs("members.view") })}

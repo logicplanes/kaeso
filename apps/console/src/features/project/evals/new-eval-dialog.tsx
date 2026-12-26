@@ -177,7 +177,7 @@ export function NewEvalDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-24">
+      <div className="flex flex-col gap-16">
         <Input label={common.name()} value={name} onChange={(e) => setName(e.target.value)} error={err("name")} maxLength={100} autoFocus autoComplete="off" />
         <Select
           fullWidth

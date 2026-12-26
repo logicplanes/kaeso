@@ -52,7 +52,7 @@ export interface StepDialogProps {
   defaultStep?: number | undefined;
   result?: StepDialogResult | undefined;
   refusedStep?: string | undefined;
-  unsaved?: UnsavedQuestion | undefined;
+  unsaved?: UnsavedQuestion | null | undefined;
 }
 
 export interface StepDialogControls {
@@ -208,11 +208,14 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
       ))}
     </div>
   );
+  // One step is a form like any other and closes with a press outside, once it says what would be lost. Real steps, a
+  // deletion and what was just made stay.
+  const persistent = steps.length > 1 || tone === "danger" || unsaved === undefined || !!result;
   const frame = {
     ...(open !== undefined ? { open } : {}),
     ...(onOpenChange ? { onOpenChange } : {}),
     ...(inline ? { inline } : {}),
-    persistent: true,
+    persistent,
   };
   if (result)
     return (
