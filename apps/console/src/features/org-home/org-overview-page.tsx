@@ -5,6 +5,7 @@ import { monthByProjectQuery } from "~/api/queries/usage";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { GlancePending, LEAD_ROWS } from "~/kaeso/overview/glance-pending";
+import { Missing } from "~/shell/missing";
 import { useHome } from "~/kaeso/overview/home";
 import type { HomeSearch } from "~/kaeso/overview/home-search";
 import type { FiguresLayout } from "~/kaeso/overview/home-figures";
@@ -60,7 +61,7 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
                     </OrgStep>
                   )}
                 />
-                <Late>
+                <Late quiet failed={(again) => <Missing cell again={again} />}>
                   <HomeFigures
                     home={home}
                     layout={layout}
@@ -76,6 +77,8 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
               </>
             )}
             <Late
+              quiet
+              failed={(again) => <Missing cell again={again} />}
               fallback={
                 <GlancePending
                   rows={Math.min(LEAD_ROWS, count || LEAD_ROWS)}

@@ -5,6 +5,7 @@ import { Button, Spinner, Text } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { api, data } from "~/api/client";
 import { toastApiError } from "~/api/toast-error";
+import { fetched } from "~/shell/route-file";
 import { usePageTitle } from "~/shell/title";
 import { safeNext } from "~/auth/next";
 import { forgetFragment, takeFragment } from "~/auth/fragment";
@@ -78,9 +79,12 @@ export function MagicLinkPage({ next }: { next?: string | undefined }) {
   const signIn = () =>
     run(
       async () => {
+        // The link works once: what a second step needs is here before it is used.
+        const second = await fetched(() => import("~/features/sign-in/sign-in-steps")).catch(() => undefined);
+        if (!second) return toastApiError(undefined, { id: "token-link" });
         const result = await signInWithMagicLink(token);
         if (result.kind === "signed_in") return done();
-        setSteps(await import("~/features/sign-in/sign-in-steps"));
+        setSteps(second);
         setTotp({ ...result, recovery: result.codesLocked, failures: 0 });
       },
       () => setFailed(true),

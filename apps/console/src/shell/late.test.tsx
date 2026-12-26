@@ -13,9 +13,10 @@ vi.mock("./palette-ui", () => {
 
 describe("a part whose code comes late", () => {
   const said = vi.fn();
+  const unsaid = vi.fn();
   beforeEach(() => {
     said.mockReset();
-    onPartMissing(said);
+    onPartMissing(said, unsaid);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
@@ -58,10 +59,19 @@ describe("a part whose code comes late", () => {
     const fresh = await import("./late");
     fresh.sayPartIsMissing();
     fresh.sayPartIsMissing();
-    fresh.onPartMissing(said);
+    fresh.onPartMissing(said, unsaid);
     expect(said).toHaveBeenCalledOnce();
-    fresh.onPartMissing(said);
+    fresh.onPartMissing(said, unsaid);
     expect(said).toHaveBeenCalledOnce();
+  });
+
+  it("says nothing any more where the part came before the notice did", async () => {
+    vi.resetModules();
+    const fresh = await import("./late");
+    fresh.sayPartIsMissing();
+    fresh.sayPartIsThere();
+    fresh.onPartMissing(said, unsaid);
+    expect(said).not.toHaveBeenCalled();
   });
 
   it("says nothing where nobody misses it", async () => {
@@ -78,7 +88,7 @@ describe("a part whose code comes late", () => {
   it("says so in the page itself where the part is all of it", async () => {
     const Part = lazy(gone);
     render(
-      <Late quiet failed={<MissingPart />}>
+      <Late quiet failed={<MissingPart again={() => undefined} />}>
         <Part />
       </Late>,
     );

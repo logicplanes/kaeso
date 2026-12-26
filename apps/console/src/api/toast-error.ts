@@ -10,7 +10,10 @@ export function toastApiError(error: unknown, { fallback, ...options }: ToastErr
     return;
   }
   if (error.type === "permission_denied" && error.right) {
-    void import("~/auth/missing-right-toast").then((m) => m.toastMissingRight(error, options.id ? { id: options.id } : {}));
+    import("~/auth/missing-right-toast").then(
+      (m) => m.toastMissingRight(error, options.id ? { id: options.id } : {}),
+      () => toast.error(error.message, options),
+    );
     return;
   }
   const failed = error.type === "internal" || error.type === "unavailable" || error.type === "network";

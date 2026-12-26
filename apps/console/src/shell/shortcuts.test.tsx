@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { ALL_PROJECT_RIGHTS, ORG, PROJECT, membership, signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
@@ -6,6 +6,7 @@ import { listed, projectData } from "~/test/fixtures/project";
 import { on, page } from "~/test/network";
 import { renderApp, type RenderedApp } from "~/test/render";
 import { PROJECT_PAGES } from "./pages";
+import { toast } from "./toast";
 
 const PROJECT_BASE = `/orgs/${ORG}/projects/${PROJECT}`;
 
@@ -205,6 +206,17 @@ describe("keyboard shortcuts", () => {
     await ready();
     await user.keyboard("?");
     expect(rows(await screen.findByRole("dialog", { name: "Keyboard shortcuts" }), "Anywhere")).toContain("The sidebar's first area; 2 and 3 open the next");
+  });
+
+  it("works beside a notice", async () => {
+    signedIn();
+    projectData();
+    const { user } = await renderApp(`${PROJECT_BASE}/limits`);
+    await ready();
+    act(() => toast.warning("Part of the console couldn't load", { timeout: 0 }));
+    expect(await within(await screen.findByRole("region", { name: "Notifications" })).findByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("?");
+    expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
   });
 
   it("lists a project's go-to keys from its pages, leaving out the ones the person can't open", async () => {

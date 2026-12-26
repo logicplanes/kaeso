@@ -1,6 +1,7 @@
-import { lazy, Suspense } from "react";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { lazy, Suspense, useState } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { Late, onPartMissing } from "./late";
 import { lazyReady } from "./lazy-ready";
 
 function Banner({ title }: { title: string }) {
@@ -54,5 +55,61 @@ describe("a part split from its page", () => {
     render(page(<Ready title="Kaeso 40.4.2" />));
     expect(screen.getByText("Kaeso 40.4.2")).toBeInTheDocument();
     expect(loads).toBe(3);
+  });
+
+  it("is fetched again when it is asked for again, and not when what asked for it closes", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const said = vi.fn();
+    const unsaid = vi.fn();
+    onPartMissing(said, unsaid);
+    onTestFinished(() => {
+      onPartMissing(
+        () => undefined,
+        () => undefined,
+      );
+      vi.restoreAllMocks();
+    });
+    let loads = 0;
+    const Ready = lazyReady(() => (++loads <= 2 ? Promise.reject(new Error("offline")) : Promise.resolve(Banner)));
+    function Window() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          <Late asked={open} onFail={() => setOpen(false)}>
+            {(open || loads > 0) && <Ready title="Kaeso 40.4.2" />}
+          </Late>
+        </>
+      );
+    }
+    render(<Window />);
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(said).toHaveBeenCalledOnce());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(loads).toBe(2);
+    expect(unsaid).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByText("Kaeso 40.4.2")).toBeInTheDocument();
+    expect(loads).toBe(3);
+    expect(unsaid).toHaveBeenCalledOnce();
+  });
+
+  it("comes with another try in its own place", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const unsaid = vi.fn();
+    onPartMissing(() => undefined, unsaid);
+    onTestFinished(() => void vi.restoreAllMocks());
+    let loads = 0;
+    const Ready = lazyReady(() => (++loads <= 2 ? Promise.reject(new Error("offline")) : Promise.resolve(Banner)));
+    render(
+      <Late quiet failed={(again) => <button onClick={again}>Try again</button>}>
+        <Ready title="Kaeso 40.4.2" />
+      </Late>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Kaeso 40.4.2")).toBeInTheDocument();
+    expect(loads).toBe(3);
+    // What was said is about another part.
+    expect(unsaid).not.toHaveBeenCalled();
   });
 });

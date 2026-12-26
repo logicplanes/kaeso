@@ -1,13 +1,13 @@
-import { Suspense, lazy, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { useLeaveGoneOrg } from "./rights";
 import { Contained } from "~/shell/late";
+import { lazyReady } from "~/shell/lazy-ready";
 import { useMembership } from "./session";
 
-const loadAccess = () => import("./org-access");
-const NeedsTwoFactor = lazy(() => loadAccess().then((m) => ({ default: m.NeedsTwoFactor })));
-const NeedsSso = lazy(() => loadAccess().then((m) => ({ default: m.NeedsSso })));
-const NeedsOtherSignIn = lazy(() => loadAccess().then((m) => ({ default: m.NeedsOtherSignIn })));
-const ScheduledForDeletion = lazy(() => loadAccess().then((m) => ({ default: m.ScheduledForDeletion })));
+const NeedsTwoFactor = lazyReady(() => import("./org-access").then((m) => m.NeedsTwoFactor));
+const NeedsSso = lazyReady(() => import("./org-access").then((m) => m.NeedsSso));
+const NeedsOtherSignIn = lazyReady(() => import("./org-access").then((m) => m.NeedsOtherSignIn));
+const ScheduledForDeletion = lazyReady(() => import("./org-access").then((m) => m.ScheduledForDeletion));
 
 export function OrgGuard({ org, children }: { org: string; children: ReactNode }) {
   const membership = useMembership(org);
