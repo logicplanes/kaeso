@@ -65,6 +65,7 @@ const TurnView = memo(function TurnView({
   onCancel,
   onEdit,
   logHref,
+  keysHref,
   formatCost,
 }: {
   turn: Turn;
@@ -76,6 +77,7 @@ const TurnView = memo(function TurnView({
   onCancel: ((turn: string) => void) | null;
   onEdit: (() => void) | null;
   logHref: ((id: string) => string) | null;
+  keysHref: string | null;
   formatCost: ((usd: string) => string) | undefined;
 }) {
   const r = turn.response;
@@ -84,13 +86,19 @@ const TurnView = memo(function TurnView({
   // A reply reaches the log once it ended, so the link waits for that.
   const log = logHref && r.requestId && !isLive(r) ? logHref(r.requestId) : null;
   const shownMetrics = r.status === "failed" && !r.usage ? null : <ResponseMetrics {...metricsOf(r, model, mode)} formatCost={formatCost} />;
+  const keys = r.keyRefused ? keysHref : null;
   const metrics =
-    shownMetrics || log ? (
+    shownMetrics || log || keys ? (
       <span className="flex flex-wrap items-center gap-x-16 gap-y-4">
         {shownMetrics}
         {log && (
           <Link href={log} variant="quiet">
             {t("playground.viewInLog", "View in request log")}
+          </Link>
+        )}
+        {keys && (
+          <Link href={keys} variant="quiet">
+            {t("playground.openKeys", "Open provider keys")}
           </Link>
         )}
       </span>
@@ -159,6 +167,7 @@ export default function Thread({
   onCancel = null,
   onEdit = null,
   logHref = null,
+  keysHref = null,
   formatCost,
   className,
 }: {
@@ -173,6 +182,8 @@ export default function Thread({
   onEdit?: (() => void) | null | undefined;
   /** Where a reply's entry in the request log opens, for someone who may read the log. */
   logHref?: ((id: string) => string) | null | undefined;
+  /** Where a refused provider key is replaced, for someone who may. */
+  keysHref?: string | null | undefined;
   /** Writes a reply's cost, given in dollars, such as in the organization's currency. */
   formatCost?: ((usd: string) => string) | undefined;
   className?: string | undefined;
@@ -192,6 +203,7 @@ export default function Thread({
           onCancel={turn === last ? onCancel : null}
           onEdit={turn === last ? onEdit : null}
           logHref={logHref}
+          keysHref={keysHref}
           formatCost={formatCost}
         />
       ))}

@@ -65,6 +65,7 @@
   "playground.promptState": "Beschreiben, worum es in den Fragen geht",
   "playground.promptStateEvery": "An alle Modelle senden, worum es in den Fragen geht",
   "playground.viewInLog": "Im Anfrageprotokoll ansehen",
+  "playground.openKeys": "Anbieter-Schlüssel öffnen",
   "playground.export": "Exportieren",
   "playground.export.title": "Playground-Unterhaltung",
   "playground.export.parametersLine": "Parameter: {list}",

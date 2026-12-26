@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { ORG, PROJECT, exchangeRates, myMembership, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
+import errors from "~/i18n/locales/en/errors.json";
 import { apiError, on, page, requests } from "~/test/network";
+import { KEY_REFUSED } from "./responses";
 import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { eventStream, playgroundModel, sse } from "~/test/fixtures/project-logs";
@@ -259,6 +261,20 @@ describe("PlaygroundPage", () => {
     await user.type(prompt, " again");
     expect(prompt).toHaveValue("Unsent question again");
     expect(window.localStorage.getItem(`kaeso:playground-draft:${PROJECT}`)).toBe("Unsent question again");
+  });
+
+  it("leads to the provider keys when the provider refused the project's", async () => {
+    // The gateway's tests hold its sentence to this catalogue, so the link can't miss it.
+    expect(errors["errors.providerKeyRefused"]).toBe(KEY_REFUSED);
+    signedIn();
+    on("GET", MODELS, page([playgroundModel()]));
+    on("POST", RESPONSES, apiError(502, "provider_error", KEY_REFUSED));
+    const { user } = await renderApp(PLAYGROUND);
+    await screen.findByText("gpt-5.4-mini");
+    await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The provider refused the project's provider key");
+    expect(screen.getByRole("link", { name: "Open provider keys" })).toHaveAttribute("href", `/orgs/${ORG}/providers`);
   });
 
   it("retries a failed reply and clears the threads", async () => {

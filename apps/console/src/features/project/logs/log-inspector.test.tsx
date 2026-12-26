@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { logEntryQuery } from "~/api/queries/logs";
 import { Route as LogsRoute } from "~/routes/_app/orgs/$org/projects/$project/logs";
-import { ORG, PROJECT, USER, signedIn, whoAmI, without } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ORG, PROJECT, USER, signedIn, whoAmI, withRights, without } from "~/test/fixtures";
 import { alias, apiKey, catalogueModel, externalSource, me, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { logContent, logEntry, logRow, logsData, playgroundModel } from "~/test/fixtures/project-logs";
 import { notifications } from "~/test/fixtures/org";
@@ -136,6 +136,28 @@ describe("LogInspector", () => {
     const usage = section(dialog, "Usage");
     expect(usage).toHaveTextContent("Estimated");
     expect(usage).toHaveTextContent("The stream ended before the provider's final count; cost and limits use these numbers.");
+  });
+
+  it("leads from a refused provider key to replacing it, for those who may", async () => {
+    signedIn();
+    const refused = { status: 502, error_kind: "authentication", error_message: "Incorrect API key provided.", billed_to: "cred_openai" };
+    logsData({ rows: [logRow(refused)], entries: [logEntry(refused)] });
+    await renderApp(projectPath("logs?log=req_0001"));
+    const outcome = section(await sheet(), "Outcome");
+    expect(within(outcome).getByRole("link", { name: "Replace it" })).toHaveAttribute("href", `/orgs/${ORG}/providers?replace=cred_openai`);
+  });
+
+  it.each([
+    ["someone who may not replace it", { billed_to: "cred_openai" }, ["provider_credentials.replace"]] as const,
+    ["a request no provider got", { billed_to: null }, []] as const,
+  ])("offers no replacement of the provider key to %s", async (_, entry, missing) => {
+    withRights(ALL_ORG_RIGHTS.filter((r) => !(missing as readonly string[]).includes(r)));
+    const refused = { status: 502, error_kind: "authentication", error_message: "Incorrect API key provided.", ...entry };
+    logsData({ rows: [logRow(refused)], entries: [logEntry(refused)] });
+    await renderApp(projectPath("logs?log=req_0001"));
+    const outcome = section(await sheet(), "Outcome");
+    expect(outcome).toHaveTextContent("Incorrect API key provided.");
+    expect(within(outcome).queryByRole("link", { name: "Replace it" })).not.toBeInTheDocument();
   });
 
   it("remembers a request opened by a link with its project's name, before the organization's list of projects is in", async () => {

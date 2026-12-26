@@ -8,6 +8,7 @@ import { OrgProvidersPage, type ProvidersSearch } from "~/features/org-home/prov
 const providersSearch = (s: Record<string, unknown>): ProvidersSearch => ({
   ...(s.tab === "custom" ? { tab: "custom" } : {}),
   ...(s.add === true || s.add === "true" ? { add: true } : {}),
+  ...(typeof s.replace === "string" && s.replace ? { replace: s.replace } : {}),
 });
 
 export const Route = createFileRoute("/_app/orgs/$org/providers")({

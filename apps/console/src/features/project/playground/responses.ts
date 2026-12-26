@@ -1,3 +1,4 @@
+import { isApiError } from "~/api/errors";
 import { userContent, type TurnFile } from "./attachments";
 import type { DecisionAnswer, DecisionQuestion, MediaItem, ResponseViewProps } from "@logicplanes/kaeso-ui/playground";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
@@ -25,6 +26,8 @@ export interface ResponseState {
   output: OutputItem[];
   usage: ResponseUsage | null;
   error: string | null;
+  /** The provider turned the project's key down. */
+  keyRefused?: boolean | undefined;
   requestId: string | null;
   incompleteReason: string | null;
   startedAt: number;
@@ -42,6 +45,9 @@ export interface ResponseState {
 }
 
 export type Mode = PlaygroundModel["mode"];
+
+/** What the gateway says when a provider turned the project's key down. */
+export const KEY_REFUSED = "The provider refused the project's provider key; an org admin can replace it.";
 
 export const newResponse = (startedAt: number): ResponseState => ({
   status: "waiting",
@@ -210,6 +216,12 @@ export function historyItems(turns: readonly Turn[]): InputItem[] {
   }
   return items;
 }
+
+/** A reply that failed before it began, or whose connection broke. */
+export const failedWith = (state: ResponseState, e: unknown, now: number): ResponseState =>
+  isApiError(e)
+    ? { ...endResponse(state, "failed", now, e.message, e.requestId), ...(e.said === KEY_REFUSED ? { keyRefused: true } : {}) }
+    : endResponse(state, "failed", now, t("playground.connectionClosed", "The connection closed before the reply finished. Try again."));
 
 // Someone who can open the request log gets a link instead of the id in the message.
 // The gateway writes a time as machines read it.

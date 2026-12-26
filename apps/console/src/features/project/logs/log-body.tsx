@@ -54,6 +54,8 @@ import { microseconds, startedLabel } from "./timing";
 import { logMessage, useGatewayErrors } from "./messages";
 import { CodeText } from "~/kaeso/code-text";
 import { useProjectRights } from "~/auth/rights";
+import { useOrgRights } from "~/auth/session";
+import { orgPath } from "~/shell/pages";
 import { FeedbackSection } from "./feedback";
 import { agentLabel, requestClassLabel } from "./client-sessions";
 import { useGroupNames } from "./groups";
@@ -366,6 +368,9 @@ function Overview({
   const name = modelName(e.provider, e.model);
   const sp = e.stream ? e.stream_progress : undefined;
   const message = logMessage(useGatewayErrors(), e.error_message, e.provider, providers.name);
+  // The key the provider turned down, for someone who can put a new one in its place.
+  const replaces = useOrgRights(org).has("provider_credentials.replace");
+  const refusedKey = e.error_kind === "authentication" && replaces ? e.billed_to : null;
   const embeddings = isEmbedding(e);
   const share = embeddings || isRerank(e) ? null : cachedShare(u);
   const unmarked = sentWithoutBreakpoint(e);
@@ -423,6 +428,14 @@ function Overview({
                         : t("logs.inspector.message", "Message"),
                       value: <CodeText text={message.text} />,
                       wrap: true,
+                    },
+                  ]
+                : []),
+              ...(refusedKey
+                ? [
+                    {
+                      label: t("logs.inspector.providerKey", "Provider key"),
+                      value: <Link href={`${orgPath(org)}/providers?replace=${refusedKey}`}>{t("logs.inspector.replaceKey", "Replace it")}</Link>,
                     },
                   ]
                 : []),

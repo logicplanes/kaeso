@@ -66,6 +66,8 @@ export interface ProvidersSearch {
   tab?: "custom";
   /** Opens Add provider key. */
   add?: true;
+  /** Opens Replace for this key, such as from a request its provider refused. */
+  replace?: string;
 }
 
 export const SEARCH_ABOVE = 8;
@@ -169,7 +171,12 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
     setAdding(false);
     if (search.add) void navigate({ to: "/orgs/$org/providers", params: { org }, search: {}, replace: true });
   };
-  const [replacing, setReplacing] = useState<CredentialView | null>(null);
+  const [chosen, setReplacing] = useState<CredentialView | null>(null);
+  const replacing = chosen ?? (canChange && search.replace ? (credentials.data?.find((k) => k.id === search.replace) ?? null) : null);
+  const closeReplace = () => {
+    setReplacing(null);
+    if (search.replace) void navigate({ to: "/orgs/$org/providers", params: { org }, search: {}, replace: true });
+  };
   const [renaming, setRenaming] = useState<CredentialView | null>(null);
   const [assigning, setAssigning] = useState<CredentialView | null>(null);
   const [deleting, setDeleting] = useState<CredentialView | null>(null);
@@ -638,7 +645,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         </>
       )}
       {adding && <ProviderKeyDialog org={org} keys={keys} onSaved={checkSaved} onClose={closeAdd} />}
-      {replacing && <ProviderKeyDialog org={org} keys={keys} replace={replacing} onSaved={checkSaved} onClose={() => setReplacing(null)} />}
+      {replacing && <ProviderKeyDialog org={org} keys={keys} replace={replacing} onSaved={checkSaved} onClose={closeReplace} />}
       {renaming && <RenameKeyDialog org={org} credential={renaming} onClose={() => setRenaming(null)} />}
       {assigning && <AssignKeyDialog org={org} credential={assigning} keys={keys} onClose={() => setAssigning(null)} />}
       {deleting && (

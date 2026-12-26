@@ -375,6 +375,16 @@ describe("organization providers", () => {
     expect(requests("POST", "orgs/:org/credentials/:credential/default").map((r) => r.params.credential)).toEqual(["cred_staging"]);
   });
 
+  it("opens Replace for the key its address names, and leaves the address when closed", async () => {
+    signedIn();
+    keys([credential()]);
+    const { user, router } = await renderApp(`${PATH}?replace=${credential().id}`);
+    expect(await screen.findByRole("dialog", { name: "Replace OpenAI · OpenAI production" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(router.state.location.search).toEqual({});
+  });
+
   it("opens Add provider key from the overview's step, and asks the provider about the key at once", async () => {
     signedIn();
     keys([]);

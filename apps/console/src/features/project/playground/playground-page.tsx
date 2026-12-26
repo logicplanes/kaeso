@@ -7,7 +7,8 @@ import { dateFormatter } from "@logicplanes/kaeso-ui/format";
 import { playgroundModelsQuery, type PlaygroundModel } from "~/api/queries/playground";
 import { projectQuery } from "~/api/queries/projects";
 import { useProjectRights } from "~/auth/rights";
-import { useRequestLogs } from "~/auth/session";
+import { useOrgRights, useRequestLogs } from "~/auth/session";
+import { orgPath } from "~/shell/pages";
 import { playgroundModelOption, recentModels, rememberModel } from "~/kaeso/model-options";
 import { useModelPickerProviders, useProviders } from "~/kaeso/providers";
 import { useOrgPrices } from "~/kaeso/org-prices";
@@ -58,6 +59,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
     () => (requestLogs && rights.has("logs.metadata.view") ? (id: string) => `/orgs/${org}/projects/${project}/logs?log=${id}` : null),
     [requestLogs, rights, org, project],
   );
+  const keysHref = useOrgRights(org).has("provider_credentials.replace") ? `${orgPath(org)}/providers` : null;
   const catalogue = useQuery(playgroundModelsQuery(org, project));
   const providers = useProviders(org);
   const chat = useMemo(
@@ -442,6 +444,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                           onCancel={cancel}
                           onEdit={editable.has(lastTurn.id) ? () => editLast(lastTurn) : null}
                           logHref={logHref}
+                          keysHref={keysHref}
                           formatCost={prices.money.code === USD ? undefined : prices.price}
                         />
                       ) : empty ? (
