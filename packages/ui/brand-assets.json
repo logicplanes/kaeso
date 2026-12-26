@@ -30,6 +30,95 @@
       "conditions": []
     },
     {
+      "id": "anthropic",
+      "owner": "Anthropic",
+      "rightsHolder": "Anthropic, PBC",
+      "product": "Claude API",
+      "shownFor": {
+        "provider": ["anthropic"],
+        "maker": ["anthropic"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/anthropic/light.svg",
+          "sha256": "d55918884053460f24c958fca3fba8d10b48fdd86e73ba3cd1237713bc0a03bb",
+          "size": [80.5, 55.9],
+          "from": {
+            "url": "https://www.anthropic.com/press-kit",
+            "page": "https://www.anthropic.com/news",
+            "retrieved": "2026-12-26",
+            "sha256": "d55918884053460f24c958fca3fba8d10b48fdd86e73ba3cd1237713bc0a03bb"
+          }
+        },
+        "dark": {
+          "file": "brands/anthropic/dark.svg",
+          "sha256": "38fc06d8e9390654cc4e96aa53691e2e78d929667c0034805b6d1b3891ba22dd",
+          "size": [80.5, 55.9],
+          "from": {
+            "url": "https://www.anthropic.com/press-kit",
+            "page": "https://www.anthropic.com/news",
+            "retrieved": "2026-12-26",
+            "sha256": "38fc06d8e9390654cc4e96aa53691e2e78d929667c0034805b6d1b3891ba22dd"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.anthropic.com/legal/trademark-guidelines",
+      "conditions": [
+        "You may only use our trademarks as specifically permitted by us and only in materials we approve beforehand.",
+        "No alterations of our trademarks (changes to color, font, proportion, or otherwise) are permitted.",
+        "You may not use our trademarks in a manner that implies Anthropic’s sponsorship or endorsement, or a relationship or affiliation with Anthropic, except as we expressly authorize.",
+        "Refrain from placing the trademarks on any background that interferes with the trademarks’ readability or display.",
+        "Maintain a reasonable space between each side of our trademark and other graphic or textual elements.",
+        "Do not use a trademark symbol with the trademarks."
+      ],
+      "terms": {
+        "url": "https://www.anthropic.com/legal/consumer-terms",
+        "clause": "The owner's consumer terms (“General terms”, §13 in the version for the EEA) ask for prior written permission for the use of its name, logos or other trademarks with other products or services."
+      }
+    },
+    {
+      "id": "antigravity",
+      "owner": "Google",
+      "rightsHolder": "Google LLC",
+      "product": "Google Antigravity",
+      "shownFor": {
+        "source": ["antigravity"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/antigravity/light.svg",
+          "sha256": "5702c3b196363948b950b853f98d773c6cb37d34bef6dff8e54dd742a5101c1f",
+          "size": [88.7, 88.7],
+          "from": {
+            "url": "https://antigravity.google/assets/brand/logos/antigravity-symbol-full-color.svg",
+            "page": "https://antigravity.google/press",
+            "retrieved": "2026-12-26",
+            "sha256": "5702c3b196363948b950b853f98d773c6cb37d34bef6dff8e54dd742a5101c1f"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/",
+      "conditions": [
+        "To use a Google product icon in your work, create a Partner Marketing Hub account to find assets and request permission through our approval form.",
+        "Use product icons only when necessary. For example, you could show a grid of products that are compatible with your services or show a product UI that indicates an action (like opening something in Google Docs).",
+        "Make sure your brand is more prominent than Google’s product icon.",
+        "Don’t incorporate a Google product icon out of context, without the proper information for your audience to understand what it means.",
+        "If you’re using our trademarks, include a legal line in the footer or other appropriate area of your product, website, or other materials.",
+        "Don’t remove, distort, or alter any element of a Google Brand Feature.",
+        "Don’t display any Google Brand Features as the most prominent element in your content.",
+        "Don’t display Google Brand Features in any manner that implies a relationship with, affiliation with, sponsorship by, or endorsement by Google."
+      ],
+      "terms": {
+        "url": "https://policies.google.com/terms",
+        "clause": "The owner's terms of service (“Google content”) refer everyone who wants to use its branding or logos to its brand permissions page."
+      },
+      "attribution": "Google, Gemini, Google AI Studio, Google Antigravity and their logos are trademarks of Google LLC."
+    },
+    {
       "id": "apodex",
       "owner": "Apodex",
       "rightsHolder": "Apodex US, Inc.",
@@ -473,6 +562,44 @@
       }
     },
     {
+      "id": "claude",
+      "owner": "Anthropic",
+      "rightsHolder": "Anthropic, PBC",
+      "product": "Claude, Claude Code",
+      "shownFor": {
+        "client": ["claude"],
+        "source": ["claude_code"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/claude/light.svg",
+          "sha256": "6d53db4be375e899c937c26cf16684a80d6e869b1928d72b37748bef2560e219",
+          "size": [72.6, 72.6],
+          "from": {
+            "url": "https://www.anthropic.com/press-kit",
+            "page": "https://www.anthropic.com/news",
+            "retrieved": "2026-12-26",
+            "sha256": "6d53db4be375e899c937c26cf16684a80d6e869b1928d72b37748bef2560e219"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.anthropic.com/legal/trademark-guidelines",
+      "conditions": [
+        "You may only use our trademarks as specifically permitted by us and only in materials we approve beforehand.",
+        "No alterations of our trademarks (changes to color, font, proportion, or otherwise) are permitted.",
+        "You may not use our trademarks in a manner that implies Anthropic’s sponsorship or endorsement, or a relationship or affiliation with Anthropic, except as we expressly authorize.",
+        "Refrain from placing the trademarks on any background that interferes with the trademarks’ readability or display.",
+        "Maintain a reasonable space between each side of our trademark and other graphic or textual elements.",
+        "Do not use a trademark symbol with the trademarks."
+      ],
+      "terms": {
+        "url": "https://www.anthropic.com/legal/consumer-terms",
+        "clause": "The owner's consumer terms (“General terms”, §13 in the version for the EEA) ask for prior written permission for the use of its name, logos or other trademarks with other products or services."
+      }
+    },
+    {
       "id": "cloudflare",
       "owner": "Cloudflare",
       "rightsHolder": "Cloudflare, Inc.",
@@ -504,6 +631,47 @@
       "terms": {
         "url": "https://www.cloudflare.com/trademark/",
         "clause": "Cloudflare's Trademark Guidelines ask for its written permission for the use of its logos other than its web badges."
+      }
+    },
+    {
+      "id": "cohere",
+      "owner": "Cohere",
+      "rightsHolder": "Cohere Inc.",
+      "product": "Cohere API, Cohere models",
+      "shownFor": {
+        "provider": ["cohere"],
+        "maker": ["cohere"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/cohere/light.svg",
+          "sha256": "1365bb692dce95ad7bbb49e4e245bc27af5547139c1cec66ec8977741403a497",
+          "size": [65.3, 65.3],
+          "from": {
+            "url": "https://cdn.sanity.io/files/rjtqmwfu/web3-prod/32f7d09e898b78e0b96c6de7969586824ce4bb71.zip",
+            "page": "https://cohere.com/newsroom",
+            "retrieved": "2026-12-26",
+            "sha256": "1365bb692dce95ad7bbb49e4e245bc27af5547139c1cec66ec8977741403a497"
+          }
+        },
+        "dark": {
+          "file": "brands/cohere/dark.svg",
+          "sha256": "471d2fb6f932842cb548851d47c4bd15c507565be2b520980f77101de26de2c6",
+          "size": [65.3, 65.3],
+          "from": {
+            "url": "https://cdn.sanity.io/files/rjtqmwfu/web3-prod/32f7d09e898b78e0b96c6de7969586824ce4bb71.zip",
+            "page": "https://cohere.com/newsroom",
+            "retrieved": "2026-12-26",
+            "sha256": "471d2fb6f932842cb548851d47c4bd15c507565be2b520980f77101de26de2c6"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://cohere.com/terms-of-use",
+        "clause": "The owner's terms of use §9 ask for express written consent for the use of its trademarks, graphics and logos."
       }
     },
     {
@@ -652,6 +820,41 @@
       }
     },
     {
+      "id": "digitalocean",
+      "owner": "DigitalOcean",
+      "rightsHolder": "DigitalOcean, LLC",
+      "product": "DigitalOcean",
+      "shownFor": {
+        "provider": ["digitalocean"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/digitalocean/light.png",
+          "sha256": "6cc0fbb307c7fa878642b68b5ebdd6babf55ed19d015bb33d98c6cf78381be29",
+          "size": [71.2, 71.2],
+          "from": {
+            "url": "https://www.digitalocean.com/_do-www-marketing/78f64190/_next/static/media/apple-touch-icon.9537f22a.png",
+            "page": "https://www.digitalocean.com/press/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "6cc0fbb307c7fa878642b68b5ebdd6babf55ed19d015bb33d98c6cf78381be29"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.digitalocean.com/legal/trademark-usage-guidelines",
+      "conditions": [
+        "Use DigitalOcean Marks in plain text that matches surrounding text when referring to DigitalOcean or our offerings.",
+        "Don’t use DigitalOcean’s logos or designs without our express written permission or except as authorized under these Guidelines."
+      ],
+      "terms": {
+        "url": "https://www.digitalocean.com/legal/trademark-usage-guidelines",
+        "clause": "The owner's trademark usage guidelines ask for its express written permission for the use of its logos."
+      },
+      "attribution": "DigitalOcean and all related logos are trademarks of DigitalOcean, LLC or its affiliates."
+    },
+    {
       "id": "docker",
       "owner": "Docker",
       "rightsHolder": "Docker, Inc.",
@@ -739,6 +942,42 @@
       "terms": {
         "url": "https://agree.xiaohongshu.com/h5/terms/ZXXY20260812002/-1",
         "clause": "The owner's terms §5.1 ask for prior written consent for the use of its and its affiliates' marks."
+      }
+    },
+    {
+      "id": "elevenlabs",
+      "owner": "ElevenLabs",
+      "rightsHolder": "Eleven Labs Inc.",
+      "product": "ElevenLabs API",
+      "shownFor": {
+        "provider": ["elevenlabs"],
+        "maker": ["elevenlabs"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/elevenlabs/light.svg",
+          "sha256": "84041b5ee800dd3cf5a4f731cda268bdaf5804577c2eba0f60e3aebd18edefb9",
+          "from": {
+            "url": "https://11labs-nonprd-15f22c1d.s3.eu-west-3.amazonaws.com/a2ea339b-8b5e-41bb-b706-24eda8a4c9e3/elevenlabs-symbol.svg",
+            "page": "https://elevenlabs.io/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "84041b5ee800dd3cf5a4f731cda268bdaf5804577c2eba0f60e3aebd18edefb9"
+          }
+        }
+      },
+      "fit": "tile",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://elevenlabs.io/brand",
+      "conditions": [
+        "Adherence to these guidelines is crucial when incorporating ElevenLabs branding elements into third-party assets and materials, ensuring proper representation of our intellectual property.",
+        "Our icon is positioned centrally and surrounded by generous space to ensure it stands out amidst others. The amount of surrounding space is calculated based on the logo's size, with height of the holding device equivalent to three times the height of the icon.",
+        "The 11 icon is most effective for representing us in situations where space is limited, such as social media platforms and app ecosystems. It is designed to work with various holding shapes, from circles to squares.",
+        "The name “ElevenLabs” and our logos, product or service names, slogans, and the look and feel of the Services are trademarks of ElevenLabs and may not be copied, imitated or used, in whole or in part, without our prior written permission."
+      ],
+      "terms": {
+        "url": "https://elevenlabs.io/terms-of-use",
+        "clause": "The owner's terms §5(c) ask for prior written permission for the use of its logos."
       }
     },
     {
@@ -907,6 +1146,86 @@
       ]
     },
     {
+      "id": "gemini",
+      "owner": "Google",
+      "rightsHolder": "Google LLC",
+      "product": "Gemini Enterprise Agent Platform, Gemini models",
+      "shownFor": {
+        "provider": ["gemini-agent-platform"],
+        "maker": ["google"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/gemini/light.svg",
+          "sha256": "f55d2aecccfb9b520a8c5b8ae057bf8971bcb8159427e5c2b1a91ac3cf730485",
+          "size": [80, 80],
+          "from": {
+            "url": "https://www.gstatic.com/lamda/images/gemini_sparkle_aurora_33f86dc0c0257da337c63.svg",
+            "page": "https://gemini.google.com/",
+            "retrieved": "2026-12-26",
+            "sha256": "f56df33f86dc0c0257da337c63bf7ad68c0a1b27b796ec707e147984351bccb3"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/",
+      "conditions": [
+        "To use a Google product icon in your work, create a Partner Marketing Hub account to find assets and request permission through our approval form.",
+        "Use product icons only when necessary. For example, you could show a grid of products that are compatible with your services or show a product UI that indicates an action (like opening something in Google Docs).",
+        "Make sure your brand is more prominent than Google’s product icon.",
+        "Don’t incorporate a Google product icon out of context, without the proper information for your audience to understand what it means.",
+        "If you’re using our trademarks, include a legal line in the footer or other appropriate area of your product, website, or other materials.",
+        "Don’t remove, distort, or alter any element of a Google Brand Feature.",
+        "Don’t display any Google Brand Features as the most prominent element in your content.",
+        "Don’t display Google Brand Features in any manner that implies a relationship with, affiliation with, sponsorship by, or endorsement by Google."
+      ],
+      "terms": {
+        "url": "https://cloud.google.com/terms",
+        "clause": "The owner's Google Cloud terms §9 ask for written consent for the use of its brand features, except to state publicly that one is a customer, following its guidelines."
+      },
+      "attribution": "Google, Gemini, Google AI Studio, Google Antigravity and their logos are trademarks of Google LLC."
+    },
+    {
+      "id": "gemini-cli",
+      "owner": "Google",
+      "rightsHolder": "Google LLC",
+      "product": "Gemini CLI",
+      "shownFor": {
+        "source": ["gemini_cli"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/gemini-cli/light.png",
+          "sha256": "351e9f5b1bf863d738cd7be4ed040a625a1419450ae7fc490143e4042b7c2438",
+          "from": {
+            "url": "https://geminicli.com/icon.png",
+            "page": "https://geminicli.com/",
+            "retrieved": "2026-12-26",
+            "sha256": "351e9f5b1bf863d738cd7be4ed040a625a1419450ae7fc490143e4042b7c2438"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/",
+      "conditions": [
+        "To use a Google product icon in your work, create a Partner Marketing Hub account to find assets and request permission through our approval form.",
+        "Use product icons only when necessary. For example, you could show a grid of products that are compatible with your services or show a product UI that indicates an action (like opening something in Google Docs).",
+        "Make sure your brand is more prominent than Google’s product icon.",
+        "Don’t incorporate a Google product icon out of context, without the proper information for your audience to understand what it means.",
+        "If you’re using our trademarks, include a legal line in the footer or other appropriate area of your product, website, or other materials.",
+        "Don’t remove, distort, or alter any element of a Google Brand Feature.",
+        "Don’t display any Google Brand Features as the most prominent element in your content.",
+        "Don’t display Google Brand Features in any manner that implies a relationship with, affiliation with, sponsorship by, or endorsement by Google."
+      ],
+      "terms": {
+        "url": "https://policies.google.com/terms",
+        "clause": "The owner's terms of service (“Google content”) refer everyone who wants to use its branding or logos to its brand permissions page."
+      },
+      "attribution": "Google, Gemini, Google AI Studio, Google Antigravity and their logos are trademarks of Google LLC."
+    },
+    {
       "id": "github-copilot",
       "owner": "GitHub",
       "rightsHolder": "GitHub, Inc.",
@@ -959,6 +1278,92 @@
       }
     },
     {
+      "id": "google-ai-studio",
+      "owner": "Google",
+      "rightsHolder": "Google LLC",
+      "product": "Google AI Studio, Gemini API",
+      "shownFor": {
+        "provider": ["google"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/google-ai-studio/light.png",
+          "sha256": "fce776642fe351843afa508ff5391b5f395eb2346207b0c712837fda72798854",
+          "size": [83.9, 83.9],
+          "from": {
+            "url": "https://www.gstatic.com/images/branding/productlogos/ai_studio/v1/web-512dp/logo_ai_studio_color_1x_web_512dp.png",
+            "page": "https://aistudio.google.com/welcome",
+            "retrieved": "2026-12-26",
+            "sha256": "fce776642fe351843afa508ff5391b5f395eb2346207b0c712837fda72798854"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/",
+      "conditions": [
+        "To show that your product was built with Google APIs: Use plain text",
+        "To use a Google product icon in your work, create a Partner Marketing Hub account to find assets and request permission through our approval form.",
+        "Use product icons only when necessary. For example, you could show a grid of products that are compatible with your services or show a product UI that indicates an action (like opening something in Google Docs).",
+        "Make sure your brand is more prominent than Google’s product icon.",
+        "Don’t incorporate a Google product icon out of context, without the proper information for your audience to understand what it means.",
+        "If you’re using our trademarks, include a legal line in the footer or other appropriate area of your product, website, or other materials.",
+        "Don’t remove, distort, or alter any element of a Google Brand Feature.",
+        "Don’t display any Google Brand Features as the most prominent element in your content.",
+        "Don’t display Google Brand Features in any manner that implies a relationship with, affiliation with, sponsorship by, or endorsement by Google."
+      ],
+      "terms": {
+        "url": "https://developers.google.com/terms",
+        "clause": "The owner's API terms §6 allow the display of its brand features to promote or advertise the use of its APIs, following its guidelines."
+      },
+      "attribution": "Google, Gemini, Google AI Studio, Google Antigravity and their logos are trademarks of Google LLC."
+    },
+    {
+      "id": "grok-build",
+      "owner": "Grok Build",
+      "rightsHolder": "Anysphere, Inc.",
+      "product": "Grok Build (formerly Cursor), Grok Build TUI",
+      "shownFor": {
+        "client": ["cursor"],
+        "source": ["grok"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/grok-build/light.svg",
+          "sha256": "5ef3f24179497c86fdc9f80088ac5eb84689b7070529d1a3928b2bc6f6b68428",
+          "size": [64.8, 73.6],
+          "from": {
+            "url": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip",
+            "page": "https://cursor.com/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "c483c02f78eb2619778fdd959e72a9adfac4844854472cd2653d4cbfd60e4d71"
+          }
+        },
+        "dark": {
+          "file": "brands/grok-build/dark.svg",
+          "sha256": "9a5b451b9e07fc99ddee171e2adb3ea4cbef8faf36715d6cf9cc543efbcd4d10",
+          "size": [64.8, 73.6],
+          "from": {
+            "url": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip",
+            "page": "https://cursor.com/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "cd0e3e5d8991a4cdd4577f8896cd063105207665165c73e25a1ff918dd367eb7"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://cursor.com/brand",
+      "conditions": [
+        "Logos are available in 2D (default) and 2.5D (for larger applications), in horizontal lockup (preferred), vertical lockup, or separately as cube or wordmark.",
+        "Refer to us as Cursor. Not Cursor AI or Cursor Code."
+      ],
+      "terms": {
+        "url": "https://spacexsi.com/legal/terms-of-service",
+        "clause": "The owner's terms of service §4 ask for its permission for the use of its name, logos and trademarks."
+      }
+    },
+    {
       "id": "groq",
       "owner": "Groq",
       "rightsHolder": "Groq LLC",
@@ -992,6 +1397,30 @@
         "clause": "The owner's Trademark Policy, \"Prohibited Uses\", asks for a licence for the use of its logos in user interfaces."
       },
       "attribution": "Groq is a trademark of Groq LLC and/or its affiliates."
+    },
+    {
+      "id": "hetzner",
+      "owner": "Hetzner",
+      "rightsHolder": "Hetzner Online GmbH",
+      "product": "Hetzner",
+      "shownFor": {
+        "provider": ["hetzner"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/hetzner/light.png",
+          "sha256": "d448fabb65e44489bbfc3c1a2cae7a7b26f0e008aa8d65fb500a628cdb4e8f1b",
+          "from": {
+            "url": "https://www.hetzner.com/_resources/themes/hetzner/images/favicons/apple-icon-180x180.png",
+            "page": "https://www.hetzner.com/",
+            "retrieved": "2026-12-26",
+            "sha256": "d448fabb65e44489bbfc3c1a2cae7a7b26f0e008aa8d65fb500a628cdb4e8f1b"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
     },
     {
       "id": "heygen",
@@ -1042,6 +1471,36 @@
         "clause": "The owner's terms forbid the use of the trade marks and logos shown on its services."
       },
       "attribution": "HeyGen and the HeyGen logo are trademarks of HeyGen Technology, Inc. Kaeso is not affiliated with or endorsed by HeyGen."
+    },
+    {
+      "id": "hugging-face",
+      "owner": "Hugging Face",
+      "rightsHolder": "Hugging Face, Inc.",
+      "product": "Hugging Face Inference Providers, Text Generation Inference",
+      "shownFor": {
+        "provider": ["huggingface", "tgi"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/hugging-face/light.svg",
+          "sha256": "942cad1ccda905ac5a659dfd2d78b344fccfb84a8a3ac3721e08f488205638a0",
+          "size": [83.9, 84],
+          "from": {
+            "url": "https://huggingface.co/datasets/huggingface/brand-assets/resolve/main/hf-logo.svg",
+            "page": "https://huggingface.co/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "942cad1ccda905ac5a659dfd2d78b344fccfb84a8a3ac3721e08f488205638a0"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://huggingface.co/brand",
+      "conditions": [],
+      "terms": {
+        "url": "https://huggingface.co/terms-of-service",
+        "clause": "The owner's terms ask for its written permission to alter or reproduce its materials, its trademarks and logo among them."
+      }
     },
     {
       "id": "humansand",
@@ -1262,6 +1721,39 @@
       "ground": "light",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "conditions": []
+    },
+    {
+      "id": "ionos",
+      "owner": "IONOS",
+      "rightsHolder": "IONOS SE",
+      "product": "IONOS AI Model Hub",
+      "shownFor": {
+        "provider": ["ionos"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/ionos/light.svg",
+          "sha256": "bf0454a97d2c8a2f95a60c5120bcc6454a48963cfd23a8bd0a831b545cbf0ec6",
+          "from": {
+            "url": "https://cloud.ionos.com/favicon.svg",
+            "page": "https://cloud.ionos.com/managed/ai-model-hub",
+            "retrieved": "2026-12-26",
+            "sha256": "97da294e25287b9ae1b8a598e6469f07c5ee5795c5330d144d9563e6a596ea56"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [
+        "You may use the Marks in conjunction with the display of the IONOS Cloud Inc. Content and for the purpose of indicating that your Application was created using the Services.",
+        "You must immediately discontinue use of any Mark as specified by us at any time in writing.",
+        "Other than as specified in this Agreement, you may not use any trademark, service mark, trade name, or other business identifier of IONOS Cloud Inc. or its affiliates' prior written consent.",
+        "In addition, you agree not to misrepresent or embellish the relationship between us and you, for example, by implying that we support, sponsor, endorse, or contribute money to you or your business endeavors."
+      ],
+      "terms": {
+        "url": "https://cloud.ionos.com/terms-gtc/terms-enterprise-cloud/enterprise-terms",
+        "clause": "The terms of IONOS Cloud Inc. §6.3 allow its marks to show that an application was created with its services and ask for prior written consent for other uses."
+      }
     },
     {
       "id": "jan",
@@ -1749,6 +2241,95 @@
       }
     },
     {
+      "id": "minimax",
+      "owner": "MiniMax",
+      "rightsHolder": "MiniMax",
+      "product": "MiniMax API, MiniMax models",
+      "shownFor": {
+        "provider": ["minimax"],
+        "maker": ["minimax"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/minimax/light.png",
+          "sha256": "0aae2ffc825290a09480fc96764af962158fef670a7e8059c25b5413f0354489",
+          "from": {
+            "url": "https://platform.minimax.io/docs/mintlify-assets/_mintlify/favicons/minimax-cac98058/-WSO_KEoennf5XoM/_generated/favicon/android-chrome-192x192.png",
+            "page": "https://platform.minimax.io/docs/guides/models-intro",
+            "retrieved": "2026-12-26",
+            "sha256": "0aae2ffc825290a09480fc96764af962158fef670a7e8059c25b5413f0354489"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.minimax.io/brand-vi",
+      "conditions": [
+        "Any individual, team, partner, supplier, or third party using these assets must follow the specifications defined in these guidelines, including requirements relating to proportion, color, spacing, composition, placement, and application.",
+        "Brand assets may not be altered, distorted, separated, redesigned, sublicensed, or used in any way that may cause confusion, misrepresentation, inappropriate association, or damage to the MiniMax brand."
+      ],
+      "terms": {
+        "url": "https://platform.minimax.io/protocol/terms-of-service",
+        "clause": "MiniMax's terms ask for its prior written approval to use its trademarks, names or logo."
+      }
+    },
+    {
+      "id": "mistral",
+      "owner": "Mistral AI",
+      "rightsHolder": "Mistral AI",
+      "product": "Mistral AI API, Mistral models",
+      "shownFor": {
+        "provider": ["mistral"],
+        "maker": ["mistral"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/mistral/light.svg",
+          "sha256": "5aa0534fb52009c3ef9321544cd14d4b84ba34d4ee041abb3bdde9c3f2e765ca",
+          "size": [92.3, 92.3],
+          "drawn": [0.867, 0.617],
+          "from": {
+            "url": "https://mistral.ai/cms-media/api/documents/file/Mistral_Logos_2026.zip",
+            "page": "https://mistral.ai/brand/",
+            "retrieved": "2026-12-26",
+            "sha256": "5aa0534fb52009c3ef9321544cd14d4b84ba34d4ee041abb3bdde9c3f2e765ca"
+          }
+        },
+        "small": {
+          "file": "brands/mistral/small.svg",
+          "sha256": "66ceaf186f2075da38e5a3c2e46fc0015936e0cb57692d1f8ae0ba565354874d",
+          "from": {
+            "url": "https://mistral.ai/favicon.svg",
+            "page": "https://mistral.ai/",
+            "retrieved": "2026-12-26",
+            "sha256": "66ceaf186f2075da38e5a3c2e46fc0015936e0cb57692d1f8ae0ba565354874d"
+          }
+        }
+      },
+      "fit": "mark",
+      "minimum": {
+        "width": 20
+      },
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://mistral.ai/brand/",
+      "conditions": [
+        "Partners and collaborators are welcome to use our brand. We just ask that you treat it with the same care we do.",
+        "Respect clearspace guidelines",
+        "Prefer the gradient version",
+        "Do not stretch, deform, rotate",
+        "Do not modify the layout",
+        "Do not use old/unofficial versions",
+        "Do not recolor",
+        "Do not use on a colored background",
+        "Do not use a frame",
+        "For our symbol used in isolation, we can go a tad smaller, to 20 px width."
+      ],
+      "terms": {
+        "url": "https://legal.mistral.ai/terms/commercial-terms-of-service",
+        "clause": "The owner's commercial terms §14.4 ask for written approval in each case for the use of its name, logos or marks."
+      }
+    },
+    {
       "id": "mixedbread",
       "owner": "Mixedbread",
       "rightsHolder": "mixedbread ai inc.",
@@ -2043,6 +2624,40 @@
       "conditions": []
     },
     {
+      "id": "nvidia",
+      "owner": "NVIDIA",
+      "rightsHolder": "NVIDIA Corporation",
+      "product": "NVIDIA API catalog, NVIDIA NIM, Nemotron models",
+      "shownFor": {
+        "provider": ["nvidia", "nim"],
+        "maker": ["nvidia"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/nvidia/light.png",
+          "sha256": "e805a2f790c777fc04e636ef7783d2e999c073a6d4edacaff94d5243ceccaebf",
+          "from": {
+            "url": "https://docs.nvidia.com/apple-touch-icon.png",
+            "page": "https://docs.nvidia.com/nim/",
+            "retrieved": "2026-12-26",
+            "sha256": "e805a2f790c777fc04e636ef7783d2e999c073a6d4edacaff94d5243ceccaebf"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.nvidia.com/en-us/about-nvidia/legal-info/logo-brand-usage/",
+      "conditions": [
+        "Do not move or break the position of the eyemark and wordmark or scale them independently.",
+        "Do not modify colors of the logo with unapproved combinations.",
+        "Do not use NVIDIA branding (logo, names, visual style) in any way that implies affiliation, endorsements, or sponsorship that isn’t approved or where the relationship doesn’t exist."
+      ],
+      "terms": {
+        "url": "https://developer.nvidia.com/legal/terms",
+        "clause": "NVIDIA's developer terms ask for its prior written permission to use its trademarks."
+      }
+    },
+    {
       "id": "ollama",
       "owner": "Ollama",
       "rightsHolder": "Ollama Inc.",
@@ -2084,6 +2699,51 @@
       "licence": {
         "id": "MIT",
         "notice": "Copyright (c) Ollama"
+      }
+    },
+    {
+      "id": "openai",
+      "owner": "OpenAI",
+      "rightsHolder": "OpenAI OpCo, LLC",
+      "product": "OpenAI API, ChatGPT, Codex",
+      "shownFor": {
+        "provider": ["openai"],
+        "maker": ["openai"],
+        "client": ["chatgpt"],
+        "source": ["codex"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/openai/light.png",
+          "sha256": "20e104394082ee2d501a2bd118ec36b8ae8bcf75c8ab5dee51c3a361e34f6837",
+          "from": {
+            "url": "https://openai.com/apple-icon.png",
+            "page": "https://openai.com/",
+            "retrieved": "2026-12-26",
+            "sha256": "20e104394082ee2d501a2bd118ec36b8ae8bcf75c8ab5dee51c3a361e34f6837"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://openai.com/brand/",
+      "conditions": [
+        "The primary logos for ChatGPT and Codex combine the OpenAI Blossom with each product’s wordmark.",
+        "The Blossom can be used on its own in contexts that call for a standalone symbol.",
+        "The required clear space is built into every logo file. Do not remove or crop it. Always place the complete logo file, and keep the clear space free of all other elements.",
+        "Don’t use the old Blossom (identifiable by its uneven stroke widths)",
+        "Don’t use the logo over a busy image",
+        "Don’t apply unapproved colors, textures or effects to the logo",
+        "Do use the logo only when it directly relates to OpenAI services.",
+        "Do use the logo exactly as provided and acknowledge that it belongs to OpenAI.",
+        "Don’t use the logo without permission or outside OpenAI’s terms.",
+        "Don’t misrepresent your relationship with OpenAI, imply endorsement, or confuse users about sponsorship.",
+        "Don’t use the logo more prominently than your own or in unrelated contexts.",
+        "Don’t incorporate the logo into your own branding, trademark, or design a similar logo."
+      ],
+      "terms": {
+        "url": "https://openai.com/policies/services-agreement/",
+        "clause": "The owner's services agreement §10 asks for express prior written permission for the use of its name or logo on websites, media or marketing materials."
       }
     },
     {
@@ -2331,6 +2991,48 @@
       "conditions": []
     },
     {
+      "id": "perplexity",
+      "owner": "Perplexity",
+      "rightsHolder": "Perplexity AI, Inc.",
+      "product": "Perplexity API, Sonar models",
+      "shownFor": {
+        "provider": ["perplexity"],
+        "maker": ["perplexity"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/perplexity/light.svg",
+          "sha256": "32d5f2b5ffae72903bfb36fc7b8ad53a6afcbe8237053b294647f81d0cc80acd",
+          "size": [69.3, 73.9],
+          "from": {
+            "url": "https://frontend-cdn.perplexity.ai/_agi_assets/marketing/hub/brand/logos/perplexity-symbol-offblack.svg",
+            "page": "https://www.perplexity.ai/hub/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "32d5f2b5ffae72903bfb36fc7b8ad53a6afcbe8237053b294647f81d0cc80acd"
+          }
+        },
+        "dark": {
+          "file": "brands/perplexity/dark.svg",
+          "sha256": "26967015717048d9e8ddfc565600b2555937a3ad63e4f832d04ccb0aaa6fd49d",
+          "size": [69.3, 73.9],
+          "from": {
+            "url": "https://frontend-cdn.perplexity.ai/_agi_assets/marketing/hub/brand/logos/perplexity-symbol-offwhite.svg",
+            "page": "https://www.perplexity.ai/hub/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "26967015717048d9e8ddfc565600b2555937a3ad63e4f832d04ccb0aaa6fd49d"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.perplexity.ai/hub/brand",
+      "conditions": ["Off Black for light grounds, Off White for dark."],
+      "terms": {
+        "url": "https://www.perplexity.ai/hub/legal/terms-of-service",
+        "clause": "The owner's terms of service §5.2 ask for written permission for the use of a logo displayed on or through its services."
+      }
+    },
+    {
       "id": "pixverse",
       "owner": "PixVerse",
       "rightsHolder": "AIVORA PTE. LTD.",
@@ -2468,6 +3170,68 @@
       "fit": "tile",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "conditions": []
+    },
+    {
+      "id": "qwen",
+      "owner": "Alibaba Cloud",
+      "rightsHolder": "Alibaba Cloud",
+      "product": "Qwen models",
+      "shownFor": {
+        "maker": ["alibaba"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/qwen/light.svg",
+          "sha256": "24156c849c9124505e13b38c6583a9d5d85a1f57d996c324d967f480a4d88696",
+          "size": [70.3, 70.3],
+          "from": {
+            "url": "https://raw.githubusercontent.com/QwenLM/qwen-code/82d9ac31f8676f2bb01d50887fe99ebd8b6ce314/packages/web-shell/client/public/assets/icon.svg",
+            "page": "https://github.com/QwenLM/qwen-code/blob/82d9ac31f8676f2bb01d50887fe99ebd8b6ce314/packages/web-shell/client/public/assets/icon.svg",
+            "retrieved": "2026-12-26",
+            "sha256": "24156c849c9124505e13b38c6583a9d5d85a1f57d996c324d967f480a4d88696"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://qwen.ai/termsservice",
+        "clause": "Qwen's Terms of Service, part IV item 7, ask for its prior written consent to show or use its marks, Qwen and Alibaba among them."
+      },
+      "licence": {
+        "id": "Apache-2.0",
+        "notice": "Qwen Code (https://github.com/QwenLM/qwen-code), Apache License 2.0. The licence grants no trademark rights (§6)."
+      }
+    },
+    {
+      "id": "qwencloud",
+      "owner": "Alibaba Cloud",
+      "rightsHolder": "Alibaba Cloud",
+      "product": "QwenCloud",
+      "shownFor": {
+        "provider": ["alibaba"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/qwencloud/light.png",
+          "sha256": "62e243a18625234e123cedb321562554de2948e6034a23303087139097c4580d",
+          "from": {
+            "url": "https://github.com/QwenCloud.png?size=460",
+            "page": "https://github.com/QwenCloud",
+            "retrieved": "2026-12-26",
+            "sha256": "62e243a18625234e123cedb321562554de2948e6034a23303087139097c4580d"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://www.qwencloud.com/legal/terms-of-service",
+        "clause": "QwenCloud's terms §7.1 strictly prohibit the unauthorised copying, modification, use or publication of the QWENCLOUD, QWEN and ALIBABA marks and logos."
+      }
     },
     {
       "id": "recraft",
@@ -2756,6 +3520,39 @@
       ]
     },
     {
+      "id": "sambanova",
+      "owner": "SambaNova",
+      "rightsHolder": "Sambanova, Inc.",
+      "product": "SambaCloud",
+      "shownFor": {
+        "provider": ["sambanova"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/sambanova/light.png",
+          "sha256": "2621eabab0945bc71c1cb51ba034e2350ed19ac6fee2beaae88bdcf1cd1c4c84",
+          "size": [74.3, 67.1],
+          "from": {
+            "url": "https://sambanova.ai/hubfs/sambanova-favicon.png",
+            "page": "https://sambanova.ai/",
+            "retrieved": "2026-12-26",
+            "sha256": "2621eabab0945bc71c1cb51ba034e2350ed19ac6fee2beaae88bdcf1cd1c4c84"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [
+        "Nothing contained in the Site should be construed as granting, by implication, estoppel, or otherwise, any license or right in and to the trademarks.",
+        "Except for your informational, personal, non-commercial use as authorized above, you may not modify, reproduce or distribute the design or layout of the Site, or individual sections of the design or layout of the Site or sambanova logos, without sambanova’s written permission."
+      ],
+      "terms": {
+        "url": "https://sambanova.ai/terms-and-conditions",
+        "clause": "The owner's website terms §6 ask for written permission to reproduce its logos, and §5 grants no licence to its trademarks."
+      }
+    },
+    {
       "id": "scaleway",
       "owner": "Scaleway",
       "rightsHolder": "Scaleway SAS",
@@ -2877,6 +3674,44 @@
       "terms": {
         "url": "https://docs.siliconflow.com/en/legals/terms-of-service",
         "clause": "SiliconFlow's Terms of Service §2.3 grant no right to use its trademarks and logos without its prior written permission."
+      }
+    },
+    {
+      "id": "spacex",
+      "owner": "SpaceX",
+      "rightsHolder": "SpaceX Super Intelligence LLC",
+      "product": "Grok API",
+      "shownFor": {
+        "provider": ["xai"],
+        "maker": ["xai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/spacex/light.png",
+          "sha256": "7312bb15119adbe2bbd41f180381984ed588eeea538a8f9820213793bd28ac32",
+          "from": {
+            "url": "https://spacexsi.com/icon.png",
+            "page": "https://spacexsi.com/",
+            "retrieved": "2026-12-26",
+            "sha256": "7312bb15119adbe2bbd41f180381984ed588eeea538a8f9820213793bd28ac32"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://spacexsi.com/legal/brand-guidelines",
+      "conditions": [
+        "You may use SpaceXSI’s Marks only if you agree to the following terms:",
+        "Do: Use our Marks only to accurately refer to us or our services.",
+        "Do: Follow and observe these SpaceXSI Brand Guidelines, other guidelines we issue, and any updates.",
+        "Do: Make any changes to your use of our Marks that we may require after review.",
+        "Don’t: Use our Marks in any way that is unrelated to us or that could misrepresent your relationship with SpaceXSI, mislead, or imply our endorsement, approval, or sponsorship of you or your goods or services.",
+        "Don’t: Add anything in close proximity to our Marks in a way that creates an impression of a new mark.",
+        "By using our logos, you agree to the Usage Terms above and further agree to only use our logos exactly as provided at the download link below, without any alteration or adjustment."
+      ],
+      "terms": {
+        "url": "https://spacexsi.com/legal/terms-of-service-enterprise",
+        "clause": "The owner's enterprise terms §12 ask for written approval in each case for the use of its name, logos or marks."
       }
     },
     {
@@ -3031,6 +3866,91 @@
       "fit": "mark",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "conditions": []
+    },
+    {
+      "id": "tencent-cloud",
+      "owner": "Tencent",
+      "rightsHolder": "Tencent Cloud International Pte. Ltd.",
+      "product": "Tencent TokenHub",
+      "shownFor": {
+        "provider": ["tencent-tokenhub"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/tencent-cloud/light.svg",
+          "sha256": "bf1e6f4eb5f599d574624f8138dbbd01a9e03825e832eda5f1d6922fa40c78c2",
+          "size": [80, 58],
+          "from": {
+            "url": "https://raw.githubusercontent.com/TencentCloud/tencentcloud-monitor-grafana-app/aaf0b026bcd387e8719b333260892364856b89e2/src/img/tencent-cloud.svg",
+            "page": "https://github.com/TencentCloud/tencentcloud-monitor-grafana-app/blob/aaf0b026bcd387e8719b333260892364856b89e2/src/img/tencent-cloud.svg",
+            "retrieved": "2026-12-26",
+            "sha256": "572e1abf6d2a4be854845b55219e8d0661f79b325f0659b5439dddb37a304a8a"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://www.tencentcloud.com/document/product/301/9248",
+        "clause": "Tencent Cloud's terms say one shall not use Tencent's trademarks, names or logos without its prior written consent."
+      }
+    },
+    {
+      "id": "tencent-hunyuan",
+      "owner": "Tencent",
+      "rightsHolder": "Tencent",
+      "product": "Tencent Hunyuan models",
+      "shownFor": {
+        "maker": ["tencent"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/tencent-hunyuan/light.svg",
+          "sha256": "cfa06cea5f20a13cff7af5f22dc164fffd2d31d5318e859d42b86b17ec6c6916",
+          "size": [67.7, 65.4],
+          "from": {
+            "url": "https://cdn-front.hy.tencent.com/logo.svg",
+            "page": "https://hunyuan.tencent.com/",
+            "retrieved": "2026-12-26",
+            "sha256": "564d1900032b018e8ffb4760608aa913a30d5a1717a6c1e72472395dfdd47e71"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "together-ai",
+      "owner": "Together AI",
+      "rightsHolder": "Together Computer, Inc.",
+      "product": "Together AI API",
+      "shownFor": {
+        "provider": ["togetherai"],
+        "maker": ["togetherai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/together-ai/light.svg",
+          "sha256": "b18582cd40563c41a3103321a9dfdac57f416303e777782e551c28d5e6e6e725",
+          "size": [70.2, 65.4],
+          "from": {
+            "url": "https://cdn.prod.website-files.com/69654e88dce9154b5f1206dd/69a6dad66e8b98c718262888_together-ai-logo-suite.zip",
+            "page": "https://www.together.ai/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "edf757b7bc10f86da65ba32ee2d02193cf952414aeb7bbbb69daaf9c2c927f80"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.together.ai/brand",
+      "conditions": ["You may not use Company name, logo, or trademarks without the Company’s prior written consent."],
+      "terms": {
+        "url": "https://www.together.ai/terms-of-service",
+        "clause": "The owner's terms §14 ask for prior written consent for the use of its name, logo and trademarks."
+      }
     },
     {
       "id": "topaz-labs",
@@ -3291,6 +4211,66 @@
       ]
     },
     {
+      "id": "volcengine",
+      "owner": "Volcengine",
+      "rightsHolder": "Beijing Volcano Engine Technology Co., Ltd.",
+      "product": "Volcengine Ark",
+      "shownFor": {
+        "provider": ["volcengine"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/volcengine/light.svg",
+          "sha256": "daaaf4160212692d89398defb7dc812777ad1427379d497423e802a2acd20b46",
+          "size": [77, 77.1],
+          "from": {
+            "url": "https://res.gcloudcache.com/volc-fe/console-ark/ark-new-main/arkIcon.svg",
+            "page": "https://console.volcengine.com/ark",
+            "retrieved": "2026-12-26",
+            "sha256": "daaaf4160212692d89398defb7dc812777ad1427379d497423e802a2acd20b46"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://docs.volcengine.com/docs/legal-agreements/volcano-engine-termsof-service",
+        "clause": "Volcengine's terms §5.1 ask for written consent to show or use the marks of Volcengine and its affiliates."
+      }
+    },
+    {
+      "id": "voyage-ai",
+      "owner": "Voyage AI",
+      "rightsHolder": "Voyage AI Innovations, Inc.",
+      "product": "Voyage AI API",
+      "shownFor": {
+        "provider": ["voyage"],
+        "maker": ["voyage"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/voyage-ai/light.svg",
+          "sha256": "dd27eee6d8329528f1fba7b86e0b4bf57389d081ce53a4e1d76bef036d1499ff",
+          "from": {
+            "url": "https://www.voyageai.com/icon.svg",
+            "page": "https://www.voyageai.com/",
+            "retrieved": "2026-12-26",
+            "sha256": "dd27eee6d8329528f1fba7b86e0b4bf57389d081ce53a4e1d76bef036d1499ff"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [
+        "Except as expressly provided in these Terms of Use, no part of the Site and no Content or Marks may be copied, reproduced, aggregated, republished, uploaded, posted, publicly displayed, encoded, translated, transmitted, distributed, sold, licensed, or otherwise exploited for any commercial purpose whatsoever, without our express prior written permission."
+      ],
+      "terms": {
+        "url": "https://www.voyageai.com/tos",
+        "clause": "The owner's terms §21 ask for prior written permission for any commercial use of its marks and logos."
+      }
+    },
+    {
       "id": "writer",
       "owner": "Writer",
       "rightsHolder": "WRITER, Inc.",
@@ -3391,36 +4371,48 @@
         "id": "Apache-2.0",
         "notice": "Copyright 2022-2026 Xinference Holdings Pte. Ltd"
       }
+    },
+    {
+      "id": "z-ai",
+      "owner": "Z.ai",
+      "rightsHolder": "Z.ai",
+      "product": "Z.ai API, GLM models",
+      "shownFor": {
+        "provider": ["zai"],
+        "maker": ["zai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/z-ai/light.svg",
+          "sha256": "8007cd9e09717e42283db3591f82ed970a3200a0892ae91e1af9f2ef12e85642",
+          "from": {
+            "url": "https://mintcdn.com/zhipu-32152247/B_E8wI-eiNa1QlPV/logo/dark.svg",
+            "page": "https://docs.z.ai/",
+            "retrieved": "2026-12-26",
+            "sha256": "8007cd9e09717e42283db3591f82ed970a3200a0892ae91e1af9f2ef12e85642"
+          }
+        },
+        "dark": {
+          "file": "brands/z-ai/dark.svg",
+          "sha256": "7cd55190ba09ac2d83beef15a9454f55e2df416fb3e6ea02a5f5416df0a39c12",
+          "from": {
+            "url": "https://mintcdn.com/zhipu-32152247/B_E8wI-eiNa1QlPV/logo/light.svg",
+            "page": "https://docs.z.ai/",
+            "retrieved": "2026-12-26",
+            "sha256": "7cd55190ba09ac2d83beef15a9454f55e2df416fb3e6ea02a5f5416df0a39c12"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://docs.z.ai/legal-agreement/terms-of-use",
+        "clause": "Z.ai's Terms of Use, part V item 2, ask for its prior written consent to use, copy or display its trademarks, names and logos."
+      }
     }
   ],
   "named": [
-    {
-      "id": "ai-studio-icon",
-      "owner": "Google",
-      "product": "Google AI Studio, Gemini API",
-      "shownFor": {
-        "provider": ["google"]
-      },
-      "fingerprints": ["f14def2a1a652a0ed5a6799bcba069325746d4b743b4cb1f6ea27edcb6224bc4", "0ea0bb35662e918210b3a1e54c89eac35414dc9408a1f4dbb478765b0d44c8f6"]
-    },
-    {
-      "id": "anthropic-symbol",
-      "owner": "Anthropic",
-      "product": "Claude API",
-      "shownFor": {
-        "provider": ["anthropic"]
-      },
-      "fingerprints": ["667dbbe2757fbf2728d9915fb22891db4735cec06960c800fe3f78c2fdd7cc5c"]
-    },
-    {
-      "id": "antigravity-mark",
-      "owner": "Google",
-      "product": "Antigravity",
-      "shownFor": {
-        "source": ["antigravity"]
-      },
-      "fingerprints": ["871cfb1d88f0e3fd33d6301afaabf1b326b839e94e0e96d1be3b082038c48c9e"]
-    },
     {
       "id": "bedrock-service-icon",
       "owner": "Amazon Web Services",
@@ -3429,46 +4421,6 @@
         "provider": ["amazon-bedrock"]
       },
       "fingerprints": []
-    },
-    {
-      "id": "claude-code-mark",
-      "owner": "Anthropic",
-      "product": "Claude Code",
-      "shownFor": {
-        "source": ["claude_code"]
-      },
-      "fingerprints": ["02f35c1348fb49b088ec071ee2055ca525fac9f46469c9c0059c69aa7049b4e7"]
-    },
-    {
-      "id": "claude-spark",
-      "owner": "Anthropic",
-      "product": "Claude, Claude Code",
-      "shownFor": {
-        "client": ["claude"]
-      },
-      "fingerprints": ["0442033dcc3824e52ffb0a07849c46becbeeacd75d1287f9081c00510e3bbf84"]
-    },
-    {
-      "id": "codex-mark",
-      "owner": "OpenAI",
-      "product": "Codex",
-      "shownFor": {
-        "source": ["codex"]
-      },
-      "fingerprints": ["667c7f51889219b60d4b67260502b52583a29c188bde0c38fe5ac0123ce30f76"]
-    },
-    {
-      "id": "cohere-symbol",
-      "owner": "Cohere",
-      "product": "Cohere API, Cohere models",
-      "shownFor": {
-        "provider": ["cohere"]
-      },
-      "fingerprints": [
-        "356887b3dc90de85cc73966baaf4469447d1dfe47e918fd651e65796a3513804",
-        "6f4a04e55c164c084fd36bd6ccdc2c9d9919e579fae48d6ce55602b63af92f6d",
-        "794c2053abf7bfdd5dc87b76da185d3a5185b3672aae09d2c50b8bfcb50aebd7"
-      ]
     },
     {
       "id": "dolphin-disc",
@@ -3480,83 +4432,6 @@
       "fingerprints": ["0fef51305d46cab68d1dd431e23812b3272d4f629cfad1acbd6cc1bf2c5c9be6", "9e5b210b4ba71f3195596d2d930a67981f5ea2ed8c56a71056618815dd3cac8c"]
     },
     {
-      "id": "elevenlabs-icon",
-      "owner": "ElevenLabs",
-      "product": "ElevenLabs API",
-      "shownFor": {
-        "provider": ["elevenlabs"]
-      },
-      "fingerprints": ["b50975f2a980f92a0494ebe7f170386cf9c2ae40fd6e076f100c0cc6b36a4b24"]
-    },
-    {
-      "id": "gemini-cli-mark",
-      "owner": "Google",
-      "product": "Gemini CLI",
-      "shownFor": {
-        "source": ["gemini_cli"]
-      },
-      "fingerprints": ["c3e6365323331896e605ac5cfaf6c0995b8fc4953f72c96bcd97bdd4769b6c09"]
-    },
-    {
-      "id": "gemini-icon",
-      "owner": "Google",
-      "product": "Gemini Enterprise Agent Platform, Gemini models",
-      "shownFor": {
-        "provider": ["gemini-agent-platform"]
-      },
-      "fingerprints": [
-        "6a38bb75eb3833548243b1850f39e9eb78b78826cddb51328071d8659841ee5e",
-        "8fb5832dd92adb951c4b5ae73b5d28530e1ffc535c7b940b1f4bc8a80e10d844",
-        "6a503ef5de27c22aa15b5e2d9fc93080b0f7cdbe97aff6768add3e62a4adac38",
-        "cf915d9a19f5ebb0a23aa04f907decfac4ff923fb1621d48bb562ae0617d2154"
-      ]
-    },
-    {
-      "id": "grok-build-cube",
-      "owner": "Grok Build",
-      "product": "Grok Build, Grok Build TUI",
-      "shownFor": {
-        "client": ["cursor"],
-        "source": ["grok"]
-      },
-      "fingerprints": ["85eaa79be69a55d712a4843bf8d65a217d0e5b648177c8e5f2ad67fe9a46d9ad"]
-    },
-    {
-      "id": "huggingface-logo",
-      "owner": "Hugging Face",
-      "product": "Hugging Face Inference Providers, Text Generation Inference",
-      "shownFor": {
-        "provider": ["huggingface", "tgi"]
-      },
-      "fingerprints": ["df6a026ec71c2c910dfa4c7aa57118c7632eb0a180f177439141d6b60b0db9e0"]
-    },
-    {
-      "id": "hunyuan-symbol",
-      "owner": "Tencent",
-      "product": "Tencent Hunyuan models",
-      "shownFor": {
-        "maker": ["tencent"]
-      },
-      "fingerprints": [
-        "14c301da52d1ed81f8eba27797c710389032849377d2f52e2aba7677eee480b2",
-        "c3d3a0b96e8a37ac2d5bc09b1e85db9a96d766bc50c26057572ac2a833c922c6",
-        "5b798f5881f2174312d0916acfadf65320785984da18e4cccbae1a78515bb391",
-        "7fb3bd3234bf488243d15c25e6ba18a71342398f8509bb9b492b8f5e8d11db7f",
-        "02fb58d7bc437aeb62e553e90222fc3c4f0acd1e9a427c6040baae85d067c505",
-        "64cc8d94d959cf00f007ba7582bfaa817a9ce64f325a2f07fe80a26f80690943",
-        "f007e7c1376effc4b433a143756ba38300584523ec1d6e33f147c10cbae2ffbb"
-      ]
-    },
-    {
-      "id": "ionos-wordmark",
-      "owner": "IONOS",
-      "product": "IONOS AI Model Hub",
-      "shownFor": {
-        "provider": ["ionos"]
-      },
-      "fingerprints": ["bc1d864a3dafd29ff85e087ce2eea47ea361f7db87679bbe26e57c3ad216feb7"]
-    },
-    {
       "id": "kt-logo",
       "owner": "KT",
       "product": "KT models",
@@ -3564,30 +4439,6 @@
         "maker": ["kt"]
       },
       "fingerprints": ["8ac791f6e6c643426f3172a1495cdecd02c9f066ae3220a7a1811fefa7e431a3", "cd25bb00cae11786743012e30296f2627ebeb4990fe9455e9d0395daa9eb3e7c"]
-    },
-    {
-      "id": "minimax-symbol",
-      "owner": "MiniMax",
-      "product": "MiniMax API, MiniMax models",
-      "shownFor": {
-        "provider": ["minimax"]
-      },
-      "fingerprints": ["ed60ba6f69a65ec994844df501c9dd29c4e7b2e072f313ba8907b8a6bc2b6f6c"]
-    },
-    {
-      "id": "mistral-icon",
-      "owner": "Mistral AI",
-      "product": "Mistral AI API, Mistral models",
-      "shownFor": {
-        "provider": ["mistral"]
-      },
-      "fingerprints": [
-        "3fcca80c2fb4279ff30036d45a1575cd2e557ab0b8bcae88c27d97688d1717e8",
-        "430da8f65168f5115ee9e66f8589914153ecf547b68f2ad55e8c3ea2edbe46a8",
-        "206d7d84b09dd05e1430e4a09a07dca10a306f4ec51ef8e9bcc7bc66bb2aa72c",
-        "4e5f29e68b28a58abfcf04d233b21eb3c352f41e32e41e47f6b09afb078e700a",
-        "3b04e500267db1469d20808d80632e783a6a623f4f7f7edd86bd88c16e0e3027"
-      ]
     },
     {
       "id": "mlx-lm",
@@ -3608,34 +4459,6 @@
       "fingerprints": ["72333ca0f8b8dad7c18f002e6a2f8472c9755ba891c101568f3cb9a478004c0d"]
     },
     {
-      "id": "nvidia-eye",
-      "owner": "NVIDIA",
-      "product": "NVIDIA API catalog, NVIDIA NIM, Nemotron models",
-      "shownFor": {
-        "provider": ["nvidia", "nim"]
-      },
-      "fingerprints": ["4b52327ee55a81d74d8e829aa1bdb61fd290ace92de61bc3a03131a769054383"]
-    },
-    {
-      "id": "openai-blossom",
-      "owner": "OpenAI",
-      "product": "OpenAI API, ChatGPT",
-      "shownFor": {
-        "provider": ["openai"],
-        "client": ["chatgpt"]
-      },
-      "fingerprints": ["7eaae18573387eb2cc2f51a0e17b5019458c4bcb9e9f68ef0d8dd6658d1776ff"]
-    },
-    {
-      "id": "perplexity-symbol",
-      "owner": "Perplexity",
-      "product": "Perplexity API, Sonar models",
-      "shownFor": {
-        "provider": ["perplexity"]
-      },
-      "fingerprints": ["a1f322a1a9848131c639e2036ca9b9bdf91fdad4678ea9860a3d093465b2706f"]
-    },
-    {
       "id": "pfnet-symbol",
       "owner": "Preferred Networks",
       "product": "Preferred Networks models",
@@ -3643,22 +4466,6 @@
         "maker": ["pfnet"]
       },
       "fingerprints": ["0eb13cb527faff75b7d99c0f1baf86f4d7bdfd94f4f9927f85deddd45fee5f06", "3b555f0ef3cf6533762ed17f285e3ed0c237971003337c53114858d83e971c28"]
-    },
-    {
-      "id": "qwen-symbol",
-      "owner": "Alibaba Cloud",
-      "product": "QwenCloud, Qwen models",
-      "shownFor": {
-        "provider": ["alibaba"]
-      },
-      "fingerprints": [
-        "2ca03702c38072a6a036efb9149c30d988df066449a9d8f952ae8c9c8a38c48f",
-        "f15fc763a85960072d443ada91dbd4426ea3c155a0499b71f29bcac7ca828a96",
-        "2298b6801625aa94b05f9c0bafac84299b0d3bfeb029bc07850ca52e2b1f34a1",
-        "ce4a557ffc25f335312173507f7b9e232eb9cd0b96a7b6acba1002f93c66d074",
-        "1126afee9dd3a4519f2c3246a8f0fdfa0a16bf0617180f3d13e2aa83dd11ade1",
-        "8e8493ff00192f29238c73c8c22f7837b119c853b6ba2deec5a00d8d010d93c8"
-      ]
     },
     {
       "id": "sakana-fish",
@@ -3670,49 +4477,6 @@
       "fingerprints": ["3ca7972392dd8ae93ca861c6b6394607a40734b3c14afe045b9a97a2a751c51a"]
     },
     {
-      "id": "sambanova-ribbon",
-      "owner": "SambaNova",
-      "product": "SambaCloud",
-      "shownFor": {
-        "provider": ["sambanova"]
-      },
-      "fingerprints": [
-        "01b41f78d1c685b64e158dfa20be541c6c441655260d63b3efab5eb44c61dfaf",
-        "e04c22b584ce79f11d0afb59490f728820a828769337031730348e2949becd7e",
-        "9475087eca65ab31d98bf88afa08f1cbf036f5a8c9ead2dc3bed3887f64f7e70",
-        "188049d7d5767dfef05370d759b276fcd6b4c923e06147afc306e45788842c90",
-        "fb01383efa0e29bfef43f7ef9e10fb3605242df84c1309e3e9dc7ed7e407a65b",
-        "17a7eb6a5fb3e8baa42b5b619c903cd16938bc5ab4bb5efffc189ea76ea4292c",
-        "2180ef8f55bd05f161c48c9e7d63f1cfac018d8bc926f5b8e0b5ba316d3a3d85",
-        "436220cfc84eb2a5ccb2a696e7d832aa1a0bc4ede812bf63a4d74676ed587a40",
-        "b0a4f936d924426f0f67cf85e6f15dbb70f55e190c17381a763aabde19ab18e0",
-        "6b1947f409c6e1e7dfd5a90d1d4f740f222342d9ed2873667feadca249648b79",
-        "4691c68e32b6eae924e16eccfaf8abaef3fc3ea2c814d2b1f4276dbbf72aa718",
-        "648fc08989d57acfb418a68a48a48894e848309abd3c1468eb756bd70b6fc95e",
-        "a8e28abae453310c09c71dc0ea98e22652230ef5528f61169e57189efb56eba9",
-        "d54c2122d8138955666177a4cfbfc1f4b69ed2762a8179557d3b31a0fd9091b4",
-        "777b6afdb24ff2103fed4948ec595e15cd4e1df446619a1d7a6cb8aa029a64a3",
-        "9e2ffe39055cb65b7c0a9f955af6bb91fa9871ec96120c3decae953526093db8",
-        "a8fc41352d8299e6f9c6d3ad7698bd1294ae7befd21e8b4baf51dc5f75c694ea",
-        "29f1d98968e503161454d28719b2b2167e6a749338b7997eed94897fdc5d3c6e",
-        "8f4a4a8fd1abb0238275bf03ddd27f41f0e01e829af5903d4a706dfed5593874",
-        "6ef80d194373cdd14f08eb5ac06074f1b2def1149d84455185678a5e8c4c4fe8",
-        "cf8b0e19c5bf6ab76201de3ac749d091f9f15c164fa4ebca3120cf0a6108dfc0",
-        "f5988488fdd093c2d53d9f3b0550513d444fa38813587fc9d961b7bbbe3bb061",
-        "53fac7b6efc2984c46c42491c0d65cceccea13022755ab58e454f2e63f3adcb6",
-        "be66bc61f121183aced458c4c3ae1dd2cf98bc1039b494d543940c8b9f082b9c"
-      ]
-    },
-    {
-      "id": "spacex-x",
-      "owner": "SpaceX",
-      "product": "Grok API, Grok models",
-      "shownFor": {
-        "provider": ["xai"]
-      },
-      "fingerprints": ["48f19ca88ec082ed9a2ec5d221864e9c8b040d2ed55f7ee1717258820079ff6d"]
-    },
-    {
       "id": "tabbyapi-cat",
       "owner": "TabbyAPI",
       "product": "TabbyAPI",
@@ -3722,19 +4486,6 @@
       "fingerprints": ["2b7d734d2dc576df119330d93438ff31cfb8c67d5e0e969374a18c161b604ad8"]
     },
     {
-      "id": "tencent-cloud-symbol",
-      "owner": "Tencent",
-      "product": "Tencent TokenHub",
-      "shownFor": {
-        "provider": ["tencent-tokenhub"]
-      },
-      "fingerprints": [
-        "01623a71116f944a898cca857f2f25238e9ea8140142481c1d09e3331811a381",
-        "501c9bd5eb969cbab6629cafe03cc0680549ce02070811d9ce668a71b2c6afbb",
-        "783d33d3cab6deb6529b25b7aefa25aea6230618d9daa1791d2a8466480fae18"
-      ]
-    },
-    {
       "id": "thinkingmachines-wordmark",
       "owner": "Thinking Machines",
       "product": "Thinking Machines models",
@@ -3742,50 +4493,6 @@
         "maker": ["thinkingmachines"]
       },
       "fingerprints": ["b131580c975930890e85f21093d66d2056f75ba4212af788b10c393d71a6d32e"]
-    },
-    {
-      "id": "together-symbol",
-      "owner": "Together AI",
-      "product": "Together AI API",
-      "shownFor": {
-        "provider": ["togetherai"]
-      },
-      "fingerprints": [
-        "ae98b00e27c8dc86545c69bb3b4ca2c5ae3321e9858fb6ec3f0f791e9d4f7a62",
-        "66fd78a712813d523c24c03df27e44d8ec34722435d6ffd616af20c5f9adb5c7",
-        "4d3f0bd68834b6a3c9a492cc0ddb092e6b92ab84118bd63d62af9b73d7ad122f"
-      ]
-    },
-    {
-      "id": "volcengine-peaks",
-      "owner": "Volcengine",
-      "product": "Volcengine Ark",
-      "shownFor": {
-        "provider": ["volcengine"]
-      },
-      "fingerprints": [
-        "d3a7447402b6f698ca844c4f66aee63ca7f375db91181510aa2873fb5678ffd3",
-        "5f77875ff453c37e9fb0764d4075479c65e474028df78173dfc9a89392248b96",
-        "ece8891be4e2b02d68e95ff8cffaeb67f72165254e5ad8ec25a5527a160e6a1c"
-      ]
-    },
-    {
-      "id": "voyage-v",
-      "owner": "Voyage AI",
-      "product": "Voyage AI API",
-      "shownFor": {
-        "provider": ["voyage"]
-      },
-      "fingerprints": ["77db6f676af7bf02815d89c4ac9cd8ab70d35ace9d95f7aeb09701f2ab23056c"]
-    },
-    {
-      "id": "zai-z",
-      "owner": "Z.ai",
-      "product": "Z.ai API, GLM models",
-      "shownFor": {
-        "provider": ["zai"]
-      },
-      "fingerprints": ["553bcc2936347bf2298ebb6d67966b6354154c4c6b6bb8cea753e004a343e9ce"]
     }
   ],
   "retired": [
