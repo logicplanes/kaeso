@@ -1805,3 +1805,36 @@ async fn refusals_for_what_no_sign_in_holds_name_the_console() {
         removed.err
     );
 }
+
+#[tokio::test]
+async fn an_invitation_no_email_leaves_for_is_not_said_to_be_on_its_way() {
+    for (name, sends) in [("invites", true), ("invites-unsent", false)] {
+        let stand = stand(name, move |seen| {
+            match (seen.method.as_str(), seen.path.as_str()) {
+                ("POST", p) if p == org_path("invites") => Some(ok(json!({
+                    "id": "inv_1", "email": "lin@example.com", "status": "pending",
+                    "role": { "id": "member", "kind": "builtin", "name": "Member" },
+                    "sends_email": sends, "expires_at": "2026-11-05T12:00:00Z",
+                }))),
+                _ => scope(seen),
+            }
+        })
+        .await;
+        let invite = stand
+            .run(&["invite", "create", "lin@example.com", "--role", "member"])
+            .await;
+        assert_eq!(invite.code, 0, "{}", invite.err);
+        assert_eq!(
+            invite.out.contains("on its way by email"),
+            sends,
+            "{}",
+            invite.out
+        );
+        assert_eq!(
+            invite.out.contains("this install sends no email"),
+            !sends,
+            "{}",
+            invite.out
+        );
+    }
+}

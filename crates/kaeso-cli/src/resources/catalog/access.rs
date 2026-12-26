@@ -469,6 +469,14 @@ fn invite_fields() -> Vec<Col> {
     ]
 }
 
+fn not_emailed() -> String {
+    t(
+        "The invitation is there, but this install sends no email, so nobody is told. Its operator prints the link with `kaeso-instance user invite-link <email>` where the gateway runs.",
+        "Die Einladung liegt bereit, aber diese Installation verschickt keine E-Mails, daher erfährt niemand davon. Den Link gibt ihr Betreiber mit `kaeso-instance user invite-link <email>` dort aus, wo das Gateway läuft.",
+        "邀请已创建，但此实例不发送邮件，因此不会通知任何人。运维人员可在网关运行的位置执行 `kaeso-instance user invite-link <email>` 打印链接。",
+    )
+}
+
 pub fn invite() -> Group {
     let one = || {
         Param::arg(
@@ -527,7 +535,8 @@ pub fn invite() -> Group {
                 "Invited; the invitation is on its way by email.",
                 "Eingeladen; die Einladung ist per E-Mail unterwegs.",
                 "已邀请；邀请邮件已发出。",
-            )),
+            ))
+            .done_unless("/sends_email", not_emailed()),
     )
     .cmd(
         act(
@@ -542,7 +551,8 @@ pub fn invite() -> Group {
             invite_fields(),
             t("Sent again.", "Erneut gesendet.", "已重新发送。"),
         )
-        .param(one()),
+        .param(one())
+        .done_unless("/sends_email", not_emailed()),
     )
     .cmd(delete(INVITE, "orgs/{org}/invites/{invite}").param(one()))
 }

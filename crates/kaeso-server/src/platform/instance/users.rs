@@ -238,11 +238,7 @@ pub async fn invite(
         .ok_or_else(|| ApiError::not_found("invite"))?;
     Ok((
         StatusCode::CREATED,
-        Json(InviteView::from_row(
-            &row,
-            ctx.now,
-            &crate::platform::grants::RoleBook::default(),
-        )),
+        Json(invite_view(&state, &row, ctx.now)),
     ))
 }
 
@@ -274,8 +270,13 @@ async fn send_invite(state: &AppState, ctx: &Ctx, email: &str, token: &str) -> A
     Ok(())
 }
 
-fn invite_view(row: &invites::Invite, now: time::OffsetDateTime) -> InviteView {
-    InviteView::from_row(row, now, &crate::platform::grants::RoleBook::default())
+fn invite_view(state: &AppState, row: &invites::Invite, now: time::OffsetDateTime) -> InviteView {
+    InviteView::from_row(
+        row,
+        now,
+        &crate::platform::grants::RoleBook::default(),
+        state.mailer.sends(),
+    )
 }
 
 fn invite_param(invite: &str) -> ApiResult<InviteId> {
@@ -311,7 +312,7 @@ pub async fn invites(
         &page,
         rows,
         |i| i.id,
-        |i| invite_view(&i, now),
+        |i| invite_view(&state, &i, now),
     )))
 }
 
@@ -362,7 +363,7 @@ pub async fn resend_invite(
     let row = invites::get(&state.pg, None, id.uuid())
         .await?
         .ok_or_else(|| ApiError::not_found("invite"))?;
-    Ok(Json(invite_view(&row, ctx.now)))
+    Ok(Json(invite_view(&state, &row, ctx.now)))
 }
 
 #[utoipa::path(

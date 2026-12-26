@@ -52,6 +52,15 @@ describe("price list files", () => {
     ]);
   });
 
+  it("leave a percentage that is in force already as it is, also in a file without notes", () => {
+    const known = [row({ current: version({ percent: "80" }) })];
+    const file = (percent: string) => `provider,model_id,starts_at,percent\nopenai,gpt-4o,2026-12-01T00:00:00Z,${percent}`;
+    expect(parsePricesCsv(file("80.0"), NOW, known)).toMatchObject({ sets: [], unchanged: 1, problem: null });
+    expect(parsePricesCsv(file("75"), NOW, known)).toMatchObject({ sets: [{ provider: "openai", model_id: "gpt-4o", percent: "75" }], unchanged: 0 });
+    const noted = [row({ current: version({ percent: "80", note: "Contract" }) })];
+    expect(parsePricesCsv(file("80"), NOW, noted).unchanged, "it takes the note away").toBe(0);
+  });
+
   it("read quoted cells with commas, quotes and line breaks, and Windows line ends", () => {
     expect(csvRows('a,"b,c","say ""hi""\nthere"\r\n1,2,3\r\n')).toEqual([
       ["a", "b,c", 'say "hi"\nthere'],

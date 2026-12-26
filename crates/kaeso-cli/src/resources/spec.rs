@@ -344,6 +344,8 @@ pub struct Cmd {
     pub view: View,
     pub confirm: Option<fn(&str) -> String>,
     pub done: Option<String>,
+    /// What to say instead of `done` when this field of the answer is `false`.
+    pub not_done: Option<(&'static str, String)>,
     pub body: bool,
     pub fixed: Vec<(&'static str, Value)>,
     pub names: Vec<Names>,
@@ -377,6 +379,7 @@ impl Cmd {
             view,
             confirm: None,
             done: None,
+            not_done: None,
             body: false,
             fixed: Vec::new(),
             names: Vec::new(),
@@ -420,6 +423,11 @@ impl Cmd {
 
     pub fn done(mut self, done: String) -> Cmd {
         self.done = Some(done);
+        self
+    }
+
+    pub fn done_unless(mut self, field: &'static str, instead: String) -> Cmd {
+        self.not_done = Some((field, instead));
         self
     }
 

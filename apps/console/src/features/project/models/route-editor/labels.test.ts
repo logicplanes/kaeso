@@ -181,6 +181,8 @@ describe("classify labels", () => {
     expect(classifyTitle(classify(["simple", "complex"]))).toBe("simple 或 complex");
     expect(classifyTitle(classify(["code", "writing", "math"]))).toBe("code、writing 或 math");
     expect(orList(["中国", "日本"])).toBe("中国或日本");
+    expect(orList(["simple", ""]), "a label still without a name").toBe("simple 或");
+    expect(orList(["", "simple"])).toBe("或 simple");
   });
 
   it("say what each step reads, why a request took Else, and what each problem needs", () => {

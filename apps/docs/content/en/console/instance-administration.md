@@ -84,7 +84,7 @@ When something is wrong with the gateway's server or stores, or a setting is lik
 | `KAESO_POSTGRES_POOL_SIZE` | All gateways together may open more connections than PostgreSQL's `max_connections`. Behind a pooler such as PgBouncer, which shares the server's connections, that is fine |
 | `KAESO_SMTP_FROM` | Emails are sent from an address at `localhost` |
 | `KAESO_SMTP_TLS` | The SMTP password goes unencrypted to a server outside this network |
-| `KAESO_MAIL_TRANSPORT` | Passwords are off and sign-in links only go to the log |
+| `KAESO_MAIL_TRANSPORT` | Passwords are off and the install sends no sign-in links |
 
 **Model data** shows the data from [KPMR](../kpmr/index.md) in use: its source, when it was fetched, how many models it holds, whether it syncs automatically, and the last sync and its error, if any. The gateway keeps the data current by itself; only the [configuration](../self-hosting/configuration.md#kpmr) changes how. **Sync now** fetches it at once and says how many prices changed; it needs automatic sync on. If KPMR can't be reached, the current data stays in use.
 

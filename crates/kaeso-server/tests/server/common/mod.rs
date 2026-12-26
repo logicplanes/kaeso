@@ -224,6 +224,24 @@ impl App {
         App::from_state(state, mail, clock, dns, accounts, valkey_reachable).await
     }
 
+    /// An install as the installer makes it, with `KAESO_MAIL_TRANSPORT=log`: no email leaves it.
+    pub async fn start_without_mail(s: &TestServices) -> App {
+        let (clock, shared) = manual_clock();
+        let dns = StaticRecords::default();
+        let state = kaeso_server::serve::prepare_with(
+            config(s, &[]),
+            Overrides {
+                clock: Some(shared),
+                dns: Some(Arc::new(dns.clone())),
+                kpmr: Some(kpmr::snapshot()),
+                ..Overrides::default()
+            },
+        )
+        .await
+        .unwrap();
+        App::from_state(state, MemorySink::new(), clock, dns, None, true).await
+    }
+
     pub async fn second_instance(&self, s: &TestServices) -> App {
         self.second_instance_with(s, &[]).await
     }

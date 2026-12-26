@@ -77,7 +77,7 @@ describe("instance system page", () => {
       ["KAESO_POSTGRES_POOL_SIZE", "The gateways may open 1,240 connections, but PostgreSQL takes 100."],
       ["KAESO_SMTP_FROM", "Emails are sent from Kaeso <kaeso@localhost>, which most mail servers refuse."],
       ["KAESO_SMTP_TLS", "The SMTP password goes to smtp.example.com without encryption."],
-      ["KAESO_MAIL_TRANSPORT", "Passwords are off, and sign-in links only go to the gateway's log"],
+      ["KAESO_MAIL_TRANSPORT", "Passwords are off and this install sends no sign-in links"],
     ] as const) {
       const said = section.getByText((text) => text.startsWith(words));
       expect(said.parentElement).toHaveTextContent(setting);

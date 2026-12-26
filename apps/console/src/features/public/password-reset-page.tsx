@@ -1,17 +1,21 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Input, Link, Text } from "@logicplanes/kaeso-ui";
+import { Button, Code, Input, Link, Text } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { forgetFragment, takeFragment } from "~/auth/fragment";
+import { useSendsEmail } from "~/auth/sends-email";
 import { usePageTitle } from "~/shell/title";
 import { fieldError } from "~/api/field-error";
 import { passwordHint, passwordOk, useSubmit } from "./form";
 import { disabledUntil } from "~/shell/disabled-until";
 import { takeResetAddress } from "./reset-address";
 import { t } from "~/i18n";
+import { tRich } from "~/i18n/rich";
+
+const PASSWORD_LINK_COMMAND = "kaeso-instance user password-link";
 
 export function PasswordResetPage() {
   const [token] = useState(() => takeFragment("token"));
@@ -23,6 +27,26 @@ function RequestReset() {
   const [email, setEmail] = useState(takeResetAddress);
   const [sent, setSent] = useState<string | null>(null);
   const { busy, error, submit } = useSubmit();
+  const mails = useSendsEmail();
+  if (!mails) {
+    return (
+      <PublicPage
+        title={t("public.resetPassword", "Reset your password")}
+        description={t("public.resetNoMail", "This install sends no email. Ask its operator for a link to set a new password.")}
+      >
+        <div className="flex flex-col gap-16">
+          <Text tone="secondary" className="text-center">
+            {tRich("public.resetNoMailCommand", "Operators print one with {command} where the gateway runs.", {
+              command: <Code>{PASSWORD_LINK_COMMAND}</Code>,
+            })}
+          </Text>
+          <Button size="xl" fullWidth href="/sign-in">
+            {t("public.backToSignIn", "Back to sign in")}
+          </Button>
+        </div>
+      </PublicPage>
+    );
+  }
   if (sent) {
     return (
       <PublicPage

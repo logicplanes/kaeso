@@ -182,7 +182,15 @@ function SignIn({ settings }: { settings: SettingsView }) {
     <Section spacing="settings" title={t("instance.signInPage", "Sign-in page")} description={t("instance.setInConfig", "Set in the gateway's configuration.")}>
       <SettingsGroup>
         <SettingsRow title={t("instance.password", "Password")} control={state(settings.sign_in.password)} />
-        <SettingsRow title={t("instance.signInLink", "Sign-in link")} control={state(settings.sign_in.magic_link)} />
+        <SettingsRow
+          title={t("instance.signInLink", "Sign-in link")}
+          description={
+            settings.sign_in.magic_link && settings.mail.transport === "log"
+              ? t("instance.signInLinkNoMail", "Not offered while this install sends no email.")
+              : undefined
+          }
+          control={state(settings.sign_in.magic_link)}
+        />
         <SettingsRow
           title={t("instance.searchEnginesIndex", "Open to search engines")}
           description={t("instance.searchEnginesHint", "KAESO_SEARCH_ENGINES, for the gateway and the console.")}

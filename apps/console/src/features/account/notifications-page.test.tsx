@@ -98,7 +98,7 @@ describe("notification settings", () => {
     signedIn();
     on("GET", "me/notifications", notificationSettings({ sends_email: false }));
     await renderApp(PATH);
-    expect(await screen.findByText("It writes emails to its log instead; ask an instance admin to set up SMTP.")).toBeInTheDocument();
+    expect(await screen.findByText("None of these reach you; ask an instance admin to set up SMTP.")).toBeInTheDocument();
     for (const name of ["Budget alerts", "Your key expires", "Member changes"]) expect(screen.getByRole("combobox", { name })).toBeDisabled();
     expect(screen.getByRole("switch", { name: "Weekly summary" })).toHaveAttribute("aria-disabled", "true");
   });
