@@ -110,7 +110,7 @@ export function AccountsSettings({ settings, children }: { settings: SettingsVie
           title={t("instance.accountCreation", "Account creation")}
           description={
             settings.mail.transport === "log" && settings.account_creation !== "invitation_only"
-              ? t("instance.accountCreationNoMail", "Only invited people can create one while this install sends no email.")
+              ? t("instance.accountCreationNoMail", "Without email, only invited people can create an account.")
               : t("instance.accountCreationHint", "Invited people can always create their account.")
           }
           control={

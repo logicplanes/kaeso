@@ -3,7 +3,7 @@
   "instance.access": "Access",
   "instance.accountCreation": "Account creation",
   "instance.accountCreationHint": "Invited people can always create their account.",
-  "instance.accountCreationNoMail": "Only invited people can create one while this install sends no email.",
+  "instance.accountCreationNoMail": "Without email, only invited people can create an account.",
   "instance.accounts": "Accounts",
   "instance.accountsByInvitation": "Accounts are by invitation only",
   "instance.addDomain": "Add at least one domain",

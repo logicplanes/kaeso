@@ -2,7 +2,7 @@
   "instance.aUser": "Ein Benutzer",
   "instance.access": "Zugriff",
   "instance.accountCreation": "Kontoerstellung",
-  "instance.accountCreationNoMail": "Solange diese Installation keine E-Mails sendet, können nur Eingeladene eines erstellen.",
+  "instance.accountCreationNoMail": "Ohne E-Mails können nur Eingeladene ein Konto erstellen.",
   "instance.accountCreationHint": "Eingeladene können ihr Konto immer erstellen.",
   "instance.accounts": "Konten",
   "instance.accountsByInvitation": "Konten nur auf Einladung",
