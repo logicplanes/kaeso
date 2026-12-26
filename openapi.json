@@ -50087,7 +50087,8 @@
                 "project_roles",
                 "status",
                 "expires_at",
-                "created_at"
+                "created_at",
+                "sends_email"
               ],
               "properties": {
                 "created_at": {
@@ -50151,6 +50152,9 @@
                   "type": "string",
                   "description": "`pending`, `accepted`, `revoked` or `expired`.",
                   "example": "pending"
+                },
+                "sends_email": {
+                  "type": "boolean"
                 }
               }
             },

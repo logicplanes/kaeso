@@ -29,7 +29,6 @@ function forget(token: string) {
 }
 
 export function InvitePage() {
-  const mails = useSendsEmail();
   usePageTitle(t("public.invitation", "Invitation"));
   const [token] = useState(inviteToken);
   if (!token) {
@@ -57,6 +56,7 @@ function Invitation({ token }: { token: string }) {
     queryFn: async (): Promise<InviteInfo> => data(await api.POST("/platform/v1/auth/invites/lookup", { body: { token } })),
   });
   const session = useQuery({ ...sessionQuery, retry: false });
+  const mails = useSendsEmail();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [accepted, setAccepted] = useState<string | null | undefined>(undefined);
