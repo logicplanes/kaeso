@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, CodeBlock, Empty, Text, sdkSnippets } from "@logicplanes/kaeso-ui";
+import { Button, CodeBlock, Empty, Skeleton, Text, sdkSnippets } from "@logicplanes/kaeso-ui";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { allKeysQuery } from "~/api/queries/keys";
 import { catalogueQuery } from "~/api/queries/models";
@@ -12,18 +12,32 @@ import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { orgPath, projectPath } from "~/shell/pages";
 
+/** As tall as the chart whose place it takes, and taller where a step needs it. */
+function ChartRoom({ children }: { children?: ReactNode }) {
+  return (
+    <div className="grid">
+      <div aria-hidden className="invisible col-start-1 row-start-1">
+        <Skeleton shape="chart" />
+      </div>
+      <div className="col-start-1 row-start-1 flex min-w-0 items-center justify-center">{children}</div>
+    </div>
+  );
+}
+
 function Step({ title, hint, action, href }: { title: string; hint: string; action: string; href: string }) {
   return (
-    <Empty
-      size="md"
-      title={title}
-      description={hint}
-      actions={
-        <Button variant="primary" href={href}>
-          {action}
-        </Button>
-      }
-    />
+    <ChartRoom>
+      <Empty
+        size="md"
+        title={title}
+        description={hint}
+        actions={
+          <Button variant="primary" href={href}>
+            {action}
+          </Button>
+        }
+      />
+    </ChartRoom>
   );
 }
 
@@ -36,26 +50,28 @@ function FirstRequest({ models, playground }: { models: readonly CatalogueModelV
   const model = firstModel(models);
   const command = sdkSnippets({ baseUrl, ...(model ? { model } : {}) }).find((s) => s.lang === "bash");
   return (
-    <div className="flex w-full max-w-800 flex-wrap text-left items-center gap-x-48 gap-y-16">
-      <div className="flex flex-1 basis-240 flex-col items-start gap-16">
-        <div className="flex flex-col gap-4">
-          <Text as="h3" variant="title-sm">
-            {t("project.home.firstRequest", "Send the first request")}
-          </Text>
-          <Text as="p" tone="secondary" className="text-pretty">
-            {playground
-              ? t("project.home.firstRequestHint", "Run this with your key in KAESO_API_KEY, or try a model in the playground.")
-              : t("project.home.firstRequestKeyHint", "Run this with your key in KAESO_API_KEY.")}
-          </Text>
+    <ChartRoom>
+      <div className="flex w-full max-w-800 flex-wrap text-left items-center gap-x-48 gap-y-16">
+        <div className="flex flex-1 basis-240 flex-col items-start gap-16">
+          <div className="flex flex-col gap-4">
+            <Text as="h3" variant="title-sm">
+              {t("project.home.firstRequest", "Send the first request")}
+            </Text>
+            <Text as="p" tone="secondary" className="text-pretty">
+              {playground
+                ? t("project.home.firstRequestHint", "Run this with your key in KAESO_API_KEY, or try a model in the playground.")
+                : t("project.home.firstRequestKeyHint", "Run this with your key in KAESO_API_KEY.")}
+            </Text>
+          </div>
+          {playground && <Button href={playground}>{t("project.home.firstRequestAction", "Open playground")}</Button>}
         </div>
-        {playground && <Button href={playground}>{t("project.home.firstRequestAction", "Open playground")}</Button>}
+        <CodeBlock className="min-w-0 max-w-full max-sm:w-full" lang="bash" code={command?.code} wrap="phone" />
       </div>
-      <CodeBlock className="min-w-0 max-w-full max-sm:w-full" lang="bash" code={command?.code} wrap="phone" />
-    </div>
+    </ChartRoom>
   );
 }
 
-/** What a project without requests needs next: models, then a key, then, where there `never` was one, its first request. `children` stand in when nothing is left to do. */
+/** What a project without requests needs next: models, then a key, then, where there `never` was one, its first request. `children`, the chart, stand in when nothing is left to do. */
 export function ProjectStep({ org, project, never, children }: { org: string; project: string; never: boolean | undefined; children: ReactNode }) {
   const rights = useProjectRights(org, project);
   const seesKeys = rights.has("keys.all.view");
@@ -71,8 +87,8 @@ export function ProjectStep({ org, project, never, children }: { org: string; pr
         href={`${base}/models?add=true`}
       />
     );
-  // Said only once nothing better is to come, so a step never takes the sentence's place a moment later.
-  if (never === undefined || (rights.has("models.view") && models.isPending) || (seesKeys && keys.isPending)) return null;
+  // The chart is drawn only once no step is to come, so none takes its place a moment later.
+  if (never === undefined || (rights.has("models.view") && models.isPending) || (seesKeys && keys.isPending)) return <ChartRoom />;
   if (!models.data?.length || !keys.data) return children;
   if (keys.data.length === 0 && (rights.has("keys.own.create") || rights.has("keys.all.create")))
     return (
@@ -102,7 +118,7 @@ export function OrgStep({ org, never, children }: { org: string; never: boolean 
         href={`${orgPath(org)}/providers?add=true`}
       />
     );
-  if (never === undefined || (rights.has("provider_credentials.view") && keys.isPending) || projects.isPending) return null;
+  if (never === undefined || (rights.has("provider_credentials.view") && keys.isPending) || projects.isPending) return <ChartRoom />;
   if (keys.data?.length && projects.data?.length === 0 && rights.has("projects.create"))
     return (
       <Step

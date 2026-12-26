@@ -55,9 +55,9 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
               <>
                 <HomeChart
                   home={home}
-                  unused={(text) => (
+                  unused={(chart) => (
                     <OrgStep org={org} never={home.never}>
-                      {text}
+                      {chart}
                     </OrgStep>
                   )}
                 />
