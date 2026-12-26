@@ -30,6 +30,7 @@ import { isApiError } from "~/api/errors";
 import type { InstanceUserView } from "~/api/generated/types";
 import { instanceUserOrgsQuery, instanceUserQuery, instanceUsersQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
+import { useSendsEmail } from "~/auth/sends-email";
 import { useSession } from "~/auth/session";
 import { userStateLabel } from "~/format/labels";
 import { usePageCreateAction } from "~/shell/create-action";
@@ -44,6 +45,7 @@ import { SavedSwitch } from "~/kaeso/saved-switch";
 import { PageFilters } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
+import { NoEmail } from "~/kaeso/no-email";
 import { useEdited } from "~/kaeso/unsaved";
 
 const STATES = ["active", "deactivated", "deleted"] as const;
@@ -260,11 +262,16 @@ function noUsersIn(state: UserState): string {
 function InviteUserDialog({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState("");
   const unsaved = useEdited([email]);
+  const mails = useSendsEmail();
   const invite = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/instance/users/invites", { body: { email: email.trim() } })),
     invalidates: [["instance", "users"]],
     onSuccess: (i) => {
-      toast.success(t("instance.invitationSent", "Invitation sent to {email}", { email: i.email }));
+      toast.success(
+        mails
+          ? t("instance.invitationSent", "Invitation sent to {email}", { email: i.email })
+          : t("org.invite.created", "Invitation for {email} created", { email: i.email }),
+      );
       onClose();
     },
   });
@@ -277,7 +284,11 @@ function InviteUserDialog({ onClose }: { onClose: () => void }) {
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("instance.inviteUser", "Invite user")}
-      description={t("instance.inviteUserHint", "They get a link to create an account, and join no organization until one invites them.")}
+      description={
+        mails
+          ? t("instance.inviteUserHint", "They get a link to create an account, and join no organization until one invites them.")
+          : t("instance.inviteUserHintNoMail", "They join no organization until one invites them.")
+      }
       onSubmit={() => !reason && invite.mutate()}
       footer={
         <>
@@ -291,12 +302,15 @@ function InviteUserDialog({ onClose }: { onClose: () => void }) {
             loading={invite.isPending}
             onClick={() => invite.mutate()}
           >
-            {t("instance.sendInvitation", "Send invitation")}
+            {mails ? t("instance.sendInvitation", "Send invitation") : t("org.invite.create", "Create invitation")}
           </Button>
         </>
       }
     >
-      <Input label={t("common.email", "Email")} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+      <div className="flex flex-col gap-16">
+        {!mails && <NoEmail>{t("org.invite.noMail", "Nobody is told of an invitation until it does.")}</NoEmail>}
+        <Input label={t("common.email", "Email")} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+      </div>
     </Dialog>
   );
 }

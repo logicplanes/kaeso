@@ -7,6 +7,7 @@ import { api, data } from "~/api/client";
 import { memberViews } from "~/api/queries/invalidation";
 import { meQuery } from "~/api/queries/me";
 import { useApiMutation } from "~/auth/mutation";
+import { useSendsEmail } from "~/auth/sends-email";
 import { useSession } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { fieldError } from "~/api/field-error";
@@ -14,6 +15,7 @@ import { forgetUserData } from "~/auth/user-data";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
 import { CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
+import { disabledUntil } from "~/shell/disabled-until";
 import { t } from "~/i18n";
 import { NO_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorMissing, type SecondFactorValue } from "./second-factor";
 import { useEdited } from "~/kaeso/unsaved";
@@ -126,6 +128,7 @@ function NameRow({ name }: { name: string }) {
 function EmailRow({ email, twoFactor }: { email: string; twoFactor: boolean }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
+  const mails = useSendsEmail();
   if (useSession().managed_by)
     return (
       <SettingsRow title={t("common.email", "Email")} description={t("account.emailManaged", "{email}; change it at your identity provider.", { email })} />
@@ -136,7 +139,12 @@ function EmailRow({ email, twoFactor }: { email: string; twoFactor: boolean }) {
         title={t("common.email", "Email")}
         description={sent ? t("account.emailPending", "{email} · link sent to {next}", { email, next: sent }) : email}
         control={
-          <Button size="sm" aria-label={t("account.changeEmail", "Change email")} onClick={() => setOpen(true)}>
+          <Button
+            size="sm"
+            aria-label={t("account.changeEmail", "Change email")}
+            {...disabledUntil(mails ? undefined : t("account.changeEmailNoMail", "This install sends no email, so a new address can't be confirmed"))}
+            onClick={() => setOpen(true)}
+          >
             {t("account.change", "Change")}
           </Button>
         }

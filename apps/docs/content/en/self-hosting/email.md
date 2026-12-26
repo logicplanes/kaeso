@@ -35,7 +35,7 @@ On the server, `docker compose exec gateway kaeso-instance mail test you@example
 
 Set `KAESO_MAIL_TRANSPORT=log` in `.env`. The gateway then logs the kind of each email instead of sending it, never its recipient or content.
 
-Password sign-in still works, and `kaeso-instance setup-link` prints the setup link either way. Sign-in links, invitations and alerts never arrive.
+Password sign-in still works, and `kaeso-instance setup-link` prints the setup link either way. Sign-in links, invitations and alerts never arrive, so the console offers no sign-in link by email and says that nobody is told of an invitation. When someone forgets their password, print them a [sign-in link](sign-in.md#get-back-in) on the server.
 
 ## What Kaeso sends
 

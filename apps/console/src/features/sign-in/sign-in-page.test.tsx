@@ -4,6 +4,7 @@ import { ORG, signedIn, signedOut } from "~/test/fixtures";
 import { emailSent, methods, signedInReply, ssoStart, totpRequired } from "~/test/fixtures/public";
 import { apiError, json, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { queryClient } from "~/query";
 import { expectDisabledBecause } from "~/test/disabled";
 
 const UNNAMED_PROVIDER = { org: ORG, org_name: "Northwind Labs", name: null, auto_redirect: false };
@@ -40,6 +41,18 @@ describe("the email step", () => {
     const email = await screen.findByRole("textbox", { name: "Email" });
     expect(email).not.toHaveAttribute("placeholder");
     expect(screen.getByText("Email", { selector: "label" })).toBeInTheDocument();
+  });
+
+  it("offers no link by email where the install sends none, and says who has one instead", async () => {
+    const quiet = methods({ magic_link: false, sends_email: false });
+    const { user } = await atMethods("/sign-in", quiet);
+    expect(screen.queryByRole("button", { name: "Email me a sign-in link" })).not.toBeInTheDocument();
+    on("GET", "auth/methods", quiet);
+    queryClient.clear();
+    await user.click(screen.getByRole("link", { name: "Forgot your password?" }));
+    expect(await screen.findByText("This install sends no email. Ask its operator for a link to sign in with.")).toBeInTheDocument();
+    expect(screen.getByText("kaeso-instance user sign-in-link")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Email me a link" })).not.toBeInTheDocument();
   });
 
   it("asks the gateway which methods the address has", async () => {

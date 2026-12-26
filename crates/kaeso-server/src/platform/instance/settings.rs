@@ -502,7 +502,8 @@ pub struct TestEmailResult {
 #[utoipa::path(
     post,
     path = "/instance/settings/test-email",
-    summary = "Sends a test email now and reports whether the SMTP server took it.",
+    summary = "Sends a test email now and reports whether the SMTP server took it.\n\
+    Refused on an install that sends no email.",
     tag = "instance",
     request_body = TestEmail,
     responses((status = 200, body = TestEmailResult))
@@ -519,6 +520,10 @@ pub async fn test_email(
             .and_then(|u| u.email)
             .ok_or_else(|| ApiError::invalid("to", "Name a recipient."))?,
     };
+    crate::platform::auth::require_mail(
+        &state,
+        "This install sends no email; set KAESO_MAIL_TRANSPORT to smtp and KAESO_SMTP_HOST to your mail server.",
+    )?;
     let lang = crate::services::mail_lang::of_address(
         &state.pg,
         &to,

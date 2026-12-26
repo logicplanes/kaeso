@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { ORG, OTHER_PROJECT, PROJECT, project, roles as allRoles, signedIn } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { hoverReason, invite, member, notifications, paged, fill } from "~/test/fixtures/org";
-import { signedInReply } from "~/test/fixtures/public";
+import { methods, signedInReply } from "~/test/fixtures/public";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -41,6 +41,20 @@ describe("inviting members", () => {
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Invite members" })).not.toBeInTheDocument());
     expect(router.state.location.search).toEqual({});
+  });
+
+  it("creates an invitation and doesn't claim it was sent where the install sends no email", async () => {
+    signedIn();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    on("GET", "orgs/:org/members", paged([member()]));
+    on("POST", "orgs/:org/invites", ({ body }: { body: InviteBody }) => invite({ email: body.email }));
+    const { user, dialog } = await openDialog();
+    expect(await within(dialog).findByText(/^Nobody is told of an invitation until it does\./)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/link by email/)).not.toBeInTheDocument();
+    await user.type(within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com lin@example.com");
+    await user.click(within(dialog).getByRole("button", { name: "Create 2 invitations" }));
+    expect(await notifications().findByText("2 invitations created")).toBeInTheDocument();
+    expect(notifications().queryByText(/sent/)).not.toBeInTheDocument();
   });
 
   it("sends to an address that was typed but not added yet", async () => {

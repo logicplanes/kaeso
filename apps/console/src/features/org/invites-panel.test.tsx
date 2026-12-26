@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { ORG, OTHER_PROJECT, PROJECT, project, roles, signedIn, withRights } from "~/test/fixtures";
 import { OTHER_USER, invite, member, notifications, paged } from "~/test/fixtures/org";
+import { methods } from "~/test/fixtures/public";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -17,6 +18,22 @@ async function cellOf(email: string) {
 }
 
 describe("organization invitations", () => {
+  it("says that nobody was told where the install sends no email, and offers nothing that would send", async () => {
+    signedIn();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    on("GET", "orgs/:org/members", paged([member()]));
+    on("GET", "orgs/:org/invites", paged([invite({ created_at: "2026-10-14T12:00:00Z", expires_at: fromNow(5 * DAY) })]));
+    const { user } = await renderApp(PATH);
+    const row = await cellOf("grace@example.com");
+    expect(await screen.findByText(/^Nobody was told of these invitations\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Set up SMTP/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/email");
+    expect(row).toHaveTextContent("Created 14 Oct 2026");
+    expect(row).not.toHaveTextContent("Sent");
+    await user.click(screen.getByRole("button", { name: "Actions for the invitation to grace@example.com" }));
+    expect(await screen.findByRole("menuitem", { name: "Revoke" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Resend" })).not.toBeInTheDocument();
+  });
+
   it("lists pending invitations, newest first, with who sent them and when they expire", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member(), member({ user: { id: OTHER_USER, name: "Grace Hopper" } })]));
@@ -158,7 +175,7 @@ describe("organization invitations", () => {
     await user.click(await screen.findByRole("button", { name: "Actions for the invitation to grace@example.com" }));
     await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Revoke invitation?" });
-    expect(confirm).toHaveTextContent("The link sent to grace@example.com stops working; you can invite them again.");
+    expect(confirm).toHaveTextContent("The link for grace@example.com stops working; you can invite them again.");
     await user.click(within(confirm).getByRole("button", { name: "Revoke invitation" }));
     expect(await notifications().findByText("Invitation revoked")).toBeInTheDocument();
     expect(requests("DELETE", "orgs/:org/invites/inv_1")).toHaveLength(1);

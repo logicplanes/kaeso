@@ -9,6 +9,7 @@ import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
 import type { InviteInfo } from "~/api/generated/types";
 import { forgetFragment, takeFragment } from "~/auth/fragment";
+import { useSendsEmail } from "~/auth/sends-email";
 import { sessionQuery } from "~/auth/session";
 import { usePageTitle } from "~/shell/title";
 import { fieldError } from "~/api/field-error";
@@ -28,6 +29,7 @@ function forget(token: string) {
 }
 
 export function InvitePage() {
+  const mails = useSendsEmail();
   usePageTitle(t("public.invitation", "Invitation"));
   const [token] = useState(inviteToken);
   if (!token) {
@@ -244,11 +246,15 @@ function Invitation({ token }: { token: string }) {
         <Button type="submit" variant="primary" size="xl" fullWidth loading={busy && !byLink} {...disabledUntil(createNeeds, busy)}>
           {t("public.createAndJoin", "Create account and join")}
         </Button>
-        <Button size="xl" fullWidth loading={busy && byLink} {...disabledUntil(nameNeeded, busy)} onClick={() => void accept({ name: name.trim() })}>
-          {t("public.linkInstead", "Continue with a sign-in link instead")}
-        </Button>
+        {mails && (
+          <Button size="xl" fullWidth loading={busy && byLink} {...disabledUntil(nameNeeded, busy)} onClick={() => void accept({ name: name.trim() })}>
+            {t("public.linkInstead", "Continue with a sign-in link instead")}
+          </Button>
+        )}
         <Text variant="small" tone="secondary" className="text-center">
-          {t("public.withoutPassword", "Without a password, you sign in with a link by email. The invitation for {email} expires {when}.", expiry)}
+          {mails
+            ? t("public.withoutPassword", "Without a password, you sign in with a link by email. The invitation for {email} expires {when}.", expiry)
+            : expires}
         </Text>
       </form>
     </PublicPage>

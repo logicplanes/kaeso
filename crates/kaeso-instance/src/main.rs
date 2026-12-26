@@ -633,7 +633,7 @@ async fn run(command: Command) -> Result<()> {
                 .map_err(|e| anyhow::anyhow!("the email was not sent: {e}"))?;
             if logged {
                 say!(
-                    "No SMTP server is set, so the email went to the gateway's log instead of {address}; see KAESO_MAIL_TRANSPORT and KAESO_SMTP_HOST."
+                    "No SMTP server is set, so no email went to {address}; set KAESO_MAIL_TRANSPORT=smtp and KAESO_SMTP_HOST to send."
                 );
             } else {
                 say!("The mail server took the email for {address}.");

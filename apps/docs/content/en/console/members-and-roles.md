@@ -20,6 +20,8 @@ Open **Organization settings** › **Members** and choose **Invite members**:
 
 **Send invitation** emails each person a link that works for 21 days. **Invites** lists the pending invitations, where you can **Resend** or **Revoke** each one.
 
+On an install that [sends no email](../self-hosting/email.md#try-kaeso-without-a-mail-server), the page says so: **Create invitation** makes the invitation and nobody is told of it. Once the install sends email, **Resend** sends it.
+
 Accepted, revoked and expired invitations are under **All**. There, **Resend** sends an expired one again with a new link. **Invite again** opens **Invite members** for a revoked one with its address and roles filled in, leaving out projects archived since.
 
 To revoke several pending invitations at once, select them and choose **Revoke** in the selection bar; it asks once and names any that couldn't be revoked.

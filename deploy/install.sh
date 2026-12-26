@@ -184,6 +184,7 @@ main() {
   else
     say_setup_command
   fi
+  say_no_email
   echo
 
   if [ "$domain" = localhost ]; then
@@ -1452,6 +1453,12 @@ say_setup_command() {
   docker compose exec -T gateway "$binary" --version </dev/null >/dev/null 2>&1 || status=$?
   case $status in 126 | 127) binary=kaeso ;; esac
   say "$(running_at). If it has no users yet, print the one-time setup link in $here with: docker compose exec gateway $binary setup-link"
+}
+
+# Someone who invites a person has to know before that no email goes out.
+say_no_email() {
+  [ "$(setting KAESO_MAIL_TRANSPORT)" = log ] || return 0
+  say "It sends no email yet, so invitations and sign-in links reach nobody. Add your SMTP server to $here/.env: https://docs.kaeso.app/self-hosting/email"
 }
 
 # exec, not a one-off container: what a container prints goes to Docker's logging driver, and the

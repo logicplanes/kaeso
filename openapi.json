@@ -46505,7 +46505,8 @@
           "project_roles",
           "status",
           "expires_at",
-          "created_at"
+          "created_at",
+          "sends_email"
         ],
         "properties": {
           "created_at": {
@@ -46569,6 +46570,9 @@
             "type": "string",
             "description": "`pending`, `accepted`, `revoked` or `expired`.",
             "example": "pending"
+          },
+          "sends_email": {
+            "type": "boolean"
           }
         }
       },
@@ -66075,7 +66079,8 @@
           "set_up",
           "demo",
           "app_handoff",
-          "legal"
+          "legal",
+          "sends_email"
         ],
         "properties": {
           "api_url": {
@@ -66128,6 +66133,9 @@
           "sso_required": {
             "type": "boolean",
             "description": "The organization that manages the address, at its verified domain,\nrequires SSO, so the page offers its provider alone: the account can't\nsign in with a password or a sign-in link anywhere on the install."
+          },
+          "sends_email": {
+            "type": "boolean"
           }
         }
       },

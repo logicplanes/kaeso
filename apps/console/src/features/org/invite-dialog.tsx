@@ -7,11 +7,13 @@ import { orgProjectsQuery } from "~/api/queries/projects";
 import { rolesQuery } from "~/api/queries/rights";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgGiver } from "~/auth/givers";
+import { useSendsEmail } from "~/auth/sends-email";
 import { projectRightsQuery, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
+import { NoEmail } from "~/kaeso/no-email";
 import { roleOptions, rolesOfScope } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
@@ -34,6 +36,7 @@ const refusedAddress = (error: unknown): error is ApiError =>
 export function InviteDialog({ org, onClose, from }: { org: string; onClose: () => void; from?: InviteDraft | undefined }) {
   const projects = useQuery(orgProjectsQuery(org));
   const session = useSession();
+  const mails = useSendsEmail();
   const cat = useCatalogue(org);
   const rolesLoad = useQuery(rolesQuery(org));
   const allRoles = rolesLoad.data;
@@ -73,8 +76,12 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
       if (!first) return;
       toast.success(
         others.length === 0
-          ? t("org.invite.sent", "Invitation sent to {email}", { email: first })
-          : t("org.invite.sentMany", "{count, plural, one {# invitation sent} other {# invitations sent}}", { count: sent.length }),
+          ? mails
+            ? t("org.invite.sent", "Invitation sent to {email}", { email: first })
+            : t("org.invite.created", "Invitation for {email} created", { email: first })
+          : mails
+            ? t("org.invite.sentMany", "{count, plural, one {# invitation sent} other {# invitations sent}}", { count: sent.length })
+            : t("org.invite.createdMany", "{count, plural, one {# invitation created} other {# invitations created}}", { count: sent.length }),
       );
       if (sent.length === batch.emails.length) onClose();
       else setEmails((list) => list.filter((e) => !sent.includes(e)));
@@ -109,18 +116,25 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
       title={t("org.invite.title", "Invite members")}
       submitLabel={
         typed.length > 1
-          ? t("org.invite.sendMany", "{count, plural, one {Send # invitation} other {Send # invitations}}", { count: typed.length })
-          : t("org.invite.send", "Send invitation")
+          ? mails
+            ? t("org.invite.sendMany", "{count, plural, one {Send # invitation} other {Send # invitations}}", { count: typed.length })
+            : t("org.invite.createMany", "{count, plural, one {Create # invitation} other {Create # invitations}}", { count: typed.length })
+          : mails
+            ? t("org.invite.send", "Send invitation")
+            : t("org.invite.create", "Create invitation")
       }
       submitting={send.isPending}
       onSubmit={() => !reason && send.mutate({ emails: typed, sent: [], refused: [] })}
       steps={[
         {
           id: "invite",
-          description: t("org.invite.whoHint", "Each gets a link by email that works for 21 days."),
+          description: mails
+            ? t("org.invite.whoHint", "Each gets a link by email that works for 21 days.")
+            : t("org.invite.whoHintNoMail", "Each invitation works for 21 days."),
           blockedReason: reason,
           content: (
             <div className="flex flex-col gap-16">
+              {!mails && <NoEmail>{t("org.invite.noMail", "Nobody is told of an invitation until it does.")}</NoEmail>}
               {/* Enter ends an address here, so one press too many must not send the invitations. */}
               <div role="presentation" onKeyDown={(e) => e.key === "Enter" && !e.metaKey && !e.ctrlKey && e.stopPropagation()}>
                 <TagInput

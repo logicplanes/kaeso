@@ -40,7 +40,7 @@ These options change what it does:
 
 Run the installer again in the install's folder to start Kaeso again. It keeps the settings, the master key and your choice about the updater, and has the gateway check the settings before it starts Kaeso. A different domain, address or release isn't taken over; the installer says how to change it. A machine runs one Kaeso, so the installer refuses a second install in another folder.
 
-The installer turns on the updater, so new releases install by themselves in the [update window](upgrades.md#the-update-window), daily at 03:00 unless you change it under **Instance** › **Updates**, where you can also choose to install each one yourself. Until you [add your SMTP server](email.md), the gateway only writes its emails to its log, so sign-in links and invitations aren't delivered.
+The installer turns on the updater, so new releases install by themselves in the [update window](upgrades.md#the-update-window), daily at 03:00 unless you change it under **Instance** › **Updates**, where you can also choose to install each one yourself. Until you [add your SMTP server](email.md), the gateway sends no email, so sign-in links and invitations reach nobody. The installer says so at the end.
 
 ## Install by hand
 

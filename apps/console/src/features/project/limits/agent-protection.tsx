@@ -6,6 +6,7 @@ import { fresh } from "~/api/fresh";
 import type { AgentProtectionSettings, AgentProtectionView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
+import { useSendsEmail } from "~/auth/sends-email";
 import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
@@ -40,12 +41,14 @@ const ruleHint = (rule: RuleId) =>
     bursts: () => t("limits.protection.burstsHint", "Far more requests in a minute than the session's own recent minutes."),
   })[rule]();
 
-const actions = () => [
+const actions = (mails: boolean) => [
   { value: "off", label: t("limits.protection.off", "Off") },
   {
     value: "alert",
     label: t("limits.protection.alert", "Alert"),
-    description: t("limits.protection.alertHint", "Email and webhook to those who manage limits"),
+    description: mails
+      ? t("limits.protection.alertHint", "Email and webhook to those who manage limits")
+      : t("limits.protection.alertHintNoMail", "To webhooks; this install sends no email"),
   },
   { value: "slow", label: t("limits.protection.slow", "Slow down"), description: t("limits.protection.slowHint", "Its requests wait for 10 minutes") },
   { value: "stop", label: t("limits.protection.stop", "Stop"), description: t("limits.protection.stopHint", "Refuse its requests until it is resumed") },
@@ -231,6 +234,7 @@ function Rule({
   locked: string | undefined;
   children: ReactNode;
 }) {
+  const mails = useSendsEmail();
   return (
     <div role="group" aria-label={ruleName(rule)} className="flex flex-col gap-8">
       <div className="grid grid-cols-[minmax(0,1fr)_160px] items-center gap-x-16 gap-y-4 sm:gap-y-2">
@@ -241,7 +245,7 @@ function Rule({
           fullWidth
           value={action}
           onValueChange={onActionChange}
-          options={actions()}
+          options={actions(mails)}
           {...(locked ? { disabled: true, disabledReason: locked } : {})}
         />
         <Text variant="small" tone="secondary" className="col-span-2 sm:col-span-1">

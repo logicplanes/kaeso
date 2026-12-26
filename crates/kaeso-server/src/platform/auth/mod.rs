@@ -196,6 +196,18 @@ pub struct EmailSent {
     pub message: String,
 }
 
+/// Refuses what only an email could finish on an install that sends none, instead of answering
+/// that one is on its way.
+pub(crate) fn require_mail(state: &AppState, refusal: &str) -> ApiResult<()> {
+    if state.mailer.sends() {
+        return Ok(());
+    }
+    Err(ApiError::PermissionDenied(refusal.to_owned()))
+}
+
+pub(crate) const NO_SIGN_IN_MAIL: &str =
+    "This install sends no email; ask its operator for a sign-in link.";
+
 impl EmailSent {
     pub(crate) fn new(what: &str) -> EmailSent {
         EmailSent {

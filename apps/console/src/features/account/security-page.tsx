@@ -24,6 +24,7 @@ import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import { meQuery, ssoLinksQuery } from "~/api/queries/me";
 import { useApiMutation, withSignInAgain } from "~/auth/mutation";
+import { useSendsEmail } from "~/auth/sends-email";
 import { useSession } from "~/auth/session";
 import { confirmWaysQuery, emailPasswordLink } from "~/auth/sign-in-api";
 import { NO_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorMissing, secondFactorReady, type SecondFactorValue } from "./second-factor";
@@ -83,6 +84,7 @@ export function SecurityPage() {
 function PasswordRow({ hasPassword, email }: { hasPassword: boolean; email: string | null | undefined }) {
   const [open, setOpen] = useState(false);
   const { session, managed_by: managedBy } = useSession();
+  const mails = useSendsEmail();
   const confinedSso = session.method === "oidc" && (!managedBy || session.sso_org !== managedBy.org);
   const linkTo = !hasPassword && confinedSso ? email : undefined;
   const control = linkTo ? (
@@ -104,7 +106,9 @@ function PasswordRow({ hasPassword, email }: { hasPassword: boolean; email: stri
           hasPassword
             ? t("account.passwordHint", "Changing it signs out your other sessions.")
             : linkTo
-              ? t("account.passwordByEmail", "Not set; set one through a link sent to your email.")
+              ? mails
+                ? t("account.passwordByEmail", "Not set; set one through a link sent to your email.")
+                : t("account.passwordByEmailNoMail", "Not set; setting one takes a link by email, which this install doesn't send.")
               : t("account.passwordNotSet", "Not set; you sign in with a link or SSO.")
         }
         control={control}

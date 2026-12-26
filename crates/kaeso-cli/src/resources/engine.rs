@@ -1110,11 +1110,13 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
                 .map_err(explained)?;
             let item = reply.pointer(at).cloned().unwrap_or_default();
             let shown = named(&mut scope, cmd, out.json, &[item]).await;
-            let text = done(render::details(
-                out,
-                fields,
-                shown.first().unwrap_or(&Value::Null),
-            ));
+            let details = render::details(out, fields, shown.first().unwrap_or(&Value::Null));
+            let text = match &cmd.not_done {
+                Some((field, instead)) if reply.pointer(field) == Some(&Value::Bool(false)) => {
+                    format!("{instead}\n{details}")
+                }
+                _ => done(details),
+            };
             Ok(Reply { data: reply, text })
         }
         View::Secret { secret, at, fields } => {

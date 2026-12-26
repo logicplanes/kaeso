@@ -196,6 +196,7 @@ mod videos;
 mod webhooks;
 mod whats_new;
 mod whole_lists;
+mod without_mail;
 
 #[test]
 fn every_test_file_is_a_module_of_this_binary() {

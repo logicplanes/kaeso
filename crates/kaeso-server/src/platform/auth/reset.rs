@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 
 use super::magic::LIFETIME;
 use super::setup::hash_password;
-use super::{EmailSent, throttle_ip};
+use super::{EmailSent, NO_SIGN_IN_MAIL, require_mail, throttle_ip};
 use crate::auth::sessions;
 use crate::auth::throttle::{self, EMAILS_PER_ADDRESS, EMAILS_PER_IP, TOKENS_PER_IP};
 use crate::platform::access::Ctx;
@@ -44,6 +44,8 @@ fn passwords_on(state: &AppState) -> ApiResult<()> {
     path = "/auth/password-reset",
     summary = "Sends a reset link if the address has an active account. Always answers\n\
     the same way, unless the org that manages the address's domain requires SSO.",
+    description = "Refused with `permission_denied` on an install that sends no email \
+    (`sends_email` in `GET auth/methods`).",
     tag = "auth",
     request_body = ResetRequest,
     responses((status = 200, description = "Accepted; an email was sent if the account exists.", body = EmailSent))
@@ -54,6 +56,7 @@ pub async fn request(
     Body(req): Body<ResetRequest>,
 ) -> ApiResult<Json<EmailSent>> {
     passwords_on(&state)?;
+    require_mail(&state, NO_SIGN_IN_MAIL)?;
     throttle_ip(&state, &ctx, EMAILS_PER_IP).await?;
     let answer = Json(EmailSent::new("a password reset link"));
     let Ok(email) = kaeso_core::email::normalize(&req.email) else {

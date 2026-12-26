@@ -469,6 +469,14 @@ fn invite_fields() -> Vec<Col> {
     ]
 }
 
+fn not_emailed() -> String {
+    t(
+        "The invitation is there, but this install sends no email: nobody is told until it has an SMTP server.",
+        "Die Einladung liegt bereit, aber diese Installation verschickt keine E-Mails: Ohne SMTP-Server erfährt niemand davon.",
+        "邀请已创建，但此实例不发送邮件：在配置 SMTP 服务器之前，不会通知任何人。",
+    )
+}
+
 pub fn invite() -> Group {
     let one = || {
         Param::arg(
@@ -527,7 +535,8 @@ pub fn invite() -> Group {
                 "Invited; the invitation is on its way by email.",
                 "Eingeladen; die Einladung ist per E-Mail unterwegs.",
                 "已邀请；邀请邮件已发出。",
-            )),
+            ))
+            .done_unless("/sends_email", not_emailed()),
     )
     .cmd(
         act(
@@ -542,7 +551,8 @@ pub fn invite() -> Group {
             invite_fields(),
             t("Sent again.", "Erneut gesendet.", "已重新发送。"),
         )
-        .param(one()),
+        .param(one())
+        .done_unless("/sends_email", not_emailed()),
     )
     .cmd(delete(INVITE, "orgs/{org}/invites/{invite}").param(one()))
 }

@@ -14,7 +14,7 @@ use crate::auth::throttle::{self, EMAILS_PER_ADDRESS, EMAILS_PER_IP, TOKENS_PER_
 use crate::platform::access::Ctx;
 use crate::platform::audit::Action;
 use crate::platform::auth::setup::{validate_email, validate_name};
-use crate::platform::auth::{EmailSent, refused, throttle_ip};
+use crate::platform::auth::{EmailSent, refused, require_mail, throttle_ip};
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
 use crate::platform::me::security::{SecondFactor, require_second_factor};
@@ -181,7 +181,8 @@ pub struct EmailChange {
     session, cancels the change.",
     description = "Refused with `permission_denied` for an account an org manages (`managed_by` \
     in `auth/session`): its identity provider owns the address, and a sign-in through it brings \
-    a new one within the org's verified domains.",
+    a new one within the org's verified domains. Refused the same way on an install that sends no \
+    email.",
     tag = "me",
     request_body = EmailChange,
     responses((status = 200, body = EmailSent))
@@ -196,6 +197,10 @@ pub async fn change_email(
         .await?
         .and_then(|u| u.email);
     refuse_managed(&state, current.as_deref()).await?;
+    require_mail(
+        &state,
+        "This install sends no email, so a new address can't be confirmed; ask its operator to set up SMTP.",
+    )?;
     ctx.require_recent_sign_in()?;
     let email = validate_email("email", &req.email)?;
     throttle_ip(&state, &ctx, EMAILS_PER_IP).await?;

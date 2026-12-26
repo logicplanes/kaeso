@@ -58,6 +58,13 @@ describe("setting up Kaeso", () => {
     ]);
   });
 
+  it("says once, while setting up, that the install sends no email", async () => {
+    on("GET", "auth/methods", methods({ sends_email: false, magic_link: false }));
+    await renderApp("/setup#token=stp_1");
+    expect(await screen.findByText(/^This install sends no email yet\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Set up SMTP/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/email");
+  });
+
   it("asks for no password where passwords are off, and opens single sign-on next", async () => {
     on("GET", "auth/methods", methods({ password: false, magic_link: false }));
     const { user } = await renderApp("/setup#token=stp_1");

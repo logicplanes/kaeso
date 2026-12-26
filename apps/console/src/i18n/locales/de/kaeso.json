@@ -126,6 +126,8 @@
   "kaeso.limitEditor.noAlerts": "Keine Warnungen",
   "kaeso.limitEditor.alertsAt": "Warnt bei {list} %",
   "kaeso.limitEditor.alertAt": "Warnen bei",
+  "kaeso.noEmail.setUp": "SMTP einrichten",
+  "kaeso.limitEditor.alertNoMail": "Prozent des Werts; diese Installation sendet keine E-Mails, nur Webhooks erhalten sie.",
   "kaeso.limitEditor.alertAtHint": "Prozent des Werts; Inhaber, Admins und Schlüsselinhaber erhalten jeweils eine E-Mail.",
   "kaeso.limitEditor.amount": "Wert",
   "kaeso.limitEditor.amountAboveZero": "Einen Wert über null eingeben.",

@@ -7,6 +7,7 @@ import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { atFixtureTime } from "~/test/clock";
 import { asPhone } from "~/test/phone";
+import { methods } from "~/test/fixtures/public";
 import { renderApp } from "~/test/render";
 /** The search field's own clear circle, which shares its name with the empty state's Clear search. */
 function fieldClear() {
@@ -301,6 +302,20 @@ describe("inviting a user", () => {
     expect(await notifications().findByText("Invitation sent to new@example.com")).toBeInTheDocument();
     expect(requests("POST", "instance/users/invites").map((r) => r.body)).toEqual([{ email: "new@example.com" }]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Invite user" })).not.toBeInTheDocument());
+  });
+
+  it("says that nobody is told where the install sends no email", async () => {
+    signedIn();
+    users();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    on("POST", "instance/users/invites", ({ body }: { body: { email: string } }) => ({ email: body.email }));
+    const { user } = await renderApp(PATH);
+    await user.click(screen.getByRole("button", { name: "Invite user" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite user" });
+    expect(await within(dialog).findByText(/^Nobody is told of an invitation until it does\./)).toBeInTheDocument();
+    await user.type(within(dialog).getByRole("textbox", { name: "Email" }), "new@example.com");
+    await user.click(within(dialog).getByRole("button", { name: "Create invitation" }));
+    expect(await notifications().findByText("Invitation for new@example.com created")).toBeInTheDocument();
   });
 
   it("opens from the URL, submits with the keyboard and keeps the dialog when refused", async () => {

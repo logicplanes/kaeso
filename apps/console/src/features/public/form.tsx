@@ -4,6 +4,8 @@ import { toast } from "~/shell/toast";
 import { isApiError } from "~/api/errors";
 import { t } from "~/i18n";
 
+export const SIGN_IN_LINK_COMMAND = "kaeso-instance user sign-in-link";
+
 export interface FormError {
   message: string;
   param: string | null;
