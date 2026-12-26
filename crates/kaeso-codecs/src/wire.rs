@@ -166,14 +166,20 @@ impl<T: Serialize> Ext<T> {
     where
         T: Deserialize<'de>,
     {
-        match one_pass::read::<T>(text) {
-            Some((known, extra, verbatim)) => Ok(Ext {
-                known,
-                extra,
-                verbatim,
-            }),
-            None => Ext::two_passes(text),
-        }
+        Ext::in_one_pass(text).map_or_else(|| Ext::two_passes(text), Ok)
+    }
+
+    /// `None` leaves the text to [`Ext::from_text`], which reads what one pass can't settle.
+    pub(crate) fn in_one_pass<'de>(text: &'de str) -> Option<Self>
+    where
+        T: Deserialize<'de>,
+    {
+        let (known, extra, verbatim) = one_pass::read::<T>(text)?;
+        Some(Ext {
+            known,
+            extra,
+            verbatim,
+        })
     }
 
     fn two_passes<'de>(text: &'de str) -> Result<Self, serde_json::Error>
@@ -266,16 +272,25 @@ mod one_pass {
     type Parsed<T> = (T, IndexMap<String, RawJson>, IndexMap<String, RawJson>);
 
     pub(super) fn read<'de, T: Deserialize<'de> + Serialize>(text: &'de str) -> Option<Parsed<T>> {
+        let mut de = serde_json::Deserializer::from_str(text);
+        let parsed = read_from(&mut de)?;
+        de.end().ok()?;
+        Some(parsed)
+    }
+
+    pub(super) fn read_from<'de, T, D>(deserializer: D) -> Option<Parsed<T>>
+    where
+        T: Deserialize<'de> + Serialize,
+        D: Deserializer<'de>,
+    {
         let declared = struct_fields::<T>();
         let mut seen = Seen::default();
-        let mut de = serde_json::Deserializer::from_str(text);
         let known = T::deserialize(Spy {
-            inner: &mut de,
+            inner: deserializer,
             declared,
             seen: &mut seen,
         })
         .ok()?;
-        de.end().ok()?;
         let written = written_names(&known).ok()?;
         let mut extra = IndexMap::new();
         let mut verbatim = IndexMap::new();
@@ -320,13 +335,13 @@ mod one_pass {
         Unsettled
     }
 
-    struct Spy<'a, 's, 'de> {
-        inner: &'a mut serde_json::Deserializer<serde_json::de::StrRead<'de>>,
+    struct Spy<'s, 'de, D> {
+        inner: D,
         declared: &'static [&'static str],
         seen: &'s mut Seen<'de>,
     }
 
-    impl<'de> Deserializer<'de> for Spy<'_, '_, 'de> {
+    impl<'de, D: Deserializer<'de>> Deserializer<'de> for Spy<'_, 'de, D> {
         type Error = Unsettled;
 
         fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Unsettled> {
@@ -649,6 +664,28 @@ impl<'de, T: DeserializeOwned + Serialize> Deserialize<'de> for Ext<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let raw = <Box<RawValue>>::deserialize(deserializer)?;
         Ext::from_raw(&raw).map_err(D::Error::custom)
+    }
+}
+
+/// An entry of a list, read in the pass over the text around it instead of being copied out and
+/// read again. One that a pass can't settle fails the whole text, which is then read with `Ext`.
+pub(crate) struct Entry<T>(pub(crate) Ext<T>);
+
+impl<'de, T: Deserialize<'de> + Serialize> Deserialize<'de> for Entry<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (known, extra, verbatim) = one_pass::read_from(deserializer)
+            .ok_or_else(|| D::Error::custom("one pass can't settle this entry"))?;
+        Ok(Entry(Ext {
+            known,
+            extra,
+            verbatim,
+        }))
+    }
+}
+
+impl<T: Serialize> Serialize for Entry<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
     }
 }
 
