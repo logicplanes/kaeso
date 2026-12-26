@@ -466,7 +466,7 @@
   "instance.updates.whatsNew": "What's new",
   "instance.updates.when": "When",
   "instance.updates.whyCompose": "Your Compose files have changes the updater can't apply; follow the detail or update with the installer.",
-  "instance.updates.whyDiskFull": "Docker's disk is full, so the new images couldn't be downloaded. Free some space there, for example with docker image prune --all, which deletes the images no container uses.",
+  "instance.updates.whyDiskFull": "Docker's disk is full, so the new version couldn't be installed. Free some space there, for example with docker image prune --all, which deletes the images no container uses.",
   "instance.updates.whyDocker": "The updater couldn't reach Docker.",
   "instance.updates.whyInstall": "The updater doesn't know the install's folder; set KAESO_DIR in .env.",
   "instance.updates.whyInterrupted": "The update was interrupted.",

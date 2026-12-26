@@ -343,7 +343,7 @@
   "instance.updates.whatsNew": "新功能",
   "instance.updates.when": "时间",
   "instance.updates.whyCompose": "您的 Compose 文件包含更新器无法应用的修改；请按详情处理，或使用安装脚本更新。",
-  "instance.updates.whyDiskFull": "Docker 的磁盘已满，因此无法下载新镜像。请先释放空间，例如使用 docker image prune --all，它会删除没有容器使用的镜像。",
+  "instance.updates.whyDiskFull": "Docker 的磁盘已满，因此无法安装新版本。请先释放空间，例如使用 docker image prune --all，它会删除没有容器使用的镜像。",
   "instance.updates.whyDocker": "更新器无法连接 Docker。",
   "instance.updates.whyInstall": "更新器不知道安装目录；请在 .env 中设置 KAESO_DIR。",
   "instance.updates.whyInterrupted": "更新被中断。",
