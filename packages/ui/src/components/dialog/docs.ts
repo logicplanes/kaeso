@@ -23,9 +23,9 @@ export const docs = {
   },
   Dialog: {
     description:
-      'A modal dialog: 440 / 560 / 720, radius 20, its title alone at the top, one sentence under it, the body, and the actions at the end edge, on a phone across its whole width. Enter in a single-line field and ⌘/Ctrl+Enter anywhere submit; Enter in a text area adds a line. Its head stands on one line with every other dialog\'s, a sixth down the window (or, with `anchor="center"`, it stays centered), while its content changes and it grows or shrinks 200ms from the size it has; the body scrolls between the header and the footer when the content is taller than the screen, with a hairline under the header once it scrolls and over the footer while content is below. Its content unmounts once it has closed; state kept beside it, like a field, a step or a secret, goes in a component inside a DialogScope.',
+      "A modal dialog: 440 / 560 / 720, radius 20, its title alone at the top, one sentence under it, the body, and the actions at the end edge, on a phone across its whole width. Enter in a single-line field and ⌘/Ctrl+Enter anywhere submit; Enter in a text area adds a line. It opens in the middle of the window, and its head stays there while its content changes: it grows or shrinks downwards in 200ms from the size it has, and rises only once its foot is 24px from the window's edge. With another title it shows another page, which goes to the middle again if it would stand visibly off it. The body scrolls between the header and the footer when the content is taller than the screen, with a hairline under the header once it scrolls and over the footer while content is below. Its content unmounts once it has closed; state kept beside it, like a field, a step or a secret, goes in a component inside a DialogScope.",
     props: {
-      anchor: "Where it sits: with its head on the line all dialogs share (default), so the title never moves, or centered.",
+      anchor: "Where it sits: in the middle of the window (default), where its head stays while it grows downwards, or with its head a sixth down the window.",
       busy: "Keeps the dialog open while work it started is underway: Escape, a press outside, the close circle, Dialog.Close, Enter and ⌘Enter do nothing, so a request is never abandoned or sent twice.",
       children: "The dialog's content and actions.",
       defaultOpen: "Whether it starts open, when the component keeps its own state.",
@@ -62,7 +62,7 @@ export const docs = {
     description:
       "A stacked dialog: a second layer slides over the first (add model → review values); Back returns, and Escape closes the dialog from any layer. The layers below stay as they were. Back, the title and the close circle stand on one line, with Back from the second layer on. Moving to a layer puts the focus on its first field, or its primary action; Back returns it to the control that opened the layer, scrolled where it was. Enter in a single-line field and ⌘/Ctrl+Enter call onSubmit on every layer.",
     props: {
-      anchor: "Where it sits: with a fixed top edge (default), so the title stays put on layers of different heights, or centered.",
+      anchor: "Where it sits: in the middle of the window (default), where its head stays while it grows downwards, or with its head a sixth down the window.",
       busy: "Keeps the dialog open while work it started is underway: Escape, a press outside, the close circle, Dialog.Close, Enter and ⌘Enter do nothing, so a request is never abandoned or sent twice.",
       defaultOpen: "Whether it starts open, when the component keeps its own state.",
       hideClose: "Hide the close circle (rare).",
@@ -84,7 +84,7 @@ export const docs = {
   },
   StepDialog: {
     description:
-      "A form split into steps, one question at a time, like sign-in: the task and the count of its steps in one quiet line, the step's title as the headline, its fields, Back and Continue, the action on the last step. Enter in a single-line field and ⌘/Ctrl+Enter continue. The dialog takes each step's own height and keeps its top edge where it opened: it grows or shrinks 200ms downward from the size it has as the step changes, so the title never jumps, and the new step drifts in from the side it comes from. With `result`, what the last step made (a key shown once) takes the steps' place in the same dialog, at its own size. Continue and Back move the focus into the step they show (its first field; without one, the primary action, or Back when the last step destroys), and a screen reader hears which step it is. Inside a step, `useStepDialog()?.advance()` continues as Continue would, once the step is no longer blocked: a choice that answers the step, like a provider tile, moves on in one press.",
+      "A form split into steps, one question at a time, like sign-in: the task and the count of its steps in one quiet line, the step's title as the headline, its fields, Back and Continue, the action on the last step. Enter in a single-line field and ⌘/Ctrl+Enter continue. The dialog takes each step's own height in 200ms from the size it has, with its head where it is; only a step that would stand visibly off the middle of the window goes there, in the same movement. The new step drifts in from the side it comes from. With `result`, what the last step made (a key shown once) takes the steps' place in the same dialog, at its own size. Continue and Back move the focus into the step they show (its first field; without one, the primary action, or Back when the last step destroys), and a screen reader hears which step it is. Inside a step, `useStepDialog()?.advance()` continues as Continue would, once the step is no longer blocked: a choice that answers the step, like a provider tile, moves on in one press.",
     props: {
       defaultStep: "Start on this step (state matrices).",
       inline: "Render without a portal and backdrop, for documentation and state matrices.",

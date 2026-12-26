@@ -76,8 +76,7 @@ window.kaesoResize = {
     return {
       height: r.height,
       width: r.width,
-      // Beyond a phone it keeps 24px to the window's foot, and what needs more scrolls.
-      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight), matchMedia("(pointer: coarse) and (max-width: 639px)").matches ? Infinity : innerHeight - r.top - 24),
+      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight)),
       cx: r.left + r.width / 2 - innerWidth / 2,
       cy: r.top + r.height / 2 - innerHeight / 2,
       top: r.top,
@@ -108,7 +107,7 @@ async function atTheFoot(dialog: Locator) {
   // It has come up from below only then.
   await atRest(dialog.page());
   await expect(dialog).not.toHaveAttribute("data-resizing");
-  const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
+  const g = await geometryOf(dialog);
   expect(Math.abs(g.bottom - FLOAT)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
@@ -116,16 +115,18 @@ async function atTheFoot(dialog: Locator) {
   return g;
 }
 
-const anchorTop = async (page: Page) => Number(await page.evaluate("innerHeight * 0.16"));
-const heldTop = async (page: Page) => ((await onPhone(page)) ? null : anchorTop(page));
+const geometryOf = (dialog: Locator) =>
+  dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
+/** Where the open dialog's head stands, and stays while what it holds changes; null on a phone, where its foot does. */
+const heldTop = async (page: Page, dialog: Locator) => ((await onPhone(page)) ? null : (await geometryOf(dialog)).top);
 
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   if (await onPhone(page)) return atTheFoot(dialog);
   // A dialog just opened is still on its last pixels of the way, and says so by its motion, not by `data-resizing`.
   await atRest(page);
   await expect(dialog).not.toHaveAttribute("data-resizing");
-  const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
-  expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);
+  const g = await geometryOf(dialog);
+  expect(g.top).toBeGreaterThanOrEqual(23);
   expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
   expect(g.bottom).toBeGreaterThanOrEqual(15);
   expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
@@ -180,6 +181,15 @@ function expectAnchoredAndSmooth(motion: Motion, top: number | null, key: "h" | 
   expectSmooth(motion, key);
 }
 
+/** Another step takes the dialog to the middle of the window, one way; on a phone its foot stands still. */
+function expectTurned(motion: Motion, phone: boolean, height: number) {
+  if (phone) return expect(footHeld(motion)).toBe(true);
+  const tops = motion.samples.map((s) => s.top);
+  const towards = Math.sign((tops.at(-1) ?? 0) - (tops[0] ?? 0));
+  expect(tops.slice(1).filter((top, i) => (top - (tops[i] ?? 0)) * towards < -1)).toEqual([]);
+  expect(Math.abs(motion.samples.at(-1)?.cy ?? Infinity)).toBeLessThanOrEqual(height / 20);
+}
+
 function expectSmooth(motion: Motion, key: "h" | "w") {
   const { samples, duration } = motion;
   expect(samples.length).toBeGreaterThan(3);
@@ -220,9 +230,18 @@ for (const viewport of [
         await expect(page.locator("html[data-e2e-typed]")).toHaveCount(phone ? 0 : 1);
         await dialog.getByLabel("New email").fill("someone@example.com");
         await expect(dialog.getByLabel("New email")).toBeFocused();
+        // The question over it stands in the middle too, and the form under it stays where it is.
+        const under = await dialog.evaluate((el) => (el as unknown as { offsetTop: number }).offsetTop);
+        await page.keyboard.press("Escape");
+        const question = page.getByRole("alertdialog", { name: "Close without saving?" });
+        await stands(question);
+        if (!phone) expect(Math.abs((await geometryOf(question)).cy)).toBeLessThanOrEqual(1);
+        expect(await page.getByRole("dialog", { includeHidden: true }).evaluate((el) => (el as unknown as { offsetTop: number }).offsetTop)).toBe(under);
+        await question.getByRole("button", { name: "Close without saving" }).click();
+        await expect(question).toBeHidden();
       });
 
-      test("connecting an identity provider: each step at its own height, there and back, with the dialog's top edge (on a phone its foot) held throughout", async ({ page }) => {
+      test("connecting an identity provider: each step at its own height, there and back, in the middle of the window (on a phone at its foot)", async ({ page }) => {
         await signInAsOwner(page);
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         const org = /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
@@ -234,7 +253,8 @@ for (const viewport of [
         for (const heading of ["Which app signs people in?", "Which email domains sign in with it?"]) {
           const motion = await record(page, () => footerButton(dialog, "Continue").click());
           await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
-          if (moved(motion)) expectAnchoredAndSmooth(motion, await heldTop(page));
+          expectTurned(motion, viewport.name === "phone", viewport.height);
+          if (moved(motion)) expectSmooth(motion, "h");
           heights.push((await anchoredAtNaturalSize(page, dialog)).height);
           if (heights.length > 2) break;
           await dialog.getByLabel("Client id").fill("kaeso-console");
@@ -242,12 +262,11 @@ for (const viewport of [
           await anchoredAtNaturalSize(page, dialog);
         }
         const back = await record(page, () => footerButton(dialog, "Back").click());
-        const top = await heldTop(page);
-        expect(top === null ? footHeld(back) : back.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
+        expectTurned(back, viewport.name === "phone", viewport.height);
         expect(Math.abs((await anchoredAtNaturalSize(page, dialog)).height - (heights[1] ?? 0))).toBeLessThanOrEqual(1);
       });
 
-      test("creating a key: its closed part opens smoothly, the key is shown once in the same dialog, with its top edge (on a phone its foot) held throughout", async ({
+      test("creating a key: its closed part opens smoothly, with its top edge (on a phone its foot) held, and the key is shown once in the same dialog", async ({
         page,
       }) => {
         await signInAsOwner(page);
@@ -263,7 +282,7 @@ for (const viewport of [
         await expect(dialog).toBeVisible();
         await dialog.getByLabel("Name").fill(`resize-${viewport.name}-${colorScheme}`);
         await anchoredAtNaturalSize(page, dialog);
-        const top = await heldTop(page);
+        const top = await heldTop(page, dialog);
         const opened = await record(page, () => dialog.getByRole("button", { name: "Models and limits" }).click());
         await expect(dialog.getByRole("button", { name: "Add limit" })).toBeVisible();
         if (moved(opened)) expectAnchoredAndSmooth(opened, top);
@@ -273,8 +292,9 @@ for (const viewport of [
           await footerButton(dialog, "Create key").click();
           await expect(reveal).toBeVisible();
         });
-        expectAnchoredAndSmooth(morph, top, "h");
-        if (viewport.width > 760) expectAnchoredAndSmooth(morph, top, "w");
+        expectTurned(morph, viewport.name === "phone", viewport.height);
+        expectSmooth(morph, "h");
+        if (viewport.width > 760) expectSmooth(morph, "w");
         const after = await anchoredAtNaturalSize(page, reveal);
         expect(Math.abs(after.height - before.height)).toBeGreaterThan(8);
         if (viewport.width > 760) expect(after.width).toBe(720);
@@ -305,8 +325,7 @@ test("a dialog that jumps to its new size in one frame fails the smoothness chec
   });
   expect(moved(jump)).toBe(true);
   expect(inFlight(jump, "h"), traceOf(jump, "h")).toBe(0);
-  const top = await anchorTop(page);
-  expect(() => expectAnchoredAndSmooth(jump, top, "h")).toThrow();
+  expect(() => expectSmooth(jump, "h")).toThrow();
   await anchoredAtNaturalSize(page, reveal);
   await footerButton(reveal, "Done").click();
   await page.getByRole("alertdialog", { name: "Did you copy the key?" }).getByRole("button", { name: "Close without copying" }).click();
@@ -319,7 +338,7 @@ for (const [viewport, colorScheme] of [
 ] as const) {
   test.describe(() => {
     test.use({ hasTouch: viewport.width < 640 });
-    test(`two-factor setup turns into the recovery codes in the same dialog, its head held or on a phone its foot (${viewport.width}px, ${colorScheme})`, async ({
+    test(`two-factor setup turns into the recovery codes in the same dialog, in the middle of the window or on a phone at its foot (${viewport.width}px, ${colorScheme})`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme });
@@ -337,9 +356,8 @@ for (const [viewport, colorScheme] of [
         await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();
       });
       const codes = page.getByRole("dialog", { name: "Store your recovery codes" });
-      const top = await heldTop(page);
-      expect(top === null ? footHeld(motion) : motion.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
-      if (moved(motion)) expectAnchoredAndSmooth(motion, top);
+      expectTurned(motion, viewport.width < 640, viewport.height);
+      if (moved(motion)) expectSmooth(motion, "h");
       await anchoredAtNaturalSize(page, codes);
       await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();
       const recovery = (await codes.locator("pre").first().innerText()).trim().split(/\s+/)[0] ?? "";
