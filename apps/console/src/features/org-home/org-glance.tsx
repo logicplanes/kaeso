@@ -213,7 +213,9 @@ function ProvidersCell({ org, className }: CellProps) {
       {none ? (
         <CellEmpty
           text={t("orgHome.home.noProviderKeys", "No provider key yet; Kaeso needs one to call models")}
-          action={rights.has("provider_credentials.create") && { label: t("orgHome.addProviderKey", "Add provider key"), href: `${orgPath(org)}/providers` }}
+          action={
+            rights.has("provider_credentials.create") && { label: t("orgHome.addProviderKey", "Add provider key"), href: `${orgPath(org)}/providers?add=true` }
+          }
         />
       ) : (
         <RankList

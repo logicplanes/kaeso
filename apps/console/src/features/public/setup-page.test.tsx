@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { ORG, signedIn } from "~/test/fixtures";
 import { methods, signedInReply } from "~/test/fixtures/public";
@@ -16,6 +16,8 @@ async function fill(user: Awaited<ReturnType<typeof renderApp>>["user"], passwor
 }
 
 describe("setting up Kaeso", () => {
+  beforeEach(() => on("GET", "auth/methods", methods({ set_up: false })));
+
   it("asks for the setup link when the page opens without one", async () => {
     await renderApp("/setup");
     expect(await screen.findByText("This page needs the setup link")).toBeInTheDocument();
@@ -59,7 +61,7 @@ describe("setting up Kaeso", () => {
   });
 
   it("asks for no password where passwords are off, and opens single sign-on next", async () => {
-    on("GET", "auth/methods", methods({ password: false, magic_link: false }));
+    on("GET", "auth/methods", methods({ set_up: false, password: false, magic_link: false }));
     const { user } = await renderApp("/setup#token=stp_1");
     expect(await screen.findByText("Create the first user, an instance admin, and the organization they own; passwords are off here.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
@@ -79,7 +81,7 @@ describe("setting up Kaeso", () => {
   });
 
   it("asks for no password where sign-in links work, and opens the console", async () => {
-    on("GET", "auth/methods", methods({ password: false, magic_link: true }));
+    on("GET", "auth/methods", methods({ set_up: false, password: false, magic_link: true }));
     const { user } = await renderApp("/setup#token=stp_1");
     await user.type(await screen.findByRole("textbox", { name: "Name" }), "Ada Okafor");
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();

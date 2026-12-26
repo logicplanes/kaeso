@@ -36,6 +36,15 @@ describe("SecretReveal", () => {
     }
   });
 
+  it("gives a curl command that works as pasted: it sets the key it reads", async () => {
+    const user = userEvent.setup();
+    render(<SecretReveal secret={SECRET} baseUrl="https://kaeso.example.com" />);
+    await user.click(screen.getByRole("tab", { name: "curl" }));
+    const command = screen.getByRole("tabpanel").textContent ?? "";
+    expect(command.indexOf(`KAESO_API_KEY=${SECRET}`)).toBeGreaterThanOrEqual(0);
+    expect(command.indexOf(`KAESO_API_KEY=${SECRET}`)).toBeLessThan(command.indexOf("$KAESO_API_KEY"));
+  });
+
   it("counts the secret as copied by hand and inside a snippet that holds it, and not by one without it", async () => {
     const user = userEvent.setup();
     const onCopied = vi.fn();

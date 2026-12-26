@@ -94,11 +94,13 @@ export function ProviderKeyDialog({
   org,
   keys,
   replace,
+  onSaved,
   onClose,
 }: {
   org: string;
   keys: CredentialView[];
   replace?: CredentialView | undefined;
+  onSaved?: ((key: CredentialView) => void) | undefined;
   onClose: () => void;
 }) {
   const providers = useProviders(org);
@@ -200,6 +202,7 @@ export function ProviderKeyDialog({
             ? t("kaeso.providerKey.isDefault", "{name} is the {provider} default", { name: k.name, provider: label })
             : t("kaeso.providerKey.added", "{title} added", { title: keyTitle(k, providers) }),
     );
+    onSaved?.(k);
     onClose();
   };
   const answered = (answer: CredentialView | AccountPending, received: number) => {

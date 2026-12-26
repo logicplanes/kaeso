@@ -375,6 +375,40 @@ describe("organization providers", () => {
     expect(requests("POST", "orgs/:org/credentials/:credential/default").map((r) => r.params.credential)).toEqual(["cred_staging"]);
   });
 
+  it("opens Add provider key from the overview's step, and asks the provider about the key at once", async () => {
+    signedIn();
+    keys([]);
+    const CHECK = "orgs/:org/credentials/:credential/check";
+    on("POST", "orgs/:org/credentials", credential({ id: "cred_new", provider: "anthropic", name: "Production", is_default: true }));
+    on("POST", CHECK, { result: "refused", models: null, detail: "Incorrect API key provided." });
+    const { user, router } = await renderApp(`${PATH}?add=true`);
+    const dialog = await screen.findByRole("dialog", { name: /Add provider key/ });
+    await user.click(await within(dialog).findByRole("radio", { name: "Anthropic" }));
+    await user.type(await within(dialog).findByLabelText("Anthropic API key"), "sk-ant-wrong");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Production");
+    await user.click(within(dialog).getByRole("button", { name: "Add key" }));
+    expect(await notifications().findByText("Anthropic refused Production.")).toBeInTheDocument();
+    expect(notifications().getByText("Incorrect API key provided.")).toBeInTheDocument();
+    expect(requests("POST", CHECK).map((r) => r.params.credential)).toEqual(["cred_new"]);
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it("says nothing more of a new key its provider takes", async () => {
+    signedIn();
+    keys([production, staging]);
+    const CHECK = "orgs/:org/credentials/:credential/check";
+    on("POST", "orgs/:org/credentials/:credential/replace", staging);
+    on("POST", CHECK, { result: "ok", models: 12, detail: null });
+    const { user } = await renderApp(PATH);
+    await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Replace" }));
+    const dialog = await screen.findByRole("dialog", { name: /Replace OpenAI · Staging/ });
+    await user.type(within(dialog).getByLabelText("OpenAI API key"), "sk-right");
+    await user.click(within(dialog).getByRole("button", { name: "Replace key" }));
+    expect(await notifications().findByText("OpenAI · Staging replaced")).toBeInTheDocument();
+    await waitFor(() => expect(requests("POST", CHECK)).toHaveLength(1));
+    expect(notifications().queryByText(/takes Staging/)).not.toBeInTheDocument();
+  });
+
   it("tests a key with its provider and says what the provider answered", async () => {
     signedIn();
     keys([production, staging]);

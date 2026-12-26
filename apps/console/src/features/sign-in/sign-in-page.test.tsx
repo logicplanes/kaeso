@@ -25,6 +25,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("an install without a user", () => {
+  it("leads to setting it up instead of asking for an account nobody has", async () => {
+    signedOut();
+    on("GET", "auth/methods", methods({ set_up: false }));
+    const { router } = await renderApp("/");
+    expect(await screen.findByText("This page needs the setup link")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/setup");
+    expect(screen.queryByRole("textbox", { name: "Email" })).not.toBeInTheDocument();
+  });
+});
+
 describe("the email step", () => {
   it("shows the wordmark in the page's corner", async () => {
     await atMethods("/sign-in");

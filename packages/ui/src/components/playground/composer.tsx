@@ -216,9 +216,11 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
         {...(name ? { name } : {})}
         className="block w-full min-w-0 resize-none bg-transparent px-16 pt-12 pb-4 text-body text-fg outline-none scrollbar-quiet scroll-fade-y placeholder:text-fg-tertiary disabled:cursor-not-allowed disabled:text-fg-disabled disabled:placeholder:text-fg-disabled"
       />
-      <span id={waitHint} className="sr-only">
-        {t("composer.stopToSend", "A response is arriving; stop it to send this prompt.")}
-      </span>
+      {streaming && !empty && (
+        <span id={waitHint} className="sr-only">
+          {t("composer.stopToSend", "A response is arriving; stop it to send this prompt.")}
+        </span>
+      )}
       <div className="flex min-w-0 items-center gap-8 p-8 pt-4 controls-on-fill">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           {onAttach && (
