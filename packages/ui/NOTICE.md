@@ -26,6 +26,7 @@ Some marks come with a line of their own:
 - KoboldCpp's icon is the picture inside `niko.ico` of [LostRuins/koboldcpp](https://github.com/LostRuins/koboldcpp), shown with its owner's permission, not under the AGPL-3.0 of that repository.
 - OpenTelemetry's logo is shown in its official version under The Linux Foundation's trademark usage guidelines, which the CNCF artwork repository names as the terms for its logos.
 - Scaleway's logo is the work of Scaleway.
+- The source of Hetzner's logo is Hetzner Online GmbH.
 - Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries.
 
 <!-- /marks -->

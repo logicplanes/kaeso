@@ -147,6 +147,8 @@ export function validate(registry) {
       if (!/^https:\/\//.test(file.from?.url ?? "")) fail(id, `files.${theme}.from.url must be the address the owner publishes the file at`);
       if ((theme === "small" ? file.size !== undefined : mark.fit === "mark") && !(list(file.size).length >= 2 && file.size.every(Number.isFinite)))
         fail(id, `files.${theme}.size must be its width and height in percent of the tile`);
+      if (file.behind !== undefined && !(mark.fit === "tile" && theme !== "small" && /^#[0-9a-f]{6}$/.test(file.behind)))
+        fail(id, `files.${theme}.behind is the background color of an app icon that fills the tile, as #rrggbb`);
       if (!DATE.test(file.from?.retrieved ?? "")) fail(id, `files.${theme}.from.retrieved must be a date`);
       if (REDRAWS.test(file.from?.url ?? "") && !filled(file.from?.redraw))
         fail(id, `files.${theme} comes from a collection that redraws marks: name it in from.redraw`);
@@ -333,6 +335,8 @@ export function tables(registry) {
       `image: ${address(mark.files.light)}`,
       mark.files.dark && `dark: ${address(mark.files.dark)}`,
       mark.fit === "tile" ? "fill: true" : `size: [${mark.files.light.size.join(", ")}]`,
+      mark.files.light.behind && `behind: "${mark.files.light.behind}"`,
+      mark.files.dark?.behind && `darkBehind: "${mark.files.dark.behind}"`,
       mark.files.dark?.size && String(mark.files.dark.size) !== String(mark.files.light.size) && `darkSize: [${mark.files.dark.size.join(", ")}]`,
       mark.ground && `on: "${mark.ground}"`,
       from !== undefined && `from: ${from}`,
@@ -532,6 +536,7 @@ export function entryOf(id, source) {
       ...(theme === "light" && source.fit === "mark" && minimum && (file.drawn.width < 1 || file.drawn.height < 1)
         ? { drawn: [file.drawn.width, file.drawn.height] }
         : {}),
+      ...(file.behind ? { behind: file.behind } : {}),
       from: tidy({ url: file.url, page: file.page, retrieved: file.retrieved, sha256: file.sha256, redraw: file.redraw }),
     },
   ]);

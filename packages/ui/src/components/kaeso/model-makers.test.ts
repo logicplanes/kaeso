@@ -68,7 +68,7 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
 };
 
 // Providers without an entry in brand-assets.json: their tiles show the provider icon.
-const UNLISTED_PROVIDERS = ["digitalocean", "hetzner", "sglang"];
+const UNLISTED_PROVIDERS = ["sglang"];
 
 const registry = JSON.parse(readFileSync(join(repo, "packages/ui/brand-assets.json"), "utf8")) as {
   named: { shownFor: { provider?: string[]; maker?: string[] } }[];

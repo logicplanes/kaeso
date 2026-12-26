@@ -49,6 +49,10 @@ interface ProviderPicture {
   darkSize?: ProviderPictureSize | undefined;
   /** An app icon with its own background: it fills the tile. */
   fill?: true | undefined;
+  /** The app icon's own background color, which carries on to the tile's edge where the icon has corners or room of its own. */
+  behind?: string | undefined;
+  /** The same for the dark version. */
+  darkBehind?: string | undefined;
   /** The owner's only version needs this theme's background, so the tile keeps it in both. */
   on?: "light" | "dark" | undefined;
   /** The smallest tile that keeps the owner's minimum size, 0 for none; smaller ones show Kaeso's icon. */

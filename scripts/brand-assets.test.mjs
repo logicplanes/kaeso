@@ -325,6 +325,18 @@ test("below the owner's minimum size a tile shows the owner's site icon, where t
   assert.match(problems({ ...entry, minimum: undefined }), /files\.small is for a mark whose owner asks for a minimum size/);
 });
 
+test("an app icon with corners of its own names its background color, which the tile takes", () => {
+  const { size, ...light } = mark().files.light;
+  const dark = { ...light, file: "brands/example/dark.svg", behind: "#fcfaf6" };
+  const entry = mark({ fit: "tile", files: { light: { ...light, behind: "#ff6900" }, dark } });
+  assert.equal(problems(entry), "");
+  assert.match(Object.values(tables(book({ marks: [entry] })))[0], /fill: true, behind: "#ff6900", darkBehind: "#fcfaf6"/);
+  assert.match(problems(mark({ fit: "tile", files: { light: { ...light, behind: "orange" } } })), /files\.light\.behind is the background color/);
+  assert.match(problems(mark({ files: { light: { ...light, size, behind: "#ff6900" } } })), /files\.light\.behind is the background color/);
+  const source = { files: { light: { name: "light.svg", behind: "#ff6900" } }, fit: "tile", shownFor: { provider: ["example"] } };
+  assert.equal(entryOf("example", source).files.light.behind, "#ff6900");
+});
+
 test("an owner's JPEG ships as it is", () => {
   const { light } = mark().files;
   assert.equal(problems(mark({ files: { light: { ...light, file: "brands/example/light.jpg" } } })), "");

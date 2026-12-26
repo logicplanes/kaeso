@@ -16,6 +16,8 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
       image: new URL("../../../brands/apodex/light.png", import.meta.url).href,
       dark: new URL("../../../brands/apodex/dark.png", import.meta.url).href,
       fill: true,
+      behind: "#002c47",
+      darkBehind: "#fcfaf6",
     },
     assemblyai: {
       image: new URL("../../../brands/assemblyai/light.svg", import.meta.url).href,
@@ -48,7 +50,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
     cartesia: { image: new URL("../../../brands/cartesia/light.svg", import.meta.url).href, size: [72.3, 66.6] },
     cerebras: { image: new URL("../../../brands/cerebras/light.svg", import.meta.url).href, size: [80, 80, 9.2, 0], on: "light" },
     claude: { image: new URL("../../../brands/claude/light.svg", import.meta.url).href, size: [72.6, 72.6] },
-    cloudflare: { image: new URL("../../../brands/cloudflare/light.svg", import.meta.url).href, fill: true },
+    cloudflare: { image: new URL("../../../brands/cloudflare/light.svg", import.meta.url).href, fill: true, behind: "#ff500a" },
     cohere: {
       image: new URL("../../../brands/cohere/light.svg", import.meta.url).href,
       dark: new URL("../../../brands/cohere/dark.svg", import.meta.url).href,
@@ -75,7 +77,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
     elorian: { image: new URL("../../../brands/elorian/light.svg", import.meta.url).href, size: [74.3, 66.9], on: "dark" },
     "essential-ai": { image: new URL("../../../brands/essential-ai/light.png", import.meta.url).href, size: [78.4, 78.4, 0, -5.4], on: "light" },
     fal: { image: new URL("../../../brands/fal/light.png", import.meta.url).href, fill: true },
-    "fireworks-ai": { image: new URL("../../../brands/fireworks-ai/light.svg", import.meta.url).href, fill: true },
+    "fireworks-ai": { image: new URL("../../../brands/fireworks-ai/light.svg", import.meta.url).href, fill: true, behind: "#f9f7f5" },
     "fish-audio": {
       image: new URL("../../../brands/fish-audio/light.svg", import.meta.url).href,
       dark: new URL("../../../brands/fish-audio/dark.svg", import.meta.url).href,
@@ -94,7 +96,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
       dark: new URL("../../../brands/grok-build/dark.svg", import.meta.url).href,
       size: [64.8, 73.6],
     },
-    groq: { image: new URL("../../../brands/groq/light.svg", import.meta.url).href, fill: true },
+    groq: { image: new URL("../../../brands/groq/light.svg", import.meta.url).href, fill: true, behind: "#f43e01" },
     hetzner: { image: new URL("../../../brands/hetzner/light.png", import.meta.url).href, fill: true },
     heygen: {
       image: new URL("../../../brands/heygen/light.svg", import.meta.url).href,
@@ -129,7 +131,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
       dark: new URL("../../../brands/llama-cpp/dark.svg", import.meta.url).href,
       size: [70.6, 70.6],
     },
-    "lm-studio": { image: new URL("../../../brands/lm-studio/light.svg", import.meta.url).href, fill: true },
+    "lm-studio": { image: new URL("../../../brands/lm-studio/light.svg", import.meta.url).href, fill: true, behind: "#6654df" },
     lmdeploy: { image: new URL("../../../brands/lmdeploy/light.png", import.meta.url).href, size: [83.4, 83.4], on: "light" },
     localai: { image: new URL("../../../brands/localai/light.svg", import.meta.url).href, fill: true },
     meituan: {
@@ -145,12 +147,12 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
     },
     microsoft: { image: new URL("../../../brands/microsoft/light.svg", import.meta.url).href, size: [70.7, 70.7] },
     "mind-lab": { image: new URL("../../../brands/mind-lab/light.png", import.meta.url).href, fill: true },
-    minimax: { image: new URL("../../../brands/minimax/light.png", import.meta.url).href, fill: true },
+    minimax: { image: new URL("../../../brands/minimax/light.jpg", import.meta.url).href, fill: true },
     mistral: {
       image: new URL("../../../brands/mistral/light.svg", import.meta.url).href,
       size: [92.3, 92.3],
       from: 28,
-      small: { image: new URL("../../../brands/mistral/small.svg", import.meta.url).href, fill: true },
+      small: { image: new URL("../../../brands/mistral/small.svg", import.meta.url).href, size: [89.3, 89.2] },
     },
     mixedbread: { image: new URL("../../../brands/mixedbread/light.svg", import.meta.url).href, size: [80.3, 45] },
     moondream: { image: new URL("../../../brands/moondream/light.svg", import.meta.url).href, size: [71.2, 68.8, -0.6, -1.7] },
@@ -161,12 +163,12 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
     },
     morph: { image: new URL("../../../brands/morph/light.png", import.meta.url).href, fill: true },
     "motif-technologies": { image: new URL("../../../brands/motif-technologies/light.png", import.meta.url).href, fill: true },
-    "nace-ai": { image: new URL("../../../brands/nace-ai/light.svg", import.meta.url).href, fill: true },
+    "nace-ai": { image: new URL("../../../brands/nace-ai/light.svg", import.meta.url).href, fill: true, behind: "#171717" },
     nebius: { image: new URL("../../../brands/nebius/light.svg", import.meta.url).href, fill: true },
     "nex-agi": { image: new URL("../../../brands/nex-agi/light.svg", import.meta.url).href, size: [67.8, 67.8] },
     "nomic-ai": { image: new URL("../../../brands/nomic-ai/light.svg", import.meta.url).href, fill: true },
     "nous-research": { image: new URL("../../../brands/nous-research/light.svg", import.meta.url).href, size: [57.4, 80], on: "light" },
-    nvidia: { image: new URL("../../../brands/nvidia/light.png", import.meta.url).href, fill: true },
+    nvidia: { image: new URL("../../../brands/nvidia/light.png", import.meta.url).href, size: [85.7, 85.7], on: "light" },
     ollama: {
       image: new URL("../../../brands/ollama/light.svg", import.meta.url).href,
       dark: new URL("../../../brands/ollama/dark.svg", import.meta.url).href,
@@ -210,7 +212,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
       size: [72.3, 72.3],
     },
     prismml: { image: new URL("../../../brands/prismml/light.png", import.meta.url).href, fill: true },
-    quiverai: { image: new URL("../../../brands/quiverai/light.svg", import.meta.url).href, fill: true },
+    quiverai: { image: new URL("../../../brands/quiverai/light.svg", import.meta.url).href, fill: true, behind: "#f8f8f8" },
     qwen: { image: new URL("../../../brands/qwen/light.svg", import.meta.url).href, size: [70.3, 70.3], on: "light" },
     qwencloud: { image: new URL("../../../brands/qwencloud/light.png", import.meta.url).href, fill: true },
     recraft: { image: new URL("../../../brands/recraft/light.png", import.meta.url).href, fill: true },
@@ -256,7 +258,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
     "stability-ai": {
       image: new URL("../../../brands/stability-ai/light.svg", import.meta.url).href,
       dark: new URL("../../../brands/stability-ai/dark.svg", import.meta.url).href,
-      fill: true,
+      size: [65.3, 65.3],
     },
     "standard-compute": { image: new URL("../../../brands/standard-compute/light.png", import.meta.url).href, fill: true },
     stepfun: { image: new URL("../../../brands/stepfun/light.svg", import.meta.url).href, size: [65.3, 65.3], on: "dark" },
@@ -282,19 +284,15 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
     vidu: { image: new URL("../../../brands/vidu/light.svg", import.meta.url).href, fill: true },
     vllm: { image: new URL("../../../brands/vllm/light.svg", import.meta.url).href, size: [96, 96] },
     volcengine: { image: new URL("../../../brands/volcengine/light.svg", import.meta.url).href, size: [77, 77.1] },
-    "voyage-ai": { image: new URL("../../../brands/voyage-ai/light.svg", import.meta.url).href, fill: true },
+    "voyage-ai": { image: new URL("../../../brands/voyage-ai/light.svg", import.meta.url).href, fill: true, behind: "#ffffff" },
     writer: {
       image: new URL("../../../brands/writer/light.svg", import.meta.url).href,
       dark: new URL("../../../brands/writer/dark.svg", import.meta.url).href,
-      fill: true,
+      size: [65.3, 66],
     },
-    xiaomi: { image: new URL("../../../brands/xiaomi/light.png", import.meta.url).href, fill: true },
+    xiaomi: { image: new URL("../../../brands/xiaomi/light.png", import.meta.url).href, fill: true, behind: "#ff6900" },
     xinference: { image: new URL("../../../brands/xinference/light.svg", import.meta.url).href, size: [72.7, 72.7] },
-    "z-ai": {
-      image: new URL("../../../brands/z-ai/light.svg", import.meta.url).href,
-      dark: new URL("../../../brands/z-ai/dark.svg", import.meta.url).href,
-      fill: true,
-    },
+    "z-ai": { image: new URL("../../../brands/z-ai/light.svg", import.meta.url).href, fill: true },
   } satisfies Record<string, BrandMark>;
   return {
     provider: {

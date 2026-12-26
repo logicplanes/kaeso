@@ -131,6 +131,7 @@
         "light": {
           "file": "brands/apodex/light.png",
           "sha256": "df96a06c8d2b04c3df9a5b50c577192358078136cce253c9d42fa22e37017587",
+          "behind": "#002c47",
           "from": {
             "url": "https://framerusercontent.com/images/NRIb1Fkhdp2SFH7PMIaS3huQKlU.png",
             "page": "https://www.apodex.com",
@@ -141,6 +142,7 @@
         "dark": {
           "file": "brands/apodex/dark.png",
           "sha256": "6cb0505d077b3162a95259d13cabd1ca8fa16f82932d53dd78fd3d824efc96c1",
+          "behind": "#fcfaf6",
           "from": {
             "url": "https://framerusercontent.com/images/j5cdLhBXncGBDWZbjptw28mfd1U.png",
             "page": "https://www.apodex.com",
@@ -612,6 +614,7 @@
         "light": {
           "file": "brands/cloudflare/light.svg",
           "sha256": "2639930b7fc04e73ffad469884b77dd63fd484c35bb496e1ffdc9e0a7881d8e4",
+          "behind": "#ff500a",
           "from": {
             "url": "https://www.cloudflare.com/favicon.svg",
             "page": "https://www.cloudflare.com/",
@@ -1080,6 +1083,7 @@
         "light": {
           "file": "brands/fireworks-ai/light.svg",
           "sha256": "d88cab178a47518c6739e33b68bc4ab3670533268e64906aafa6f2c252b1ce03",
+          "behind": "#f9f7f5",
           "from": {
             "url": "https://fireworks.ai/icon.svg",
             "page": "https://fireworks.ai/",
@@ -1376,6 +1380,7 @@
         "light": {
           "file": "brands/groq/light.svg",
           "sha256": "62f86752be058119931605a9b068496dc931ccb3d8210614ea373f11fdeef6a1",
+          "behind": "#f43e01",
           "from": {
             "url": "https://groq.com/favicon.svg",
             "page": "https://groq.com/",
@@ -1421,7 +1426,8 @@
       },
       "fit": "tile",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
-      "conditions": []
+      "conditions": [],
+      "attribution": "The source of Hetzner's logo is Hetzner Online GmbH."
     },
     {
       "id": "heygen",
@@ -1995,6 +2001,7 @@
         "light": {
           "file": "brands/lm-studio/light.svg",
           "sha256": "18950f44a1ba87eb6de782ed6c7691de21c1bfebf0000c7c896240aed104ffef",
+          "behind": "#6654df",
           "from": {
             "url": "https://lmstudio.ai/assets/marketing/brand/download/logos/lm-studio-icon-color.svg",
             "page": "https://lmstudio.ai/brand",
@@ -2255,13 +2262,13 @@
       },
       "files": {
         "light": {
-          "file": "brands/minimax/light.png",
-          "sha256": "0aae2ffc825290a09480fc96764af962158fef670a7e8059c25b5413f0354489",
+          "file": "brands/minimax/light.jpg",
+          "sha256": "d095a4fff8770ace5d8b537a9f642e3c4f1230a56a36177a16537d36d84b2e33",
           "from": {
-            "url": "https://platform.minimax.io/docs/mintlify-assets/_mintlify/favicons/minimax-cac98058/-WSO_KEoennf5XoM/_generated/favicon/android-chrome-192x192.png",
-            "page": "https://platform.minimax.io/docs/guides/models-intro",
+            "url": "https://github.com/MiniMax-AI.png",
+            "page": "https://github.com/MiniMax-AI",
             "retrieved": "2026-12-26",
-            "sha256": "0aae2ffc825290a09480fc96764af962158fef670a7e8059c25b5413f0354489"
+            "sha256": "d095a4fff8770ace5d8b537a9f642e3c4f1230a56a36177a16537d36d84b2e33"
           }
         }
       },
@@ -2302,6 +2309,7 @@
         "small": {
           "file": "brands/mistral/small.svg",
           "sha256": "66ceaf186f2075da38e5a3c2e46fc0015936e0cb57692d1f8ae0ba565354874d",
+          "size": [89.3, 89.2],
           "from": {
             "url": "https://mistral.ai/favicon.svg",
             "page": "https://mistral.ai/",
@@ -2498,6 +2506,7 @@
         "light": {
           "file": "brands/nace-ai/light.svg",
           "sha256": "397d06ed0614e8b15154c6ee635f4d809f7296d284f3959e3b316d43a62036bf",
+          "behind": "#171717",
           "from": {
             "url": "https://www.nace.ai/press/nace-logo-suite.zip",
             "page": "https://www.nace.ai/press",
@@ -2640,16 +2649,18 @@
       "files": {
         "light": {
           "file": "brands/nvidia/light.png",
-          "sha256": "e805a2f790c777fc04e636ef7783d2e999c073a6d4edacaff94d5243ceccaebf",
+          "sha256": "9a83452ed76142bde01c62322544aaa52526c6318b47b1e3ac1f4d8eecc11a02",
+          "size": [85.7, 85.7],
           "from": {
-            "url": "https://docs.nvidia.com/apple-touch-icon.png",
-            "page": "https://docs.nvidia.com/nim/",
+            "url": "https://github.com/NVIDIA.png",
+            "page": "https://github.com/NVIDIA",
             "retrieved": "2026-12-26",
-            "sha256": "e805a2f790c777fc04e636ef7783d2e999c073a6d4edacaff94d5243ceccaebf"
+            "sha256": "9a83452ed76142bde01c62322544aaa52526c6318b47b1e3ac1f4d8eecc11a02"
           }
         }
       },
-      "fit": "tile",
+      "fit": "mark",
+      "ground": "light",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://www.nvidia.com/en-us/about-nvidia/legal-info/logo-brand-usage/",
       "conditions": [
@@ -3168,6 +3179,7 @@
         "light": {
           "file": "brands/quiverai/light.svg",
           "sha256": "d142b7c4a27e7c66e9c30bb54d34617d3123ded148c3e97a87017dd1e114f408",
+          "behind": "#f8f8f8",
           "from": {
             "url": "https://quiver.ai/favicon.svg",
             "page": "https://quiver.ai",
@@ -3737,6 +3749,7 @@
         "light": {
           "file": "brands/stability-ai/light.svg",
           "sha256": "86a16075b90e35783ec83aad2fdb49d19f2778c5a1c3c0aea6b7b9c18a1c3451",
+          "size": [65.3, 65.3],
           "from": {
             "url": "https://drive.google.com/file/d/1FrObe6Pk5hIss-8WaVrS75SVj_NB81sS",
             "page": "https://stability.ai/press",
@@ -3747,6 +3760,7 @@
         "dark": {
           "file": "brands/stability-ai/dark.svg",
           "sha256": "d3752d5573746875b2da35b0cbaf83431c9189e145f287d14e6a687b1ec44133",
+          "size": [65.3, 65.3],
           "from": {
             "url": "https://drive.google.com/file/d/166STMFEA79psJwU7M6x-QUW28x1QoN_K",
             "page": "https://stability.ai/press",
@@ -3755,7 +3769,7 @@
           }
         }
       },
-      "fit": "tile",
+      "fit": "mark",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://stability.ai/press",
       "conditions": [
@@ -4264,6 +4278,7 @@
         "light": {
           "file": "brands/voyage-ai/light.svg",
           "sha256": "dd27eee6d8329528f1fba7b86e0b4bf57389d081ce53a4e1d76bef036d1499ff",
+          "behind": "#ffffff",
           "from": {
             "url": "https://www.voyageai.com/icon.svg",
             "page": "https://www.voyageai.com/",
@@ -4294,6 +4309,7 @@
         "light": {
           "file": "brands/writer/light.svg",
           "sha256": "fec6ca76d243b3fe12889aaf16bee37a4a79eb6fc93d8d4e929773cff6e35bdb",
+          "size": [65.3, 66],
           "from": {
             "url": "https://writer.com/wp-content/uploads/2026/10/Writer_icon_dark.svg",
             "page": "https://writer.com/newsroom/",
@@ -4304,6 +4320,7 @@
         "dark": {
           "file": "brands/writer/dark.svg",
           "sha256": "3e885a13e21e2636ed1f330b6c1b8f2897c42c4d0601dc58322d0eea45b4c098",
+          "size": [65.3, 66],
           "from": {
             "url": "https://writer.com/wp-content/uploads/2026/10/Writer_icon_light.svg",
             "page": "https://writer.com/newsroom/",
@@ -4312,7 +4329,7 @@
           }
         }
       },
-      "fit": "tile",
+      "fit": "mark",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://writer.com/newsroom/#brand-assets",
       "conditions": [
@@ -4338,6 +4355,7 @@
         "light": {
           "file": "brands/xiaomi/light.png",
           "sha256": "e3f8c809341aae921e48e244f931c5091470bd3acd742a1f5915a76bed054882",
+          "behind": "#ff6900",
           "from": {
             "url": "https://i02.appmifile.com/i18n/images/pwa/192x192.png",
             "page": "https://www.mi.com/global/",
@@ -4402,16 +4420,6 @@
             "page": "https://docs.z.ai/",
             "retrieved": "2026-12-26",
             "sha256": "8007cd9e09717e42283db3591f82ed970a3200a0892ae91e1af9f2ef12e85642"
-          }
-        },
-        "dark": {
-          "file": "brands/z-ai/dark.svg",
-          "sha256": "7cd55190ba09ac2d83beef15a9454f55e2df416fb3e6ea02a5f5416df0a39c12",
-          "from": {
-            "url": "https://mintcdn.com/zhipu-32152247/B_E8wI-eiNa1QlPV/logo/light.svg",
-            "page": "https://docs.z.ai/",
-            "retrieved": "2026-12-26",
-            "sha256": "7cd55190ba09ac2d83beef15a9454f55e2df416fb3e6ea02a5f5416df0a39c12"
           }
         }
       },

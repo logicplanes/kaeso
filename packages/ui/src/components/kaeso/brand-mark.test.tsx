@@ -10,7 +10,12 @@ import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 
 vi.mock("./brand-keys.js", () => ({
   BRAND_ROOMS: { "provider roomy": { width: 82, height: 66 } },
-  BRAND_KEYS: { provider: " square pair app small own-icon roomy never ", maker: " meta ", client: " chatgpt claude ", source: " gemini_cli codex own-icon " },
+  BRAND_KEYS: {
+    provider: " square pair app round small own-icon roomy never ",
+    maker: " meta ",
+    client: " chatgpt claude ",
+    source: " gemini_cli codex own-icon ",
+  },
 }));
 const brandMarks = vi.hoisted(() => vi.fn());
 vi.mock("./brands.js", () => {
@@ -21,6 +26,7 @@ vi.mock("./brands.js", () => {
         square: plain,
         pair: { image: "/light.svg", dark: "/dark.svg", size: [70, 70], darkSize: [140, 140, 10, -5] },
         app: { image: "/app.png", fill: true },
+        round: { image: "/round.png", dark: "/round-dark.png", fill: true, behind: "#ff6900", darkBehind: "#fcfaf6" },
         "own-icon": { image: "/large.svg", size: [70, 80], from: 40, small: { image: "/favicon.png", size: [60, 68] } },
         small: { image: "/small.svg", size: [70, 70], from: 28 },
         roomy: { image: "/roomy.svg", size: [70, 42], from: 0, room: { tile: { width: 82, height: 66 }, ground: "bg-mark-docker-model-runner-ground" } },
@@ -98,6 +104,20 @@ describe("an owner's mark on a provider's tile", () => {
     expect(tile).toHaveClass("overflow-hidden", "rounded-org");
     expect(pictures(tile)[0]).toHaveStyle({ width: "28px", height: "28px" });
     expect(tile.lastElementChild).toHaveClass("absolute", "inset-0");
+  });
+
+  it("carries an app icon's own background on to the tile's corners, in each version's color", async () => {
+    render(
+      <>
+        <ProviderBadge provider="round" name="Round" />
+        <ProviderBadge provider="app" name="App" />
+      </>,
+    );
+    await loaded();
+    const [light, dark] = pictures(screen.getByRole("img", { name: "Round" }));
+    expect(light).toHaveStyle({ width: "20px", height: "20px", backgroundColor: "#ff6900" });
+    expect(dark).toHaveStyle({ width: "20px", height: "20px", backgroundColor: "#fcfaf6" });
+    expect(pictures(screen.getByRole("img", { name: "App" }))[0]!.style.backgroundColor).toBe("");
   });
 
   it.each(Object.keys(KAESO_IDENTITY_VARIANTS.provider))("draws no mark smaller than its owner allows on a %s tile", async (name) => {

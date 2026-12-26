@@ -84,6 +84,7 @@ export const BrandPicture = forwardRef<HTMLImageElement, BrandPictureProps>(func
     return { width: even((tile * w) / 100), height: even((tile * h) / 100), ...move };
   };
   const size = mark.fill ? WHOLE : (mark.size ?? USUAL);
+  const behind = (color: string | undefined) => (color ? { backgroundColor: color } : {});
   const picture = (src: string, style: CSSProperties, only?: string | undefined) => (
     // A new element for a new picture: the old one would stand beside the new name until the new one has loaded.
     <img
@@ -102,8 +103,8 @@ export const BrandPicture = forwardRef<HTMLImageElement, BrandPictureProps>(func
   );
   return (
     <>
-      {picture(mark.image, styleOf(size), mark.dark && "theme-light-only")}
-      {mark.dark && picture(mark.dark, styleOf(mark.darkSize ?? size), "theme-dark-only")}
+      {picture(mark.image, { ...styleOf(size), ...behind(mark.behind) }, mark.dark && "theme-light-only")}
+      {mark.dark && picture(mark.dark, { ...styleOf(mark.darkSize ?? size), ...behind(mark.darkBehind) }, "theme-dark-only")}
       {coversEdge(mark) && <span className="absolute inset-0" style={{ borderRadius: "inherit", boxShadow: "inset 0 0 0 1px var(--k-mark-edge)" }} />}
     </>
   );
