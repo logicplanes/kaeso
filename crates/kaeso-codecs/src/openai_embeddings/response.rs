@@ -7,11 +7,11 @@ use kaeso_kpp::{
 use serde_json::Value;
 
 use super::DIALECT;
-use super::wire::{
-    CreateEmbeddingResponse, EmbeddingWire, RawEmbeddingResponse, UsageWire, Vector,
-};
+use super::wire::{CreateEmbeddingResponse, EmbeddingWire, RawEmbeddingWire, UsageWire, Vector};
 use crate::codec::{EgressCtx, EncodeCtx, HeaderList};
-use crate::wire::{Ext, extra_for, extras_from, parse_provider, to_body, verbatim_from_form};
+use crate::wire::{
+    Entry, Ext, extra_for, extras_from, parse_provider, to_body, verbatim_from_form,
+};
 
 const OBJECT: &str = "object";
 const NO_USAGE: &str = "no_usage";
@@ -83,8 +83,7 @@ pub(super) fn decode(
         known: w,
         extra,
         verbatim,
-    } = parse_provider::<CreateEmbeddingResponse>(body, DIALECT)
-        .map_err(|e| embedding_error(body).unwrap_or(e))?;
+    } = read(body)?;
     let mut data = Vec::with_capacity(w.data.len());
     for item in w.data {
         let Ext {
@@ -128,11 +127,34 @@ pub(super) fn decode(
     Ok(Reply::Embed(resp))
 }
 
+pub(super) type Items = CreateEmbeddingResponse<Ext<EmbeddingWire<'static>>>;
+
+fn read(body: &[u8]) -> Result<Ext<Items>, KppError> {
+    match read_in_one_pass(body) {
+        Some(read) => Ok(read),
+        None => parse_provider(body, DIALECT).map_err(|e| embedding_error(body).unwrap_or(e)),
+    }
+}
+
+// The vectors are nearly all of a reply, so its items are read in the pass over the whole body.
+// `None` is a body with anything that pass can't settle, which is read item by item.
+pub(super) fn read_in_one_pass(body: &[u8]) -> Option<Ext<Items>> {
+    let text = std::str::from_utf8(body).ok()?;
+    let read = Ext::<CreateEmbeddingResponse<Entry<EmbeddingWire>>>::in_one_pass(text)?;
+    let known = CreateEmbeddingResponse {
+        object: read.known.object,
+        data: read.known.data.into_iter().map(|Entry(e)| e).collect(),
+        model: read.known.model,
+        usage: read.known.usage,
+    };
+    Some(Ext::with(known, read.extra, read.verbatim))
+}
+
 // What reading the embeddings one at a time says of a body the one-pass reading refuses, such
 // as one with a number out of range: the error each item's embedding gives, else the whole
 // body's.
 fn embedding_error(body: &[u8]) -> Option<KppError> {
-    let w = match parse_provider::<RawEmbeddingResponse>(body, DIALECT) {
+    let w = match parse_provider::<CreateEmbeddingResponse<Ext<RawEmbeddingWire>>>(body, DIALECT) {
         Ok(w) => w.known,
         Err(e) => return Some(e),
     };

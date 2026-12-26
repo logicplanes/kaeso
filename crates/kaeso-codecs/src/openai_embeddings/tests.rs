@@ -878,8 +878,10 @@ fn a_reply_of_many_empty_embeddings_is_read_whole() {
 mod one_pass_props {
     use proptest::prelude::*;
 
+    use super::super::response::{Items, read_in_one_pass};
+    use super::super::wire::{CreateEmbeddingResponse, RawEmbeddingWire};
     use super::*;
-    use crate::wire::parse_provider;
+    use crate::wire::{Ext, parse_provider};
 
     // What the reading before the one-pass visitors gave for `body`: each item's index and
     // embedding, or the error message.
@@ -890,7 +892,7 @@ mod one_pass_props {
                 DIALECT.display_name()
             )
         };
-        let w = parse_provider::<super::super::wire::RawEmbeddingResponse>(body, DIALECT)
+        let w = parse_provider::<CreateEmbeddingResponse<Ext<RawEmbeddingWire>>>(body, DIALECT)
             .map_err(|e| e.message)?
             .known;
         let mut out = Vec::new();
@@ -971,6 +973,8 @@ mod one_pass_props {
             Just(r#""embedding":[2]"#.to_owned()),
             Just(r#""\u0065mbedding":[3]"#.to_owned()),
             Just(r#""index":1"#.to_owned()),
+            Just(r#""truncated":null"#.to_owned()),
+            Just(r#""a.b":1"#.to_owned()),
         ];
         let index = prop_oneof![8 => (0u32..4).prop_map(|i| i.to_string()), 1 => Just("-1".to_owned()), 1 => Just("1.5".to_owned())];
         (index, embedding(), proptest::collection::vec(extra, 0..2))
@@ -1023,8 +1027,36 @@ mod one_pass_props {
         assert!(read > 20, "only {read} of 256 replies were read");
     }
 
+    #[test]
+    fn every_recorded_reply_is_read_in_one_pass_and_as_item_by_item() {
+        for (name, body) in fixtures(DIR, "responses", "json") {
+            let once = read_in_one_pass(&body).unwrap_or_else(|| panic!("{name}"));
+            let each = parse_provider::<Items>(&body, DIALECT).unwrap();
+            assert_eq!(format!("{once:?}"), format!("{each:?}"), "{name}");
+        }
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1024))]
+        #[test]
+        fn a_reply_read_in_one_pass_is_what_reading_item_by_item_gives(
+            items in proptest::collection::vec(item(), 0..4),
+            rest in prop_oneof![
+                Just(""),
+                Just(r#","usage":{"prompt_tokens":3}"#),
+                Just(r#","usage":null"#),
+                Just(r#","id":"x","meta":{"a": [1]}"#),
+                Just(r#","model":"n""#),
+            ],
+        ) {
+            let body = format!(r#"{{"object":"list","data":[{}],"model":"m"{rest}}}"#, items.join(","));
+            if let Some(once) = read_in_one_pass(body.as_bytes()) {
+                let each = parse_provider::<Items>(body.as_bytes(), DIALECT);
+                prop_assert!(each.is_ok(), "{}", body);
+                prop_assert_eq!(format!("{once:?}"), format!("{:?}", each.unwrap()), "{}", body);
+            }
+        }
+
         #[test]
         fn any_reply_reads_as_it_did_before_the_one_pass_visitors(
             items in proptest::collection::vec(item(), 0..4),

@@ -5,8 +5,6 @@ use kaeso_kpp::RawJson;
 use serde::de::{IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::wire::Ext;
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct CreateEmbeddingRequest {
     pub input: RawJson,
@@ -20,9 +18,9 @@ pub(super) struct CreateEmbeddingRequest {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub(super) struct CreateEmbeddingResponse<'a> {
+pub(super) struct CreateEmbeddingResponse<T> {
     pub object: String,
-    pub data: Vec<Ext<EmbeddingWire<'a>>>,
+    pub data: Vec<T>,
     pub model: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<RawJson>,
@@ -35,17 +33,8 @@ pub(super) struct EmbeddingWire<'a> {
     pub embedding: Vector<'a>,
 }
 
-// The reply as it was read before embeddings were read in one pass: only for a body that one
-// pass refuses, so a malformed embedding gets the message it always got.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub(super) struct RawEmbeddingResponse {
-    pub object: String,
-    pub data: Vec<Ext<RawEmbeddingWire>>,
-    pub model: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub usage: Option<RawJson>,
-}
-
+// An item as it was read before embeddings were read in one pass: only for a body that one pass
+// refuses, so a malformed embedding gets the message it always got.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct RawEmbeddingWire {
     pub object: String,
