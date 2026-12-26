@@ -135,7 +135,8 @@ test("an SVG holds no script, no outside reference and nothing that follows the 
     assert.match(unsafe(SVG.replace("</svg>", `${bad}</svg>`)).join(), what);
   assert.deepEqual(unsafe(SVG.replace("</svg>", '<use href="#a"/><g fill="url(#b)"/></svg>')), []);
   assert.match(unsafe(`<!DOCTYPE svg [<!ENTITY a "b">]>${SVG}`).join(), /entity/);
-  assert.match(unsafe("<svg/>").join(), /no viewBox/);
+  assert.match(unsafe("<svg/>").join(), /neither a viewBox nor a width and height/);
+  assert.deepEqual(unsafe(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="${LONG_PATH}"/></svg>`), []);
 });
 
 test("a changed, missing or unlisted file fails", () => {
@@ -281,6 +282,12 @@ test("marks of every shape weigh the same: equal area, a thin one larger, a soli
 test("a drawing off its canvas's middle moves back to it", () => {
   assert.deepEqual(sizeOf({ ratio: 1, ink: 0.6, width: 0.8, height: 0.8, x: -0.1, y: 0 }), [85, 85, 8.5, 0]);
   assert.equal(sizeOf({ ratio: 1, ink: 0.6, width: 1, height: 1, x: 0.01, y: 0.01 }).length, 2);
+});
+
+test("a minimum size is the drawing's: empty canvas around it doesn't count", () => {
+  const drawn = { width: 0.94, height: 0.625, ratio: 1.5, ink: 0.45 };
+  const source = { files: { light: { name: "light.svg", drawn } }, fit: "mark", minimum: 12, shownFor: { maker: ["example"] } };
+  assert.match(Object.values(tables(book({ marks: [entryOf("example", source)] })))[0], /from: 28/);
 });
 
 test("a mark keeps its owner's minimum size: smaller tiles are left out of its table row", () => {

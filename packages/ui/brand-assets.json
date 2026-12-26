@@ -5,6 +5,31 @@
   "contact": "mail@logicplanes.com",
   "marks": [
     {
+      "id": "aion-labs",
+      "owner": "AionLabs",
+      "rightsHolder": "Deep Forge sp. z o.o.",
+      "product": "AionLabs models",
+      "shownFor": {
+        "maker": ["aionlabs"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/aion-labs/light.png",
+          "sha256": "6f9322acfb495c0451cfaf1dfc1653b5e056c722d6546aefeb2c6321c72aa989",
+          "size": [93, 93],
+          "from": {
+            "url": "https://www.aionlabs.ai/static/images/favicons/android-chrome-192x192.png",
+            "page": "https://www.aionlabs.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "6f9322acfb495c0451cfaf1dfc1653b5e056c722d6546aefeb2c6321c72aa989"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
       "id": "assemblyai",
       "owner": "AssemblyAI",
       "rightsHolder": "AssemblyAI, Inc.",
@@ -80,6 +105,32 @@
       }
     },
     {
+      "id": "baai",
+      "owner": "BAAI",
+      "rightsHolder": "北京智源人工智能研究院",
+      "product": "BAAI models",
+      "shownFor": {
+        "maker": ["baai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/baai/light.png",
+          "sha256": "b1c24ca0026c12f68633126d6833b58bc37ddbb401d0a9f2b5590668fd235b20",
+          "size": [78.3, 78.3],
+          "from": {
+            "url": "https://www.baai.ac.cn/Upfile/File/2025-02-26/c843bcbb-5278-418d-bda6-f199bd9797f9..png",
+            "page": "https://www.baai.ac.cn/zh-cn/",
+            "retrieved": "2026-12-26",
+            "sha256": "b1c24ca0026c12f68633126d6833b58bc37ddbb401d0a9f2b5590668fd235b20"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
       "id": "baidu",
       "owner": "Baidu",
       "rightsHolder": "Beijing Baidu Netcom Science and Technology Co., Ltd.",
@@ -152,6 +203,117 @@
         "Use black or white, with strong contrast against the background.",
         "Don’t stretch, rotate, recolor, add effects, or rebuild the logo."
       ]
+    },
+    {
+      "id": "black-forest-labs",
+      "owner": "Black Forest Labs",
+      "rightsHolder": "Black Forest Labs Inc.",
+      "product": "Black Forest Labs models",
+      "shownFor": {
+        "maker": ["bfl"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/black-forest-labs/light.svg",
+          "sha256": "060594ee55b7db50816356724bda39810787e7b5e8f18234140f9bce3663b4e5",
+          "size": [80, 57.2],
+          "from": {
+            "url": "https://bfl.ai/brand/symbol-black.svg",
+            "page": "https://bfl.ai/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "441ccf70c7312b62746a0cb4767bd489cb193b90cbded2ec40a57e77e9aa817c"
+          }
+        },
+        "dark": {
+          "file": "brands/black-forest-labs/dark.svg",
+          "sha256": "53f1a76c802721f4df894cb0c88a5242d0111d597318732a6607f8257e076ca9",
+          "size": [80.3, 57.1],
+          "from": {
+            "url": "https://bfl.ai/brand/symbol-white.svg",
+            "page": "https://bfl.ai/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "53f1a76c802721f4df894cb0c88a5242d0111d597318732a6607f8257e076ca9"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://bfl.ai/brand",
+      "conditions": [
+        "Our symbol serves as a condensed expression of our brand. It may be used on its own—without the wordmark—exclusively in small-scale applications where the full logo would become unreadable.",
+        "To maintain brand consistency and recognition, the logo must not be altered in any way. Avoid modifications such as stretching, distorting, rotating, misaligning, or applying inappropriate color changes. Any adjustments that compromise its proportions, positioning, or color scheme diminish the logo’s clarity, impact, and ability to represent the brand effectively across all applications.",
+        "Don’t change the color of the symbol.",
+        "Don’t use secondary colors in the logo.",
+        "Don’t add a drop shadow or glow.",
+        "Don’t distort or alter its proportions."
+      ],
+      "terms": {
+        "url": "https://bfl.ai/legal/terms-of-service",
+        "clause": "The owner's terms allow the use of its name and logo in accordance with its brand guidelines."
+      }
+    },
+    {
+      "id": "callstack",
+      "owner": "Callstack",
+      "rightsHolder": "Callstack.io Sp. z o.o.",
+      "product": "Callstack models",
+      "shownFor": {
+        "maker": ["callstack"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/callstack/light.svg",
+          "sha256": "28663f139812b382dc56651c08c62fff1c258765f0841f25f363712ff1ad6b53",
+          "size": [80, 43.5],
+          "from": {
+            "url": "https://5711799.fs1.hubspotusercontent-na1.net/hubfs/5711799/media%20kit%202025/Logo%20Callstack%20versions.zip",
+            "page": "https://www.callstack.com/media-kit",
+            "retrieved": "2026-12-26",
+            "sha256": "28663f139812b382dc56651c08c62fff1c258765f0841f25f363712ff1ad6b53"
+          }
+        },
+        "dark": {
+          "file": "brands/callstack/dark.svg",
+          "sha256": "099fcf2741ab1989a6a510b0886058f90b30b2c092f1f2f958df691585b775ff",
+          "size": [80, 43.1],
+          "from": {
+            "url": "https://5711799.fs1.hubspotusercontent-na1.net/hubfs/5711799/media%20kit%202025/Logo%20Callstack%20versions.zip",
+            "page": "https://www.callstack.com/media-kit",
+            "retrieved": "2026-12-26",
+            "sha256": "a405e61509100139707483d4bd1ef401d34318b0675869793fdc67509344a8ee"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.callstack.com/media-kit",
+      "conditions": []
+    },
+    {
+      "id": "canopy-labs",
+      "owner": "Canopy Labs",
+      "rightsHolder": "Canopy Labs AI Inc",
+      "product": "Canopy Labs models",
+      "shownFor": {
+        "maker": ["canopylabs"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/canopy-labs/light.svg",
+          "sha256": "2d2eaf42012ecf218dc488912bcf206cff80105272fa6aaf474b234c72f04851",
+          "size": [74.5, 72.4],
+          "from": {
+            "url": "https://canopylabs.ai/logo.svg",
+            "page": "https://canopylabs.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "2d2eaf42012ecf218dc488912bcf206cff80105272fa6aaf474b234c72f04851"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
     },
     {
       "id": "cartesia",
@@ -247,6 +409,30 @@
         "url": "https://www.cloudflare.com/trademark/",
         "clause": "Cloudflare's Trademark Guidelines ask for its written permission for the use of its logos other than its web badges."
       }
+    },
+    {
+      "id": "daily",
+      "owner": "Daily",
+      "rightsHolder": "Daily, Co.",
+      "product": "Daily models",
+      "shownFor": {
+        "maker": ["daily-co"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/daily/light.png",
+          "sha256": "175182195ad049d218b25ae2508d1c75647bf55cdebac7ca2165be1796b9b2be",
+          "from": {
+            "url": "https://github.com/daily-co.png?size=460",
+            "page": "https://github.com/daily-co",
+            "retrieved": "2026-12-26",
+            "sha256": "175182195ad049d218b25ae2508d1c75647bf55cdebac7ca2165be1796b9b2be"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
     },
     {
       "id": "deepgram",
@@ -432,6 +618,32 @@
       }
     },
     {
+      "id": "essential-ai",
+      "owner": "Essential AI",
+      "rightsHolder": "Essential AI Labs",
+      "product": "Essential AI models",
+      "shownFor": {
+        "maker": ["essentialai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/essential-ai/light.png",
+          "sha256": "98594ee17d9c50582b540108035c3f6c1a8e0bc3d1184b69106e4b5c5757766a",
+          "size": [78.4, 78.4, 0, -5.4],
+          "from": {
+            "url": "https://www.essential.ai/favicon.ico",
+            "page": "https://www.essential.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "98594ee17d9c50582b540108035c3f6c1a8e0bc3d1184b69106e4b5c5757766a"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
       "id": "fal",
       "owner": "fal",
       "rightsHolder": "Features & Labels, Inc.",
@@ -491,6 +703,54 @@
         "url": "https://fireworks.ai/terms-of-service",
         "clause": "The owner's terms §2.2(r) ask for prior written consent before referring to it in a way that could imply endorsement or affiliation."
       }
+    },
+    {
+      "id": "fish-audio",
+      "owner": "Fish Audio",
+      "rightsHolder": "Hanabi AI Inc.",
+      "product": "Fish Audio models",
+      "shownFor": {
+        "maker": ["fishaudio"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/fish-audio/light.svg",
+          "sha256": "257af48109442877f3349ae5442389e1c46ed3780daabf505839ba75ce36699d",
+          "size": [80, 29.8],
+          "from": {
+            "url": "https://drive.google.com/file/d/10Wy4dVQtCRR2-VupS5mrn0qFmwVvY2ar",
+            "page": "https://docs.fish.audio/developer-guide/resources/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "257af48109442877f3349ae5442389e1c46ed3780daabf505839ba75ce36699d"
+          }
+        },
+        "dark": {
+          "file": "brands/fish-audio/dark.svg",
+          "sha256": "5ec4f485ed70639018669b256ab2c99a7eaf77ea77ebedf759cb4c2388442d41",
+          "size": [80, 29.8],
+          "from": {
+            "url": "https://drive.google.com/file/d/1UccW6VYPY9PwB_DRGdmoWpQ0xVebVPvn",
+            "page": "https://docs.fish.audio/developer-guide/resources/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "5ec4f485ed70639018669b256ab2c99a7eaf77ea77ebedf759cb4c2388442d41"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://docs.fish.audio/developer-guide/resources/brand",
+      "conditions": [
+        "The Fish Audio icon should only be used when space constraints or context make it impractical to display the full wordmark. Always prefer the wordmark with icon combination when possible.",
+        "To maintain the integrity of our brand identity, please do not alter our logo in any of the following ways:",
+        "Don't stretch, squish, or distort the logo proportions.",
+        "Don't rotate or tilt the logo.",
+        "Don't use non-brand colors or apply color overlays.",
+        "Don't add effects like shadows, outlines, or gradients.",
+        "The Fish Audio name and logos are trademarks of Hanabi AI Inc. You may freely use and redistribute our brand assets when referencing Fish Audio. By using our brand assets, you agree that we own them and that any goodwill generated by your use benefits Fish Audio.",
+        "Use our logo as part of your own product name or branding",
+        "Imply partnership, sponsorship, or endorsement without permission",
+        "Feature our logo more prominently than your own brand"
+      ]
     },
     {
       "id": "github-copilot",
@@ -578,6 +838,248 @@
         "clause": "The owner's Trademark Policy, \"Prohibited Uses\", asks for a licence for the use of its logos in user interfaces."
       },
       "attribution": "Groq is a trademark of Groq LLC and/or its affiliates."
+    },
+    {
+      "id": "heygen",
+      "owner": "HeyGen",
+      "rightsHolder": "HeyGen Technology, Inc.",
+      "product": "HeyGen models",
+      "shownFor": {
+        "maker": ["heygen"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/heygen/light.svg",
+          "sha256": "eb64f05c43aaee1e947e540a83a98e54f738d4d5e2fd077906dbd33845d7b408",
+          "size": [91.1, 91.1],
+          "from": {
+            "url": "https://dynamic.heygen.ai/Heygen%20Brand-kit/heygen-brandkit.zip",
+            "page": "https://www.heygen.com/brand-kit",
+            "retrieved": "2026-12-26",
+            "sha256": "eb64f05c43aaee1e947e540a83a98e54f738d4d5e2fd077906dbd33845d7b408"
+          }
+        },
+        "dark": {
+          "file": "brands/heygen/dark.svg",
+          "sha256": "997142e32fea79b5b400d43b33b90fc4c093cab715914ff0e458627abc1cebd6",
+          "size": [91.1, 91.1],
+          "from": {
+            "url": "https://dynamic.heygen.ai/Heygen%20Brand-kit/heygen-brandkit.zip",
+            "page": "https://www.heygen.com/brand-kit",
+            "retrieved": "2026-12-26",
+            "sha256": "997142e32fea79b5b400d43b33b90fc4c093cab715914ff0e458627abc1cebd6"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.heygen.com/brand-kit",
+      "conditions": [
+        "You may use HeyGen Brand Assets only in accordance with these Guidelines and the HeyGen Style Guide. Any use outside these terms is not permitted. HeyGen reserves the right to update or modify these Guidelines at any time.",
+        "Use only the most current, approved versions of HeyGen Brand Assets found in the HeyGen Style Guide.",
+        "Display the HeyGen logo with proper spacing and proportions.",
+        "Alter HeyGen Brand Assets in any way (e.g., change colors, distort proportions, crop, or add effects).",
+        "Combine HeyGen Brand Assets with your own logo or branding — they must always appear separate and distinct.",
+        "Use HeyGen’s trademarks or logos as part of your own name, product, service, or domain.",
+        "Use any HeyGen Brand Asset in a way that suggests sponsorship, endorsement, or partnership without written permission."
+      ],
+      "terms": {
+        "url": "https://www.heygen.com/terms",
+        "clause": "The owner's terms forbid the use of the trade marks and logos shown on its services."
+      },
+      "attribution": "HeyGen and the HeyGen logo are trademarks of HeyGen Technology, Inc. Kaeso is not affiliated with or endorsed by HeyGen."
+    },
+    {
+      "id": "ibm",
+      "owner": "IBM",
+      "rightsHolder": "International Business Machines Corporation",
+      "product": "IBM Granite models",
+      "shownFor": {
+        "maker": ["ibm"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/ibm/light.png",
+          "sha256": "9f48c5b9877d2badf2ec7b3ad2167bed9936ebde67dbd2e1755b51429e8f7a87",
+          "size": [78.3, 78.3],
+          "from": {
+            "url": "https://www.ibm.com/content/dam/adobe-cms/default-images/icon-192x192.png",
+            "page": "https://www.ibm.com/granite",
+            "retrieved": "2026-12-26",
+            "sha256": "9f48c5b9877d2badf2ec7b3ad2167bed9936ebde67dbd2e1755b51429e8f7a87"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.ibm.com/legal/copyright-trademark",
+      "conditions": [
+        "IBM carefully limits the use of its logos. No other company may use IBM logos unless it has the express written permission of IBM, or is licensed by IBM to do so.",
+        "\"Fair use\" of IBM trademarks, that is, use by a third party without express permission or license, is limited to text-only references to IBM trademarks such as product and service names, and excludes IBM logos."
+      ],
+      "terms": {
+        "url": "https://www.ibm.com/legal/copyright-trademark",
+        "clause": "The owner's trade mark page limits use without its written permission to the names in words and excludes its logos."
+      }
+    },
+    {
+      "id": "ideogram",
+      "owner": "Ideogram",
+      "rightsHolder": "Ideogram AI, Inc.",
+      "product": "Ideogram models",
+      "shownFor": {
+        "maker": ["ideogram"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/ideogram/light.png",
+          "sha256": "f501ddd9a8f3bc3e5404ce76c752ade2f7ad24baafdcb706fcb619ed9d48a81d",
+          "size": [74.8, 69.9],
+          "from": {
+            "url": "https://ideogram.ai/branding/",
+            "page": "https://ideogram.ai/branding/",
+            "retrieved": "2026-12-26",
+            "sha256": "f501ddd9a8f3bc3e5404ce76c752ade2f7ad24baafdcb706fcb619ed9d48a81d"
+          }
+        },
+        "dark": {
+          "file": "brands/ideogram/dark.png",
+          "sha256": "b4ad78a0532a4681c5ba8fef22ed03dee6e9945eae5a17a6e956d981909c051d",
+          "size": [74.8, 69.9],
+          "from": {
+            "url": "https://ideogram.ai/branding/",
+            "page": "https://ideogram.ai/branding/",
+            "retrieved": "2026-12-26",
+            "sha256": "b4ad78a0532a4681c5ba8fef22ed03dee6e9945eae5a17a6e956d981909c051d"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://ideogram.ai/branding/",
+      "conditions": [
+        "Use the dark logo on light backgrounds and the white logo on dark backgrounds or photos.",
+        "Don't stretch, rotate, recolor, outline or add effects to the logo.",
+        "Write the name as \"Ideogram\": one word, capital I.",
+        "Don't use the logo in a way that suggests Ideogram sponsors or endorses you without our permission."
+      ],
+      "terms": {
+        "url": "https://ideogram.ai/legal/tos/",
+        "clause": "The owner's terms ask for prior written permission for the use of its name, trademarks and logos; its brand page offers them for download with the rules above."
+      }
+    },
+    {
+      "id": "inception",
+      "owner": "Inception",
+      "rightsHolder": "Inception AI, Inc.",
+      "product": "Inception models",
+      "shownFor": {
+        "maker": ["inception"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/inception/light.png",
+          "sha256": "ead5880aba6712a345b79bfdf59711a29ffa321581c6ca289a1136df0d9921ca",
+          "from": {
+            "url": "https://framerusercontent.com/images/y5L2OctMTnQDhiVDBUBArywmSY.png",
+            "page": "https://www.inceptionlabs.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "ead5880aba6712a345b79bfdf59711a29ffa321581c6ca289a1136df0d9921ca"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "inclusionai",
+      "owner": "inclusionAI",
+      "rightsHolder": "Ant Intelligence",
+      "product": "inclusionAI models",
+      "shownFor": {
+        "maker": ["inclusionai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/inclusionai/light.svg",
+          "sha256": "541b87c5be103c79109c6f4437f61e892667218a53ccfbd4536c8fa3c76d5d7a",
+          "size": [93.1, 93.1],
+          "from": {
+            "url": "https://mdn.alipayobjects.com/huamei_yj1ans/afts/img/g8JZRrqn3R8AAAAAQCAAAAgADqLdAQFr/original",
+            "page": "https://www.ant-ling.com/en/",
+            "retrieved": "2026-12-26",
+            "sha256": "541b87c5be103c79109c6f4437f61e892667218a53ccfbd4536c8fa3c76d5d7a"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "inference-net",
+      "owner": "Inference.net",
+      "rightsHolder": "Inference R&D, Inc.",
+      "product": "Inference.net models",
+      "shownFor": {
+        "maker": ["inference-net"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/inference-net/light.svg",
+          "sha256": "266b87529f5f4853ad420e3dbf292c6de27d090a796767ed05bf30b84b346165",
+          "size": [69.1, 65.4],
+          "from": {
+            "url": "https://inference.net/graphics/brand/inference-brand-assets.zip",
+            "page": "https://inference.net/brand/",
+            "retrieved": "2026-12-26",
+            "sha256": "266b87529f5f4853ad420e3dbf292c6de27d090a796767ed05bf30b84b346165"
+          }
+        },
+        "dark": {
+          "file": "brands/inference-net/dark.svg",
+          "sha256": "298e66e04a1ab85a7146f766e14e5e7aa6cf552fde18d38fb994d25bedcea121",
+          "size": [69.1, 65.4],
+          "from": {
+            "url": "https://inference.net/graphics/brand/inference-brand-assets.zip",
+            "page": "https://inference.net/brand/",
+            "retrieved": "2026-12-26",
+            "sha256": "298e66e04a1ab85a7146f766e14e5e7aa6cf552fde18d38fb994d25bedcea121"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://inference.net/brand/",
+      "conditions": ["Don't stretch, rotate, or recolor it.", "Match the variant to the background.", "No shadows, gradients, or outlines."]
+    },
+    {
+      "id": "interfaze",
+      "owner": "Interfaze",
+      "rightsHolder": "JigsawStack, Inc. d/b/a Interfaze",
+      "product": "Interfaze models",
+      "shownFor": {
+        "maker": ["interfaze"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/interfaze/light.svg",
+          "sha256": "bb1dc67e5dcd69a960a9182212074cca86701a8365e6d4a7622fc86f018ae16a",
+          "size": [80.2, 41.2],
+          "from": {
+            "url": "https://interfaze.ai/interfaze_icon.svg",
+            "page": "https://interfaze.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "bb1dc67e5dcd69a960a9182212074cca86701a8365e6d4a7622fc86f018ae16a"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
     },
     {
       "id": "jan",
@@ -671,6 +1173,36 @@
       "permitted": "2026-12-11",
       "conditions": [],
       "attribution": "KoboldCpp's icon is the picture inside `niko.ico` of [LostRuins/koboldcpp](https://github.com/LostRuins/koboldcpp), shown with its owner's permission, not under the AGPL-3.0 of that repository."
+    },
+    {
+      "id": "liquid-ai",
+      "owner": "Liquid AI",
+      "rightsHolder": "Liquid AI, Inc.",
+      "product": "Liquid AI models",
+      "shownFor": {
+        "maker": ["liquid"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/liquid-ai/light.png",
+          "sha256": "d844fb40a361db11ec409d859a4d434b6e545a66801384c09776cb9c9ebd0ca1",
+          "size": [80, 80],
+          "from": {
+            "url": "https://www.liquid.ai/android-chrome-192x192.png",
+            "page": "https://www.liquid.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "d844fb40a361db11ec409d859a4d434b6e545a66801384c09776cb9c9ebd0ca1"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://www.liquid.ai/terms-conditions",
+        "clause": "The owner's terms ask for prior written permission for the use of its name, logos and trademarks."
+      }
     },
     {
       "id": "llama-cpp",
@@ -829,6 +1361,93 @@
       }
     },
     {
+      "id": "meituan",
+      "owner": "Meituan",
+      "rightsHolder": "Meituan",
+      "product": "Meituan models",
+      "shownFor": {
+        "maker": ["meituan"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/meituan/light.svg",
+          "sha256": "fd3ca586370086fc34df76d5988b9b6356a9ab8615817590bec4b9ca4e12d927",
+          "size": [81.6, 81.6],
+          "from": {
+            "url": "https://longcat.ai",
+            "page": "https://longcat.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "fd3ca586370086fc34df76d5988b9b6356a9ab8615817590bec4b9ca4e12d927"
+          }
+        },
+        "dark": {
+          "file": "brands/meituan/dark.svg",
+          "sha256": "4e24cb46c7e5e8e6144faaad547abf140fb37fe5bfbb90bc0fcd7f059cfffd48",
+          "size": [81.6, 81.6],
+          "from": {
+            "url": "https://longcat.ai",
+            "page": "https://longcat.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "4e24cb46c7e5e8e6144faaad547abf140fb37fe5bfbb90bc0fcd7f059cfffd48"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://longcat.ai/privacy/en/user-service/",
+        "clause": "The owner's terms reserve its commercial identifiers."
+      }
+    },
+    {
+      "id": "meta",
+      "owner": "Meta",
+      "rightsHolder": "Meta Platforms, Inc.",
+      "product": "Meta models",
+      "shownFor": {
+        "maker": ["meta"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/meta/light.svg",
+          "sha256": "9c354dc7d40f7862df2dfb34df05ae08c3e956d55a450379803d6cac6878a63e",
+          "size": [85.2, 85.2, -2.4, 0],
+          "drawn": [0.939, 0.625],
+          "from": {
+            "url": "https://static.xx.fbcdn.net/rsrc.php/yf/r/-7pQO6hUGK_.svg",
+            "page": "https://about.meta.com",
+            "retrieved": "2026-12-26",
+            "sha256": "9c354dc7d40f7862df2dfb34df05ae08c3e956d55a450379803d6cac6878a63e"
+          }
+        },
+        "small": {
+          "file": "brands/meta/small.svg",
+          "sha256": "9c354dc7d40f7862df2dfb34df05ae08c3e956d55a450379803d6cac6878a63e",
+          "from": {
+            "url": "https://static.xx.fbcdn.net/rsrc.php/yf/r/-7pQO6hUGK_.svg",
+            "page": "https://about.meta.com",
+            "retrieved": "2026-12-26",
+            "sha256": "9c354dc7d40f7862df2dfb34df05ae08c3e956d55a450379803d6cac6878a63e"
+          }
+        }
+      },
+      "fit": "mark",
+      "minimum": {
+        "height": 12
+      },
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.meta.com/brand/resources/meta/company-brand/",
+      "conditions": [
+        "The minimum size of the Meta logo is defined by the height of the symbol and should never be used below 12px/5mm.",
+        "All usage of the Meta logo requires approval. Please work closely with your Meta counterpart for detailed guidelines and submitting a Brand Review request on your behalf through the internal Brand Review process."
+      ],
+      "terms": {
+        "url": "https://www.meta.com/brand/resources/meta/company-brand/",
+        "clause": "The owner's brand page says that all use of its logo requires its approval."
+      }
+    },
+    {
       "id": "microsoft",
       "owner": "Microsoft",
       "rightsHolder": "Microsoft Corporation",
@@ -915,6 +1534,83 @@
       }
     },
     {
+      "id": "morph",
+      "owner": "Morph",
+      "rightsHolder": "AutoInfra, Inc.",
+      "product": "Morph models",
+      "shownFor": {
+        "maker": ["morph"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/morph/light.png",
+          "sha256": "c54c127927f6d9c6d9d727f0c5925d85c65dc9f17e902f2e8f5460461679f667",
+          "from": {
+            "url": "https://www.morphllm.com/apple-touch-icon-256.png",
+            "page": "https://www.morphllm.com",
+            "retrieved": "2026-12-26",
+            "sha256": "c54c127927f6d9c6d9d727f0c5925d85c65dc9f17e902f2e8f5460461679f667"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.morphllm.com/brand",
+      "conditions": []
+    },
+    {
+      "id": "motif-technologies",
+      "owner": "Motif Technologies",
+      "rightsHolder": "Motif Technologies Co., Ltd.",
+      "product": "Motif Technologies models",
+      "shownFor": {
+        "maker": ["motif-technologies"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/motif-technologies/light.png",
+          "sha256": "26d687e7bc74ccd86e37e8aad4094527d02b4d28a6a9d0a660ffeeb78c02ffee",
+          "from": {
+            "url": "https://motiftech.io/apple-icon.png?9ab40f92b7033d3d",
+            "page": "https://motiftech.io/en/",
+            "retrieved": "2026-12-26",
+            "sha256": "26d687e7bc74ccd86e37e8aad4094527d02b4d28a6a9d0a660ffeeb78c02ffee"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "nace-ai",
+      "owner": "Nace.AI",
+      "rightsHolder": "Nace.AI, Inc.",
+      "product": "Nace.AI models",
+      "shownFor": {
+        "maker": ["nace-ai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/nace-ai/light.svg",
+          "sha256": "397d06ed0614e8b15154c6ee635f4d809f7296d284f3959e3b316d43a62036bf",
+          "from": {
+            "url": "https://www.nace.ai/press/nace-logo-suite.zip",
+            "page": "https://www.nace.ai/press",
+            "retrieved": "2026-12-26",
+            "sha256": "397d06ed0614e8b15154c6ee635f4d809f7296d284f3959e3b316d43a62036bf"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://www.nace.ai/press",
+      "conditions": [
+        "Logos and photos for editorial use alongside coverage of Nace.AI. Please credit Nace.AI and do not alter them beyond cropping.",
+        "Keep clear space of at least half the mark's width on every side, and do not recolor, rotate or add effects."
+      ]
+    },
+    {
       "id": "nebius",
       "owner": "Nebius",
       "rightsHolder": "Nebius Group N.V.",
@@ -952,6 +1648,55 @@
         "url": "https://nebius.com/brand-assets/trademark-usage-guidelines",
         "clause": "Nebius' trademark usage guidelines allow its brand assets without written consent where they are needed to identify its services, and ask in no. 7 of the don'ts for permission to use them alongside other entities."
       }
+    },
+    {
+      "id": "nex-agi",
+      "owner": "Nex AGI",
+      "rightsHolder": "上海奇绩智峰智能科技有限公司",
+      "product": "Nex AGI models",
+      "shownFor": {
+        "maker": ["nex-agi"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/nex-agi/light.svg",
+          "sha256": "3c71230edf139c2a5b5c1f5d56e7e3e9abe51f91f2f52e6845c356783eeb0340",
+          "size": [67.8, 67.8],
+          "from": {
+            "url": "https://nex-agi.com/favicon.svg",
+            "page": "https://nex-agi.com",
+            "retrieved": "2026-12-26",
+            "sha256": "3c71230edf139c2a5b5c1f5d56e7e3e9abe51f91f2f52e6845c356783eeb0340"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "nomic-ai",
+      "owner": "Nomic AI",
+      "rightsHolder": "Nomic, Inc.",
+      "product": "Nomic AI models",
+      "shownFor": {
+        "maker": ["nomic"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/nomic-ai/light.svg",
+          "sha256": "e404123e6d9f7b51e3aeffa6f598fb95d95c72d32e54784e7aaaafdfded1a2dd",
+          "from": {
+            "url": "https://www.nomic.ai/favicon.svg",
+            "page": "https://www.nomic.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "cb9f428f3b7e61227dd423467c0a3906072de8eff1d14b8e70fbf1f1a6cff3d0"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
     },
     {
       "id": "ollama",
@@ -1111,6 +1856,396 @@
       }
     },
     {
+      "id": "paper-instruments",
+      "owner": "Paper Instruments",
+      "rightsHolder": "Paper Instruments, Inc.",
+      "product": "Paper Instruments models",
+      "shownFor": {
+        "maker": ["paperinstruments"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/paper-instruments/light.svg",
+          "sha256": "ef7f88489ec2bf23d1e4225e65e21bfca3a3f5e40ae5f41b0f2a1861fb20747d",
+          "from": {
+            "url": "https://www.paperinstruments.com/favicon.svg",
+            "page": "https://www.paperinstruments.com",
+            "retrieved": "2026-12-26",
+            "sha256": "ef7f88489ec2bf23d1e4225e65e21bfca3a3f5e40ae5f41b0f2a1861fb20747d"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://www.paperinstruments.com/terms",
+        "clause": "The owner's terms ask for prior written permission for the use of its names and logos."
+      }
+    },
+    {
+      "id": "parallel",
+      "owner": "Parallel Web Systems",
+      "rightsHolder": "Parallel Web Systems Inc.",
+      "product": "Parallel Web Systems models",
+      "shownFor": {
+        "maker": ["parallel"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/parallel/light.svg",
+          "sha256": "161dfa2172ddd3544f4066b70633a4f660e573b5a259f62d13ef8dd50ee65789",
+          "size": [73.5, 73.3],
+          "from": {
+            "url": "https://parallel.ai/brand/parallel-ai-symbol-black.svg",
+            "page": "https://parallel.ai/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "161dfa2172ddd3544f4066b70633a4f660e573b5a259f62d13ef8dd50ee65789"
+          }
+        },
+        "dark": {
+          "file": "brands/parallel/dark.svg",
+          "sha256": "271a8703fc10749ae0c736ac4d991eec6caf9ffdd52b92e3ad1ae0ab31fbb9ad",
+          "size": [73.5, 73.3],
+          "from": {
+            "url": "https://parallel.ai/brand/parallel-ai-symbol-white.svg",
+            "page": "https://parallel.ai/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "271a8703fc10749ae0c736ac4d991eec6caf9ffdd52b92e3ad1ae0ab31fbb9ad"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://parallel.ai/brand",
+      "conditions": []
+    },
+    {
+      "id": "particle-ai",
+      "owner": "Particle AI",
+      "rightsHolder": "Unmetered Machines, Inc. dba Particle AI",
+      "product": "Particle AI models",
+      "shownFor": {
+        "maker": ["particle"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/particle-ai/light.svg",
+          "sha256": "bd23625e33244da521e373a893e3952fba428997615244810928ea82faf137d4",
+          "size": [70.2, 70.2],
+          "from": {
+            "url": "https://particle.ai",
+            "page": "https://particle.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "ac70f0386b31408e3446168acb4089f41570253f32a0fac033368b15febe6ae0"
+          }
+        }
+      },
+      "fit": "mark",
+      "ground": "light",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://particle.ai/legal/terms",
+        "clause": "The owner's terms ask for prior written consent for the use of its name, logo and trademarks in publicity."
+      }
+    },
+    {
+      "id": "perceptron",
+      "owner": "Perceptron",
+      "rightsHolder": "Perceptron AI Inc.",
+      "product": "Perceptron models",
+      "shownFor": {
+        "maker": ["perceptron"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/perceptron/light.svg",
+          "sha256": "11b9426e447578f7bc1f45b42e1579e6f5256bd982cd805e2eb528d73d45bed3",
+          "size": [82.6, 42.7, 1.3, -0.3],
+          "from": {
+            "url": "https://www.perceptron.inc",
+            "page": "https://www.perceptron.inc",
+            "retrieved": "2026-12-26",
+            "sha256": "11b9426e447578f7bc1f45b42e1579e6f5256bd982cd805e2eb528d73d45bed3"
+          }
+        },
+        "dark": {
+          "file": "brands/perceptron/dark.svg",
+          "sha256": "1da6bdc75dd79e6a63aeb4143ae3ffade5b604cde868c61d0f67c0d2acfc56a0",
+          "size": [82.7, 44.3, 1.4, 1.3],
+          "from": {
+            "url": "https://www.perceptron.inc",
+            "page": "https://www.perceptron.inc",
+            "retrieved": "2026-12-26",
+            "sha256": "1da6bdc75dd79e6a63aeb4143ae3ffade5b604cde868c61d0f67c0d2acfc56a0"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "pixverse",
+      "owner": "PixVerse",
+      "rightsHolder": "AIVORA PTE. LTD.",
+      "product": "PixVerse models",
+      "shownFor": {
+        "maker": ["pixverse"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/pixverse/light.svg",
+          "sha256": "3e8159272e262449f00fb0340dfdc072afdc0e23631478b3d91315c7195f386b",
+          "from": {
+            "url": "https://media.pixverse.ai/asset/media/pixverse-icon-light.svg",
+            "page": "https://pixverse.ai/en/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "3e8159272e262449f00fb0340dfdc072afdc0e23631478b3d91315c7195f386b"
+          }
+        },
+        "dark": {
+          "file": "brands/pixverse/dark.svg",
+          "sha256": "3cbec82ca2ed9820f991e99fde0375a1470aefb297b9c0f8e41c1c9b79883254",
+          "from": {
+            "url": "https://media.pixverse.ai/asset/media/pixverse-icon-dark.svg",
+            "page": "https://pixverse.ai/en/brand",
+            "retrieved": "2026-12-26",
+            "sha256": "3cbec82ca2ed9820f991e99fde0375a1470aefb297b9c0f8e41c1c9b79883254"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://pixverse.ai/en/brand",
+      "conditions": [
+        "Use the symbol on its own when space is limited or the brand is already clear: social avatars, app icon displays, video watermarks, page badges, product entry points and other small placements.",
+        "Always start from the files on this page. Don't take the logo from screenshots, social posts or low-resolution images."
+      ]
+    },
+    {
+      "id": "poolside",
+      "owner": "Poolside",
+      "rightsHolder": "Poolside, Inc.",
+      "product": "Poolside models",
+      "shownFor": {
+        "maker": ["poolside"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/poolside/light.svg",
+          "sha256": "f575b67bf7c1b6218a45748d73017741644192b8ed76a4cee238a0f0cbfe9612",
+          "size": [72.3, 72.3],
+          "from": {
+            "url": "https://poolside.ai/brand/Poolside-logomark.zip",
+            "page": "https://poolside.ai/legal",
+            "retrieved": "2026-12-26",
+            "sha256": "f575b67bf7c1b6218a45748d73017741644192b8ed76a4cee238a0f0cbfe9612"
+          }
+        },
+        "dark": {
+          "file": "brands/poolside/dark.svg",
+          "sha256": "7cb86678d31cde8f339ace11efe3ef8c022ea380288a80057f943151dd243d60",
+          "size": [72.3, 72.3],
+          "from": {
+            "url": "https://poolside.ai/brand/Poolside-logomark.zip",
+            "page": "https://poolside.ai/legal",
+            "retrieved": "2026-12-26",
+            "sha256": "b33e62be1ca632adfb562c59144e0074524c6a4391724a81e267605d213ad283"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://poolside.ai/legal/trademark-guidelines",
+      "conditions": [
+        "You must use Poolside Marks in a manner that maintains or exceeds the high standard, quality, and reputation associated with Poolside.",
+        "Upon request, you will provide samples of materials featuring Poolside Marks for compliance review.",
+        "You will not use Poolside Marks to disparage Poolside or its products/services or display Poolside Marks in any manner that is misleading, unfair, defamatory, infringing, libelous, disparaging, obscene, or otherwise objectionable.",
+        "You will not use Poolside Marks in violation of any law or regulation.",
+        "You will not display any Poolside Mark on your website whose content or activities would violate Poolside’s Acceptable Use Policy.",
+        "Poolside will supply logo images for any permitted use.",
+        "You will not alter logo images in any manner, including changing proportion, color, or font, or adding or removing elements.",
+        "Poolside Marks must appear by themselves with reasonable spacing between each side of the logo and other elements.",
+        "Poolside Marks should not be placed on any background that interferes with readability or display.",
+        "You will comply with any graphics standards provided by Poolside.",
+        "Developers building open source plugins, extensions, libraries, or other integrations that work with Poolside models and software may use Poolside Marks to accurately describe the integration, subject to the following conditions: (a) the project name must use the relational format described in Section 12 (e.g., “YourTool for Poolside”) and must not incorporate a Poolside Mark as the first or dominant element; (b) the project must include a clear disclaimer stating it is not affiliated with or endorsed by Poolside, Inc.; (c) the project must be open source and made available under an OSI-approved license; and (d) the project must not misrepresent the capabilities or behavior of Poolside software."
+      ],
+      "terms": {
+        "url": "https://poolside.ai/legal/trademark-guidelines",
+        "clause": "The owner's trademark guidelines set the conditions for the use of its marks; §14 covers open-source integrations, with a statement that the project isn't affiliated with or endorsed by Poolside, Inc."
+      }
+    },
+    {
+      "id": "prismml",
+      "owner": "PrismML",
+      "rightsHolder": "Prism ML, Inc.",
+      "product": "PrismML models",
+      "shownFor": {
+        "maker": ["prism-ml"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/prismml/light.png",
+          "sha256": "9b2f1e7bf7f1ca26af3ced42a82d23814bba93afe783df85b709a6f0d3fb06c1",
+          "from": {
+            "url": "https://cdn.prod.website-files.com/697a3312d33c2cc715ec3899/69cc2465f1715bb4a2a56ca1_webclip.png",
+            "page": "https://prismml.com",
+            "retrieved": "2026-12-26",
+            "sha256": "9b2f1e7bf7f1ca26af3ced42a82d23814bba93afe783df85b709a6f0d3fb06c1"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "quiverai",
+      "owner": "QuiverAI",
+      "rightsHolder": "QuiverAI, Inc.",
+      "product": "QuiverAI models",
+      "shownFor": {
+        "maker": ["quiverai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/quiverai/light.svg",
+          "sha256": "d142b7c4a27e7c66e9c30bb54d34617d3123ded148c3e97a87017dd1e114f408",
+          "from": {
+            "url": "https://quiver.ai/favicon.svg",
+            "page": "https://quiver.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "d142b7c4a27e7c66e9c30bb54d34617d3123ded148c3e97a87017dd1e114f408"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "recraft",
+      "owner": "Recraft",
+      "rightsHolder": "Recraft Inc.",
+      "product": "Recraft models",
+      "shownFor": {
+        "maker": ["recraft"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/recraft/light.png",
+          "sha256": "ab7b0086a4a03e10582c3c5aa5cec2218da291bf0ac53a21a762e18b84bc8267",
+          "from": {
+            "url": "https://static.recraft.ai/apps/apple-icon.png",
+            "page": "https://www.recraft.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "ab7b0086a4a03e10582c3c5aa5cec2218da291bf0ac53a21a762e18b84bc8267"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "reflection-ai",
+      "owner": "Reflection AI",
+      "rightsHolder": "Reflection AI, Inc.",
+      "product": "Reflection AI models",
+      "shownFor": {
+        "maker": ["reflection"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/reflection-ai/light.png",
+          "sha256": "992d5cc65af918bdb2061bea34e4ed9109216a3eb7aad7927e4f6c86e9399bd2",
+          "from": {
+            "url": "https://reflection.ai/web-app-manifest-512x512.png",
+            "page": "https://reflection.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "992d5cc65af918bdb2061bea34e4ed9109216a3eb7aad7927e4f6c86e9399bd2"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "reka",
+      "owner": "Reka",
+      "rightsHolder": "Reka AI, Inc.",
+      "product": "Reka models",
+      "shownFor": {
+        "maker": ["reka"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/reka/light.jpg",
+          "sha256": "e1cec73d781195d9de74015cf52d2f99c1dafc12e98c0e94868100efbf6f6752",
+          "from": {
+            "url": "https://reka.ai/_framer/framerusercontent.com/images/XekAjHcWv2prUE9pJiSj61CD54.jpg",
+            "page": "https://reka.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "e1cec73d781195d9de74015cf52d2f99c1dafc12e98c0e94868100efbf6f6752"
+          }
+        },
+        "dark": {
+          "file": "brands/reka/dark.jpg",
+          "sha256": "8a41297a35315198c429c8791ad1e5f66d480e91c073af022616d25a93f590b4",
+          "from": {
+            "url": "https://reka.ai/_framer/framerusercontent.com/images/aMqw5yWAcPpvboavoAsQpHcOrUs.jpg",
+            "page": "https://reka.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "8a41297a35315198c429c8791ad1e5f66d480e91c073af022616d25a93f590b4"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://reka.ai/legal/terms-of-use",
+        "clause": "The owner's terms ask for permission for the use of its marks in connection with other products or services."
+      }
+    },
+    {
+      "id": "relace",
+      "owner": "Relace",
+      "rightsHolder": "Squack Inc.",
+      "product": "Relace models",
+      "shownFor": {
+        "maker": ["relace"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/relace/light.svg",
+          "sha256": "1a9af675e74b62a380055ee1fe7c9e16c02a345712067cab6218c88b8575ec4b",
+          "from": {
+            "url": "https://relace.ai/favicon-light.svg",
+            "page": "https://relace.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "1a9af675e74b62a380055ee1fe7c9e16c02a345712067cab6218c88b8575ec4b"
+          }
+        },
+        "dark": {
+          "file": "brands/relace/dark.svg",
+          "sha256": "c0c721214ab98f9f343417e5f222e093a58ae888507ce182e10194fa0a28b0e9",
+          "from": {
+            "url": "https://relace.ai/favicon-dark.svg",
+            "page": "https://relace.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "c0c721214ab98f9f343417e5f222e093a58ae888507ce182e10194fa0a28b0e9"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
       "id": "replicate",
       "owner": "Replicate",
       "rightsHolder": "Replicate, LLC",
@@ -1133,6 +2268,108 @@
       "fit": "tile",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "conditions": []
+    },
+    {
+      "id": "respan",
+      "owner": "Respan",
+      "rightsHolder": "Keywords AI, Inc.",
+      "product": "Respan models",
+      "shownFor": {
+        "maker": ["respan"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/respan/light.svg",
+          "sha256": "1bafc41a0d699d5141459615f0cd473e0d285a7baa28d419bc44713cea7b4cc5",
+          "from": {
+            "url": "https://respan.ai/icon.svg",
+            "page": "https://respan.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "1bafc41a0d699d5141459615f0cd473e0d285a7baa28d419bc44713cea7b4cc5"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://respan.ai/brand",
+      "conditions": ["Use assets and guidelines to represent Respan consistently across your content."]
+    },
+    {
+      "id": "ricursive",
+      "owner": "Ricursive Intelligence",
+      "rightsHolder": "Ricursive Intelligence, Inc.",
+      "product": "Ricursive Intelligence models",
+      "shownFor": {
+        "maker": ["ricursiveai"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/ricursive/light.png",
+          "sha256": "23df82906cc082a06f88d4bfa1901f713d18582d5b603a17a66cc7d933d9d8e6",
+          "size": [96, 96.1],
+          "from": {
+            "url": "https://framerusercontent.com/images/regqe5tMvYkFUcTE25DkVQgkBk4.png",
+            "page": "https://www.ricursive.com",
+            "retrieved": "2026-12-26",
+            "sha256": "23df82906cc082a06f88d4bfa1901f713d18582d5b603a17a66cc7d933d9d8e6"
+          }
+        },
+        "dark": {
+          "file": "brands/ricursive/dark.png",
+          "sha256": "727ae957a02ef9e2a92d20945d39c415c77389894111ad8b6cf586cd768629fc",
+          "size": [96, 96.1],
+          "from": {
+            "url": "https://framerusercontent.com/images/hHkxdZAl5Xmmekm2rPjO1pfGNM.png",
+            "page": "https://www.ricursive.com",
+            "retrieved": "2026-12-26",
+            "sha256": "727ae957a02ef9e2a92d20945d39c415c77389894111ad8b6cf586cd768629fc"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "runway",
+      "owner": "Runway",
+      "rightsHolder": "Runway AI, Inc.",
+      "product": "Runway models",
+      "shownFor": {
+        "maker": ["runway"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/runway/light.svg",
+          "sha256": "46ff33ce0686a75b26d7a1588b49fe4d4266fc279f252abba4f1050938f7ddd0",
+          "size": [68.2, 67.8],
+          "from": {
+            "url": "https://runway.com/assets/Runway-Brand-Guidelines.zip",
+            "page": "https://runwayml.com/brand-guidelines",
+            "retrieved": "2026-12-26",
+            "sha256": "46ff33ce0686a75b26d7a1588b49fe4d4266fc279f252abba4f1050938f7ddd0"
+          }
+        },
+        "dark": {
+          "file": "brands/runway/dark.svg",
+          "sha256": "18571ca74061ee66f981fd80d83fb168b21ffd046a5992c8a5c6a9d39262c54f",
+          "size": [68.2, 67.8],
+          "from": {
+            "url": "https://runway.com/assets/Runway-Brand-Guidelines.zip",
+            "page": "https://runwayml.com/brand-guidelines",
+            "retrieved": "2026-12-26",
+            "sha256": "18571ca74061ee66f981fd80d83fb168b21ffd046a5992c8a5c6a9d39262c54f"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://runwayml.com/brand-guidelines",
+      "conditions": [
+        "Establishing a minimum size ensures that the impact and legibility of the logo are not compromised in an application. In digital media, the height of the logo should never be less than 24px. In printed applications, the width of the full logo should never be less than 1 in.",
+        "In smaller applications where the full wordmark doesn't fit, you may use the symbol as a stand-in.",
+        "Do not place the symbol next to the wordmark. The wordmark should always stand alone."
+      ]
     },
     {
       "id": "scaleway",
@@ -1233,6 +2470,51 @@
       }
     },
     {
+      "id": "stability-ai",
+      "owner": "Stability AI",
+      "rightsHolder": "Stability AI Ltd",
+      "product": "Stability AI models",
+      "shownFor": {
+        "maker": ["stability"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/stability-ai/light.svg",
+          "sha256": "86a16075b90e35783ec83aad2fdb49d19f2778c5a1c3c0aea6b7b9c18a1c3451",
+          "from": {
+            "url": "https://drive.google.com/file/d/1FrObe6Pk5hIss-8WaVrS75SVj_NB81sS",
+            "page": "https://stability.ai/press",
+            "retrieved": "2026-12-26",
+            "sha256": "86a16075b90e35783ec83aad2fdb49d19f2778c5a1c3c0aea6b7b9c18a1c3451"
+          }
+        },
+        "dark": {
+          "file": "brands/stability-ai/dark.svg",
+          "sha256": "d3752d5573746875b2da35b0cbaf83431c9189e145f287d14e6a687b1ec44133",
+          "from": {
+            "url": "https://drive.google.com/file/d/166STMFEA79psJwU7M6x-QUW28x1QoN_K",
+            "page": "https://stability.ai/press",
+            "retrieved": "2026-12-26",
+            "sha256": "d3752d5573746875b2da35b0cbaf83431c9189e145f287d14e6a687b1ec44133"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://stability.ai/press",
+      "conditions": [
+        "Do not use any non-approved color for the dot (such as red from an old version of the logo)",
+        "Do not rotate or angle the logo",
+        "Do not scale the logo disproportionately vertically or horizontally",
+        "Do not add a stroke to the logo",
+        "Do not make the logo 3D or textured"
+      ],
+      "terms": {
+        "url": "https://stability.ai/terms-of-service",
+        "clause": "The owner's terms ask for prior written permission for the use of its name, logos and trademarks."
+      }
+    },
+    {
       "id": "standard-compute",
       "owner": "Standard Compute",
       "rightsHolder": "Standard Compute",
@@ -1289,6 +2571,30 @@
       "conditions": []
     },
     {
+      "id": "topaz-labs",
+      "owner": "Topaz Labs",
+      "rightsHolder": "Topaz Labs Inc., 5100 Belt Line Rd Ste 900, Dallas, Texas 75254",
+      "product": "Topaz Labs models",
+      "shownFor": {
+        "maker": ["topaz"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/topaz-labs/light.png",
+          "sha256": "3581778748092b978d1946f28b55a8a7a1a09bb21e5da4c6ee3356f9e65dc08c",
+          "from": {
+            "url": "https://cdn.prod.website-files.com/6005fac27a49a9cd477afb63/66207d48d19641ced6ae4796_tnb-favicon-256.png",
+            "page": "https://www.topazlabs.com",
+            "retrieved": "2026-12-26",
+            "sha256": "3581778748092b978d1946f28b55a8a7a1a09bb21e5da4c6ee3356f9e65dc08c"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
       "id": "typesafe",
       "owner": "TypeSafe",
       "rightsHolder": "TypeSafe AI, Inc.",
@@ -1306,6 +2612,30 @@
             "page": "https://typesafe.ai/",
             "retrieved": "2026-12-26",
             "sha256": "40fe116f8438653bf6bad9b198f23371627f52b52b8654d6852e8345a014e585"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": []
+    },
+    {
+      "id": "unbiased",
+      "owner": "Unbiased",
+      "rightsHolder": "Circuit & Chisel, Inc., 268 Post Road STE 200 PMB 586312, Fairfield, CT 06824",
+      "product": "Unbiased models",
+      "shownFor": {
+        "maker": ["unbiased"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/unbiased/light.svg",
+          "sha256": "3aa913f790f55a4b16eff94742b1567643ecf7b74f5f3ad97406606b8de6b804",
+          "from": {
+            "url": "https://unbiased.ai/assets/Favicons/favicon-filled.svg",
+            "page": "https://unbiased.ai",
+            "retrieved": "2026-12-26",
+            "sha256": "3aa913f790f55a4b16eff94742b1567643ecf7b74f5f3ad97406606b8de6b804"
           }
         }
       },
@@ -1471,6 +2801,78 @@
       ]
     },
     {
+      "id": "writer",
+      "owner": "Writer",
+      "rightsHolder": "WRITER, Inc.",
+      "product": "Writer models",
+      "shownFor": {
+        "maker": ["writer"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/writer/light.svg",
+          "sha256": "fec6ca76d243b3fe12889aaf16bee37a4a79eb6fc93d8d4e929773cff6e35bdb",
+          "from": {
+            "url": "https://writer.com/wp-content/uploads/2026/10/Writer_icon_dark.svg",
+            "page": "https://writer.com/newsroom/",
+            "retrieved": "2026-12-26",
+            "sha256": "aa929cd9d855ee4d8e66980f238967fd5390990ab65eff32387273af105279b6"
+          }
+        },
+        "dark": {
+          "file": "brands/writer/dark.svg",
+          "sha256": "3e885a13e21e2636ed1f330b6c1b8f2897c42c4d0601dc58322d0eea45b4c098",
+          "from": {
+            "url": "https://writer.com/wp-content/uploads/2026/10/Writer_icon_light.svg",
+            "page": "https://writer.com/newsroom/",
+            "retrieved": "2026-12-26",
+            "sha256": "6f74a83f3599441902d2fbc981fa610f00e0f0fb242c04f650aea286b62d07ee"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "guidelines": "https://writer.com/newsroom/#brand-assets",
+      "conditions": [
+        "When you reference WRITER, your reference must clearly and accurately indicate your relationship to WRITER.",
+        "Do not use our Brand Assets in a way that suggests or implies sponsorship or endorsement by WRITER, or any affiliation with WRITER, including but not limited to making our Brand Assets larger or more prominently placed than your own house brand or trademark.",
+        "Do not use any of our Brand Assets in a damaging or derogatory way.",
+        "Do not modify our Brand Assets in any way, including by changing any colors or dimensions, obstructing or printing over any part of the asset, or adding your own design elements."
+      ],
+      "terms": {
+        "url": "https://writer.com/legal/terms-of-use/",
+        "clause": "The owner's terms ask for prior written permission for uses of its name and logos that imply affiliation, endorsement or sponsorship."
+      }
+    },
+    {
+      "id": "xiaomi",
+      "owner": "Xiaomi",
+      "rightsHolder": "Xiaomi Inc., its subsidiaries and affiliates",
+      "product": "Xiaomi models",
+      "shownFor": {
+        "maker": ["xiaomi"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/xiaomi/light.png",
+          "sha256": "e3f8c809341aae921e48e244f931c5091470bd3acd742a1f5915a76bed054882",
+          "from": {
+            "url": "https://i02.appmifile.com/i18n/images/pwa/192x192.png",
+            "page": "https://www.mi.com/global/",
+            "retrieved": "2026-12-26",
+            "sha256": "e3f8c809341aae921e48e244f931c5091470bd3acd742a1f5915a76bed054882"
+          }
+        }
+      },
+      "fit": "tile",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://mimo.mi.com/platform/docs/terms/user-agreement",
+        "clause": "The owner's terms §5.3 ask for its prior written consent for the use of its and its affiliates' marks."
+      }
+    },
+    {
       "id": "xinference",
       "owner": "Xinference",
       "rightsHolder": "Xinference Holdings Pte. Ltd.",
@@ -1512,15 +2914,6 @@
       "fingerprints": ["f14def2a1a652a0ed5a6799bcba069325746d4b743b4cb1f6ea27edcb6224bc4", "0ea0bb35662e918210b3a1e54c89eac35414dc9408a1f4dbb478765b0d44c8f6"]
     },
     {
-      "id": "aionlabs-bust",
-      "owner": "AionLabs",
-      "product": "AionLabs models",
-      "shownFor": {
-        "maker": ["aionlabs"]
-      },
-      "fingerprints": ["fa252a3d01a0e48430d29aeb451677348bfcf01655b5bc666bd03997c58decaf"]
-    },
-    {
       "id": "anthropic-symbol",
       "owner": "Anthropic",
       "product": "Claude API",
@@ -1548,15 +2941,6 @@
       "fingerprints": ["8470dfe92bd8b1e92207f92ebd88106658e55d7b6071de2b3dea9b67b8e9f488", "32970c1d11071028ae1e362b6d70d9232f9a46a42996c61d4bb156e3f9264c97"]
     },
     {
-      "id": "baai-cube",
-      "owner": "BAAI",
-      "product": "BAAI models",
-      "shownFor": {
-        "maker": ["baai"]
-      },
-      "fingerprints": ["58a46a9f533bd4ba6c6453d76452b29181bb5d7450e2f1d2a201dcb4cfa904b9"]
-    },
-    {
       "id": "baichuan-symbol",
       "owner": "Baichuan",
       "product": "Baichuan models",
@@ -1575,15 +2959,6 @@
       "fingerprints": []
     },
     {
-      "id": "bfl-symbol",
-      "owner": "Black Forest Labs",
-      "product": "Black Forest Labs models",
-      "shownFor": {
-        "maker": ["bfl"]
-      },
-      "fingerprints": ["0a9e45f7e39648ed3bd8bb2e5babcd5668f902b4ef71c15fdfa59075f0dbc17b"]
-    },
-    {
       "id": "bytedance-bars",
       "owner": "ByteDance",
       "product": "ByteDance Seed and Doubao models",
@@ -1596,24 +2971,6 @@
         "e6b2e02616188e7bd0bcb31319afbdaaeedcdffa59bb50d29587979a5e7a85bb",
         "bd6d84996aa718e87f0ced0fc9e27b8d40a50d68d61bc895b04ab714441fca02"
       ]
-    },
-    {
-      "id": "callstack-ck",
-      "owner": "Callstack",
-      "product": "Callstack models",
-      "shownFor": {
-        "maker": ["callstack"]
-      },
-      "fingerprints": ["d9004807efde3dd27811234e050256d7d298b08dffbf2d6f6a19806643efe835"]
-    },
-    {
-      "id": "canopylabs-triangle",
-      "owner": "Canopy Labs",
-      "product": "Canopy Labs models",
-      "shownFor": {
-        "maker": ["canopylabs"]
-      },
-      "fingerprints": ["90e7741d528621cf3c4b1f4eda16f66a34744c1ee7c728d2023e4ff778c80b5b"]
     },
     {
       "id": "claude-code-mark",
@@ -1656,15 +3013,6 @@
       ]
     },
     {
-      "id": "daily-bar",
-      "owner": "Daily",
-      "product": "Daily models",
-      "shownFor": {
-        "maker": ["daily-co"]
-      },
-      "fingerprints": ["932dc9dea7d468fd04b67ccc0a27a2a2ed4efcc18215d04d30e7b508ea6368ba"]
-    },
-    {
       "id": "dolphin-disc",
       "owner": "Dolphin AI",
       "product": "Dolphin AI models",
@@ -1701,24 +3049,6 @@
       "fingerprints": ["f9f03847c6396d12c0ab447053d65246b2fd4dda7dab587902a05d7892d6a183"]
     },
     {
-      "id": "essentialai-symbol",
-      "owner": "Essential AI",
-      "product": "Essential AI models",
-      "shownFor": {
-        "maker": ["essentialai"]
-      },
-      "fingerprints": ["4736725db319b17e35f9131fe1161037c142bee062e10d48846c62483319d941"]
-    },
-    {
-      "id": "fishaudio-fish",
-      "owner": "Fish Audio",
-      "product": "Fish Audio models",
-      "shownFor": {
-        "maker": ["fishaudio"]
-      },
-      "fingerprints": ["42cd4c85b355f672c2065e8d3c39fc793fc8dd013455fefecdede90535e278ba", "61d93c5e09a793a91ce8d1e83f52e02a66eacfb494283aaab18fe73b80246afb"]
-    },
-    {
       "id": "gemini-cli-mark",
       "owner": "Google",
       "product": "Gemini CLI",
@@ -1750,15 +3080,6 @@
         "source": ["grok"]
       },
       "fingerprints": ["85eaa79be69a55d712a4843bf8d65a217d0e5b648177c8e5f2ad67fe9a46d9ad"]
-    },
-    {
-      "id": "heygen-symbol",
-      "owner": "HeyGen",
-      "product": "HeyGen models",
-      "shownFor": {
-        "maker": ["heygen"]
-      },
-      "fingerprints": ["e702630e2beea5f38ef249aaa12245046aa14b12b1da1080a6a8dff6bef0131f"]
     },
     {
       "id": "huggingface-logo",
@@ -1796,69 +3117,6 @@
       ]
     },
     {
-      "id": "ibm-8bar",
-      "owner": "IBM",
-      "product": "IBM Granite models",
-      "shownFor": {
-        "maker": ["ibm"]
-      },
-      "fingerprints": ["9e710f0561999c87c98d802efb79eafe916eff6c52d01e91fda6350be976e8c5"]
-    },
-    {
-      "id": "ideogram-symbol",
-      "owner": "Ideogram",
-      "product": "Ideogram models",
-      "shownFor": {
-        "maker": ["ideogram"]
-      },
-      "fingerprints": ["ab072665d91cce17004a3706c147c363871e3e6d480263ae5ba3fbf8c339cc52"]
-    },
-    {
-      "id": "inception-sphere",
-      "owner": "Inception",
-      "product": "Inception models",
-      "shownFor": {
-        "maker": ["inception"]
-      },
-      "fingerprints": ["cff6b32634b739b7d8a59b7ecf40fa37bf26988814c1c6e8391886ce97c16a3d"]
-    },
-    {
-      "id": "inclusionai-ling",
-      "owner": "inclusionAI",
-      "product": "inclusionAI models",
-      "shownFor": {
-        "maker": ["inclusionai"]
-      },
-      "fingerprints": ["c57a9faf2f9eff14c76d123cad16c12c9f90c1787dfc6364ec7a510a23f63669"]
-    },
-    {
-      "id": "inference-net-bars",
-      "owner": "Inference.net",
-      "product": "Inference.net models",
-      "shownFor": {
-        "maker": ["inference-net"]
-      },
-      "fingerprints": [
-        "4130caed17538c543e61f2a3013023c236f6093c9e6b50fb834af1ce134e5fa1",
-        "6c31d660f3ad6796596a92256b99187ffedbaba247a1c3cbec2a648d6847d7bf",
-        "254c891a2af4560759b648e95d15ac08a4f649747d9fbab4d084548a898ad6b6",
-        "b1556f5c3df1a49a3e9290aeb6c7100d07d54ef8bdb691382284ab2e717f8f90"
-      ]
-    },
-    {
-      "id": "interfaze-bars",
-      "owner": "Interfaze",
-      "product": "Interfaze models",
-      "shownFor": {
-        "maker": ["interfaze"]
-      },
-      "fingerprints": [
-        "7cdd8d6a00ff727f047726af10c5e38afb45a2670f7c984bdab0376434d42cde",
-        "1ef04b3d18a3341cb92f12e7925210082969c0a2ae4b1c79a7c9b9aba1d255e0",
-        "0c1ad89424119d20d8ed622e7420f7301c89155cb192d1fdbbcac6615e2c3d56"
-      ]
-    },
-    {
       "id": "ionos-wordmark",
       "owner": "IONOS",
       "product": "IONOS AI Model Hub",
@@ -1893,33 +3151,6 @@
         "maker": ["lightonai"]
       },
       "fingerprints": ["f38c86d69f13ad9822eaa1811cc3f4abcfaea30433ebc9a1a322f9e954542fb0"]
-    },
-    {
-      "id": "liquid-symbol",
-      "owner": "Liquid AI",
-      "product": "Liquid AI models",
-      "shownFor": {
-        "maker": ["liquid"]
-      },
-      "fingerprints": ["2f3cebcb2956c73c8e06c4c69d6a3542d8b257db9f669d2f7aee0f546f5d1eb6"]
-    },
-    {
-      "id": "longcat-cat",
-      "owner": "Meituan",
-      "product": "Meituan models",
-      "shownFor": {
-        "maker": ["meituan"]
-      },
-      "fingerprints": ["a1808c5f78b61338523eab35638592fd8dce4605413e2af041f0fe1cfad5eade", "d0c4cdce256d9879b2c80c652f89105feacf1a0e2183ee3c213901248b24314f"]
-    },
-    {
-      "id": "meta-infinity",
-      "owner": "Meta",
-      "product": "Meta models",
-      "shownFor": {
-        "maker": ["meta"]
-      },
-      "fingerprints": ["aab1acac1dbfa83df823a760ccd2e700bb13c164778956d97c22997bd3139738"]
     },
     {
       "id": "mindlab-symbol",
@@ -2057,51 +3288,6 @@
       ]
     },
     {
-      "id": "morph-m",
-      "owner": "Morph",
-      "product": "Morph models",
-      "shownFor": {
-        "maker": ["morph"]
-      },
-      "fingerprints": ["a9a6a16486f372d311a715fe75ced50a59e77ca2c42f787ff96899cf75ac5de8"]
-    },
-    {
-      "id": "motif-m",
-      "owner": "Motif Technologies",
-      "product": "Motif Technologies models",
-      "shownFor": {
-        "maker": ["motif-technologies"]
-      },
-      "fingerprints": ["0bbaa0a0cb805d8c3cee939cbf34a5a40886da535d849a78587652f494b3135d"]
-    },
-    {
-      "id": "nace-cube",
-      "owner": "Nace.AI",
-      "product": "Nace.AI models",
-      "shownFor": {
-        "maker": ["nace-ai"]
-      },
-      "fingerprints": ["d269fe53b834e02b91290315cd296168845d85baa7e9d9cdb395ab69d7312280"]
-    },
-    {
-      "id": "nex-n",
-      "owner": "Nex AGI",
-      "product": "Nex AGI models",
-      "shownFor": {
-        "maker": ["nex-agi"]
-      },
-      "fingerprints": ["8ec8805442ec11ffaadabd24bdd91a90a8752291d63255775ba4fc354d8a1d70"]
-    },
-    {
-      "id": "nomic-n",
-      "owner": "Nomic AI",
-      "product": "Nomic AI models",
-      "shownFor": {
-        "maker": ["nomic"]
-      },
-      "fingerprints": ["9c42c2cff8ab66d8ff8272d133fb4314cace3a7697c184ad851c4b72d36e98ef"]
-    },
-    {
       "id": "nous-girl",
       "owner": "Nous Research",
       "product": "Nous Research models",
@@ -2139,42 +3325,6 @@
       "fingerprints": ["7eaae18573387eb2cc2f51a0e17b5019458c4bcb9e9f68ef0d8dd6658d1776ff"]
     },
     {
-      "id": "paperinstruments-frames",
-      "owner": "Paper Instruments",
-      "product": "Paper Instruments models",
-      "shownFor": {
-        "maker": ["paperinstruments"]
-      },
-      "fingerprints": ["a2d41f7f70db5a4f86a2999b3265b3b525b6da7948a433dfca784bee8c3531d6"]
-    },
-    {
-      "id": "parallel-symbol",
-      "owner": "Parallel Web Systems",
-      "product": "Parallel Web Systems models",
-      "shownFor": {
-        "maker": ["parallel"]
-      },
-      "fingerprints": ["0e498f6c8c400543cc225a37203b0d2d64e70b3909ad416a26cf61e2a9c9aaf7"]
-    },
-    {
-      "id": "particle-sphere",
-      "owner": "Particle AI",
-      "product": "Particle AI models",
-      "shownFor": {
-        "maker": ["particle"]
-      },
-      "fingerprints": ["6898a5403c5f7b7d6e902f53154562eeeff064058da59e6a401df8fdcde99b41"]
-    },
-    {
-      "id": "perceptron-ribbon",
-      "owner": "Perceptron",
-      "product": "Perceptron models",
-      "shownFor": {
-        "maker": ["perceptron"]
-      },
-      "fingerprints": ["208873db894edc11f64e5b52937a32ca305e352e2f189c10f86f2427d9997353"]
-    },
-    {
       "id": "perplexity-symbol",
       "owner": "Perplexity",
       "product": "Perplexity API, Sonar models",
@@ -2193,42 +3343,6 @@
       "fingerprints": ["0eb13cb527faff75b7d99c0f1baf86f4d7bdfd94f4f9927f85deddd45fee5f06", "3b555f0ef3cf6533762ed17f285e3ed0c237971003337c53114858d83e971c28"]
     },
     {
-      "id": "pixverse-symbol",
-      "owner": "PixVerse",
-      "product": "PixVerse models",
-      "shownFor": {
-        "maker": ["pixverse"]
-      },
-      "fingerprints": ["8a7a41805db4aac8a332f135107a408c0d9d690a734f05e5ac4a9ff7dc7ce83d", "773eddb4939e4ef8b731dc5bf47f8fb917721f2de2d5c40aac9d4c264ab46ff2"]
-    },
-    {
-      "id": "poolside-mark",
-      "owner": "Poolside",
-      "product": "Poolside models",
-      "shownFor": {
-        "maker": ["poolside"]
-      },
-      "fingerprints": ["4d4cb74c57342cfeec0c17bb5ee432ffe4fcf3addc162a95d64fb15ace25b944"]
-    },
-    {
-      "id": "prism-symbol",
-      "owner": "PrismML",
-      "product": "PrismML models",
-      "shownFor": {
-        "maker": ["prism-ml"]
-      },
-      "fingerprints": ["c5e4b1fb318c3c5df5b76079e0b994781ab745321231b7b3f298ba82dc810df6"]
-    },
-    {
-      "id": "quiver-arrow",
-      "owner": "QuiverAI",
-      "product": "QuiverAI models",
-      "shownFor": {
-        "maker": ["quiverai"]
-      },
-      "fingerprints": ["225f12493f38888405ec88a78726c72e624f446b2d57592a7ae0b21cef31ce3b"]
-    },
-    {
       "id": "qwen-symbol",
       "owner": "Alibaba Cloud",
       "product": "QwenCloud, Qwen models",
@@ -2245,15 +3359,6 @@
       ]
     },
     {
-      "id": "recraft-r",
-      "owner": "Recraft",
-      "product": "Recraft models",
-      "shownFor": {
-        "maker": ["recraft"]
-      },
-      "fingerprints": ["4104db3cb41d71a32b49bc0dcef034125350b077ed992db0f0cf75f3d9c5100b"]
-    },
-    {
       "id": "recursive-triangle",
       "owner": "Recursive",
       "product": "Recursive models",
@@ -2261,60 +3366,6 @@
         "maker": ["recursive"]
       },
       "fingerprints": ["7d1dfe728431f97c857254a1607b81085cac9e0385cfe426ea8b2f7f6511a393"]
-    },
-    {
-      "id": "reflection-glyph",
-      "owner": "Reflection AI",
-      "product": "Reflection AI models",
-      "shownFor": {
-        "maker": ["reflection"]
-      },
-      "fingerprints": ["2f2a117df690bf981e607bb112f2ec17db97d45c7ad8db120fd07667a25c7336"]
-    },
-    {
-      "id": "reka-icon",
-      "owner": "Reka",
-      "product": "Reka models",
-      "shownFor": {
-        "maker": ["reka"]
-      },
-      "fingerprints": ["5a421cd8609e05a20a28ba6e8bb5b0895e841764a8e9023638629cdcce70902b"]
-    },
-    {
-      "id": "relace-square",
-      "owner": "Relace",
-      "product": "Relace models",
-      "shownFor": {
-        "maker": ["relace"]
-      },
-      "fingerprints": ["b5426942dcabf3675ce0912990ee3a554d9dae3868f20378ffdc40be95a33091"]
-    },
-    {
-      "id": "respan-bracket",
-      "owner": "Respan",
-      "product": "Respan models",
-      "shownFor": {
-        "maker": ["respan"]
-      },
-      "fingerprints": ["ecaaa2b27cd60098a60345f93be2bd3130e05fabfa26f66b31858b5a4d74e510"]
-    },
-    {
-      "id": "ricursive-symbol",
-      "owner": "Ricursive Intelligence",
-      "product": "Ricursive Intelligence models",
-      "shownFor": {
-        "maker": ["ricursiveai"]
-      },
-      "fingerprints": ["c13ce7f0bef2959f16aad543cfef1d3d607e5ab12670348e836272a30f2d4056"]
-    },
-    {
-      "id": "runway-symbol",
-      "owner": "Runway",
-      "product": "Runway models",
-      "shownFor": {
-        "maker": ["runway"]
-      },
-      "fingerprints": ["8e162bd6dba83e4f23ad574eba32b86eee277d3ac4e0c7c708d4dd835b6a2a1f"]
     },
     {
       "id": "sakana-fish",
@@ -2434,15 +3485,6 @@
       "fingerprints": ["48f19ca88ec082ed9a2ec5d221864e9c8b040d2ed55f7ee1717258820079ff6d"]
     },
     {
-      "id": "stability-s",
-      "owner": "Stability AI",
-      "product": "Stability AI models",
-      "shownFor": {
-        "maker": ["stability"]
-      },
-      "fingerprints": ["911913a80842ab03e5d42bed550fcf1571addef7c4534011db472746194e76d0", "e3dfddad7f83808806b595f0b27e8cfcf71bbdcbbafd6d554810a67177facaea"]
-    },
-    {
       "id": "swiss-ai-mountains",
       "owner": "Swiss AI Initiative",
       "product": "Swiss AI Initiative models",
@@ -2513,24 +3555,6 @@
       ]
     },
     {
-      "id": "topaz-squares",
-      "owner": "Topaz Labs",
-      "product": "Topaz Labs models",
-      "shownFor": {
-        "maker": ["topaz"]
-      },
-      "fingerprints": ["e855fb64b70c9dd53417c5c892f4f9580e31ccd282be7af2d367392fc38364f1"]
-    },
-    {
-      "id": "unbiased-arcs",
-      "owner": "Unbiased",
-      "product": "Unbiased models",
-      "shownFor": {
-        "maker": ["unbiased"]
-      },
-      "fingerprints": ["4477444d1dc907ae394e3146c5c8010e6ef70f479f9f825f3d2484f01f3a59b8", "40f6fd892e19da95342473adaa7fc858d3f6e90fc8451769ccdad5f4fd37ba2c"]
-    },
-    {
       "id": "vidu-logo",
       "owner": "Vidu",
       "product": "Vidu models",
@@ -2560,24 +3584,6 @@
         "provider": ["voyage"]
       },
       "fingerprints": ["77db6f676af7bf02815d89c4ac9cd8ab70d35ace9d95f7aeb09701f2ab23056c"]
-    },
-    {
-      "id": "writer-w",
-      "owner": "Writer",
-      "product": "Writer models",
-      "shownFor": {
-        "maker": ["writer"]
-      },
-      "fingerprints": ["9f2c94dd1b5bafefc903021aed494ae97b6cdb7b596c05ac1ee17e1ade154e5b"]
-    },
-    {
-      "id": "xiaomi-mi",
-      "owner": "Xiaomi",
-      "product": "Xiaomi models",
-      "shownFor": {
-        "maker": ["xiaomi"]
-      },
-      "fingerprints": ["7c8bf1f4a54bbf954b229ab46c79ffdf03c55ad0aad99e304f09e69a3664a0fe"]
     },
     {
       "id": "zai-z",
