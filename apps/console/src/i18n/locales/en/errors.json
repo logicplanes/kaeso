@@ -785,6 +785,7 @@
   "errors.noImagesAtProvider": "{provider} offers no image API Kaeso can call, so `{name}` can't make images.",
   "errors.noLocation": "This key calls no location; leave `location` out.",
   "errors.noMailNewAddress": "This install sends no email, so a new address can't be confirmed; ask its operator to set up SMTP.",
+  "errors.noMailPassword": "This install sends no email; ask its operator for a link to set a new password.",
   "errors.noMailSignIn": "This install sends no email; ask its operator for a sign-in link.",
   "errors.noMailSignUp": "This install sends no email; ask an administrator to invite you.",
   "errors.noMailTest": "This install sends no email; set KAESO_MAIL_TRANSPORT to smtp and KAESO_SMTP_HOST to your mail server.",

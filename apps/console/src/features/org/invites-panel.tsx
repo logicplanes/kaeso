@@ -20,7 +20,7 @@ import { useBar } from "~/shell/use-phone";
 import { PageFilters } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
-import { NoEmail } from "~/kaeso/no-email";
+import { NoEmail, copyInviteLinkCommand } from "~/kaeso/no-email";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -128,7 +128,7 @@ export function InvitesPanel({ org }: { org: string }) {
       ),
       date: invitedOn(i, mails),
       actions:
-        (pending || i.status === "expired") && ((canInvite && mails) || canRevoke) ? (
+        (pending || i.status === "expired") && (canInvite || canRevoke) ? (
           <Menu>
             <Menu.Trigger>
               <Button
@@ -142,6 +142,11 @@ export function InvitesPanel({ org }: { org: string }) {
               {canInvite && mails && (
                 <Menu.Item icon={icons.mail} onClick={() => resend.mutate(i)}>
                   {t("org.invites.resend", "Resend")}
+                </Menu.Item>
+              )}
+              {canInvite && !mails && (
+                <Menu.Item icon={icons.copy} onClick={() => copyInviteLinkCommand(i.email)}>
+                  {t("org.invites.copyLinkCommand", "Copy command for the link")}
                 </Menu.Item>
               )}
               {canRevoke && (
@@ -172,7 +177,11 @@ export function InvitesPanel({ org }: { org: string }) {
           />
         }
       />
-      {!mails && !!list.length && <NoEmail>{t("org.invites.noMail", "Nobody was told of these invitations.")}</NoEmail>}
+      {!mails && !!list.length && (
+        <NoEmail>
+          {t("org.invites.noMail", "Nobody was told of these invitations. The menu of each has the command that prints its link where the gateway runs.")}
+        </NoEmail>
+      )}
       <List
         density="comfortable"
         aria-label={t("org.invites.title", "Invitations")}

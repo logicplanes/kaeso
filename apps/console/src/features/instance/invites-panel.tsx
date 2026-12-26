@@ -15,7 +15,7 @@ import { toast } from "~/shell/toast";
 import { PageFilters } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
-import { NoEmail } from "~/kaeso/no-email";
+import { NoEmail, copyInviteLinkCommand } from "~/kaeso/no-email";
 
 const INVITES = [["instance", "users", "invites"]];
 
@@ -76,6 +76,11 @@ export function InstanceInvitesPanel() {
                 {t("org.invites.resend", "Resend")}
               </Menu.Item>
             )}
+            {!mails && (
+              <Menu.Item icon={icons.copy} onClick={() => copyInviteLinkCommand(i.email)}>
+                {t("org.invites.copyLinkCommand", "Copy command for the link")}
+              </Menu.Item>
+            )}
             <Menu.Item
               icon={icons.delete}
               variant="danger"
@@ -105,7 +110,11 @@ export function InstanceInvitesPanel() {
           />
         }
       />
-      {!mails && !!list.length && <NoEmail>{t("org.invites.noMail", "Nobody was told of these invitations.")}</NoEmail>}
+      {!mails && !!list.length && (
+        <NoEmail>
+          {t("org.invites.noMail", "Nobody was told of these invitations. The menu of each has the command that prints its link where the gateway runs.")}
+        </NoEmail>
+      )}
       <List
         density="comfortable"
         aria-label={t("org.invites.title", "Invitations")}

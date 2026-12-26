@@ -20,7 +20,7 @@ Was Sie in der Konsole sehen, hängt von Ihren Rechten ab. Eine Seite, für die 
 
 **Einladung senden** schickt jeder Person einen Link, der 21 Tage gilt. **Einladungen** listet die offenen Einladungen, die Sie mit **Erneut senden** oder **Widerrufen** bearbeiten.
 
-Auf einer Installation, die [keine E-Mails sendet](../self-hosting/email.md#kaeso-ohne-mailserver-ausprobieren), sagt die Seite das: **Einladung erstellen** legt die Einladung an, und niemand erfährt davon. Sobald die Installation E-Mails sendet, verschickt **Erneut senden** sie.
+Auf einer Installation, die [keine E-Mails sendet](../self-hosting/email.md#kaeso-ohne-mailserver-ausprobieren), sagt die Seite das: **Einladung erstellen** legt die Einladung an, und niemand erfährt davon. **Befehl für den Link kopieren** in ihrem Menü kopiert den Befehl, der den Link auf dem Server ausgibt; wer die Installation betreibt, leitet ihn weiter ([Einen Link statt einer E-Mail ausgeben](../self-hosting/email.md#einen-link-statt-einer-e-mail-ausgeben)).
 
 Angenommene, widerrufene und abgelaufene Einladungen stehen unter **Alle**. Dort schickt **Erneut senden** eine abgelaufene Einladung mit einem neuen Link. **Erneut einladen** öffnet für eine widerrufene **Mitglieder einladen** mit ihrer Adresse und ihren Rollen, ohne seither archivierte Projekte.
 

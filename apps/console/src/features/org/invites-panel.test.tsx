@@ -32,6 +32,9 @@ describe("organization invitations", () => {
     await user.click(screen.getByRole("button", { name: "Actions for the invitation to grace@example.com" }));
     expect(await screen.findByRole("menuitem", { name: "Revoke" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Resend" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "Copy command for the link" }));
+    expect(await notifications().findByText("Command copied; run it where the gateway runs")).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe("kaeso-instance user invite-link grace@example.com");
   });
 
   it("lists pending invitations, newest first, with who sent them and when they expire", async () => {

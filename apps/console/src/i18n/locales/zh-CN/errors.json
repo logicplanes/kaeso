@@ -220,6 +220,7 @@
   "errors.noMailSignUp": "此实例不发送邮件；请管理员邀请您。",
   "errors.noMailNewAddress": "此实例不发送邮件，因此无法确认新邮箱；请其运维人员设置 SMTP。",
   "errors.noMailTest": "此实例不发送邮件；请将 KAESO_MAIL_TRANSPORT 设为 smtp，并将 KAESO_SMTP_HOST 设为您的邮件服务器。",
+  "errors.noMailPassword": "此实例不发送邮件；请向其运维人员索取设置新密码的链接。",
   "errors.magicLinkOff": "此实例已关闭登录链接。",
   "errors.demoNoProviders": "此演示不会调用任何服务商；安装 Kaeso 即可连接您自己的服务商。",
   "errors.demoReadOnly": "此演示为只读；安装 Kaeso 后即可更改。",

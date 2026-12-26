@@ -184,6 +184,72 @@ pub async fn operator_sign_in_link(
     ))))
 }
 
+pub enum OperatorPassword {
+    UnknownEmail,
+    Deactivated,
+    PasswordsOff,
+    /// The organization that manages the account requires its single sign-on.
+    SsoOnly(String),
+    Link(secrecy::SecretString),
+}
+
+/// A link to set a new password, for `kaeso-instance user password-link`: the same one the console
+/// emails, and every earlier one stops working.
+pub async fn operator_password_link(
+    state: &AppState,
+    email: &str,
+) -> Result<OperatorPassword, crate::platform::error::ApiError> {
+    if !state.config.auth.password {
+        return Ok(OperatorPassword::PasswordsOff);
+    }
+    let Ok(email) = kaeso_core::email::normalize(email) else {
+        return Ok(OperatorPassword::UnknownEmail);
+    };
+    let Some(user) = users::get_by_email(&state.pg, &email).await? else {
+        return Ok(OperatorPassword::UnknownEmail);
+    };
+    if user.state != "active" {
+        return Ok(OperatorPassword::Deactivated);
+    }
+    if let Some(manager) = crate::services::managed::of_address(&state.pg, &email).await?
+        && manager.require_sso
+    {
+        return Ok(OperatorPassword::SsoOnly(manager.org_name));
+    }
+    let now = state.clock.now();
+    let token = kaeso_crypto::random_token();
+    let mut tx = state.pg.begin().await?;
+    tokens::retire_all(&mut *tx, TokenKind::PasswordReset, Some(user.id), now).await?;
+    tokens::insert(
+        &mut *tx,
+        NewToken {
+            kind: TokenKind::PasswordReset,
+            hash: &kaeso_core::secret::hash(&token),
+            user_id: Some(user.id),
+            email: user.email.as_deref(),
+            data: serde_json::json!({ "issued_by": OPERATOR_LINK }),
+            expires_at: now + crate::platform::auth::magic::LIFETIME,
+        },
+    )
+    .await?;
+    crate::platform::audit::system(
+        &mut tx,
+        None,
+        Action::UserPasswordLink,
+        Some(("user", UserId::from_uuid(user.id).to_string())),
+        None,
+        now,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(OperatorPassword::Link(secrecy::SecretString::from(
+        format!(
+            "{}auth/password-reset#token={token}",
+            state.config.public_url
+        ),
+    )))
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum LifecycleError {
     #[error("{0}")]

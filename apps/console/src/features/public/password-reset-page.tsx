@@ -9,11 +9,13 @@ import { forgetFragment, takeFragment } from "~/auth/fragment";
 import { useSendsEmail } from "~/auth/sends-email";
 import { usePageTitle } from "~/shell/title";
 import { fieldError } from "~/api/field-error";
-import { SIGN_IN_LINK_COMMAND, passwordHint, passwordOk, useSubmit } from "./form";
+import { passwordHint, passwordOk, useSubmit } from "./form";
 import { disabledUntil } from "~/shell/disabled-until";
 import { takeResetAddress } from "./reset-address";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
+
+const PASSWORD_LINK_COMMAND = "kaeso-instance user password-link";
 
 export function PasswordResetPage() {
   const [token] = useState(() => takeFragment("token"));
@@ -30,11 +32,13 @@ function RequestReset() {
     return (
       <PublicPage
         title={t("public.resetPassword", "Reset your password")}
-        description={t("public.resetNoMail", "This install sends no email. Ask its operator for a link to sign in with.")}
+        description={t("public.resetNoMail", "This install sends no email. Ask its operator for a link to set a new password.")}
       >
         <div className="flex flex-col gap-16">
           <Text tone="secondary" className="text-center">
-            {tRich("public.resetNoMailCommand", "Operators print one with {command} where the gateway runs.", { command: <Code>{SIGN_IN_LINK_COMMAND}</Code> })}
+            {tRich("public.resetNoMailCommand", "Operators print one with {command} where the gateway runs.", {
+              command: <Code>{PASSWORD_LINK_COMMAND}</Code>,
+            })}
           </Text>
           <Button size="xl" fullWidth href="/sign-in">
             {t("public.backToSignIn", "Back to sign in")}

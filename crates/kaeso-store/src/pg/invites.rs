@@ -21,6 +21,15 @@ pub struct Invite {
 }
 
 #[derive(Clone, Debug)]
+pub struct Unanswered {
+    pub id: Uuid,
+    pub org_id: Option<Uuid>,
+    pub org_name: Option<String>,
+    pub email: String,
+    pub expires_at: OffsetDateTime,
+}
+
+#[derive(Clone, Debug)]
 pub struct NewInvite<'a> {
     pub id: Uuid,
     pub org_id: Option<Uuid>,
@@ -138,6 +147,24 @@ pub async fn list(
         now,
         after,
         limit
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+/// The newest unanswered invitation of an address to each organization and to the install, with the
+/// organization's name; expired ones too, since a new link makes them work again.
+pub async fn unanswered_of(
+    db: impl PgExecutor<'_>,
+    email: &str,
+) -> Result<Vec<Unanswered>, StoreError> {
+    Ok(sqlx::query_as!(
+        Unanswered,
+        "SELECT DISTINCT ON (i.org_id) i.id, i.org_id, i.email, i.expires_at, o.name AS \"org_name?\" \
+         FROM invites i LEFT JOIN organizations o ON o.id = i.org_id \
+         WHERE email_key(i.email) = email_key($1) AND i.accepted_at IS NULL AND i.revoked_at IS NULL \
+         ORDER BY i.org_id, i.id DESC",
+        email
     )
     .fetch_all(db)
     .await?)

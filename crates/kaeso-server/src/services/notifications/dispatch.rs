@@ -180,6 +180,7 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::GuardrailUpdate
         | A::ProjectGuardrailsUpdate
         | A::InstanceInvite
+        | A::InstanceInviteLink
         | A::InstanceInviteResend
         | A::InstanceInviteRevoke
         | A::InstanceSetup
@@ -190,6 +191,7 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::InstanceFeedback
         | A::InstanceFeedbackSent
         | A::InviteCreate
+        | A::InviteLink
         | A::InviteResend
         | A::InviteRevoke
         | A::KeyCreate
@@ -279,6 +281,7 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::UserNotifications
         | A::UserReactivate
         | A::UserRecoveryCodesRegenerate
+        | A::UserPasswordLink
         | A::UserSignInConfirm
         | A::UserSignInLink
         | A::UserSsoLink

@@ -64,8 +64,8 @@ pub struct InviteView {
     #[schema(example = "pending")]
     pub status: &'static str,
     #[doc = "The install sends email, so the invited address gets the link by itself.\n\
-        `false` when `mail.transport` is `log`: nobody is told, and the invitation\n\
-        waits until the install sends email and it is sent again."]
+        `false` when `mail.transport` is `log`: nobody is told, and the operator\n\
+        prints the link on the server with `kaeso-instance user invite-link`."]
     pub sends_email: bool,
     #[doc = "When it expires."]
     #[serde(with = "time::serde::rfc3339")]

@@ -133,7 +133,7 @@
   "public.replacesSession": "You're signed in as {current} in this browser; signing in as {email} replaces that here.",
   "public.requestNewLink": "Request a new link",
   "public.resetLinkOnce": "A reset link works once, for 15 minutes.",
-  "public.resetNoMail": "This install sends no email. Ask its operator for a link to sign in with.",
+  "public.resetNoMail": "This install sends no email. Ask its operator for a link to set a new password.",
   "public.resetNoMailCommand": "Operators print one with {command} where the gateway runs.",
   "public.resetPassword": "Reset your password",
   "public.resetPasswordHint": "We email you a link to set a new one, valid for 15 minutes.",

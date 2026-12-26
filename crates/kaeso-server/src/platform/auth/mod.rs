@@ -205,8 +205,6 @@ pub(crate) fn require_mail(state: &AppState, refusal: &str) -> ApiResult<()> {
     Err(ApiError::PermissionDenied(refusal.to_owned()))
 }
 
-pub(crate) const NO_SIGN_IN_MAIL: &str =
-    "This install sends no email; ask its operator for a sign-in link.";
 
 impl EmailSent {
     pub(crate) fn new(what: &str) -> EmailSent {

@@ -40,7 +40,7 @@ Diese Optionen ändern, was es tut:
 
 Führen Sie das Skript im Ordner der Installation erneut aus, um Kaeso wieder zu starten. Es behält die Einstellungen, den Hauptschlüssel und Ihre Wahl zum Updater und lässt das Gateway die Einstellungen prüfen, bevor es startet. Eine andere Domain, eine andere Adresse oder ein anderes Release übernimmt es nicht; es sagt, wie Sie das ändern. Auf einem Rechner läuft ein Kaeso, deshalb lehnt das Skript eine zweite Installation in einem anderen Ordner ab.
 
-Das Skript schaltet den Updater ein, sodass sich neue Releases im [Update-Fenster](upgrades.md#das-update-fenster) selbst installieren, täglich um 03:00, sofern Sie es nicht unter **Instanz** › **Updates** ändern; dort können Sie auch wählen, jedes Release selbst zu installieren. Bis Sie [Ihren SMTP-Server eintragen](email.md), sendet das Gateway keine E-Mails; Anmeldelinks und Einladungen erreichen also niemanden. Das Skript sagt das am Ende.
+Das Skript schaltet den Updater ein, sodass sich neue Releases im [Update-Fenster](upgrades.md#das-update-fenster) selbst installieren, täglich um 03:00, sofern Sie es nicht unter **Instanz** › **Updates** ändern; dort können Sie auch wählen, jedes Release selbst zu installieren. Bis Sie [Ihren SMTP-Server eintragen](email.md), sendet das Gateway keine E-Mails; Anmeldelinks und Einladungen erreichen also niemanden. Das Skript sagt das am Ende; bis dahin [geben Sie die Links auf dem Server aus](email.md#einen-link-statt-einer-e-mail-ausgeben).
 
 ## Von Hand installieren
 
@@ -237,7 +237,7 @@ Das Gateway-Image ist zugleich die Kommandozeile von Kaeso. Führen Sie einen Be
 docker compose exec gateway kaeso-instance user reset-2fa owner@example.com
 ```
 
-`setup-link`, `user sign-in-link` und `master-key generate` geben Geheimnisse aus. Führen Sie sie mit `docker compose exec` aus, dessen Ausgabe Docker nicht protokolliert, oder in einem einmaligen Container mit `docker run --rm --log-driver none`.
+`setup-link`, `user sign-in-link`, `user invite-link`, `user password-link` und `master-key generate` geben Geheimnisse aus. Führen Sie sie mit `docker compose exec` aus, dessen Ausgabe Docker nicht protokolliert, oder in einem einmaligen Container mit `docker run --rm --log-driver none`.
 
 ### Konten und Anmeldung
 
@@ -254,6 +254,18 @@ Listet die Konten mit Adresse, Name, Status, ob sie Instanz-Admins sind und Zwei
 `kaeso-instance user sign-in-link <email>`
 
 Gibt einen einmaligen Anmeldelink für einen aktiven Benutzer aus, 15 Minuten gültig ([Wieder hineinkommen](sign-in.md#wieder-hineinkommen)).
+
+#### `kaeso-instance user invite-link`
+
+`kaeso-instance user invite-link <email> [--org <org>]`
+
+Gibt für 21 Tage einen neuen Link zur offenen Einladung einer Person aus und macht den vorigen ungültig ([Einen Link statt einer E-Mail ausgeben](email.md#einen-link-statt-einer-e-mail-ausgeben)). `--org` nimmt die ID einer Organisation oder `none` für eine Einladung zur Installation selbst.
+
+#### `kaeso-instance user password-link`
+
+`kaeso-instance user password-link <email>`
+
+Gibt einen einmaligen Link für ein neues Passwort eines aktiven Benutzers aus, 15 Minuten gültig, und macht die vorigen ungültig.
 
 #### `kaeso-instance user reset-2fa`
 

@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 
 use super::magic::LIFETIME;
 use super::setup::hash_password;
-use super::{EmailSent, NO_SIGN_IN_MAIL, require_mail, throttle_ip};
+use super::{EmailSent, require_mail, throttle_ip};
 use crate::auth::sessions;
 use crate::auth::throttle::{self, EMAILS_PER_ADDRESS, EMAILS_PER_IP, TOKENS_PER_IP};
 use crate::platform::access::Ctx;
@@ -56,7 +56,10 @@ pub async fn request(
     Body(req): Body<ResetRequest>,
 ) -> ApiResult<Json<EmailSent>> {
     passwords_on(&state)?;
-    require_mail(&state, NO_SIGN_IN_MAIL)?;
+    require_mail(
+        &state,
+        "This install sends no email; ask its operator for a link to set a new password.",
+    )?;
     throttle_ip(&state, &ctx, EMAILS_PER_IP).await?;
     let answer = Json(EmailSent::new("a password reset link"));
     let Ok(email) = kaeso_core::email::normalize(&req.email) else {

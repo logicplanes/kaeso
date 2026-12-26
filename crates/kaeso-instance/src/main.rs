@@ -8,9 +8,10 @@ use clap::{Parser, Subcommand};
 use kaeso_server::config::{self, Config, ProcessSource, Source};
 use kaeso_server::serve::ServeError;
 use kaeso_server::services::admin_sso::OperatorAdminSso;
+use kaeso_server::services::invites::OperatorInvite;
 use kaeso_server::services::notifications::dispatch::notifying;
 use kaeso_server::services::sso::OperatorVerify;
-use kaeso_server::services::users::{OperatorReset, OperatorSignIn};
+use kaeso_server::services::users::{OperatorPassword, OperatorReset, OperatorSignIn};
 use secrecy::ExposeSecret;
 use tokio_util::sync::CancellationToken;
 
@@ -62,7 +63,7 @@ enum Command {
     SetupLink,
     #[command(
         subcommand,
-        about = "List accounts, print a sign-in link, reset two-factor authentication"
+        about = "List accounts, print one-time links for people, reset two-factor authentication"
     )]
     User(UserCommand),
     #[command(
@@ -123,6 +124,30 @@ enum UserCommand {
         long_about = "Print a one-time sign-in link for a user, for when no other way to sign in works, such as before single sign-on is set up"
     )]
     SignInLink {
+        #[arg(help = "The user's email address")]
+        email: String,
+    },
+    #[command(
+        name = "invite-link",
+        about = "Print a new link to someone's invitation, for you to pass on",
+        long_about = "Print a new link to someone's unanswered invitation, for you to pass on when no email reaches them; the link before stops working"
+    )]
+    InviteLink {
+        #[arg(help = "The invited email address")]
+        email: String,
+        #[arg(
+            long,
+            value_name = "ORG",
+            help = "The organization's id, or none for the install itself, when the address has several invitations"
+        )]
+        org: Option<String>,
+    },
+    #[command(
+        name = "password-link",
+        about = "Print a one-time link to set a new password for a user",
+        long_about = "Print a one-time link to set a new password for a user, as the email from Forgot your password? holds; links before it stop working"
+    )]
+    PasswordLink {
         #[arg(help = "The user's email address")]
         email: String,
     },
@@ -528,6 +553,63 @@ async fn run(command: Command) -> Result<()> {
                 }
                 OperatorSignIn::Link(url) => say!(
                     "{}\n\nThe link signs {email} in once, within 15 minutes, even while sign-in links by email are off. Anyone who has it can sign in as {email}: open it yourself and don't share it.",
+                    url.expose_secret()
+                ),
+            }
+        }
+        Command::User(UserCommand::InviteLink { email, org }) => {
+            let state = kaeso_server::serve::prepare(config).await?;
+            match kaeso_server::services::invites::operator_link(&state, &email, org.as_deref())
+                .await?
+            {
+                OperatorInvite::NotAnOrg => anyhow::bail!(
+                    "--org must be an organization id, such as org_…, or none for the install itself"
+                ),
+                OperatorInvite::NoInvite => anyhow::bail!(
+                    "no unanswered invitation for {email}{}; invite the address in the console first",
+                    if org.is_some() { " there" } else { "" }
+                ),
+                OperatorInvite::AlreadyMember(org) => {
+                    anyhow::bail!("{email} is already a member of {org}")
+                }
+                OperatorInvite::Several(orgs) => anyhow::bail!(
+                    "{email} has several invitations; name one with --org: {}",
+                    orgs.into_iter()
+                        .map(|org| match org {
+                            Some((id, name)) => format!("{id} ({name})"),
+                            None => "none (the install itself)".to_owned(),
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+                OperatorInvite::Link {
+                    url,
+                    email,
+                    org,
+                    expires_at,
+                } => say!(
+                    "{}\n\nThe link invites {email} to {} and works once, until {}. The link before no longer works. Whoever opens it joins as {email}: send it only to them.",
+                    url.expose_secret(),
+                    org.as_deref().unwrap_or("this install"),
+                    expires_at.date()
+                ),
+            }
+        }
+        Command::User(UserCommand::PasswordLink { email }) => {
+            let state = kaeso_server::serve::prepare(config).await?;
+            match kaeso_server::services::users::operator_password_link(&state, &email).await? {
+                OperatorPassword::UnknownEmail => anyhow::bail!("{}", unknown_email(&email)),
+                OperatorPassword::Deactivated => anyhow::bail!(
+                    "the account of {email} is deactivated; reactivate it in the console first"
+                ),
+                OperatorPassword::PasswordsOff => anyhow::bail!(
+                    "passwords are off on this install; `kaeso-instance user sign-in-link` signs {email} in"
+                ),
+                OperatorPassword::SsoOnly(org) => anyhow::bail!(
+                    "{org} requires its single sign-on for {email}, so a password wouldn't sign them in"
+                ),
+                OperatorPassword::Link(url) => say!(
+                    "{}\n\nThe link sets a new password for {email} once, within 15 minutes, and then ends every session of theirs. Links before it no longer work. Whoever opens it can take the account over: send it only to them.",
                     url.expose_secret()
                 ),
             }

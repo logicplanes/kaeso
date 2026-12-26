@@ -115,7 +115,7 @@
   "account.otherSessions": "Andere Sitzungen",
   "account.password": "Passwort",
   "account.changeEmailNoMail": "Diese Installation sendet keine E-Mails, daher lässt sich eine neue Adresse nicht bestätigen",
-  "account.passwordByEmailNoMail": "Nicht festgelegt; dafür braucht es einen Link per E-Mail, und diese Installation sendet keine.",
+  "account.passwordByEmailNoMail": "Nicht festgelegt; diese Installation sendet keine E-Mails, bitten Sie ihren Betreiber um einen Link dafür.",
   "account.passwordByEmail": "Nicht festgelegt; über einen Link an Ihre E-Mail festlegen.",
   "account.passwordChanged": "Passwort geändert; andere Sitzungen abgemeldet",
   "account.passwordHint": "Eine Änderung meldet Ihre anderen Sitzungen ab.",
