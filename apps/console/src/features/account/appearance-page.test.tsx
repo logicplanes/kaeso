@@ -110,19 +110,19 @@ describe("appearance in the Kaeso app for Mac", () => {
   const leave = () => Reflect.deleteProperty(window, "kaesoShell");
 
   it("sets how the app's sidebar looks and how much of the desktop shows through it", async () => {
-    const app = inTheApp({ sidebar: "translucent", transparency: 0.5, styles: ["translucent", "glass", "solid"] });
+    const app = inTheApp({ sidebar: "solid", transparency: 0.5, styles: ["translucent", "solid"] });
     try {
       signedIn();
       const { user } = await renderApp(PATH);
       const sidebar = await screen.findByRole("combobox", { name: "Sidebar" });
-      expect(sidebar).toHaveTextContent("Translucent");
+      expect(sidebar).toHaveTextContent("Solid");
       expect(screen.getByText("How the sidebar looks in the Kaeso app for Mac.")).toBeInTheDocument();
       await user.click(sidebar);
-      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Translucent", "Liquid Glass", "Solid"]);
-      await user.click(screen.getByRole("option", { name: "Liquid Glass" }));
-      expect(app.posted).toEqual([{ type: "appearance", sidebar: "glass" }]);
-      app.change({ sidebar: "glass", transparency: 0.5, styles: ["translucent", "glass", "solid"] });
-      await waitFor(() => expect(screen.getByRole("combobox", { name: "Sidebar" })).toHaveTextContent("Liquid Glass"));
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Translucent", "Solid"]);
+      await user.click(screen.getByRole("option", { name: "Translucent" }));
+      expect(app.posted).toEqual([{ type: "appearance", sidebar: "translucent" }]);
+      app.change({ sidebar: "translucent", transparency: 0.5, styles: ["translucent", "solid"] });
+      await waitFor(() => expect(screen.getByRole("combobox", { name: "Sidebar" })).toHaveTextContent("Translucent"));
       const transparency = screen.getByRole("slider", { name: "Transparency" });
       expect(transparency).toHaveAttribute("aria-valuenow", "50");
       transparency.focus();
@@ -133,8 +133,8 @@ describe("appearance in the Kaeso app for Mac", () => {
     }
   });
 
-  it("holds the transparency while the sidebar is solid, and offers only the looks this Mac can show and the console can name", async () => {
-    inTheApp({ sidebar: "solid", transparency: 0.3, styles: ["translucent", "solid", "frosted"] });
+  it("holds the transparency while the sidebar is solid, and offers only the looks the console can name, without the Liquid Glass of earlier apps", async () => {
+    inTheApp({ sidebar: "solid", transparency: 0.3, styles: ["translucent", "glass", "solid", "frosted"] });
     try {
       signedIn();
       const { user } = await renderApp(PATH);
@@ -147,11 +147,11 @@ describe("appearance in the Kaeso app for Mac", () => {
   });
 
   it("leaves the app's updates to the Desktop page", async () => {
-    inTheApp({ sidebar: "glass", transparency: 0.5, styles: ["translucent", "glass", "solid"] }, { automatic: true, version: "9.4.2" });
+    inTheApp({ sidebar: "translucent", transparency: 0.5, styles: ["translucent", "solid"] }, { automatic: true, version: "9.4.2" });
     try {
       signedIn();
       await renderApp(PATH);
-      expect(await screen.findByRole("combobox", { name: "Sidebar" })).toHaveTextContent("Liquid Glass");
+      expect(await screen.findByRole("combobox", { name: "Sidebar" })).toHaveTextContent("Translucent");
       expect(screen.queryByRole("switch", { name: "Install updates automatically" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Check for updates" })).not.toBeInTheDocument();
     } finally {

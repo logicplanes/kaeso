@@ -84,9 +84,9 @@
   gap: 0 !important;
 }
 
-/* Translucent and glass: the sidebar lies on the window's material. Its fills and lines are translucent too, or the line
-   over the account would vanish into the material's grey; the rings read the line where they are declared, so they are
-   declared again here. Its quieter text is stronger than on the console's own ground, and stronger still the more of the
+/* Translucent: the sidebar lies on the window's material. Its fills and lines are translucent too, or the line over the
+   account would vanish into the material's grey; the rings read the line where they are declared, so they are declared
+   again here. Its quieter text is stronger than on the console's own ground, and stronger still the more of the
    desktop shows through, so it reads over any picture behind the window. */
 :root[data-shell]:not([data-shell-sidebar="solid"]) .sidebar-motion [data-sidebar-root] {
   background-color: transparent !important;
@@ -128,10 +128,6 @@
     margin: 0 !important;
     border-radius: 0;
     box-shadow: -0.5px 0 0 var(--shell-edge);
-  }
-  :root[data-shell-beside][data-shell-sidebar="glass"] [data-app-frame="screen"] > [data-sidebar-follows] {
-    background-color: transparent;
-    box-shadow: none;
   }
   /* The header starts at the console's gutter, or after the window's controls where the sidebar leaves them over the page:
      100vw - 100% is how far the page starts from the window's left edge. */
@@ -205,14 +201,6 @@
   :root[data-shell-beside][data-shell-inactive] [data-app-frame="screen"] > [data-sidebar-follows][data-shell-titled]:not(:has(> header))::before {
     opacity: 0.5;
   }
-}
-
-/* Glass: the sidebar is a pane floating 8 points inside the window. The window draws the page's own ground under both, so no
-   line parts them and the pane's shadow falls on the page. */
-:root[data-shell][data-shell-sidebar="glass"] .sidebar-motion [data-sidebar-root]:not(:has(> [data-sidebar-rail])) {
-  padding-left: 6px;
-  padding-right: 6px;
-  padding-bottom: 8px;
 }
 
 /* Beside a rail the window's ground, its material or the console's chrome, carries one line across the window, as tall as the

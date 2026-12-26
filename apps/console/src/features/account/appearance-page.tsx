@@ -29,7 +29,6 @@ export function AppearancePage() {
   const [dragging, setDragging] = useState<number | null>(null);
   const sidebarLabels: Record<string, string> = {
     translucent: t("account.sidebarTranslucent", "Translucent"),
-    glass: t("account.sidebarGlass", "Liquid Glass"),
     solid: t("account.sidebarSolid", "Solid"),
   };
   return (

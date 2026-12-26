@@ -141,7 +141,7 @@ describe("signing in again in the Kaeso app", () => {
     await within(box).findByRole("button", { name: "Continue in browser" });
     handBack();
     handBack({ type: "sign-in-code", code: "hnd_code" });
-    handBack({ type: "appearance", sidebar: "glass" });
+    handBack({ type: "appearance", sidebar: "solid" });
     await user.click(within(box).getByRole("button", { name: "Continue in browser" }));
     handBack({ type: "sign-in-code", code: "", verifier: "the-verifier" });
     expect(requests("POST", "auth/app-handoff/exchange")).toHaveLength(0);

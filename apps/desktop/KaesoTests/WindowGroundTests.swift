@@ -135,43 +135,56 @@ final class WindowGroundTests: XCTestCase {
         XCTAssertFalse(moves(600, 400))
     }
 
-    @available(macOS 26.0, *)
-    func testTheDesktopShowsThroughTheGlassBesideARailAndNotUnderAPaneOfIt() throws {
+    func testTheDesktopShowsThroughATranslucentWindowAndNotThroughASolidOneOrANarrowPageAlone() throws {
         for rail in [true, false] {
-            let page = show(rail: rail, style: .glass)
-            settle { page.sidebarWidth > 0 }
-            let content = harness.window.contentView!
-            let veil = try XCTUnwrap(content.subviews.first { $0 is VeilView } as? VeilView)
-            let glass = try XCTUnwrap(content.subviews.first { $0 is NSGlassEffectView } as? NSGlassEffectView)
-            XCTAssertFalse(glass.isHidden)
-            XCTAssertEqual(veil.isHidden, rail, "rail: \(rail)")
-            XCTAssertEqual(veil.amount, rail ? 0 : 1, "rail: \(rail)")
-            XCTAssertEqual(content.subviews.first { $0 is NSVisualEffectView }?.isHidden, true)
-            XCTAssertEqual(try XCTUnwrap(glass.tintColor).alphaComponent, rail ? 0.6 : 0, accuracy: 0.001, "rail: \(rail)")
-            harness.appearance.transparency = 1
-            settle { rail ? glass.tintColor!.alphaComponent < 0.5 : glass.style == .clear }
-            XCTAssertEqual(glass.style, rail ? .regular : .clear, "rail: \(rail)")
-            XCTAssertEqual(try XCTUnwrap(glass.tintColor).alphaComponent, rail ? 0.3 : 0, accuracy: 0.001, "rail: \(rail)")
+            for style in SidebarStyle.allCases {
+                let page = show(rail: rail, style: style)
+                others.append(harness)
+                settle { page.sidebarWidth > 0 }
+                let content = harness.window.contentView!, what = "\(style), rail: \(rail)"
+                let veil = try XCTUnwrap(content.subviews.first { $0 is VeilView } as? VeilView)
+                let material = try XCTUnwrap(content.subviews.first { $0 is NSVisualEffectView })
+                XCTAssertEqual(material.isHidden, style == .solid, what)
+                XCTAssertEqual(veil.amount, style == .solid ? 1 : 0, what)
+                harness.appearance.transparency = 1
+                settle { material.alphaValue < 1 }
+                XCTAssertEqual(material.alphaValue, 0.7, accuracy: 0.001, what)
+                XCTAssertEqual(veil.amount, style == .solid ? 1 : 0, what)
 
-            harness.resize(to: NSSize(width: 800, height: 600))
-            settle { rail ? page.shellFrame.collapsed : glass.isHidden }
-            XCTAssertEqual(glass.isHidden, !rail, "a narrow window without a rail is the page's own ground")
-            XCTAssertEqual(veil.isHidden, rail, "rail: \(rail)")
-            harness.window.orderOut(nil)
+                harness.resize(to: NSSize(width: 800, height: 600))
+                settle { page.shellFrame.collapsed || !rail && material.isHidden }
+                XCTAssertEqual(material.isHidden, style == .solid || !rail, what)
+                XCTAssertEqual(veil.amount, style == .solid || !rail ? 1 : 0, what)
+                harness.window.orderOut(nil)
+            }
         }
+        harness = nil
     }
 
     // The console can be dark on a light Mac, and light on a dark one.
-    @available(macOS 26.0, *)
-    func testTheGlassTakesTheGroundOfTheConsolesTheme() throws {
+    func testTheGroundIsThatOfTheConsolesTheme() throws {
         for (theme, dark) in [("dark", true), ("light", false)] {
-            let page = show(style: .glass, theme: theme)
+            let page = show(style: .solid, theme: theme)
+            others.append(harness)
             settle { page.theme == theme && page.sidebarWidth > 0 }
-            let glass = try XCTUnwrap(harness.window.contentView!.subviews.first { $0 is NSGlassEffectView } as? NSGlassEffectView)
-            let tint = try XCTUnwrap(glass.tintColor?.usingColorSpace(.sRGB))
-            XCTAssertEqual(tint.brightnessComponent < 0.5, dark, theme)
+            let veil = try XCTUnwrap(harness.window.contentView!.subviews.first { $0 is VeilView } as? VeilView)
+            var ground: NSColor?
+            veil.effectiveAppearance.performAsCurrentDrawingAppearance { ground = veil.color.usingColorSpace(.sRGB) }
+            XCTAssertEqual(try XCTUnwrap(ground).brightnessComponent < 0.5, dark, theme)
             harness.window.orderOut(nil)
         }
+        harness = nil
+    }
+
+    // Consoles of earlier versions still ask for Liquid Glass.
+    func testAPageThatAsksForAStyleTheAppDoesNotHaveChangesNothing() {
+        let page = show(style: .solid)
+        harness.evaluate(#"kaesoShell.post({ type: "appearance", sidebar: "glass" })"#, in: page)
+        harness.evaluate(#"kaesoShell.post({ type: "appearance", transparency: 0.2 })"#, in: page)
+        settle { harness.appearance.transparency == 0.2 }
+        XCTAssertEqual(harness.appearance.transparency, 0.2)
+        XCTAssertEqual(harness.appearance.sidebar, .solid)
+        XCTAssertEqual(harness.string("kaesoShell.appearance.sidebar"), "solid")
     }
 
     // The rail grows with the page, and the panel still begins where it ends.

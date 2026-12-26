@@ -168,7 +168,7 @@ final class WindowStateTests: XCTestCase {
     }
 
     func testTheTitlebarButtonsDimWhileTheWindowIsBehindAnother() {
-        harness = WindowHarness(style: .glass)
+        harness = WindowHarness(style: .solid)
         harness.show()
         let sidebar = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:)))
         let back = harness.titlebarButton(#selector(MainWindowController.goBack(_:)))

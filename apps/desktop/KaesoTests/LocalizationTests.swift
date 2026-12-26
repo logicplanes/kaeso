@@ -4,7 +4,7 @@ import XCTest
 final class LocalizationTests: XCTestCase {
     private let bundle = Bundle(for: AppDelegate.self)
     private let translations = ["de", "zh-Hans"]
-    private let sameInEveryLanguage: Set<String> = ["OK", "Name", "Liquid Glass"]
+    private let sameInEveryLanguage: Set<String> = ["OK", "Name"]
 
     private func table(_ name: String, _ language: String) throws -> [String: String] {
         let url = try XCTUnwrap(bundle.url(forResource: name, withExtension: "strings", subdirectory: nil, localization: language), "\(language).lproj/\(name).strings")

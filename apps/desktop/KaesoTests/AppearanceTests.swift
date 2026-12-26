@@ -47,7 +47,6 @@ final class CSSColorTests: XCTestCase {
 final class TranslucencyTests: XCTestCase {
     func testTheMiddleShowsTheMaterialAsItIs() {
         XCTAssertEqual(Translucency.veil(0.5), 0)
-        XCTAssertEqual(Translucency.groundTint(0.5), 0.6, accuracy: 1e-9)
         XCTAssertEqual(Translucency.materialAlpha(0.5), 1)
     }
 
@@ -119,17 +118,17 @@ final class AppearanceSettingsTests: XCTestCase {
         XCTAssertEqual(makeSettings().sidebar, .translucent)
     }
 
-    func testSavedGlassNeedsTheSystemToHaveIt() {
+    // Earlier versions had a third style, Liquid Glass.
+    func testSavedGlassBecomesTranslucentAndKeepsItsTransparency() {
         suite.defaults.set("glass", forKey: "appearance.sidebar")
-        XCTAssertEqual(makeSettings().sidebar, SidebarStyle.glassAvailable ? .glass : .translucent)
+        suite.defaults.set(0.8, forKey: "appearance.transparency")
+        let settings = makeSettings()
+        XCTAssertEqual(settings.sidebar, .translucent)
+        XCTAssertEqual(settings.transparency, 0.8)
+        XCTAssertEqual(settings.shellState, ShellAppearance(sidebar: "translucent", transparency: 0.8, styles: ["translucent", "solid"]))
     }
 
-    func testAvailableStylesFollowTheSystem() {
-        XCTAssertEqual(SidebarStyle.available, SidebarStyle.glassAvailable ? [.translucent, .glass, .solid] : [.translucent, .solid])
-        if #available(macOS 26.0, *) { XCTAssertTrue(SidebarStyle.glassAvailable) } else { XCTAssertFalse(SidebarStyle.glassAvailable) }
-    }
-
-    func testChooseTakesOnlyAvailableStyles() {
+    func testChooseTakesOnlyItsOwnStyles() {
         let settings = makeSettings()
         settings.choose("solid")
         XCTAssertEqual(settings.sidebar, .solid)
@@ -137,25 +136,22 @@ final class AppearanceSettingsTests: XCTestCase {
         settings.choose("bogus")
         settings.choose("")
         settings.choose("Solid")
-        XCTAssertEqual(settings.sidebar, .solid)
         settings.choose("glass")
-        XCTAssertEqual(settings.sidebar, SidebarStyle.glassAvailable ? .glass : .solid)
+        XCTAssertEqual(settings.sidebar, .solid)
+        XCTAssertEqual(suite.defaults.string(forKey: "appearance.sidebar"), "solid")
     }
 
     func testShellStateTellsThePageWhatItCanChoose() {
         let settings = makeSettings()
         settings.transparency = 0.7
-        XCTAssertEqual(settings.shellState, ShellAppearance(sidebar: "translucent", transparency: 0.7, styles: SidebarStyle.available.map(\.rawValue)))
+        XCTAssertEqual(settings.shellState, ShellAppearance(sidebar: "translucent", transparency: 0.7, styles: ["translucent", "solid"]))
     }
 
     func testReduceTransparencyDrawsEveryStyleSolid() {
         for style in SidebarStyle.allCases {
-            XCTAssertEqual(SidebarStyle.effective(style, glassAvailable: true, reduceTransparency: true), .solid)
-            XCTAssertEqual(SidebarStyle.effective(style, glassAvailable: false, reduceTransparency: true), .solid)
+            XCTAssertEqual(SidebarStyle.effective(style, reduceTransparency: true), .solid)
+            XCTAssertEqual(SidebarStyle.effective(style, reduceTransparency: false), style)
         }
-        XCTAssertEqual(SidebarStyle.effective(.glass, glassAvailable: true, reduceTransparency: false), .glass)
-        XCTAssertEqual(SidebarStyle.effective(.glass, glassAvailable: false, reduceTransparency: false), .translucent)
-        XCTAssertEqual(SidebarStyle.effective(.translucent, glassAvailable: false, reduceTransparency: false), .translucent)
     }
 
     func testReduceTransparencyOffersThePageSolidAloneAndKeepsTheChoice() {
@@ -184,8 +180,7 @@ final class AppearanceSettingsTests: XCTestCase {
 
     func testStylesHaveTitles() {
         XCTAssertEqual(SidebarStyle.translucent.title, "Translucent")
-        XCTAssertEqual(SidebarStyle.glass.title, "Liquid Glass")
         XCTAssertEqual(SidebarStyle.solid.title, "Solid")
-        XCTAssertEqual(SidebarStyle.allCases.map(\.id), ["translucent", "glass", "solid"])
+        XCTAssertEqual(SidebarStyle.allCases.map(\.id), ["translucent", "solid"])
     }
 }

@@ -3,7 +3,7 @@ import XCTest
 @testable import Kaeso
 
 final class ShellScriptTests: XCTestCase {
-    private let appearance = ShellAppearance(sidebar: "glass", transparency: 0.5, styles: ["translucent", "glass", "solid"])
+    private let appearance = ShellAppearance(sidebar: "translucent", transparency: 0.5, styles: ["translucent", "solid"])
     private let geometry = ShellGeometry(titlebar: 52, leading: 146)
     private let instance = URL(string: "https://kaeso.example.com")!
 
@@ -12,7 +12,7 @@ final class ShellScriptTests: XCTestCase {
     }
 
     func testAppearanceJSON() throws {
-        XCTAssertEqual(appearance.json, #"{"sidebar":"glass","transparency":0.50,"styles":["translucent","glass","solid"]}"#)
+        XCTAssertEqual(appearance.json, #"{"sidebar":"translucent","transparency":0.50,"styles":["translucent","solid"]}"#)
         let parsed = try object(ShellAppearance(sidebar: "solid", transparency: 1 / 3, styles: []).json)
         XCTAssertEqual(parsed["sidebar"] as? String, "solid")
         XCTAssertEqual(parsed["transparency"] as? Double, 0.33)
@@ -80,7 +80,7 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(page.json("kaesoShell.appearance"), appearance.json.replacingOccurrences(of: "0.50", with: "0.5"))
         XCTAssertEqual(page.string("String(Object.isFrozen(kaesoShell) && Object.isFrozen(kaesoShell.appearance.styles))"), "true")
         XCTAssertEqual(page.string("attributes['data-shell']"), "macos")
-        XCTAssertEqual(page.string("attributes['data-shell-sidebar']"), "glass")
+        XCTAssertEqual(page.string("attributes['data-shell-sidebar']"), "translucent")
         XCTAssertEqual(page.string("properties['--k-shell-titlebar']"), "52px")
         XCTAssertEqual(page.string("properties['--k-shell-leading']"), "146px")
         XCTAssertEqual(page.string("String(document.adoptedStyleSheets.length)"), "1")

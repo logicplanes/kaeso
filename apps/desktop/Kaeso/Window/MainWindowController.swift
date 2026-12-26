@@ -26,7 +26,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private let root = RootView()
     private let background = NSVisualEffectView()
     private let veil = VeilView()
-    private lazy var glass: NSView? = Self.makeGlass()
     private let placeholder = PagePlaceholder()
     private let stage = NSView()
     private let progress = LoadProgressBar()
@@ -152,7 +151,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
         root.addSubview(background)
         root.addSubview(veil)
-        if let glass { root.addSubview(glass) }
         root.addSubview(placeholder)
         placeholder.isHidden = true
 
@@ -237,19 +235,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         window.toolbar = toolbar
         window.layoutIfNeeded()
         readTitlebar()
-    }
-
-    private static func makeGlass() -> NSView? {
-        guard #available(macOS 26.0, *) else { return nil }
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = GlassPane.radius
-        glass.isHidden = true
-        return glass
-    }
-
-    private var style: SidebarStyle {
-        let style = appearance.effective
-        return style == .glass && glass == nil ? .translucent : style
     }
 
     private func instancesChanged(_ list: [Instance]) {
@@ -350,7 +335,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if addressLeading.constant != after { addressLeading.constant = after }
         if bandHeight.constant != band { bandHeight.constant = band }
         placeStage()
-        placeGlass()
         if groundShows != (beside != nil) { applyLook() }
         placePlaceholder()
         placeOverlays()
@@ -390,7 +374,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let start = controlsStart
         var history = start + size + gaps.back
         if let beside, !beside.rail {
-            let rowEnd = beside.width - (Titlebar.rowEnd + (style == .glass ? GlassPane.padding : 0)) * layout.zoom
+            let rowEnd = beside.width - Titlebar.rowEnd * layout.zoom
             history = max(history, (rowEnd - 1.5 * size - gaps.forward).rounded())
         }
         let starts = [start, history, history + size + gaps.forward].map { $0.rounded() }
@@ -418,28 +402,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         for page in pages.values where page.titlebarHeight != bar { page.titlebarHeight = bar }
     }
 
-    // Beside a rail the glass is the window's whole ground, and the card lies on it. A sidebar without one is a pane of glass
-    // inset like those of the system's apps, which follows the console's sidebar as it resizes or collapses.
-    private func placeGlass() {
-        guard let glass else { return }
-        glass.isHidden = style != .glass || beside == nil
-        guard !glass.isHidden, let beside else { return }
-        let pane = NSRect(x: 0, y: 0, width: beside.width.rounded(), height: root.bounds.height).insetBy(dx: GlassPane.inset, dy: GlassPane.inset)
-        let frame = beside.rail ? root.bounds : pane
-        if glass.frame != frame { glass.frame = frame }
-        if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView {
-            let radius = beside.rail ? 0 : GlassPane.radius
-            if glass.cornerRadius != radius { glass.cornerRadius = radius }
-        }
-    }
-
     // Under a problem or another site's page the placeholder is their card.
     private func placePlaceholder() {
         let page = currentPage
         // Beside a rail the console's panel and page are one card, so the whole of it stands there while they load.
         placeholder.pageFrame = beside?.rail == true ? layout.card(in: root.bounds, beside: railWidth) : pageFrame
         placeholder.pageColor = panelColor
-        placeholder.look = beside == nil ? .plain : beside?.rail == true ? .card : style == .glass ? .plain : .parted
+        placeholder.look = beside == nil ? .plain : beside?.rail == true ? .card : .parted
         guard waitsForPage || page == nil || page?.mode == .foreign || page?.problem != nil else {
             hidePlaceholder()
             return
@@ -512,30 +481,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func applyLook() {
-        let style = style
         let amount = appearance.transparency
         let rail = beside?.rail == true
         let panel = rail ? Self.ground : panelColor
         for button in [sidebarButton, backButton, forwardButton] { button.quiet = rail }
-        // The desktop shows through the window's ground: through its material, or beside a rail through the glass, which has nothing
-        // else under it. A glass pane without a rail floats on the page's own ground, as the sidebars of macOS 26 do, and a window
-        // with neither is that ground alone.
+        // The desktop shows through the material of a window with a sidebar. One without is the page's own ground alone.
         groundShows = beside != nil
-        let through = style == .translucent && groundShows
+        let through = appearance.effective == .translucent && groundShows
         background.isHidden = !through
         background.alphaValue = Translucency.materialAlpha(amount)
         veil.color = panel
-        veil.amount = through ? Translucency.veil(amount) : style == .glass && rail ? 0 : 1
-        if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView {
-            // Clear glass over the bare desktop would leave the rail's icons unreadable.
-            let look: NSGlassEffectView.Style = amount > 0.65 && !rail ? .clear : .regular
-            if glass.style != look { glass.style = look }
-            let tint = rail ? Translucency.groundTint(amount) : max(0, (0.35 - amount) * 1.6)
-            // withAlphaComponent(_:) resolves the color for the look in force, which is the app's and not always the window's.
-            root.effectiveAppearance.performAsCurrentDrawingAppearance {
-                glass.tintColor = (panel.usingColorSpace(.sRGB) ?? panel).withAlphaComponent(tint)
-            }
-        }
+        veil.amount = through ? Translucency.veil(amount) : 1
     }
 
     private func refreshChrome() {

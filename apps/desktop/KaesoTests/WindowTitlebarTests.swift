@@ -73,7 +73,7 @@ final class WindowTitlebarTests: XCTestCase {
     private var back: TitlebarButton { harness.titlebarButton(#selector(MainWindowController.goBack(_:))) }
     private var forward: TitlebarButton { harness.titlebarButton(#selector(MainWindowController.goForward(_:))) }
 
-    // The centre of the icon that ends the sidebar's first row, which moves with the page's zoom and further in on glass.
+    // The centre of the icon that ends the sidebar's first row, which moves with the page's zoom.
     private var rowEnd: CGFloat {
         let center = harness.string("(() => { const r = document.querySelector('[data-row-end]').getBoundingClientRect(); return String((r.left + r.right) / 2); })()")
         return CGFloat(Double(center) ?? .nan) * harness.controller.currentPage!.webView.pageZoom
@@ -167,7 +167,7 @@ final class WindowTitlebarTests: XCTestCase {
     }
 
     func testKaesosButtonsSitOnTheWindowButtonsCentreLine() {
-        harness = WindowHarness(style: .glass)
+        harness = WindowHarness(style: .solid)
         let page = harness.show()
         assertButtonsOnTheLightsLine("console")
 
@@ -200,10 +200,10 @@ final class WindowTitlebarTests: XCTestCase {
             assertBackAndForwardEndWithTheSidebarsRows("\(width) wide")
         }
 
-        harness.appearance.sidebar = .glass
+        harness.appearance.sidebar = .solid
         harness.settle { harness.string("document.documentElement.dataset.shellSidebar") == harness.appearance.effective.rawValue }
         setSidebar()
-        assertBackAndForwardEndWithTheSidebarsRows("glass")
+        assertBackAndForwardEndWithTheSidebarsRows("solid")
 
         page.zoom(by: 1)
         setSidebar()

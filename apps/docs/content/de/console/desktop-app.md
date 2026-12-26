@@ -11,7 +11,7 @@ Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen,
 
 ## Bevor Sie beginnen
 
-- Ein Mac mit macOS 14 Sonoma oder neuer. Das Aussehen in Liquid Glass braucht macOS 26 Tahoe oder neuer.
+- Ein Mac mit macOS 14 Sonoma oder neuer.
 - Die Adresse einer Kaeso-Installation, etwa `kaeso.example.com`. Ohne eine probieren Sie die Demo aus.
 
 ## App installieren
@@ -129,7 +129,7 @@ Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Li
 
 In der App hat **Konto** › **Darstellung** zwei weitere Zeilen, die Browser nicht zeigen:
 
-- **Seitenleiste**: wie die schmale Leiste und der Rand des Fensters aussehen, die den Inhalt einrahmen. **Durchscheinend** lässt den Schreibtisch hindurchscheinen, wie durch die Seitenleiste im Finder. **Liquid Glass**, ab macOS 26, macht aus ihnen eine einzige Glasfläche. **Deckend** verwendet die eigenen Farben der Konsole.
+- **Seitenleiste**: wie die schmale Leiste und der Rand des Fensters aussehen, die den Inhalt einrahmen. **Durchscheinend** lässt den Schreibtisch hindurchscheinen, wie durch die Seitenleiste im Finder. **Deckend** verwendet die eigenen Farben der Konsole.
 - **Transparenz**: wie viel vom Schreibtisch hindurchscheint, von 0 bis 100 %, anfangs 50 %. **Deckend** zeigt nichts davon.
 
 ![Die Seite Darstellung in der App mit den Zeilen für Design, Sprache, Seitenleiste und Transparenz](images/mac-app-appearance.webp "Darstellung in der App: Seitenleiste und Transparenz sind die zwei Zeilen, die Browser nicht zeigen.")
