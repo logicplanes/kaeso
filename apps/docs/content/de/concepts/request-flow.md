@@ -34,7 +34,7 @@ Kaeso übersetzt jede Anfrage, statt sie durchzureichen, und sendet sie einmal, 
 
 Das Gateway liest den API-Schlüssel aus `x-api-key`, `x-goog-api-key` oder `xi-api-key`, sonst aus `Authorization: Bearer`. Der Schlüssel bestimmt das Projekt und handelt dort mit den Rechten seines Mitglieds oder Dienstkontos.
 
-Der Schlüssel braucht Inferenzzugriff, und sein Inhaber braucht das Recht `api.request`. Plattform-Schlüssel einer Organisation rufen nie Modelle auf. Nach zu vielen Anfragen mit unbekannten Schlüsseln von einer Adresse erhält diese Adresse eine Zeit lang 429.
+Der Schlüssel muss Modelle aufrufen dürfen, und sein Inhaber braucht das Recht `api.request`. Plattform-Schlüssel einer Organisation rufen nie Modelle auf. Nach zu vielen Anfragen mit unbekannten Schlüsseln von einer Adresse erhält diese Adresse eine Zeit lang 429.
 
 ## Die Anfrage
 

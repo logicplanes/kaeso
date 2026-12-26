@@ -14,7 +14,7 @@ describe("KeyDisplay", () => {
     rerender(<KeyDisplay redacted="sk-kso-AbC1…wxyz" access="platform" copy={false} />);
     expect(screen.getByText("Platform")).toBeInTheDocument();
     rerender(<KeyDisplay redacted="sk-kso-AbC1…wxyz" access="both" copy={false} />);
-    expect(screen.getByText("Inference + platform")).toBeInTheDocument();
+    expect(screen.getByText("Models and Platform API")).toBeInTheDocument();
   });
 });
 

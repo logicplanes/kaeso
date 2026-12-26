@@ -1,5 +1,6 @@
 import type { AgentCatalogue, GrantBody, Grantable, GrantableOrg } from "~/api/generated/types";
-import { locale, t } from "~/i18n";
+import { listOf } from "~/format/list";
+import { t } from "~/i18n";
 
 export type PresetId = "observer" | "builder" | "operator" | "full";
 export const DEFAULT_PRESET: PresetId = "builder";
@@ -187,8 +188,6 @@ const TOPICS: Readonly<Record<Topic, () => string>> = {
 };
 
 const changes = (right: string) => !/\.view(\.|$)/.test(right) && right !== "api.request";
-
-export const listOf = (items: string[]): string => new Intl.ListFormat(locale(), { type: "conjunction" }).format(items);
 
 function scopeWords(cat: AgentCatalogue, g: Grantable, d: AgentDraft) {
   const categoryOf = new Map<string, string>();

@@ -51,6 +51,7 @@
   "kaeso.createKey.forMeHint": "Ihr Schlüssel handelt mit Ihren Rechten in diesem Projekt.",
   "kaeso.createKey.forServiceAccount": "Dienstkonto {name}",
   "kaeso.shownOnce.goBack": "Zurück",
+  "kaeso.createKey.keyForMember": "Für {name}; er handelt als dieses Mitglied und ruft nur Modelle auf.",
   "kaeso.createKey.keyFor": "Für {name}.",
   "kaeso.createKey.limit": "Limit",
   "kaeso.createKey.limitNumber": "Limit {number}",

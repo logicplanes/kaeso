@@ -69,7 +69,7 @@ console.log(completion.choices[0].message.content);
 | LiteLLM | Kaeso |
 | --- | --- |
 | 虚拟密钥 | 一个 [API 密钥](../console/api-keys.md)，`sk-kso-…` |
-| 主密钥和 `/key/generate` | 带**平台**访问权限的密钥和 Platform API |
+| 主密钥和 `/key/generate` | 勾选了**平台 API** 的密钥，用于调用 Platform API |
 | 密钥上的 `models` | 该密钥可调用的模型 |
 | `max_budget`、`budget_duration` | 花费预算（[限额和预算](../console/limits-and-budgets.md)） |
 | `rpm_limit`、`tpm_limit` | 请求速率、Token 速率 |
