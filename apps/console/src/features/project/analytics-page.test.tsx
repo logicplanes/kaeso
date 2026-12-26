@@ -533,6 +533,44 @@ describe("AnalyticsPage", () => {
     expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", client: "codex", utc: true });
   });
 
+  it("ranks the five busiest clients and adds up the ones under them", async () => {
+    signedIn();
+    projectData();
+    usage({ day: [usageRow()] });
+    const bucket = (key: string, requests: number) => ({
+      start: "2026-10-03T10:00:00Z",
+      key,
+      requests,
+      errors: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      reasoning_tokens: 0,
+      cost: "0",
+      duration_p50_ms: 100,
+      duration_p95_ms: 200,
+      duration_max_ms: 300,
+    });
+    const clients = [
+      bucket("codex", 40),
+      bucket("claude-code", 30),
+      bucket("grok-build", 10),
+      bucket("curl", 8),
+      bucket("httpx", 6),
+      bucket("n8n", 4),
+      bucket("zed", 2),
+    ];
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) => ({ data: query.get("group_by") === "client" ? clients : [] }));
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=client`));
+    const ranking = await screen.findByRole("list", { name: "Requests by client" });
+    await waitFor(() => expect(within(ranking).getAllByRole("listitem")).toHaveLength(6));
+    const rows = within(ranking).getAllByRole("listitem");
+    expect(rows[2]).toHaveTextContent("Grok Build");
+    expect(rows[5]).toHaveTextContent("2 more clients");
+    expect(rows[5]).toHaveTextContent("6%");
+  });
+
   it("breaks usage down by the repository and branch coding tools worked in, each a click from its requests", async () => {
     signedIn();
     projectData();

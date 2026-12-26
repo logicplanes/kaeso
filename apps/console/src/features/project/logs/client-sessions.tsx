@@ -48,9 +48,11 @@ const LONGEST = 24;
 
 /** A client's id as short as it stays recognizable: the first 8 characters of a UUID or a long hex id, any other id cut at 24. */
 /** The coding tools of a session or agent, such as "Claude Code and Codex". */
-export function toolsLabel(clients: readonly string[]): string {
-  return new Intl.ListFormat(locale(), { type: "conjunction" }).format(clients.map(clientLabel));
+export function toolsLabel(tools: readonly string[]): string {
+  return new Intl.ListFormat(locale(), { type: "conjunction" }).format(tools);
 }
+
+const toolsOf = (g: ClientGroupView): string[] => [...g.clients.map(clientLabel), ...g.other_clients];
 
 export function shortId(id: string): string {
   if (UUID.test(id) || HEX.test(id)) return id.slice(0, 8);
@@ -174,7 +176,7 @@ export function agentRows(groups: readonly ClientGroupView[], whole: number): Wa
       totals(g),
       ...(g.models.length > 0 ? [g.models.join(", ")] : []),
       ...(g.id && g.agent_type ? [shortId(g.id)] : []),
-      ...(g.clients.length > 0 ? [toolsLabel(g.clients)] : []),
+      ...(toolsOf(g).length > 0 ? [toolsLabel(toolsOf(g))] : []),
     ];
     rows.push({
       id: g.id ?? NONE,
@@ -282,8 +284,8 @@ export function SessionSummary({
   const groups = by === "agent" ? agents : prompts;
   const rows = groups.data ? (by === "agent" ? agentRows(groups.data, sum) : promptRows(groups.data, sum)) : [];
   const chosen = by === "agent" ? filters.client_agent : filters.client_prompt;
-  const [only, ...more] = all?.clients ?? [];
-  const tools = only && more.length === 0 ? clientLabel(only) : undefined;
+  const [only, ...more] = all ? toolsOf(all) : [];
+  const tools = more.length === 0 ? only : undefined;
   const label = tools
     ? t("logs.session.titleOfTool", "{tool} session {id}", { tool: tools, id: shortId(id) })
     : t("logs.session.title", "Session {id}", { id: shortId(id) });

@@ -23,7 +23,7 @@ Mit dem Recht, die Nutzung zu sehen, zeigt ein Diagramm über der Liste, wann wi
   - Perzentil der Stunde.
   - **Tag** behält die Anfragen, die eine App mit `kaeso-tags` markiert hat ([Model API](../api/model-api.md)), und bietet die Tags der angezeigten Anfragen an; ein Tag im Abschnitt **Gesendet von** einer Anfrage setzt ihn ebenfalls.
   - **Fehlermeldung** behält die Anfragen, deren Fehlermeldung den eingegebenen Text enthält, gleich in welcher Schreibweise.
-  - **Client** behält die Anfragen einer Client-App, benannt nach dem Anfang des User-Agents, etwa Codex oder das OpenAI Python SDK; der Abschnitt **Gesendet von** einer Anfrage nennt ihren Client und seine Version.
+  - **Client** behält die Anfragen einer Client-App, etwa Codex oder das OpenAI Python SDK, die des Zeitraums zuerst ([welche Clients Kaeso benennt](#sehen-welcher-client-eine-anfrage-gesendet-hat)).
   - **Guardrail** behält die Anfragen, die eine [Guardrail](guardrails.md) durchließ, blockierte oder umschrieb; der Inspektor nennt das Urteil jeder Guardrail unter **Guardrails** und bei eingebauten Regeln, wie viele Werte jede Art fand.
   - Eingebaute Regeln mit **Im Anfrageprotokoll maskieren** halten die gefundenen Werte aus der gespeicherten Anfrage und Antwort heraus ([eingebaute Regeln](guardrails.md#eingebaute-regeln)).
   - **Prompt** behält die Anfragen, die aus einem der [Prompts](prompts.md) des Projekts gefüllt wurden, und **Prompt-Version** die einer seiner Versionen; der Abschnitt **Route** einer Anfrage nennt Prompt und Version und öffnet sie.
@@ -65,6 +65,27 @@ Ein Coding-Tool wie Claude Code sendet in einer Sitzung Dutzende Anfragen: Züge
 - Kaeso speichert die IDs so, wie der Client sie gesendet hat. Einen Wert über 128 Zeichen oder mit anderem als druckbarem ASCII lässt es weg, und die Anfrage geht trotzdem durch.
 
 Die Seite liest sie aus `logs/sessions`, das die Filter des Anfrageprotokolls annimmt. `group_by=client_session` in der Nutzungszeitleiste teilt die Ausgaben eines Projekts nach Sitzung auf ([Platform API](../api/platform-api.md#routen)). Der CSV-Export hat die Spalten `client_session`, `client_prompt`, `client_agent`, `client_parent_agent`, `client_agent_type` und `client_request_class`.
+
+## Sehen, welcher Client eine Anfrage gesendet hat
+
+Kaeso benennt den Client hinter jeder Anfrage nach ihrem User-Agent, auch bei Anfragen, die protokolliert wurden, bevor es den Client kannte. Der Abschnitt **Gesendet von** einer Anfrage zeigt Name und Version des Clients und darunter den ganzen User-Agent zum Kopieren.
+
+| Art | Clients mit eigenem Namen |
+| --- | --- |
+| Coding-Tools | Codex im Terminal, im Editor und als Desktop-App, Claude Code, Grok Build (früher Cursor) und sein TUI, GitHub Copilot, OpenCode, Gemini CLI, Antigravity, Qwen Code, Kimi Code CLI, Mistral Vibe, Kilo Code, Roo Code, Cline, Continue, Crush, goose, Zed, Pi, Letta Code und gptme |
+| Assistenten, Automatisierung und Gateways | OpenClaw, Hermes Agent, Open WebUI, LobeHub, AnythingLLM, Jan, n8n, LiteLLM, Bifrost und ein anderes Kaeso-Gateway |
+| Frameworks | AI SDK, OpenAI Agents SDK, Agent Development Kit, LangChain für Python, JavaScript und Java, Pydantic AI, DSPy, Mastra, Instructor, AutoGen, Semantic Kernel, Microsoft Agent Framework, Spring AI und Fantasy |
+| SDKs | die von OpenAI und Anthropic für jede Sprache, Google Gen AI, Mistral, Cohere, Ollama und Hugging Face |
+| HTTP-Bibliotheken und -Werkzeuge | curl, Wget, HTTPie, Hurl, Postman, Insomnia, Bruno, Grafana k6, Node.js, Bun, Deno und die gängigen Bibliotheken für Python, JavaScript, Go, Java, Ruby und PHP |
+| Browser | Chrome, Safari, Firefox und Edge |
+
+- Eine App zählt vor dem SDK, mit dem sie gebaut ist, und ein SDK vor seiner HTTP-Bibliothek: `Kilo-Code/7.8.32 ai-sdk/provider-utils/4.0.33` ist Kilo Code. Die Version ist die, die bei diesem Namen steht.
+- Jeder andere Client zeigt den Namen und die Version, mit denen sein User-Agent beginnt, etwa **MyApp 1.2** für `MyApp/1.2`, in der Anfrage, unter den laufenden Anfragen und in seiner Sitzung. Der Filter **Client** und die Analysen zählen sie zusammen als **Anderer Client**. Geben Sie Ihrer eigenen App einen solchen User-Agent, und ihre Anfragen sagen, wer sie gesendet hat.
+- **Kaeso** steht für die Anfragen, die Kaeso selbst sendet, etwa die eines Evals, und für seine eigenen Apps.
+- Eine Anfrage, deren App keinen User-Agent gesendet hat, zeigt keinen Client; die Analysen führen sie unter **Kein User-Agent**.
+- Eine Anfrage, die eine [Quelle](../sources/index.md) gemeldet hat, bekommt denselben Namen wie eine, die durch Kaeso ging.
+
+Ein User-Agent ist, was die App über sich selbst sagt, und jede App kann jeden Text senden: Entscheiden Sie über [Schlüssel](api-keys.md) und Mitglieder, wer was darf, nie über den Client.
 
 ## Repository und Branch sehen
 

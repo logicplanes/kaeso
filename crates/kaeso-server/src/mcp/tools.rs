@@ -253,6 +253,10 @@ fn rewrite_refs(v: &mut Value, found: &mut BTreeSet<String>) {
     }
 }
 
+// Every agent pays for the tools' schemas on every turn. A longer list than this, such as the
+// client apps', stays in the API reference; the route refuses a wrong value.
+const LONGEST_ENUM: usize = 64;
+
 fn defs(doc: &Value, mut pending: BTreeSet<String>) -> Map<String, Value> {
     let mut out = Map::new();
     while let Some(name) = pending.pop_first() {
@@ -263,6 +267,17 @@ fn defs(doc: &Value, mut pending: BTreeSet<String>) -> Map<String, Value> {
             .pointer(&format!("/components/schemas/{name}"))
             .cloned()
             .unwrap_or(Value::Null);
+        if let Some(obj) = schema.as_object_mut()
+            && obj
+                .get("enum")
+                .and_then(Value::as_array)
+                .is_some_and(|e| e.len() > LONGEST_ENUM)
+        {
+            obj.remove("enum");
+            if let Some(Value::String(says)) = obj.get_mut("description") {
+                says.push_str(" The API reference lists every value.");
+            }
+        }
         let mut more = BTreeSet::new();
         rewrite_refs(&mut schema, &mut more);
         pending.extend(more.into_iter().filter(|m| !out.contains_key(m)));
@@ -585,6 +600,18 @@ mod tests {
         catalogue()
             .get(name)
             .unwrap_or_else(|| panic!("no tool {name}"))
+    }
+
+    #[test]
+    fn the_log_tools_describe_the_client_apps_without_listing_every_one() {
+        let client = &tool("get_project_logs").input_schema["$defs"]["ClientApp"];
+        assert_eq!(client["type"], "string");
+        let says = client["description"].as_str().unwrap();
+        assert!(
+            says.ends_with("The API reference lists every value."),
+            "{says}"
+        );
+        assert!(client.get("enum").is_none(), "{client}");
     }
 
     #[test]

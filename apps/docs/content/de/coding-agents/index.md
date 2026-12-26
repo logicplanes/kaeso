@@ -31,7 +31,7 @@ Geben Sie jeder Person und jedem Tool einen eigenen [API-Schlüssel](../console/
 
 ## Was Kaeso speichert
 
-Jede Anfrage nennt ihr Tool und dessen Version, aus dem Anfang ihres User-Agents. Das Anfrageprotokoll speichert außerdem, was das Tool über seine Arbeit sagt, und zeigt es zusammen ([Einer Sitzung folgen](../console/request-logs.md#einer-sitzung-folgen)):
+Jede Anfrage nennt ihr Tool und dessen Version, aus ihrem User-Agent. Das Anfrageprotokoll speichert außerdem, was das Tool über seine Arbeit sagt, und zeigt es zusammen ([Einer Sitzung folgen](../console/request-logs.md#einer-sitzung-folgen)):
 
 - **Sitzung, Prompt und Agent.** Claude Code, Codex und OpenCode nennen ihre Sitzung, Claude Code und Codex auch den Nutzer-Prompt und den Agent, der jede Anfrage gesendet hat.
 - **Repository und Branch.** Claude Code und OpenCode senden sie, sobald `kaeso setup` sie eingerichtet hat, und Codex nennt sein Repository. Kaeso speichert ein Repository als Host und Pfad ohne Zugangsdaten, und von einem lokalen Pfad nur den Namen des letzten Ordners.

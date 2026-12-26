@@ -117,7 +117,8 @@ export function view(r: RunningView): LogView {
     media: null,
     tags: r.tags,
     client: r.client ?? null,
-    client_version: null,
+    client_name: r.client_name ?? null,
+    client_version: r.client_version ?? null,
     client_session: r.client_session_id
       ? { id: r.client_session_id, prompt_id: null, agent_id: null, parent_agent_id: null, agent_type: null, request_class: null }
       : null,
