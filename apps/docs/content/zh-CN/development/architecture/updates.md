@@ -183,7 +183,7 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 | --- | --- | --- |
 | `pull` | `pull --quiet --policy missing` | 除 `updater`、`updater-init`、`docker-proxy` 和 `docker-filter` 外的每个服务；它会拒绝未按摘要固定的镜像，因为代理不允许 Compose 查看这类镜像；它也会拒绝新网关在启动时会拒绝的网关设置（`gateway_settings.rs`），这些设置读自解析后的环境变量和 `KAESO_CONFIG` 指向的文件，因为会迁移数据库的版本一旦启动其网关就无法回退。`up` 不检查这些设置，因此回退时能启动之前的版本 |
 | `stop` | `stop gateway console` | 每个网关副本和控制台 |
-| `up` | `up --detach --wait --wait-timeout 600` | 与 `pull` 相同 |
+| `up` | 先 `up --detach --wait --wait-timeout 600`，再 `up --detach --no-deps --wait --wait-timeout 600` | 先是与 `pull` 相同但不含 `caddy` 和 `caddy-init` 的服务，然后是这两个：Compose 会先删除所有要替换的容器，再启动第一个新容器；如果一起处理，在新网关完成迁移之前 Caddy 都不会运行 |
 | `replace` | `up --detach --no-deps --wait` | 除网关和控制台外每个使用 Kaeso 镜像的服务，例如更新器和 Caddy |
 
 `replace` 不包含网关和控制台，因为它们已经在运行：切换它们的更新是自己创建的容器，标签中仍是旧的配置哈希，所以之后在实例文件夹中运行 `docker compose up -d --wait` 时会把它们重建一次。由其他版本的 Docker Compose 创建的容器也可能带有不同的配置哈希，因此第一次 `up` 可能会重建定义没有变化的服务。

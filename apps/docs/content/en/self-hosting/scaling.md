@@ -51,7 +51,7 @@ Measured on 2026-11-07 with Docker 29.5 on an Apple M-series Mac, each gateway l
 
 Three gateways serve twice the completions of one at half the latency, and 2.8 times the streams, whose translation costs CPU on every event. Completions gain less than the number of gateways because Caddy, the mock provider and the load generator shared the same machine; on separate hosts, or with a CPU each, the gain stays close to it. Long streams that wait on a real provider gain capacity as well: each gateway holds its own `KAESO_SERVER_MAX_CONNECTIONS` ([configuration](configuration.md#settings)).
 
-A gateway that stops or restarts costs no new request while another serves: when Caddy can't connect to it, it sends the request to another gateway and leaves the first one out for a second. A gateway that is told to stop finishes what it is answering. When one crashes, those answers break off. Caddy doesn't send a model request again then, because the provider may already have charged for it.
+A gateway that stops or restarts hardly ever costs a request while another serves: when Caddy can't connect to it, it sends the request to another gateway and leaves the first one out for a second. A gateway that is told to stop also answers the requests that have already reached it; only one that arrives in the very moment it closes can fail. When one crashes, the answers it is giving break off. Caddy doesn't send a model request again then, because the provider may already have charged for it.
 
 ## On a managed platform
 

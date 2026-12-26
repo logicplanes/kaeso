@@ -29,9 +29,10 @@ export function AccessView({
       <Collapsible
         title={t("kaeso.rights.everyRight", "Every right")}
         hint={t("kaeso.rights.everyRightHint", "With where each comes from")}
-        className="sm:-mx-12"
+        flush
+        keepMounted={false}
       >
-        <RightsMatrix readOnly searchable aria-label={label} groups={groups} className="-mx-12" />
+        <RightsMatrix readOnly searchable aria-label={label} groups={groups} />
       </Collapsible>
     </div>
   );

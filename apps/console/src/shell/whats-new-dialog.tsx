@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Dialog, DialogScope, Link, ReleaseArt, Text, icons, isReleaseArtSpec } from "@logicplanes/kaeso-ui";
+import { Button, Collapsible, Dialog, DialogScope, ReleaseArt, Text, icons, isReleaseArtSpec } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { Markdown } from "@logicplanes/kaeso-ui/markdown";
 import { api } from "~/api/client";
@@ -25,15 +25,10 @@ export default function WhatsNew({ releases }: { releases: WhatsNewRelease[] }) 
 
 function WhatsNewDialog({ releases, open, onOpenChange }: { releases: WhatsNewRelease[]; open: boolean; onOpenChange: () => void }) {
   const [index, setIndex] = useState(0);
-  const [details, setDetails] = useState(false);
   const release = releases[index] as WhatsNewRelease;
   const last = index >= releases.length - 1;
   const hasNotes = release.notes.trim().length > 0;
   const url = httpsHref(release.url);
-  const go = (to: number) => {
-    setIndex(to);
-    setDetails(false);
-  };
   const when = release.published_at
     ? t("shell.whatsNew.published", "Published {date}", { date: formatDate(release.published_at) })
     : t("shell.whatsNew.installed", "Now running on this install");
@@ -49,23 +44,17 @@ function WhatsNewDialog({ releases, open, onOpenChange }: { releases: WhatsNewRe
       footer={
         <>
           {/* Not footerStart: in a phone-width footer only the footer's own children fill their row. */}
-          {hasNotes ? (
-            <Button className="mr-auto" trailingIcon={details ? icons.chevronUp : icons.chevronDown} onClick={() => setDetails((d) => !d)}>
-              {details ? t("shell.whatsNew.hide", "Hide improvements") : t("shell.whatsNew.show", "Show improvements")}
+          {url && (
+            <Button className="mr-auto" href={url} target="_blank" rel="noopener noreferrer" trailingIcon={icons.externalLink}>
+              {t("shell.whatsNew.onGitHub", "Release notes on GitHub")}
             </Button>
-          ) : (
-            url && (
-              <Button className="mr-auto" href={url} target="_blank" rel="noopener noreferrer" trailingIcon={icons.externalLink}>
-                {t("shell.whatsNew.onGitHub", "Release notes on GitHub")}
-              </Button>
-            )
           )}
           {last ? (
             <Button variant="primary" onClick={onOpenChange}>
               {t("shell.whatsNew.continue", "Continue")}
             </Button>
           ) : (
-            <Button variant="primary" onClick={() => go(index + 1)}>
+            <Button variant="primary" onClick={() => setIndex(index + 1)}>
               {t("shell.whatsNew.next", "Next")}
             </Button>
           )}
@@ -80,17 +69,16 @@ function WhatsNewDialog({ releases, open, onOpenChange }: { releases: WhatsNewRe
           eyebrow={release.prerelease ? t("shell.whatsNew.preEyebrow", "Kaeso pre-release") : t("shell.whatsNew.eyebrow", "Kaeso")}
           title={release.version}
         />
-        {details && (
-          <section aria-label={t("shell.whatsNew.notesOf", "Improvements in {version}", { version: release.version })} className="flex flex-col gap-8">
+        {hasNotes ? (
+          <Collapsible
+            key={release.version}
+            flush
+            keepMounted={false}
+            title={t("shell.whatsNew.notesOf", "Improvements in {version}", { version: release.version })}
+          >
             <Markdown text={release.notes} headingLevel={3} size="small" />
-            {url && (
-              <Link href={url} external variant="quiet">
-                {t("shell.whatsNew.onGitHub", "Release notes on GitHub")}
-              </Link>
-            )}
-          </section>
-        )}
-        {!details && !hasNotes && (
+          </Collapsible>
+        ) : (
           <Text variant="small" tone="secondary">
             {t("shell.whatsNew.noNotes", "The notes of this release aren't on this install yet.")}
           </Text>

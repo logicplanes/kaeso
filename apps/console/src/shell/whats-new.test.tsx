@@ -56,7 +56,7 @@ describe("what's new", () => {
     expect(within(dialog).getByRole("img", { name: "Kaeso 40.5.0" })).toBeInTheDocument();
     expect(within(dialog).getByText("Published 15 Oct 2026 · 1 of 2 releases")).toBeInTheDocument();
     expect(within(dialog).queryByText("Everything new in 40.5.0.")).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Show improvements" }));
+    await user.click(within(dialog).getByRole("button", { name: "Improvements in 40.5.0" }));
     expect(within(dialog).getByText("Everything new in 40.5.0.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Next" }));
     expect(within(dialog).getByRole("img", { name: "Kaeso 40.4.0" })).toBeInTheDocument();

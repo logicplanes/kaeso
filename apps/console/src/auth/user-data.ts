@@ -30,6 +30,8 @@ function forgetInMemory(): void {
 /** Clears what the console keeps on this device about whoever used it, but not what a sign-in under way needs. */
 export function forgetNotes(): void {
   clear("localStorage");
+  // Nobody's now: another tab may still add some before the next person signs in.
+  writeStored(OWNER_KEY, "");
   forgetInMemory();
 }
 
@@ -47,6 +49,7 @@ export function ownNotes(user: string): void {
   seen = user;
   const owner = readStored(OWNER_KEY);
   if (owner === user) return;
-  if (owner) clear("localStorage");
+  // Without one they are from before their owner was kept, and stay this once.
+  if (owner !== null) clear("localStorage");
   writeStored(OWNER_KEY, user);
 }

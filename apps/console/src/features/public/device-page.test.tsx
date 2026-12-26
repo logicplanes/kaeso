@@ -18,15 +18,15 @@ describe("signing in a device with its code", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
     expect(window.location.search).toBe("?next=%2Fdevice");
     expect(window.location.hash).toBe("");
-    expect(sessionStorage.getItem("kaeso.device.code")).toBe("BCDF-GHJK");
+    expect(sessionStorage.getItem("kaeso:device-code")).toBe("BCDF-GHJK");
   });
 
   it("fills in the code that waited through the sign-in, once", async () => {
     signedIn();
-    sessionStorage.setItem("kaeso.device.code", "BCDF-GHJK");
+    sessionStorage.setItem("kaeso:device-code", "BCDF-GHJK");
     await renderApp("/device");
     expect(await screen.findByLabelText("Code")).toHaveValue("BCDF-GHJK");
-    expect(sessionStorage.getItem("kaeso.device.code")).toBeNull();
+    expect(sessionStorage.getItem("kaeso:device-code")).toBeNull();
   });
 
   it("still takes a typed code in a browser that blocks storage", async () => {
