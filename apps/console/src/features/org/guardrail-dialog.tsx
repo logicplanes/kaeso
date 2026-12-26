@@ -254,7 +254,7 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
                   description: t("org.guardrails.whereHint", "Kaeso posts each request there and signs it like a webhook."),
                   blockedReason: where ?? how,
                   content: (
-                    <div className="flex flex-col gap-24">
+                    <div className="flex flex-col gap-16">
                       <WhereFields draft={draft} set={set} error={create.error} />
                       <HowFields draft={draft} set={set} error={create.error} />
                       <Text variant="small" tone="secondary">
@@ -331,7 +331,7 @@ function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardra
           <RulesFields org={org} rules={draft.rules} set={(r) => set({ rules: r })} />
         </div>
       ) : (
-        <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-16">
           <WhereFields draft={draft} set={set} error={save.error} />
           <HowFields draft={draft} set={set} error={save.error} />
         </div>

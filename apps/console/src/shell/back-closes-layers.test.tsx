@@ -135,3 +135,27 @@ describe("the back gesture on a phone", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("keys")));
   });
 });
+
+describe("the browser's Back on a computer", () => {
+  it("closes the window on the page first, and asks when something was entered", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    const { user, router } = await renderApp(projectPath("limits"));
+    await act(() => router.navigate({ href: projectPath("keys") }));
+    await user.click(await screen.findByRole("button", { name: "Create key" }));
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.type(name, "ci");
+
+    act(() => router.history.back());
+    await user.click(await screen.findByRole("button", { name: "Go back" }));
+    expect(name).toHaveValue("ci");
+
+    act(() => router.history.back());
+    await user.click(await screen.findByRole("button", { name: "Close without saving" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe(projectPath("keys"));
+
+    act(() => router.history.back());
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("limits")));
+  });
+});

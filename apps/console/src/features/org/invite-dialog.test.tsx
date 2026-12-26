@@ -54,6 +54,27 @@ describe("inviting members", () => {
     expect(requests("POST", "orgs/:org/invites").map((r) => (r.body as InviteBody).email)).toEqual(["grace@example.com"]);
   });
 
+  it("says when roles and projects can't be loaded, and loads them again", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged([member()]));
+    const down = apiError(503, "unavailable", "The gateway is starting.");
+    on("GET", "orgs/:org/roles", down);
+    on("GET", "orgs/:org/projects", down);
+    const { user, dialog } = await openDialog();
+    expect(await within(dialog).findByText("The roles couldn't load")).toBeInTheDocument();
+    expect(await within(dialog).findByText("The projects couldn't load")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Loading…")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("The organization has no projects yet.")).not.toBeInTheDocument();
+    await user.type(within(dialog).getByRole("textbox", { name: "Email addresses" }), "grace@example.com");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Send invitation" }), "The roles couldn't load");
+
+    on("GET", "orgs/:org/roles", page(allRoles));
+    on("GET", "orgs/:org/projects", page([project()]));
+    for (const again of within(dialog).getAllByRole("button", { name: "Try again" })) await user.click(again);
+    expect(await within(dialog).findByRole("combobox", { name: "Role in the organization" })).toHaveTextContent("Member");
+    expect(await within(dialog).findByRole("button", { name: "Add a project" })).toBeInTheDocument();
+  });
+
   it("says nothing it doesn't know yet, and keeps the room of what is on its way", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member()]));

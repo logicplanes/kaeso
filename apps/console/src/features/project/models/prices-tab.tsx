@@ -680,7 +680,7 @@ function PriceDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-20">
+      <div className="flex flex-col gap-16">
         <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
           <Select
             label={common.provider()}
