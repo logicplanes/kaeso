@@ -160,14 +160,11 @@ const limits = (n: string) =>
 export const LONGEST: Record<string, unknown> = {
   "projects/[^/]+/sources": page([source({}), source({ id: "src_2", status: "connected", archived_at: AT })]),
   "projects/[^/]+/service-accounts": page([account({}), account({ id: "svc_2", archived_at: null }), account({ id: "svc_3", grant: grant("Admin") })]),
-  "projects/[^/]+/aliases": {
-    ...page([
-      alias({}),
-      alias({ id: "alias_2", shadows_model: false }),
-      alias({ id: "alias_3", name: "fast", models: [{ catalogue_model_id: "model_1", target: "openai/gpt-6-sol" }] }),
-    ]),
-    unreadable: [{ id: "alias_4", name: NAME, models: [{ catalogue_model_id: "model_1", target: `openai/${NAME}` }] }],
-  },
+  "projects/[^/]+/aliases": page([
+    alias({}),
+    alias({ id: "alias_2", shadows_model: false }),
+    alias({ id: "alias_3", name: "fast", models: [{ catalogue_model_id: "model_1", target: "openai/gpt-6-sol" }] }),
+  ]),
   "projects/[^/]+/keys": page([
     key({}),
     key({ id: "key_2", state: "expired", expires_at: PAST }),

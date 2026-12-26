@@ -314,7 +314,14 @@ describe("AliasesTab", () => {
     expect(await screen.findByText("This alias needs a newer Kaeso")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(projectPath("models/aliases/al_newer"));
     expect(screen.getByRole("heading", { name: "private" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(queryClient.getQueryState(["orgs", ORG, "projects", PROJECT, "aliases", "one", "al_newer"])).toMatchObject({
+        status: "error",
+        fetchStatus: "idle",
+      }),
+    );
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/This version of Kaeso can't read/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete alias" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete alias" }));

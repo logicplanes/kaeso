@@ -109,7 +109,7 @@ export function copyName(name: string, taken: ReadonlySet<string>): string {
 
 export function RouteEditorPage({ org, project, alias, from }: { org: string; project: string; alias?: string | undefined; from?: string | undefined }) {
   const catalogue = useQuery(catalogueQuery(org, project));
-  const one = useQuery({ ...aliasQuery(org, project, alias ?? ""), enabled: !!alias });
+  const one = useQuery({ ...aliasQuery(org, project, alias ?? ""), enabled: !!alias, meta: { quiet: true } });
   const source = useQuery({ ...aliasQuery(org, project, from ?? ""), enabled: !!from, meta: { quiet: true } });
   const all = useQuery({ ...aliasesQuery(org, project), enabled: !!from });
   const listed = useQuery({ ...aliasListQuery(org, project), enabled: !!alias && one.isError, meta: { quiet: true } });
