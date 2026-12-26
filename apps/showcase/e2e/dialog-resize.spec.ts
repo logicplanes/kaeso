@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { atRest } from "../../../packages/ui/test/stands";
 import { hydrated, open } from "./support";
 
 test.use({ reducedMotion: "no-preference" });
@@ -46,20 +47,8 @@ async function openExample(page: Page, id: string) {
   await trigger.click();
   const dialog = popup(page);
   await expect(dialog).toBeVisible();
-  await still(page);
+  await atRest(page);
   return dialog;
-}
-
-async function still(page: Page) {
-  await page.evaluate(async () => {
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    const busy = () =>
-      document.querySelector("[data-resizing], [data-starting-style], [data-arriving], [data-ending-style]") ||
-      document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
-    await frame();
-    while (busy()) await frame();
-    await frame();
-  });
 }
 
 async function record(page: Page, act: () => Promise<void>): Promise<Sample[]> {
@@ -79,7 +68,7 @@ async function record(page: Page, act: () => Promise<void>): Promise<Sample[]> {
     sample();
   });
   await act();
-  await still(page);
+  await atRest(page);
   return page.evaluate(() => {
     const w = window as unknown as { samples: Sample[]; recording: boolean };
     w.recording = false;
@@ -298,7 +287,7 @@ async function footDuring(page: Page, dialog: Locator, act: () => Promise<unknow
     requestAnimationFrame(sample);
   });
   await act();
-  await still(page);
+  await atRest(page);
   return page.evaluate(() => {
     const w = window as unknown as { gaps: { gap: number; resizing: boolean }[]; riding: boolean };
     w.riding = false;
@@ -369,7 +358,7 @@ for (const viewport of [
         dialog.getByRole("button", { name: "Done" }).evaluate((b) => {
           // Its middle: pressed, it gets a little smaller around that.
           const { x, y, width, height } = b.getBoundingClientRect();
-          return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+          return { x: x + width / 2, y: y + height / 2 };
         });
       await page.mouse.move(point!.x, point!.y);
       await page.mouse.down();
@@ -377,7 +366,8 @@ for (const viewport of [
       await page.evaluate(async () => {
         for (let i = 0; i < 12; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
       });
-      expect(await at(), "it doesn't slide away from under the press").toEqual(pressed);
+      const held = await at();
+      expect(Math.hypot(held.x - pressed.x, held.y - pressed.y), "it doesn't slide away from under the press").toBeLessThan(1);
       await expect(dialog).toHaveAttribute("data-resizing");
       await page.mouse.up();
       await expect(page.locator("[role=dialog][data-open]")).toHaveCount(0);
@@ -393,7 +383,7 @@ test("the command palette keeps its top while its results shrink and grow smooth
   await trigger.click();
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await expect(palette).toBeVisible();
-  await still(page);
+  await atRest(page);
   const top = async () => (await palette.boundingBox())?.y ?? 0;
   const before = await top();
   const tall = (await palette.boundingBox())?.height ?? 0;
@@ -420,7 +410,7 @@ test("a step left while its select is still closing comes back with the choice, 
     await press(dialog, "Continue");
     await expect(expires).toHaveText(choice);
   }
-  await still(page);
+  await atRest(page);
   await anchoredAtNaturalSize(page, dialog);
 });
 
@@ -450,7 +440,7 @@ for (const { place, example, filter } of [
     await field.fill("");
     const list = page.getByRole("listbox");
     await expect(list).toBeVisible();
-    await still(page);
+    await atRest(page);
     const measure = () =>
       list.evaluate((el, example) => {
         const popup = el.closest<HTMLElement>("[data-side]")!;
@@ -461,7 +451,7 @@ for (const { place, example, filter } of [
     const before = await measure();
     expect(before.side).toBe(place === "above" ? "top" : "bottom");
     await field.pressSequentially(filter);
-    await still(page);
+    await atRest(page);
     const after = await measure();
     expect(after.side).toBe(before.side);
     expect(after.height).toBeLessThan(before.height - 20);

@@ -1,4 +1,5 @@
 import { STACK_URLS } from "./stack";
+import { stands } from "../../../packages/ui/test/stands";
 import { expect, signInAsOwner, test, toastText } from "./support";
 
 test("a Grok account becomes a SpaceX key once its code is approved on another device", async ({ page, context }) => {
@@ -33,7 +34,7 @@ test("a Grok account becomes a SpaceX key once its code is approved on another d
   const status = add.getByRole("status");
   await expect(status).toContainText("Waiting for your approval; the code expires in");
   const qr = add.getByRole("img", { name: "QR code to open the Grok sign-in page" });
-  await expect(qr).toBeVisible();
+  await stands(qr);
   expect(await qr.boundingBox()).toMatchObject({ width: 160, height: 160 });
   await expect(add.getByRole("button", { name: "Copy code" })).toBeVisible();
   const link = add.getByRole("link", { name: /^accounts\.x\.ai/ });

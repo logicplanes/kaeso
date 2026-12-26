@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { stands } from "../../../packages/ui/test/stands";
 import { open } from "./support";
 
 test.describe("overlays on a 320px screen", () => {
@@ -8,7 +9,7 @@ test.describe("overlays on a 320px screen", () => {
     await open(page, "/components/dialog/examples");
     await page.locator("#ex-form").getByRole("button", { name: "Create key" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Create key" });
-    await expect(dialog).toBeVisible();
+    await stands(dialog);
     const box = (await dialog.boundingBox())!;
     const cancel = (await dialog.getByRole("button", { name: "Cancel" }).boundingBox())!;
     const create = (await dialog.getByRole("button", { name: "Create key" }).boundingBox())!;
@@ -33,7 +34,7 @@ test("a popover stays beside its button in a small window with a mouse, and insi
   const button = page.locator("#ex-form").getByRole("button", { name: "Rename" });
   await button.click();
   const popover = page.getByRole("dialog", { name: "Rename key" });
-  await expect(popover).toBeVisible();
+  await stands(popover);
   const [at, box] = [(await button.boundingBox())!, (await popover.boundingBox())!];
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(480);
@@ -45,7 +46,7 @@ test("a single-line tooltip too long for the screen wraps inside it", async ({ p
   await page.setViewportSize({ width: 160, height: 600 });
   await open(page, "/components/tooltip/examples");
   const tip = page.getByRole("tooltip").filter({ hasText: "Go to request logs" });
-  await expect(tip).toBeVisible();
+  await stands(tip);
   const box = (await tip.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(8);
   expect(box.x + box.width).toBeLessThanOrEqual(152);
@@ -57,20 +58,19 @@ test("a layer dialog's title keeps its line when the second layer opens, behind 
   await page.getByRole("button", { name: "Add model" }).first().click();
   const dialog = page.getByRole("dialog");
   const title = dialog.getByRole("heading").first();
-  const settled = () => dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   await expect(title).toHaveText("Add model");
-  await settled();
+  await stands(dialog);
   const before = (await title.boundingBox())!;
   await dialog.getByRole("button", { name: "Add a custom model" }).click();
   await expect(title).toHaveText("Add a custom model");
-  await settled();
+  await stands(dialog);
   const after = (await title.boundingBox())!;
   const back = (await dialog.getByRole("button", { name: "Back" }).boundingBox())!;
   expect(after.x).toBeGreaterThanOrEqual(back.x + back.width);
   expect(after.y).toBe(before.y);
   await dialog.getByRole("button", { name: "Back" }).click();
   await expect(title).toHaveText("Add model");
-  await settled();
+  await stands(dialog);
   expect((await title.boundingBox())!.y).toBe(before.y);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -82,7 +82,7 @@ for (const width of [700, 600]) {
     await open(page, "/components/dialog/examples");
     await page.getByRole("button", { name: "Open large dialog" }).first().click();
     const dialog = page.getByRole("dialog", { name: "720 pixels wide" });
-    await expect(dialog).toBeVisible();
+    await stands(dialog);
     const at = await dialog.evaluate((box) => {
       const plate = box.getBoundingClientRect();
       const inside = [...box.querySelectorAll("[data-dialog-frame], h2, [data-dialog-close]")].map((el) => el.getBoundingClientRect());
@@ -99,7 +99,7 @@ test.describe("under a finger", () => {
     await open(page, "/components/dialog/examples");
     await page.locator("#ex-form").getByRole("button", { name: "Create key" }).first().tap();
     const dialog = page.getByRole("dialog", { name: "Create key" });
-    await expect(dialog).toBeVisible();
+    await stands(dialog);
     const at = await dialog.evaluate(async (box) => {
       const body = box.querySelector<HTMLElement>("[data-dialog-body]")!;
       const link = document.createElement("button");
