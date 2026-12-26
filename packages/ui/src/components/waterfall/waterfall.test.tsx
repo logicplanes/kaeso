@@ -35,6 +35,20 @@ describe("Waterfall", () => {
     expect(screen.getByRole("group", { name: "By agent" })).toBeInTheDocument();
   });
 
+  it("writes the durations beside the bars with one decimal, so they stand under each other", () => {
+    const { container } = render(
+      <Waterfall
+        aria-label="By agent"
+        rows={[
+          { id: "a", label: "Explore", start: T0, end: T0 + 9000, value: "$0.01" },
+          { id: "b", label: "Plan", start: T0, end: T0 + 9240, value: "$0.01" },
+        ]}
+      />,
+    );
+    const beside = [...container.querySelectorAll("li span[aria-hidden]")].map((el) => el.textContent).filter((text) => / s$/.test(text));
+    expect(beside).toEqual(["9.0 s", "9.2 s"]);
+  });
+
   it("draws a span that took no time as a mark, and every bar on one axis", () => {
     const { container } = render(<Waterfall aria-label="By agent" rows={rows} />);
     const bars = [...container.querySelectorAll<HTMLElement>(".rounded-bar")];
