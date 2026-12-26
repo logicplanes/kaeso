@@ -12,6 +12,14 @@
 
 (gateway) {
 	reverse_proxy {$KAESO_GATEWAY_UPSTREAM} {
+		# A gateway that has just stopped, or whose name isn't answered for a moment: Caddy tries again
+		# while it has no connection. A request that may have reached a gateway isn't sent again, as a model
+		# call costs money; without the matcher, Caddy would do so with a GET.
+		lb_retries 2
+		lb_try_interval 250ms
+		lb_retry_match {
+			expression false
+		}
 		flush_interval -1
 		header_up X-Forwarded-For {client_ip}
 		transport http {

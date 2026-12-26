@@ -199,6 +199,30 @@ fn the_edge_takes_the_client_address_from_the_nearest_untrusted_hop() {
     );
 }
 
+// A model call costs money, so Caddy tries again only while it has no connection to a gateway.
+#[test]
+fn both_edges_try_again_only_while_they_have_no_connection() {
+    for caddyfile in [config("caddyfile"), edge_caddyfile()] {
+        let gateway: Vec<&str> = caddyfile
+            .lines()
+            .map(str::trim)
+            .skip_while(|l| *l != "(gateway) {")
+            .skip_while(|l| !l.starts_with("lb_retries"))
+            .take(5)
+            .collect();
+        assert_eq!(
+            gateway,
+            [
+                "lb_retries 2",
+                "lb_try_interval 250ms",
+                "lb_retry_match {",
+                "expression false",
+                "}",
+            ]
+        );
+    }
+}
+
 #[test]
 fn gemini_calls_under_v1_and_requests_with_geminis_key_get_geminis_shape() {
     let edge = edge_caddyfile();
