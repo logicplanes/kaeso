@@ -62,7 +62,7 @@ function advice({ problem, found, limit }: SettingToCheck): string {
     case "sign_in_links_not_sent":
       return t(
         "instance.check.signInLinksNotSent",
-        "Passwords are off, and sign-in links only go to the gateway's log, so people can sign in only through single sign-on. Set up an SMTP server.",
+        "Passwords are off and this install sends no sign-in links, so people can sign in only through single sign-on. Set up an SMTP server.",
       );
     case "clock_wrong": {
       const seconds = Number(value);

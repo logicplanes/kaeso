@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { hoverReason, notifications } from "~/test/fixtures/org";
+import { methods } from "~/test/fixtures/public";
 import { renderApp } from "~/test/render";
+import { expectDisabledBecause } from "~/test/disabled";
 import { ORG, signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { apiError, noContent, on, requests } from "~/test/network";
@@ -84,6 +86,17 @@ describe("profile page", () => {
     answer(me({ name: "Ada Lovelace" }));
     expect(await notifications().findByText("Name saved")).toBeInTheDocument();
     expect(requests("PATCH", "me")).toHaveLength(1);
+  });
+
+  it("says why the address can't change where the install sends no email", async () => {
+    signedIn();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    on("GET", "me", me());
+    await renderApp("/settings/account/profile");
+    await screen.findByRole("button", { name: "Change email" });
+    await waitFor(() =>
+      expectDisabledBecause(screen.getByRole("button", { name: "Change email" }), "This install sends no email, so a new address can't be confirmed"),
+    );
   });
 
   it("sends a confirmation link to a new email address", async () => {

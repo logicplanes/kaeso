@@ -40,6 +40,7 @@
   "limits.protection.afterRange": "Each rule trips after 3 to 1,000 requests in a row.",
   "limits.protection.alert": "Alert",
   "limits.protection.alertHint": "Email and webhook to those who manage limits",
+  "limits.protection.alertHintNoMail": "To webhooks; this install sends no email",
   "limits.protection.atLeast": "At least",
   "limits.protection.bursts": "Bursts",
   "limits.protection.burstsHint": "Far more requests in a minute than the session's own recent minutes.",

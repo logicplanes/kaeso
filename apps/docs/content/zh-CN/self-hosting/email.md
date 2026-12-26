@@ -35,7 +35,7 @@ KAESO_SMTP_FROM="Kaeso <kaeso@example.com>"
 
 在 `.env` 中设置 `KAESO_MAIL_TRANSPORT=log`。网关随后只记录每封邮件的类型而不发送，从不记录收件人或内容。
 
-密码登录仍然可用，`kaeso-instance setup-link` 也照常打印设置链接。登录链接、邀请和提醒都不会送达。
+密码登录仍然可用，`kaeso-instance setup-link` 也照常打印设置链接。登录链接、邀请和提醒都不会送达，因此控制台不提供邮件登录链接，并会说明没有人收到邀请通知。如果有人忘记密码，请在服务器上打印[登录链接](sign-in.md#重新登录)。
 
 ## Kaeso 发送的邮件
 

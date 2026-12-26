@@ -4,7 +4,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { signedIn, whoAmI } from "~/test/fixtures";
 import { hoverReason } from "~/test/fixtures/org";
 import { me } from "~/test/fixtures/instance-account";
-import { emailSent, signedInReply } from "~/test/fixtures/public";
+import { emailSent, methods, signedInReply } from "~/test/fixtures/public";
 import { apiError, noContent, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { cachedText } from "~/test/cache";
@@ -89,6 +89,16 @@ describe("password", () => {
     expect(await (await notifications()).findByText("Link sent to owner@example.com")).toBeInTheDocument();
     expect(requests("POST", "auth/password-reset").map((r) => r.body)).toEqual([{ email: "owner@example.com" }]);
     expect(screen.queryByRole("button", { name: "Set password" })).not.toBeInTheDocument();
+  });
+
+  it("promises no link to a single sign-on session where the install sends no email", async () => {
+    signedIn({ session: whoAmI({ session: { ...whoAmI().session, method: "oidc" } }) });
+    on("GET", "auth/methods", methods({ sends_email: false, magic_link: false }));
+    on("GET", "me", me({ has_password: false }));
+    on("GET", "me/sign-in-again", { password: false, magic_link: false, set_password: false, sso: [] });
+    await renderApp(PATH);
+    expect(await screen.findByText("Not set; setting one takes a link by email, which this install doesn't send.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Email me a link" })).not.toBeInTheDocument();
   });
 
   it("sets a first password from a single sign-on session of the organization that manages the account", async () => {

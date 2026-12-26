@@ -63,6 +63,10 @@ pub struct InviteView {
     #[doc = "`pending`, `accepted`, `revoked` or `expired`."]
     #[schema(example = "pending")]
     pub status: &'static str,
+    #[doc = "The install sends email, so the invited address gets the link by itself.\n\
+        `false` when `mail.transport` is `log`: nobody is told, and the invitation\n\
+        waits until the install sends email and it is sent again."]
+    pub sends_email: bool,
     #[doc = "When it expires."]
     #[serde(with = "time::serde::rfc3339")]
     pub expires_at: OffsetDateTime,
@@ -72,7 +76,12 @@ pub struct InviteView {
 }
 
 impl InviteView {
-    pub fn from_row(i: &Invite, now: OffsetDateTime, book: &RoleBook) -> InviteView {
+    pub fn from_row(
+        i: &Invite,
+        now: OffsetDateTime,
+        book: &RoleBook,
+        sends_email: bool,
+    ) -> InviteView {
         let status = if i.accepted_at.is_some() {
             "accepted"
         } else if i.revoked_at.is_some() {
@@ -112,6 +121,7 @@ impl InviteView {
                 .collect(),
             invited_by: i.invited_by.map(UserId::from_uuid),
             status,
+            sends_email,
             expires_at: i.expires_at,
             created_at: i.created_at,
         }
@@ -164,6 +174,8 @@ pub struct InviteFilter {
     post,
     path = "/orgs/{org}/invites",
     summary = "Invites someone by email. The invitation expires after 21 days.",
+    description = "On an install that sends no email, the invitation is created and nobody is told: \
+    `sends_email` in the answer is `false`.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
     request_body = InviteRequest,
@@ -276,7 +288,12 @@ pub async fn create(
         .ok_or_else(|| ApiError::not_found("invite"))?;
     Ok((
         StatusCode::CREATED,
-        Json(InviteView::from_row(&row, ctx.now, &book)),
+        Json(InviteView::from_row(
+            &row,
+            ctx.now,
+            &book,
+            state.mailer.sends(),
+        )),
     ))
 }
 
@@ -424,13 +441,13 @@ pub async fn list(
         page.fetch(),
     )
     .await?;
-    let now = ctx.now;
+    let (now, sends) = (ctx.now, state.mailer.sends());
     let book = RoleBook::load(&state.pg, ctx.org()?.org.id).await?;
     Ok(Json(List::from_rows(
         &page,
         rows,
         |i| i.id,
-        |i| InviteView::from_row(&i, now, &book),
+        |i| InviteView::from_row(&i, now, &book, sends),
     )))
 }
 
@@ -481,7 +498,7 @@ pub async fn resend(
     let row = invites::get(&state.pg, Some(scope.org.id), id.uuid())
         .await?
         .ok_or_else(|| ApiError::not_found("invite"))?;
-    let view = InviteView::from_row(&row, ctx.now, &book);
+    let view = InviteView::from_row(&row, ctx.now, &book, state.mailer.sends());
     let role = view
         .role
         .as_ref()
@@ -535,5 +552,10 @@ pub async fn get(
         .await?
         .ok_or_else(|| ApiError::not_found("invite"))?;
     let book = RoleBook::load(&state.pg, ctx.org()?.org.id).await?;
-    Ok(Json(InviteView::from_row(&row, ctx.now, &book)))
+    Ok(Json(InviteView::from_row(
+        &row,
+        ctx.now,
+        &book,
+        state.mailer.sends(),
+    )))
 }

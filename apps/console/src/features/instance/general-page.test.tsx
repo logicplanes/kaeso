@@ -7,6 +7,7 @@ import { instanceOrg, instanceSettings, system } from "~/test/fixtures/instance-
 import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { expectDisabledBecause } from "~/test/disabled";
 import { formatTimeZone } from "@logicplanes/kaeso-ui/format";
 
 const PATH = "/settings/instance/general";
@@ -243,8 +244,8 @@ describe("the test email", () => {
     signedIn();
     settingsApi({ mail: { transport: "log", host: null, port: null, from: "kaeso@example.com" } as never });
     await renderApp(SYSTEM);
-    expect(await screen.findByText("Gateway log")).toBeInTheDocument();
-    expect(screen.getByText("Emails are written to the gateway's log, not sent.")).toBeInTheDocument();
+    expect(await screen.findByText("No email leaves this install; the gateway's log only names the kind of each.")).toBeInTheDocument();
+    expectDisabledBecause(screen.getByRole("button", { name: "Send test email" }), "Set KAESO_MAIL_TRANSPORT and KAESO_SMTP_HOST first");
     expect(screen.queryByText("Host")).not.toBeInTheDocument();
   });
 

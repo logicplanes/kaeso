@@ -352,7 +352,7 @@
           "auth"
         ],
         "summary": "Sends a sign-in link if the address has an active account. Always\nanswers the same way, unless the org that manages the address's domain\nrequires SSO.",
-        "description": "**Access:** public; no authentication.",
+        "description": "Refused with `permission_denied` on an install that sends no email (`sends_email` in `GET auth/methods`).\n\n**Access:** public; no authentication.",
         "operationId": "postAuthMagicLink",
         "requestBody": {
           "content": {
@@ -955,7 +955,7 @@
           "auth"
         ],
         "summary": "Sends a reset link if the address has an active account. Always answers\nthe same way, unless the org that manages the address's domain requires SSO.",
-        "description": "**Access:** public; no authentication.",
+        "description": "Refused with `permission_denied` on an install that sends no email (`sends_email` in `GET auth/methods`).\n\n**Access:** public; no authentication.",
         "operationId": "postAuthPasswordReset",
         "requestBody": {
           "content": {
@@ -1572,7 +1572,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Sends a link to create an account (or, for an existing account, a\nsign-in link). Refused when the instance's account creation setting\ndoesn't allow the address.",
+        "summary": "Sends a link to create an account (or, for an existing account, a\nsign-in link). Refused when the instance's account creation setting\ndoesn't allow the address, and on an install that sends no email.",
         "description": "**Access:** public; no authentication.",
         "operationId": "postAuthSignup",
         "requestBody": {
@@ -3357,7 +3357,7 @@
         "tags": [
           "instance"
         ],
-        "summary": "Sends a test email now and reports whether the SMTP server took it.",
+        "summary": "Sends a test email now and reports whether the SMTP server took it.\nRefused on an install that sends no email.",
         "description": "**Right:** `instance.settings.manage`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
         "operationId": "postInstanceSettingsTestEmail",
         "requestBody": {
@@ -6058,7 +6058,7 @@
           "me"
         ],
         "summary": "Starts an email change: sends a confirmation link to the new address\nand a link to cancel it to the current one. Needs a recent sign-in and,\nwhile TOTP is on, a code. Ending the session that asked, or every\nsession, cancels the change.",
-        "description": "Refused with `permission_denied` for an account an org manages (`managed_by` in `auth/session`): its identity provider owns the address, and a sign-in through it brings a new one within the org's verified domains.\n\n**Access:** a signed-in console session; one from the SSO of an org that doesn't manage the account gets `other_sign_in_required`.",
+        "description": "Refused with `permission_denied` for an account an org manages (`managed_by` in `auth/session`): its identity provider owns the address, and a sign-in through it brings a new one within the org's verified domains. Refused the same way on an install that sends no email.\n\n**Access:** a signed-in console session; one from the SSO of an org that doesn't manage the account gets `other_sign_in_required`.",
         "operationId": "postMeEmail",
         "requestBody": {
           "content": {
@@ -12423,7 +12423,7 @@
           "orgs"
         ],
         "summary": "Invites someone by email. The invitation expires after 21 days.",
-        "description": "**Right:** `members.invite` on the organization in the path.",
+        "description": "On an install that sends no email, the invitation is created and nobody is told: `sends_email` in the answer is `false`.\n\n**Right:** `members.invite` on the organization in the path.",
         "operationId": "postOrgsOrgInvites",
         "parameters": [
           {
@@ -40588,7 +40588,7 @@
         "properties": {
           "magic_link": {
             "type": "boolean",
-            "description": "With a sign-in link sent to the account's verified email address."
+            "description": "With a sign-in link sent to the account's verified email address. `false`\nwhile the install sends no email."
           },
           "password": {
             "type": "boolean",
@@ -40596,7 +40596,7 @@
           },
           "set_password": {
             "type": "boolean",
-            "description": "The account has no password yet but can set one through a link sent to its\nemail address (`POST auth/password-reset`), then confirm with it."
+            "description": "The account has no password yet but can set one through a link sent to its\nemail address (`POST auth/password-reset`), then confirm with it. `false` while\nthe install sends no email."
           },
           "sso": {
             "type": "array",
@@ -46504,6 +46504,7 @@
           "email",
           "project_roles",
           "status",
+          "sends_email",
           "expires_at",
           "created_at"
         ],
@@ -46564,6 +46565,10 @@
                 "type": "null"
               }
             ]
+          },
+          "sends_email": {
+            "type": "boolean",
+            "description": "The install sends email, so the invited address gets the link by itself.\n`false` when `mail.transport` is `log`: nobody is told, and the invitation\nwaits until the install sends email and it is sent again."
           },
           "status": {
             "type": "string",
@@ -50082,6 +50087,7 @@
                 "email",
                 "project_roles",
                 "status",
+                "sends_email",
                 "expires_at",
                 "created_at"
               ],
@@ -50142,6 +50148,10 @@
                       "type": "null"
                     }
                   ]
+                },
+                "sends_email": {
+                  "type": "boolean",
+                  "description": "The install sends email, so the invited address gets the link by itself.\n`false` when `mail.transport` is `log`: nobody is told, and the invitation\nwaits until the install sends email and it is sent again."
                 },
                 "status": {
                   "type": "string",
@@ -57872,7 +57882,7 @@
           },
           "sends_email": {
             "type": "boolean",
-            "description": "`false` when the install only writes emails to its log (`mail.transport` is\n`log`), so none reach anyone."
+            "description": "`false` when the install sends no email (`mail.transport` is `log`), so none\nreach anyone."
           }
         }
       },
@@ -66070,6 +66080,7 @@
         "required": [
           "password",
           "magic_link",
+          "sends_email",
           "sso_required",
           "sign_up",
           "set_up",
@@ -66100,7 +66111,7 @@
           },
           "magic_link": {
             "type": "boolean",
-            "description": "A sign-in link by email."
+            "description": "A sign-in link by email. `false` while the install sends no email."
           },
           "password": {
             "type": "boolean",
@@ -66117,13 +66128,17 @@
               }
             ]
           },
+          "sends_email": {
+            "type": "boolean",
+            "description": "The install sends email. `false` when `mail.transport` is `log`: no sign-in\nlink, reset link or invitation reaches anyone, and the operator prints\nthem on the server instead."
+          },
           "set_up": {
             "type": "boolean",
             "description": "The install is set up: its first user exists, so a setup link no longer\nworks and people sign in instead."
           },
           "sign_up": {
             "type": "boolean",
-            "description": "The page offers to create an account (`auth/signup`). Without an\naddress: some address may. With one: this address may, by the\ninstance's account creation setting and its domain."
+            "description": "The page offers to create an account (`auth/signup`). Without an\naddress: some address may. With one: this address may, by the\ninstance's account creation setting and its domain. `false` while the\ninstall sends no email, since the link to finish the account comes by email."
           },
           "sso_required": {
             "type": "boolean",

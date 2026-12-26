@@ -62,6 +62,7 @@
   "limits.protection.burstsHint": "一分钟内的请求远多于该会话最近几分钟的水平。",
   "limits.protection.off": "关闭",
   "limits.protection.alert": "提醒",
+  "limits.protection.alertHintNoMail": "通知 Webhook；此实例不发送邮件",
   "limits.protection.alertHint": "通过邮件和 Webhook 通知限额管理者",
   "limits.protection.slow": "减速",
   "limits.protection.slowHint": "其请求在 10 分钟内会被延迟",

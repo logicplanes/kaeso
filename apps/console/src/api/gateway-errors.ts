@@ -187,6 +187,14 @@ const messages = (): Rule[] => [
   rule("errors.tooManyAttempts", (v) => t("errors.tooManyAttempts", "Too many attempts from your address; try again in {wait}.", v), { wait: "wait" }),
   rule("errors.passwordSignInOff", () => t("errors.passwordSignInOff", "Password sign-in is turned off on this install.")),
   rule("errors.magicLinkOff", () => t("errors.magicLinkOff", "Sign-in links are turned off on this install.")),
+  rule("errors.noMailSignIn", () => t("errors.noMailSignIn", "This install sends no email; ask its operator for a sign-in link.")),
+  rule("errors.noMailSignUp", () => t("errors.noMailSignUp", "This install sends no email; ask an administrator to invite you.")),
+  rule("errors.noMailNewAddress", () =>
+    t("errors.noMailNewAddress", "This install sends no email, so a new address can't be confirmed; ask its operator to set up SMTP."),
+  ),
+  rule("errors.noMailTest", () =>
+    t("errors.noMailTest", "This install sends no email; set KAESO_MAIL_TRANSPORT to smtp and KAESO_SMTP_HOST to your mail server."),
+  ),
   rule("errors.demoReadOnly", () => t("errors.demoReadOnly", "This demo is read-only; install Kaeso to change it.")),
   rule("errors.demoNoProviders", () => t("errors.demoNoProviders", "This demo calls no providers; install Kaeso to connect your own.")),
   rule("errors.noDemo", () => t("errors.noDemo", "This install has no demo.")),

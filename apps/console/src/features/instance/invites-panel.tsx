@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertDialog, Badge, Button, DialogScope, Empty, List, Menu, Text, icons } from "@logicplanes/kaeso-ui";
-import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { InviteView } from "~/api/generated/types";
 import { instanceInvitesQuery, instanceUserQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
+import { useSendsEmail } from "~/auth/sends-email";
 import { LoadFailed } from "~/features/org/load-failed";
-import { STATE_TONE, expiresIn } from "~/features/org/invites-panel";
+import { STATE_TONE, expiresIn, invitedOn } from "~/features/org/invites-panel";
 import { inviteStateLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
@@ -15,6 +15,7 @@ import { toast } from "~/shell/toast";
 import { PageFilters } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
+import { NoEmail } from "~/kaeso/no-email";
 
 const INVITES = [["instance", "users", "invites"]];
 
@@ -22,6 +23,7 @@ const INVITES = [["instance", "users", "invites"]];
 export function InstanceInvitesPanel() {
   const [scope, setScope] = useState<Scope>("active");
   const all = scope === "all";
+  const mails = useSendsEmail();
   const invites = useQuery(instanceInvitesQuery(!all));
   const [revoking, setRevoking] = useState<InviteView | null>(null);
   const [revokeOpen, setRevokeOpen] = useState(false);
@@ -57,7 +59,7 @@ export function InstanceInvitesPanel() {
         </>
       ),
       meta: !pending ? <Badge tone={STATE_TONE[i.status] ?? "neutral"}>{inviteStateLabel(i.status)}</Badge> : undefined,
-      date: t("org.invites.sentOn", "Sent {date}", { date: formatDate(i.created_at) }),
+      date: invitedOn(i, mails),
       actions: pending ? (
         <Menu>
           <Menu.Trigger>
@@ -69,9 +71,11 @@ export function InstanceInvitesPanel() {
             />
           </Menu.Trigger>
           <Menu.Content align="end">
-            <Menu.Item icon={icons.mail} onClick={() => resend.mutate(i)}>
-              {t("org.invites.resend", "Resend")}
-            </Menu.Item>
+            {mails && (
+              <Menu.Item icon={icons.mail} onClick={() => resend.mutate(i)}>
+                {t("org.invites.resend", "Resend")}
+              </Menu.Item>
+            )}
             <Menu.Item
               icon={icons.delete}
               variant="danger"
@@ -101,6 +105,7 @@ export function InstanceInvitesPanel() {
           />
         }
       />
+      {!mails && !!list.length && <NoEmail>{t("org.invites.noMail", "Nobody was told of these invitations.")}</NoEmail>}
       <List
         density="comfortable"
         aria-label={t("org.invites.title", "Invitations")}
@@ -157,7 +162,7 @@ function RevokeDialog({ invite, open, onOpenChange }: { invite: InviteView; open
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("org.invites.revokeConfirm", "Revoke invitation?")}
-      description={tRich("org.invites.revokeHint", "The link sent to {email} stops working; you can invite them again.", {
+      description={tRich("org.invites.revokeHint", "The link for {email} stops working; you can invite them again.", {
         email: <Named>{invite.email}</Named>,
       })}
       confirmLabel={t("org.invites.revokeInvitation", "Revoke invitation")}

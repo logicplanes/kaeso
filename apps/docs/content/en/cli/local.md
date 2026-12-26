@@ -27,7 +27,7 @@ For a server that others reach under a domain, use [the installer](../self-hosti
 
 The install is named `local` and is now the current instance in your [instance list](instance-list.md). It answers only on your machine, on the first free port from 8080; `--port` chooses another one. `--no-open` prints the setup link without opening it.
 
-Kaeso doesn't send email from a local install. Links from emails, such as an invitation, appear in `kaeso logs gateway` instead.
+Kaeso doesn't send email from a local install. The person who should get an invitation or a sign-in link never does, and the links appear nowhere else. To send email, [add your SMTP server](../self-hosting/email.md#set-up-smtp) to the `.env` in the install's folder.
 
 ## Stop and start it
 

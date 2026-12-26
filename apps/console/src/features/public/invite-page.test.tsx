@@ -30,6 +30,16 @@ describe("opening an invitation", () => {
     expect(requests("POST", "auth/invites/lookup")).toHaveLength(0);
   });
 
+  it("asks for a password where the install sends no email, since no sign-in link would arrive", async () => {
+    signedOut();
+    on("GET", "auth/methods", methods({ sends_email: false, magic_link: false }));
+    lookup();
+    await renderApp("/invite#token=inv_tok");
+    expect(await screen.findByText("Join Northwind Labs")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue with a sign-in link instead" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/link by email/)).not.toBeInTheDocument();
+  });
+
   it("looks the invitation up and keeps the token only in memory", async () => {
     signedOut();
     lookup();

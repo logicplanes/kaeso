@@ -84,7 +84,7 @@ Stimmt am Server oder an den Speichern des Gateways etwas nicht oder ist eine Ei
 | `KAESO_POSTGRES_POOL_SIZE` | Alle Gateways zusammen dürfen mehr Verbindungen öffnen, als `max_connections` von PostgreSQL erlaubt. Hinter einem Pooler wie PgBouncer, der die Verbindungen des Servers teilt, ist das in Ordnung |
 | `KAESO_SMTP_FROM` | E-Mails werden von einer Adresse bei `localhost` gesendet |
 | `KAESO_SMTP_TLS` | Das SMTP-Passwort geht unverschlüsselt an einen Server außerhalb dieses Netzwerks |
-| `KAESO_MAIL_TRANSPORT` | Passwörter sind aus, und Anmeldelinks landen nur im Protokoll |
+| `KAESO_MAIL_TRANSPORT` | Passwörter sind aus, und die Installation sendet keine Anmeldelinks |
 
 **Modelldaten** zeigt die Daten von [KPMR](../kpmr/index.md), die in Gebrauch sind: ihre Quelle, wann sie abgerufen wurden, wie viele Modelle sie enthalten, ob sie automatisch synchronisiert werden, und die letzte Synchronisierung mit gegebenenfalls ihrem Fehler. Das Gateway hält die Daten selbst aktuell; nur die [Konfiguration](../self-hosting/configuration.md#kpmr) ändert, wie. **Jetzt synchronisieren** ruft sie sofort ab und sagt, wie viele Preise sich geändert haben; dafür muss die automatische Synchronisierung an sein. Ist KPMR nicht erreichbar, bleiben die aktuellen Daten in Gebrauch.
 

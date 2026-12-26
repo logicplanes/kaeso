@@ -8,7 +8,6 @@ use kaeso_store::pg::{members, notifications, orgs, users};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
-use crate::config::MailTransport;
 use crate::platform::access::{self, Ctx, agent_scope, require_policy};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
@@ -88,8 +87,8 @@ pub struct NotificationArea {
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(description = "The emails the user's rights let them receive, and when each goes out.")]
 pub struct NotificationSettings {
-    #[doc = "`false` when the install only writes emails to its log (`mail.transport` is\n\
-        `log`), so none reach anyone."]
+    #[doc = "`false` when the install sends no email (`mail.transport` is `log`), so none\n\
+        reach anyone."]
     pub sends_email: bool,
     #[doc = "Areas in page order; an area without an email the user can receive is left out."]
     pub areas: Vec<NotificationArea>,
@@ -168,7 +167,7 @@ async fn settings_of(state: &AppState, user: &users::User) -> ApiResult<Notifica
         .filter(|a: &NotificationArea| !a.kinds.is_empty())
         .collect();
     Ok(NotificationSettings {
-        sends_email: state.config.mail.transport != MailTransport::Log,
+        sends_email: state.mailer.sends(),
         areas,
     })
 }

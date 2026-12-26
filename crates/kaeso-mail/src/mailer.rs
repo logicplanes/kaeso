@@ -161,6 +161,12 @@ impl Mailer {
         Ok(mailer)
     }
 
+    /// Whether an email leaves this install at all: with `KAESO_MAIL_TRANSPORT=log` the gateway
+    /// only logs that one would have been sent.
+    pub fn sends(&self) -> bool {
+        !matches!(self.sender, Sender::Log)
+    }
+
     pub fn send(&self, email: Email) {
         let kind = email.kind.as_str();
         if self
@@ -370,6 +376,14 @@ mod tests {
         ));
         mailer.flush().await;
         assert_eq!(sink.to("owner@example.com").len(), 1);
+        assert!(mailer.sends());
+    }
+
+    #[tokio::test]
+    async fn a_mailer_that_only_logs_says_it_sends_nothing() {
+        let instance = Instance::new("https://kaeso.example.com/");
+        let mailer = Mailer::start(Transport::Log, "kaeso@example.com", instance).unwrap();
+        assert!(!mailer.sends());
     }
 
     #[test]

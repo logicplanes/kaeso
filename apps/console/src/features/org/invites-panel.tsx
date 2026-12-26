@@ -8,6 +8,7 @@ import type { InviteView } from "~/api/generated/types";
 import { invitesQuery, orgMembersQuery } from "~/api/queries/orgs";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
+import { useSendsEmail } from "~/auth/sends-email";
 import { useOrgRights } from "~/auth/session";
 import { inviteStateLabel } from "~/format/labels";
 import { t } from "~/i18n";
@@ -19,6 +20,7 @@ import { useBar } from "~/shell/use-phone";
 import { PageFilters } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
+import { NoEmail } from "~/kaeso/no-email";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -39,8 +41,14 @@ export function expiresIn(expiresAt: string, now: number): { text: string; soon:
   return { text: t("org.invites.expiresInHours", "{count, plural, one {expires in # hour} other {expires in # hours}}", { count: hours }), soon };
 }
 
+export const invitedOn = (i: InviteView, mails: boolean): string => {
+  const date = formatDate(i.created_at);
+  return mails ? t("org.invites.sentOn", "Sent {date}", { date }) : t("org.invites.createdOn", "Created {date}", { date });
+};
+
 export function InvitesPanel({ org }: { org: string }) {
   const rights = useOrgRights(org);
+  const mails = useSendsEmail();
   const [scope, setScope] = useState<Scope>("active");
   const all = scope === "all";
   const invites = useQuery({ ...invitesQuery(org, !all), enabled: rights.has("members.view") });
@@ -118,9 +126,9 @@ export function InvitesPanel({ org }: { org: string }) {
           {more > 0 && <Badge>{t("org.invites.moreProjects", "{count, plural, one {+# project} other {+# projects}}", { count: more })}</Badge>}
         </>
       ),
-      date: t("org.invites.sentOn", "Sent {date}", { date: formatDate(i.created_at) }),
+      date: invitedOn(i, mails),
       actions:
-        (pending || i.status === "expired") && (canInvite || canRevoke) ? (
+        (pending || i.status === "expired") && ((canInvite && mails) || canRevoke) ? (
           <Menu>
             <Menu.Trigger>
               <Button
@@ -131,7 +139,7 @@ export function InvitesPanel({ org }: { org: string }) {
               />
             </Menu.Trigger>
             <Menu.Content align="end">
-              {canInvite && (
+              {canInvite && mails && (
                 <Menu.Item icon={icons.mail} onClick={() => resend.mutate(i)}>
                   {t("org.invites.resend", "Resend")}
                 </Menu.Item>
@@ -164,6 +172,7 @@ export function InvitesPanel({ org }: { org: string }) {
           />
         }
       />
+      {!mails && !!list.length && <NoEmail>{t("org.invites.noMail", "Nobody was told of these invitations.")}</NoEmail>}
       <List
         density="comfortable"
         aria-label={t("org.invites.title", "Invitations")}
@@ -186,7 +195,11 @@ export function InvitesPanel({ org }: { org: string }) {
           ) : all ? (
             <Empty
               title={t("org.invites.noneYet", "No invitations yet")}
-              description={t("org.invites.noneYetHint", "Invite people by email; each link works for 21 days.")}
+              description={
+                mails
+                  ? t("org.invites.noneYetHint", "Invite people by email; each link works for 21 days.")
+                  : t("org.invite.whoHintNoMail", "Each invitation works for 21 days.")
+              }
             />
           ) : (
             <Empty
@@ -287,7 +300,7 @@ function RevokeDialog({ org, invite, open, onOpenChange }: { org: string; invite
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("org.invites.revokeConfirm", "Revoke invitation?")}
-      description={tRich("org.invites.revokeHint", "The link sent to {email} stops working; you can invite them again.", {
+      description={tRich("org.invites.revokeHint", "The link for {email} stops working; you can invite them again.", {
         email: <Named>{invite.email}</Named>,
       })}
       confirmLabel={t("org.invites.revokeInvitation", "Revoke invitation")}

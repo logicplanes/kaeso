@@ -20,6 +20,8 @@ Was Sie in der Konsole sehen, hängt von Ihren Rechten ab. Eine Seite, für die 
 
 **Einladung senden** schickt jeder Person einen Link, der 21 Tage gilt. **Einladungen** listet die offenen Einladungen, die Sie mit **Erneut senden** oder **Widerrufen** bearbeiten.
 
+Auf einer Installation, die [keine E-Mails sendet](../self-hosting/email.md#kaeso-ohne-mailserver-ausprobieren), sagt die Seite das: **Einladung erstellen** legt die Einladung an, und niemand erfährt davon. Sobald die Installation E-Mails sendet, verschickt **Erneut senden** sie.
+
 Angenommene, widerrufene und abgelaufene Einladungen stehen unter **Alle**. Dort schickt **Erneut senden** eine abgelaufene Einladung mit einem neuen Link. **Erneut einladen** öffnet für eine widerrufene **Mitglieder einladen** mit ihrer Adresse und ihren Rollen, ohne seither archivierte Projekte.
 
 Um mehrere offene Einladungen auf einmal zu widerrufen, wählen Sie sie aus und wählen **Widerrufen** in der Auswahlleiste; es fragt einmal und nennt alle, die nicht widerrufen werden konnten.

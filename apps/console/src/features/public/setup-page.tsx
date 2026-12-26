@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Code, Input, Text } from "@logicplanes/kaeso-ui";
+import { Button, Code, Input, Link, Text } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { api } from "~/api/client";
 import { forgetFragment, takeFragment } from "~/auth/fragment";
@@ -9,13 +9,13 @@ import { sessionQuery } from "~/auth/session";
 import { signInMethodsQuery } from "~/auth/sign-in-api";
 import { usePageTitle } from "~/shell/title";
 import { fieldError } from "~/api/field-error";
-import { passwordHint, passwordOk, useSubmit } from "./form";
+import { docsPage } from "~/format/docs";
+import { SIGN_IN_LINK_COMMAND, passwordHint, passwordOk, useSubmit } from "./form";
 import { disabledUntil } from "~/shell/disabled-until";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 
 const SETUP_COMMAND = "kaeso-instance setup-link";
-const SIGN_IN_LINK_COMMAND = "kaeso-instance user sign-in-link";
 
 export function SetupPage() {
   usePageTitle(t("public.setUpKaeso", "Set up Kaeso"));
@@ -145,7 +145,15 @@ function SetupForm({ token }: { token: string }) {
             ? tRich("public.setUpSsoNext", "Next, connect your identity provider. Until it works, {command} prints a sign-in link for you.", {
                 command: <Code>{SIGN_IN_LINK_COMMAND}</Code>,
               })
-            : t("public.setUpAfterwards", "You can invite more people and add organizations afterwards.")}
+            : install.data?.sends_email === false
+              ? tRich("public.setUpNoMail", "This install sends no email yet. {link} before you invite people.", {
+                  link: (
+                    <Link href={docsPage("/self-hosting/email")} external>
+                      {t("kaeso.noEmail.setUp", "Set up SMTP")}
+                    </Link>
+                  ),
+                })
+              : t("public.setUpAfterwards", "You can invite more people and add organizations afterwards.")}
         </Text>
       </form>
     </PublicPage>

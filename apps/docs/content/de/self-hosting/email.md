@@ -35,7 +35,7 @@ Die [Fehlerbehebung](troubleshooting.md#e-mails-kommen-nicht-an) nennt die übli
 
 Setzen Sie `KAESO_MAIL_TRANSPORT=log` in der `.env`. Das Gateway protokolliert dann die Art jeder E-Mail, statt sie zu senden, nie aber Empfänger oder Inhalt.
 
-Die Anmeldung mit Passwort funktioniert weiter, und `kaeso-instance setup-link` gibt den Einrichtungslink in jedem Fall aus. Anmeldelinks, Einladungen und Warnungen kommen nie an.
+Die Anmeldung mit Passwort funktioniert weiter, und `kaeso-instance setup-link` gibt den Einrichtungslink in jedem Fall aus. Anmeldelinks, Einladungen und Warnungen kommen nie an. Die Konsole bietet deshalb keinen Anmeldelink per E-Mail an und sagt, dass von einer Einladung niemand erfährt. Hat jemand das Passwort vergessen, geben Sie auf dem Server einen [Anmeldelink](sign-in.md#wieder-hineinkommen) aus.
 
 ## Was Kaeso sendet
 
