@@ -38,7 +38,8 @@ import { useProviders } from "~/kaeso/providers";
 import { shownCost } from "~/format/currency";
 import { curlCommand } from "./curl";
 import { describeUserAgent } from "~/format/user-agent";
-import { clientLabel } from "~/format/clients";
+import { clientLabel, clientName } from "~/format/clients";
+import { ClientName } from "~/kaeso/client-name";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { usePartyName } from "../keys/party";
 import { inputTokens, totalTokens } from "~/kaeso/tokens";
@@ -727,7 +728,14 @@ function Overview({
               ? [
                   {
                     label: t("logs.inspector.client", "Client"),
-                    value: e.client_version ? `${clientLabel(e.client)} ${e.client_version}` : clientLabel(e.client),
+                    value: (
+                      <Filtered
+                        label={t("logs.inspector.onlyClient", "Show only requests from {client}", { client: clientLabel(e.client) })}
+                        onFilter={only({ client: e.client })}
+                      >
+                        <ClientName id={e.client} name={[clientName({ ...e, client: e.client }), e.client_version].filter(Boolean).join(" ")} />
+                      </Filtered>
+                    ),
                   },
                 ]
               : []),

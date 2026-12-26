@@ -1,0 +1,151 @@
+user_agent	client	name	version
+codex_cli_rs/0.59.0 (Mac OS 26.1.0; arm64) Ghostty/1.2.3	codex	Codex	0.59.0
+codex_exec/0.179.0 (Debian 13.0.0; x86_64) xterm-256color (codex_exec; 0.179.0)	codex	Codex	0.179.0
+codex_exec/0.164.0-alpha.11.1 (Mac OS 27.2.0; arm64) unknown (codex_exec; 0.164.0-alpha.11.1)	codex	Codex	0.164.0-alpha.11.1
+codex_vscode/0.170.0 (Windows 10.0.26100; x86_64) unknown (VS Code; 1.120.0)	codex	Codex	0.170.0
+codex-tui/0.158.0 (Mac OS 27.2.0; arm64) Apple_Terminal/488.9 (codex-tui; 0.164.0)	codex	Codex	0.158.0
+Codex Desktop/0.180.0-alpha.5 (Mac OS 27.3.0; arm64) unknown (Codex Desktop; 26.1218.42203)	codex	Codex	0.180.0-alpha.5
+Codex Desktop/0.179.0 (Mac OS 27.3.0; arm64) unknown (codex_chatgpt_ios_remote; 1.2026.342)	codex	Codex	0.179.0
+claude-cli/2.1.31 (external, cli)	claude-code	Claude Code	2.1.31
+claude-cli/2.1.296 (external, sdk-cli, agent-sdk/0.3.308)	claude-code	Claude Code	2.1.296
+claude-cli/2.1.321 (external, sdk-ts, agent-sdk/0.3.321, client-app/studio/1.4.0)	claude-code	Claude Code	2.1.321
+grok-shell/1.0.67 (macos; aarch64)	grok-build	Grok Build	1.0.67
+grok-pager/1.0.116 grok-shell/1.0.116 (macos; aarch64)	grok-build	Grok Build	1.0.116
+grok-cli/1.0.92 (b06756fd6256)	grok-build	Grok Build	1.0.92
+grok-cli	grok-build	Grok Build	
+studio/2.0 grok-shell/1.0.98 (linux; x86_64)	grok-build	Grok Build	1.0.98
+Cursor/1.0	grok-build	Grok Build	1.0
+opencode/latest/2.4.6/cli	opencode	OpenCode	2.4.6
+opencode/latest/2.4.2+source.59af60fb/cli	opencode	OpenCode	2.4.2+source.59af60fb
+opencode/dev/0.0.0-dev-1441/desktop	opencode	OpenCode	0.0.0-dev-1441
+opencode/local/unknown/opencode	opencode	OpenCode	
+opencode/1.19.6 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4	opencode	OpenCode	1.19.6
+GeminiCLI-tui/0.70.0/gemini-2.5-pro (linux; x64; terminal)	gemini-cli	Gemini CLI	0.70.0
+GeminiCLI	gemini-cli	Gemini CLI	
+Antigravity	antigravity	Antigravity	
+antigravity/1.18.3 darwin/arm64	antigravity	Antigravity	1.18.3
+QwenCode/0.28.7 (linux; x64)	qwen-code	Qwen Code	0.28.7
+KimiCLI/1.44.0	kimi-code	Kimi Code CLI	1.44.0
+Mistral-Vibe/2.19.0	mistral-vibe	Mistral Vibe	2.19.0
+mistral-client-python/Mistral-Vibe/2.19.0	mistral-vibe	Mistral Vibe	2.19.0
+Kilo-Code/7.8.32 ai-sdk/provider-utils/4.0.33 runtime/bun/1.4.4	kilo-code	Kilo Code	7.8.32
+RooCode/3.40.1	roo-code	Roo Code	3.40.1
+roo-code/3.40.1 (darwin 25.1.0; arm64) node/22.21.1	roo-code	Roo Code	3.40.1
+Cline/3.46.0	cline	Cline	3.46.0
+Cline/SDK	cline	Cline	
+Continue/1.0.0	continue	Continue	1.0.0
+Charm-Crush/v0.98.2 (https://charm.land/crush)	crush	Crush	0.98.2
+goose/1.22.0	goose	goose	1.22.0
+Zed/0.221.4 (macos; aarch64)	zed	Zed	0.221.4
+pi/0.66.1 (darwin; node/24.11.0; arm64)	pi	Pi	0.66.1
+letta-code/0.14.2	letta-code	Letta Code	0.14.2
+gptme/0.31.0	gptme	gptme	0.31.0
+openclaw/2026.11.3	openclaw	OpenClaw	2026.11.3
+HermesAgent/0.12.0	hermes-agent	Hermes Agent	0.12.0
+Hermes-Agent/0.12.0	hermes-agent	Hermes Agent	0.12.0
+GitHubCopilotChat/0.36.2	github-copilot	GitHub Copilot	0.36.2
+open-webui/0.7.2	open-webui	Open WebUI	0.7.2
+LobeHub Desktop/2.1.0	lobehub	LobeHub	2.1.0
+lobehub/2.1.0	lobehub	LobeHub	2.1.0
+AnythingLLM/1.10.0	anythingllm	AnythingLLM	1.10.0
+Jan-Agent/0.7.6 (macos; aarch64)	jan	Jan	0.7.6
+n8n	n8n	n8n	
+Mozilla/5.0 (compatible; n8n/2.4.0; +https://n8n.io/)	n8n	n8n	2.4.0
+litellm	litellm	LiteLLM	
+litellm/1.81.10	litellm	LiteLLM	1.81.10
+bifrost/1.5.0	bifrost	Bifrost	1.5.0
+kaeso-gateway/0.6.0-rc.1	kaeso-gateway	Kaeso gateway	0.6.0-rc.1
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Safari/605.1.15 Kaeso/0.7.9	kaeso	Kaeso	0.7.9
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Safari/605.1.15 Kaeso	kaeso	Kaeso	
+Agents/Python 0.26.0	openai-agents-python	OpenAI Agents SDK for Python	0.26.0
+Agents/JavaScript 0.22.0	openai-agents-js	OpenAI Agents SDK for JavaScript	0.22.0
+google-genai-sdk/3.6.1 gl-python/3.13.5 google-adk/2.1.0 gl-python/3.13.5	google-adk	Agent Development Kit	2.1.0
+google-genai-sdk/3.6.1 gl-node/v24.22.3	google-genai	Google Gen AI SDK	3.6.1
+langchain-anthropic/1.7.13	langchain	LangChain	1.7.13
+langchainjs-openai/1.0.0 ((node/v24.22.3; linux; x64))	langchain-js	LangChain.js	1.0.0
+langchain4j-mistral-ai	langchain4j	LangChain4j	
+pydantic-ai/2.75.0	pydantic-ai	Pydantic AI	2.75.0
+DSPy/3.5.0	dspy	DSPy	3.5.0
+mastra/1.4.0	mastra	Mastra	1.4.0
+instructor/1.14.0	instructor	Instructor	1.14.0
+autogen-python/0.7.5	autogen	AutoGen	0.7.5
+Semantic-Kernel	semantic-kernel	Semantic Kernel	
+semantic-kernel-python/1.39.0 AsyncOpenAI/Python 2.9.0	semantic-kernel	Semantic Kernel	1.39.0
+agent-framework-python/1.2.0 AsyncOpenAI/Python 2.9.0	agent-framework	Microsoft Agent Framework	1.2.0
+spring-ai-anthropic-sdk	spring-ai	Spring AI	
+Charm-Fantasy/0.9.0 (https://charm.land/fantasy)	fantasy	Fantasy	0.9.0
+ai/7.0.150 ai-sdk-provider-utils/5.0.67 node.js/26	ai-sdk	AI SDK	7.0.150
+ai/6.0.199 ai-sdk/provider-utils/4.0.23 runtime/cloudflare-workers	ai-sdk	AI SDK	6.0.199
+ai-sdk/5.0.1 runtime/node	ai-sdk	AI SDK	5.0.1
+ai-sdk/openai-compatible/2.0.88 ai-sdk/provider-utils/4.0.66 runtime/node.js/24	ai-sdk	AI SDK	2.0.88
+ai-sdk-openai-compatible/3.0.67 ai-sdk-provider-utils/5.0.58 bun/1.4.2	ai-sdk	AI SDK	3.0.67
+OpenAI/Python 2.9.0	openai-python	OpenAI Python SDK	2.9.0
+AsyncOpenAI/Python 3.58.0	openai-python	OpenAI Python SDK	3.58.0
+openai-python/1.40.0	openai-python	OpenAI Python SDK	1.40.0
+OpenAI/JS 5.1.0	openai-js	OpenAI Node.js SDK	5.1.0
+OpenAI/Go 1.8.2	openai-go	OpenAI Go SDK	1.8.2
+OpenAIClientImpl/Java 4.12.0	openai-java	OpenAI Java SDK	4.12.0
+OpenAI::Client/Ruby 0.40.0	openai-ruby	OpenAI Ruby SDK	0.40.0
+Anthropic/Python 0.70.0	anthropic-python	Anthropic Python SDK	0.70.0
+AsyncAnthropic/Python 0.115.0	anthropic-python	Anthropic Python SDK	0.115.0
+Anthropic/JS 0.60.0	anthropic-js	Anthropic Node.js SDK	0.60.0
+Anthropic/Go 1.19.0	anthropic-go	Anthropic Go SDK	1.19.0
+AnthropicClientAsyncImpl/Java 2.11.0	anthropic-java	Anthropic Java SDK	2.11.0
+Anthropic::Client/Ruby 1.16.0	anthropic-ruby	Anthropic Ruby SDK	1.16.0
+anthropic/PHP 0.5.0	anthropic-php	Anthropic PHP SDK	0.5.0
+AnthropicClient/C# 12.1.0	anthropic-csharp	Anthropic C# SDK	12.1.0
+mistral-client-python/2.2.0	mistral-python	Mistral Python SDK	2.2.0
+cohere/7.4.0	cohere-python	Cohere Python SDK	7.4.0
+ollama-python/0.6.1 (arm64 darwin) Python/3.13.5	ollama-python	Ollama Python	0.6.1
+ollama-js/0.6.3 (arm64 darwin Node.js/v24.11.0)	ollama-js	Ollama JavaScript	0.6.3
+unknown/None; hf_hub/1.2.3; python/3.13.5	huggingface-hub	Hugging Face Hub	1.2.3
+@huggingface/inference/4.13.5	huggingface-inference	Hugging Face Inference	4.13.5
+python-requests/2.32.5	python-requests	Requests	2.32.5
+python-httpx/0.28.1	httpx	HTTPX	0.28.1
+Python/3.12 aiohttp/3.14.5	aiohttp	aiohttp	3.14.5
+python-urllib3/2.6.0	urllib3	urllib3	2.6.0
+Python-urllib/3.13	python-urllib	Python urllib	3.13
+node	node	Node.js	
+undici	undici	undici	
+node-fetch	node-fetch	node-fetch	
+node-fetch/1.0 (+https://github.com/bitinn/node-fetch)	node-fetch	node-fetch	1.0
+axios/1.13.2	axios	axios	1.13.2
+got (https://github.com/sindresorhus/got)	got	Got	
+Bun/1.4.4	bun	Bun	1.4.4
+Deno/2.6.0	deno	Deno	2.6.0
+Go-http-client/2.0	go-http	Go net/http	2.0
+Java-http-client/25.0.1	java-http	Java HttpClient	25.0.1
+okhttp/5.3.2	okhttp	OkHttp	5.3.2
+Apache-HttpClient/5.5 (Java/21.0.5)	apache-httpclient	Apache HttpClient	5.5
+Faraday v2.14.0	faraday	Faraday	2.14.0
+GuzzleHttp/7	guzzle	Guzzle	7
+curl/8.7.1	curl	curl	8.7.1
+curl/	curl	curl	
+Wget/1.25.0	wget	Wget	1.25.0
+HTTPie/3.2.4	httpie	HTTPie	3.2.4
+hurl/8.1.0	hurl	Hurl	8.1.0
+Grafana k6/1.4.2	k6	Grafana k6	1.4.2
+PostmanRuntime/7.49.1	postman	Postman	7.49.1
+insomnia/12.1.0	insomnia	Insomnia	12.1.0
+bruno-runtime/2.15.0	bruno	Bruno	2.15.0
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	chrome	Chrome	156.0.0.0
+Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/156.0.7900.0 Mobile/15E148 Safari/604.1	chrome	Chrome	156.0.7900.0
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15	safari	Safari	27.0.1
+Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1	safari	Safari	27.2
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0	firefox	Firefox	147.0
+Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0	edge	Edge	156.0.0.0
+airtable/2.3	other	airtable	2.3
+openai-like/1.0	other	openai-like	1.0
+MyApp/1.0 ai-sdk/7.0.1 runtime/node.js/24	other	MyApp	1.0
+MyApp/1.0 python-httpx/0.28.1	other	MyApp	1.0
+nodemon/3.1	other	nodemon	3.1
+Studio Desktop/2.1 (macOS 26.1; arm64)	other	Studio Desktop	2.1
+Studio Bot	other	Studio Bot	
+Studio 2.1	other	Studio	2.1
+Studio/1.0 (runs zed/1.2; not opencode/2.0)	other	Studio	1.0
+piano/1.0	other	piano	1.0
+antigone/1.0	other	antigone	1.0
+gotham/3	other	gotham	3
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Studio/1.2.0 Chrome/140.0.0.0 Electron/38.1.0 Safari/537.36	other	Studio	1.2.0
+Mozilla/5.0 (Macintosh)	other		
+Mozilla/5.0	other		

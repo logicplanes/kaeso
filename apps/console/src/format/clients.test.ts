@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { TimelineBucket } from "~/api/generated/types";
-import { CLIENT_IDS, clientLabel, clientUsage } from "./clients";
+import { CLIENT_IDS, clientLabel, clientName, clientUsage, toolClientLabel } from "./clients";
 
 const bucket = (key: string | null, requests: number, cost: string | null, converted: string | null = cost, currency = "USD"): TimelineBucket => ({
   start: "2026-10-14T10:00:00Z",
@@ -28,22 +28,22 @@ describe("client apps", () => {
       components: { schemas: { ClientApp: { enum: string[] } } };
     };
     expect([...CLIENT_IDS]).toEqual(doc.components.schemas.ClientApp.enum);
-    expect(CLIENT_IDS.map(clientLabel)).toEqual([
-      "Codex",
-      "Claude Code",
-      "OpenCode",
-      "OpenAI Python SDK",
-      "OpenAI Node.js SDK",
-      "Anthropic Python SDK",
-      "Anthropic Node.js SDK",
-      "AI SDK",
-      "curl",
-      "Gemini CLI",
-      "Antigravity",
-      "LiteLLM",
-      "Other client",
-    ]);
     expect([clientLabel(""), clientLabel("vim")]).toEqual(["No user agent", "vim"]);
+  });
+
+  it("names each client as the gateway does", () => {
+    const table = readFileSync(join(__dirname, "../../../../crates/kaeso-store/src/clickhouse/clients_corpus.tsv"), "utf8").trimEnd().split("\n").slice(1);
+    const named = new Map(table.map((l) => l.split("\t")).map(([, id = "", name = ""]) => [id, name]));
+    named.delete("other");
+    expect(Object.fromEntries([...named.keys()].map((id) => [id, clientLabel(id)]))).toEqual(Object.fromEntries(named));
+    expect([...named.keys(), "other"].sort()).toEqual([...CLIENT_IDS].sort());
+  });
+
+  it("calls a client Kaeso doesn't know by the name it gives itself", () => {
+    expect(clientName({ client: "other", client_name: "Studio Desktop" })).toBe("Studio Desktop");
+    expect(clientName({ client: "other", client_name: null })).toBe("Other client");
+    expect(clientName({ client: "codex", client_name: "Codex" })).toBe("Codex");
+    expect(["claude-code", "grok-cli", "claude-ai", "other"].map(toolClientLabel)).toEqual(["Claude Code", "Grok Build", "claude-ai", "other"]);
   });
 
   it("sums the hourly timeline into a row per client", () => {

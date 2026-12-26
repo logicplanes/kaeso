@@ -13,14 +13,17 @@ import {
   Menu,
   Popover,
   Select,
+  SourceBadge,
   Text,
   icons,
 } from "@logicplanes/kaeso-ui";
-import type { LogRange } from "~/api/queries/logs";
+import { type LogFilters, type LogRange, logsParams } from "~/api/queries/logs";
 import { allKeysQuery } from "~/api/queries/keys";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
+import { timelineQuery } from "~/api/queries/usage";
 import { useProjectRights } from "~/auth/rights";
+import { CLIENT_IDS, clientLabel, clientUsage } from "~/format/clients";
 import { dayKey } from "~/format/zone";
 import { pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
@@ -88,7 +91,7 @@ export function RangeControls({ value, onChange }: { value: RangeSearch; onChang
   );
 }
 
-type ValuesChip = (values: FilterChipChoice[], loading: boolean) => ReactNode;
+export type ValuesChip = (values: FilterChipChoice[], loading: boolean) => ReactNode;
 
 // A menu that opens by itself mustn't take the keys someone is typing elsewhere meanwhile.
 const typesElsewhere = () => !!document.activeElement?.matches("input, textarea, [contenteditable=true]");
@@ -326,6 +329,38 @@ function KeyChoices({ org, project, chip }: ChoicesProps) {
       ...(modelTokens.data?.items ?? []).map((token) => ({ value: token.id, label: token.name })),
     ],
     keys.isLoading || modelTokens.isLoading,
+  );
+}
+
+/**
+ * The clients the period's requests came from, busiest first, then every other one Kaeso names. Someone who may not read
+ * the usage, or whose period it doesn't reach, gets one list.
+ */
+export function ClientChoices({ org, project, period, chip }: ChoicesProps & { period: LogFilters }) {
+  const [asked] = useState(Date.now);
+  const { from, to } = logsParams(period, asked);
+  const usage = useQuery({
+    ...timelineQuery(org, project, from, to ?? new Date(asked).toISOString(), "hour", { group_by: "client" }),
+    select: clientUsage,
+    meta: { quiet: true },
+  });
+  const seen = [...(usage.data ?? [])].filter((r) => r.key).sort((a, b) => b.requests - a.requests);
+  const rest = CLIENT_IDS.filter((id) => !seen.some((r) => r.key === id));
+  const choice = (id: string, group?: string): FilterChipChoice => ({
+    value: id,
+    label: clientLabel(id),
+    leading: <SourceBadge kind={id} size="sm" decorative />,
+    ...(group ? { group } : {}),
+  });
+  return loaded(
+    chip,
+    seen.length > 0
+      ? [
+          ...seen.map((r) => choice(r.key, t("logs.filter.clientsSeen", "In this period"))),
+          ...rest.map((id) => choice(id, t("logs.filter.clientsRest", "Not in this period"))),
+        ]
+      : rest.map((id) => choice(id)),
+    usage.isLoading,
   );
 }
 

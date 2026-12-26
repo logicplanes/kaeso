@@ -387,7 +387,7 @@ async fn clients(
         filter: filter.clone(),
         failed: None,
         group: Some(TimelineGroup::Client),
-        top: Some(20),
+        top: None,
     };
     let found = ch_logs::timeline(ch, org, start, end, step, &query)
         .await

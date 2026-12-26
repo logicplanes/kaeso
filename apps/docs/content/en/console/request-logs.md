@@ -22,7 +22,7 @@ With the right to see usage, a chart above the list shows how many of these requ
   - Choosing an hour under **Slowest hours** in the overview opens that day's requests at least as slow as the hour's 95th percentile.
   - **Tag** keeps the requests an app tagged with `kaeso-tags` ([Model API](../api/model-api.md)), offering the tags of the requests shown; a tag in a request's **Sent by** section sets it too.
   - **Error message** keeps the requests whose error message contains the text you type, in any case.
-  - **Client** keeps the requests from one client app, named from the start of the user agent, such as Codex or the OpenAI Python SDK; a request's **Sent by** section names its client and version.
+  - **Client** keeps the requests from one client app, such as Codex or the OpenAI Python SDK, with those of the period first ([which clients Kaeso names](#see-which-client-sent-a-request)).
   - **Guardrail** keeps the requests a [guardrail](guardrails.md) allowed, blocked or rewrote; the inspector lists each guardrail's verdict under **Guardrails**, and for built-in rules how many values each kind found.
   - Built-in rules with **Mask in the request log** keep the values they find out of the stored request and reply ([built-in rules](guardrails.md#built-in-rules)).
   - **Prompt** keeps the requests filled in from one of the project's [prompts](prompts.md), and **Prompt version** one of its versions; a request's **Route** section names the prompt and version and opens it.
@@ -64,6 +64,27 @@ A coding tool such as Claude Code sends dozens of requests in one session: main 
 - Kaeso keeps the ids as the client sent them. It leaves out a value over 128 characters or with other than printable ASCII, and the request still goes through.
 
 The page reads them from `logs/sessions`, which takes the request log's filters. The usage timeline's `group_by=client_session` splits a project's spend by session ([Platform API](../api/platform-api.md#routes)). The CSV export has the columns `client_session`, `client_prompt`, `client_agent`, `client_parent_agent`, `client_agent_type` and `client_request_class`.
+
+## See which client sent a request
+
+Kaeso names the client behind each request from its user agent, also for requests logged before it knew the client. A request's **Sent by** section shows the client's name and version, with the whole user agent under it to copy.
+
+| Kind | Clients with a name of their own |
+| --- | --- |
+| Coding tools | Codex in the terminal, an editor and its desktop app, Claude Code, Grok Build (formerly Cursor) and its TUI, GitHub Copilot, OpenCode, Gemini CLI, Antigravity, Qwen Code, Kimi Code CLI, Mistral Vibe, Kilo Code, Roo Code, Cline, Continue, Crush, goose, Zed, Pi, Letta Code and gptme |
+| Assistants, automation and gateways | OpenClaw, Hermes Agent, Open WebUI, LobeHub, AnythingLLM, Jan, n8n, LiteLLM, Bifrost and another Kaeso gateway |
+| Frameworks | AI SDK, OpenAI Agents SDK, Agent Development Kit, LangChain for Python, JavaScript and Java, Pydantic AI, DSPy, Mastra, Instructor, AutoGen, Semantic Kernel, Microsoft Agent Framework, Spring AI and Fantasy |
+| SDKs | OpenAI's and Anthropic's for each language, Google Gen AI, Mistral, Cohere, Ollama and Hugging Face |
+| HTTP libraries and tools | curl, Wget, HTTPie, Hurl, Postman, Insomnia, Bruno, Grafana k6, Node.js, Bun, Deno and the common libraries for Python, JavaScript, Go, Java, Ruby and PHP |
+| Browsers | Chrome, Safari, Firefox and Edge |
+
+- An app counts before the SDK it is built with, and an SDK before its HTTP library: `Kilo-Code/7.8.32 ai-sdk/provider-utils/4.0.33` is Kilo Code. The version is the one beside that name.
+- Any other client shows the name and version its own user agent begins with, such as **MyApp 1.2** for `MyApp/1.2`, in the request, among the running requests and in its session. The **Client** filter and the analytics count these together as **Other client**. Give your own app a user agent like this, and its requests say who sent them.
+- **Kaeso** stands for the requests Kaeso sends itself, such as an eval's, and for its own apps.
+- A request whose app sent no user agent shows no client; the analytics list it as **No user agent**.
+- A request a [source](../sources/index.md) reported gets the same name as one sent through Kaeso.
+
+A user agent is what the app says about itself, and any app can send any text: use [keys](api-keys.md) and members to decide who may do what, never the client.
 
 ## See the repository and branch
 

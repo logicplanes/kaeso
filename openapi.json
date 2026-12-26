@@ -40333,20 +40333,104 @@
       },
       "ClientApp": {
         "type": "string",
-        "description": "A client app, as Kaeso names it from the start of the user agent; `other` for one it doesn't know.",
+        "description": "A client app, as Kaeso names it from the user agent; `kaeso` for the requests Kaeso sends itself, such as an eval's, and `other` for one it doesn't know.",
         "enum": [
           "codex",
           "claude-code",
+          "grok-build",
+          "github-copilot",
           "opencode",
-          "openai-python",
-          "openai-js",
-          "anthropic-python",
-          "anthropic-js",
-          "ai-sdk",
-          "curl",
           "gemini-cli",
           "antigravity",
+          "qwen-code",
+          "kimi-code",
+          "mistral-vibe",
+          "kilo-code",
+          "roo-code",
+          "cline",
+          "continue",
+          "crush",
+          "goose",
+          "zed",
+          "pi",
+          "letta-code",
+          "gptme",
+          "openclaw",
+          "hermes-agent",
+          "open-webui",
+          "lobehub",
+          "anythingllm",
+          "jan",
+          "n8n",
           "litellm",
+          "bifrost",
+          "kaeso-gateway",
+          "kaeso",
+          "openai-agents-python",
+          "openai-agents-js",
+          "google-adk",
+          "langchain",
+          "langchain-js",
+          "langchain4j",
+          "pydantic-ai",
+          "dspy",
+          "mastra",
+          "instructor",
+          "autogen",
+          "semantic-kernel",
+          "agent-framework",
+          "spring-ai",
+          "fantasy",
+          "ai-sdk",
+          "openai-python",
+          "openai-js",
+          "openai-go",
+          "openai-java",
+          "openai-ruby",
+          "anthropic-python",
+          "anthropic-js",
+          "anthropic-go",
+          "anthropic-java",
+          "anthropic-ruby",
+          "anthropic-php",
+          "anthropic-csharp",
+          "google-genai",
+          "mistral-python",
+          "cohere-python",
+          "ollama-python",
+          "ollama-js",
+          "huggingface-hub",
+          "huggingface-inference",
+          "python-requests",
+          "httpx",
+          "aiohttp",
+          "urllib3",
+          "python-urllib",
+          "node",
+          "undici",
+          "node-fetch",
+          "axios",
+          "got",
+          "bun",
+          "deno",
+          "go-http",
+          "java-http",
+          "okhttp",
+          "apache-httpclient",
+          "faraday",
+          "guzzle",
+          "curl",
+          "wget",
+          "httpie",
+          "hurl",
+          "k6",
+          "postman",
+          "insomnia",
+          "bruno",
+          "chrome",
+          "safari",
+          "firefox",
+          "edge",
           "other"
         ],
         "examples": [
@@ -40375,6 +40459,7 @@
           "request_classes",
           "models",
           "clients",
+          "other_clients",
           "repositories",
           "branches"
         ],
@@ -40412,6 +40497,13 @@
               "$ref": "#/components/schemas/ClientApp"
             },
             "description": "Up to three of the client apps Kaeso knows that sent its requests, as the\n`client` filter names them, such as `opencode`, in alphabetical order."
+          },
+          "other_clients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to three of the clients Kaeso doesn't know that sent its requests, by the\nname their user agent gives, in alphabetical order."
           },
           "converted_cost": {
             "type": [
@@ -48305,6 +48397,7 @@
                 "request_classes",
                 "models",
                 "clients",
+                "other_clients",
                 "repositories",
                 "branches"
               ],
@@ -48342,6 +48435,13 @@
                     "$ref": "#/components/schemas/ClientApp"
                   },
                   "description": "Up to three of the client apps Kaeso knows that sent its requests, as the\n`client` filter names them, such as `opencode`, in alphabetical order."
+                },
+                "other_clients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Up to three of the clients Kaeso doesn't know that sent its requests, by the\nname their user agent gives, in alphabetical order."
                 },
                 "converted_cost": {
                   "type": [
@@ -50828,12 +50928,28 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/ClientApp",
-                      "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`other` for one Kaeso doesn't know, `null` without a user agent."
+                      "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`kaeso` for a request Kaeso sent itself, such as an eval's, `other` for one Kaeso\ndoesn't know, and `null` only when an app sent no user agent."
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "client_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The client's name for people: for `other` the first product its user agent\nnames, as the client wrote it; `null` when it names none.",
+                  "example": "Codex"
+                },
+                "client_version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The version the user agent gives beside the client's name, such as `0.59.0`.",
+                  "example": "0.59.0"
                 },
                 "client_ip": {
                   "type": "string",
@@ -50849,14 +50965,6 @@
                       "type": "null"
                     }
                   ]
-                },
-                "client_version": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "description": "The version the user agent gives after a known client's name, such as `0.59.0`.",
-                  "example": "0.59.0"
                 },
                 "converted_cost": {
                   "type": [
@@ -55135,12 +55243,20 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ClientApp",
-                "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`other` for one Kaeso doesn't know, `null` without a user agent."
+                "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`kaeso` for a request Kaeso sent itself, such as an eval's, `other` for one Kaeso\ndoesn't know, and `null` only when an app sent no user agent."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's name for people: for `other` the first product its user agent\nnames, as the client wrote it; `null` when it names none.",
+            "example": "Codex"
           },
           "client_ip": {
             "type": "string",
@@ -55162,7 +55278,7 @@
               "string",
               "null"
             ],
-            "description": "The version the user agent gives after a known client's name, such as `0.59.0`.",
+            "description": "The version the user agent gives beside the client's name, such as `0.59.0`.",
             "example": "0.59.0"
           },
           "converted_cost": {
@@ -64129,12 +64245,28 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ClientApp",
-                "description": "The client app the user agent names, as in the request log; `null` without one."
+                "description": "The client app, as in the request log; `null` when an app sent no user agent."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's name for people, as in the request log.",
+            "example": "Claude Code"
+          },
+          "client_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's version, as in the request log.",
+            "example": "2.1.30"
           },
           "client_session_id": {
             "type": [

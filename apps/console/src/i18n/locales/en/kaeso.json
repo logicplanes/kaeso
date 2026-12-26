@@ -59,6 +59,7 @@
   "kaeso.analytics.keys": "Keys",
   "kaeso.analytics.members": "Members",
   "kaeso.analytics.models": "Models",
+  "kaeso.analytics.moreClients": "{count, plural, one {# more client} other {# more clients}}",
   "kaeso.analytics.movers": "Changed the most",
   "kaeso.analytics.newInPeriod": "New",
   "kaeso.analytics.noneMoved": "Nothing changed",

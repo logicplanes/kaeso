@@ -3721,7 +3721,13 @@ async fn the_request_log_names_the_client_app_filters_and_groups_by_it() {
         from("codex_cli_rs/0.60.1"),
         from("OpenAI/Python 2.9.0"),
         from("Mozilla/5.0"),
+        from("Studio Desktop/2.1 (macOS 26.1; arm64)"),
+        from("grok-pager/1.0.116 grok-shell/1.0.116 (macos; aarch64)"),
         from(""),
+        LogRow {
+            source: "eval".into(),
+            ..from("")
+        },
     ];
     ch::insert_logs(env.app.state.clickhouse.as_ref().unwrap(), &rows)
         .await
@@ -3734,8 +3740,14 @@ async fn the_request_log_names_the_client_app_filters_and_groups_by_it() {
     assert_eq!(count("?client=openai-python").await, 1);
     assert_eq!(
         count("?client=other").await,
+        2,
+        "user agents Kaeso doesn't know"
+    );
+    assert_eq!(count("?client=grok-build").await, 1);
+    assert_eq!(
+        count("?client=kaeso").await,
         1,
-        "a user agent Kaeso doesn't know"
+        "the request Kaeso sent itself"
     );
     let refused = env
         .app
@@ -3759,17 +3771,25 @@ async fn the_request_log_names_the_client_app_filters_and_groups_by_it() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|r| format!("{}|{}", r["client"], r["client_version"]))
+        .map(|r| {
+            format!(
+                "{}|{}|{}",
+                r["client"], r["client_name"], r["client_version"]
+            )
+        })
         .collect();
     seen.sort();
     assert_eq!(
         seen,
         [
-            "\"codex\"|\"0.59.0\"",
-            "\"codex\"|\"0.60.1\"",
-            "\"openai-python\"|\"2.9.0\"",
-            "\"other\"|null",
-            "null|null"
+            "\"codex\"|\"Codex\"|\"0.59.0\"",
+            "\"codex\"|\"Codex\"|\"0.60.1\"",
+            "\"grok-build\"|\"Grok Build\"|\"1.0.116\"",
+            "\"kaeso\"|\"Kaeso\"|null",
+            "\"openai-python\"|\"OpenAI Python SDK\"|\"2.9.0\"",
+            "\"other\"|\"Studio Desktop\"|\"2.1\"",
+            "\"other\"|null|null",
+            "null|null|null"
         ]
     );
 
@@ -3806,8 +3826,10 @@ async fn the_request_log_names_the_client_app_filters_and_groups_by_it() {
         [
             (String::new(), 1),
             ("codex".to_owned(), 2),
+            ("grok-build".to_owned(), 1),
+            ("kaeso".to_owned(), 1),
             ("openai-python".to_owned(), 1),
-            ("other".to_owned(), 1)
+            ("other".to_owned(), 2)
         ]
     );
 }

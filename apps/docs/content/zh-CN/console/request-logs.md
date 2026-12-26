@@ -22,7 +22,7 @@ order: 6
   - 在概览的**最慢的小时**中选择一个小时，会打开当天耗时不低于该小时第 95 百分位的请求。
   - **标签**只保留应用用 `kaeso-tags` 加了标签的请求（[模型 API](../api/model-api.md)），可选项为当前显示请求的标签；点击请求**发送方**部分中的标签也会设置该筛选。
   - **错误消息**只保留错误消息包含所输入文本的请求，不区分大小写。
-  - **客户端**只保留来自某个客户端应用的请求，名称取自 User-Agent 的开头，例如 Codex 或 OpenAI Python SDK；请求的**发送方**部分会显示其客户端和版本。
+  - **客户端**只保留来自某个客户端应用的请求，例如 Codex 或 OpenAI Python SDK，所选时段内出现的客户端排在最前（[Kaeso 能识别哪些客户端](#查看请求由哪个客户端发送)）。
   - **防护规则**只保留被某条[防护规则](guardrails.md)放行、拦截或改写的请求；检查器会在**防护规则**下列出每条防护规则的判定，对于内置规则还会列出每种类型找到的值的数量。
   - 开启**在请求日志中遮盖**的内置规则会让找到的值不出现在保存的请求和回复中（见[内置规则](guardrails.md#内置规则)）。
   - **提示词**只保留由项目某个[提示词](prompts.md)填入的请求，**提示词版本**只保留其某个版本的请求；请求的**路由**部分会列出提示词和版本，并可打开它。
@@ -64,6 +64,27 @@ Claude Code 这样的编程工具在一个会话中会发送数十个请求：�
 - Kaeso 按客户端发送的原样保存这些 ID。超过 128 个字符或含有可打印 ASCII 以外字符的值会被略去，请求仍会正常处理。
 
 页面从 `logs/sessions` 读取这些数据，它接受请求日志的筛选条件。用量时间线的 `group_by=client_session` 可按会话拆分项目的花费（见 [Platform API](../api/platform-api.md#路由)）。CSV 导出包含 `client_session`、`client_prompt`、`client_agent`、`client_parent_agent`、`client_agent_type` 和 `client_request_class` 列。
+
+## 查看请求由哪个客户端发送
+
+Kaeso 根据 User-Agent 识别每个请求背后的客户端，对于在认识该客户端之前记录的请求也同样有效。请求的**发送方**部分显示客户端的名称和版本，下方是可复制的完整 User-Agent。
+
+| 类别 | 有自己名称的客户端 |
+| --- | --- |
+| 编程工具 | 终端、编辑器和桌面应用中的 Codex、Claude Code、Grok Build（原 Cursor）及其 TUI、GitHub Copilot、OpenCode、Gemini CLI、Antigravity、Qwen Code、Kimi Code CLI、Mistral Vibe、Kilo Code、Roo Code、Cline、Continue、Crush、goose、Zed、Pi、Letta Code 和 gptme |
+| 助手、自动化和网关 | OpenClaw、Hermes Agent、Open WebUI、LobeHub、AnythingLLM、Jan、n8n、LiteLLM、Bifrost 以及另一个 Kaeso 网关 |
+| 框架 | AI SDK、OpenAI Agents SDK、Agent Development Kit、适用于 Python、JavaScript 和 Java 的 LangChain、Pydantic AI、DSPy、Mastra、Instructor、AutoGen、Semantic Kernel、Microsoft Agent Framework、Spring AI 和 Fantasy |
+| SDK | OpenAI 和 Anthropic 各语言的 SDK、Google Gen AI、Mistral、Cohere、Ollama 和 Hugging Face |
+| HTTP 库和工具 | curl、Wget、HTTPie、Hurl、Postman、Insomnia、Bruno、Grafana k6、Node.js、Bun、Deno，以及 Python、JavaScript、Go、Java、Ruby 和 PHP 的常用库 |
+| 浏览器 | Chrome、Safari、Firefox 和 Edge |
+
+- 应用优先于构建它所用的 SDK，SDK 优先于其 HTTP 库：`Kilo-Code/7.8.32 ai-sdk/provider-utils/4.0.33` 是 Kilo Code。版本取该名称旁边的版本。
+- 其他客户端会在请求、运行中的请求及其会话中显示其 User-Agent 开头的名称和版本，例如 `MyApp/1.2` 显示为 **MyApp 1.2**。**客户端**筛选和分析把它们合计为**其他客户端**。为您自己的应用设置这样的 User-Agent，它的请求就会说明由谁发送。
+- **Kaeso** 表示 Kaeso 自己发送的请求（例如评估的请求）以及它自己的应用。
+- 如果应用没有发送 User-Agent，请求不显示客户端；分析将其列为**无 User-Agent**。
+- [来源](../sources/index.md)上报的请求与通过 Kaeso 发送的请求使用相同的名称。
+
+User-Agent 是应用对自身的说明，任何应用都可以发送任意文本：请用[密钥](api-keys.md)和成员来决定谁可以做什么，绝不要依据客户端。
 
 ## 查看仓库和分支
 

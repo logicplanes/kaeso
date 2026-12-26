@@ -3335,6 +3335,7 @@ dependencies = [
  "percent-encoding",
  "rcgen",
  "redis",
+ "regex",
  "reqwest",
  "rust_decimal",
  "secrecy",

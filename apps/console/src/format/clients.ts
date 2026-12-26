@@ -2,43 +2,127 @@ import type { ClientApp, TimelineBucket, UsageRow } from "~/api/generated/types"
 import { sumAmounts, USD } from "~/format/currency";
 import { t } from "~/i18n";
 
-/** Every client app the request log names from the user agent, as its `client` filter takes them. */
-export const CLIENT_IDS: readonly ClientApp[] = [
-  "codex",
-  "claude-code",
-  "opencode",
-  "openai-python",
-  "openai-js",
-  "anthropic-python",
-  "anthropic-js",
-  "ai-sdk",
-  "curl",
-  "gemini-cli",
-  "antigravity",
-  "litellm",
-  "other",
-];
-
-const NAMES: Record<string, string> = {
+/** The client apps the request log names from the user agent, by their owners' names, as the gateway's own table has them. */
+const NAMES = {
   codex: "Codex",
   "claude-code": "Claude Code",
+  "grok-build": "Grok Build",
+  "github-copilot": "GitHub Copilot",
   opencode: "OpenCode",
-  "openai-python": "OpenAI Python SDK",
-  "openai-js": "OpenAI Node.js SDK",
-  "anthropic-python": "Anthropic Python SDK",
-  "anthropic-js": "Anthropic Node.js SDK",
-  "ai-sdk": "AI SDK",
-  curl: "curl",
   "gemini-cli": "Gemini CLI",
   antigravity: "Antigravity",
+  "qwen-code": "Qwen Code",
+  "kimi-code": "Kimi Code CLI",
+  "mistral-vibe": "Mistral Vibe",
+  "kilo-code": "Kilo Code",
+  "roo-code": "Roo Code",
+  cline: "Cline",
+  continue: "Continue",
+  crush: "Crush",
+  goose: "goose",
+  zed: "Zed",
+  pi: "Pi",
+  "letta-code": "Letta Code",
+  gptme: "gptme",
+  openclaw: "OpenClaw",
+  "hermes-agent": "Hermes Agent",
+  "open-webui": "Open WebUI",
+  lobehub: "LobeHub",
+  anythingllm: "AnythingLLM",
+  jan: "Jan",
+  n8n: "n8n",
   litellm: "LiteLLM",
-};
+  bifrost: "Bifrost",
+  "kaeso-gateway": "Kaeso gateway",
+  kaeso: "Kaeso",
+  "openai-agents-python": "OpenAI Agents SDK for Python",
+  "openai-agents-js": "OpenAI Agents SDK for JavaScript",
+  "google-adk": "Agent Development Kit",
+  langchain: "LangChain",
+  "langchain-js": "LangChain.js",
+  langchain4j: "LangChain4j",
+  "pydantic-ai": "Pydantic AI",
+  dspy: "DSPy",
+  mastra: "Mastra",
+  instructor: "Instructor",
+  autogen: "AutoGen",
+  "semantic-kernel": "Semantic Kernel",
+  "agent-framework": "Microsoft Agent Framework",
+  "spring-ai": "Spring AI",
+  fantasy: "Fantasy",
+  "ai-sdk": "AI SDK",
+  "openai-python": "OpenAI Python SDK",
+  "openai-js": "OpenAI Node.js SDK",
+  "openai-go": "OpenAI Go SDK",
+  "openai-java": "OpenAI Java SDK",
+  "openai-ruby": "OpenAI Ruby SDK",
+  "anthropic-python": "Anthropic Python SDK",
+  "anthropic-js": "Anthropic Node.js SDK",
+  "anthropic-go": "Anthropic Go SDK",
+  "anthropic-java": "Anthropic Java SDK",
+  "anthropic-ruby": "Anthropic Ruby SDK",
+  "anthropic-php": "Anthropic PHP SDK",
+  "anthropic-csharp": "Anthropic C# SDK",
+  "google-genai": "Google Gen AI SDK",
+  "mistral-python": "Mistral Python SDK",
+  "cohere-python": "Cohere Python SDK",
+  "ollama-python": "Ollama Python",
+  "ollama-js": "Ollama JavaScript",
+  "huggingface-hub": "Hugging Face Hub",
+  "huggingface-inference": "Hugging Face Inference",
+  "python-requests": "Requests",
+  httpx: "HTTPX",
+  aiohttp: "aiohttp",
+  urllib3: "urllib3",
+  "python-urllib": "Python urllib",
+  node: "Node.js",
+  undici: "undici",
+  "node-fetch": "node-fetch",
+  axios: "axios",
+  got: "Got",
+  bun: "Bun",
+  deno: "Deno",
+  "go-http": "Go net/http",
+  "java-http": "Java HttpClient",
+  okhttp: "OkHttp",
+  "apache-httpclient": "Apache HttpClient",
+  faraday: "Faraday",
+  guzzle: "Guzzle",
+  curl: "curl",
+  wget: "Wget",
+  httpie: "HTTPie",
+  hurl: "Hurl",
+  k6: "Grafana k6",
+  postman: "Postman",
+  insomnia: "Insomnia",
+  bruno: "Bruno",
+  chrome: "Chrome",
+  safari: "Safari",
+  firefox: "Firefox",
+  edge: "Edge",
+} as const satisfies Partial<Record<ClientApp, string>>;
 
-/** A client app by its product name; requests without a user agent have none. */
+/** Every client the log's `client` filter takes. */
+export const CLIENT_IDS: readonly ClientApp[] = [...(Object.keys(NAMES) as (keyof typeof NAMES)[]), "other"];
+
+const isNamed = (id: string): id is keyof typeof NAMES => Object.hasOwn(NAMES, id);
+
+/** A client app by its product name; requests whose app sent no user agent have none. */
 export function clientLabel(id: string): string {
   if (!id) return t("format.client.none", "No user agent");
-  return NAMES[id] ?? (id === "other" ? t("format.client.other", "Other client") : id);
+  if (isNamed(id)) return NAMES[id];
+  return id === "other" ? t("format.client.other", "Other client") : id;
 }
+
+/** The client of one request: one Kaeso doesn't know by the name its user agent gives. */
+export const clientName = (r: { client: string; client_name?: string | null | undefined }): string =>
+  (r.client === "other" && r.client_name) || clientLabel(r.client);
+
+// Grok Build's sources report a tool call under the name of its command.
+const TOOL_CLIENTS: Readonly<Record<string, ClientApp>> = { "grok-cli": "grok-build" };
+
+/** The client of a tool call, which is what the client calls itself, by its product name where Kaeso knows it. */
+export const toolClientLabel = (name: string): string => (name === "other" ? name : clientLabel(TOOL_CLIENTS[name] ?? name));
 
 /** The period's usage by client, summed from the hourly timeline grouped by `client`. */
 export function clientUsage(buckets: readonly TimelineBucket[]): UsageRow[] {

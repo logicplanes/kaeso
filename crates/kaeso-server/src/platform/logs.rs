@@ -15,6 +15,7 @@ use kaeso_core::id::{
 use kaeso_core::rights::ProjectRight;
 use kaeso_kpp::DialectId;
 use kaeso_store::clickhouse::ClickHouse;
+use kaeso_store::clickhouse::clients::{client_names, client_seen};
 use kaeso_store::clickhouse::feedback::{self as feedback_store, FeedbackRow};
 use kaeso_store::clickhouse::logs::{self as ch, Filter, LogRow};
 use kaeso_store::pg::{instance, log_jobs, orgs, projects};
@@ -1120,7 +1121,7 @@ fn branch_filter(b: &str) -> ApiResult<String> {
 }
 
 fn client_filter(c: &str) -> ApiResult<String> {
-    ch::client_names()
+    client_names()
         .into_iter()
         .find(|known| *known == c)
         .map(str::to_owned)
@@ -1450,10 +1451,15 @@ pub struct LogView {
     #[schema(example = json!(["checkout", "eval-42"]))]
     pub tags: Vec<String>,
     #[doc = "The client app the user agent names, such as `codex` or `openai-python`;\n\
-        `other` for one Kaeso doesn't know, `null` without a user agent."]
+        `kaeso` for a request Kaeso sent itself, such as an eval's, `other` for one Kaeso\n\
+        doesn't know, and `null` only when an app sent no user agent."]
     #[schema(value_type = Option<super::ClientApp>)]
     pub client: Option<String>,
-    #[doc = "The version the user agent gives after a known client's name, such as `0.59.0`."]
+    #[doc = "The client's name for people: for `other` the first product its user agent\n\
+        names, as the client wrote it; `null` when it names none."]
+    #[schema(example = "Codex")]
+    pub client_name: Option<String>,
+    #[doc = "The version the user agent gives beside the client's name, such as `0.59.0`."]
     #[schema(example = "0.59.0")]
     pub client_version: Option<String>,
     #[doc = "The repository a coding tool worked in: host and path, or a local folder's\n\
@@ -1816,6 +1822,16 @@ fn converted(mut v: LogView, money: &Money) -> LogView {
     v
 }
 
+const MAX_OTHER_CLIENTS: usize = 3;
+
+fn other_clients(user_agents: &[String]) -> Vec<String> {
+    let names: std::collections::BTreeSet<String> = user_agents
+        .iter()
+        .filter_map(|ua| client_seen(ua, "").name)
+        .collect();
+    names.into_iter().take(MAX_OTHER_CLIENTS).collect()
+}
+
 fn view(r: &LogRow) -> LogView {
     let principal_id = if r.principal_kind == "user" {
         UserId::from_uuid(r.principal_id).to_string()
@@ -1823,6 +1839,7 @@ fn view(r: &LogRow) -> LogView {
         ServiceAccountId::from_uuid(r.principal_id).to_string()
     };
     let none = |s: &str| (!s.is_empty()).then(|| s.to_owned());
+    let client = client_seen(&r.user_agent, &r.source);
     LogView {
         feedback: Vec::new(),
         id: RequestId::from_uuid(r.request_id).to_string(),
@@ -1914,8 +1931,9 @@ fn view(r: &LogRow) -> LogView {
             detail: r.media_detail.clone(),
         }),
         tags: r.tags.clone(),
-        client: none(ch::client_of(&r.user_agent)),
-        client_version: ch::client_version(&r.user_agent).map(str::to_owned),
+        client: none(client.id),
+        client_name: client.name,
+        client_version: client.version,
         repository: none(&r.repository),
         branch: none(&r.branch),
         guardrails: guardrail_runs(&r.guardrails),
@@ -2203,6 +2221,9 @@ pub struct ClientGroupView {
         `client` filter names them, such as `opencode`, in alphabetical order."]
     #[schema(value_type = Vec<super::ClientApp>)]
     pub clients: Vec<String>,
+    #[doc = "Up to three of the clients Kaeso doesn't know that sent its requests, by the\n\
+        name their user agent gives, in alphabetical order."]
+    pub other_clients: Vec<String>,
     #[doc = "The repositories its requests came from, in alphabetical order; up to three."]
     pub repositories: Vec<String>,
     #[doc = "The branches its requests came from, in alphabetical order; up to three."]
@@ -2305,6 +2326,7 @@ pub async fn sessions(
                     request_classes: g.request_classes,
                     models: g.models,
                     clients: g.clients,
+                    other_clients: other_clients(&g.other_user_agents),
                     repositories: g.repositories,
                     branches: g.branches,
                 }

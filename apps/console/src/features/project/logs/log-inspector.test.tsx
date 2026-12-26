@@ -819,17 +819,25 @@ describe("LogInspector", () => {
     expect(within(route).queryByRole("link", { name: "support-reply v1" })).not.toBeInTheDocument();
   });
 
-  it("names the client app the user agent names, with its version", async () => {
+  it("names the client app the user agent names, with its version, and narrows the list to it", async () => {
     signedIn();
     projectData();
     logsData({
-      rows: [logRow(), logRow({ id: "req_0002" })],
-      entries: [logEntry({ client: "codex", client_version: "0.59.0" }), logEntry({ id: "req_0002", client: "other", client_version: null })],
+      rows: [logRow(), logRow({ id: "req_0002" }), logRow({ id: "req_0003" })],
+      entries: [
+        logEntry({ client: "codex", client_name: "Codex", client_version: "0.59.0" }),
+        logEntry({ id: "req_0002", client: "other", client_name: null, client_version: null }),
+        logEntry({ id: "req_0003", client: "other", client_name: "Studio Desktop", client_version: "2.1" }),
+      ],
     });
-    const { router } = await renderApp(projectPath("logs?log=req_0001"));
+    const { user, router } = await renderApp(projectPath("logs?log=req_0001"));
     expect(section(await sheet(), "Sent by")).toHaveTextContent("ClientCodex 0.59.0");
     await router.navigate({ to: projectPath("logs"), search: { log: "req_0002" } } as never);
     await waitFor(async () => expect(section(await sheet(), "Sent by")).toHaveTextContent("ClientOther client"));
+    await router.navigate({ to: projectPath("logs"), search: { log: "req_0003" } } as never);
+    await waitFor(async () => expect(section(await sheet(), "Sent by")).toHaveTextContent("ClientStudio Desktop 2.1"));
+    await user.click(within(await sheet()).getByRole("button", { name: "Show only requests from Other client" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ log: "req_0003", client: "other" }));
   });
 
   it("names the repository and branch a coding tool worked in, and narrows the list to them", async () => {

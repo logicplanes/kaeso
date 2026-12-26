@@ -8,6 +8,7 @@ use axum::http::{HeaderValue, header};
 use axum::response::Response;
 use bytes::Bytes;
 use kaeso_core::id::{ApiKeyId, OrgId, ProjectId, RequestId, ServiceAccountId, UserId};
+use kaeso_store::clickhouse::clients::client_label;
 use kaeso_store::clickhouse::logs::Filter;
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -79,9 +80,15 @@ pub struct RunningView {
     pub principal_kind: String,
     #[doc = "The user or service account."]
     pub principal_id: String,
-    #[doc = "The client app the user agent names, as in the request log; `null` without one."]
+    #[doc = "The client app, as in the request log; `null` when an app sent no user agent."]
     #[schema(value_type = Option<super::ClientApp>)]
     pub client: Option<String>,
+    #[doc = "The client's name for people, as in the request log."]
+    #[schema(example = "Claude Code")]
+    pub client_name: Option<String>,
+    #[doc = "The client's version, as in the request log."]
+    #[schema(example = "2.1.30")]
+    pub client_version: Option<String>,
     #[doc = "The session the client app named, such as Claude Code's; `null` without one."]
     pub client_session_id: Option<String>,
     #[doc = "The endpoint, as the request log names it."]
@@ -179,6 +186,11 @@ fn view(s: &Snap) -> RunningView {
         principal_kind: principal_kind.to_owned(),
         principal_id,
         client: (!s.client.is_empty()).then(|| s.client.clone()),
+        client_name: s
+            .client_name
+            .clone()
+            .or_else(|| client_label(&s.client).map(str::to_owned)),
+        client_version: s.client_version.clone(),
         endpoint: s.endpoint.clone(),
         ingress_dialect: s.ingress.clone(),
         egress_dialect: s.egress.clone().unwrap_or_default(),

@@ -47,6 +47,7 @@ export type InspectorFilter = SearchPatch<
     | "source_id"
     | "prompt"
     | "prompt_version"
+    | "client"
     | "client_session"
     | "client_prompt"
     | "client_agent"

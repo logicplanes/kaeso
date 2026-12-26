@@ -728,8 +728,48 @@ describe("LogsPage", () => {
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Client filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("menuitem", { name: "Client" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "Codex" }));
+    await user.click(await screen.findByRole("option", { name: "Codex" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ client: "codex" }));
+  });
+
+  it("offers the period's clients first, busiest on top, and finds any other by its name", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()] });
+    const bucket = (key: string, count: number) => ({
+      start: "2026-10-15T10:00:00Z",
+      key,
+      requests: count,
+      errors: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      reasoning_tokens: 0,
+      cost: null,
+      converted_cost: null,
+      currency: "USD",
+      duration_p50_ms: null,
+      duration_p95_ms: null,
+      duration_max_ms: null,
+    });
+    on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [bucket("curl", 1), bucket("grok-build", 7), bucket("curl", 2), bucket("", 9)] });
+    const { user, router } = await renderApp(projectPath("logs"));
+    await user.click(await screen.findByRole("button", { name: "Add filter" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Client" }));
+    const seen = await screen.findByRole("group", { name: "In this period" });
+    expect(
+      within(seen)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Grok Build", "curl"]);
+    expect(screen.getByRole("group", { name: "Not in this period" })).toBeInTheDocument();
+    const search = screen.getByRole("combobox", { name: "Search client values" });
+    await user.type(search, "goo");
+    await waitFor(() => expect(screen.queryByRole("option", { name: "curl" })).not.toBeInTheDocument());
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("goose");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.search).toEqual({ client: "goose" }));
   });
 
   it("filters by the source that reported the requests, or to observed requests", async () => {

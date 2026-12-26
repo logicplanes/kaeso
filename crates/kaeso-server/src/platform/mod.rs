@@ -435,7 +435,7 @@ impl utoipa::PartialSchema for LoggedEndpoint {
 impl utoipa::ToSchema for LoggedEndpoint {}
 
 /// A client app as the request log names it from the user agent, such as `codex`; its values
-/// come from the store's table of user-agent prefixes.
+/// come from the store's table of clients.
 pub struct ClientApp;
 
 impl utoipa::PartialSchema for ClientApp {
@@ -443,9 +443,9 @@ impl utoipa::PartialSchema for ClientApp {
         utoipa::openapi::ObjectBuilder::new()
             .schema_type(utoipa::openapi::schema::Type::String)
             .description(Some(
-                "A client app, as Kaeso names it from the start of the user agent; `other` for one it doesn't know.",
+                "A client app, as Kaeso names it from the user agent; `kaeso` for the requests Kaeso sends itself, such as an eval's, and `other` for one it doesn't know.",
             ))
-            .enum_values(Some(kaeso_store::clickhouse::logs::client_names()))
+            .enum_values(Some(kaeso_store::clickhouse::clients::client_names()))
             .examples(["codex"])
             .into()
     }
