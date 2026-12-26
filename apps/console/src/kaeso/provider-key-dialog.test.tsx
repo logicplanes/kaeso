@@ -5,7 +5,7 @@ import { fill, hoverReason, notifications } from "~/test/fixtures/org";
 import { credential } from "~/test/fixtures/shell";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderUi } from "~/test/render";
-import { ProviderKeyDialog } from "./provider-key-dialog";
+import { ProviderKeyDialog, otherProvider } from "./provider-key-dialog";
 
 const CREDENTIALS = "orgs/:org/credentials";
 const AUTHORIZE = "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&state=abc";
@@ -107,6 +107,48 @@ describe("ProviderKeyDialog", () => {
       { provider: "anthropic", name: "Messages prod", secret: "sk-ant-123", make_default: false },
     ]);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("counts its steps once the provider is chosen", async () => {
+    const { user, dialog } = await open();
+    expect(dialog).not.toHaveAccessibleDescription();
+    await user.click(within(dialog).getByRole("radio", { name: "OpenAI" }));
+    expect(await within(dialog).findByRole("heading", { name: "Add an API key or sign in with ChatGPT?" })).toBeVisible();
+    expect(dialog).toHaveAccessibleDescription("Step 2 of 3");
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+    expect(dialog).toHaveAccessibleDescription("Step 1 of 3");
+  });
+
+  it("says while typing when a key starts like another provider's, and takes it all the same", async () => {
+    on("POST", CREDENTIALS, credential({ provider: "openai", name: "Production" }));
+    const { user, dialog, onClose } = await open();
+    await user.click(within(dialog).getByRole("radio", { name: "OpenAI" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Continue" }));
+    const secret = await within(dialog).findByLabelText("OpenAI API key");
+    await user.type(secret, "sk-an");
+    expect(secret).not.toHaveAccessibleDescription();
+    await user.type(secret, "t-api03-0000");
+    expect(secret).toHaveAccessibleDescription("This looks like a key from Anthropic: it starts with sk-ant-.");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Production");
+    await user.click(within(dialog).getByRole("button", { name: "Add key" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(requests("POST", CREDENTIALS)[0]?.body).toMatchObject({ provider: "openai", secret: "sk-ant-api03-0000" });
+  });
+
+  it.each([
+    ["openai", "sk-proj-0000", null],
+    ["openai", "sk-ant-0000", "anthropic"],
+    ["anthropic", " sk-ant-0000", null],
+    // Several providers' keys start with sk-, so nobody can say whose this is.
+    ["anthropic", "sk-0000", null],
+    ["anthropic", "xai-0000", "xai"],
+    // Mistral documents no prefix, so any key may be one of its own.
+    ["mistral", "sk-ant-0000", null],
+    ["openai", "", null],
+  ])("for %s, reads %j as a key of %j", (chosen, secret, other) => {
+    const known = providers.find((p) => p.id === chosen);
+    expect(known).toBeDefined();
+    expect(otherProvider(providers, known, secret)?.id ?? null).toBe(other);
   });
 
   it("offers only the providers the gateway lists, even when the organization still has a key for another", async () => {

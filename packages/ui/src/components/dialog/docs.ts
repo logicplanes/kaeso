@@ -86,6 +86,8 @@ export const docs = {
     description:
       "A form split into steps, one question at a time, like sign-in: the task and the count of its steps in one quiet line, the step's title as the headline, its fields, Back and Continue, the action on the last step. Enter in a single-line field and ⌘/Ctrl+Enter continue. The dialog takes each step's own height in 200ms from the size it has, and each step stands in the middle of the window: the way there is one movement with its height. The new step drifts in from the side it comes from. With `result`, what the last step made (a key shown once) takes the steps' place in the same dialog, at its own size. Continue and Back move the focus into the step they show (its first field; without one, the primary action, or Back when the last step destroys), and a screen reader hears which step it is. Inside a step, `useStepDialog()?.advance()` continues as Continue would, once the step is no longer blocked: a choice that answers the step, like a provider tile, moves on in one press.",
     props: {
+      counted:
+        "Whether it says which step of how many this is. Turn it off while the answer to a step decides how many follow, so the total never changes under someone.",
       defaultStep: "Start on this step (state matrices).",
       inline: "Render without a portal and backdrop, for documentation and state matrices.",
       onOpenChange: "Called when it opens or closes.",

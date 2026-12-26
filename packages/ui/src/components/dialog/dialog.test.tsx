@@ -874,6 +874,31 @@ describe("StepDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create key" }));
     expect(onSubmit).toHaveBeenCalledOnce();
   });
+  it("counts no steps while an answer still decides how many follow", async () => {
+    function Demo() {
+      const [kind, setKind] = useState("");
+      return (
+        <StepDialog
+          open
+          title="Add key"
+          submitLabel="Add key"
+          onSubmit={() => {}}
+          counted={!!kind}
+          steps={[
+            { id: "kind", title: "What kind?", content: <input aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} /> },
+            ...(kind === "long" ? [{ id: "more", title: "Which one?", content: <input aria-label="One" /> }] : []),
+            { id: "key", title: "Paste it", content: <input aria-label="Key" /> },
+          ]}
+        />
+      );
+    }
+    render(<Demo />);
+    await frames();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).not.toHaveAccessibleDescription();
+    await userEvent.type(screen.getByRole("textbox", { name: "Kind" }), "long{Enter}");
+    expect(dialog).toHaveAccessibleDescription("Step 2 of 3");
+  });
   it("waits for a step's check before it continues, and stays when the check fails", async () => {
     let answer: (ok: boolean) => void = () => {};
     const onContinue = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));

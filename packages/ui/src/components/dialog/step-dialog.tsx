@@ -43,6 +43,7 @@ export interface StepDialogProps {
   onOpenChange?: ((open: boolean) => void) | undefined;
   title: ReactNode;
   steps: DialogStep[];
+  counted?: boolean | undefined;
   submitLabel: string;
   onSubmit: () => void;
   submitting?: boolean | undefined;
@@ -68,7 +69,23 @@ export function useStepDialog(): StepDialogControls | null {
 const bodyOf = (el: HTMLElement | null | undefined) => el?.closest<HTMLElement>("[data-dialog-body]") ?? null;
 
 export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function StepDialog(
-  { open, onOpenChange, title, steps, submitLabel, onSubmit, submitting, tone = "default", size = "sm", inline, defaultStep = 0, result, refusedStep, unsaved },
+  {
+    open,
+    onOpenChange,
+    title,
+    steps,
+    counted = true,
+    submitLabel,
+    onSubmit,
+    submitting,
+    tone = "default",
+    size = "sm",
+    inline,
+    defaultStep = 0,
+    result,
+    refusedStep,
+    unsaved,
+  },
   ref,
 ) {
   const [index, setIndex] = useState(defaultStep);
@@ -178,6 +195,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   const [heardBefore, heardAfter = ""] = t("stepDialog.stepAnnouncement", "Step {current} of {total}: {title}", progress).split("{title}");
   // One step without a title of its own is a plain form: the dialog's title names it, and its sentence stands under that.
   const plain = steps.length === 1 && !step?.title;
+  const counts = counted && steps.length > 1;
   const stepList = (
     <div>
       {steps.map((s, i) => (
@@ -233,7 +251,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
       </StepCount>
     );
   return (
-    <StepCount value={steps.length > 1}>
+    <StepCount value={counts}>
       <DialogPage value={index}>
         <Dialog
           ref={ref}
@@ -242,7 +260,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
           {...(unsaved ? { unsaved } : {})}
           size={size}
           title={title}
-          description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : plain ? step?.description : undefined}
+          description={counts ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : plain ? step?.description : undefined}
           onSubmit={next}
           footer={
             <>
