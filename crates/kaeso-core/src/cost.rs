@@ -112,15 +112,23 @@ const SEARCH: &str = "search";
 // price list assumes, as a share of the list price. Anthropic doubles the price for fast mode
 // (https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing) and adds a tenth
 // for inference in the US only (#data-residency-pricing); OpenAI bills flex at its batch price
-// (https://developers.openai.com/api/docs/guides/flex-processing).
+// (https://developers.openai.com/api/docs/guides/flex-processing); Google AI Studio bills flex at
+// half and priority at 1.8 times the price of every model that has them
+// (https://ai.google.dev/gemini-api/docs/pricing).
 const RATES: &[(&str, &str, Decimal)] = &[
     ("anthropic", "fast", Decimal::from_parts(2, 0, 0, false, 0)),
     ("anthropic", "us", Decimal::from_parts(11, 0, 0, false, 1)),
     ("openai", "flex", Decimal::from_parts(5, 0, 0, false, 1)),
+    ("google", "flex", Decimal::from_parts(5, 0, 0, false, 1)),
+    (
+        "google",
+        "priority",
+        Decimal::from_parts(18, 0, 0, false, 1),
+    ),
 ];
 
 // The providers whose replies name every reason to bill another rate than the list price.
-const NAMES_RATES: &[&str] = &["anthropic", "openai"];
+const NAMES_RATES: &[&str] = &["anthropic", "google", "openai"];
 
 fn rate_of(provider: &str, says: &str) -> Option<Decimal> {
     RATES
@@ -159,7 +167,7 @@ pub fn served_unpriced(provider: Option<&str>, usage: &Usage) -> bool {
 }
 
 /// The prices a request that asks for a dearer rate must be held at: Claude's fast mode and its
-/// inference in the US only. OpenAI's dearer tiers have no price, so a spend budget refuses them.
+/// inference in the US only, and Gemini's `priority` tier. OpenAI's dearer tiers have no price, so a spend budget refuses them.
 pub fn as_asked<'a>(
     prices: &'a Fields,
     provider: &str,
@@ -172,7 +180,12 @@ pub fn as_asked<'a>(
     if !g.extras.is_from(egress) {
         return Cow::Borrowed(prices);
     }
-    let rate = [("speed", "fast"), ("inference_geo", "us")]
+    let asks = [
+        ("speed", "fast"),
+        ("inference_geo", "us"),
+        ("serviceTier", "priority"),
+    ];
+    let rate = asks
         .into_iter()
         .filter(|(field, says)| {
             g.extras
@@ -1268,6 +1281,8 @@ mod tests {
         assert_eq!(billed("anthropic", &["us"]), listed * dec!(1.1));
         assert_eq!(billed("anthropic", &["fast", "us"]), listed * dec!(2.2));
         assert_eq!(billed("openai", &["flex"]), listed / dec!(2));
+        assert_eq!(billed("google", &["flex"]), listed / dec!(2));
+        assert_eq!(billed("google", &["priority"]), listed * dec!(1.8));
         assert_eq!(
             billed("groq", &["flex"]),
             listed,
@@ -1279,6 +1294,8 @@ mod tests {
         assert!(unpriced("anthropic", &["fast", "advisor_message"]));
         assert!(!unpriced("openai", &["flex"]) && !unpriced("anthropic", &["fast", "us"]));
         assert!(!unpriced("groq", &["performance"]) && !unpriced("openai", &[]));
+        assert!(!unpriced("google", &["flex"]) && !unpriced("google", &["priority"]));
+        assert!(unpriced("google", &["a tier of tomorrow"]));
     }
 
     #[test]
@@ -1312,6 +1329,68 @@ mod tests {
         assert_eq!(input(both, "anthropic", a), dec!(0.22));
         assert_eq!(input(fast.clone(), "zai", a), dec!(0.1));
         assert_eq!(input(fast, "anthropic", OpenAiChat), dec!(0.1));
+    }
+
+    #[test]
+    fn a_gemini_reply_costs_what_the_tier_it_was_served_at_costs() {
+        use kaeso_codecs::{EgressCtx, HeaderList, dispatch};
+        use kaeso_kpp::{DialectId::Gemini, Reply, StreamMode};
+        // Gemini Helium: https://ai.google.dev/gemini-api/docs/pricing#gemini-helium
+        let helium = Fields {
+            input_price: Some(dec!(1.5)),
+            output_price: Some(dec!(7.5)),
+            ..Fields::default()
+        };
+        let served = |tier: &str| {
+            let body = serde_json::json!({
+                "candidates": [{ "content": { "role": "model", "parts": [{ "text": "Hi" }] }, "finishReason": "STOP" }],
+                "usageMetadata": { "promptTokenCount": 1_000_000, "candidatesTokenCount": 100_000, "serviceTier": tier },
+                "modelVersion": "gemini-helium", "responseId": "r",
+            });
+            let ctx =
+                EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off).with_provider("google");
+            let reply = dispatch::decode_response(
+                Gemini,
+                200,
+                &HeaderList::new(),
+                &serde_json::to_vec(&body).unwrap(),
+                &ctx,
+            )
+            .unwrap();
+            let Reply::Generate(r) = reply else {
+                panic!("{reply:?}")
+            };
+            assert!(!served_unpriced(Some("google"), &r.usage), "{tier}");
+            cost(
+                &r.usage,
+                &as_served(Cow::Borrowed(&helium), Some("google"), &r.usage),
+            )
+        };
+        assert_eq!(served("standard"), dec!(2.25));
+        assert_eq!(served("unspecified"), dec!(2.25));
+        assert_eq!(served("flex"), dec!(1.125));
+        assert_eq!(served("priority"), dec!(4.05));
+
+        let held = |tier: serde_json::Value| {
+            let body = serde_json::json!({ "contents": [{ "role": "user", "parts": [{ "text": "Hi" }] }], "serviceTier": tier });
+            let request = dispatch::decode_request(
+                Gemini,
+                RequestKind::Generate,
+                &serde_json::to_vec(&body).unwrap(),
+                &HeaderList::new(),
+            )
+            .unwrap();
+            as_asked(&helium, "google", Gemini, &request)
+                .input_price
+                .unwrap()
+        };
+        assert_eq!(held("priority".into()), dec!(2.7));
+        assert_eq!(
+            held("flex".into()),
+            dec!(1.5),
+            "it may be served at the standard price"
+        );
+        assert_eq!(held(serde_json::Value::Null), dec!(1.5));
     }
 
     #[test]

@@ -26,7 +26,7 @@ Kaeso can't bound a request that sets no output limit, to a model with neither a
 
 A hard budget can end somewhat above its amount, because the input a request holds is an estimate of 4 bytes a token. Code and languages such as Chinese take more tokens than that, and so does what the provider adds itself, such as the pages it reads for a search. Each request still running when the budget runs out can add that difference once; then the budget refuses the next ones. The pass that Claude makes for a compaction at a token threshold isn't held either.
 
-Under a spend budget, a request that asks for Claude's fast mode or its US-only inference holds the [dearer rate](currencies.md#project-prices). When an OpenAI project's own setting serves requests in a dearer tier, Kaeso learns that only from the reply and counts the list price.
+Under a spend budget, a request that asks for Claude's fast mode or its US-only inference, or for Gemini's `priority` tier on Google AI Studio, holds the [dearer rate](currencies.md#project-prices). When an OpenAI project's own setting serves requests in a dearer tier, Kaeso learns that only from the reply and counts the list price.
 
 ## Features a spend budget can't price
 
@@ -40,7 +40,7 @@ Kaeso prices a request by its tokens, and by the web searches its provider repor
 - the `anthropic-beta` `context-1m-…`, which bills long prompts at a higher rate, for a model with a context window under 1,000,000 tokens and no long-context prices;
 - a model without an input or output price, unless the project set its [own price](currencies.md#project-prices) for it. A price of zero is a price: a free model passes. Embeddings and decisions need only an input price, and a decision's output is never billed.
 
-Tools the app runs itself pass: functions and custom tools, Anthropic's `bash`, `text_editor`, `computer` and `memory`, and OpenAI's `local_shell`, `apply_patch`, `computer_use_preview` and the `namespace` tools that group functions. Token budgets and rates don't refuse these features, and without a spend budget every feature passes.
+Tools the app runs itself pass: functions and custom tools, Anthropic's `bash`, `text_editor`, `computer`, `memory` and `wait`, and OpenAI's `local_shell`, `apply_patch`, `computer_use_preview` and the `namespace` tools that group functions. Token budgets and rates don't refuse these features, and without a spend budget every feature passes.
 
 To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `code_execution_20250825`; ask an admin." A web search that lacks only its cap, in a project that sets none, names the field to send instead, such as "This key has a spend budget, so a web search needs `max_uses`."
 

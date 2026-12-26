@@ -1,0 +1,43 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "At 0:04.",
+            "thoughtSignature": "Eq0B"
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 60,
+    "candidatesTokenCount": 10,
+    "toolUsePromptTokenCount": 4000,
+    "thoughtsTokenCount": 30,
+    "totalTokenCount": 4100,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 60
+      }
+    ],
+    "toolUsePromptTokensDetails": [
+      {
+        "modality": "AUDIO",
+        "tokenCount": 1000
+      },
+      {
+        "modality": "VIDEO",
+        "tokenCount": 3000
+      }
+    ],
+    "serviceTier": "flex"
+  },
+  "modelVersion": "gemini-helium",
+  "responseId": "dmlkZW8"
+}
