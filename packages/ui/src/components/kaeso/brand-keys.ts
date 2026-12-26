@@ -6,7 +6,7 @@ export const BRAND_KEYS: Readonly<Record<BrandKind, string>> = {
   provider:
     " assemblyai azure baseten cartesia cerebras cloudflare-ai-gateway deepgram deepinfra deepseek docker-model-runner fal fireworks-ai groq jan jina koboldcpp llama-cpp lm-studio lmdeploy localai moonshotai nebius ollama ollama-cloud openrouter ovhcloud qianfan replicate scaleway siliconflow standardcompute stepfun-ai typesafe upstage venice vercel vllm xinference ",
   maker:
-    " aionlabs assemblyai baai baseten bfl callstack canopylabs cartesia daily-co deepgram deepseek essentialai fireworks-ai fishaudio heygen ibm ideogram inception inclusionai inference-net interfaze jina liquid meituan meta microsoft moonshotai morph motif-technologies nace-ai nex-agi nomic openrouter paperinstruments parallel particle perceptron pixverse poolside prism-ml qianfan quiverai recraft reflection reka relace respan ricursiveai runway stability stepfun-ai topaz typesafe unbiased upstage writer xiaomi ",
+    " aionlabs apodex assemblyai baai baichuan baseten bfl bytedance callstack canopylabs cartesia daily-co deepgram deepseek dotsstudio elorian essentialai fireworks-ai fishaudio heygen humansand ibm ideogram inception inclusionai inference-net interfaze jina kling lightonai liquid meituan meta microsoft mindai mixedbread moondream moonshotai morph motif-technologies nace-ai nex-agi nomic nousresearch openrouter paperinstruments parallel particle perceptron pixverse poolside prism-ml qianfan quiverai recraft recursive reflection reka relace respan ricursiveai runway sdaia stability stepfun-ai swiss-ai topaz typesafe unbiased upstage vidu writer xiaomi xingchen-agi ",
   client: " github-copilot ",
   source: " opentelemetry ",
 };
