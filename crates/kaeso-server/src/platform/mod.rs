@@ -259,13 +259,18 @@ async fn notify_after(
     resp
 }
 
-// A read-only demo lets visitors sign in and out and dismiss what's new; every other request
-// that could change something is refused before it reaches a handler.
-const READ_ONLY_OPEN: [&str; 4] = [
+// The only requests besides reads a read-only demo answers, each by its route: signing in and out,
+// dismissing what's new, and questions that change nothing. Anyone can sign in to a demo, so a
+// question belongs here only when its handler writes nothing, emails and audits nothing, calls no
+// provider and no address the visitor names, and costs no more than a page's own reads. One that
+// compiles patterns or schemas the visitor wrote costs more.
+const READ_ONLY_OPEN: [&str; 6] = [
     "/auth/demo",
     "/auth/methods",
     "/auth/logout",
     "/me/whats-new/seen",
+    "/orgs/{org}/limits/preview",
+    "/orgs/{org}/projects/{project}/limits/preview",
 ];
 
 async fn read_only(
@@ -275,11 +280,14 @@ async fn read_only(
     use axum::http::Method;
     use axum::response::IntoResponse;
     let reads = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
-    let open = req
-        .uri()
-        .path()
-        .strip_prefix(PREFIX)
-        .is_some_and(|path| READ_ONLY_OPEN.contains(&path));
+    // No id holds an escaped character, so a path with one is refused before it is read.
+    let open = req.method() == Method::POST
+        && !req.uri().path().contains('%')
+        && req
+            .extensions()
+            .get::<axum::extract::MatchedPath>()
+            .and_then(|route| route.as_str().strip_prefix(PREFIX))
+            .is_some_and(|route| READ_ONLY_OPEN.contains(&route));
     if reads || open {
         return next.run(req).await;
     }

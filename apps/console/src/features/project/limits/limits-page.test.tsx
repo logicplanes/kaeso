@@ -1161,6 +1161,30 @@ describe("windows and what a limit counts", () => {
     );
   });
 
+  it.each([
+    ["a read-only demo", apiError(403, "permission_denied", "This demo is read-only; install Kaeso to change it.")],
+    ["a missing right", apiError(403, "permission_denied", "Forbidden.", { right: "limits.manage" })],
+    ["a gateway that fails", apiError(500, "internal", "Something went wrong; try again.")],
+  ])("leaves the hint out and raises no notice when a preview fails: %s", async (_why, refusal) => {
+    signedIn();
+    stubProject({ limits: [], models: twoProviders() });
+    let refused = false;
+    on("POST", `${LIMITS}/preview`, () =>
+      refused ? refusal : { used: "50", amount: "200", currency: "USD", window_start: null, resets_at: null, description: "" },
+    );
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await addDialog();
+    const amount = within(dialog).getByRole("spinbutton", { name: "Amount" });
+    await user.type(amount, "200");
+    expect(await within(dialog).findByText(/^Used so far/)).toBeInTheDocument();
+    refused = true;
+    await user.type(amount, "0");
+    await waitFor(() => expect(within(dialog).queryByText(/^Used so far/)).not.toBeInTheDocument());
+    expect(requests("POST", `${LIMITS}/preview`).at(-1)?.body).toMatchObject({ amount: "2000" });
+    expect(screen.getByRole("region", { name: "Notifications" })).toHaveTextContent(/^$/);
+    expect(within(dialog).getByRole("button", { name: "Add limit" })).toBeEnabled();
+  });
+
   it("adds a weekly budget from Friday 09:00 for one provider and another for the next", async () => {
     signedIn();
     stubProject({ limits: [], models: twoProviders() });

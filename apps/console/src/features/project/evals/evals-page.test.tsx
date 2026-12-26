@@ -341,6 +341,28 @@ describe("EvalsPage", () => {
     expect(await notifications().findByText("Eval Fresh started")).toBeInTheDocument();
   });
 
+  it("says what is wrong where the estimate stands, and leaves it out when there is none, without a notice", async () => {
+    signedIn();
+    projectData({
+      models: [catalogueModel({ id: "cm_gpt", provider: "openai", model_id: "gpt-4o" }), catalogueModel({ id: "cm_o", provider: "openai", model_id: "gpt-5" })],
+    });
+    evalsApi([]);
+    const wrong = "The dataset holds no items; add some first.";
+    let refusal = apiError(400, "invalid_request", wrong, { param: "dataset_id" });
+    on("POST", `${EVALS}/estimate`, () => refusal);
+    const { user } = await renderApp(projectPath("evals?add=true&dataset=dset_support"));
+    const dialog = await screen.findByRole("dialog", { name: /Create eval/ });
+    await user.click(within(dialog).getByRole("button", { name: "Candidate 1" }));
+    await user.click(await screen.findByRole("option", { name: /gpt-4o/ }));
+    expect(await within(dialog).findByText(wrong)).toBeInTheDocument();
+    refusal = apiError(403, "permission_denied", "This demo is read-only; install Kaeso to change it.");
+    await user.click(within(dialog).getByRole("button", { name: "Candidate 1" }));
+    await user.click(await screen.findByRole("option", { name: /gpt-5/ }));
+    await waitFor(() => expect(requests("POST", `${EVALS}/estimate`)).toHaveLength(2));
+    await waitFor(() => expect(within(dialog).queryByText(/Estimating|holds no items|read-only/)).not.toBeInTheDocument());
+    expect(screen.getByRole("region", { name: "Notifications" })).toHaveTextContent(/^$/);
+  });
+
   it("offers no new eval without the right to run one", async () => {
     signedIn({ projectRights: without("evals.run") });
     projectData();

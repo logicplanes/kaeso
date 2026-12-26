@@ -4,6 +4,7 @@ import { AlertDialog, Button, Dialog, Input, Select, Text, Textarea, icons } fro
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { ModelPicker } from "@logicplanes/kaeso-ui/playground";
 import { api, data } from "~/api/client";
+import { isApiError } from "~/api/errors";
 import { fieldError } from "~/api/field-error";
 import type { EvalCreate, EvalView } from "~/api/generated/types";
 import { datasetsQuery } from "~/api/queries/datasets";
@@ -120,7 +121,10 @@ export function NewEvalDialog({
       ),
     enabled: !!body,
     retry: false,
+    meta: { quiet: true },
   });
+  // What the eval itself has wrong is said where the estimate stands; no estimate for any other reason is no news.
+  const unknown = estimate.isError && !(isApiError(estimate.error) && estimate.error.type === "invalid_request");
 
   const start = useApiMutation({
     mutationFn: async () =>
@@ -373,7 +377,7 @@ export function NewEvalDialog({
           onChange={(e) => setConcurrency(e.target.value)}
           error={err("concurrency")}
         />
-        {body && (
+        {body && !unknown && (
           <Text tone={estimate.isError ? "danger" : "secondary"}>
             {estimate.isError
               ? estimate.error.message

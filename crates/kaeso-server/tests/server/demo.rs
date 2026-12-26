@@ -2,6 +2,7 @@
 
 use crate::common;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::SocketAddr;
 
 use axum::body::Body;
@@ -34,6 +35,48 @@ async fn visit(demo: &App) -> String {
         .await
         .expect_status(StatusCode::OK);
     r.cookie().unwrap()
+}
+
+fn is_refused(r: &common::Resp) -> bool {
+    r.status == StatusCode::FORBIDDEN
+        && r.body.pointer("/error/message").and_then(Value::as_str) == Some(READ_ONLY)
+}
+
+// Every row of every table, by table, and every key of this install in Valkey with its value.
+async fn stored(s: &TestServices) -> BTreeMap<String, String> {
+    let tables: Vec<String> = sqlx::query_scalar(
+        "SELECT quote_ident(table_name) FROM information_schema.tables \
+         WHERE table_schema = 'public' AND table_type = 'BASE TABLE'",
+    )
+    .fetch_all(&s.pg)
+    .await
+    .unwrap();
+    assert!(tables.len() > 50, "only {} tables", tables.len());
+    let mut all = BTreeMap::new();
+    for table in tables {
+        let rows: String = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT COALESCE(string_agg(t::text, E'\\n' ORDER BY t::text), '') FROM {table} t"
+        )))
+        .fetch_one(&s.pg)
+        .await
+        .unwrap();
+        all.insert(table, rows);
+    }
+    let mut conn = s.valkey.conn();
+    let keys: Vec<String> = redis::cmd("KEYS")
+        .arg(format!("{}*", s.valkey_prefix))
+        .query_async(&mut conn)
+        .await
+        .unwrap();
+    for key in keys {
+        let value: Option<Vec<u8>> = redis::cmd("DUMP")
+            .arg(&key)
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        all.insert(key, format!("{value:?}"));
+    }
+    all
 }
 
 async fn visit_from(demo: &App, peer: [u8; 4], browser: &str) -> String {
@@ -142,6 +185,132 @@ async fn the_demo_refuses_every_change_but_signing_out() {
     demo.get("/auth/session", &cookie)
         .await
         .expect_status(StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn the_demo_says_what_a_limit_would_have_used_and_stores_nothing() {
+    let (s, app, owner, demo) = demo().await;
+    let project = common::first_project(&app, &owner).await;
+    let cookie = visit(&demo).await;
+    let of_org = format!("/orgs/{}/limits", owner.org_id);
+    let of_project = format!("/orgs/{}/projects/{project}/limits", owner.org_id);
+    for path in [&of_org, &of_project] {
+        demo.get(path, &cookie).await.expect_status(StatusCode::OK);
+    }
+    let before = stored(&s).await;
+    for (path, level) in [(&of_org, None), (&of_project, Some("project"))] {
+        for (kind, period, amount) in [
+            ("spend_budget", "month", "200"),
+            ("spend_budget", "total", "200"),
+            ("token_budget", "day", "5000"),
+            ("request_budget", "week", "100"),
+            ("request_rate", "minute", "60"),
+        ] {
+            let mut limit = json!({ "kind": kind, "period": period, "amount": amount });
+            if let Some(level) = level {
+                limit["level"] = json!(level);
+            }
+            let shown = demo
+                .post(&format!("{path}/preview"), limit.clone(), Some(&cookie))
+                .await
+                .expect_status(StatusCode::OK);
+            assert_eq!(shown.body["amount"], json!(amount), "{:?}", shown.body);
+            let added = demo.post(path, limit, Some(&cookie)).await;
+            assert!(
+                is_refused(&added),
+                "{path} {kind}: {} {:?}",
+                added.status,
+                added.body
+            );
+        }
+        demo.post(&format!("{path}/preview"), json!({}), Some(&cookie))
+            .await
+            .expect_status(StatusCode::BAD_REQUEST);
+    }
+    let after = stored(&s).await;
+    for (what, was) in &before {
+        assert_eq!(after.get(what), Some(was), "{what} changed");
+    }
+    assert_eq!(before.len(), after.len(), "a key was added in Valkey");
+    demo.post(
+        &format!("{of_org}/preview"),
+        json!({ "kind": "request_rate", "period": "minute", "amount": "60" }),
+        None,
+    )
+    .await
+    .expect_status(StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn the_demo_refuses_every_route_it_does_not_name() {
+    let (_s, app, owner, demo) = demo().await;
+    let project = common::first_project(&app, &owner).await;
+    let cookie = visit(&demo).await;
+    let doc = serde_json::to_value(kaeso_server::platform::openapi()).unwrap();
+    let mut open = BTreeSet::new();
+    let mut refused = 0;
+    for (route, item) in doc["paths"].as_object().unwrap() {
+        let path = route
+            .strip_prefix("/platform/v1")
+            .unwrap()
+            .replace("{org}", &owner.org_id)
+            .replace("{project}", &project);
+        for method in [Method::POST, Method::PUT, Method::PATCH, Method::DELETE] {
+            let declared = item.get(method.as_str().to_lowercase()).is_some();
+            // Signing out would end the visit the other routes are asked with.
+            let session = (!path.ends_with("/logout")).then_some(cookie.as_str());
+            let r = demo
+                .call(method.clone(), &path, Some(json!({})), session)
+                .await;
+            if is_refused(&r) {
+                refused += usize::from(declared);
+            } else {
+                open.insert(format!("{method} {route}"));
+            }
+        }
+    }
+    let named = [
+        "POST /platform/v1/auth/demo",
+        "POST /platform/v1/auth/logout",
+        "POST /platform/v1/auth/methods",
+        "POST /platform/v1/me/whats-new/seen",
+        "POST /platform/v1/orgs/{org}/limits/preview",
+        "POST /platform/v1/orgs/{org}/projects/{project}/limits/preview",
+    ];
+    assert_eq!(open, named.map(str::to_owned).into());
+    assert!(refused > 200, "only {refused} changes were tried");
+}
+
+#[tokio::test]
+async fn the_demo_opens_a_route_and_not_what_its_address_ends_with() {
+    let (_s, app, owner, demo) = demo().await;
+    let project = common::first_project(&app, &owner).await;
+    let cookie = visit(&demo).await;
+    let org = &owner.org_id;
+    for path in [
+        format!("/orgs/{org}/anything/limits/preview"),
+        format!("/orgs/{org}/limits/preview/"),
+        format!("/orgs/{org}//limits/preview"),
+        format!("/orgs/{org}/limits/preview/more"),
+        format!("/orgs/{org}/limits%2Fpreview"),
+        format!("/orgs/{org}%2Flimits/preview"),
+        format!("/orgs/{org}%2Fprojects/limits/preview"),
+        format!("/orgs/{org}%2Fprojects%2F{project}/limits/preview"),
+        format!("/orgs/{org}/projects/{project}%2F..%2F{project}/limits/preview"),
+        format!("/orgs/{org}/projects/{project}/keys/limits/preview"),
+        format!("/orgs/{org}/limit%73/preview"),
+        "/limits/preview".to_owned(),
+        "/platform/v1/auth/demo".to_owned(),
+    ] {
+        let r = demo
+            .post(
+                &path,
+                json!({ "kind": "request_rate", "period": "minute", "amount": "60" }),
+                Some(&cookie),
+            )
+            .await;
+        assert!(is_refused(&r), "{path}: {} {:?}", r.status, r.body);
+    }
 }
 
 #[tokio::test]
