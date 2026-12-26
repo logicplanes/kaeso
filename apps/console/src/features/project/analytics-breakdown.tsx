@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { Button, DataTable, Empty, ModelLabel, ProviderBadge, Section, Text, col, icons, type SortingState, Tooltip } from "@logicplanes/kaeso-ui";
-import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
+import { ModelLabel, ProviderBadge, Text, Tooltip } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { keyLogFilter, useSourceNames } from "./sources/names";
@@ -10,15 +8,15 @@ import { ReportedBy } from "./sources/reported-by";
 import { NameOnItsWay } from "~/kaeso/by-id";
 import { partyText, type PartyRef } from "~/kaeso/party";
 import { useProviders } from "~/kaeso/providers";
-import { totalTokens } from "~/kaeso/tokens";
-import { costWidth, PHONE_NAME_MIN_WIDTH, hasMedia, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { bucketLabel, lastDay, type Granularity } from "~/format/buckets";
-import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv, usagePriority, nameLines } from "~/kaeso/usage-table";
+import { nameLines, sortUsage } from "~/kaeso/usage-table";
+import { UsageTable } from "~/kaeso/usage-rows";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { GroupBy } from "~/kaeso/group-by";
 import { useRequestLogs } from "~/auth/session";
 import { keyLabel, serviceAccountName, useKeysById, useParties } from "./keys/party";
-import type { AnalyticsSearch } from "~/kaeso/overview/views";
+import { isTimelineBy, type AnalyticsSearch } from "~/kaeso/overview/views";
+import { useRowChanges } from "~/kaeso/overview/row-changes";
 import { BreakdownLead, breakdownMetrics } from "~/kaeso/overview/breakdown-lead";
 import type { Overview } from "~/kaeso/overview/data";
 import type { MetricId } from "~/kaeso/overview/metrics";
@@ -26,7 +24,6 @@ import { useProjectRights } from "~/auth/rights";
 import { clientLabel } from "~/format/clients";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
-import { columnWidth } from "~/format/text-width";
 import { common } from "~/i18n/common";
 
 type By = NonNullable<AnalyticsSearch["by"]>;
@@ -58,16 +55,6 @@ function branchFilter(key: string, period: { from: string; to: string }): Record
   const branch = key.slice(at + 1);
   return at > 0 ? { ...period, repository: key.slice(0, at), branch } : { ...period, branch };
 }
-
-const LABEL_WIDTH = 200;
-const LABEL_MIN_WIDTH = 120;
-const NUMBER_WIDTH = 88;
-const COST_WIDTH = 96;
-const VALUE_MAX = 168;
-
-const fit = (header: string, values: string[], min: number) => columnWidth(header, values, { min, max: VALUE_MAX });
-
-const NOTABLE_ERROR_RATE = 0.05;
 
 export function Breakdown({
   o,
@@ -110,9 +97,7 @@ export function Breakdown({
   onByChange: (by: NonNullable<AnalyticsSearch["by"]>) => void;
 }) {
   const rights = useProjectRights(org, project);
-  const navigate = useNavigate();
   const logs = useRequestLogs() && rights.has("logs.metadata.view");
-  const [sorting, setSorting] = useState<SortingState>([]);
   const [picked, setMetric] = useState<MetricId>(initial ?? "requests");
   const metric = breakdownMetrics(o).includes(picked) ? picked : "requests";
   const providers = useProviders(org);
@@ -134,7 +119,6 @@ export function Breakdown({
   const waiting = !failed && (loading || (by === "key" && (modelTokens.isLoading || sources.loading)) || (by === "source" && sources.loading));
   const ranked = waiting ? [] : [...rows].sort((a, b) => b.requests - a.requests);
   const sorted = by === "day" ? [...ranked].sort((a, b) => b.key.localeCompare(a.key)) : sortUsage(ranked, [{ id: metric, desc: true }]);
-  const shown = sortUsage(sorted, sorting);
   const memberOf = (key: string) => {
     const [kind, id = ""] = key.split(":");
     return { kind: kind === "service_account" ? "service_account" : "user", id };
@@ -262,118 +246,15 @@ export function Breakdown({
                   : by === "source"
                     ? t("project.overview.source", "Source")
                     : t("project.overview.member", "Member");
-  const cacheHeader = t("project.overview.cacheHit", "Cache hit");
-  const errorsHeader = t("project.overview.errors", "Errors");
-  const cache = col.custom(
-    {
-      id: "cache",
-      header: cacheHeader,
-      size: fit(cacheHeader, [widest.percent(), ...sorted.map((r) => (r.cache_hit_rate == null ? "—" : formatPercent(r.cache_hit_rate, 0)))], NUMBER_WIDTH),
-      priority: by === "route" ? 1 : 3,
-    },
-    (r: UsageRow) => r.cache_hit_rate ?? null,
-    (v: number | null) => (v === null ? "—" : formatPercent(v, 0)),
-    { align: "end" },
-  );
-  const columns = [
-    col.custom(
-      { id: "key", header, size: LABEL_WIDTH, minWidth: phone ? PHONE_NAME_MIN_WIDTH : LABEL_MIN_WIDTH, priority: 1, grow: true },
-      (r: UsageRow) => r.key,
-      (_v, r) => label(r),
-    ),
-    col.custom(
-      {
-        id: "requests",
-        header: common.requests(),
-        size: fit(common.requests(), [widest.count(), ...sorted.map((r) => formatNumber(r.requests))], NUMBER_WIDTH),
-        priority: usagePriority("requests", metric, phone),
-      },
-      (r: UsageRow) => r.requests,
-      (v: number) => formatNumber(v),
-      {
-        align: "end",
-      },
-    ),
-    col.custom(
-      {
-        id: "errors",
-        header: errorsHeader,
-        size: fit(errorsHeader, [widest.count(), ...sorted.map((r) => formatNumber(r.errors))], NUMBER_WIDTH),
-        priority: usagePriority("errors", metric, phone),
-        tone: (r: UsageRow) => (r.errors > 0 && r.errors / r.requests >= NOTABLE_ERROR_RATE ? "danger" : undefined),
-      },
-      (r: UsageRow) => r.errors,
-      (v: number) =>
-        v === 0 ? (
-          <Text tabular tone="secondary">
-            0
-          </Text>
-        ) : (
-          <Text tone="inherit" tabular>
-            {formatNumber(v)}
-          </Text>
-        ),
-      { align: "end" },
-    ),
-    col.custom(
-      {
-        id: "tokens",
-        header: common.tokens(),
-        size: fit(common.tokens(), [widest.tokens(), ...sorted.map((r) => formatTokens(totalTokens(r)))], NUMBER_WIDTH),
-        priority: usagePriority("tokens", metric, phone),
-      },
-      (r: UsageRow) => totalTokens(r),
-      (v: number) => formatTokens(v),
-      {
-        align: "end",
-      },
-    ),
-    ...(by === "route" ? [] : [cache]),
-    ...(showCost
-      ? [
-          col.custom(
-            {
-              id: "cost",
-              header: common.cost(),
-              size: fit(common.cost(), [widest.money(money), ...sorted.map((r) => money.period(r.converted_cost))], costWidth(COST_WIDTH, phone)),
-              priority: 1,
-            },
-            (r: UsageRow) => r.converted_cost ?? "",
-            (_v: string, r: UsageRow) => <UsageCost row={r} money={money} />,
-            { align: "end" },
-          ),
-        ]
-      : []),
-    ...(by === "route" ? [cache] : []),
-    // Media is there from the first frame, a dash for rows without any, rather than arriving with the first row that has some;
-    // it's the first to give way when the table is short of room, so it never hides a metric.
-    col.custom(
-      { id: "media", header: t("kaeso.usage.media.header", "Media"), size: MEDIA_WIDTH, priority: 4 },
-      (r: UsageRow) => mediaSummary(r.media),
-      (v: string) => (v ? <Text truncate>{v}</Text> : <Text tone="secondary">—</Text>),
-    ),
-  ].map((c) => ({ ...c, enableSorting: sortsUsage(String(c.id)), enableResizing: false }));
-  const download = async () => {
+  // By the hour behind a client, a repository or a branch, the days before would be too long a read; a day is held against none.
+  const compared = by !== "day" && !isTimelineBy(by);
+  const changes = useRowChanges(o.comparison, compared ? by : "day", compared);
+  const loadNames = async (all: UsageRow[]) => {
     const [key, party] = await Promise.all([
-      keys.load(by === "key" ? shown.map((r) => r.key).filter(isKey) : []),
-      parties.load(by === "member" ? shown.map((r) => memberOf(r.key)) : []),
+      keys.load(by === "key" ? all.map((r) => r.key).filter(isKey) : []),
+      parties.load(by === "member" ? all.map((r) => memberOf(r.key)) : []),
     ]);
-    saveCsv(
-      `usage-${by}-${from}-${to}.csv`,
-      usageCsv(
-        [
-          { header, value: (r) => labelText(r, { key, party }) },
-          { header: t("project.overview.id", "Id"), value: (r) => r.key },
-          { header: common.requests(), value: (r) => r.requests },
-          { header: t("project.overview.errors", "Errors"), value: (r) => r.errors },
-          { header: common.tokens(), value: (r) => totalTokens(r) },
-          { header: t("project.overview.cacheHit", "Cache hit"), value: (r) => r.cache_hit_rate },
-          ...(showCost ? costColumns(money) : []),
-          ...(hasMedia(shown) ? [{ header: t("kaeso.usage.media.header", "Media"), value: (r: UsageRow) => mediaSummary(r.media) }] : []),
-        ],
-        shown,
-      ),
-    );
+    return (r: UsageRow) => labelText(r, { key, party });
   };
   return (
     <>
@@ -389,53 +270,33 @@ export function Breakdown({
         o={o}
         by={by}
         metric={metric}
-        onMetric={(next) => {
-          setMetric(next);
-          // A phone's table swaps its count for the chosen one: it can't stay sorted by a column that left.
-          if (phone) setSorting([]);
-        }}
+        onMetric={setMetric}
         rows={{ data: ranked, label: rankLabel, href: logs ? logHref : undefined, loading: waiting, failed, onRetry }}
       />
-      <Section
-        title={t("project.overview.breakdown", "Breakdown")}
-        description={
-          showCost
-            ? t("project.overview.breakdownWithCost", "Requests, errors, tokens, cache hits and cost in the period")
-            : t("project.overview.breakdownHint", "Requests, errors, tokens and cache hits in the period")
-        }
-        actions={
-          <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={shown.length === 0} onClick={() => void download()}>
-            {t("project.overview.downloadCsv", "Download CSV")}
-          </Button>
-        }
-      >
-        <DataTable
-          aria-label={t("project.overview.usageBreakdown", "Usage breakdown")}
-          data={shown}
-          columns={columns}
-          getRowId={(r) => r.key}
-          sorting={sorting}
-          onSortingChange={setSorting}
-          manualSorting
-          {...(logs
-            ? {
-                onRowClick: (r: UsageRow) => {
-                  const href = logHref(r);
-                  if (href) void navigate({ href });
-                },
-              }
-            : {})}
-          loading={waiting}
-          error={failed}
-          onRetry={onRetry}
-          empty={<Empty size="compact" title={t("project.overview.noRequests", "No requests in this period")} />}
-        />
-      </Section>
+      <UsageTable
+        aria-label={t("project.overview.usageBreakdown", "Usage breakdown")}
+        heading={header}
+        rows={sorted}
+        name={label}
+        nameText={by === "day" ? (r) => r.key : labelText}
+        loadNames={loadNames}
+        changes={compared && o.compare ? changes : undefined}
+        shares={by !== "day"}
+        cached={by === "route"}
+        tall={by === "route" || by === "branch"}
+        showCost={showCost}
+        money={money}
+        metric={metric}
+        href={logs ? logHref : undefined}
+        file={`usage-${by}-${from}-${to}.csv`}
+        cacheFirst
+        loading={waiting}
+        failed={failed}
+        onRetry={onRetry}
+      />
     </>
   );
 }
-
-const MEDIA_WIDTH = 220;
 
 const SHORT_DIALECTS: Record<string, string> = {
   anthropic_messages: "Messages",

@@ -222,7 +222,11 @@ export const ModelLabel = forwardRef<HTMLSpanElement, ModelLabelProps>(function 
     <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center gap-8", className)}>
       {mark && <NamedTile provider={provider} name={providerDisplayName} model={model} />}
       {wrap ? (
-        <span className={cn("line-clamp-2 min-w-0 text-wrap wrap-anywhere text-fg", name ? "text-body" : "mono text-small")}>{name ?? model}</span>
+        // Two lines: the name's, and its id's under it where the name leaves one free. An id alone breaks anywhere, so two hold most.
+        <span className="flex min-w-0 flex-col overflow-hidden text-body" style={{ maxHeight: "2lh" }}>
+          <span className={cn("line-clamp-2 min-w-0 shrink-0 text-wrap text-fg", name ? "wrap-anywhere" : "mono text-small break-all")}>{name ?? model}</span>
+          {name && stacked && <span className="shrink-0 truncate mono text-caption text-fg-secondary">{model}</span>}
+        </span>
       ) : name && stacked ? (
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-body text-fg">{name}</span>

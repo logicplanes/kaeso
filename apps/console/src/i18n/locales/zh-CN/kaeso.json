@@ -700,5 +700,8 @@
   "kaeso.createKey.platform": "平台 API",
   "kaeso.createKey.someModels": "{count, plural, other {# 个模型}}",
   "kaeso.createKey.someLimits": "{count, plural, other {# 条限额}}",
-  "kaeso.createKey.notNarrowed": "全部，无限额"
+  "kaeso.createKey.notNarrowed": "全部，无限额",
+  "kaeso.usage.failed": "失败",
+  "kaeso.usage.rows": "{count, plural, other {# 行}}",
+  "kaeso.usage.csvAll": "所有行和所有列，包括此处放不下的列"
 }

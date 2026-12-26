@@ -225,7 +225,7 @@ describe("organization analytics", () => {
     const table = await screen.findByLabelText("Nutzung im Detail", { selector: "[role=grid]" });
     await within(table).findByText("137,5 Mio.");
     const header = within(table).getAllByRole("row")[0] as HTMLElement;
-    expect(header.style.gridTemplateColumns).toMatch(/^minmax\([^)]*\) 104px 120px 104px/);
+    expect(header.style.gridTemplateColumns).toMatch(/^minmax\([^)]*\) 104px 104px 88px 96px 120px 104px /);
   });
 
   it("gives Requests room for its header and the sort arrow beside it", async () => {
@@ -298,8 +298,9 @@ describe("organization analytics", () => {
     const tile = (row: HTMLElement | undefined) => (row?.querySelector("[aria-hidden]") as HTMLElement | null)?.style.backgroundColor;
     expect(tile(rows[2])).toMatch(/^var\(--k-swatch-\d+\)$/);
     expect(new Set(rows.slice(0, 3).map(tile)).size).toBe(3);
-    expect(rows[0]).toHaveTextContent("10.0%3");
-    expect(rows[2]).toHaveTextContent("100%5");
+    // Its share, how many failed and the rate.
+    expect(rows[0]).toHaveTextContent("67%310%");
+    expect(rows[2]).toHaveTextContent("11%5100%");
     expect(rows[3]).toHaveTextContent("—");
     expect(within(table).getByRole("link", { name: "Checkout assistant" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
 
@@ -432,8 +433,8 @@ describe("organization analytics", () => {
     await user.click(screen.getByRole("button", { name: "Download CSV" }));
     const csv = async (i: number) => (await (files[i] as Blob).text()).trimEnd().split("\r\n");
     const project = await csv(0);
-    expect(project[0]).toBe("Project,Id,Requests,Errors,Tokens,Cost (USD)");
-    expect(project.slice(1)).toEqual(
+    expect(project[0]).toBe("Project,Id,Requests,Failed,Tokens,Cost (USD),Cache hit,Change,Share,Error rate,Avg tokens,Avg cost");
+    expect(project.slice(1).map((l) => l.split(",").slice(0, 6).join(","))).toEqual(
       desc
         ? ["proj_gone,proj_gone,5,0,150,9", `Checkout assistant,${PROJECT},50,0,150,1`]
         : [`Checkout assistant,${PROJECT},50,0,150,1`, "proj_gone,proj_gone,5,0,150,9"],
@@ -631,7 +632,6 @@ describe("organization analytics", () => {
     await renderApp(`/orgs/${ORG}/analytics?${PERIOD}`);
     const table = await breakdown();
     await within(table).findByRole("link", { name: "Checkout assistant" });
-    expect(screen.getByText("Requests, errors and tokens in the period")).toBeInTheDocument();
     expect(within(table).queryByRole("columnheader", { name: "Cost" })).not.toBeInTheDocument();
     expect(screen.queryAllByText("Cost by project")).toHaveLength(0);
     expect(table).not.toHaveTextContent("$1.00");
@@ -639,7 +639,7 @@ describe("organization analytics", () => {
     const created = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (files.push(b as Blob), "blob:csv"));
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     await userEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-    expect((await (files[0] as Blob).text()).split("\r\n")[0]).toBe("Project,Id,Requests,Errors,Tokens");
+    expect((await (files[0] as Blob).text()).split("\r\n")[0]).toBe("Project,Id,Requests,Failed,Tokens,Cache hit,Change,Share,Error rate,Avg tokens");
     created.mockRestore();
     click.mockRestore();
   });
@@ -650,7 +650,7 @@ describe("organization analytics", () => {
     await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&by=model`);
     const table = await breakdown();
     const empty = await within(table).findByText("No requests in this period");
-    expect(empty.closest("[role=cell]")).toHaveAttribute("aria-colspan", "4");
+    expect(empty.closest("[role=cell]")).toHaveAttribute("aria-colspan", "10");
   });
 
   it("starts all time at the first day with usage and compares with nothing", async () => {

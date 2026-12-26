@@ -5,6 +5,7 @@ import type { TimelineBucket, UsageRow } from "~/api/generated/types";
 import { awaitingFirst } from "~/api/first-answer";
 import { limitsQuery } from "~/api/queries/limits";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
+import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { catalogueQuery } from "~/api/queries/models";
 import { orgMemberByIdQuery } from "~/api/queries/by-id";
 import { orgProjectsQuery } from "~/api/queries/projects";
@@ -19,7 +20,7 @@ import { t } from "~/i18n";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { useProviders } from "~/kaeso/providers";
 import { byBucket, totals } from "~/kaeso/usage-panels";
-import { keyLabel, serviceAccountName, useKeysById, usePartyLabel } from "~/features/project/keys/party";
+import { keyLabel, serviceAccountName, useKeysById, useParties } from "~/features/project/keys/party";
 import { useOrgServiceAccounts } from "~/features/org/party";
 import { useById } from "~/kaeso/by-id";
 import { partyText } from "~/kaeso/party";
@@ -175,7 +176,9 @@ export function useOverview(scope: Scope, search: PeriodSearch, own?: GroupBy) {
   const limits = useQuery({ ...limitsQuery(org, project ?? "", { level: "project" }), enabled: !!project && can("limits.view") });
   const showErrors = !!project && logsOn && can("logs.metadata.view");
   const providers = useProviders(org);
-  const partyLabel = usePartyLabel(org, project ?? "");
+  const parties = useParties(org, project ?? "");
+  // Keys that belong to a model's token, which the project's keys don't list.
+  const modelTokens = useQuery({ ...modelTokensQuery(org, project ?? ""), enabled: own === "key" && !!project && can("keys.all.view") });
 
   const modelName = (key: string, kpmrName?: string | null) => {
     const id = key.split("/").slice(1).join("/");
@@ -183,29 +186,59 @@ export function useOverview(scope: Scope, search: PeriodSearch, own?: GroupBy) {
     return models.data?.find((m) => m.model_id === id && key.startsWith(`${m.provider}/`))?.effective.display_name || kpmrName || id;
   };
   // Keys and people are named by id as they are drawn: a grouping can list hundreds, and a page shows a few of them.
-  const keyLabelled = (id: string): { name: string; waits?: boolean | undefined } => {
+  const isKey = (id: string) => id !== "playground" && !id.startsWith("source:") && !modelTokens.data?.items.some((token) => token.id === id);
+  const keyLabelled = (id: string, find = keys.find): { name: string; waits?: boolean | undefined } => {
     if (id === "playground") return { name: t("project.overview.playground", "Playground") };
     if (id.startsWith("source:")) return { name: sources.asKey(id.slice(7)) };
-    const key = keys.find(id);
+    const token = modelTokens.data?.items.find((x) => x.id === id);
+    if (token) return { name: token.name };
+    if (modelTokens.isLoading) return { name: id, waits: true };
+    const key = find(id);
     return { name: key ? keyLabel(key) : id, waits: key === undefined };
   };
-  const memberLabelled = (k: string): { name: string; waits?: boolean | undefined } => {
+  const partyOf = (k: string) => {
     const [kind, id = ""] = k.split(":");
+    return { kind: kind === "service_account" ? ("service_account" as const) : ("user" as const), id };
+  };
+  const memberLabelled = (k: string, find = { member: orgMembers.find, account: accounts.find }): { name: string; waits?: boolean | undefined } => {
+    const { kind, id } = partyOf(k);
     const sa = kind === "service_account";
     if (project) {
-      const party = partyLabel({ kind: sa ? "service_account" : "user", id });
+      const party = parties.label({ kind, id });
       return { name: sa ? serviceAccountName(party.name) : partyText(party), waits: party.waits };
     }
     if (sa) {
-      const found = accounts.find(id);
+      const found = find.account(id);
       return { name: found ? serviceAccountName(found.name) : t("orgHome.serviceAccount", "Service account"), waits: found === undefined };
     }
     if (id === session.user.id) return { name: t("orgHome.nameYou", "{name} (you)", { name: session.user.name }) };
-    const m = orgMembers.find(id);
+    const m = find.member(id);
     const unknown = orgMembers.failed(id) ? t("orgHome.member", "Member") : t("orgHome.formerMember", "Former member");
     return { name: m ? m.user.name : unknown, waits: m === undefined };
   };
   const projectOf = (id: string) => projects.data?.find((p) => p.id === id);
+  /** Names every row of a grouping, also those the page never drew, for its CSV. */
+  const loadNames = async (dim: Dimension, all: UsageRow[]): Promise<(r: UsageRow) => string> => {
+    const ids = all.map((r) => r.key);
+    if (dim === "key") {
+      const find = await keys.load(ids.filter(isKey));
+      return (r) => keyLabelled(r.key, find).name;
+    }
+    if (dim === "member" && project) {
+      const name = await parties.load(ids.map(partyOf));
+      return (r) => {
+        const p = partyOf(r.key);
+        return p.kind === "service_account" ? serviceAccountName(name(p)) : name(p);
+      };
+    }
+    if (dim === "member") {
+      const of = (kind: string) => ids.map(partyOf).flatMap((p) => (p.kind === kind ? [p.id] : []));
+      const [member, account] = await Promise.all([orgMembers.load(of("user")), accounts.load(of("service_account"))]);
+      // A file is read by others, for whom "(you)" is someone else.
+      return (r) => (r.key === `user:${session.user.id}` ? session.user.name : memberLabelled(r.key, { member, account }).name);
+    }
+    return (r) => (dim === "model" ? modelName(r.key, r.name) : (projectOf(r.key)?.name ?? r.key));
+  };
 
   // Only MCP calls count as tool calls, so their tab shows where there are MCP servers: a list the route loads before
   // the period's numbers, so the tabs are settled from the first frame. Calls in the period count too, for servers
@@ -288,6 +321,7 @@ export function useOverview(scope: Scope, search: PeriodSearch, own?: GroupBy) {
     modelName,
     keyLabelled,
     memberLabelled,
+    loadNames,
     projectOf,
     namesLoading: models.isLoading || projects.isLoading,
     live: to === utcDay(new Date()),

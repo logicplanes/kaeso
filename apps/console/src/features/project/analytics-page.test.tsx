@@ -23,6 +23,9 @@ async function breakdown() {
   return screen.findByRole("grid", { name: "Usage breakdown" });
 }
 const bodyRows = (table: HTMLElement) => within(table).getAllByRole("row").slice(1);
+const headersOf = (table: HTMLElement) => within(table).getAllByRole("columnheader");
+const cellUnder = (table: HTMLElement, header: string, row: HTMLElement | undefined) =>
+  within(row as HTMLElement).getAllByRole("gridcell")[headersOf(table).findIndex((h) => h.textContent === header)] as HTMLElement;
 
 function usage(by: Partial<Record<string, UsageRow[] | Response>> = {}): void {
   on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
@@ -79,7 +82,7 @@ describe("AnalyticsPage", () => {
 
   it.each([
     ["tokens", ["Model", "Tokens", "Cost"]],
-    ["errors", ["Model", "Errors", "Cost"]],
+    ["errors", ["Model", "Failed", "Cost"]],
   ])("shows on a phone the %s its rows are ranked by", async (metric, headers) => {
     onPhone();
     signedIn();
@@ -105,7 +108,7 @@ describe("AnalyticsPage", () => {
     await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model`));
 
     const header = within(await breakdown()).getAllByRole("row")[0] as HTMLElement;
-    expect(header.style.gridTemplateColumns).toBe("minmax(200px, 1fr) 96px 96px 88px 104px 120px 220px");
+    expect(header.style.gridTemplateColumns).toBe("minmax(240px, 1fr) 104px 104px 80px 96px 112px 96px 112px 104px 120px 112px 200px");
   });
 
   it("shows the provider icon for a server that runs Docker Model Runner, never Docker's symbol", async () => {
@@ -137,7 +140,7 @@ describe("AnalyticsPage", () => {
     const table = await screen.findByRole("grid", { name: "Aufschlüsselung der Nutzung" });
     await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("4,51 Mio."));
     const header = within(table).getAllByRole("row")[0] as HTMLElement;
-    expect(header.style.gridTemplateColumns).toBe("minmax(200px, 1fr) 96px 96px 104px 128px 120px 220px");
+    expect(header.style.gridTemplateColumns).toBe("minmax(240px, 1fr) 104px 104px 88px 96px 120px 104px 112px 128px 120px 112px 200px");
   });
 
   it("keeps the cost column's room for a count of requests without a price, whether a row has one or not", async () => {
@@ -147,7 +150,7 @@ describe("AnalyticsPage", () => {
     await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model`));
 
     const header = within(await breakdown()).getAllByRole("row")[0] as HTMLElement;
-    expect(header.style.gridTemplateColumns).toBe("minmax(200px, 1fr) 96px 96px 88px 104px 120px 220px");
+    expect(header.style.gridTemplateColumns).toBe("minmax(240px, 1fr) 104px 104px 80px 96px 112px 96px 112px 104px 120px 112px 200px");
   });
 
   it("keeps the requests beside the count of requests without a price on a phone", async () => {
@@ -352,7 +355,6 @@ describe("AnalyticsPage", () => {
     expect(third).toHaveTextContent("<$0.01");
     expect(within(table).getByRole("columnheader", { name: "Model" })).toBeInTheDocument();
     expect(within(table).getByRole("columnheader", { name: "Cost" })).toBeInTheDocument();
-    expect(screen.getByText("Requests, errors, tokens, cache hits and cost in the period")).toBeInTheDocument();
     expect(requests("GET", USAGE).map((r) => Object.fromEntries(r.query))).toContainEqual({ from: "2026-10-01", to: "2026-10-14", group_by: "model" });
   });
 
@@ -373,17 +375,32 @@ describe("AnalyticsPage", () => {
     await waitFor(() => expect(bodyRows(table)).toHaveLength(4));
     const [first, second, third, fourth] = bodyRows(table);
     expect(first).toHaveTextContent("Responses→ Messages");
-    expect(first).toHaveTextContent("0%");
+    expect(cellUnder(table, "Cache hit", first)).toHaveTextContent(/^0%$/);
     expect(second).toHaveTextContent("Messages→ Messages");
-    expect(second).toHaveTextContent("78%");
+    expect(cellUnder(table, "Cache hit", second)).toHaveTextContent(/^78%$/);
     expect(third).toHaveTextContent("Route not recorded");
-    expect(third).toHaveTextContent("—");
+    expect(cellUnder(table, "Cache hit", third)).toHaveTextContent(/^—$/);
     expect(fourth).toHaveTextContent("Embeddings");
-    expect(fourth).toHaveTextContent("—");
-    expect(fourth).not.toHaveTextContent("0%");
+    expect(cellUnder(table, "Cache hit", fourth)).toHaveTextContent(/^—$/);
     expect(within(table).getByRole("columnheader", { name: "Route" })).toBeInTheDocument();
     expect(within(table).getByRole("columnheader", { name: "Cache hit" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "By route" })).toBeChecked();
+  });
+
+  it.each([
+    [916, ["Route", "Requests", "Change", "Error rate", "Tokens", "Cache hit", "Cost"]],
+    [327, ["Route", "Requests", "Cache hit"]],
+  ])("keeps the cache hit by route in a table %ipx wide, since it is what routes are read for", async (width, headers) => {
+    onPhone(width);
+    if (width > 639) vi.unstubAllGlobals();
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({ route: [usageRow({ key: "anthropic_messages:anthropic_messages:anthropic", requests: 80, cache_hit_rate: 0.78 })] });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=route`));
+    const table = await breakdown();
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    expect(headersOf(table).map((h) => h.textContent)).toEqual(headers);
+    expect(cellUnder(table, "Cache hit", bodyRows(table)[0])).toHaveTextContent(/^78%$/);
   });
 
   it("names media routes and shows what they made, and a cost no price covers as unknown", async () => {
@@ -670,14 +687,19 @@ describe("AnalyticsPage", () => {
     const table = await breakdown();
     await waitFor(() => expect(bodyRows(table)).toHaveLength(3));
     const order = () => bodyRows(table).map((r) => (r.textContent?.includes("Sonnet") ? "sonnet" : r.textContent?.includes("mini") ? "mini" : "x"));
-    expect(within(table).getByRole("columnheader", { name: "Model" })).not.toHaveAttribute("aria-sort");
+    await user.click(within(table).getByRole("button", { name: "Model" }));
+    const byName =
+      within(table).getByRole("columnheader", { name: /Model/ }).getAttribute("aria-sort") === "ascending" ? ["x", "sonnet", "mini"] : ["mini", "sonnet", "x"];
+    expect(order()).toEqual(byName);
+    await user.click(within(table).getByRole("button", { name: "Model" }));
+    expect(order()).toEqual([...byName].reverse());
 
     await user.click(within(table).getByRole("button", { name: "Cost" }));
     const cost = within(table).getByRole("columnheader", { name: /Cost/ });
     expect(order()).toEqual(cost.getAttribute("aria-sort") === "ascending" ? ["sonnet", "mini", "x"] : ["mini", "sonnet", "x"]);
     await user.click(within(table).getByRole("button", { name: "Cost" }));
     expect(order()).toEqual(cost.getAttribute("aria-sort") === "ascending" ? ["sonnet", "mini", "x"] : ["mini", "sonnet", "x"]);
-    await user.click(within(table).getByRole("button", { name: "Errors" }));
+    await user.click(within(table).getByRole("button", { name: "Failed" }));
     expect(order()[0] === "mini" || order()[2] === "mini").toBe(true);
 
     const files: Blob[] = [];
@@ -688,12 +710,13 @@ describe("AnalyticsPage", () => {
     await user.click(within(table).getByRole("button", { name: "Cost" }));
     await user.click(screen.getByRole("button", { name: "Download CSV" }));
     const lines = (await (files[0] as Blob).text()).trimEnd().split("\r\n");
-    expect(lines[0]).toBe("Model,Id,Requests,Errors,Tokens,Cache hit,Cost (USD)");
+    // What stood in the file before keeps its place, for a sheet that reads it by position.
+    expect(lines[0]).toBe("Model,Id,Requests,Failed,Tokens,Cache hit,Cost (USD),Change,Share,Error rate,Avg tokens,Avg cost");
     expect(lines.slice(1).map((l) => l.split(",")[1])).toEqual(
       order().map((o) => ({ sonnet: "anthropic/claude-sonnet-4-5", mini: "openai/gpt-5.4-mini", x: "openai/=gpt-x" })[o]),
     );
     // A name that starts like a formula stays text in a spreadsheet.
-    expect(lines.find((l) => l.includes("gpt-x"))).toBe("'=gpt-x,openai/=gpt-x,20,0,1500,0.25,");
+    expect(lines.find((l) => l.includes("gpt-x"))).toBe("'=gpt-x,openai/=gpt-x,20,0,1500,0.25,,,0.333333,0,75,");
     created.mockRestore();
     click.mockRestore();
   });
@@ -722,7 +745,7 @@ describe("AnalyticsPage", () => {
       const lines = (await (files.at(-1) as Blob).text()).trimEnd().split("\r\n");
       return { header: lines[0], names: lines.slice(1).map((l) => l.split(",")[0]) };
     };
-    expect(await column("day", "13 Oct")).toEqual({ header: "Day,Id,Requests,Errors,Tokens,Cache hit,Media", names: ["13 Oct"] });
+    expect(await column("day", "13 Oct")).toEqual({ header: "Day,Id,Requests,Failed,Tokens,Cache hit,Media,Error rate,Avg tokens", names: ["13 Oct"] });
     expect((await column("key", "checkout-web")).names).toEqual(["checkout-web", "Playground"]);
     expect((await column("member", "Grace Hopper")).names).toEqual(["ci-deploy (service account)", "Grace Hopper"]);
     expect((await column("route", "Route not recorded")).names).toEqual(["Chat → Messages (Anthropic)", "Images", "Route not recorded"]);
@@ -895,7 +918,7 @@ describe("AnalyticsPage", () => {
 
     const table = await breakdown();
     expect(await within(table).findByText("Couldn't load these rows")).toBeInTheDocument();
-    expect(within(table).getByText("Couldn't load these rows").closest("[role=gridcell]")).toHaveAttribute("aria-colspan", "6");
+    expect(within(table).getByText("Couldn't load these rows").closest("[role=gridcell]")).toHaveAttribute("aria-colspan", "10");
   });
 
   it("leaves cost out without the right to see it", async () => {
@@ -908,7 +931,6 @@ describe("AnalyticsPage", () => {
     await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("claude-sonnet-4-5"));
     expect(bodyRows(table)[0]).not.toHaveTextContent("Claude Sonnet 4.5");
     expect(within(table).queryByRole("columnheader", { name: "Cost" })).not.toBeInTheDocument();
-    expect(screen.getByText("Requests, errors, tokens and cache hits in the period")).toBeInTheDocument();
     expect(screen.queryByText("Cost by model")).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/projects/:project/models")).toHaveLength(0);
   });
@@ -1179,7 +1201,7 @@ describe("the analytics views", () => {
     const table = await screen.findByRole("grid", { name: "Modelle im Zeitraum" });
     await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("129,9 Tsd."));
     const header = within(table).getAllByRole("row")[0] as HTMLElement;
-    expect(header.style.gridTemplateColumns).toBe("minmax(220px, 1fr) 96px 96px 88px 120px 104px 112px 128px 120px 112px 180px");
+    expect(header.style.gridTemplateColumns).toBe("minmax(240px, 1fr) 104px 104px 88px 96px 120px 104px 112px 128px 120px 112px 200px");
   });
 
   it("lets Media give way first when the Models view is short of room, so it never hides a metric", async () => {
@@ -1202,7 +1224,92 @@ describe("the analytics views", () => {
     const table = await screen.findByRole("grid", { name: "Modelle im Zeitraum" });
     await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("129,9 Tsd."));
     const header = within(table).getAllByRole("row")[0] as HTMLElement;
-    expect(header.style.gridTemplateColumns).toBe("minmax(220px, 1fr) 96px 96px 88px 120px 104px 112px 128px 120px 112px");
+    expect(header.style.gridTemplateColumns).toBe("minmax(240px, 1fr) 104px 104px 88px 96px 120px 104px 112px 128px 120px");
+  });
+
+  it.each([
+    [1084, ["Models", "Requests", "Change", "Share", "Failed", "Error rate", "Tokens", "Cache hit", "Cost"]],
+    [916, ["Models", "Requests", "Change", "Share", "Error rate", "Tokens", "Cost"]],
+    [640, ["Models", "Requests", "Change", "Cost"]],
+  ])("gives way column by column in a table %ipx wide, instead of squeezing them, and the CSV keeps them all", async (width, headers) => {
+    onPhone(width);
+    vi.unstubAllGlobals();
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => ({
+      data:
+        query.get("group_by") !== "model"
+          ? []
+          : query.get("from") === "2026-10-01"
+            ? [
+                usageRow({
+                  key: "anthropic/claude-sonnet-4-5",
+                  requests: 300,
+                  errors: 30,
+                  input_tokens: 600,
+                  output_tokens: 300,
+                  cost: "3",
+                  converted_cost: "3",
+                }),
+                usageRow({ key: "openai/gpt-5.4-mini", requests: 100, input_tokens: 100, output_tokens: 0, cost: null, converted_cost: null }),
+              ]
+            : [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 200 })],
+    }));
+    const files: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (files.push(b as Blob), "blob:csv"));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe("usage-model-2026-10-01-2026-10-14.csv");
+    });
+    const { user } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    const table = await screen.findByRole("grid", { name: "Models in the period" });
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
+    expect(headersOf(table).map((h) => h.textContent)).toEqual(headers);
+    expect(screen.getByText("2 rows")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Download CSV" }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    expect((await (files[0] as Blob).text()).trimEnd().split("\r\n")).toEqual([
+      "Models,Id,Requests,Failed,Tokens,Cache hit,Cost (USD),Change,Share,Error rate,Avg tokens,Avg cost",
+      "Claude Sonnet 4.5,anthropic/claude-sonnet-4-5,300,30,900,0,3,0.5,0.75,0.1,3,0.01",
+      "gpt-5.4-mini,openai/gpt-5.4-mini,100,0,100,0,,New,0.25,0,1,",
+    ]);
+  });
+
+  it("sorts by the change, what is new last whichever way", async () => {
+    signedIn();
+    projectData();
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+      if (query.get("group_by") !== "model") return { data: [] };
+      const rows = query.get("from") === "2026-10-01" ? { new: 900, up: 300, down: 100 } : { up: 200, down: 200 };
+      return { data: Object.entries(rows).map(([id, requests]) => usageRow({ key: `openai/${id}`, requests })) };
+    });
+    const { user } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    const table = await screen.findByRole("grid", { name: "Models in the period" });
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(3));
+    const order = () => bodyRows(table).map((r) => /new|up|down/.exec(r.textContent ?? "")?.[0]);
+    expect(order()).toEqual(["new", "up", "down"]);
+    const seen = [];
+    for (let i = 0; i < 2; i++) {
+      await user.click(within(table).getByRole("button", { name: "Change" }));
+      seen.push(order().join(" "));
+    }
+    expect(seen.sort()).toEqual(["down up new", "up down new"]);
+    // A share orders as its requests do.
+    await user.click(within(table).getByRole("button", { name: "Share" }));
+    expect(["new up down", "down up new"]).toContain(order().join(" "));
+  });
+
+  it("on a phone, puts a model's id under its name", async () => {
+    onPhone();
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({ model: [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 12 })] });
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    const table = await screen.findByRole("grid", { name: "Models in the period" });
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    expect(within(table).getByText("claude-sonnet-4-5").parentElement).toBe(within(table).getByText("Claude Sonnet 4.5").parentElement);
   });
 
   it("keeps the period and the breakdown's grouping when it moves between views", async () => {
