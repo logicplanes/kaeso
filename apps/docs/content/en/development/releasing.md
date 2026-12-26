@@ -330,14 +330,14 @@ A release waits for a Mac with an Apple processor twice: in **Checks**, for this
 
 ### Publish the package manifests
 
-A release carries `kaeso-cli-X.Y.Z-package-manifests.tar.gz`: a Homebrew formula, a Scoop manifest and the winget manifests of `Logicplanes.KaesoCLI`, filled in with the release's addresses and checksums from the templates in `crates/kaeso-cli/packaging`. The workflow publishes none of them. To offer a release through a package manager, download the archive and put its files where that manager reads them:
+A release carries `kaeso-cli-X.Y.Z-package-manifests.tar.gz`: a Homebrew formula, a Scoop manifest and the winget manifests of `Logicplanes.KaesoCLI`, filled in with the release's addresses and checksums from the templates in `crates/kaeso-cli/packaging`. The Release workflow publishes the Homebrew formula to `logicplanes/homebrew-tap` after a stable release, so `brew install logicplanes/tap/kaeso` installs it. A pre-release does not replace that formula. To offer a release through Scoop or winget, download the archive and put its files where that manager reads them:
 
 ```bash
 gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'kaeso-cli-*-package-manifests.tar.gz'
 tar -xzf kaeso-cli-0.2.0-package-manifests.tar.gz
 ```
 
-- `homebrew/kaeso.rb` goes into the `Formula` folder of a tap.
+- `homebrew/kaeso.rb` is what that workflow puts in `Formula/kaeso.rb`.
 - `scoop/kaeso.json` goes into the `bucket` folder of a bucket.
 - The files in `winget` go into `manifests/l/Logicplanes/KaesoCLI/0.2.0` of a pull request to `microsoft/winget-pkgs`.
 
