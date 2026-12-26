@@ -2,6 +2,7 @@
 
 use crate::common;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
@@ -9,6 +10,7 @@ use common::v1::{Answer, Env, call, call_app, chat, messages};
 use futures::stream::FuturesUnordered;
 use futures::{FutureExt, StreamExt};
 use kaeso_core::id::RequestId;
+use kaeso_store::valkey::Invalidation;
 use kaeso_testkit::mock_provider::Gate;
 use secrecy::ExposeSecret;
 use serde_json::{Value, json};
@@ -1931,6 +1933,7 @@ async fn a_bounded_request_waits_until_the_token_rate_has_room_for_it() {
             succeeded: true,
             requests: 1,
             tool_calls: 0,
+            write: uuid::Uuid::nil(),
         },
     )
     .await
@@ -2452,6 +2455,462 @@ async fn a_counter_built_while_usage_is_written_counts_it_once() {
         assert_eq!(next.await.status, StatusCode::OK);
         used(&env, lim["id"].as_str().unwrap(), "56").await;
     }
+}
+
+// Two gateways of one install that listen to each other, as `serve` starts them.
+async fn beside(env: &Env, own: &[(&str, &str)]) -> common::App {
+    use kaeso_server::services::limits::others;
+    let second = env.second_gateway_with(own).await;
+    for state in [&env.app.state, &second.state] {
+        others::listen(state);
+        common::eventually("the gateway listening", || async {
+            state.others.is_listening()
+        })
+        .await;
+    }
+    second
+}
+
+async fn ask_at(app: &common::App, key: &str) -> StatusCode {
+    let body = capped("Hi", MOCK_OUTPUT_TOKENS);
+    call_app(app, "/v1/messages", Some(key), true, Some(body))
+        .await
+        .status
+}
+
+#[tokio::test]
+async fn a_rebuilt_counter_holds_what_another_gateway_has_not_written_yet() {
+    for window in [
+        json!({ "period": "total" }),
+        json!({ "period": "hour", "rolling": 5 }),
+    ] {
+        let env = common::v1::env(None, None).await;
+        let second = beside(&env, &[]).await;
+        let (secret, id) = key_of(&env, "k", json!({})).await;
+        let mut body = total_of(&id, 1000);
+        body.as_object_mut()
+            .unwrap()
+            .extend(window.as_object().unwrap().clone());
+        let lim = limit(&env, body).await;
+        for _ in 0..3 {
+            assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+        }
+        second.state.in_flight.settled().await;
+        lose_counters(&env).await;
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+        used(&env, lim["id"].as_str().unwrap(), "112").await;
+        // Its usage went out once: nothing is left to write, and nothing was written twice.
+        assert!(second.state.usage.is_empty());
+        written(&env).await;
+        lose_counters(&env).await;
+        used(&env, lim["id"].as_str().unwrap(), "112").await;
+    }
+}
+
+// A gateway that has answered may write again before the asker reads, for a third one's question.
+#[tokio::test]
+async fn a_charge_kept_with_a_write_the_answer_did_not_name_counts_once() {
+    for (window, slot) in [
+        (json!({ "period": "total" }), None),
+        (json!({ "period": "hour", "rolling": 5 }), Some("r5")),
+    ] {
+        let env = common::v1::env(None, None).await;
+        let second = env.second_gateway().await;
+        let (secret, id) = key_of(&env, "k", json!({})).await;
+        let mut body = total_of(&id, 1000);
+        body.as_object_mut()
+            .unwrap()
+            .extend(window.as_object().unwrap().clone());
+        let lim = limit(&env, body).await;
+        assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+        second.state.in_flight.settled().await;
+        kaeso_server::services::usage::flush(&second.state)
+            .await
+            .unwrap();
+        lose_counters(&env).await;
+        // PostgreSQL has the write; its charge was kept while a counter was built.
+        let write = *second.state.usage.latest_writes().last().unwrap();
+        let now = kaeso_core::clock::Clock::now(&env.app.clock).unix_timestamp();
+        let raw: kaeso_core::id::LimitId = lim["id"].as_str().unwrap().parse().unwrap();
+        let window = slot.unwrap_or("total");
+        let key = env
+            .app
+            .state
+            .valkey
+            .key(&format!("lim:{}:{window}", raw.uuid()));
+        let field = match slot {
+            Some(_) => format!("{}:{write}", now / 3600 * 3600),
+            None => write.to_string(),
+        };
+        let mut conn = env.services.valkey.conn();
+        let _: () = redis::cmd("HSET")
+            .arg(key)
+            .arg("w")
+            .arg("another gateway")
+            .arg(format!("w:{field}"))
+            .arg(28)
+            .arg(format!("wn:{field}"))
+            .arg(1)
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+        used(&env, lim["id"].as_str().unwrap(), "56").await;
+    }
+}
+
+// Every request of a wave finds the counter missing; what the other gateway used since the last
+// loss must be in it, whichever request's question it is built from.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_wave_after_each_loss_builds_a_counter_with_what_the_other_gateway_used_since() {
+    let env = common::v1::env(None, None).await;
+    let second = beside(&env, &[]).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1_000_000)).await;
+    let mut asked = 0;
+    for _ in 0..5 {
+        assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+        second.state.in_flight.settled().await;
+        lose_counters(&env).await;
+        let wave = (0..20)
+            .map(|_| ask(&env, &secret))
+            .collect::<FuturesUnordered<_>>();
+        let answers: Vec<Answer> = wave.collect().await;
+        assert!(answers.iter().all(|a| a.status == StatusCode::OK));
+        env.app.state.in_flight.settled().await;
+        asked += 21;
+        let counted = (asked * TOKENS).to_string();
+        used(&env, lim["id"].as_str().unwrap(), &counted).await;
+    }
+}
+
+#[tokio::test]
+async fn a_question_that_cannot_be_put_is_made_good_by_a_later_raise() {
+    let valkey = common::flaky_valkey::FlakyValkey::start().await;
+    let env = common::v1::env(None, Some(&[("KAESO_VALKEY_URL", valkey.url.as_str())])).await;
+    let direct = kaeso_testkit::services::valkey_url();
+    let second = beside(&env, &[("KAESO_VALKEY_URL", direct.as_str())]).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+    second.state.in_flight.settled().await;
+    lose_counters(&env).await;
+    valkey.refuse("usage-asks");
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    used(&env, lim["id"].as_str().unwrap(), "28").await;
+
+    kaeso_server::services::usage::flush(&second.state)
+        .await
+        .unwrap();
+    tokio::time::sleep(kaeso_server::services::limits::RAISED_AFTER).await;
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+}
+
+// PostgreSQL is away when the counter is to be compared once more.
+#[tokio::test]
+async fn a_raise_that_fails_is_made_again() {
+    let (pg, env) = on_flaky_postgres().await;
+    let direct = env.services.pg_url.expose_secret().to_owned();
+    // It doesn't know the question, as releases before this one.
+    let older = env
+        .second_gateway_with(&[("KAESO_POSTGRES_URL", direct.as_str())])
+        .await;
+    common::eventually("the older gateway listening", || async {
+        older.state.caches.is_subscribed()
+    })
+    .await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask_at(&older, &secret).await, StatusCode::OK);
+    older.state.in_flight.settled().await;
+    lose_counters(&env).await;
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    used(&env, lim["id"].as_str().unwrap(), "28").await;
+    kaeso_server::services::usage::flush(&older.state)
+        .await
+        .unwrap();
+
+    let later = kaeso_server::services::limits::RAISED_AFTER + Duration::from_secs(7);
+    pg.cut();
+    tokio::time::sleep(later).await;
+    pg.restore();
+    common::eventually("PostgreSQL being there again", || async {
+        env.app.state.pg.acquire().await.is_ok()
+    })
+    .await;
+    used(&env, lim["id"].as_str().unwrap(), "28").await;
+    tokio::time::sleep(later).await;
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+}
+
+// The console reads a rolling budget's whole counter, also while it is built, and after a gateway of
+// an older release built it, which leaves the mark in it.
+#[tokio::test]
+async fn a_marked_counter_still_says_what_its_budget_has_used() {
+    let env = common::v1::env(None, None).await;
+    let state = &env.app.state;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let window = json!({ "level": "key", "key": id, "kind": "token_budget", "period": "hour", "rolling": 5, "amount": 1000 });
+    let ids = [
+        limit(&env, window).await["id"].clone(),
+        limit(&env, total_of(&id, 1000)).await["id"].clone(),
+    ];
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    state.in_flight.settled().await;
+    lose_counters(&env).await;
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    let limits = kaeso_server::services::limits::project_limits(state, project.uuid())
+        .await
+        .unwrap();
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    kaeso_server::services::limits::hear_others(state, limits.iter(), at).await;
+    for id in &ids {
+        used(&env, id.as_str().unwrap(), "28").await;
+    }
+
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    let mut conn = env.services.valkey.conn();
+    for l in limits.iter() {
+        let left: i64 = redis::cmd("HSETNX")
+            .arg(state.valkey.key(&l.counter(at)))
+            .arg("w")
+            .arg(1)
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(left, 1, "the build took the mark away");
+    }
+    for id in &ids {
+        used(&env, id.as_str().unwrap(), "56").await;
+    }
+}
+
+async fn budgets_of_many_keys(env: &Env, n: usize) -> Arc<Vec<kaeso_core::limits::Limit>> {
+    for i in 0..n {
+        let (_, id) = key_of(env, &format!("k{i}"), json!({})).await;
+        limit(env, total_of(&id, 1_000_000)).await;
+    }
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    let limits = kaeso_server::services::limits::project_limits(&env.app.state, project.uuid())
+        .await
+        .unwrap();
+    assert_eq!(limits.len(), n);
+    limits
+}
+
+// Valkey stops answering once the first of many budgets is marked. Each request waits for its own
+// answer, not for those of the requests before it.
+#[tokio::test]
+async fn budgets_marked_while_valkey_hangs_wait_no_longer_than_one_of_them() {
+    let valkey =
+        kaeso_testkit::faults::FaultProxy::start(&kaeso_testkit::services::valkey_url()).await;
+    let url = valkey.url(&kaeso_testkit::services::valkey_url());
+    let env = common::v1::env(None, Some(&[("KAESO_VALKEY_URL", url.as_str())])).await;
+    let limits = budgets_of_many_keys(&env, 12).await;
+    let state = &env.app.state;
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    // Nothing but the marks names a counter here.
+    valkey.freeze_answers_to("lim:", 1);
+    let began = tokio::time::Instant::now();
+    let heard = futures::future::join_all(
+        limits
+            .iter()
+            .map(|l| kaeso_server::services::limits::hear_others(state, [l], at)),
+    )
+    .await;
+    assert!(
+        began.elapsed() < Duration::from_secs(4),
+        "{:?}",
+        began.elapsed()
+    );
+    assert!(heard.iter().all(|h| h.missing > 0), "{heard:?}");
+}
+
+#[tokio::test]
+async fn budgets_missing_at_the_same_moment_share_their_questions() {
+    use kaeso_server::services::limits::{hear_others, others};
+    let env = common::v1::env(None, None).await;
+    let second = beside(&env, &[]).await;
+    let limits = budgets_of_many_keys(&env, 12).await;
+    let state = &env.app.state;
+    let mut channel = second.state.valkey.subscribe(others::CHANNEL);
+    assert_eq!(channel.recv().await, Some(Invalidation::Connected));
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    let heard = futures::future::join_all(limits.iter().map(|l| hear_others(state, [l], at))).await;
+    // This test listens in and never answers, so it passes for one gateway that is silent.
+    assert!(heard.iter().all(|h| h.missing == 1), "{heard:?}");
+    // Everything sent before this has arrived when this has.
+    state.valkey.ask(others::CHANNEL, "end").await.unwrap();
+    let mut asked = 0;
+    loop {
+        match channel.recv().await {
+            Some(Invalidation::Message(m)) if m == "end" => break,
+            Some(Invalidation::Message(m)) => asked += usize::from(m.starts_with("ask:")),
+            other => panic!("{other:?}"),
+        }
+    }
+    assert_eq!(asked, 1, "the twelve shared one");
+    // Their marks are in place, so charges are kept until the counters are built.
+    let mut conn = env.services.valkey.conn();
+    for l in limits.iter() {
+        let key = state.valkey.key(&l.counter(at));
+        let marked: bool = redis::cmd("HEXISTS")
+            .arg(key)
+            .arg("w")
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        assert!(marked);
+    }
+}
+
+#[tokio::test]
+async fn a_gateway_answers_every_question_that_came_before_a_write_with_that_one() {
+    use kaeso_server::services::limits::others;
+    let env = common::v1::env(None, None).await;
+    let second = beside(&env, &[]).await;
+    let mut channel = second.state.valkey.subscribe(others::CHANNEL);
+    assert_eq!(channel.recv().await, Some(Invalidation::Connected));
+    let nonces: Vec<String> = (0..5).map(|_| uuid::Uuid::now_v7().to_string()).collect();
+    let asker = uuid::Uuid::now_v7();
+    let mut asks = redis::pipe();
+    for n in &nonces {
+        asks.cmd("PUBLISH")
+            .arg(second.state.valkey.key(others::CHANNEL))
+            .arg(format!("ask:{asker}:{n}"));
+    }
+    let mut conn = env.services.valkey.conn();
+    let _: () = asks.query_async(&mut conn).await.unwrap();
+    // Both gateways answer each question once.
+    let mut answers = 0;
+    let mut told: Vec<String> = Vec::new();
+    while told.len() < 2 * nonces.len() {
+        let Some(Invalidation::Message(m)) = channel.recv().await else {
+            panic!("the channel ended");
+        };
+        if let Some(rest) = m.strip_prefix("wrote:") {
+            answers += 1;
+            let (asked, _) = rest.split_once(':').unwrap();
+            told.extend(asked.split(',').map(str::to_owned));
+        }
+    }
+    assert!(answers <= 4, "{answers} answers to five questions");
+    let mut expected = [nonces.clone(), nonces].concat();
+    expected.sort();
+    told.sort();
+    assert_eq!(told, expected);
+}
+
+#[tokio::test]
+async fn a_gateway_of_an_older_release_is_not_waited_for_and_its_usage_raised_later() {
+    use kaeso_server::services::limits::{self, others};
+    let env = common::v1::env(None, None).await;
+    // It listens to invalidations alone, as releases before this one do.
+    let older = env.second_gateway().await;
+    let state = &env.app.state;
+    others::listen(state);
+    common::eventually("both gateways listening", || async {
+        state.others.is_listening() && older.state.caches.is_subscribed()
+    })
+    .await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask_at(&older, &secret).await, StatusCode::OK);
+    older.state.in_flight.settled().await;
+    lose_counters(&env).await;
+    let began = tokio::time::Instant::now();
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    assert!(began.elapsed() < Duration::from_millis(900));
+    used(&env, lim["id"].as_str().unwrap(), "28").await;
+
+    kaeso_server::services::usage::flush(&older.state)
+        .await
+        .unwrap();
+    tokio::time::sleep(limits::RAISED_AFTER).await;
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+}
+
+#[tokio::test]
+async fn a_request_that_ends_elsewhere_while_a_counter_is_built_counts_in_it() {
+    let env = common::v1::env(None, None).await;
+    let second = beside(&env, &[]).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+
+    let mut gate = env.mock.gate();
+    let body = held_at(&gate, "Hi");
+    let elsewhere = call_app(&second, "/v1/messages", Some(&secret), true, Some(body));
+    let build = async {
+        gate.wait_for(1).await;
+        env.app.state.in_flight.settled().await;
+        lose_counters(&env).await;
+        // The build has read PostgreSQL and waits for a request of its own gateway.
+        let finishing = env.app.state.charging.finishing().await;
+        let next = ask(&env, &secret);
+        tokio::pin!(next);
+        let waits = || env.app.state.charging.finishing().now_or_never().is_none();
+        while !waits() {
+            tokio::select! {
+                r = &mut next => panic!("answered before its counter was built: {}", r.text()),
+                () = tokio::time::sleep(Duration::from_millis(1)) => {}
+            }
+        }
+        gate.open();
+        let kept = async || {
+            let mut conn = env.services.valkey.conn();
+            let fields: Vec<String> = redis::cmd("HKEYS")
+                .arg(total_counter(&env, &lim))
+                .query_async(&mut conn)
+                .await
+                .unwrap();
+            fields.iter().any(|f| f.starts_with("w:"))
+        };
+        common::eventually("the other gateway's charge being kept", kept).await;
+        drop(finishing);
+        assert_eq!(next.await.status, StatusCode::OK);
+    };
+    let (r, ()) = tokio::join!(elsewhere, build);
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    used(&env, lim["id"].as_str().unwrap(), "84").await;
+}
+
+#[tokio::test]
+async fn a_gateway_that_does_not_answer_is_waited_for_once_and_its_usage_raised_later() {
+    use kaeso_server::services::limits;
+    let env = common::v1::env(None, None).await;
+    let pg =
+        common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
+    let second = beside(&env, &[("KAESO_POSTGRES_URL", pg.url.as_str())]).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+    second.state.in_flight.settled().await;
+    // Its PostgreSQL doesn't answer, so neither does it.
+    pg.freeze_the_answer_to(b"usage_writes");
+    let mut waited = Vec::new();
+    for _ in 0..2 {
+        lose_counters(&env).await;
+        let began = tokio::time::Instant::now();
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+        waited.push(began.elapsed());
+    }
+    assert!(waited[0] >= Duration::from_millis(900), "{waited:?}");
+    assert!(waited[1] < Duration::from_millis(900), "{waited:?}");
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+
+    // It writes after all, and the counter is raised to that once.
+    kaeso_server::services::usage::flush(&second.state)
+        .await
+        .unwrap();
+    tokio::time::sleep(limits::RAISED_AFTER).await;
+    used(&env, lim["id"].as_str().unwrap(), "84").await;
+    let state = &env.app.state;
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    let limits = limits::project_limits(state, project.uuid()).await.unwrap();
+    let l = limits.first().unwrap();
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    assert!(!limits::raise(state, project.uuid(), l, at).await.unwrap());
 }
 
 #[tokio::test]

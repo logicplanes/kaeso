@@ -343,6 +343,7 @@ pub async fn run(
     let beat = crate::jobs::spawn_all(&state, &shutdown);
     let flushing = CancellationToken::new();
     spawn_usage_flusher(state.clone(), shutdown.clone(), flushing.clone());
+    crate::services::limits::others::listen(&state);
     crate::services::usage::spool::spawn_replay(state.clone());
     crate::services::logs::spawn_writer(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::otel::spawn_exporter(state.clone(), shutdown.clone(), flushing.clone());

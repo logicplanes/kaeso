@@ -40,6 +40,7 @@ pub struct Inner {
     pub usage: crate::services::usage::Batch,
     pub distrusted: crate::services::limits::Distrusted,
     pub rebuilds: crate::services::limits::Rebuilds,
+    pub others: crate::services::limits::others::Others,
     pub charging: crate::services::limits::Charging,
     pub logs: crate::services::logs::Buffer,
     /// The trace exporter, when `otel.endpoint` is set.
@@ -172,6 +173,7 @@ impl AppState {
             usage: crate::services::usage::Batch::new(journal),
             distrusted: crate::services::limits::Distrusted::default(),
             rebuilds: crate::services::limits::Rebuilds::default(),
+            others: crate::services::limits::others::Others::default(),
             charging: crate::services::limits::Charging::default(),
             logs: crate::services::logs::Buffer::default(),
             otel,
