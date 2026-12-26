@@ -2606,6 +2606,43 @@ async fn a_question_that_cannot_be_put_is_made_good_by_a_later_raise() {
     used(&env, lim["id"].as_str().unwrap(), "56").await;
 }
 
+// PostgreSQL is away when the counter is to be compared once more.
+#[tokio::test]
+async fn a_raise_that_fails_is_made_again() {
+    let (pg, env) = on_flaky_postgres().await;
+    let direct = env.services.pg_url.expose_secret().to_owned();
+    // It doesn't know the question, as releases before this one.
+    let older = env
+        .second_gateway_with(&[("KAESO_POSTGRES_URL", direct.as_str())])
+        .await;
+    common::eventually("the older gateway listening", || async {
+        older.state.caches.is_subscribed()
+    })
+    .await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask_at(&older, &secret).await, StatusCode::OK);
+    older.state.in_flight.settled().await;
+    lose_counters(&env).await;
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    used(&env, lim["id"].as_str().unwrap(), "28").await;
+    kaeso_server::services::usage::flush(&older.state)
+        .await
+        .unwrap();
+
+    let later = kaeso_server::services::limits::RAISED_AFTER + Duration::from_secs(7);
+    pg.cut();
+    tokio::time::sleep(later).await;
+    pg.restore();
+    common::eventually("PostgreSQL being there again", || async {
+        env.app.state.pg.acquire().await.is_ok()
+    })
+    .await;
+    used(&env, lim["id"].as_str().unwrap(), "28").await;
+    tokio::time::sleep(later).await;
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+}
+
 async fn budgets_of_many_keys(env: &Env, n: usize) -> Arc<Vec<kaeso_core::limits::Limit>> {
     for i in 0..n {
         let (_, id) = key_of(env, &format!("k{i}"), json!({})).await;
