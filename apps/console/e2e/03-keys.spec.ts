@@ -139,44 +139,42 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
   const card = page.locator('[data-app-frame="screen"] main');
   await expect(sheet.getByRole("link", { name: "See requests" })).toBeVisible();
 
-  const place = (of: Locator) =>
-    of.evaluate((el) => {
-      const { top, right, bottom, left } = el.getBoundingClientRect();
-      return { top, right, bottom, left };
-    });
-  const corners = (of: Locator) => of.evaluate((el) => ((s) => [s.borderTopRightRadius, s.borderBottomRightRadius])(getComputedStyle(el)));
+  const place = async (of: Locator) => {
+    const box = (await of.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    return { top: box.y, right: box.x + box.width, bottom: box.y + box.height, left: box.x };
+  };
+  const corner = "border-top-right-radius";
+  const foot = "border-bottom-right-radius";
+  await expect.poll(async () => Math.round((await place(sheet)).right - (await place(card)).right)).toBe(0);
   const [lies, under] = [await place(sheet), await place(card)];
-  expect([lies.top - under.top, lies.right - under.right, lies.bottom - under.bottom].map(Math.round)).toEqual([0, 0, 0]);
-  expect(await corners(sheet)).toEqual(await corners(card));
-  await page.evaluate(() => {
-    document.documentElement.style.setProperty("--k-shell-corner", "18px");
-  });
-  expect(await corners(sheet), "in the app for Mac").toEqual(["18px", "18px"]);
+  expect([lies.top - under.top, lies.bottom - under.bottom].map(Math.round)).toEqual([0, 0]);
+  await expect(card).toHaveCSS(corner, "12px");
+  await expect(sheet).toHaveCSS(corner, "12px");
+  await expect(sheet).toHaveCSS(foot, "12px");
+  await page.evaluate(`document.documentElement.style.setProperty("--k-shell-corner", "18px")`);
+  await expect(sheet, "in the app for Mac").toHaveCSS(corner, "18px");
+  await expect(sheet, "in the app for Mac").toHaveCSS(foot, "18px");
 
   const icon = (name: string) => place(sheet.getByRole("button", { name, exact: true }).locator("svg"));
   expect(Math.abs((await icon("Key actions")).right - (await icon("Close")).right), "Key actions under Close").toBeLessThanOrEqual(3);
   const requests = await place(sheet.getByRole("link", { name: "See requests" }).locator("svg"));
   expect(Math.abs(requests.left - (await place(sheet.locator("dt").first())).left), "See requests under the labels").toBeLessThanOrEqual(3);
 
-  /** How light one point of the page beside the sheet and one of the sheet are, 0 to 255. */
+  /** How light a point of the page beside the sheet and one of the sheet are, 0 to 255. */
   const light = async () => {
     const shot = (await page.screenshot()).toString("base64");
-    const at = [4, lies.left + 6].map((x) => ({ x, y: 450 }));
-    return page.evaluate(
-      async ({ shot, at }) => {
-        const image = new Image();
-        image.src = `data:image/png;base64,${shot}`;
-        await image.decode();
-        const canvas = document.createElement("canvas");
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const drawing = canvas.getContext("2d");
-        drawing?.drawImage(image, 0, 0);
-        const scale = image.width / innerWidth;
-        return at.map(({ x, y }) => drawing?.getImageData(x * scale, y * scale, 1, 1).data[1] ?? 0);
-      },
-      { shot, at },
-    );
+    return page.evaluate<number[]>(`(async () => {
+      const image = new Image();
+      image.src = "data:image/png;base64,${shot}";
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const drawing = canvas.getContext("2d");
+      drawing.drawImage(image, 0, 0);
+      const scale = image.width / innerWidth;
+      return [4, ${lies.left + 6}].map((x) => drawing.getImageData(x * scale, 450 * scale, 1, 1).data[1]);
+    })()`);
   };
   const before = await light();
   await sheet.getByRole("button", { name: "Key actions" }).click();
