@@ -1,7 +1,4 @@
 {
-  "format.access.both": "Inference + platform",
-  "format.access.inference": "Inference",
-  "format.access.platform": "Platform",
   "format.audit.action.agentAuthorize": "Agent authorized",
   "format.audit.action.agentOrgAccessRevoke": "Organization closed to an agent",
   "format.audit.action.agentProtectionUpdate": "A project's agent protection changed",

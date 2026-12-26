@@ -72,7 +72,7 @@ describe("KeysPage", () => {
     const row = async (name: RegExp) => within(await screen.findByRole("gridcell", { name }));
     expect((await row(/expiring-soon/)).getByText("Expires in 5 days")).toHaveClass("text-warning-text");
     // The id and the owner need the line under the name; what the key may do is in its sheet.
-    expect((await row(/expiring-soon/)).queryByText(/Inference \+ platform/)).toBeNull();
+    expect((await row(/expiring-soon/)).queryByText(/Platform API/)).toBeNull();
     expect((await row(/replaced/)).getByText(/^Replaced; stops/)).toHaveClass("text-warning-text");
     expect((await row(/old-key/)).getByText("Expired")).toHaveClass("text-danger-text");
     expect((await row(/checkout-web/)).queryByText(/Expires/)).toBeNull();

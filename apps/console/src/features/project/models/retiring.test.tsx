@@ -101,7 +101,7 @@ describe("retiring models", () => {
     setUp([]);
     const answers: Record<string, () => void> = {};
     const held = (name: string, value: unknown) => () => new Promise((resolve) => (answers[name] = () => resolve(value)));
-    on("GET", "orgs/:org/projects/:project/aliases", held("aliases", { data: [], has_more: false, next_cursor: null }));
+    on("GET", "orgs/:org/projects/:project/aliases", held("aliases", { data: [], has_more: false, next_cursor: null, unreadable: [] }));
     on("GET", RETIRING, held("retiring", { data: [retiringModel()], soon: 1 }));
     vi.useFakeTimers({ shouldAdvanceTime: true });
     onTestFinished(() => void vi.useRealTimers());

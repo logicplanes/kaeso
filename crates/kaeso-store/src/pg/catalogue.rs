@@ -763,20 +763,21 @@ pub async fn update_alias(
     }
 }
 
+/// Removes an alias and gives its name and its route as stored, which this release may not be able
+/// to read.
 pub async fn delete_alias(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
     id: Uuid,
-) -> Result<bool, StoreError> {
+) -> Result<Option<(String, serde_json::Value)>, StoreError> {
     Ok(sqlx::query!(
-        "DELETE FROM aliases WHERE project_id = $1 AND id = $2",
+        "DELETE FROM aliases WHERE project_id = $1 AND id = $2 RETURNING name, route",
         project_id,
         id
     )
-    .execute(db)
+    .fetch_optional(db)
     .await?
-    .rows_affected()
-        == 1)
+    .map(|r| (r.name, r.route)))
 }
 
 pub async fn delete_aliases(

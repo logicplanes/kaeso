@@ -45,7 +45,7 @@ export const docs = {
   KeyDisplay: {
     description: "A redacted key: mono 13, a word badge for any state but active, a copy of the redacted form, and its access in an outline badge.",
     props: {
-      access: '"Inference", "Platform", or both.',
+      access: '"Models", "Platform API", or both.',
       copy: "Hide the copy circle.",
       redacted: "The redacted key as the API returns it: sk-kso-AbC123…wxyz",
       state: "The key's state; disabled, expired and archived keys are shown dimmed.",

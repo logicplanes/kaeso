@@ -1,7 +1,4 @@
 {
-  "format.access.both": "Inferenz + Plattform",
-  "format.access.inference": "Inferenz",
-  "format.access.platform": "Plattform",
   "format.audit.action.aliasCreate": "Alias erstellt",
   "format.audit.action.aliasDelete": "Alias gelöscht",
   "format.audit.action.aliasUpdate": "Alias geändert",

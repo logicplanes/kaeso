@@ -10,11 +10,11 @@ import zhCN from "../../i18n/locales/zh-CN.js";
 describe("KeyDisplay", () => {
   it("names each access", () => {
     const { rerender } = render(<KeyDisplay redacted="sk-kso-AbC1…wxyz" access="inference" copy={false} />);
-    expect(screen.getByText("Inference")).toBeInTheDocument();
+    expect(screen.getByText("Models")).toBeInTheDocument();
     rerender(<KeyDisplay redacted="sk-kso-AbC1…wxyz" access="platform" copy={false} />);
-    expect(screen.getByText("Platform")).toBeInTheDocument();
+    expect(screen.getByText("Platform API")).toBeInTheDocument();
     rerender(<KeyDisplay redacted="sk-kso-AbC1…wxyz" access="both" copy={false} />);
-    expect(screen.getByText("Inference + platform")).toBeInTheDocument();
+    expect(screen.getByText("Models and Platform API")).toBeInTheDocument();
   });
 });
 

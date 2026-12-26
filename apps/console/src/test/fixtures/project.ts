@@ -18,6 +18,7 @@ import type {
   RetiringUsage,
   SearchHit,
   ServiceAccountView,
+  UnreadableAliasView,
   UsageRow,
 } from "~/api/generated/types";
 import { NOW, ORG, PROJECT, USER, roles } from "~/test/fixtures";
@@ -322,6 +323,7 @@ export interface ProjectData {
   limits?: LimitView[];
   models?: CatalogueModelView[];
   aliases?: AliasView[];
+  unreadableAliases?: UnreadableAliasView[];
   retiring?: RetiringModelView[];
   soon?: number;
   sources?: ExternalSourceView[];
@@ -370,7 +372,7 @@ export function projectData(d: ProjectData = {}): void {
   );
   on("GET", "orgs/:org/projects/:project/models", page(d.models ?? []));
   on("GET", "orgs/:org/projects/:project/sources", page(d.sources ?? []));
-  on("GET", "orgs/:org/projects/:project/aliases", page(d.aliases ?? []));
+  on("GET", "orgs/:org/projects/:project/aliases", { ...page(d.aliases ?? []), unreadable: d.unreadableAliases ?? [] });
   on("GET", "orgs/:org/projects/:project/deprecations", { data: d.retiring ?? [], soon: d.soon ?? 0 });
   on("GET", "orgs/:org/projects/:project/model-lifecycle", { move_on_shutdown: false, serve_replacement: false });
   on("GET", "orgs/:org/projects/:project/members/:user/models", access());

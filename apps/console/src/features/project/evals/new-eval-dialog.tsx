@@ -225,6 +225,7 @@ export function NewEvalDialog({
                 </div>
                 <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
                   <Select
+                    fullWidth
                     label={t("project.evals.prompt", "Prompt")}
                     options={[
                       { value: NONE, label: t("project.evals.noPrompt", "None: the item's own messages") },
@@ -236,6 +237,7 @@ export function NewEvalDialog({
                   />
                   {prompt && (
                     <Select
+                      fullWidth
                       label={t("project.evals.version", "Version")}
                       options={[
                         ...(production
@@ -274,16 +276,16 @@ export function NewEvalDialog({
           </Text>
           {scorers.map((s, i) => (
             <div key={i} className="flex flex-col gap-8">
-              <div className="flex items-end gap-8">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-8 gap-y-12 sm:grid-cols-[minmax(0,1fr)_120px_auto]">
                 <Select
-                  className="min-w-0 flex-1"
+                  fullWidth
                   label={t("project.evals.scorerN", "Scorer {n}", { n: i + 1 })}
                   options={SCORER_TYPES.map((type) => ({ value: type, label: scorerName(type) }))}
                   value={s.type}
                   onValueChange={(v) => setScorer(i, { type: v as ScorerType })}
                 />
                 <Input
-                  className="w-120"
+                  className="col-span-2 sm:col-span-1"
                   label={t("project.evals.threshold", "Passes at")}
                   inputMode="decimal"
                   placeholder={formatNumber(s.type === "judge" ? 0.5 : 1)}
@@ -292,6 +294,7 @@ export function NewEvalDialog({
                   error={err(`scorers[${i}].threshold`)}
                 />
                 <Button
+                  className="col-start-2 row-start-1 sm:col-start-3"
                   variant="ghost"
                   icon={icons.delete}
                   aria-label={t("project.evals.removeScorer", "Remove scorer {n}", { n: i + 1 })}

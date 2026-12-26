@@ -19,7 +19,6 @@ use crate::platform::access::Ctx;
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
-use crate::platform::pagination::List;
 use crate::platform::params::Path;
 use crate::services::catalogue as service;
 use crate::services::measurements;
@@ -65,6 +64,53 @@ pub struct RouteModel {
     pub target: Option<String>,
 }
 
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(description = "The project's aliases.")]
+pub struct AliasList {
+    #[doc = "The aliases."]
+    pub data: Vec<AliasView>,
+    #[doc = "Whether more items follow: never, the list is complete."]
+    pub has_more: bool,
+    #[doc = "Always `null`."]
+    pub next_cursor: Option<String>,
+    #[doc = "The aliases a newer version of Kaeso saved with a step or a rule this\n\
+        one doesn't know. Requests that name one are refused until Kaeso is\n\
+        updated or the alias is deleted."]
+    pub unreadable: Vec<UnreadableAliasView>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(description = "An alias whose route only a newer version of Kaeso can read.")]
+pub struct UnreadableAliasView {
+    #[doc = "Id."]
+    pub id: AliasId,
+    #[doc = "The name apps send as `model`."]
+    #[schema(example = "chat-default")]
+    pub name: String,
+    #[doc = "Every model the stored route names."]
+    pub models: Vec<RouteModel>,
+}
+
+async fn named_models(state: &AppState, project: uuid::Uuid) -> ApiResult<Catalogue> {
+    let entries = catalogue::list(&state.pg, project).await?;
+    Ok(Catalogue::new(
+        entries
+            .iter()
+            .map(catalogue::EntryRow::entry)
+            .collect::<Result<_, _>>()?,
+        Vec::new(),
+    ))
+}
+
+fn route_model(models: &Catalogue, id: CatalogueModelId) -> RouteModel {
+    RouteModel {
+        catalogue_model_id: id,
+        target: models
+            .model(id)
+            .map(|e| format!("{}/{}", e.provider, e.model_id)),
+    }
+}
+
 async fn views(
     state: &AppState,
     project: uuid::Uuid,
@@ -78,14 +124,7 @@ async fn views(
             .or_default()
             .push((*id, name));
     }
-    let entries = catalogue::list(&state.pg, project).await?;
-    let domain = Catalogue::new(
-        entries
-            .iter()
-            .map(catalogue::EntryRow::entry)
-            .collect::<Result<_, _>>()?,
-        Vec::new(),
-    );
+    let domain = named_models(state, project).await?;
     let loaded = state.kpmr.current();
     Ok(rows
         .into_iter()
@@ -103,12 +142,7 @@ async fn views(
                 .route
                 .models_in_order()
                 .into_iter()
-                .map(|id| RouteModel {
-                    catalogue_model_id: id,
-                    target: domain
-                        .model(id)
-                        .map(|e| format!("{}/{}", e.provider, e.model_id)),
-                })
+                .map(|id| route_model(&domain, id))
                 .collect(),
             name: a.name,
             route: a.route,
@@ -266,19 +300,40 @@ pub async fn create(
     summary = "The project's aliases.",
     tag = "models",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
-    responses((status = 200, body = List<AliasView>))
+    responses((status = 200, body = AliasList))
 )]
 pub async fn list(
     State(state): State<AppState>,
     ctx: Ctx,
     Path(_p): Path<(String, String)>,
-) -> ApiResult<Json<List<AliasView>>> {
+) -> ApiResult<Json<AliasList>> {
     let project = ctx.project()?.project.id;
-    let rows = catalogue::list_aliases(&state.pg, project).await?.readable;
+    let stored = catalogue::list_aliases(&state.pg, project).await?;
     let names = catalogue::alias_names(&state.pg, project).await?;
-    Ok(Json(List::complete(
-        views(&state, project, rows, &names).await?,
-    )))
+    let unreadable = if stored.unreadable.is_empty() {
+        Vec::new()
+    } else {
+        let models = named_models(&state, project).await?;
+        stored
+            .unreadable
+            .into_iter()
+            .map(|a| UnreadableAliasView {
+                id: AliasId::from_uuid(a.id),
+                models: a
+                    .models
+                    .into_iter()
+                    .map(|id| route_model(&models, id))
+                    .collect(),
+                name: a.name,
+            })
+            .collect()
+    };
+    Ok(Json(AliasList {
+        data: views(&state, project, stored.readable, &names).await?,
+        has_more: false,
+        next_cursor: None,
+        unreadable,
+    }))
 }
 
 async fn alias_row(state: &AppState, ctx: &Ctx, id: &str) -> ApiResult<AliasRow> {
@@ -387,7 +442,7 @@ pub async fn update(
 #[utoipa::path(
     delete,
     path = "/orgs/{org}/projects/{project}/aliases/{alias}",
-    summary = "Removes an alias.",
+    summary = "Removes an alias, also one only a newer version of Kaeso can read.",
     tag = "models",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("alias" = AliasId, Path)),
     responses((status = 204))
@@ -398,18 +453,19 @@ pub async fn delete(
     Path((_o, _p, id)): Path<(String, String, String)>,
 ) -> ApiResult<StatusCode> {
     ensure_active(&ctx, MODELS_ARCHIVED)?;
-    let row = alias_row(&state, &ctx, &id).await?;
+    let id: AliasId = id.parse().map_err(|_| ApiError::not_found("alias"))?;
+    let project = ctx.project()?.project.id;
     let mut tx = state.pg.begin().await?;
-    if !catalogue::delete_alias(&mut *tx, row.project_id, row.id).await? {
-        return Err(ApiError::not_found("alias"));
-    }
+    let (name, route) = catalogue::delete_alias(&mut *tx, project, id.uuid())
+        .await?
+        .ok_or_else(|| ApiError::not_found("alias"))?;
     ctx.audit(Some(ctx.org()?.id()), Action::AliasDelete)
-        .target("alias", AliasId::from_uuid(row.id))
-        .before(audited(&row.name, &row.route))
+        .target("alias", id)
+        .before(serde_json::json!({ "name": name, "route": route }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
-    service::forget(&state, row.project_id).await;
+    service::forget(&state, project).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

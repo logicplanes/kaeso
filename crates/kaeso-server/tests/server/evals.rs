@@ -1067,7 +1067,7 @@ async fn a_key_starts_evals_only_with_its_own_inference_and_model_access() {
     assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
     assert_eq!(
         r.body["error"]["message"],
-        "This key has no inference access; use a key with inference access to run evals."
+        "This key can't call models; use one that can to run evals."
     );
 
     let models = env

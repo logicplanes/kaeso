@@ -308,7 +308,7 @@ export function EditLimitDialog({
       footer={
         <>
           {onRemove && (
-            <Button variant="danger-secondary" className="mr-auto" disabled={update.isPending} onClick={onRemove}>
+            <Button variant="danger-secondary" className="mr-auto foot:basis-full" disabled={update.isPending} onClick={onRemove}>
               {t("kaeso.limits.remove", "Remove limit")}
             </Button>
           )}

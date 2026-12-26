@@ -598,7 +598,7 @@ async fn work(state: AppState, plan: Arc<Plan>, first: EvalResult, _working: fli
 }
 
 // A run started with a key calls models without the key signing in again, so each step reads
-// the key: one disabled, archived, expired or without inference access ends its runs.
+// the key: one disabled, archived, expired or no longer calling models ends its runs.
 async fn key_may_call(
     state: &AppState,
     run: &Run,
