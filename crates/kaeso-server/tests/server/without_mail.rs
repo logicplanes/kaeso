@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
 use axum::http::{Method, StatusCode};
 use kaeso_server::services::invites::{OperatorInvite, operator_link};
 use kaeso_server::services::users::{OperatorPassword, operator_password_link};
