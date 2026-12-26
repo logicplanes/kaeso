@@ -294,3 +294,143 @@ async fn weights_are_listed_checked_and_kept_per_project() {
     ask(&env, "Hi").await;
     assert_eq!(used(&env), OPENAI_SECRET, "no key assigned: the default");
 }
+
+async fn new_caller(env: &Env, name: &str) -> String {
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/projects/{}/keys", env.owner.org_id, env.project),
+            json!({ "name": name }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    r.body["secret"].as_str().unwrap().to_owned()
+}
+
+// The keys in the order the project tries them: `first` at priority 1, `second` at 2.
+async fn in_order(env: &Env, first: &str, second: &str) {
+    for (key, priority) in [(first, 1), (second, 2)] {
+        let r = assign(
+            env,
+            key,
+            json!({ "projects": [env.project], "priorities": { env.project.clone(): priority } }),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+        assert_eq!(r.body["projects"][0]["priority"], priority);
+    }
+}
+
+#[tokio::test]
+async fn every_caller_starts_on_the_lowest_priority_and_moves_on_only_while_that_key_waits() {
+    let (env, first, second) = pool().await;
+    let mut callers = vec![env.key.clone()];
+    for i in 0..7 {
+        callers.push(new_caller(&env, &format!("Caller {i}")).await);
+    }
+    for (ahead, behind, leads, follows, failure) in [
+        (&first, &second, FIRST, SECOND, "invalid-api-key-401"),
+        (&second, &first, SECOND, FIRST, "rate-limit-tokens-429"),
+    ] {
+        in_order(&env, ahead, behind).await;
+        for key in &callers {
+            let r = call(
+                &env,
+                "/v1/chat/completions",
+                Some(key),
+                false,
+                Some(chat("gpt-4o", "Hi")),
+            )
+            .await;
+            assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+            assert_eq!(used(&env), leads, "every caller starts on the same key");
+        }
+
+        let r = ask(&env, &format!("Hi [mock:key-fail={leads} {failure}]")).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        assert_eq!(used(&env), follows, "the next priority answers");
+        for key in &callers {
+            call(
+                &env,
+                "/v1/chat/completions",
+                Some(key),
+                false,
+                Some(chat("gpt-4o", "Hi")),
+            )
+            .await;
+            assert_eq!(used(&env), follows, "the key waits for every caller");
+        }
+        env.app.clock.advance(time::Duration::minutes(6));
+        ask(&env, "Hi").await;
+        assert_eq!(used(&env), leads, "after its wait the first key is back");
+    }
+}
+
+#[tokio::test]
+async fn priorities_are_listed_checked_and_kept_until_changed() {
+    let (env, first, second) = pool().await;
+    let r = assign(
+        &env,
+        &first,
+        json!({ "projects": [env.project], "priorities": { env.project.clone(): 100 } }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["projects"][0]["priority"], 100);
+    assert_eq!(r.body["projects"][0]["weight"], 1);
+    for (priorities, message) in [
+        (json!({ env.project.clone(): 0 }), "A priority is 1 to 100."),
+        (
+            json!({ env.project.clone(): 101 }),
+            "A priority is 1 to 100.",
+        ),
+        (
+            json!({ "proj_00000000000000000000000000": 2 }),
+            "`proj_00000000000000000000000000` is not one of the key's `projects`.",
+        ),
+    ] {
+        let r = assign(
+            &env,
+            &first,
+            json!({ "projects": [env.project], "priorities": priorities }),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{message}: {:?}", r.body);
+        assert_eq!(r.body["error"]["message"], message);
+        assert_eq!(r.body["error"]["param"], "priorities");
+    }
+    for (key, projects, kept) in [
+        (&first, json!([env.project]), json!(100)),
+        (&second, json!([env.project]), json!(1)),
+        (&first, json!([]), Value::Null),
+        (&first, json!([env.project]), json!(1)),
+    ] {
+        let r = assign(&env, key, json!({ "projects": projects })).await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+        assert_eq!(r.body["projects"][0]["priority"], kept);
+    }
+}
+
+// What a realtime session, a batch or a video job uses, which stay on one key.
+#[tokio::test]
+async fn the_projects_first_key_is_the_lowest_priority_then_the_one_assigned_first() {
+    use kaeso_store::pg::credentials::{key_in_use, resolve};
+    let (env, first, second) = pool().await;
+    let pg = &env.app.state.pg;
+    let (org, project) = (common::uuid(&env.owner.org_id), common::uuid(&env.project));
+    let picked = async || {
+        let key = resolve(pg, org, project, "openai").await.unwrap().unwrap();
+        let in_use = key_in_use(pg, org, project, "openai")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(key.id, in_use.id);
+        key.id
+    };
+    assert_eq!(picked().await, common::uuid(&first));
+    in_order(&env, &second, &first).await;
+    assert_eq!(picked().await, common::uuid(&second));
+    in_order(&env, &first, &second).await;
+    assert_eq!(picked().await, common::uuid(&first));
+}

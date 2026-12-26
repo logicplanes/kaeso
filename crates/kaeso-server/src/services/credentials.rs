@@ -44,8 +44,8 @@ pub struct Resolved {
     /// The endpoint of the resource a key of a provider whose keys each belong to one resource
     /// calls, such as an Azure resource's `https://example.openai.azure.com`.
     pub endpoint: Option<String>,
-    /// The keys the project draws from for the provider, with their weights; set on the key a
-    /// project resolves first, empty on the others.
+    /// The keys the project draws from for the provider, with their priorities and weights; set on
+    /// the key a project resolves first, empty on the others.
     pub pool: Vec<kaeso_store::pg::credentials::PoolMember>,
     keyless: bool,
     last_touched: AtomicI64,

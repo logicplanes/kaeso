@@ -105,7 +105,7 @@ Ein ChatGPT-Konto bedient Anfragen nach den Regeln von OpenAI für die Nutzung v
 - Kaeso lässt die Felder weg, die ein Abo ablehnt: `temperature`, `top_p`, die Limits für Ausgabe und Tool-Aufrufe, `metadata`, `truncation`, Benutzer-IDs und die anderen [Einschränkungen der Vorschau](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
 - Das Ausgabelimit der App gilt trotzdem: Kaeso beendet die Antwort selbst, sobald die geschätzte Ausgabe das Limit erreicht, wie das Modell es bei `max_tokens` täte, und beendet die Arbeit des Abos daran.
 - Bilder, Sprachausgabe, Transkriptionen, Embeddings und Token-Zählungen brauchen einen API-Schlüssel; für das Konto lehnt Kaeso sie ab, bevor etwas gesendet wird, und der Fehler sagt das.
-- Ist das Nutzungslimit des Abos erreicht, erhalten Apps eine `429`, die auf die [Nutzungseinstellungen von ChatGPT](https://chatgpt.com/settings/usage) verweist.
+- Ist das Nutzungslimit des Abos erreicht, gehen Anfragen zum nächsten Schlüssel des Projekts. Ohne weiteren Schlüssel erhalten Apps eine `429`, die auf die [Nutzungseinstellungen von ChatGPT](https://chatgpt.com/settings/usage) verweist.
 - **Verfügbarkeit prüfen** bietet nur die Modelle an, die das Konto für sein Abo listet.
 
 ### Mit einem Grok-Konto anmelden
@@ -128,13 +128,14 @@ Jeder Anbieter hat einen Standardschlüssel, den jedes Projekt ohne zugewiesenen
 
 Um einigen Projekten einen anderen Schlüssel zu geben, wählen Sie **Projekten zuweisen** im Menü dieses Schlüssels und wählen Sie die Projekte. Sie nutzen dann für diesen Anbieter diesen Schlüssel statt des Standards.
 
-Ein Projekt kann mehrere Schlüssel eines Anbieters nutzen, etwa Konten, deren Rate-Limits sich addieren, oder Azure-Ressourcen in mehreren Regionen: Weisen Sie ihm jeden davon zu. Kaeso verteilt die Anfragen des Projekts dann darauf:
+Ein Projekt kann mehrere Schlüssel eines Anbieters nutzen, etwa Konten, deren Rate-Limits sich addieren, oder Azure-Ressourcen in mehreren Regionen: Weisen Sie ihm jeden davon zu. Kaeso verteilt die Anfragen des Projekts dann darauf oder nutzt die Schlüssel nacheinander:
 
 - **Jeder Aufrufer behält seinen Schlüssel.** Jeder Aufrufer, nach seinem API-Schlüssel, Dienstkonto oder Mitglied, zieht einen der Schlüssel des Projekts und behält ihn, damit der Prompt-Cache des Anbieters weiter wirkt.
-- **Gewichtungen.** Ein Schlüssel mit höherer **Gewichtung in** dem Projekt wird von mehr Aufrufern gezogen, im Verhältnis der Gewichtungen von 1 bis 100.
-- **Ausweichen.** Wird ein Schlüssel abgelehnt, ist er abgemeldet, ohne Guthaben oder rate-limitiert, geht die Anfrage an den nächsten Schlüssel des Projekts, bevor ein Alias auf ein anderes Modell ausweicht. Der Schlüssel wartet dann: bei einem Rate-Limit bis zum `retry-after` des Anbieters, sonst fünf Minuten.
+- **Prioritäten.** Jeder Aufrufer beginnt mit den Schlüsseln, die die kleinste Zahl als **Priorität in** dem Projekt haben, von 1 bis 100. Schlüssel mit einer höheren Zahl antworten, wenn keiner von diesen es kann. Um einen Schlüssel vor dem nächsten aufzubrauchen, geben Sie dem ersten Priorität 1, dem zweiten 2 und so weiter.
+- **Gewichtungen.** Unter Schlüsseln gleicher Priorität wird einer mit höherer **Gewichtung in** dem Projekt von mehr Aufrufern gezogen, im Verhältnis der Gewichtungen von 1 bis 100.
+- **Ausweichen.** Wird ein Schlüssel abgelehnt, ist er abgemeldet, ohne Guthaben oder rate-limitiert, geht die Anfrage an den nächsten Schlüssel des Projekts, bevor ein Alias auf ein anderes Modell ausweicht. Der Schlüssel wartet dann: bei einem Rate-Limit bis zum `retry-after` des Anbieters, sonst fünf Minuten. Eine Anfrage, die das Konto des Schlüssels nicht bedient, etwa Embeddings mit einem ChatGPT-Abo, geht ebenfalls weiter, ohne Wartezeit.
 - **Auf jedem Gateway gleich.** Jedes Gateway einer Installation sieht dieselbe Ziehung und dieselben wartenden Schlüssel.
-- **Video-Jobs.** Nach ihnen fragt Kaeso später, daher nutzen sie den zuerst zugewiesenen Schlüssel des Projekts.
+- **Ein Schlüssel für längere Arbeiten.** Video-Jobs, Batches und Realtime-Sitzungen bleiben beim ersten Schlüssel des Projekts: dem mit der kleinsten Prioritätszahl, bei mehreren dem zuerst zugewiesenen.
 
 ## Schlüssel ersetzen, umbenennen oder löschen
 

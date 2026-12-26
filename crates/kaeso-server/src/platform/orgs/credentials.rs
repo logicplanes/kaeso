@@ -36,8 +36,14 @@ pub struct CredentialProject {
     pub name: String,
     #[doc = "Its picture; `null` without one."]
     pub avatar_url: Option<String>,
+    #[doc = "The key's priority in the project's pool for the provider, 1 to 100: keys with\n\
+        a lower number are tried first, and the others when those can't answer, such\n\
+        as while they are refused, out of credit or rate limited."]
+    #[schema(example = 1)]
+    pub priority: u8,
     #[doc = "The key's weight in the project's pool for the provider, 1 to 100: a caller\n\
-        draws a key with a chance of its weight over the pool's total."]
+        draws a key with a chance of its weight over the total of the keys with the\n\
+        same priority."]
     #[schema(example = 1)]
     pub weight: u8,
 }
@@ -190,6 +196,7 @@ impl CredentialView {
                     id: ProjectId::from_uuid(a.project_id),
                     name: a.project_name.clone(),
                     avatar_url: crate::platform::views::avatar_url(a.project_avatar.as_deref()),
+                    priority: u8::try_from(a.priority).unwrap_or(1),
                     weight: u8::try_from(a.weight).unwrap_or(1),
                 })
                 .collect(),
@@ -353,6 +360,10 @@ pub struct CredentialAssign {
         the other keys assigned to it, so its requests draw from all of them; a\n\
         project with none uses the provider's default."]
     pub projects: Vec<ProjectId>,
+    #[doc = "The key's priority in some of these projects' pools, 1 to 100, the lowest\n\
+        number tried first; a project left out keeps the one it has, and starts with 1."]
+    #[serde(default)]
+    pub priorities: std::collections::BTreeMap<ProjectId, u8>,
     #[doc = "The key's weight in some of these projects' pools, 1 to 100; 1 for a project\n\
         left out."]
     #[serde(default)]
@@ -1557,7 +1568,7 @@ pub async fn make_default(
     put,
     path = "/orgs/{org}/credentials/{credential}/projects",
     summary = "Sets the projects that draw from a key for its provider instead of the\n\
-    default, with the key's weight in each project's pool.",
+    default, with the key's priority and weight in each project's pool.",
     tag = "orgs",
     params(("org" = OrgId, Path), ("credential" = CredentialId, Path)),
     request_body = CredentialAssign,
@@ -1589,27 +1600,35 @@ pub async fn assign(
             ),
         ));
     }
-    if let Some(project) = req.weights.keys().find(|p| !wanted.contains(&p.uuid())) {
-        return Err(ApiError::invalid(
-            "weights",
-            format!("`{project}` is not one of the key's `projects`."),
-        ));
+    for (param, given) in [("priorities", &req.priorities), ("weights", &req.weights)] {
+        if let Some(project) = given.keys().find(|p| !wanted.contains(&p.uuid())) {
+            return Err(ApiError::invalid(
+                param,
+                format!("`{project}` is not one of the key's `projects`."),
+            ));
+        }
+    }
+    if req.priorities.values().any(|p| !(1..=100).contains(p)) {
+        return Err(ApiError::invalid("priorities", "A priority is 1 to 100."));
     }
     if req.weights.values().any(|w| !(1..=100).contains(w)) {
         return Err(ApiError::invalid("weights", "A weight is 1 to 100."));
     }
-    let projects: Vec<(Uuid, i16)> = wanted
+    credentials::lock_provider(&mut tx, org, &before.provider).await?;
+    let held = credentials::assignments(&mut *tx, org, Some(id)).await?;
+    let projects: Vec<credentials::Assignment> = wanted
         .into_iter()
         .map(|p| {
-            let weight = req
-                .weights
-                .get(&ProjectId::from_uuid(p))
-                .copied()
-                .unwrap_or(1);
-            (p, i16::from(weight))
+            let project = ProjectId::from_uuid(p);
+            let kept = held.iter().find(|a| a.project_id == p);
+            let given = req.priorities.get(&project).copied().map(i16::from);
+            credentials::Assignment {
+                project_id: p,
+                priority: given.or(kept.map(|a| a.priority)).unwrap_or(1),
+                weight: i16::from(req.weights.get(&project).copied().unwrap_or(1)),
+            }
         })
         .collect();
-    credentials::lock_provider(&mut tx, org, &before.provider).await?;
     credentials::set_assignments(&mut tx, org, &before.provider, id, &projects).await?;
     let after = view(&mut tx, org, id).await?;
     ctx.audit(Some(ctx.org()?.id()), Action::CredentialAssign)

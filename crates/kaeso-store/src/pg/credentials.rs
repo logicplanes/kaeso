@@ -88,13 +88,23 @@ pub struct AssignmentRow {
     pub project_id: Uuid,
     pub project_name: String,
     pub project_avatar: Option<String>,
+    pub priority: i16,
     pub weight: i16,
 }
 
-/// One key of the pool a project draws from for a provider, with its weight.
+/// One key of the pool a project draws from for a provider, with its priority and weight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PoolMember {
     pub credential_id: Uuid,
+    pub priority: i16,
+    pub weight: i16,
+}
+
+/// A project that draws from a key, with the key's priority and weight in its pool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Assignment {
+    pub project_id: Uuid,
+    pub priority: i16,
     pub weight: i16,
 }
 
@@ -403,7 +413,7 @@ pub async fn assignments(
 ) -> Result<Vec<AssignmentRow>, StoreError> {
     Ok(sqlx::query_as!(
         AssignmentRow,
-        "SELECT a.credential_id, a.project_id, p.name AS project_name, p.avatar AS project_avatar, a.weight \
+        "SELECT a.credential_id, a.project_id, p.name AS project_name, p.avatar AS project_avatar, a.priority, a.weight \
          FROM project_provider_keys a \
          JOIN projects p ON p.id = a.project_id \
          WHERE a.org_id = $1 AND ($2::uuid IS NULL OR a.credential_id = $2) ORDER BY lower(p.name), p.id",
@@ -428,17 +438,18 @@ pub async fn active_projects(
     .await?)
 }
 
-/// Sets the projects that draw from `credential` for its provider, each with its weight; the
-/// project's other keys of the provider stay in its pool.
+/// Sets the projects that draw from `credential` for its provider; a project's other keys of the
+/// provider stay in its pool.
 pub async fn set_assignments(
     db: &mut PgConnection,
     org_id: Uuid,
     provider: &str,
     credential: Uuid,
-    projects: &[(Uuid, i16)],
+    projects: &[Assignment],
 ) -> Result<(), StoreError> {
-    let ids: Vec<Uuid> = projects.iter().map(|(p, _)| *p).collect();
-    let weights: Vec<i16> = projects.iter().map(|(_, w)| *w).collect();
+    let ids: Vec<Uuid> = projects.iter().map(|a| a.project_id).collect();
+    let priorities: Vec<i16> = projects.iter().map(|a| a.priority).collect();
+    let weights: Vec<i16> = projects.iter().map(|a| a.weight).collect();
     sqlx::query!(
         "DELETE FROM project_provider_keys WHERE org_id = $1 AND credential_id = $2 AND NOT (project_id = ANY($3))",
         org_id,
@@ -448,14 +459,16 @@ pub async fn set_assignments(
     .execute(&mut *db)
     .await?;
     sqlx::query!(
-        "INSERT INTO project_provider_keys (project_id, provider, org_id, credential_id, weight) \
-         SELECT p, $2, $1, $3, w FROM unnest($4::uuid[], $5::smallint[]) AS t(p, w) \
-         ON CONFLICT (project_id, provider, credential_id) DO UPDATE SET weight = EXCLUDED.weight \
-         WHERE project_provider_keys.weight <> EXCLUDED.weight",
+        "INSERT INTO project_provider_keys (project_id, provider, org_id, credential_id, priority, weight) \
+         SELECT p, $2, $1, $3, r, w FROM unnest($4::uuid[], $5::smallint[], $6::smallint[]) AS t(p, r, w) \
+         ON CONFLICT (project_id, provider, credential_id) \
+         DO UPDATE SET priority = EXCLUDED.priority, weight = EXCLUDED.weight \
+         WHERE (project_provider_keys.priority, project_provider_keys.weight) <> (EXCLUDED.priority, EXCLUDED.weight)",
         org_id,
         provider,
         credential,
         &ids,
+        &priorities,
         &weights
     )
     .execute(&mut *db)
@@ -473,10 +486,11 @@ pub async fn pool(
 ) -> Result<Vec<PoolMember>, StoreError> {
     Ok(sqlx::query_as!(
         PoolMember,
-        r#"SELECT a.credential_id AS "credential_id!", a.weight AS "weight!" FROM project_provider_keys a
+        r#"SELECT a.credential_id AS "credential_id!", a.priority AS "priority!", a.weight AS "weight!"
+         FROM project_provider_keys a
          WHERE a.org_id = $1 AND a.project_id = $2 AND a.provider = $3
          UNION ALL
-         SELECT c.id, 1::smallint FROM provider_credentials c
+         SELECT c.id, 1::smallint, 1::smallint FROM provider_credentials c
          WHERE c.org_id = $1 AND c.provider = $3 AND c.is_default AND NOT EXISTS (
              SELECT 1 FROM project_provider_keys a WHERE a.project_id = $2 AND a.provider = $3)
          ORDER BY 1"#,
@@ -513,6 +527,8 @@ pub async fn resolve_member(
     .await?)
 }
 
+/// The project's first key for a provider: the lowest priority number, then the one assigned first,
+/// or the default without an assigned key. `key_in_use` picks the same one.
 pub async fn resolve(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
@@ -525,7 +541,7 @@ pub async fn resolve(
          c.auth_error, c.location, c.account_id, c.gateway_id, c.endpoint FROM provider_credentials c \
          LEFT JOIN project_provider_keys a ON a.credential_id = c.id AND a.project_id = $2 \
          WHERE c.org_id = $1 AND c.provider = $3 AND (a.project_id IS NOT NULL OR c.is_default) \
-         ORDER BY a.project_id IS NULL, a.created_at, c.id LIMIT 1",
+         ORDER BY a.project_id IS NULL, a.priority, a.created_at, c.id LIMIT 1",
         org_id,
         project_id,
         provider
@@ -562,7 +578,7 @@ pub async fn key_in_use(
         "SELECT c.id, c.revision FROM provider_credentials c \
          LEFT JOIN project_provider_keys a ON a.credential_id = c.id AND a.project_id = $2 \
          WHERE c.org_id = $1 AND c.provider = $3 AND (a.project_id IS NOT NULL OR c.is_default) \
-         ORDER BY a.project_id IS NULL, a.created_at, c.id LIMIT 1",
+         ORDER BY a.project_id IS NULL, a.priority, a.created_at, c.id LIMIT 1",
         org_id,
         project_id,
         provider
