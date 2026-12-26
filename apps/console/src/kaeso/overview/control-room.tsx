@@ -33,7 +33,7 @@ function shape(o: Overview, metric: MetricId): string | undefined {
 }
 
 /** The period's figures, and the chosen one over its course: one line says what is drawn, the chart follows, and under it what is normal. */
-export function ChartCell({ o, metric, lead }: { o: Overview; metric: MetricId; lead: ReactNode }) {
+function ChartCell({ o, metric, lead }: { o: Overview; metric: MetricId; lead: ReactNode }) {
   const [view, setView] = useState<ChartView>("chart");
   const phone = usePhone();
   const context = o.context && !o.step ? o.context : undefined;

@@ -8,5 +8,6 @@ export function viewTitle(view: string, dim: Dimension | undefined, o: Pick<Over
   if (dim) return dimensionTitle(dim);
   if (view === "reliability") return t("kaeso.overview.reliability", "Reliability");
   if (view === "efficiency") return efficiencyTitle(o);
+  if (view === "provider-keys") return t("orgHome.providerKeys", "Provider keys");
   return t("kaeso.analytics.breakdown", "Breakdown");
 }

@@ -8,6 +8,7 @@ import { RaisedContent } from "../../utils/inset.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Delta } from "../stat/delta.js";
 import { SwapValue, textOf } from "./swap-value.js";
+import { LeadAlone } from "./lead-alone.js";
 
 export const KAESO_DASHBOARD_VARIANTS = {
   surface: {
@@ -141,21 +142,30 @@ export const DashboardCell = forwardRef<
   }
 >(function DashboardCell({ title, href, actions, lead, children, className }, ref) {
   const card = useContext(CardCells);
+  // Figures alone end the cell, so nothing is kept free under them, and in a card its edge is their rule.
+  const alone = lead !== undefined && !title && !actions && !children;
   return (
     <section
       ref={ref}
       className={cn(
-        "flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20 foot:bg-transparent foot:p-0",
-        lead !== undefined && "pt-0",
+        "flex min-w-0 flex-col bg-raised px-8 foot:bg-transparent foot:p-0",
+        !alone && "pt-16 pb-20",
+        lead !== undefined && !alone && "pt-0",
         card && "rounded-group shadow-xs forced-line foot:rounded-none foot:shadow-none",
         className,
       )}
     >
-      {lead !== undefined && <div className="mb-12 min-w-0">{lead}</div>}
+      {lead !== undefined && (
+        <div className={cn("min-w-0", !alone && "mb-12")}>
+          <LeadAlone.Provider value={alone && card}>{lead}</LeadAlone.Provider>
+        </div>
+      )}
       {(title || actions) && <CellHeader title={title} href={href} actions={actions} />}
-      <div className={cn("flex min-w-0 flex-1 flex-col", (title || actions) && "mt-6")}>
-        <RaisedContent>{children}</RaisedContent>
-      </div>
+      {!alone && (
+        <div className={cn("flex min-w-0 flex-1 flex-col", (title || actions) && "mt-6")}>
+          <RaisedContent>{children}</RaisedContent>
+        </div>
+      )}
     </section>
   );
 });

@@ -3,14 +3,14 @@ import { useNavigate } from "@tanstack/react-router";
 import { Dashboard, DashboardCell, RankList, wholeShares } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
 import { t } from "~/i18n";
-import { ChartCell, UsageTabs } from "./control-room";
+import { UsageTabs } from "./control-room";
 import type { Overview } from "./data";
 import { formatRate, type MetricId, METRICS } from "./metrics";
 import { useRoom } from "./parts";
 import { useRowChanges } from "./row-changes";
-import { isTimelineBy, type AnalyticsSearch, type OrgAnalyticsSearch } from "./views";
+import { isTimelineBy, type AnalyticsSearch } from "./views";
 
-export type BreakdownBy = NonNullable<AnalyticsSearch["by"] | OrgAnalyticsSearch["by"]>;
+export type BreakdownBy = NonNullable<AnalyticsSearch["by"]> | "billed_to";
 
 const ROWS = 5;
 
@@ -19,7 +19,7 @@ export const breakdownMetrics = (o: Pick<Overview, "showCost">): MetricId[] => [
 const rankTitle = (metric: MetricId, by: BreakdownBy) =>
   t(
     "kaeso.analytics.rankedBy",
-    "{metric} {by, select, project {by project} model {by model} key {by key} member {by member} route {by route} client {by client} repository {by repository} branch {by branch} source {by source} billed_to {by key that paid} other {}}",
+    "{metric} {by, select, route {by route} client {by client} repository {by repository} branch {by branch} source {by source} billed_to {by key that paid} other {}}",
     { metric: metric === "errors" ? t("kaeso.overview.failed", "Failed requests") : METRICS[metric].label(), by },
   );
 
@@ -37,7 +37,7 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
   const navigate = useNavigate();
   const m = METRICS[metric];
   // The hourly timeline behind a client, a repository or a branch is too long a read to repeat for the period before.
-  const timeline = by !== "billed_to" && by !== "project" && isTimelineBy(by);
+  const timeline = isTimelineBy(by);
   const group = timeline ? "day" : by;
   const changes = useRowChanges(o.comparison, group, !timeline);
   const total = rows.data.reduce((a, r) => a + m.rank(r), 0) || 1;
@@ -73,7 +73,7 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
   );
 }
 
-/** What leads a breakdown: the period's figure in the chosen metric, over its course for a grouping by time and over the largest rows for any other. */
+/** What leads a breakdown: the period's figures, and the largest rows in the chosen one. By time they stand alone: the Overview tab draws their course, and the table under them follows the one chosen. */
 export function BreakdownLead({
   o,
   by,
@@ -90,7 +90,7 @@ export function BreakdownLead({
   const lead = <UsageTabs o={o} ids={breakdownMetrics(o)} metric={metric} onMetric={onMetric} />;
   return (
     <Dashboard aria-label={t("kaeso.overview.usage", "Usage in the period")} busy={o.refreshing} columns={2} surface="cards" headingLevel={2}>
-      {by === "day" ? <ChartCell o={o} metric={metric} lead={lead} /> : <RankingCell o={o} by={by} metric={metric} rows={rows} lead={lead} />}
+      {by === "day" ? <DashboardCell className="col-span-full" lead={lead} /> : <RankingCell o={o} by={by} metric={metric} rows={rows} lead={lead} />}
     </Dashboard>
   );
 }

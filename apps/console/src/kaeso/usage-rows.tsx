@@ -47,6 +47,8 @@ export interface UsageTableProps {
   changes?: RowChanges | undefined;
   /** Whether a row's share of all requests says something, as it doesn't of a day. */
   shares?: boolean | undefined;
+  /** Rows in an order of their own, such as days: choosing a figure orders them by it, as it does the rows of any other table. */
+  follows?: boolean | undefined;
   /** Whether the rows are read for their cache hit, as routes are: it stays when others give way, on a phone in place of the cost. */
   cached?: boolean | undefined;
   /** Rows whose name takes two lines. */
@@ -77,6 +79,7 @@ export function UsageTable({
   loadNames,
   changes,
   shares = true,
+  follows,
   cached,
   tall,
   showCost,
@@ -93,7 +96,8 @@ export function UsageTable({
   const [last, setLast] = useState(metric);
   if (last !== metric) {
     setLast(metric);
-    if (phone) setSorting([]);
+    if (follows) setSorting([{ id: metric, desc: true }]);
+    else if (phone) setSorting([]);
   }
   const share = new Map(wholeShares(rows.map((r) => r.requests)).map((s, i) => [rows[i]?.key, s]));
   const changed = (r: UsageRow) => changes?.of("requests", r);

@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { CellInset, Dashboard, DashboardCell, RankList, Text, wholeShares, type Change, type RankItem } from "@logicplanes/kaeso-ui";
+import { Avatar, Badge, CellInset, Dashboard, DashboardCell, RankList, Link, Text, wholeShares, type Change, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
@@ -134,7 +134,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       delta: changes.ready ? changes.whole(r).requests - changes.was(r.key) : undefined,
       change: changes.of("requests", r),
     }))
-    .sort((a, b) => figure(b) - figure(a) || b.requests - a.requests);
+    .sort((a, b) => figure(b) - figure(a) || b.requests - a.requests || a.key.localeCompare(b.key));
   const unpriced = entities.reduce((a, e) => a + e.row.unpriced, 0);
   const unpricedNote = unpriced
     ? t(
@@ -145,7 +145,9 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
     : undefined;
 
   // A ranking has one line for a name; the table wraps it on a phone rather than cut it.
-  const label = (row: UsageRow, wrap = false) => {
+  // A card's row holds one line; the table's has room for what tells two apart, under the name on a phone.
+  const label = (row: UsageRow, inTable = false) => {
+    const wrap = inTable && phone;
     const { name, waits } = nameOf(row);
     if (waits) return <NameOnItsWay />;
     if (dim === "model") {
@@ -169,11 +171,31 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       return (
         <span className="flex min-w-0 items-center gap-8">
           <ProjectPicture org={o.org} project={p ?? { id: row.key, name }} />
-          <span className={wrap ? TWO_LINES : "min-w-0 truncate"}>{name}</span>
+          {inTable && p ? (
+            <Link href={projectPath(o.org, p.id)} className={wrap ? TWO_LINES : "min-w-0 truncate"}>
+              {name}
+            </Link>
+          ) : (
+            <span className={wrap ? TWO_LINES : "min-w-0 truncate"}>{name}</span>
+          )}
+          {inTable && p?.archived_at && <Badge>{t("common.archived", "Archived")}</Badge>}
         </span>
       );
     }
-    return <span className={wrap ? TWO_LINES : "min-w-0 truncate"}>{name}</span>;
+    const { picture, beside } = dim === "member" ? o.memberMore(row.key) : {};
+    return (
+      <span className="flex min-w-0 items-center gap-8">
+        {picture && <Avatar name={picture.name} size={20} decorative {...(picture.src ? { src: picture.src } : {})} />}
+        <span className={wrap ? "flex min-w-0 flex-col" : "flex min-w-0 items-center gap-8"}>
+          <span className={wrap ? TWO_LINES : "max-w-full shrink-0 truncate"}>{name}</span>
+          {inTable && beside && (
+            <Text variant="small" tone="secondary" truncate>
+              {beside}
+            </Text>
+          )}
+        </span>
+      </span>
+    );
   };
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   // No log holds an organization's projects. The request log names a service account `sa:<id>` where usage says `service_account:<id>`,
@@ -184,9 +206,11 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       dim === "model" ? { model: model.join("/"), provider } : dim === "member" ? { member: key.replace(/^service_account:/, "sa:") } : keyLogFilter(key);
     return `${new URLSearchParams(params).toString()}&${logsRange(days)}`;
   };
-  const hrefOf =
-    dim === "project" ? ({ key }: { key: string }) => projectPath(o.org, key) : logs ? ({ key }: { key: string }) => `${logs}?${filter(key)}` : undefined;
-  const open = hrefOf && ((key: string) => void navigate({ href: hrefOf({ key }) }));
+  // A project that's gone has no page, and usage that reached no model has no requests to filter by.
+  const opens = (key: string) => (dim === "project" ? !!o.projectOf(key) : dim !== "model" || key.includes("/"));
+  const base = dim === "project" ? (key: string) => projectPath(o.org, key) : logs ? (key: string) => `${logs}?${filter(key)}` : undefined;
+  const hrefOf = base && ((r: UsageRow) => (opens(r.key) ? base(r.key) : undefined));
+  const open = base && ((key: string) => void navigate({ href: base(key) }));
   const openFailed = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key)}&failed=true` }) : open;
 
   // What had requests before and has none now has no row in this period, though nothing changed more. Until this period's
@@ -213,13 +237,13 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
     value: `${e.delta > 0 ? "+" : "−"}${formatNumber(Math.abs(e.delta))}`,
     change: e.change,
     share: Math.abs(e.delta),
-    opens: dim === "project" || active.has(e.row.key) || beforeLogged,
+    opens: opens(e.row.key) && (dim === "project" || active.has(e.row.key) || beforeLogged),
   });
   const movers = moved.map(mover);
   const ranked = (value: (e: Entity) => number, format: (e: Entity) => string): RankItem[] => {
     const list = entities.filter((e) => value(e) > 0).sort((a, b) => value(b) - value(a));
     const shares = wholeShares(list.map(value));
-    return list.slice(0, TOP).map((e, i) => ({ id: e.key, label: label(e.row), value: format(e), secondary: shares[i], share: value(e) }));
+    return list.slice(0, TOP).map((e, i) => ({ id: e.key, label: label(e.row), value: format(e), secondary: shares[i], share: value(e), opens: opens(e.key) }));
   };
   const failing = entities
     .filter((e) => e.requests >= MIN_REQUESTS && e.errors > 0)
@@ -231,6 +255,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       value: formatRate(e.errors / e.requests),
       secondary: t("kaeso.analytics.failedCount", "{errors} of {requests}", { errors: formatNumber(e.errors), requests: formatNumber(e.requests) }),
       share: e.errors / e.requests,
+      opens: opens(e.key),
     }));
   const loading = now.isPending || o.namesLoading;
   const moversLoading = changes.pending || o.namesLoading;
@@ -323,7 +348,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
           aria-label={t("kaeso.analytics.tableLabel", "{dimension} in the period", { dimension: dimensionTitle(dim) })}
           heading={dimensionTitle(dim)}
           rows={entities.map((e) => e.row)}
-          name={(r) => label(r, phone)}
+          name={(r) => label(r, true)}
           nameText={(r) => nameOf(r).name}
           loadNames={(all) => o.loadNames(dim, all)}
           changes={o.compare ? changes : undefined}

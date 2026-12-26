@@ -482,7 +482,7 @@ describe("the analytics control room", () => {
       ],
     });
     on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z")] });
-    const { user } = await renderApp(projectPath(`analytics?${PERIOD}`));
+    await renderApp(projectPath(`analytics?${PERIOD}`));
 
     await waitFor(() => expect(within(cell("Models by requests")).getAllByRole("button")).toHaveLength(4));
     const [carbon, sonnet, house, oss] = within(cell("Models by requests")).getAllByRole("button");
@@ -498,15 +498,6 @@ describe("the analytics control room", () => {
       const table = screen.getByLabelText("Models in the period", { selector: "[role=grid], [role=table]" });
       expect(within(table).getByText("Gemini 4 Carbon (high)")).toBeInTheDocument();
       expect(within(table).getByText("gemini-4-carbon-high")).toBeInTheDocument();
-      expect(within(table).getByText("GPT OSS 20B").closest("[role=row]")?.querySelector("[role=img]")).toBeNull();
-    });
-
-    await view("Breakdown");
-    await user.click(await screen.findByRole("radio", { name: "By model" }));
-    await waitFor(() => {
-      const table = screen.getByLabelText("Usage breakdown", { selector: "[role=grid], [role=table]" });
-      expect(within(table).getByText("Gemini 4 Carbon (high)")).toBeInTheDocument();
-      expect(within(table).getByText("GPT OSS 20B")).toBeInTheDocument();
       expect(within(table).getByText("GPT OSS 20B").closest("[role=row]")?.querySelector("[role=img]")).toBeNull();
     });
   });
@@ -1437,7 +1428,7 @@ describe("the analytics views", () => {
     expect(within(table).getAllByRole("row")[7]).toHaveTextContent(/proj_quiet.*0.*—/);
     const names = (list: string | RegExp) =>
       within(screen.getByRole("list", { name: list }))
-        .getAllByRole("button")
+        .getAllByRole("listitem")
         .map((b) => /Checkout assistant|proj_[a-z]/.exec(b.textContent ?? "")?.[0]);
     expect(names("Share of requests")).toEqual(["Checkout assistant", "proj_a", "proj_b", "proj_c", "proj_d"]);
     expect(screen.getByRole("heading", { name: "Changed the most" })).toBeInTheDocument();
