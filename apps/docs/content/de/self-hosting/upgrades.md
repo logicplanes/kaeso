@@ -240,6 +240,8 @@ version={{version}}
 
 Die Befehle halten beim ersten an, der scheitert, und lassen die Installation, wie sie war. Docker prüft jedes geladene Image gegen den Digest in der `compose.yaml`. Der letzte Befehl kehrt zurück, sobald das neue Gateway und die neue Konsole gesund sind, und scheitert, wenn eines von beiden es nicht ist.
 
+Mit der `compose.yaml` eines älteren Releases kann der letzte Befehl mit `dependency docker-proxy failed to start` enden, wenn währenddessen eine Anfrage länger als eine halbe Minute lief. Kaeso selbst läuft dann mit dem neuen Release, nur der Updater ist nicht gestartet. Führen Sie `docker compose up -d --wait` noch einmal aus.
+
 Das Gateway migriert die Datenbanken beim Start. Migrationen laufen nur vorwärts und der Reihe nach, sodass Sie Versionen überspringen können.
 
 Wenn der Updater ein Release nicht installieren kann, zeigt die Konsole den Befehl des Installationsskripts mit der genauen Version.

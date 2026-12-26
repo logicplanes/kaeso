@@ -31,14 +31,16 @@ export function pin(text, version, digests) {
 }
 
 // The updater recreates services through docker-proxy, so it can't recreate the proxy, the network it listens on,
-// or docker-filter behind it. docker-filter runs the updater image, whose tag every release moves.
+// or docker-filter behind it. docker-filter runs the updater image, whose tag every release moves. What a service
+// depends on says only in which order Compose starts them: it's no part of a container, so nothing has to be recreated.
 export function proxyChanged(previous, current) {
   if (previous === null) return false;
   const proxy = (text) => {
     const compose = parse(text, { merge: true }) ?? {};
-    const { image: _image, ...filter } = compose.services?.["docker-filter"] ?? {};
+    const { image: _image, depends_on: _order, ...filter } = compose.services?.["docker-filter"] ?? {};
+    const { depends_on: _after, ...service } = compose.services?.["docker-proxy"] ?? {};
     return {
-      service: compose.services?.["docker-proxy"] ?? null,
+      service: compose.services?.["docker-proxy"] ? service : null,
       filter: compose.services?.["docker-filter"] ? filter : null,
       volume: compose.volumes?.docker_filter ?? null,
       network: compose.networks?.docker ?? null,

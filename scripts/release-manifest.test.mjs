@@ -92,6 +92,15 @@ test("a change to docker-filter or its volume needs steps by hand, a new updater
   assert.equal(proxyChanged(before, withFilter("3.4.7").replace(/  docker-filter:\n(    .*\n)+/, "")), true);
 });
 
+test("the order docker-proxy and docker-filter start in needs no steps by hand", () => {
+  const ordered = (condition, command = "-allowfrom=updater") =>
+    `services:\n  docker-proxy:\n    image: wollomatic/socket-proxy:1.13.2\n    command: [${command}]\n    depends_on:\n      docker-filter: { ${condition} }\n  docker-filter:\n    image: ghcr.io/logicplanes/kaeso-updater:3.4.6\n`;
+  const before = ordered("condition: service_healthy");
+  assert.equal(proxyChanged(before, ordered("condition: service_healthy, restart: true")), false);
+  assert.equal(proxyChanged(before, ordered("condition: service_healthy, restart: true", "-allowfrom=updater,updater-runner")), true);
+  assert.equal(proxyChanged(before, before.replace(/  docker-proxy:\n(    .*\n)+/, "")), true);
+});
+
 test("the last release with steps by hand carries on to every later release", () => {
   assert.equal(manualSince({ version: "3.4.7", manual: false, previous: { manual_since: "3.4.6" } }), "3.4.6");
   assert.equal(manualSince({ version: "3.4.7", manual: true, previous: { manual_since: "3.4.6" } }), "3.4.7");
