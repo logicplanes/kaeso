@@ -8,6 +8,7 @@ import { RaisedContent } from "../../utils/inset.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Delta } from "../stat/delta.js";
 import { SwapValue, textOf } from "./swap-value.js";
+import { LeadAlone } from "./lead-alone.js";
 
 export const KAESO_DASHBOARD_VARIANTS = {
   surface: {
@@ -141,7 +142,7 @@ export const DashboardCell = forwardRef<
   }
 >(function DashboardCell({ title, href, actions, lead, children, className }, ref) {
   const card = useContext(CardCells);
-  // Figures alone end with their own line, so nothing is kept free under them.
+  // Figures alone end the cell, so nothing is kept free under them, and in a card its edge is their rule.
   const alone = lead !== undefined && !title && !actions && !children;
   return (
     <section
@@ -154,7 +155,11 @@ export const DashboardCell = forwardRef<
         className,
       )}
     >
-      {lead !== undefined && <div className={cn("min-w-0", !alone && "mb-12")}>{lead}</div>}
+      {lead !== undefined && (
+        <div className={cn("min-w-0", !alone && "mb-12")}>
+          <LeadAlone.Provider value={alone && card}>{lead}</LeadAlone.Provider>
+        </div>
+      )}
       {(title || actions) && <CellHeader title={title} href={href} actions={actions} />}
       {!alone && (
         <div className={cn("flex min-w-0 flex-1 flex-col", (title || actions) && "mt-6")}>

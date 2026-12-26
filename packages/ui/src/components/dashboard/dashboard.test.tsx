@@ -258,6 +258,20 @@ describe("Dashboard", () => {
     expect(screen.getByText("48%").parentElement).toHaveClass("text-metric");
     expect(screen.getByText("↑0.5%").parentElement?.parentElement).toHaveTextContent("↑0.5% better");
   });
+  it("leaves the last rule to a card's edge where its figures stand alone, except on a phone, and between their rows keeps one", () => {
+    const figures = <MetricTabs figures aria-label="Metric" items={tabs} value="requests" onValueChange={() => {}} />;
+    const { rerender } = render(<Dashboard surface="cards">{<DashboardCell lead={figures} />}</Dashboard>);
+    const rules = () => [...document.querySelectorAll<HTMLElement>(".bg-line.h-1")];
+    const last = () => rules().find((rule) => rule.style.bottom === "0%");
+    expect(rules()).toHaveLength(2);
+    expect(rules().filter((rule) => rule.classList.contains("hidden"))).toEqual([last()]);
+    expect(last()).toHaveClass("foot:block");
+    rerender(<Dashboard surface="cards">{<DashboardCell lead={figures}>Chart</DashboardCell>}</Dashboard>);
+    expect(last()).not.toHaveClass("hidden");
+    rerender(<Dashboard>{<DashboardCell lead={figures} />}</Dashboard>);
+    expect(last(), "cells that share a surface have no edge of their own").not.toHaveClass("hidden");
+  });
+
   it("keeps nothing free under a lead that stands alone", () => {
     const { rerender } = render(<DashboardCell lead={<p>Totals</p>} />);
     const section = () => screen.getByText("Totals").closest("section") as HTMLElement;

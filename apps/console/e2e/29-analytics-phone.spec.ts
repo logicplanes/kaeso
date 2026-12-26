@@ -104,12 +104,11 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
   const orgPath = `${origin}/orgs/${org}/analytics`;
   for (const path of [
     projectPath,
-    ...["model", "key", "member", "route", "client"].map((by) => `${projectPath}/breakdown?by=${by}&period=7d`),
+    ...["day", "route", "client", "repository", "branch", "source"].map((by) => `${projectPath}/breakdown?by=${by}&period=7d`),
     ...["reliability", "efficiency", "models", "keys", "members", "breakdown"].map((view) => `${projectPath}/${view}`),
     `${projectPath}?period=today`,
     `${projectPath}?period=12m`,
     orgPath,
-    ...["model", "member", "billed_to"].map((by) => `${orgPath}/breakdown?by=${by}`),
     ...["reliability", "efficiency", "projects", "models", "members", "provider-keys"].map((view) => `${orgPath}/${view}`),
   ])
     await fits(phone, path);
