@@ -12,7 +12,7 @@ export const docs = {
       download:
         "With `href`, saves the file the link points to under this name instead of opening it, such as a generated image (`blob:` and `data:` links included).",
       href: "Renders a link that looks like the button.",
-      icon: "Makes it an icon-only circle with this icon. Give it an `aria-label`: the name screen readers read and the tooltip shows.",
+      icon: "Makes it an icon-only circle with this icon, or with a picture in its place, such as a client's logo (`ClientLogo`). Give it an `aria-label`: the name screen readers read and the tooltip shows.",
       leadingIcon: "An icon before the text.",
       onPressedChange: "Called with the new state when a toggle button is pressed.",
       loading:

@@ -31,7 +31,7 @@ Give each person and each tool an [API key](../console/api-keys.md) of its own, 
 
 ## What Kaeso records
 
-Every request names its tool and the tool's version, from the start of its user agent. The request log keeps what the tool says about its work besides, and shows it together ([follow a session](../console/request-logs.md#follow-a-session)):
+Every request names its tool and the tool's version, from its user agent. The request log keeps what the tool says about its work besides, and shows it together ([follow a session](../console/request-logs.md#follow-a-session)):
 
 - **Session, prompt and agent.** Claude Code, Codex and OpenCode name their session, and Claude Code and Codex the user prompt and the agent that sent each request.
 - **Repository and branch.** Claude Code and OpenCode send them once `kaeso setup` has set them up, and Codex names its repository. Kaeso keeps a repository as host and path without credentials, and of a local path only the last folder's name.

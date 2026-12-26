@@ -17,6 +17,8 @@ fn snap(n: i64) -> Snap {
         service_account: None,
         source: "api".into(),
         client: "codex".into(),
+        client_name: None,
+        client_version: None,
         endpoint: "responses".into(),
         ingress: "openai_responses".into(),
         egress: Some("anthropic_messages".into()),
@@ -62,8 +64,13 @@ fn the_first_event_names_every_running_request_and_then_only_changes_follow() {
     let v = &first.running[0];
     assert_eq!(v.key_id.map(|k| k.uuid()), a.key);
     assert_eq!(
-        (v.principal_kind.as_str(), v.client.as_deref()),
-        ("user", Some("codex"))
+        (
+            v.principal_kind.as_str(),
+            v.client.as_deref(),
+            v.client_name.as_deref()
+        ),
+        ("user", Some("codex"), Some("Codex")),
+        "an earlier gateway's request has no name of its own"
     );
     assert_eq!(
         (

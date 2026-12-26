@@ -32,9 +32,11 @@ describe("forgetting a person's data", () => {
       "kaeso:kaeso:sidebar:collapsed",
       "kaeso:locale",
       "kaeso:logs-columns",
+      "kaeso:owner",
       "kaeso:sidebar:width",
       "kaeso:theme",
     ]);
+    expect(window.localStorage.getItem("kaeso:owner")).toBe("");
     expect(window.sessionStorage.length).toBe(0);
   });
 
@@ -85,6 +87,14 @@ describe("the notes of whoever is signed in", () => {
     ownNotes("usr_grace");
     expect(window.localStorage.getItem(draft)).toBe("Grace's own");
     expect(recall(conversation)).toBeUndefined();
+  });
+
+  it("go when another tab has added some after the person signed out", () => {
+    ownNotes("usr_ada");
+    forgetUserData();
+    window.localStorage.setItem(draft, "Typed in Ada's other tab");
+    ownNotes("usr_grace");
+    expect(window.localStorage.getItem(draft)).toBeNull();
   });
 
   it("stay once after an update from a version that didn't say whose they are", () => {

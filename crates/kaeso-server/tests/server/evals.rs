@@ -339,6 +339,12 @@ async fn an_eval_sends_each_item_to_each_candidate_and_scores_the_replies() {
             .iter()
             .all(|e| e["source"] == "eval" && e["eval_run_id"] == id.as_str())
     );
+    assert!(
+        entries
+            .iter()
+            .all(|e| e["client"] == "kaeso" && e["user_agent"] == ""),
+        "Kaeso sent them itself, and no user agent"
+    );
     assert!(entries.iter().any(|e| e["id"] == request.as_str()));
     let by_source = env
         .app

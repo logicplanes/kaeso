@@ -17,6 +17,15 @@ use super::{chosen, enlist, forward, named, release, root, string, updater};
 
 // The images take about 2 GB and the databases grow from there.
 const NEEDED_GB: u64 = 5;
+const CADDY: [&str; 2] = ["caddy", "caddy-init"];
+// With Caddy, the services of Kaeso's own in the edge network.
+const BEHIND_CADDY: [&str; 2] = ["gateway", "console"];
+const TAKEN_OUT: &str = " is not connected to the network ";
+const NETWORK_CHANGED: [&str; 3] = [
+    "has active endpoints",
+    TAKEN_OUT,
+    "config has changed but it is still used by",
+];
 const WAIT_SECONDS: &str = "900";
 const UPDATER_ENGINE: u64 = 25;
 // Before 28.0.0 a port published on 127.0.0.1 took packets routed from a neighbour on the LAN:
@@ -336,21 +345,38 @@ fn port_in_use(install: &Install, port: u16) -> Failure {
     ))
 }
 
+// A service from compose.override.yaml in a network that changed. Compose has taken it out of that
+// network and fails when it does so again.
+async fn left_out(said: &str) -> Option<Failure> {
+    let (before, after) = said.rsplit_once(TAKEN_OUT)?;
+    let container = before.split_whitespace().next_back()?;
+    let network = after.split_whitespace().next()?;
+    let label = "{{index .Config.Labels \"com.docker.compose.service\"}}";
+    let service = match docker::run(None, ["inspect", "--format", label, container]).await {
+        Ok(ran) if ran.ok() && !ran.out.trim().is_empty() => ran.out.trim().to_owned(),
+        _ => container.to_owned(),
+    };
+    Some(Failure::failed(tr!(
+        "Docker's network {network} changed, and the service {service}, which isn't one of Kaeso's own, is still set to use it.",
+        "Dockers Netzwerk {network} hat sich geändert, und der Dienst {service}, der nicht zu Kaeso gehört, soll es weiterhin nutzen.",
+        "Docker 网络 {network} 已更改，而不属于 Kaeso 的服务 {service} 仍设置为使用该网络。"
+    ))
+    .hint(tr!(
+        "Take {service} out of that network in compose.override.yaml, or stop and remove it with `docker compose rm --stop {service}`, then run this again.",
+        "Nehmen Sie {service} in der compose.override.yaml aus diesem Netzwerk, oder stoppen und entfernen Sie ihn mit `docker compose rm --stop {service}`, und führen Sie den Befehl erneut aus.",
+        "请在 compose.override.yaml 中将 {service} 移出该网络，或用 `docker compose rm --stop {service}` 停止并删除它，然后重新运行。"
+    )))
+}
+
 async fn compose_up(
     install: &Install,
     progress: &Progress<'_>,
+    options: &[&str],
     services: &[String],
 ) -> Outcome<docker::Ran> {
-    let mut args: Vec<String> = [
-        "compose",
-        "up",
-        "--detach",
-        "--wait",
-        "--wait-timeout",
-        WAIT_SECONDS,
-    ]
-    .map(str::to_owned)
-    .into();
+    let mut args: Vec<String> = ["compose", "up", "--detach"].map(str::to_owned).into();
+    args.extend(options.iter().map(|option| (*option).to_owned()));
+    args.extend(["--wait", "--wait-timeout", WAIT_SECONDS].map(str::to_owned));
     args.extend(services.iter().cloned());
     let up = docker::run_heard(&install.dir, &args, |line| progress.heard(line));
     progress.during(install, up).await
@@ -439,26 +465,46 @@ async fn refresh_proxy(install: &Install, has_filter: bool) -> Outcome<()> {
     Ok(())
 }
 
-// The updater starts once everything else is up: one that starts beside it could install a
-// release into containers Compose is still replacing.
+// Compose removes every container it replaces before it starts the first new one, and starts
+// Caddy after the gateway. So Caddy comes after the others: until then, the one that runs
+// answers that Kaeso isn't back yet. The updater starts once everything else is up: one that
+// starts beside it could install a release into containers Compose is still replacing.
 async fn all_up(install: &Install, progress: &Progress<'_>) -> Outcome<docker::Ran> {
     let known = manage::known_services(install).await?;
     let updater = [updater::UPDATER.to_owned()];
-    if !known.contains(&updater[0]) {
-        return compose_up(install, progress, &[]).await;
-    }
+    let has_updater = known.contains(&updater[0]);
     // Releases before 0.9.0 have no docker-filter.
     let has_filter = known.iter().any(|name| name == "docker-filter");
-    let first: Vec<String> = known
+    let (caddy, first): (Vec<String>, Vec<String>) = known
         .into_iter()
         .filter(|name| !updater::starts_last(name))
-        .collect();
-    let ran = compose_up(install, progress, &first).await?;
-    if !ran.ok() {
+        .partition(|name| CADDY.contains(&name.as_str()));
+    let mut ran = compose_up(install, progress, &[], &first).await?;
+    if NETWORK_CHANGED.iter().any(|sign| ran.err.contains(sign)) {
+        // A network that changed, such as by EDGE_SUBNET, is only replaced together with Caddy:
+        // Compose fails on it, or since 5.7 keeps it and only says so. It takes the others out of
+        // it on the way, fails when it does so again, and since 5.2 puts them back without the
+        // names they are found by. So Kaeso's own containers there start anew. A service from
+        // compose.override.yaml keeps its container: a new one would start without the old one's
+        // anonymous volumes.
+        let all = [first, caddy].concat();
+        let apart = all
+            .iter()
+            .filter(|name| CADDY.contains(&name.as_str()) || BEHIND_CADDY.contains(&name.as_str()));
+        let mut args: Vec<&str> = vec!["compose", "rm", "--stop", "--force"];
+        args.extend(apart.map(String::as_str));
+        ran = docker::run(Some(&install.dir), &args).await?;
+        if ran.ok() {
+            ran = compose_up(install, progress, &[], &all).await?;
+        }
+    } else if ran.ok() && !caddy.is_empty() {
+        ran = compose_up(install, progress, &["--no-deps"], &caddy).await?;
+    }
+    if !ran.ok() || !has_updater {
         return Ok(ran);
     }
     refresh_proxy(install, has_filter).await?;
-    compose_up(install, progress, &updater).await
+    compose_up(install, progress, &[], &updater).await
 }
 
 // Brings every service up and waits until all of them are healthy.
@@ -492,6 +538,9 @@ pub(super) async fn start(
         }
         if ctx.stop.is_asked() {
             return Err(stopped());
+        }
+        if let Some(failure) = left_out(&ran.err).await {
+            return Err(failure);
         }
         match docker::trouble(&ran.all()) {
             Some(Trouble::Subnet) if !moved => {

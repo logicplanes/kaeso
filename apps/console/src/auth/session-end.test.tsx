@@ -102,7 +102,7 @@ describe("a session that ended while no tab was open", () => {
     await renderApp(path);
     await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
     expect(window.localStorage.getItem(DRAFT)).toBeNull();
-    expect(window.localStorage.getItem("kaeso:owner")).toBeNull();
+    expect(window.localStorage.getItem("kaeso:owner")).toBe("");
   });
 
   it("keeps what a sign-in under way needs", async () => {

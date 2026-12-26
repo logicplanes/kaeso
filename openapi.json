@@ -40333,20 +40333,104 @@
       },
       "ClientApp": {
         "type": "string",
-        "description": "A client app, as Kaeso names it from the start of the user agent; `other` for one it doesn't know.",
+        "description": "A client app by its user agent, such as `codex`; `kaeso` for Kaeso's own requests, `other` for one it doesn't know.",
         "enum": [
           "codex",
           "claude-code",
+          "grok-build",
+          "github-copilot",
           "opencode",
-          "openai-python",
-          "openai-js",
-          "anthropic-python",
-          "anthropic-js",
-          "ai-sdk",
-          "curl",
           "gemini-cli",
           "antigravity",
+          "qwen-code",
+          "kimi-code",
+          "mistral-vibe",
+          "kilo-code",
+          "roo-code",
+          "cline",
+          "continue",
+          "crush",
+          "goose",
+          "zed",
+          "pi",
+          "letta-code",
+          "gptme",
+          "openclaw",
+          "hermes-agent",
+          "open-webui",
+          "lobehub",
+          "anythingllm",
+          "jan",
+          "n8n",
           "litellm",
+          "bifrost",
+          "kaeso-gateway",
+          "kaeso",
+          "openai-agents-python",
+          "openai-agents-js",
+          "google-adk",
+          "langchain",
+          "langchain-js",
+          "langchain4j",
+          "pydantic-ai",
+          "dspy",
+          "mastra",
+          "instructor",
+          "autogen",
+          "semantic-kernel",
+          "agent-framework",
+          "spring-ai",
+          "fantasy",
+          "ai-sdk",
+          "openai-python",
+          "openai-js",
+          "openai-go",
+          "openai-java",
+          "openai-ruby",
+          "anthropic-python",
+          "anthropic-js",
+          "anthropic-go",
+          "anthropic-java",
+          "anthropic-ruby",
+          "anthropic-php",
+          "anthropic-csharp",
+          "google-genai",
+          "mistral-python",
+          "cohere-python",
+          "ollama-python",
+          "ollama-js",
+          "huggingface-hub",
+          "huggingface-inference",
+          "python-requests",
+          "httpx",
+          "aiohttp",
+          "urllib3",
+          "python-urllib",
+          "node",
+          "undici",
+          "node-fetch",
+          "axios",
+          "got",
+          "bun",
+          "deno",
+          "go-http",
+          "java-http",
+          "okhttp",
+          "apache-httpclient",
+          "faraday",
+          "guzzle",
+          "curl",
+          "wget",
+          "httpie",
+          "hurl",
+          "k6",
+          "postman",
+          "insomnia",
+          "bruno",
+          "chrome",
+          "safari",
+          "firefox",
+          "edge",
           "other"
         ],
         "examples": [
@@ -40375,6 +40459,7 @@
           "request_classes",
           "models",
           "clients",
+          "other_clients",
           "repositories",
           "branches"
         ],
@@ -40480,6 +40565,13 @@
             "format": "int64",
             "description": "Of `requests`, those a source reported, which Kaeso saw but didn't carry. A session\nwhose requests are all observed can't be stopped.",
             "minimum": 0
+          },
+          "other_clients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to three clients Kaeso doesn't know, by the name their user agent gives."
           },
           "output_tokens": {
             "type": "integer",
@@ -48329,6 +48421,7 @@
                 "request_classes",
                 "models",
                 "clients",
+                "other_clients",
                 "repositories",
                 "branches"
               ],
@@ -48434,6 +48527,13 @@
                   "format": "int64",
                   "description": "Of `requests`, those a source reported, which Kaeso saw but didn't carry. A session\nwhose requests are all observed can't be stopped.",
                   "minimum": 0
+                },
+                "other_clients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Up to three clients Kaeso doesn't know, by the name their user agent gives."
                 },
                 "output_tokens": {
                   "type": "integer",
@@ -50852,7 +50952,7 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/ClientApp",
-                      "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`other` for one Kaeso doesn't know, `null` without a user agent."
+                      "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`other` for one Kaeso doesn't know, `null` only when an app sent no user agent."
                     },
                     {
                       "type": "null"
@@ -50862,6 +50962,14 @@
                 "client_ip": {
                   "type": "string",
                   "description": "Client address."
+                },
+                "client_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The client's name; for `other`, the one its user agent gives.",
+                  "example": "Codex"
                 },
                 "client_session": {
                   "oneOf": [
@@ -50879,7 +50987,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The version the user agent gives after a known client's name, such as `0.59.0`.",
+                  "description": "The version the user agent gives beside that name.",
                   "example": "0.59.0"
                 },
                 "converted_cost": {
@@ -55159,7 +55267,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ClientApp",
-                "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`other` for one Kaeso doesn't know, `null` without a user agent."
+                "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`other` for one Kaeso doesn't know, `null` only when an app sent no user agent."
               },
               {
                 "type": "null"
@@ -55169,6 +55277,14 @@
           "client_ip": {
             "type": "string",
             "description": "Client address."
+          },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's name; for `other`, the one its user agent gives.",
+            "example": "Codex"
           },
           "client_session": {
             "oneOf": [
@@ -55186,7 +55302,7 @@
               "string",
               "null"
             ],
-            "description": "The version the user agent gives after a known client's name, such as `0.59.0`.",
+            "description": "The version the user agent gives beside that name.",
             "example": "0.59.0"
           },
           "converted_cost": {
@@ -64153,12 +64269,20 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ClientApp",
-                "description": "The client app the user agent names, as in the request log; `null` without one."
+                "description": "The client app, as in the request log; `null` when an app sent no user agent."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's name.",
+            "example": "Claude Code"
           },
           "client_session_id": {
             "type": [
@@ -64166,6 +64290,14 @@
               "null"
             ],
             "description": "The session the client app named, such as Claude Code's; `null` without one."
+          },
+          "client_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The client's version.",
+            "example": "2.1.30"
           },
           "egress_dialect": {
             "type": "string",

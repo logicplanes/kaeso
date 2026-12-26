@@ -14,6 +14,7 @@ export {
 export type { Capability, KeyDisplayProps, KeyState, ModelLabelProps, ProviderTile } from "./identity.js";
 export { PROVIDER_MARKS } from "./provider-marks.js";
 export type { ProviderMark } from "./provider-marks.js";
+export type { BrandKind, BrandMark } from "./brand-mark.js";
 export { MODEL_MAKERS, modelMaker } from "./model-makers.js";
 export { MODEL_SERVER_SITES } from "./model-servers.js";
 export { VENDOR_MARK_KEYS } from "./vendor-mark-keys.js";
@@ -45,6 +46,9 @@ export type { ScopePickerModel, ScopePickerProps, ScopePickerProvider, ScopePick
 export { GrantSummary, KAESO_GRANT_SUMMARY_DEFAULT_VARIANTS, KAESO_GRANT_SUMMARY_VARIANTS } from "./grant-summary.js";
 export type { GrantSummaryProps } from "./grant-summary.js";
 export { CLIENT_MARKS, ClientButton, KAESO_CLIENT_BUTTON_DEFAULT_VARIANTS, KAESO_CLIENT_BUTTON_VARIANTS } from "./client-button.js";
+export { ClientLogo, KAESO_CLIENT_LOGO_DEFAULT_VARIANTS, KAESO_CLIENT_LOGO_VARIANTS } from "./client-logo.js";
+export { useHasClientLogo } from "./client-marks.js";
+export type { ClientLogoProps } from "./client-logo.js";
 export { KAESO_SOURCE_BADGE_DEFAULT_VARIANTS, KAESO_SOURCE_BADGE_VARIANTS, SOURCE_MARKS, SOURCE_NAMES, SourceBadge } from "./source-badge.js";
 export type { SourceBadgeProps } from "./source-badge.js";
 export type { ClientButtonProps, ClientMark } from "./client-button.js";

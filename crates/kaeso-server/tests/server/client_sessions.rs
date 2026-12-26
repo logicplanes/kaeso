@@ -468,6 +468,12 @@ async fn opencode_codex_and_any_harness_name_their_sessions_and_the_tool() {
         json!([]),
         "a client Kaeso doesn't know"
     );
+    assert_eq!(
+        of("run-2026-12-20")["other_clients"],
+        json!(["release-bot"]),
+        "goes by the name it gives itself"
+    );
+    assert_eq!(of("ses_parent")["other_clients"], json!([]));
     assert!(
         sessions.iter().all(|s| s["id"] != "ses_child"),
         "{sessions:?}"

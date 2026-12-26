@@ -16,6 +16,7 @@ const FPS = 20;
 const HOLD_SECONDS = 1.5;
 const OWNER = { email: "owner@example.com", password: "correct horse battery staple" };
 const PROVIDER_SECRET = "sk-ant-mock-00000000000000anthropic";
+const MARKS = /[/_]brands[-.][^/]*$/;
 const KEY_NAME = "checkout-api";
 const MODEL = "claude-haiku-5-5";
 const PROMPT = "Where is order 4471?";
@@ -45,7 +46,7 @@ async function prepare(request) {
     await call("DELETE", `orgs/${org}/credentials/${credential.id}`);
   for (const key of (await call("GET", `orgs/${org}/projects/${project}/keys`)).data.filter((k) => k.name === KEY_NAME))
     await call("POST", `orgs/${org}/projects/${project}/keys/${key.id}/archive`);
-  const { secret } = await call("POST", `orgs/${org}/projects/${project}/keys`, { name: KEY_NAME });
+  const { secret } = await call("POST", `orgs/${org}/projects/${project}/keys`, { name: KEY_NAME, expires_in_days: 30 });
   return { org, project, secret };
 }
 
@@ -103,6 +104,8 @@ async function record(browser, theme, out) {
   const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, colorScheme: theme, baseURL: ORIGIN, locale: "en-US" });
   await context.addInitScript(showCursor);
   const { org, project, secret } = await prepare(context.request);
+  // The README names companies in words: without the table of marks every provider stands beside Kaeso's own icons.
+  await context.route(MARKS, (route) => route.abort());
   const page = await context.newPage();
   for (const path of [`/orgs/${org}/providers`, `/orgs/${org}/projects/${project}/logs`, `/orgs/${org}`]) {
     await page.goto(path);

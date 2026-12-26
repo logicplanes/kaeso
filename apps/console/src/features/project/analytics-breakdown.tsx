@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ProviderBadge, Text, Tooltip } from "@logicplanes/kaeso-ui";
+import { ProviderBadge, SourceBadge, Text, Tooltip } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
 import { useSourceNames } from "./sources/names";
 import { ReportedBy } from "./sources/reported-by";
@@ -17,7 +17,8 @@ import type { Overview } from "~/kaeso/overview/data";
 import { useOnce } from "~/kaeso/overview/parts";
 import type { MetricId } from "~/kaeso/overview/metrics";
 import { useProjectRights } from "~/auth/rights";
-import { clientLabel } from "~/format/clients";
+import { clientKind, clientLabel } from "~/format/clients";
+import { ClientName } from "~/kaeso/client-name";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
 
@@ -144,6 +145,7 @@ export function Breakdown({
         </span>
       );
     }
+    if (by === "client" && r.key) return <ClientName id={r.key} />;
     return (
       <Text {...nameLines(phone)} tone={r.key ? undefined : "secondary"}>
         {labelText(r)}
@@ -156,6 +158,7 @@ export function Breakdown({
     return (
       <>
         {provider && <RouteProvider provider={provider} name={providers.name(provider)} />}
+        {by === "client" && r.key && <SourceBadge kind={clientKind(r.key)} size="sm" decorative />}
         <span className="min-w-0 truncate">{by === "route" ? routeFormats(r.key) : labelText(r)}</span>
       </>
     );

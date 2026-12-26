@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { PROVIDER_MARKS } from "@logicplanes/kaeso-ui";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
@@ -8,12 +7,6 @@ import { apiKey, catalogueModel, externalSource, listed, projectData, projectMem
 import { apiError, on, page, requests } from "~/test/network";
 import { chosenFigure } from "~/test/charted";
 import { renderApp } from "~/test/render";
-
-function drawingOf(id: string): string {
-  const d = PROVIDER_MARKS[id]?.d;
-  if (!d) throw new Error(`no drawing for ${id}`);
-  return d;
-}
 
 const USAGE = "orgs/:org/projects/:project/usage";
 const PERIOD = "from=2026-10-01&to=2026-10-14";
@@ -124,12 +117,9 @@ describe("AnalyticsPage", () => {
     await renderApp(projectPath(`analytics/models?${PERIOD}`));
     const table = await breakdown("Models");
     await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("ai/gemma4"));
-    expect(
-      within(bodyRows(table)[0] as HTMLElement)
-        .getByRole("img", { name: /Build server$/ })
-        .querySelectorAll("svg"),
-    ).toHaveLength(1);
-    expect(document.querySelector(`path[d="${drawingOf("docker-model-runner")}"]`)).toBeNull();
+    const tile = within(bodyRows(table)[0] as HTMLElement).getByRole("img", { name: /Build server$/ });
+    await waitFor(() => expect(tile.querySelectorAll("svg")).toHaveLength(1));
+    expect(document.querySelector('img[src*="/brands/docker"]')).toBeNull();
   });
 
   it("widens the number columns for German headers and values", async () => {
@@ -531,6 +521,44 @@ describe("AnalyticsPage", () => {
     await user.click(bodyRows(table)[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
     expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", client: "codex", utc: true });
+  });
+
+  it("ranks the five busiest clients and adds up the ones under them", async () => {
+    signedIn();
+    projectData();
+    usage({ day: [usageRow()] });
+    const bucket = (key: string, requests: number) => ({
+      start: "2026-10-03T10:00:00Z",
+      key,
+      requests,
+      errors: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      reasoning_tokens: 0,
+      cost: "0",
+      duration_p50_ms: 100,
+      duration_p95_ms: 200,
+      duration_max_ms: 300,
+    });
+    const clients = [
+      bucket("codex", 40),
+      bucket("claude-code", 30),
+      bucket("grok-build", 10),
+      bucket("curl", 8),
+      bucket("httpx", 6),
+      bucket("n8n", 4),
+      bucket("zed", 2),
+    ];
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) => ({ data: query.get("group_by") === "client" ? clients : [] }));
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=client`));
+    const ranking = await screen.findByRole("list", { name: "Requests by client" });
+    await waitFor(() => expect(within(ranking).getAllByRole("listitem")).toHaveLength(6));
+    const rows = within(ranking).getAllByRole("listitem");
+    expect(rows[2]).toHaveTextContent("Grok Build");
+    expect(rows[5]).toHaveTextContent("2 more clients");
+    expect(rows[5]).toHaveTextContent("6%");
   });
 
   it("breaks usage down by the repository and branch coding tools worked in, each a click from its requests", async () => {

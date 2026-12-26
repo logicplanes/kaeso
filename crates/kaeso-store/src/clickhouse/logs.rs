@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use super::clients::CLIENT_SQL;
 use super::{Bounded, ClickHouse, parts};
 use crate::StoreError;
 use crate::pg::usage::{Filter as UsageFilter, Member};
@@ -261,7 +262,7 @@ pub struct Filter {
     pub tag: Option<String>,
     /// Text the error message contains, in any case.
     pub error_message: Option<String>,
-    /// The client app, as [`client_of`] names it from the user agent.
+    /// The client app, as [`super::clients::client_of`] names it.
     pub client: Option<String>,
     /// An action a guardrail took on the request: `allow`, `block` or `replace`.
     pub guardrail_action: Option<String>,
@@ -304,81 +305,6 @@ pub struct ScoreFilter {
     pub min: Option<f64>,
     pub max: Option<f64>,
 }
-
-/// User-agent prefixes and the client app each names, compared without case. An entry's
-/// version is the first part after its prefix that starts with a digit, such as in
-/// `codex_cli_rs/0.59.0`, `codex_exec/0.179.0`, `OpenAI/Python 2.9.0` or OpenCode's
-/// `opencode/latest/2.4.6/cli`. Matched in SQL as in Rust, so entries logged before a client was
-/// added get it too.
-pub const CLIENTS: &[(&str, &str)] = &[
-    ("codex_", "codex"),
-    ("claude-cli/", "claude-code"),
-    ("opencode/", "opencode"),
-    ("openai/python", "openai-python"),
-    ("openai-python/", "openai-python"),
-    ("openai/js", "openai-js"),
-    ("anthropic/python", "anthropic-python"),
-    ("anthropic/js", "anthropic-js"),
-    ("ai-sdk/", "ai-sdk"),
-    ("curl/", "curl"),
-    ("geminicli", "gemini-cli"),
-    ("antigravity", "antigravity"),
-    ("litellm", "litellm"),
-];
-
-/// The client a request without a known user agent prefix counts as.
-pub const OTHER_CLIENT: &str = "other";
-
-/// Every client name the filter takes, in the order of [`CLIENTS`], then `other`.
-pub fn client_names() -> Vec<&'static str> {
-    let mut names: Vec<&'static str> = Vec::new();
-    for (_, name) in CLIENTS {
-        if !names.contains(name) {
-            names.push(name);
-        }
-    }
-    names.push(OTHER_CLIENT);
-    names
-}
-
-fn client_prefix(ua: &str) -> Option<(&'static str, &'static str)> {
-    let lower = ua.to_ascii_lowercase();
-    CLIENTS
-        .iter()
-        .find(|(prefix, _)| lower.starts_with(prefix))
-        .copied()
-}
-
-/// The client app a user agent names: empty without one, `other` for one not in [`CLIENTS`].
-pub fn client_of(ua: &str) -> &'static str {
-    if ua.is_empty() {
-        return "";
-    }
-    client_prefix(ua).map_or(OTHER_CLIENT, |(_, name)| name)
-}
-
-/// The version after a known client's prefix, such as `0.59.0`.
-pub fn client_version(ua: &str) -> Option<&str> {
-    let (prefix, _) = client_prefix(ua)?;
-    let rest = ua.get(prefix.len()..)?.trim_start_matches(['/', ' ']);
-    let product = rest.split([' ', ';', '(']).next().unwrap_or_default();
-    product
-        .split('/')
-        .find(|part| part.starts_with(|c: char| c.is_ascii_digit()))
-}
-
-// The prefixes are this file's own text, so they are written into the SQL; a `'` could never
-// come from a request.
-static CLIENT_SQL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
-    let arms: Vec<String> = CLIENTS
-        .iter()
-        .map(|(prefix, name)| format!("startsWith(lower(user_agent), '{prefix}'), '{name}'"))
-        .collect();
-    format!(
-        "multiIf(user_agent = '', '', {}, '{OTHER_CLIENT}')",
-        arms.join(", ")
-    )
-});
 
 pub async fn search(
     ch: &ClickHouse,
@@ -739,8 +665,11 @@ pub struct ClientGroup {
     /// Up to five models that answered, in alphabetical order.
     pub models: Vec<String>,
     /// Up to three of the client apps Kaeso knows that sent its requests, such as `opencode`,
-    /// named as [`client_of`] names them, in alphabetical order.
+    /// named as [`super::clients::client_of`] names them, in alphabetical order.
     pub clients: Vec<String>,
+    /// Up to ten user agents of the clients Kaeso doesn't know that sent its requests, in
+    /// alphabetical order.
+    pub other_user_agents: Vec<String>,
     /// The repositories its requests came from, in alphabetical order; up to three.
     pub repositories: Vec<String>,
     /// The branches they came from, in alphabetical order; up to three.
@@ -786,6 +715,7 @@ pub async fn client_groups(
          arraySort(groupUniqArrayIf(client_request_class, client_request_class != '')) AS request_classes, \
          arraySort(groupUniqArrayIf(5)(resolved_model, resolved_model != '')) AS models, \
          arraySort(groupUniqArrayIf(3)({client}, {client} NOT IN ('', 'other'))) AS clients, \
+         arraySort(groupUniqArrayIf(10)(user_agent, {client} = 'other')) AS other_user_agents, \
          arraySort(groupUniqArrayIf(3)(repository, repository != '')) AS repositories, \
          arraySort(groupUniqArrayIf(3)(branch, branch != '')) AS branches \
          FROM (SELECT * FROM request_log WHERE org_id = ? AND project_id = ? AND client_session_id != ''",
@@ -1420,93 +1350,4 @@ pub async fn clients_of_models(
         q = b.bind(q);
     }
     q.fetch_all::<ModelClient>().bounded(ch).await
-}
-
-#[cfg(test)]
-mod client_tests {
-    use super::*;
-
-    #[test]
-    fn a_user_agent_names_its_client_and_version() {
-        let cases = [
-            (
-                "codex_cli_rs/0.59.0 (Mac OS 26.1.0; arm64) Ghostty/1.2.3",
-                "codex",
-                Some("0.59.0"),
-            ),
-            (
-                "claude-cli/2.1.31 (external, cli)",
-                "claude-code",
-                Some("2.1.31"),
-            ),
-            ("OpenAI/Python 2.9.0", "openai-python", Some("2.9.0")),
-            ("openai-python/1.40.0", "openai-python", Some("1.40.0")),
-            ("OpenAI/JS 5.1.0", "openai-js", Some("5.1.0")),
-            (
-                "Anthropic/Python 0.70.0",
-                "anthropic-python",
-                Some("0.70.0"),
-            ),
-            ("Anthropic/JS 0.60.0", "anthropic-js", Some("0.60.0")),
-            ("ai-sdk/5.0.1 runtime/node", "ai-sdk", Some("5.0.1")),
-            ("curl/8.7.1", "curl", Some("8.7.1")),
-            (
-                "codex_exec/0.179.0 (Debian 13.0.0; x86_64) xterm-256color (codex_exec; 0.179.0)",
-                "codex",
-                Some("0.179.0"),
-            ),
-            (
-                "opencode/1.19.6 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4",
-                "opencode",
-                Some("1.19.6"),
-            ),
-            ("opencode/latest/2.4.6/cli", "opencode", Some("2.4.6")),
-            (
-                "GeminiCLI-tui/0.70.0/gemini-2.5-pro (linux; x64; terminal)",
-                "gemini-cli",
-                Some("0.70.0"),
-            ),
-            ("curl/", "curl", None),
-            ("Mozilla/5.0 (Macintosh)", "other", None),
-            ("", "", None),
-        ];
-        for (ua, client, version) in cases {
-            assert_eq!(
-                (client_of(ua), client_version(ua)),
-                (client, version),
-                "{ua}"
-            );
-        }
-        assert_eq!(
-            client_names(),
-            [
-                "codex",
-                "claude-code",
-                "opencode",
-                "openai-python",
-                "openai-js",
-                "anthropic-python",
-                "anthropic-js",
-                "ai-sdk",
-                "curl",
-                "gemini-cli",
-                "antigravity",
-                "litellm",
-                "other"
-            ]
-        );
-    }
-
-    #[test]
-    fn the_sql_names_clients_from_the_same_table() {
-        let sql = CLIENT_SQL.as_str();
-        for (prefix, name) in CLIENTS {
-            assert!(sql.contains(&format!(
-                "startsWith(lower(user_agent), '{prefix}'), '{name}'"
-            )));
-            assert_eq!(prefix.to_ascii_lowercase(), *prefix, "compared lowercased");
-            assert!(!prefix.contains('\'') && !name.contains('\''));
-        }
-        assert!(sql.starts_with("multiIf(user_agent = '', '', ") && sql.ends_with(", 'other')"));
-    }
 }

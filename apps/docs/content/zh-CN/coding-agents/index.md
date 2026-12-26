@@ -31,7 +31,7 @@ kaeso setup --instance kaeso.example.com
 
 ## Kaeso 记录的内容
 
-每个请求都会根据其 User-Agent 的开头注明所用工具及其版本。请求日志还会保存工具关于其工作的说明，并把它们放在一起显示（[跟踪会话](../console/request-logs.md#跟踪会话)）：
+每个请求都会根据其 User-Agent 注明所用工具及其版本。请求日志还会保存工具关于其工作的说明，并把它们放在一起显示（[跟踪会话](../console/request-logs.md#跟踪会话)）：
 
 - **会话、提示词和智能体。** Claude Code、Codex 和 OpenCode 会指明会话，Claude Code 和 Codex 还会指明用户提示词以及发送每个请求的智能体。
 - **仓库和分支。** 经 `kaeso setup` 设置后，Claude Code 和 OpenCode 会发送这两项，Codex 会指明其仓库。Kaeso 把仓库保存为不含凭据的主机和路径；对于本地路径，只保留最后一个文件夹的名称。

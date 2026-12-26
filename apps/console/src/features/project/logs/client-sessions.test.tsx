@@ -202,6 +202,8 @@ describe("client sessions", () => {
     ]);
     const two = agentRows([clientGroup({ id: null, clients: ["claude-code", "codex"] })], 1.284);
     expect(two[0]?.detail).toBe("12 requests · 272.6K tokens · claude-opus-4-1 · Claude Code and Codex");
+    const own = agentRows([clientGroup({ id: null, clients: ["codex"], other_clients: ["Studio Desktop"] })], 1.284);
+    expect(own[0]?.detail).toBe("12 requests · 272.6K tokens · claude-opus-4-1 · Codex and Studio Desktop");
     const unknown = agentRows([clientGroup({ id: null, clients: [] })], 1.284);
     expect(unknown[0]?.detail).toBe("12 requests · 272.6K tokens · claude-opus-4-1");
   });

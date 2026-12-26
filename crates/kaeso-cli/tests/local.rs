@@ -55,6 +55,7 @@ case "$*" in
       exit 1
     fi
     echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":8000000000,"SecurityOptions":["name=seccomp"]}' ;;
+  "inspect --format "*com.docker.compose.service*" tunnel1") echo tunnel ;;
   "compose version --short") cat "$state/compose-version" 2>/dev/null || echo 2.40.0 ;;
   "network ls -q") [ ! -f "$state/networks" ] || echo abc ;;
   "network inspect "*) cat "$state/networks" ;;
@@ -75,6 +76,7 @@ case "$*" in
     echo "{\"services\":{$services}}" ;;
   "compose config --services")
     printf 'gateway\ncaddy\ncaddy-init\npostgres\n'
+    [ ! -f "$state/tunnel" ] || echo tunnel
     [ ! -f "$state/clickhouse" ] || echo clickhouse
     [ ! -f "$state/updates-itself" ] || printf 'updater\nupdater-init\ndocker-proxy\ndocker-filter\n' ;;
   "cp updater1:/state/job.json -")
@@ -113,7 +115,7 @@ case "$*" in
     if [ -f "$state/refuses" ]; then echo "Error: configuration: smtp.port is not a port" >&2; exit 1; fi ;;
   "compose up "*)
     if [ -f "$state/up-fails" ]; then cat "$state/up-fails" >&2; rm -f "$state/up-fails"; exit 1; fi
-    at up
+    at up "$@"
     # Compose counts a container an update left behind as the service, and gives up on one that
     # is unhealthy already.
     if left="$(grep -oE '[0-9a-f]{12}_[a-z0-9-]+' "$state/more" 2>/dev/null)"; then
@@ -140,6 +142,7 @@ case "$*" in
     if [ -f "$state/down-fails" ]; then cat "$state/down-fails" >&2; exit 1; fi
     rm -f "$state/running-$(project)" "$state/updater" ;;
   "compose restart"*) ;;
+  "compose rm --stop --force gateway caddy caddy-init") ;;
   "compose port caddy 80") if [ -f "$state/port" ]; then cat "$state/port"; else address | sed 's#.*:#127.0.0.1:#'; fi ;;
   "compose logs --no-log-prefix --tail 15 gateway")
     [ "$(migrated)" = 20260101000000 ] || echo "Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration $(migrated) is unknown to this version); run that version or newer" ;;
@@ -525,7 +528,7 @@ async fn up_installs_starts_and_lists_a_kaeso_and_says_how_to_create_the_first_u
     assert!(
         machine
             .calls()
-            .contains(&"compose up --detach --wait --wait-timeout 900".to_owned())
+            .contains(&"compose up --detach --wait --wait-timeout 900 gateway postgres".to_owned())
     );
 
     let list = machine.list();
@@ -933,7 +936,12 @@ async fn update_moves_to_the_newest_release_and_keeps_the_one_before() {
     );
     assert!(
         position("compose run --rm --no-deps -T gateway config check")
-            < position("compose up --detach --wait --wait-timeout 900")
+            < position("compose up --detach --wait --wait-timeout 900 gateway postgres")
+    );
+    assert!(
+        position("compose up --detach --wait --wait-timeout 900 gateway postgres")
+            < position("compose up --detach --no-deps --wait --wait-timeout 900 caddy caddy-init"),
+        "Caddy answers until the new gateway runs"
     );
 
     let already = machine.run(&["update", "--json"]).await.json();
@@ -1169,6 +1177,71 @@ fn slowly(steps: &[&str]) -> String {
     script
 }
 
+#[tokio::test]
+async fn a_network_caddy_is_still_in_is_replaced_together_with_caddy() {
+    let refused = "echo 'network kaeso-local_edge has active endpoints' >&2; exit 1";
+    // Since 5.7, Compose keeps the network, says so and ends well.
+    let kept = "echo 'level=warning msg=\"network kaeso-local_edge config has changed but it is still used by caddy: not recreated\"' >&2";
+    for (name, said) in [("network-refused", refused), ("network-kept", kept)] {
+        replaced_with_caddy(name, said).await;
+    }
+}
+
+async fn replaced_with_caddy(name: &str, said: &str) {
+    let machine = Machine::new(name).await;
+    machine.set(
+        "at-up",
+        &format!("case \"$*\" in *caddy*) grep -q '^compose rm ' \"$state/calls\" || {{ echo 'container gateway is not connected to the network' >&2; exit 1; }} ;; *) {said} ;; esac\n"),
+    );
+    let ran = machine.run(&["up", "--no-updater"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let ups: Vec<String> = machine
+        .calls()
+        .into_iter()
+        .filter(|call| call.starts_with("compose up ") || call.starts_with("compose rm "))
+        .collect();
+    assert_eq!(
+        ups,
+        [
+            "compose up --detach --wait --wait-timeout 900 gateway postgres",
+            "compose rm --stop --force gateway caddy caddy-init",
+            "compose up --detach --wait --wait-timeout 900 gateway postgres caddy caddy-init",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_service_somebody_added_to_a_changed_network_is_named_and_kept() {
+    let machine = Machine::new("added").await;
+    machine.set("tunnel", "");
+    machine.set(
+        "at-up",
+        "case \"$*\" in *caddy*) echo 'Error response from daemon: container tunnel1 is not connected to the network kaeso-local_edge' >&2 ;; *) echo 'network kaeso-local_edge has active endpoints' >&2 ;; esac; exit 1\n",
+    );
+    let ran = machine.run(&["up", "--no-updater"]).await;
+    assert_ne!(ran.code, 0);
+    assert!(
+        ran.err
+            .contains("network kaeso-local_edge changed, and the service tunnel,"),
+        "{}",
+        ran.err
+    );
+    assert!(
+        ran.err.contains("docker compose rm --stop tunnel"),
+        "{}",
+        ran.err
+    );
+    let removed: Vec<String> = machine
+        .calls()
+        .into_iter()
+        .filter(|call| call.starts_with("compose rm ") || call.starts_with("compose down"))
+        .collect();
+    assert_eq!(
+        removed,
+        ["compose rm --stop --force gateway caddy caddy-init"]
+    );
+}
+
 const SLOW: [&str; 3] = [
     "postgres Up 1 second (health: starting), gateway Created, caddy Created",
     "postgres Up 9 seconds (healthy), gateway Up 1 second (health: starting), caddy Created",
@@ -1178,7 +1251,13 @@ const SLOW: [&str; 3] = [
 #[tokio::test]
 async fn a_slow_start_says_what_it_waits_for_as_that_changes() {
     let machine = Machine::new("slow").await;
-    machine.set("at-up", &slowly(&SLOW));
+    // Caddy starts on its own, once the others run.
+    let caddy = slowly(&SLOW[2..]);
+    let others = slowly(&SLOW[..2]);
+    machine.set(
+        "at-up",
+        &format!("case \"$*\" in *--no-deps*)\n{caddy};;\n*)\n{others};;\nesac\n"),
+    );
     let ran = machine.run(&["up", "--no-updater"]).await;
     assert_eq!(ran.code, 0, "{}", ran.err);
     let (_, waits) = ran.err.split_once("a few minutes…\n").unwrap();
@@ -1347,8 +1426,7 @@ mod beside_the_updater {
 
     use super::*;
 
-    const FIRST: &str =
-        "compose up --detach --wait --wait-timeout 900 caddy caddy-init gateway postgres";
+    const FIRST: &str = "compose up --detach --wait --wait-timeout 900 gateway postgres";
     const LAST: &str = "compose up --detach --wait --wait-timeout 900 updater";
     const FORGET: &str = "compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c";
 
@@ -1861,9 +1939,8 @@ mod beside_the_updater {
         std::fs::remove_file(machine.fake.join("updates-itself")).unwrap();
         let ran = machine.run(&["up"]).await;
         assert_eq!(ran.code, 0, "{}", ran.err);
-        let whole = "compose up --detach --wait --wait-timeout 900";
-        assert!(machine.calls().iter().any(|c| c == whole));
-        changed_only_while_it_stood_still(&machine, whole);
+        assert!(machine.calls().iter().any(|c| c == FIRST));
+        changed_only_while_it_stood_still(&machine, FIRST);
         assert_eq!(updater(&machine), "running");
     }
 }

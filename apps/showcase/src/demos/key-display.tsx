@@ -9,7 +9,7 @@ export const meta = {
   entry: "kaeso",
   import: "KeyDisplay, ModelLabel, ProviderBadge, StatusCode, RequestTimeline",
   a11y: [
-    "A provider's tile shows the provider icon, one of Kaeso's own drawings, or the mark of a provider who allowed it; a row about a model names the model's maker. The name is always next to the tile or in its accessible label.",
+    "A provider's tile shows its owner's mark, or an icon of Kaeso's where it shows none; a row about a model names the model's maker. The name is always next to the tile or in its accessible label.",
     "Capability icons have tooltips and are summarized in an accessible label.",
     "Status codes carry their phrase for screen readers.",
   ],
@@ -55,17 +55,9 @@ export function Status() {
   );
 }
 const BADGE_SIZES = ["sm", "md", "lg", "xl", "page"] as const;
-const OTHER_NAMES: Record<string, string> = {
-  "docker-model-runner": "Docker Model Runner",
-  fal: "fal",
-  koboldcpp: "KoboldCpp",
-  ollama: "Ollama",
-  xinference: "Xinference",
-};
+const OTHER_NAMES: Record<string, string> = { ollama: "Ollama", "novita-ai": "Novita AI", cerebras: "Cerebras" };
 const name = (id: string) => providerNames[id] ?? OTHER_NAMES[id] ?? id;
-const OWN = ["amazon-bedrock", "fal", "qianfan"].map((id) => ({ id, name: name(id) }));
-const ALLOWED = ["cartesia", "docker-model-runner", "koboldcpp", "siliconflow", "standardcompute", "xinference"].map((id) => ({ id, name: name(id) }));
-const ICONED = ["openai", "anthropic", "ollama"].map((id) => ({ id, name: name(id) }));
+const MARKS = ["cartesia", "groq", "ollama", "siliconflow", "cerebras", "amazon-bedrock", "novita-ai"].map((id) => ({ id, name: name(id) }));
 
 function MarkMatrix({ title, marks }: { title: string; marks: { id: string; name: string }[] }) {
   return (
@@ -86,14 +78,9 @@ function MarkMatrix({ title, marks }: { title: string; marks: { id: string; name
 export function States() {
   return (
     <>
-      <MarkMatrix title="ProviderBadge with Kaeso's own drawings for Amazon Bedrock, fal and Baidu Qianfan, at every size" marks={OWN} />
-      <MarkMatrix title="ProviderBadge with the provider icon every other provider shows, at every size" marks={ICONED} />
-      <StateSection title="ProviderBadge with the providers who allowed their mark, each beside its name; Docker's needs the page size">
-        <div className="flex flex-wrap items-center gap-24">
-          {ALLOWED.map((p) => (
-            <ProviderBadge key={p.id} provider={p.id} name={p.name} size="page" withName />
-          ))}
-        </div>
+      <MarkMatrix title="ProviderBadge with owners' marks, Kaeso's icon for Amazon Bedrock and the provider icon, at every size" marks={MARKS} />
+      <StateSection title="ProviderBadge with a mark whose owner asks for room of its own: the page size gives it">
+        <ProviderBadge provider="docker-model-runner" name="Docker Model Runner" size="page" withName />
       </StateSection>
       <StateSection title="Keys: every state, access in one outline style">
         <div className="flex flex-col gap-12">

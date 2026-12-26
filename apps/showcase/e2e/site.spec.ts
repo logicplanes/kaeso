@@ -143,6 +143,15 @@ test.describe("for search engines and link previews", () => {
     });
   }
 
+  for (const lang of ["", "/de", "/zh-CN"]) {
+    test(`${lang}/components/client-button leads to Button, which replaced it`, async ({ page, request }) => {
+      expect(await (await request.get(`${lang}/components/client-button`)).text()).toContain('content="noindex"');
+      await page.goto(`${lang}/components/client-button`);
+      await expect(page).toHaveURL(`${lang}/components/button`);
+      await expect(page.getByRole("heading", { level: 1, name: "Button" })).toBeVisible();
+    });
+  }
+
   test("the manifest, the icons and the preview image are served", async ({ request }) => {
     const manifest = (await (await request.get("/site.webmanifest")).json()) as { name: string; icons: { src: string }[] };
     expect(manifest.name).toBe("Kaeso UI");

@@ -689,6 +689,7 @@
   "kaeso.analytics.noneMoved": "Keine Veränderung",
   "kaeso.analytics.rankedBy": "{metric} nach {by, select, route {Route} client {Client} repository {Repository} branch {Branch} source {Quelle} billed_to {zahlendem Schlüssel} other {}}",
   "kaeso.analytics.tooFewToRank": "Zu wenige Anfragen für einen Vergleich",
+  "kaeso.analytics.moreClients": "{count, plural, one {# weiterer Client} other {# weitere Clients}}",
   "kaeso.overview.per": "Pro {granularity, select, hour {Stunde} week {Woche} month {Monat} other {Tag}}, UTC",
   "kaeso.moreActions": "Weitere Aktionen",
   "kaeso.filters": "Filter",

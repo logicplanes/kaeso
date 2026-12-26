@@ -366,6 +366,8 @@ export default defineConfig({
     proxy: { "/platform": gateway, "/v1": gateway, "/mcp": gateway, "/oauth": gateway, "/ingest": gateway, "/.well-known/oauth-": gateway },
   },
   build: {
+    // Owners' marks stay files of their own: inlined, every page would load them all.
+    assetsInlineLimit: (file) => (/[\\/]brands[\\/]/.test(file) ? false : undefined),
     target: "es2023",
     sourcemap: true,
     manifest: true,

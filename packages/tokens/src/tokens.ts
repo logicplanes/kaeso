@@ -281,12 +281,14 @@ export const tokenKindTint: Partial<Record<keyof typeof tokenKindSeries, true>> 
 export const vizSoft = mode("#a7c7fb", "#3d72b8");
 
 export const providerMark = {
+  // The edge over a picture that fills its tile: on white and on black it is the line around every other tile.
+  edge: mode("oklch(0 0 0 / 0.1)", "oklch(1 0 0 / 0.165)"),
   "opentelemetry-blue": mode("#425cc7", "#425cc7"),
   "opentelemetry-orange": mode("#f5a800", "#f5a800"),
   "amazon-bedrock-layers": mode("#5c596a", "#b8b2c7"),
   "fal-lens": mode("#275d85", "#9ac7ec"),
   "qianfan-sails": mode("#965526", "#e1ab79"),
-  // The owners' own colours, which their permission leaves unchanged in both themes; Docker's are its approved pairs.
+  // The owners' own colours, the same in both themes; Docker's are its approved pairs.
   cartesia: mode("#309d4b", "#309d4b"),
   "docker-model-runner": mode("#101010", "#fffdfa"),
   "docker-model-runner-ground": mode("#fffdfa", "#101010"),
