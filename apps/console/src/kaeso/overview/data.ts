@@ -213,8 +213,19 @@ export function useOverview(scope: Scope, search: PeriodSearch, own?: GroupBy) {
     }
     if (id === session.user.id) return { name: t("orgHome.nameYou", "{name} (you)", { name: session.user.name }) };
     const m = find.member(id);
-    const unknown = orgMembers.failed(id) ? t("orgHome.member", "Member") : t("orgHome.formerMember", "Former member");
+    const unknown = orgMembers.failed(id) || !orgRights.has("members.view") ? t("orgHome.member", "Member") : t("orgHome.formerMember", "Former member");
     return { name: m ? m.user.name : unknown, waits: m === undefined };
+  };
+  /** What an organization's row of a member shows beside the name: a person's picture, a service account's project, and the id of who is gone. */
+  const memberMore = (k: string): { picture?: { name: string; src: string | null | undefined }; beside?: string | undefined } => {
+    const { kind, id } = partyOf(k);
+    if (project) return {};
+    if (kind === "service_account") {
+      const found = accounts.find(id);
+      return { beside: found ? projectOf(found.project_id)?.name : id };
+    }
+    const m = orgMembers.find(id);
+    return m ? { picture: { name: m.user.name, src: m.user.avatar_url } } : { beside: id };
   };
   const projectOf = (id: string) => projects.data?.find((p) => p.id === id);
   /** Names every row of a grouping, also those the page never drew, for its CSV. */
@@ -321,6 +332,7 @@ export function useOverview(scope: Scope, search: PeriodSearch, own?: GroupBy) {
     modelName,
     keyLabelled,
     memberLabelled,
+    memberMore,
     loadNames,
     projectOf,
     namesLoading: models.isLoading || projects.isLoading,

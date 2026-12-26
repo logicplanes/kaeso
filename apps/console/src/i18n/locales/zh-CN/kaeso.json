@@ -685,7 +685,7 @@
   "kaeso.analytics.tokenShare": "Token 占比",
   "kaeso.analytics.movers": "变化最大",
   "kaeso.analytics.noneMoved": "没有变化",
-  "kaeso.analytics.rankedBy": "{by, select, project {各项目} model {各模型} key {各密钥} member {各成员} route {各路由} client {各客户端} repository {各仓库} branch {各分支} source {各来源} billed_to {各付费密钥} other {}}的{metric}",
+  "kaeso.analytics.rankedBy": "{by, select, route {各路由} client {各客户端} repository {各仓库} branch {各分支} source {各来源} billed_to {各付费密钥} other {}}的{metric}",
   "kaeso.analytics.tooFewToRank": "请求太少，无法比较",
   "kaeso.overview.per": "按{granularity, select, hour {小时} week {周} month {月} other {天}}，UTC",
   "kaeso.moreActions": "更多操作",

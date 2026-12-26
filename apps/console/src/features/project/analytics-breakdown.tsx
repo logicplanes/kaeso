@@ -1,12 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ModelLabel, ProviderBadge, Text, Tooltip } from "@logicplanes/kaeso-ui";
+import { ProviderBadge, Text, Tooltip } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
-import { modelTokensQuery } from "~/api/queries/model-tokens";
-import { keyLogFilter, useSourceNames } from "./sources/names";
+import { useSourceNames } from "./sources/names";
 import { ReportedBy } from "./sources/reported-by";
-import { NameOnItsWay } from "~/kaeso/by-id";
-import { partyText, type PartyRef } from "~/kaeso/party";
 import { useProviders } from "~/kaeso/providers";
 import { bucketLabel, lastDay, type Granularity } from "~/format/buckets";
 import { nameLines, sortUsage } from "~/kaeso/usage-table";
@@ -14,7 +10,6 @@ import { UsageTable } from "~/kaeso/usage-rows";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { GroupBy } from "~/kaeso/group-by";
 import { useRequestLogs } from "~/auth/session";
-import { keyLabel, serviceAccountName, useKeysById, useParties } from "./keys/party";
 import { isTimelineBy, type AnalyticsSearch } from "~/kaeso/overview/views";
 import { useRowChanges } from "~/kaeso/overview/row-changes";
 import { BreakdownLead, breakdownMetrics } from "~/kaeso/overview/breakdown-lead";
@@ -24,15 +19,11 @@ import { useProjectRights } from "~/auth/rights";
 import { clientLabel } from "~/format/clients";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
-import { common } from "~/i18n/common";
 
 type By = NonNullable<AnalyticsSearch["by"]>;
 
 const byOptions = (g: Granularity, clients: boolean, sources: boolean): { value: By; label: string }[] => [
   { value: "day", label: t("project.overview.byTime", "{granularity, select, week {By week} month {By month} other {By day}}", { granularity: g }) },
-  { value: "model", label: t("project.overview.byModel", "By model") },
-  { value: "key", label: t("project.overview.byKey", "By key") },
-  { value: "member", label: t("project.overview.byMember", "By member") },
   { value: "route", label: t("project.overview.byRoute", "By route") },
   ...(clients
     ? [
@@ -69,7 +60,6 @@ export function Breakdown({
   granularity = "day",
   withYear = false,
   showCost,
-  modelName,
   loading,
   failed,
   onRetry,
@@ -90,7 +80,6 @@ export function Breakdown({
   granularity?: Granularity | undefined;
   withYear?: boolean | undefined;
   showCost: boolean;
-  modelName: (key: string, kpmrName?: string | null) => string;
   loading: boolean;
   failed: boolean;
   onRetry: () => void;
@@ -103,39 +92,16 @@ export function Breakdown({
   const providers = useProviders(org);
   const money = useOrgMoney(org);
   const phone = usePhone();
-  const keys = useKeysById(org, project, by === "key");
-  const modelTokens = useQuery({ ...modelTokensQuery(org, project), enabled: by === "key" && rights.has("keys.all.view") });
-  const parties = useParties(org, project);
   const sources = useSourceNames(org, project);
-  const isKey = (id: string) => id !== "playground" && !id.startsWith("source:") && !modelTokens.data?.items.some((token) => token.id === id);
-  const keyName = (id: string, find = keys.find) => {
-    if (id === "playground") return t("project.overview.playground", "Playground");
-    if (id.startsWith("source:")) return sources.asKey(id.slice(7));
-    const token = modelTokens.data?.items.find((x) => x.id === id);
-    if (token) return token.name;
-    const key = find(id);
-    return key ? keyLabel(key) : id;
-  };
-  const waiting = !failed && (loading || (by === "key" && (modelTokens.isLoading || sources.loading)) || (by === "source" && sources.loading));
+  const waiting = !failed && (loading || (by === "source" && sources.loading));
   const ranked = waiting ? [] : [...rows].sort((a, b) => b.requests - a.requests);
   const sorted = by === "day" ? [...ranked].sort((a, b) => b.key.localeCompare(a.key)) : sortUsage(ranked, [{ id: metric, desc: true }]);
-  const memberOf = (key: string) => {
-    const [kind, id = ""] = key.split(":");
-    return { kind: kind === "service_account" ? "service_account" : "user", id };
-  };
-  const waits = (r: UsageRow): boolean =>
-    by === "key" ? isKey(r.key) && keys.find(r.key) === undefined : by === "member" && !!parties.label(memberOf(r.key)).waits;
-  const labelText = (r: UsageRow, names = { key: keys.find, party: (p: PartyRef) => partyText(parties.label(p)) }): string => {
+  const labelText = (r: UsageRow): string => {
     if (by === "day") return bucketLabel(r.key, granularity, withYear);
-    if (by === "model") return modelName(r.key, r.name);
-    if (by === "key") return keyName(r.key, names.key);
     if (by === "route") return routeText(r.key, providers.name);
     if (by === "client") return clientLabel(r.key);
     if (by === "repository" || by === "branch") return workspaceKey(r.key, by);
-    if (by === "source") return r.key === "gateway" ? t("project.overview.gateway", "Gateway") : sources.name(r.key);
-    const m = memberOf(r.key);
-    const name = names.party(m);
-    return m.kind === "service_account" ? serviceAccountName(name) : name;
+    return r.key === "gateway" ? t("project.overview.gateway", "Gateway") : sources.name(r.key);
   };
   // The request log for what a row counts, in the period's UTC days; none for what the log
   // can't filter by, such as a route that wasn't recorded.
@@ -143,11 +109,6 @@ export function Breakdown({
     const period = { from, to };
     const filter = ((): Record<string, string> | undefined => {
       if (by === "day") return { from: r.key < from ? from : r.key, to: lastDay(r.key, granularity) > to ? to : lastDay(r.key, granularity) };
-      if (by === "model") {
-        const [provider = "", ...rest] = r.key.split("/");
-        return rest.length ? { ...period, model: rest.join("/"), provider } : undefined;
-      }
-      if (by === "key") return { ...period, ...keyLogFilter(r.key) };
       // The gateway's own requests are the API's and the Playground's, which the log filters apart.
       if (by === "source") return r.key === "gateway" ? undefined : { ...period, source_id: r.key };
       if (by === "route") {
@@ -157,35 +118,14 @@ export function Breakdown({
       // Requests without a user agent name no client to filter by.
       if (by === "client") return r.key ? { ...period, client: r.key } : undefined;
       if (by === "repository") return r.key ? { ...period, repository: r.key } : undefined;
-      if (by === "branch") return branchFilter(r.key, period);
-      const m = memberOf(r.key);
-      return { ...period, member: `${m.kind === "service_account" ? "sa" : "user"}:${m.id}` };
+      return branchFilter(r.key, period);
     })();
     return (
       filter && `/orgs/${org}/projects/${project}/logs?${new URLSearchParams({ ...filter, utc: "true", ...(failed ? { failed: "true" } : {}) }).toString()}`
     );
   };
-  const label = (r: UsageRow, lines = nameLines(phone)) => {
-    if (waits(r)) return <NameOnItsWay />;
+  const label = (r: UsageRow) => {
     if (by === "day") return <Text tabular>{bucketLabel(r.key, granularity, withYear)}</Text>;
-    if (by === "model") {
-      const [provider = "", ...rest] = r.key.split("/");
-      const model = rest.join("/");
-      const name = modelName(r.key, r.name);
-      if (!model) return <Text tone="secondary">{name}</Text>;
-      return (
-        <ModelLabel
-          className="max-w-full"
-          provider={provider}
-          providerName={providers.name(provider)}
-          model={model}
-          mark={!!provider && !!lines.truncate}
-          wrap={!lines.truncate}
-          {...(name !== model ? { name } : {})}
-        />
-      );
-    }
-    if (by === "key") return <Text {...lines}>{keyName(r.key)}</Text>;
     if (by === "source") return r.key === "gateway" ? <Text>{t("project.overview.gateway", "Gateway")}</Text> : <ReportedBy source={sources.source(r.key)} />;
     if (by === "route") return <RouteLabel route={r.key} providerName={providers.name} />;
     // The branch leads, as a narrow column cuts the end; its repository goes under it.
@@ -203,23 +143,14 @@ export function Breakdown({
         </span>
       );
     }
-    if (by === "repository" || by === "branch")
-      return (
-        <Text {...lines} tone={r.key ? undefined : "secondary"}>
-          {workspaceKey(r.key, by)}
-        </Text>
-      );
-    if (by === "client")
-      return (
-        <Text {...lines} tone={r.key ? undefined : "secondary"}>
-          {clientLabel(r.key)}
-        </Text>
-      );
-    return <Text {...lines}>{labelText(r)}</Text>;
+    return (
+      <Text {...nameLines(phone)} tone={r.key ? undefined : "secondary"}>
+        {labelText(r)}
+      </Text>
+    );
   };
   // One line, as the ranking's rows are; the table under it has room for a second.
   const rankLabel = (r: UsageRow) => {
-    if (by === "model" || waits(r)) return label(r, nameLines(false));
     const provider = by === "route" ? r.key.split(":")[2] : undefined;
     return (
       <>
@@ -228,34 +159,17 @@ export function Breakdown({
       </>
     );
   };
-  const header =
-    by === "day"
-      ? timeHeader(granularity)
-      : by === "model"
-        ? common.model()
-        : by === "key"
-          ? t("project.overview.key", "Key")
-          : by === "route"
-            ? t("project.overview.route", "Route")
-            : by === "client"
-              ? t("project.overview.client", "Client")
-              : by === "repository"
-                ? t("project.overview.repository", "Repository")
-                : by === "branch"
-                  ? t("project.overview.branch", "Branch")
-                  : by === "source"
-                    ? t("project.overview.source", "Source")
-                    : t("project.overview.member", "Member");
+  const header = {
+    day: timeHeader(granularity),
+    route: t("project.overview.route", "Route"),
+    client: t("project.overview.client", "Client"),
+    repository: t("project.overview.repository", "Repository"),
+    branch: t("project.overview.branch", "Branch"),
+    source: t("project.overview.source", "Source"),
+  }[by];
   // By the hour behind a client, a repository or a branch, the days before would be too long a read; a day is held against none.
   const compared = by !== "day" && !isTimelineBy(by);
   const changes = useRowChanges(o.comparison, compared ? by : "day", compared);
-  const loadNames = async (all: UsageRow[]) => {
-    const [key, party] = await Promise.all([
-      keys.load(by === "key" ? all.map((r) => r.key).filter(isKey) : []),
-      parties.load(by === "member" ? all.map((r) => memberOf(r.key)) : []),
-    ]);
-    return (r: UsageRow) => labelText(r, { key, party });
-  };
   return (
     <>
       <div className="mb-12 flex min-w-0">
@@ -274,14 +188,16 @@ export function Breakdown({
         rows={{ data: ranked, label: rankLabel, href: logs ? logHref : undefined, loading: waiting, failed, onRetry }}
       />
       <UsageTable
+        key={by}
         aria-label={t("project.overview.usageBreakdown", "Usage breakdown")}
         heading={header}
         rows={sorted}
         name={label}
         nameText={by === "day" ? (r) => r.key : labelText}
-        loadNames={loadNames}
+        loadNames={() => Promise.resolve(labelText)}
         changes={compared && o.compare ? changes : undefined}
         shares={by !== "day"}
+        follows={by === "day"}
         cached={by === "route"}
         tall={by === "route" || by === "branch"}
         showCost={showCost}

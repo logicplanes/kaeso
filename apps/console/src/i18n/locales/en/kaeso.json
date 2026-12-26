@@ -64,7 +64,7 @@
   "kaeso.analytics.noneMoved": "Nothing changed",
   "kaeso.analytics.ofRequests": "{requests} requests",
   "kaeso.analytics.projects": "Projects",
-  "kaeso.analytics.rankedBy": "{metric} {by, select, project {by project} model {by model} key {by key} member {by member} route {by route} client {by client} repository {by repository} branch {by branch} source {by source} billed_to {by key that paid} other {}}",
+  "kaeso.analytics.rankedBy": "{metric} {by, select, route {by route} client {by client} repository {by repository} branch {by branch} source {by source} billed_to {by key that paid} other {}}",
   "kaeso.analytics.requestShare": "Share of requests",
   "kaeso.analytics.share": "Share",
   "kaeso.analytics.tableLabel": "{dimension} in the period",

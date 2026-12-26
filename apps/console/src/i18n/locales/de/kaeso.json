@@ -685,7 +685,7 @@
   "kaeso.analytics.tokenShare": "Anteil an den Tokens",
   "kaeso.analytics.movers": "Am stärksten verändert",
   "kaeso.analytics.noneMoved": "Keine Veränderung",
-  "kaeso.analytics.rankedBy": "{metric} nach {by, select, project {Projekt} model {Modell} key {Schlüssel} member {Mitglied} route {Route} client {Client} repository {Repository} branch {Branch} source {Quelle} billed_to {zahlendem Schlüssel} other {}}",
+  "kaeso.analytics.rankedBy": "{metric} nach {by, select, route {Route} client {Client} repository {Repository} branch {Branch} source {Quelle} billed_to {zahlendem Schlüssel} other {}}",
   "kaeso.analytics.tooFewToRank": "Zu wenige Anfragen für einen Vergleich",
   "kaeso.overview.per": "Pro {granularity, select, hour {Stunde} week {Woche} month {Monat} other {Tag}}, UTC",
   "kaeso.moreActions": "Weitere Aktionen",
