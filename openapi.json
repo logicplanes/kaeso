@@ -40333,7 +40333,7 @@
       },
       "ClientApp": {
         "type": "string",
-        "description": "A client app, as Kaeso names it from the start of the user agent; `other` for one it doesn't know.",
+        "description": "A client app, as Kaeso names it from the user agent; `kaeso` for the requests Kaeso sends itself, such as an eval's, and `other` for one it doesn't know.",
         "enum": [
           "codex",
           "claude-code",
@@ -40459,9 +40459,9 @@
           "request_classes",
           "models",
           "clients",
+          "other_clients",
           "repositories",
-          "branches",
-          "other_clients"
+          "branches"
         ],
         "properties": {
           "agent_type": {
@@ -40502,7 +40502,8 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Up to three of the clients Kaeso doesn't know that sent its requests, by the\nname their user agent gives, in alphabetical order."
           },
           "converted_cost": {
             "type": [
@@ -55231,13 +55232,16 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "The client app the user agent names, such as `codex` or `openai-python`;\n`kaeso` for a request Kaeso sent itself, such as an eval's, `other` for one Kaeso\ndoesn't know, and `null` only when an app sent no user agent."
           },
           "client_name": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The client's name for people: for `other` the first product its user agent\nnames, as the client wrote it; `null` when it names none.",
+            "example": "Codex"
           },
           "client_ip": {
             "type": "string",
@@ -55259,7 +55263,7 @@
               "string",
               "null"
             ],
-            "description": "The version the user agent gives after a known client's name, such as `0.59.0`.",
+            "description": "The version the user agent gives beside the client's name, such as `0.59.0`.",
             "example": "0.59.0"
           },
           "converted_cost": {
@@ -64231,19 +64235,24 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "The client app, as in the request log; `null` when an app sent no user agent."
           },
           "client_name": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The client's name for people, as in the request log.",
+            "example": "Claude Code"
           },
           "client_version": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The client's version, as in the request log.",
+            "example": "2.1.30"
           },
           "client_session_id": {
             "type": [
