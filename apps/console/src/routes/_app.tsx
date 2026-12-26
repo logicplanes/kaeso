@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { isApiError } from "~/api/errors";
 import { membershipsQuery, sessionQuery } from "~/auth/session-queries";
 import { loadRouteGates } from "~/auth/route-gates-load";
+import { forgetUserData } from "~/auth/user-data";
 import { change, storedChoice } from "~/i18n";
 import { AppShell } from "~/shell/app-shell";
 import { GatewayUnreachable } from "~/shell/gateway-unreachable";
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/_app")({
       await memberships;
     } catch (error) {
       if (isApiError(error) && error.type === "authentication") {
-        void import("~/auth/user-data").then((m) => m.forgetUserData());
+        forgetUserData();
         throw redirect({ to: "/sign-in", search: { next: location.href } });
       }
       throw error;
