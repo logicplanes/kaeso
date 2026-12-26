@@ -1322,6 +1322,7 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
   "compose config --services") [ ! -f "$S/with-caddy" ] || printf 'caddy\\ncaddy-init\\n'; printf 'gateway\\nconsole\\n'; [ ! -f "$S/clickhouse" ] || echo clickhouse; [ -f "$S/no-profile" ] || printf 'updater\\nupdater-init\\ndocker-proxy\\ndocker-filter\\n' ;;
   "compose logs --no-log-prefix --tail 200 caddy") cat "$S/caddy-log" 2>/dev/null || : ;;
   "volume ls -q --filter name=kaeso_updater") echo kaeso_updater ;;
+  "compose rm --stop --force "*) rm "$S/taken-out" ;;
   "compose up -d --wait --wait-timeout 900 updater")
     ! grep -q unhealthy "$S/proxy" 2>/dev/null || { echo "dependency failed to start: container kaeso-docker-proxy-1 is unhealthy" >&2; exit 1; }
     echo running >"$S/updater" ;;
@@ -1329,7 +1330,8 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
     [ ! -f "$S/up-hangs" ] || { touch "$S/upping"; exec sleep 60; }
     ! grep -qE ' [0-9a-f]{12}_' "$S/containers" 2>/dev/null || { echo "dependency failed to start: container has no healthcheck configured" >&2; exit 1; }
     [ ! -f "$S/up-fails" ] || { cat "$S/up-fails" >&2; exit 1; }
-    case "$*" in *caddy*) ;; *) [ ! -f "$S/network-in-use" ] || { echo "network kaeso_edge has active endpoints" >&2; exit 1; } ;; esac
+    case "$*" in *caddy*) ;; *) [ ! -f "$S/network-in-use" ] || { touch "$S/taken-out"; echo "network kaeso_edge has active endpoints" >&2; exit 1; } ;; esac
+    [ ! -f "$S/taken-out" ] || { echo "Error response from daemon: container c1 is not connected to the network kaeso_edge" >&2; exit 1; }
     sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
   "ps -a --filter label=com.docker.compose.project=kaeso --format {{.State}} {{.ID}} {{.Names}} {{.Label \\"com.docker.compose.service\\"}}") cat "$S/containers" 2>/dev/null || : ;;
   "ps --filter label=com.docker.compose.project=kaeso --filter label=com.docker.compose.service=docker-proxy --format {{.ID}} {{.Status}}") cat "$S/proxy" 2>/dev/null || : ;;
@@ -1438,8 +1440,8 @@ def test_a_network_caddy_is_still_in_is_replaced_together_with_caddy(with_update
     (with_updater.state / "network-in-use").touch()
     result = with_updater.run()
     assert result.returncode == 0, result.stdout + result.stderr
-    ups = [call for call in with_updater.calls() if call.startswith("compose up -d ")]
-    assert ups == [OTHERS_UP, f"{OTHERS_UP} caddy caddy-init", UPDATER_UP]
+    ups = [call for call in with_updater.calls() if call.startswith(("compose up -d ", "compose rm "))]
+    assert ups == [OTHERS_UP, "compose rm --stop --force gateway console caddy caddy-init", f"{OTHERS_UP} caddy caddy-init", UPDATER_UP]
 
 
 def test_the_installer_waits_for_an_update_and_ends_well_when_it_installed_the_release(with_updater):

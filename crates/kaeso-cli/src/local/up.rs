@@ -18,6 +18,7 @@ use super::{chosen, enlist, forward, named, release, root, string, updater};
 // The images take about 2 GB and the databases grow from there.
 const NEEDED_GB: u64 = 5;
 const CADDY: [&str; 2] = ["caddy", "caddy-init"];
+const DATABASES: [&str; 3] = ["postgres", "clickhouse", "valkey"];
 const WAIT_SECONDS: &str = "900";
 const UPDATER_ENGINE: u64 = 25;
 // Before 28.0.0 a port published on 127.0.0.1 took packets routed from a neighbour on the LAN:
@@ -453,7 +454,18 @@ async fn all_up(install: &Install, progress: &Progress<'_>) -> Outcome<docker::R
         ran = compose_up(install, progress, &["--no-deps"], &caddy).await?;
     } else if ran.err.contains("has active endpoints") {
         // A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too.
-        ran = compose_up(install, progress, &[], &[first, caddy].concat()).await?;
+        // Compose has taken the others out of it already and fails when it does so again, unless
+        // their containers are gone.
+        let all = [first, caddy].concat();
+        let apart = all
+            .iter()
+            .filter(|name| !DATABASES.contains(&name.as_str()));
+        let mut args: Vec<&str> = vec!["compose", "rm", "--stop", "--force"];
+        args.extend(apart.map(String::as_str));
+        ran = docker::run(Some(&install.dir), &args).await?;
+        if ran.ok() {
+            ran = compose_up(install, progress, &[], &all).await?;
+        }
     }
     if !ran.ok() || !has_updater {
         return Ok(ran);

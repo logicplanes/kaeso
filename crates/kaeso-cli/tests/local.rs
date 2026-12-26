@@ -1179,19 +1179,20 @@ async fn a_network_caddy_is_still_in_is_replaced_together_with_caddy() {
     let machine = Machine::new("network").await;
     machine.set(
         "at-up",
-        "case \"$*\" in *caddy*) ;; *) echo 'network kaeso-local_edge has active endpoints' >&2; exit 1 ;; esac\n",
+        "case \"$*\" in *caddy*) grep -q '^compose rm ' \"$state/calls\" || { echo 'container gateway is not connected to the network' >&2; exit 1; } ;; *) echo 'network kaeso-local_edge has active endpoints' >&2; exit 1 ;; esac\n",
     );
     let ran = machine.run(&["up", "--no-updater"]).await;
     assert_eq!(ran.code, 0, "{}", ran.err);
     let ups: Vec<String> = machine
         .calls()
         .into_iter()
-        .filter(|call| call.starts_with("compose up "))
+        .filter(|call| call.starts_with("compose up ") || call.starts_with("compose rm "))
         .collect();
     assert_eq!(
         ups,
         [
             "compose up --detach --wait --wait-timeout 900 gateway postgres",
+            "compose rm --stop --force gateway caddy caddy-init",
             "compose up --detach --wait --wait-timeout 900 gateway postgres caddy caddy-init",
         ]
     );
