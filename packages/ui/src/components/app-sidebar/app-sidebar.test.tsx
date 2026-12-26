@@ -23,16 +23,14 @@ function Rail({ onSearch, onChoose }: { onSearch?: () => void; onChoose?: () => 
   return (
     <AppSidebar.Rail
       head={
-        <>
-          <AppSidebar.RailSwitcher avatar={<i />} label="Northwind Labs">
-            <Menu.Item onClick={onChoose}>Globex</Menu.Item>
-          </AppSidebar.RailSwitcher>
-          <AppSidebar.RailItem icon={icons.search} label="Search" shortcut={["mod", "k"]} onClick={onSearch} />
-        </>
+        <AppSidebar.RailSwitcher avatar={<i />} label="Northwind Labs">
+          <Menu.Item onClick={onChoose}>Globex</Menu.Item>
+        </AppSidebar.RailSwitcher>
       }
       foot={<AppSidebar.RailItem icon={icons.help} label="Documentation" href="https://docs.example.com" external />}
     >
       <AppSidebar.RailItem icon={icons.home} label="Home" href="/home" area="home" shortcut={["alt", "1"]} />
+      <AppSidebar.RailItem icon={icons.search} label="Search" shortcut={["mod", "k"]} onClick={onSearch} />
       <AppSidebar.RailItem icon={icons.settings} label="Settings" href="/settings" area="settings" shortcut={["alt", "2"]} />
     </AppSidebar.Rail>
   );
@@ -438,6 +436,22 @@ describe("AppSidebar's rail and panel", () => {
     }
   });
 
+  it("parts the place from what follows with a line, and draws none where there is no place", () => {
+    const line = () => document.querySelector("[data-sidebar-rail] .bg-line");
+    const { rerender } = render(
+      <AppSidebar.Rail head={<b>Place</b>}>
+        <AppSidebar.RailItem icon={icons.home} label="Home" href="/home" />
+      </AppSidebar.Rail>,
+    );
+    expect(line()?.previousElementSibling).toHaveTextContent("Place");
+    rerender(
+      <AppSidebar.Rail>
+        <AppSidebar.RailItem icon={icons.home} label="Home" href="/home" />
+      </AppSidebar.Rail>,
+    );
+    expect(line()).toBeNull();
+  });
+
   it("marks an area where something waits with a dot and a word", () => {
     render(
       <AppSidebar.Rail>
@@ -525,9 +539,11 @@ describe("AppSidebar's rail and panel", () => {
     await screen.findByRole("separator");
     const at = (role: "link" | "button", name: string | RegExp) => within(nav()).getByRole(role, { name });
     const press = (key: string, init = {}) => fireEvent.keyDown(document.activeElement!, { key, ...init });
-    at("button", "Search").focus();
+    at("button", "Northwind Labs").focus();
     press("ArrowDown");
     expect(at("link", "Home")).toHaveFocus();
+    press("ArrowDown");
+    expect(at("button", "Search")).toHaveFocus();
     press("End");
     expect(at("link", /^Documentation/)).toHaveFocus();
     press("ArrowDown");
@@ -586,8 +602,7 @@ describe("AppSidebar's rail and panel", () => {
     await user.tab();
     while (document.activeElement !== link("Settings")) await user.tab();
     expect(await screen.findByText("Settings", { selector: "[data-open] *" })).toBeInTheDocument();
-    await user.tab({ shift: true });
-    expect(link("Home")).toHaveFocus();
+    while (document.activeElement !== link("Home")) await user.tab({ shift: true });
     await waitFor(() => expect(screen.queryByText("Settings", { selector: "[data-open] *" })).not.toBeInTheDocument());
     expect(screen.queryByText("Home", { selector: "[data-open] *" })).not.toBeInTheDocument();
   });
