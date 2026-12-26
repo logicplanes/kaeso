@@ -52,7 +52,9 @@ const CLIENT_TOOLS: &[&str] = &[
     "computer_use_preview",
 ];
 
-const CLIENT_TOOL_VERSIONS: &[&str] = &["bash_", "text_editor_", "computer_", "memory_"];
+// `wait_…` only says that the model waits for a tool the app runs:
+// https://platform.claude.com/docs/en/agents-and-tools/tool-use/async-tools
+const CLIENT_TOOL_VERSIONS: &[&str] = &["bash_", "text_editor_", "computer_", "memory_", "wait_"];
 
 // OpenAI's built-in tools the app runs, which `max_tool_calls` counts as well.
 const BUILTIN_CLIENT_TOOLS: &[&str] = &[
@@ -475,10 +477,16 @@ mod tests {
             json!({ "type": "text_editor_20250728", "name": "str_replace_based_edit_tool" }),
             json!({ "type": "computer_20250124", "name": "computer", "display_width_px": 1024, "display_height_px": 768 }),
             json!({ "type": "memory_20250818", "name": "memory" }),
+            json!({ "type": "wait_20261101", "name": "wait", "max_wait_seconds": 600 }),
             json!({ "type": "custom", "name": "other", "input_schema": { "type": "object" } }),
         ] {
             assert_eq!(of(a, with(client.clone())), None, "{client}");
         }
+        assert_eq!(
+            of(a, fixture("anthropic_messages/requests/async-tools.json")),
+            None,
+            "a tool of the app's that keeps running, and Claude's wait for it"
+        );
         let mut mcp = with(json!({ "type": "bash_20250124", "name": "bash" }));
         mcp["mcp_servers"] =
             json!([{ "type": "url", "url": "https://mcp.example.com/sse", "name": "example" }]);

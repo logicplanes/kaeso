@@ -26,7 +26,7 @@ SpaceX 的上限不包括推理，因此发往 SpaceX 推理模型的请求占�
 
 硬性预算最终可能略微超出其金额，因为请求所预留的输入是按每个 Token 4 字节估算的。代码以及中文等语言需要更多 Token，服务商自行添加的内容也是如此，例如它为搜索读取的网页。预算用尽时仍在运行的每个请求可能会带来一次这样的差额；之后预算会拒绝后续请求。Claude 在 Token 阈值处执行压缩的那次处理也不会预留。
 
-在支出预算下，要求使用 Claude 快速模式或仅限美国推理的请求按[更高的费率](currencies.md#项目价格)预留。如果 OpenAI 项目自身的设置以更贵的层级处理请求，Kaeso 只能从回复中得知，并按目录价格计数。
+在支出预算下，要求使用 Claude 快速模式或仅限美国推理，或在 Google AI Studio 上使用 Gemini `priority` 层级的请求按[更高的费率](currencies.md#项目价格)预留。如果 OpenAI 项目自身的设置以更贵的层级处理请求，Kaeso 只能从回复中得知，并按目录价格计数。
 
 ## 支出预算无法计价的功能
 
@@ -40,7 +40,7 @@ Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按�
 - `anthropic-beta` 中的 `context-1m-…`，它会按更高费率对长提示词计费，而模型的上下文窗口不足 1,000,000 个 token 且没有长上下文价格；
 - 没有输入或输出价格的模型，除非项目为它设置了[自己的价格](currencies.md#项目价格)。价格为零也是价格：免费模型可以通过。Embeddings 和决策只需要输入价格，决策的输出从不计费。
 
-由应用自己运行的工具可以使用：函数和自定义工具，Anthropic 的 `bash`、`text_editor`、`computer` 和 `memory`，以及 OpenAI 的 `local_shell`、`apply_patch`、`computer_use_preview` 和对函数进行归组的 `namespace` 工具。token 预算和速率限制不会拒绝这些功能；没有支出预算时，所有功能都可以使用。
+由应用自己运行的工具可以使用：函数和自定义工具，Anthropic 的 `bash`、`text_editor`、`computer`、`memory` 和 `wait`，以及 OpenAI 的 `local_shell`、`apply_patch`、`computer_use_preview` 和对函数进行归组的 `namespace` 工具。token 预算和速率限制不会拒绝这些功能；没有支出预算时，所有功能都可以使用。
 
 要使用此类功能，请使用不受任何支出预算约束的密钥调用：密钥本身、其所有者和项目都没有支出预算。错误消息会指出该功能和预算所在的层级，例如“This key has a spend budget that can't price `code_execution_20250825`; ask an admin.” 如果网页搜索只缺少次数上限，且项目未设置上限，错误消息会改为指出应用需要发送的字段，例如“This key has a spend budget, so a web search needs `max_uses`.”
 

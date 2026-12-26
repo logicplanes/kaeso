@@ -3,6 +3,11 @@ source: crates/kaeso-codecs/tests/cross_matrix.rs
 expression: outcomes
 ---
 {
+  "async-tools": {
+    "message": "`messages[2].blocks[0].status` comes from an Anthropic Messages request and has no equivalent in OpenAI Chat Completions. Remove it, or send the request to a model served through its original format.",
+    "param": "messages[2].blocks[0]",
+    "unsupported": "messages[2].blocks[0].status"
+  },
   "cache-prewarm": {
     "body": {
       "max_completion_tokens": 0,

@@ -121,10 +121,18 @@ pub fn charged(usage: &Usage) -> Option<Amount> {
 // Tiers a reply names whose price Kaeso knows without them: the list price, the batch price a
 // batch's results are costed at, and `scale`, which was paid for in advance. `auto` only repeats
 // what the request asked.
-const LIST_PRICE_TIERS: &[&str] = &["auto", "batch", "default", "on_demand", "scale", "standard"];
+const LIST_PRICE_TIERS: &[&str] = &[
+    "auto",
+    "batch",
+    "default",
+    "on_demand",
+    "scale",
+    "standard",
+    "unspecified",
+];
 
-/// Notes the `service_tier`, as JSON, that an OpenAI-format reply says it was served and billed
-/// at; anything but a string, such as the `null` some providers send, says nothing.
+/// Notes the tier, as JSON, that a reply says it was served and billed at (OpenAI's
+/// `service_tier`, Gemini's `serviceTier`); anything but a string, such as the `null` some providers send, says nothing.
 pub(crate) fn note_tier(usage: &mut Usage, tier: Option<&str>) {
     if let Some(tier) = tier
         .and_then(|json| serde_json::from_str::<String>(json).ok())
