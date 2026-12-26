@@ -1028,16 +1028,14 @@ start_services() {
       *) others="$others $service" ;;
     esac
   done
+  failed=
   # shellcheck disable=SC2086
-  if docker compose up -d --wait --wait-timeout 900 $others; then
-    # With every service: since Compose 5, one that is left out keeps a network that changed as it was.
-    # shellcheck disable=SC2086
-    [ -z "$caddy" ] || docker compose up -d --wait --wait-timeout 900 $others $caddy || return
-  else
-    # A network that changed, such as by EDGE_SUBNET, is only replaced once Caddy has left it, too. Compose has taken the
-    # others out of it already and fails when it does so again, unless their containers are gone. A service from
-    # compose.override.yaml keeps its container: a new one would start without the old one's anonymous volumes.
-    grep -qE 'has active endpoints|is not connected to the network' "$log" || return
+  docker compose up -d --wait --wait-timeout 900 $others || failed=yes
+  # A network that changed, such as by EDGE_SUBNET, is only replaced together with Caddy: Compose fails on it, or since
+  # 5.7 keeps it and only says so. It takes the others out of it on the way, fails when it does so again, and since 5.2
+  # puts them back without the names they are found by. So Kaeso's own containers there start anew. A service from
+  # compose.override.yaml keeps its container: a new one would start without the old one's anonymous volumes.
+  if grep -qE 'has active endpoints|is not connected to the network|config has changed but it is still used by' "$log"; then
     # shellcheck disable=SC2086
     docker compose rm --stop --force $apart $caddy || return
     # shellcheck disable=SC2086
@@ -1045,6 +1043,11 @@ start_services() {
       left_out="$(tail -n 3 "$log" | grep -oE 'container [^ ]+ is not connected to the network [^ ]+' | tail -n 1)"
       return 1
     fi
+  elif [ -n "$failed" ]; then
+    return 1
+  elif [ -n "$caddy" ]; then
+    # shellcheck disable=SC2086
+    docker compose up -d --no-deps --wait --wait-timeout 900 $caddy || return
   fi
   [ -n "$has_updater" ] || return 0
   refresh_proxy && docker compose up -d --wait --wait-timeout 900 updater && held=

@@ -940,9 +940,7 @@ async fn update_moves_to_the_newest_release_and_keeps_the_one_before() {
     );
     assert!(
         position("compose up --detach --wait --wait-timeout 900 gateway postgres")
-            < position(
-                "compose up --detach --wait --wait-timeout 900 gateway postgres caddy caddy-init"
-            ),
+            < position("compose up --detach --no-deps --wait --wait-timeout 900 caddy caddy-init"),
         "Caddy answers until the new gateway runs"
     );
 
@@ -1181,10 +1179,19 @@ fn slowly(steps: &[&str]) -> String {
 
 #[tokio::test]
 async fn a_network_caddy_is_still_in_is_replaced_together_with_caddy() {
-    let machine = Machine::new("network").await;
+    let refused = "echo 'network kaeso-local_edge has active endpoints' >&2; exit 1";
+    // Since 5.7, Compose keeps the network, says so and ends well.
+    let kept = "echo 'level=warning msg=\"network kaeso-local_edge config has changed but it is still used by caddy: not recreated\"' >&2";
+    for (name, said) in [("network-refused", refused), ("network-kept", kept)] {
+        replaced_with_caddy(name, said).await;
+    }
+}
+
+async fn replaced_with_caddy(name: &str, said: &str) {
+    let machine = Machine::new(name).await;
     machine.set(
         "at-up",
-        "case \"$*\" in *caddy*) grep -q '^compose rm ' \"$state/calls\" || { echo 'container gateway is not connected to the network' >&2; exit 1; } ;; *) echo 'network kaeso-local_edge has active endpoints' >&2; exit 1 ;; esac\n",
+        &format!("case \"$*\" in *caddy*) grep -q '^compose rm ' \"$state/calls\" || {{ echo 'container gateway is not connected to the network' >&2; exit 1; }} ;; *) {said} ;; esac\n"),
     );
     let ran = machine.run(&["up", "--no-updater"]).await;
     assert_eq!(ran.code, 0, "{}", ran.err);
@@ -1249,7 +1256,7 @@ async fn a_slow_start_says_what_it_waits_for_as_that_changes() {
     let others = slowly(&SLOW[..2]);
     machine.set(
         "at-up",
-        &format!("case \"$*\" in *caddy*)\n{caddy};;\n*)\n{others};;\nesac\n"),
+        &format!("case \"$*\" in *--no-deps*)\n{caddy};;\n*)\n{others};;\nesac\n"),
     );
     let ran = machine.run(&["up", "--no-updater"]).await;
     assert_eq!(ran.code, 0, "{}", ran.err);
