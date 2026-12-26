@@ -46,7 +46,7 @@ async function prepare(request) {
     await call("DELETE", `orgs/${org}/credentials/${credential.id}`);
   for (const key of (await call("GET", `orgs/${org}/projects/${project}/keys`)).data.filter((k) => k.name === KEY_NAME))
     await call("POST", `orgs/${org}/projects/${project}/keys/${key.id}/archive`);
-  const { secret } = await call("POST", `orgs/${org}/projects/${project}/keys`, { name: KEY_NAME });
+  const { secret } = await call("POST", `orgs/${org}/projects/${project}/keys`, { name: KEY_NAME, expires_in_days: 30 });
   return { org, project, secret };
 }
 
