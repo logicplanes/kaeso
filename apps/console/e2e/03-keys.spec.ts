@@ -62,7 +62,8 @@ test("the next key starts on an empty form, and the last key's secret is no long
   await page.getByRole("alertdialog", { name: "Did you copy the key?" }).getByRole("button", { name: "Close without copying" }).click();
   await expect(reveal).toBeHidden();
   await expect(row(page, "deploy-preview")).toBeVisible();
-  expect(await page.content()).not.toContain(next);
+  // What still fades out for a moment is a copy of the dialog that nobody can reach; the key goes with it.
+  await expect.poll(() => page.content()).not.toContain(next);
 
   await create.click();
   await expect(dialog.getByLabel("Name")).toHaveValue("");

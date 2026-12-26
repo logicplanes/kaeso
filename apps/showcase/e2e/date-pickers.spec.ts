@@ -76,10 +76,10 @@ test("a range that goes on into the next month ends in round corners on a month'
   await page.getByRole("button", { description: "Period" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Choose a date range" });
   const day = (name: RegExp) => dialog.locator("td:not(.invisible)").getByRole("button", { name });
-  await day(/October 20/).click();
-  await day(/November 5/).click();
-  // The hidden 1 November after it is a day of the range as well.
-  const last = dialog.locator("td.k-range-middle:not(.invisible)").filter({ has: page.getByRole("button", { name: /October 31/ }) });
+  await day(/September 20,/).click();
+  await day(/October 5,/).click();
+  // The hidden 1 October after it is a day of the range as well.
+  const last = dialog.locator("td.k-range-middle:not(.invisible)").filter({ has: page.getByRole("button", { name: /September 30,/ }) });
   await expect(last).toHaveCSS("border-top-right-radius", "8px");
   const box = (await last.boundingBox())!;
   const beside = (x: number) => page.screenshot({ clip: { x: Math.ceil(box.x + box.width) + x, y: Math.round(box.y) + 12, width: 2, height: 12 } });
