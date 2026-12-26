@@ -4,6 +4,35 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.11.6] - 2026-12-26
+
+Kaeso 0.11.6 makes the gateway renew a ChatGPT or Grok account's token once when the provider refuses it before its noted date, instead of failing every request with that account. The console turns several multi-step dialogs into single forms, closes one-form windows on a press outside and on Back, and in a browser new to the console waits for the account's language before drawing the first page. The UI library gains `PhoneMarkup` for pages drawn on a server and a `note` on `List` items. Nothing in this release is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.11.5...v0.11.6](https://github.com/logicplanes/kaeso/compare/v0.11.5...v0.11.6)
+
+### Changed
+
+- Invite members, Add limit (in a project and in the organization), Add webhook, Delete request logs, Delete organization and the instance's two deletions each ask everything in one window instead of two or three steps. In Create prompt the model and its settings, and in Add item the system message and variables, start closed, and whatever is wrong or was refused opens by itself. On a phone no field takes the focus by itself when a window opens; on a computer the first field still has it. No setting and no right disappeared. ([#2276](https://github.com/logicplanes/kaeso/pull/2276))
+- A window with one form closes with a press outside and asks "Close without saving?" once something was entered, where some used to ignore the press. Windows with real steps, a deletion and a key that is shown once still stay. On a computer the browser's Back closes the window, asking first when something was entered, and only the next Back leaves the page; this needs a page reached inside the console, and on the first page of a visit Back still leaves it. Invite members now says when the roles or projects couldn't load and offers to try again, and the gap between fields is 16 px in every form. In the UI library, `unsaved` of a `Dialog` and a `StepDialog` also takes `null`, meaning nothing would be lost. ([#2281](https://github.com/logicplanes/kaeso/pull/2281))
+- In a project's list of keys, a key that can do more than call models says so in words under its name: "Platform API" or "Models and Platform API". A badge used to say it and stepped aside in windows such as 1280 and 1440px with the sidebar open. Key names keep their room in smaller windows, and in the UI library a `List` item takes a `note`, a quiet line under its title, in a row no taller for it; a phone's row leaves it out. ([#2274](https://github.com/logicplanes/kaeso/pull/2274))
+
+#### Console
+
+- On a slow connection the sign-in page opens up to a second sooner: its field stands after 2.6 seconds instead of 3.6, in the median of nine loads on a 1.6 Mbit/s connection 300 ms away. Every other page opens as fast as before. ([#2284](https://github.com/logicplanes/kaeso/pull/2284))
+
+### Fixed
+
+- When the provider refuses the token of a ChatGPT or Grok account with a 401 before the date noted for it, Kaeso renews the token once and sends the same request again, where every request used to fail until that date came or someone signed the account in again. If the provider has ended the account's session as well, the account shows Signed out and the app is told that someone has to sign in again. API keys, cloud credentials and custom providers behave as before, and an account whose new token is refused as well isn't renewed for a refusal again for 10 minutes on that gateway. ([#2279](https://github.com/logicplanes/kaeso/pull/2279))
+- For an account set to German or Chinese, in a browser set to another language that hadn't shown the console yet, the first page now waits for the account's language and comes once, instead of appearing in the browser's language and then being built anew with its data asked for a second time. A browser that already knows the language behaves as before, and where the language's texts can't be loaded the page comes in English, as before. ([#2277](https://github.com/logicplanes/kaeso/pull/2277))
+- A button's tooltip, with its name or the reason it is off, now opens for someone who was already on the button, by pointer or keyboard, while the page still loaded, and closes when they leave. It stays closed after a press, for a finger, for a focus the console sets itself, and where the tooltip is off. Apps that use `@logicplanes/kaeso-ui` get this too, with no API changes. ([#2280](https://github.com/logicplanes/kaeso/pull/2280))
+- Durations that stand under each other can be compared at a glance: under a minute they always have one decimal, such as 9.0 s under 9.2 s. This applies in the request log, tool calls, sessions, the overview's last requests and the evals, and to `col.duration` and the times beside a `Waterfall`'s bars in the UI library. A limit you choose, such as "slower than 5 s", stays a round number. In a member's sheet "Every right" begins where the rows above it begin, and in Chinese an identity provider is called 身份提供商 everywhere. ([#2283](https://github.com/logicplanes/kaeso/pull/2283))
+
+#### UI library
+
+- For apps that render on a server, a `List` was always drawn for a wide window, so on a phone its names were cut off and every row jumped from one line to two when the page began to run. A page that knows its markup is for a phone can now wrap it in `PhoneMarkup`, and `List`, `Toolbar`, `FilterRow`, the charts and anything else that asks `usePhone` or `useCompact` then have a phone's form from the start and keep it when the page takes over. Without `PhoneMarkup` nothing changes, and in a browser the window decides as before; the console renders in the browser only and isn't affected. ([#2285](https://github.com/logicplanes/kaeso/pull/2285))
+
 ## [0.11.5] - 2026-12-26
 
 Kaeso 0.11.5 gives Analytics one table with the same columns wherever usage is listed, each with a CSV download, and replaces an organization's Breakdown with a Provider keys tab. After going back to an earlier release, an alias that only a newer Kaeso can read can now be found and deleted. Key access is named Models, Tools and Platform API in the console and documentation, and two Safari and Analytics loading problems are fixed. Nothing in this release is labelled breaking.
@@ -3019,7 +3048,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.5...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.6...HEAD
+[0.11.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.6
 [0.11.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.5
 [0.11.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.4
 [0.11.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.3
