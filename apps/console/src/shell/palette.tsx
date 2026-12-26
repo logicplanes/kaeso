@@ -1,10 +1,11 @@
-import { lazy, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { later } from "./use-phone";
 import { Late } from "~/shell/late";
+import { lazyReady } from "./lazy-ready";
 import { onPaletteOpen, setPaletteShown } from "./palette-store";
 
-const PaletteUI = lazy(() => import("./palette-ui"));
+const PaletteUI = lazyReady(() => import("./palette-ui").then((m) => m.default));
 
 const typesIntoPalette = (target: EventTarget | null) => target instanceof Element && target.closest("[data-palette-input]") !== null;
 
@@ -42,7 +43,7 @@ export function CommandPaletteHost() {
   }, []);
   useEffect(() => onPaletteOpen(show), [show]);
   useEffect(() => {
-    const t = setTimeout(() => void import("./palette-ui"), later());
+    const t = setTimeout(() => void Promise.allSettled([PaletteUI.preload()]), later());
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {

@@ -1,10 +1,12 @@
-import { lazy, useState, type ReactNode } from "react";
-import { Button, CellInset, DashboardCell, icons, Legend, Segmented, Skeleton, Text } from "@logicplanes/kaeso-ui";
+import { useState, type ReactNode } from "react";
+import { Button, CellInset, DashboardCell, icons, Legend, Segmented, Skeleton } from "@logicplanes/kaeso-ui";
 import { partialBuckets } from "~/format/buckets";
 import { dayLabel, utcDay } from "~/format/period";
 import { previousDays } from "~/format/previous";
 import { t } from "~/i18n";
 import { Late } from "~/shell/late";
+import { Missing } from "~/shell/missing";
+import { lazyReady } from "~/shell/lazy-ready";
 import { useBar, usePhone } from "~/shell/use-phone";
 import { Figures, short } from "./figures";
 import type { Home } from "./home";
@@ -13,11 +15,11 @@ import { periodButton } from "./period-button";
 import { formatWith, METRICS, PREVIOUS } from "./metrics";
 
 // The chart draws only once its numbers arrive, so its code loads beside the data instead of with the page.
-const TimeseriesChart = lazy(() => import("@logicplanes/kaeso-ui/charts/timeseries").then((m) => ({ default: m.TimeseriesChart })));
+const TimeseriesChart = lazyReady(() => import("@logicplanes/kaeso-ui/charts/timeseries").then((m) => m.TimeseriesChart));
 
 const CHART_HEIGHT = 220;
 
-const PeriodMenu = lazy(() => import("./period-menu").then((m) => ({ default: m.PeriodMenu })));
+const PeriodMenu = lazyReady(() => import("./period-menu").then((m) => m.PeriodMenu));
 
 export function PeriodSwitch({ home }: { home: Home }) {
   // Held here, so a press before the menu's code is in, or as it arrives, opens it all the same.
@@ -94,14 +96,7 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
     >
       <CellInset grow>
         <div id="home-chart" className="mt-8">
-          <Late
-            fallback={<Skeleton shape="chart" />}
-            failed={
-              <Text as="p" tone="secondary" className="my-96 text-center">
-                {t("kaeso.usage.chartFailed", "Couldn't load this chart")}
-              </Text>
-            }
-          >
+          <Late quiet fallback={<Skeleton shape="chart" />} failed={(again) => <Missing size="sm" again={again} />}>
             <TimeseriesChart
               aria-label={m.label()}
               series={series}

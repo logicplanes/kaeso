@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_app/orgs/$org/")({
     // Without any, their cells hold a sentence instead of a list, and on a phone everything under them would move up.
     const servers = rights?.has("mcp_servers.view") && inTime(queryClient, mcpServersQuery(org));
     const keys = rights?.has("provider_credentials.view") && inTime(queryClient, orgCredentialsQuery(org));
-    void import("@logicplanes/kaeso-ui/charts/sparkline");
+    void Promise.allSettled([import("@logicplanes/kaeso-ui/charts/sparkline")]);
     // The retiring-models warning sits above the figures, so the page waits for this short list: arriving after the first
     // frame, it pushed everything under it down. What's new decides whether the release banner stands above it, and the
     // number of projects, and of those with spend, how the figures

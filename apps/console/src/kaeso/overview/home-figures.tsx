@@ -1,16 +1,17 @@
-import { lazy, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { CellInset, DashboardCell, Readout, Skeleton } from "@logicplanes/kaeso-ui";
 import { formatTokens } from "@logicplanes/kaeso-ui/format";
 import { dayFormat, dayLabel } from "~/format/period";
 import { t } from "~/i18n";
 import { Late } from "~/shell/late";
+import { lazyReady } from "~/shell/lazy-ready";
 import { totals } from "~/kaeso/usage-panels";
 import { usePhone } from "~/shell/use-phone";
 import type { Home } from "./home";
 import { cacheHit, forecast, formatWith, METRICS, runningTotal } from "./metrics";
 
 // The trends draw only once their numbers arrive, so their chart code loads beside the data instead of with the page.
-const Sparkline = lazy(() => import("@logicplanes/kaeso-ui/charts/sparkline").then((m) => ({ default: m.Sparkline })));
+const Sparkline = lazyReady(() => import("@logicplanes/kaeso-ui/charts/sparkline").then((m) => m.Sparkline));
 
 const monthName = dayFormat({ month: "long" });
 const TREND_HEIGHT = 48;

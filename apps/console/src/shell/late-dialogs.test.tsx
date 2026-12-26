@@ -2,9 +2,9 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestRecentSignIn } from "~/auth/recent-sign-in-store";
 import { setViewAs, viewingAs } from "~/auth/view-as";
-import { ALL_ORG_RIGHTS, ALL_PROJECT_RIGHTS, ORG, signedIn } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ALL_PROJECT_RIGHTS, ORG, project, signedIn, signedOut } from "~/test/fixtures";
 import { listed, projectData, projectPath } from "~/test/fixtures/project";
-import { on } from "~/test/network";
+import { on, requests } from "~/test/network";
 import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { openCreateOrg } from "./create-org-host";
@@ -28,6 +28,8 @@ vi.mock("~/auth/recent-sign-in-dialog", gone);
 vi.mock("~/kaeso/share-dialog", gone);
 vi.mock("~/kaeso/overview/period-menu", gone);
 vi.mock("~/features/project/analytics-breakdown", gone);
+vi.mock("~/features/sign-in/sign-in-steps", gone);
+vi.mock("~/kaeso/allowed-networks", gone);
 
 const viewAs = () =>
   setViewAs({
@@ -140,5 +142,26 @@ describe("what a person opens after an update took its file", () => {
     notice.action.onClick();
     expect(reload).toHaveBeenCalledTimes(2);
     reload.mockRestore();
+  });
+
+  it("keeps the project's other settings beside the one that is missing", async () => {
+    on("GET", "orgs/:org/projects/:project", project());
+    await renderApp(projectPath("settings"));
+    const missing = await screen.findByText(TITLE);
+    expect(missing.closest("main")).not.toBeNull();
+    expect(screen.getByRole("textbox", { name: "Project name" })).toBeEnabled();
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it("doesn't use up a sign-in link while what its second step needs is missing", async () => {
+    signedOut();
+    on("POST", "auth/magic-link/lookup", { email: "ada@example.com", expires_at: new Date(Date.now() + 900_000).toISOString() });
+    const failed = vi.spyOn(toast, "error");
+    const { user } = await renderApp("/auth/magic-link#token=mgl_1");
+    await user.click(await screen.findByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(failed).toHaveBeenCalled());
+    expect(requests("POST", "auth/magic-link/verify")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    failed.mockRestore();
   });
 });

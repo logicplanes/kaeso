@@ -16,24 +16,31 @@ let leaving: Promise<void> | undefined;
 const left = () => (leaving ??= new Promise((resolve) => setTimeout(resolve, LEAVES_WITHIN)));
 
 /**
- * Loads a route's file, and asks once more when that fails. The router reloads the console for a file that can't be loaded,
- * since after an update the old ones are gone. But WebKit also cancels what still loads the moment someone leaves, and the
- * reload would take the place of the page they are going to. It loads a file it cancelled again, but not one whose own
- * imports it cancelled: then a file that is still there says that someone is leaving, and the reload waits.
+ * Fetches a file, and asks once more when that fails. WebKit also cancels what still loads the moment someone leaves, and
+ * that is no failure. It loads a file it cancelled again, but not one whose own imports it cancelled: then a file that is
+ * still there says that someone is leaving, and the failure waits.
+ */
+export const fetched = <T>(load: () => Promise<T>): Promise<T> =>
+  load()
+    .catch(load)
+    .catch(async (error: Error) => {
+      const path = error.message === CANCELLED && /import\(.([^"'`$]+)/.exec(String(load))?.[1];
+      if (path && (await isThere(new URL(path, import.meta.url)))) await left();
+      throw error;
+    });
+
+/**
+ * Loads a route's file. The router reloads the console for one that can't be loaded, since after an update the old ones are
+ * gone; for one that was only cancelled, the reload would take the place of the page someone is going to.
  */
 export const routeFile =
   <T>(load: () => Promise<T>) =>
   (): Promise<T> =>
-    load()
-      .catch(load)
-      .catch(async (error: Error) => {
-        const path = error.message === CANCELLED && /import\(.([^"'`$]+)/.exec(String(load))?.[1];
-        if (!path) throw error;
-        if (await isThere(new URL(path, import.meta.url))) await left();
-        // The router reloads once for each message until the tab closes, and WebKit's is always the same. This one names the
-        // running build, by its entry: once for every update.
-        throw new TypeError(`${CANCELLED} ${import.meta.url}`);
-      });
+    fetched(load).catch((error: Error) => {
+      // The router reloads once for each message until the tab closes, and WebKit's is always the same. This one names the
+      // running build, by its entry: once for every update.
+      throw error.message === CANCELLED ? new TypeError(`${CANCELLED} ${import.meta.url}`) : error;
+    });
 
 /** The router's function of this name, through `routeFile`. The build gives it to every route in place of the router's. */
 export const lazyRouteComponent: typeof routersOwn = (load, name) => routersOwn(routeFile(load), name);

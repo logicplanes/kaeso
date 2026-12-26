@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { closeTopLayer, hasTopLayer } from "@logicplanes/kaeso-ui/utils";
@@ -14,7 +14,11 @@ import { FeedbackHost } from "./feedback-host";
 import { LocaleSync } from "~/i18n/sync";
 import { t } from "~/i18n";
 import { Late, onPartMissing } from "~/shell/late";
-import { MISSING_PART } from "./missing-part";
+import { lazyReady } from "./lazy-ready";
+import { MISSING_PART, missingHint, missingTitle } from "./missing-part";
+import { preloadMissing } from "./missing";
+import { wasUpdated } from "./newer";
+import { reloadPage } from "~/kaeso/entered";
 import { toast } from "./toast";
 
 export { openFeedback } from "./feedback-host";
@@ -181,22 +185,33 @@ function BackClosesLayers() {
 }
 
 function MissingPartNotice() {
-  useEffect(
-    () =>
-      onPartMissing(() =>
-        toast.warning(t("shell.late.title", "Part of the console couldn't load"), {
-          id: MISSING_PART,
-          description: t("shell.late.description", "Kaeso may have been updated since you opened it."),
-          timeout: 0,
-          action: { label: t("shell.late.reload", "Reload"), onClick: () => window.location.reload() },
-        }),
-      ),
-    [],
-  );
+  useEffect(() => void Promise.allSettled([preloadMissing()]), []);
+  useEffect(() => {
+    // A part that comes while the server is still asked about an update takes back what would be said then.
+    let said = 0;
+    onPartMissing(
+      () => {
+        const now = ++said;
+        void wasUpdated().then((updated) => {
+          if (now !== said) return;
+          toast.warning(missingTitle(), {
+            id: MISSING_PART,
+            description: missingHint(updated),
+            timeout: 0,
+            action: { label: t("shell.late.reload", "Reload"), onClick: reloadPage },
+          });
+        });
+      },
+      () => {
+        said++;
+        toast.dismiss(MISSING_PART);
+      },
+    );
+  }, []);
   return null;
 }
 
-const UsageReportNotice = lazy(() => import("./late-windows").then((late) => late.usageReportNotice()));
+const UsageReportNotice = lazyReady(() => import("./late-windows").then(async (late) => (await late.usageReportNotice()).default));
 
 // Here rather than beside What's new, so the shell's first load doesn't carry it; it waits until What's new has nothing
 // to show, so an upgraded install shows one dialog at a time.

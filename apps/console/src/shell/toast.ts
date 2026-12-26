@@ -17,7 +17,18 @@ export const markToasterMounted = () => {
 
 export const toasterIsMounted = () => isMounted;
 
-const toastModule = () => Promise.all([import("@logicplanes/kaeso-ui/toast"), mounted]).then(([m]) => m);
+let wanted: (() => void) | undefined;
+
+/** Calls `ask` with the next notice, while nothing that shows it is there. */
+export const onToastWanted = (ask: () => void) => (wanted = ask);
+
+// Once the notices stand their code is in, so a notice waits for them alone.
+const toastModule = async () => {
+  wanted?.();
+  wanted = undefined;
+  await mounted;
+  return import("@logicplanes/kaeso-ui/toast");
+};
 const load = () => toastModule().then((m) => m.toast);
 
 type Tone = "success" | "error" | "warning";

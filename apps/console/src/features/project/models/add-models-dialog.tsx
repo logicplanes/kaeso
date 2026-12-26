@@ -40,7 +40,7 @@ import { contextLabel, priceLabel } from "./model-fields";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import type { Prices } from "~/format/prices";
 import { t } from "~/i18n";
-import { askIf } from "~/kaeso/unsaved";
+import { useAskIf } from "~/kaeso/unsaved";
 import { CodeText } from "~/kaeso/code-text";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
@@ -565,6 +565,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
     content: <OfferedLines org={org} project={project} provider={provider} name={name} />,
   };
 
+  const unsaved = useAskIf(selected.size > 0 || !!custom.modelId.trim());
   const layers = { review: reviewLayer, custom: customLayer, all: allLayer, lines: linesLayer };
   const submit: Partial<Record<View, () => void>> = {
     search: ownProvider ? () => typeOwn("") : addSelected,
@@ -578,7 +579,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
       busy={batch.isPending || addOne.isPending}
       open={open}
       onOpenChange={(o) => !o && close()}
-      unsaved={askIf(selected.size > 0 || !!custom.modelId.trim())}
+      unsaved={unsaved}
       size="lg"
       layer={view === "search" ? 0 : 1}
       onLayerChange={(l) => l === 0 && setView("search")}

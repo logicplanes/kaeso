@@ -6,6 +6,7 @@ import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs } from "~/auth/session";
 import { t } from "~/i18n";
 import { Late } from "~/shell/late";
+import { Missing } from "~/shell/missing";
 import { GlancePending } from "~/kaeso/overview/glance-pending";
 import { useHome } from "~/kaeso/overview/home";
 import type { HomeSearch } from "~/kaeso/overview/home-search";
@@ -55,7 +56,7 @@ export function OverviewPage({ org, project, search }: { org: string; project: s
               </ProjectStep>
             )}
           />
-          <Late>
+          <Late quiet failed={(again) => <Missing cell again={again} />}>
             <HomeFigures
               home={home}
               layout={layout}
@@ -68,7 +69,7 @@ export function OverviewPage({ org, project, search }: { org: string; project: s
               }
             />
           </Late>
-          <Late fallback={<GlancePending className="@dashboard-3:col-span-2" />}>
+          <Late quiet fallback={<GlancePending className="@dashboard-3:col-span-2" />} failed={(again) => <Missing cell again={again} />}>
             <ProjectGlance org={org} project={project} home={home} narrow={layout.side === "row"} latest={spend && home.showCost ? 7 : 5} />
           </Late>
         </Dashboard>
