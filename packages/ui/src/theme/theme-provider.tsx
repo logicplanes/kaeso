@@ -7,7 +7,8 @@ export type ResolvedTheme = "light" | "dark";
 export const THEME_STORAGE_KEY = "kaeso:theme";
 const THEME_EVENT = "kaeso:theme-change";
 
-const modalitySource = `if(!window.__kModality){window.__kModality=1;document.addEventListener("pointerdown",function(){d.setAttribute("data-k-pointer","")},true);document.addEventListener("keydown",function(e){if(!e.metaKey&&!e.ctrlKey&&!e.altKey){d.removeAttribute("data-k-pointer")}},true)}`;
+// Tab counts with Alt too: Safari reaches buttons and links by Option+Tab unless its settings say otherwise.
+const modalitySource = `if(!window.__kModality){window.__kModality=1;document.addEventListener("pointerdown",function(){d.setAttribute("data-k-pointer","")},true);document.addEventListener("keydown",function(e){if(!e.metaKey&&!e.ctrlKey&&(!e.altKey||e.key==="Tab")){d.removeAttribute("data-k-pointer")}},true)}`;
 
 export function installFocusModality(): void {
   if (typeof document === "undefined") return;
@@ -19,7 +20,7 @@ export function installFocusModality(): void {
   document.addEventListener(
     "keydown",
     (e) => {
-      if (!e.metaKey && !e.ctrlKey && !e.altKey) d.removeAttribute("data-k-pointer");
+      if (!e.metaKey && !e.ctrlKey && (!e.altKey || e.key === "Tab")) d.removeAttribute("data-k-pointer");
     },
     true,
   );

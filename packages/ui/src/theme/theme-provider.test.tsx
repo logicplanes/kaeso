@@ -228,6 +228,42 @@ describe("focus modality", () => {
     expect(root).not.toHaveAttribute("data-k-pointer");
   });
 
+  describe.each([
+    ["the function", installFocusModality],
+    ["the inline script", () => new Function(themeScript)()],
+  ])("in %s", (_, install) => {
+    // Its own listener alone: the other copy's, on the document since an earlier test, would hide a fault in this one.
+    const press = (key: string, held: KeyboardEventInit = {}) => {
+      const listen = vi.spyOn(document, "addEventListener").mockImplementation(() => {});
+      delete (window as unknown as { __kModality?: number }).__kModality;
+      install();
+      const [, onKey] = listen.mock.calls.find(([type]) => type === "keydown")!;
+      listen.mockRestore();
+      document.documentElement.setAttribute("data-k-pointer", "");
+      (onKey as (e: KeyboardEvent) => void)(new KeyboardEvent("keydown", { key, ...held }));
+      return document.documentElement.hasAttribute("data-k-pointer") ? "pointer" : "keyboard";
+    };
+
+    it.each([
+      ["Tab", {}],
+      ["Tab", { shiftKey: true }],
+      ["Tab", { altKey: true }],
+      ["Tab", { altKey: true, shiftKey: true }],
+      ["ArrowDown", {}],
+    ])("%s with %o moves by keyboard, so the focus ring shows", (key, held) => {
+      expect(press(key, held)).toBe("keyboard");
+    });
+
+    it.each([
+      ["a", { altKey: true }],
+      ["Alt", { altKey: true }],
+      ["Tab", { ctrlKey: true }],
+      ["Tab", { metaKey: true }],
+    ])("%s with %o is a shortcut and leaves the pointer in charge", (key, held) => {
+      expect(press(key, held)).toBe("pointer");
+    });
+  });
+
   it("ships an inline script that applies a stored theme before the first paint", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "light");
     new Function(themeScript)();
