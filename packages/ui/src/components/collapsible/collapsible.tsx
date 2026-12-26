@@ -18,7 +18,7 @@ export const KAESO_COLLAPSIBLE_VARIANTS = {
 export const KAESO_COLLAPSIBLE_DEFAULT_VARIANTS = { state: "closed" } as const;
 
 const HEAD =
-  "flex min-h-40 w-full cursor-pointer items-start rounded-group px-12 py-10 text-left text-body text-fg transition-control hover:bg-fill-1 active:bg-fill-2 focus-ring-inset coarse:min-h-44 coarse:py-12";
+  "flex min-h-40 w-full cursor-pointer items-start rounded-group px-12 py-10 text-left text-body text-fg transition-control focus-ring-inset coarse:min-h-44 coarse:py-12";
 
 export interface CollapsibleProps {
   title: ReactNode;
@@ -85,7 +85,11 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function
         className,
       )}
     >
-      <BaseCollapsible.Trigger ref={head} data-part-head="" className={HEAD}>
+      <BaseCollapsible.Trigger
+        ref={head}
+        data-part-head=""
+        className={cn(HEAD, open ? "hover:bg-fill-2 active:bg-fill-3" : "hover:bg-fill-1 active:bg-fill-2")}
+      >
         {/* The arrow is drawn 5px inside its box, so the box is pulled out by 5px. Turned it is wider: the point off its centre moves it 2px in. */}
         <span style={{ margin: "0 5px 0 -5px" }} className="flex h-20 shrink-0 items-center text-fg-tertiary">
           <Icon icon={icons.chevronRight} size="sm" style={{ transformOrigin: "56% 56%" }} className="collapse-turn" />
