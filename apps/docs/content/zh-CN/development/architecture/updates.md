@@ -100,7 +100,7 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 | 字段 | 含义 |
 | --- | --- |
 | `commit` | Release 工作流运行所在的提交，也是证明中指明的提交，而不是其上的版本提交（[提交与证明](../releasing.md#提交与证明)） |
-| `manual` | 工作流的 **manual** 输入为真，或者按 `yaml` 包解析两个文件后，`docker-proxy` 或 `docker-filter` 服务（镜像除外）、`docker_filter` 卷或 `docker` 网络与上一个版本不同时为真 |
+| `manual` | 工作流的 **manual** 输入为真，或者按 `yaml` 包解析两个文件后，`docker-proxy` 或 `docker-filter` 服务（镜像和依赖关系除外）、`docker_filter` 卷或 `docker` 网络与上一个版本不同时为真 |
 | `updater_protocol` | 该版本需要的更新器协议。自更新器能应用 `compose.yaml` 并替换自身起，每个版本都为 2 |
 | `manual_since` | 截至本版本最新的 `manual: true` 版本，从上一个版本的 `release.json` 继承 |
 | `migrations` | 该版本最新的 PostgreSQL 和 ClickHouse 迁移 |
@@ -213,7 +213,7 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 
 被拒绝的调用会收到 Docker 错误格式的 `403`，过滤器会记录日志。查看本实例的容器仍会显示其环境变量，因此更新器可以读取本实例的密码。因此更新器仍需主动开启。修改 `compose.yaml` 的版本可以在过滤器的限制内随意配置实例，所以应用文件时信任的是该版本的签名。
 
-`docker-proxy` 和 `docker-filter` 都无法通过代理重建，因此当这两个服务之一、`docker_filter` 卷或 `docker` 网络发生变化时，`scripts/release-manifest.mjs` 会把该版本标记为需要手动操作。仅更新器镜像的新标签不算变化，因此 `docker-filter` 保持安装程序最后启动的版本。
+`docker-proxy` 和 `docker-filter` 都无法通过代理重建，因此当这两个服务之一、`docker_filter` 卷或 `docker` 网络发生变化时，`scripts/release-manifest.mjs` 会把该版本标记为需要手动操作。仅更新器镜像的新标签不算变化，两者的启动顺序也不算，因为它不属于容器本身。因此 `docker-filter` 保持安装程序最后启动的版本。
 
 `guard.rs` 会在每个请求体发出前检查它。新容器必须沿用被替换容器的名称，以及每个可能放宽容器权限的 `HostConfig` 字段。这些字段涵盖：
 
