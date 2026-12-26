@@ -100,7 +100,7 @@ Das Release entsteht nur, wenn `release.json` und jedes Image mit `gh attestatio
 | Feld | Bedeutung |
 | --- | --- |
 | `commit` | Der Commit, auf dem der Release-Workflow lief und den die Attestierungen nennen, nicht der Release-Commit darüber ([Commits und Attestierungen](../releasing.md#commits-und-attestierungen)) |
-| `manual` | Wahr, wenn die Eingabe **manual** des Workflows es sagt oder wenn sich der Dienst `docker-proxy` oder `docker-filter`, abgesehen von seinem Image, das Volume `docker_filter` oder das Netz `docker` von denen des vorigen Releases unterscheiden, so wie das Paket `yaml` beide Dateien liest |
+| `manual` | Wahr, wenn die Eingabe **manual** des Workflows es sagt oder wenn sich der Dienst `docker-proxy` oder `docker-filter`, abgesehen von seinem Image und davon, wovon er abhängt, das Volume `docker_filter` oder das Netz `docker` von denen des vorigen Releases unterscheiden, so wie das Paket `yaml` beide Dateien liest |
 | `updater_protocol` | Das Updater-Protokoll, das das Release braucht. Es ist 2 für jedes Release, seit der Updater die `compose.yaml` einspielt und sich selbst ersetzt |
 | `manual_since` | Das neueste Release bis zu diesem mit `manual: true`, übernommen aus der `release.json` des vorigen Releases |
 | `migrations` | Die neueste PostgreSQL- und ClickHouse-Migration des Releases |
@@ -213,7 +213,7 @@ Der Proxy erreicht Docker nur über `docker-filter`, der das Updater-Image als `
 
 Ein abgelehnter Aufruf bekommt ein `403` im Fehlerformat von Docker, und der Filter protokolliert ihn. Die Inspektion eines Containers der Installation zeigt weiterhin seine Umgebung, sodass der Updater die Passwörter der Installation lesen kann. Deshalb muss der Updater weiterhin ausdrücklich aktiviert werden. Ein Release, das die `compose.yaml` ändert, kann die Installation innerhalb der Grenzen des Filters beliebig konfigurieren, sodass das Einspielen der Signatur des Releases vertraut.
 
-`docker-proxy` und `docker-filter` lassen sich nicht über den Proxy neu anlegen, deshalb kennzeichnet `scripts/release-manifest.mjs` ein Release als manuell, wenn sich einer der beiden Dienste, das Volume `docker_filter` oder das Netz `docker` ändert. Ein neuer Tag des Updater-Images allein zählt nicht, sodass `docker-filter` die Version behält, die der Installer zuletzt gestartet hat.
+`docker-proxy` und `docker-filter` lassen sich nicht über den Proxy neu anlegen, deshalb kennzeichnet `scripts/release-manifest.mjs` ein Release als manuell, wenn sich einer der beiden Dienste, das Volume `docker_filter` oder das Netz `docker` ändert. Ein neuer Tag des Updater-Images allein zählt nicht, ebenso wenig die Reihenfolge, in der die beiden starten, denn sie ist kein Teil eines Containers. `docker-filter` behält also die Version, die der Installer zuletzt gestartet hat.
 
 `guard.rs` prüft jeden Body, bevor er hinausgeht. Ein neuer Container muss seinen Namen und jedes `HostConfig`-Feld, das einen Container erweitern kann, vom ersetzten übernehmen. Diese Felder umfassen:
 

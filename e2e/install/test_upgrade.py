@@ -3,6 +3,8 @@ import json
 import os
 import shutil
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -203,6 +205,7 @@ class Switched(NamedTuple):
     release: Release
     events: list[str]
     back: bool
+    request: str
     order: list[str] | None
 
     @property
@@ -234,7 +237,8 @@ def switched(request, tmp_path_factory, monkeypatch_module):
         this_build_written(release)
         request.param(release)
         order = order_of_events(project, started) if request.param is with_the_updater else None
-        yield Switched(release, health_events(release, project, started), request.param is back_to_the_release, order)
+        how = request.param.__name__.replace("_", " ")
+        yield Switched(release, health_events(release, project, started), request.param is back_to_the_release, how, order)
 
 
 def in_gateway(install: Install, *command: str) -> subprocess.CompletedProcess:
@@ -302,3 +306,33 @@ def test_the_session_the_key_and_the_logged_request_of_the_release_still_work(sw
         seconds=30,
         explain=lambda: what_was_logged(release.http, release.base, release.install),
     )
+
+
+def test_docker_compose_up_ends_well_when_a_gateway_finishes_a_long_request_meanwhile(switched):
+    """docker-filter is replaced with the gateway, and docker-proxy, which is not, can't reach it for as long as the gateway
+    takes to stop: more than the three checks after which it counts as unhealthy, and Compose gives up on such a one."""
+    if switched.request != "by hand":
+        return
+    install, client = switched.install, switched.release.client
+    before = {service: install.run("ps", "--quiet", service, capture_output=True).stdout.split() for service in ("docker-filter", "docker-proxy", "gateway")}
+    streamed = []
+
+    def stream() -> None:
+        messages = [{"role": "user", "content": "[mock:slow=6000] Hello"}]
+        for chunk in client.with_options(timeout=120).chat.completions.create(model="gpt-6-luna", messages=messages, stream=True):
+            streamed.append(chunk)
+
+    with ThreadPoolExecutor(1) as pool:
+        long = pool.submit(stream)
+        poll(lambda: streamed, "the stream to begin", seconds=40)
+        started = time.monotonic()
+        up = install.run(
+            "up", "-d", "--wait", "--wait-timeout", "300", "--force-recreate", "docker-filter", "gateway", "updater", check=False, capture_output=True,
+        )
+        assert time.monotonic() - started > 30, "the request held the gateway back"
+        assert up.returncode == 0, up.stdout + up.stderr
+        long.exception()
+    after = {service: install.run("ps", "--quiet", service, capture_output=True).stdout.split() for service in before}
+    assert after["docker-proxy"] == before["docker-proxy"], "it was started again, not replaced"
+    assert set(after["docker-filter"]).isdisjoint(before["docker-filter"]) and set(after["gateway"]).isdisjoint(before["gateway"])
+    assert install.run("ps", "--quiet", "--status", "running", "updater", capture_output=True).stdout.strip()
