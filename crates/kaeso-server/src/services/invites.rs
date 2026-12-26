@@ -40,6 +40,31 @@ pub enum Accepted {
     AlreadyMember,
 }
 
+/// The organization role an invitation gives now, and its name: Member once the custom role it was
+/// made with is gone.
+async fn org_role(
+    tx: &mut sqlx::PgConnection,
+    org: OrgId,
+    invite: &Invite,
+) -> Result<(Grant, String), StoreError> {
+    if let Some(id) = invite.org_role_id
+        && let Some(role) = roles::get(&mut *tx, org.uuid(), id).await?
+    {
+        let grant = Grant {
+            preset: "custom".into(),
+            role_id: Some(id),
+            ..Grant::default()
+        };
+        return Ok((grant, role.name));
+    }
+    let preset = invite
+        .org_preset
+        .as_deref()
+        .and_then(|p| p.parse::<OrgPreset>().ok())
+        .unwrap_or(OrgPreset::Member);
+    Ok((org_grant(preset), preset.name().to_owned()))
+}
+
 pub async fn accept(
     tx: &mut sqlx::PgConnection,
     invite: &Invite,
@@ -52,17 +77,7 @@ pub async fn accept(
     let Some(org) = invite.org_id.map(OrgId::from_uuid) else {
         return Ok(Accepted::Instance);
     };
-    let grant = match (invite.org_preset.as_deref(), invite.org_role_id) {
-        (Some("custom"), Some(id)) if roles::get(&mut *tx, org.uuid(), id).await?.is_some() => {
-            Grant {
-                preset: "custom".into(),
-                role_id: Some(id),
-                ..Grant::default()
-            }
-        }
-        (Some(p), _) => org_grant(p.parse::<OrgPreset>().unwrap_or(OrgPreset::Member)),
-        (None, _) => org_grant(OrgPreset::Member),
-    };
+    let (grant, _) = org_role(&mut *tx, org, invite).await?;
     // Never touch an existing member's roles: a stale invitation would restore what was taken away.
     if !members::insert_org(&mut *tx, org.uuid(), user.uuid(), &grant).await? {
         return Ok(Accepted::AlreadyMember);
@@ -104,8 +119,8 @@ pub enum OperatorInvite {
     Link {
         url: SecretString,
         email: String,
-        /// The organization it joins; `None` for an invitation to the install.
-        org: Option<String>,
+        /// The organization it joins and the role there; `None` for an invitation to the install.
+        joins: Option<(String, String)>,
         expires_at: OffsetDateTime,
     },
 }
@@ -163,6 +178,16 @@ pub async fn operator_link(
     if !invites::renew(&mut *tx, invite.org_id, invite.id, &hash, expires_at).await? {
         return Ok(OperatorInvite::NoInvite);
     }
+    let joins = match invite.org_id.map(OrgId::from_uuid) {
+        Some(org) => {
+            let Some(renewed) = invites::get(&mut *tx, invite.org_id, invite.id).await? else {
+                return Ok(OperatorInvite::NoInvite);
+            };
+            let (_, role) = org_role(&mut tx, org, &renewed).await?;
+            Some((invite.org_name.unwrap_or_default(), role))
+        }
+        None => None,
+    };
     crate::platform::audit::system(
         &mut tx,
         invite.org_id.map(OrgId::from_uuid),
@@ -180,7 +205,7 @@ pub async fn operator_link(
     Ok(OperatorInvite::Link {
         url: SecretString::from(format!("{}invite#token={token}", state.config.public_url)),
         email: invite.email,
-        org: invite.org_name,
+        joins,
         expires_at,
     })
 }

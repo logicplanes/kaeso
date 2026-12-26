@@ -5,15 +5,17 @@ import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
 
-// An address may hold `$(…)`, backticks or `;` before its @, and whoever invites chooses it: unquoted, an operator
-// who pastes the command would run them.
-const shellWord = (text: string): string => (/^[\w.+@%][\w.+@%-]*$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`);
+// Whoever invites chooses the address, so the command names it only when every shell reads it as plain text.
+const PLAIN_ADDRESS = /^[a-z0-9._+@][a-z0-9._+@-]*$/i;
 
-/** Prints a new link to someone's invitation, on the server. */
-export const inviteLinkCommand = (email: string): string => `kaeso-instance user invite-link ${shellWord(email)}`;
+/** Prints a new link to someone's invitation, on the server; `<email>` stands for an address to type by hand. */
+export const inviteLinkCommand = (email: string): string => `kaeso-instance user invite-link ${PLAIN_ADDRESS.test(email) ? email : "<email>"}`;
 
 export function copyInviteLinkCommand(email: string): void {
-  void copyText(inviteLinkCommand(email)).then((copied) => copied && toast(t("kaeso.noEmail.commandCopied", "Command copied; run it where the gateway runs")));
+  const done = PLAIN_ADDRESS.test(email)
+    ? t("kaeso.noEmail.commandCopied", "Command copied; run it where the gateway runs")
+    : t("kaeso.noEmail.commandCopiedNoAddress", "Command copied; type the address into it and run it where the gateway runs");
+  void copyText(inviteLinkCommand(email)).then((copied) => copied && toast(done));
 }
 
 /** Says that this install sends no email, what works instead, and where to change it. */
@@ -26,7 +28,7 @@ export function NoEmail({ children, commands }: { children: ReactNode; commands?
           {t("kaeso.noEmail.setUp", "Set up SMTP")}
         </Link>
       </Banner>
-      {commands && <CodeBlock lang="bash" code={commands.join("\n")} wrap />}
+      {commands && <CodeBlock lang="bash" code={[...new Set(commands)].join("\n")} wrap />}
     </div>
   );
 }

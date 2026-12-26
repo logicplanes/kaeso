@@ -122,6 +122,14 @@ async fn invite_link(app: &App, email: &str, org: Option<&str>) -> String {
     }
 }
 
+/// The organization and the role the printed link names, `None` for an invitation to the install.
+async fn joins(app: &App, email: &str, org: Option<&str>) -> Option<(String, String)> {
+    match operator_link(&app.state, email, org).await.unwrap() {
+        OperatorInvite::Link { joins, .. } => joins,
+        _ => panic!("no link to the invitation of {email}"),
+    }
+}
+
 async fn accept(app: &App, token: &str) -> StatusCode {
     app.post(
         "/auth/invites/accept",
@@ -183,6 +191,81 @@ async fn the_server_prints_an_invitation_link_that_replaces_the_one_before_and_w
         assert_eq!(org, Some(common::uuid(&owner.org_id)));
         assert_eq!(actor, "system");
     }
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn the_printed_link_names_the_role_it_gives_even_when_an_old_invitation_works_again() {
+    let s = TestServices::start().await;
+    let app = App::start_without_mail(&s).await;
+    let owner = app.setup().await;
+    let invites = format!("/orgs/{}/invites", owner.org_id);
+    let role = app
+        .post(
+            &format!("/orgs/{}/roles", owner.org_id),
+            json!({ "name": "Bookkeeper", "scope": "org", "rights": ["org.view", "members.view"] }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED)
+        .body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for (email, role) in [
+        ("grace@example.com", "admin"),
+        ("lin@example.com", role.as_str()),
+    ] {
+        app.post(
+            &invites,
+            json!({ "email": email, "role": role }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    }
+    app.post(
+        "/instance/users/invites",
+        json!({ "email": "ada@example.org" }),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    let named = |joins: Option<(String, String)>| joins.map(|(_, role)| role);
+    app.clock.advance(time::Duration::days(29));
+    assert_eq!(
+        named(joins(&app, "grace@example.com", None).await).as_deref(),
+        Some("Admin")
+    );
+    assert_eq!(
+        named(joins(&app, "lin@example.com", None).await).as_deref(),
+        Some("Bookkeeper")
+    );
+
+    let org = common::uuid(&owner.org_id);
+    kaeso_store::pg::roles::delete(&app.state.pg, org, common::uuid(&role))
+        .await
+        .unwrap();
+    let token = invite_link(&app, "lin@example.com", None).await;
+    assert_eq!(
+        named(joins(&app, "lin@example.com", None).await).as_deref(),
+        Some("Member"),
+        "the role is gone, so joining gives Member"
+    );
+    assert_eq!(accept(&app, &token).await, StatusCode::NOT_FOUND);
+    let token = invite_link(&app, "lin@example.com", None).await;
+    assert_eq!(accept(&app, &token).await, StatusCode::OK);
+    let given: String = sqlx::query_scalar(
+        "SELECT m.preset FROM org_memberships m JOIN users u ON u.id = m.user_id \
+         WHERE m.org_id = $1 AND u.email = 'lin@example.com'",
+    )
+    .bind(org)
+    .fetch_one(&app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(given, "member");
+
+    assert_eq!(joins(&app, "ada@example.org", None).await, None);
     s.cleanup().await;
 }
 

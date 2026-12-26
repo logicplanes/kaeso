@@ -178,9 +178,11 @@ export function InvitesPanel({ org }: { org: string }) {
         }
       />
       {!mails && !!list.length && (
-        <NoEmail>
-          {t("org.invites.noMail", "Nobody was told of these invitations. The menu of each has the command that prints its link where the gateway runs.")}
-        </NoEmail>
+        <div className="mb-16">
+          <NoEmail>
+            {t("org.invites.noMail", "Nobody was told of these invitations. The menu of each has the command that prints its link where the gateway runs.")}
+          </NoEmail>
+        </div>
       )}
       <List
         density="comfortable"

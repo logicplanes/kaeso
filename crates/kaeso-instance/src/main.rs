@@ -585,12 +585,15 @@ async fn run(command: Command) -> Result<()> {
                 OperatorInvite::Link {
                     url,
                     email,
-                    org,
+                    joins,
                     expires_at,
                 } => say!(
                     "{}\n\nThe link invites {email} to {} and works once, until {}. The link before no longer works. Whoever opens it joins as {email}: send it only to them.",
                     url.expose_secret(),
-                    org.as_deref().unwrap_or("this install"),
+                    match joins {
+                        Some((org, role)) => format!("{org} with the role {role}"),
+                        None => "this install".to_owned(),
+                    },
                     expires_at.date()
                 ),
             }

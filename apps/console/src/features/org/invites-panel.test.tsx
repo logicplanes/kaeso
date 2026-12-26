@@ -37,6 +37,19 @@ describe("organization invitations", () => {
     expect(await navigator.clipboard.readText()).toBe("kaeso-instance user invite-link grace@example.com");
   });
 
+  it("copies the command without an address a shell would read something into, and says so", async () => {
+    signedIn();
+    on("GET", "auth/methods", methods({ sends_email: false }));
+    on("GET", "orgs/:org/members", paged([member()]));
+    on("GET", "orgs/:org/invites", paged([invite({ email: "a&run@example.com", expires_at: fromNow(5 * DAY) })]));
+    const { user } = await renderApp(PATH);
+    await cellOf("a&run@example.com");
+    await user.click(screen.getByRole("button", { name: "Actions for the invitation to a&run@example.com" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Copy command for the link" }));
+    expect(await notifications().findByText("Command copied; type the address into it and run it where the gateway runs")).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe("kaeso-instance user invite-link <email>");
+  });
+
   it("lists pending invitations, newest first, with who sent them and when they expire", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member(), member({ user: { id: OTHER_USER, name: "Grace Hopper" } })]));
