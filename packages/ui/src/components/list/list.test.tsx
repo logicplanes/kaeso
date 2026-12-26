@@ -326,7 +326,7 @@ describe("List", () => {
     await userEvent.click(screen.getByText("checkout-worker"));
     expect(opened).toEqual(["checkout-worker"]);
   });
-  it("keeps a row's actions in view, in place of its metadata, while their menu is open", async () => {
+  it("keeps a row's actions in view while their menu is open, and its metadata at all times", async () => {
     render(
       <List
         aria-label="Projects"
@@ -355,7 +355,35 @@ describe("List", () => {
     expect(row.matches(open)).toBe(true);
     expect(screen.getByText("checkout-web").closest("[data-row]")!.matches(open)).toBe(false);
     expect(trigger.parentElement).toHaveClass("row-menu-open:opacity-100");
-    expect(screen.getByText("Metadata of ci-runner").parentElement).toHaveClass("row-menu-open:opacity-0");
+    // The metadata is badges that explain themselves under the pointer, so nothing hides it or lies over it.
+    const metadata = screen.getByText("Metadata of ci-runner").parentElement!;
+    expect(metadata.className).not.toMatch(/opacity-0/);
+    expect(metadata.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (let el = trigger.parentElement; el && el !== row; el = el.parentElement) expect(el).not.toHaveClass("absolute");
+  });
+  it("wide, keeps the actions in a column as wide in rows without any, so the metadata before it lines up", () => {
+    const spy = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(900);
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, this.hasAttribute("data-list-actions") ? 27.5 : 0, 0);
+    });
+    render(
+      <List
+        aria-label="Keys"
+        headings={{ title: "Name", meta: "State" }}
+        items={[
+          { id: "a", title: "checkout-web", meta: <span>Active</span>, actions: <button type="button">More</button> },
+          { id: "b", title: "ci-runner", meta: <span>Archived</span> },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("grid").style.getPropertyValue("--k-list-actions")).toBe("28px");
+    for (const before of ["Active", "Archived", "State"]) {
+      const text = screen.getByText(before);
+      const cell = before === "State" ? text : text.parentElement!;
+      expect((cell.nextElementSibling as HTMLElement).style.minWidth, before).toBe("var(--k-list-actions, 0px)");
+    }
+    rect.mockRestore();
+    spy.mockRestore();
   });
   it("wide, keeps the dates in a column that holds a full date in every language, so the metadata before it lines up", () => {
     const spy = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(900);
