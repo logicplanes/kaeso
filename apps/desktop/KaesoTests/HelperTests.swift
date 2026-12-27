@@ -40,6 +40,13 @@ final class HelperTests: XCTestCase {
         _ = try await text(Helper().start(.remove(name)))
     }
 
+    func testWhatTheTerminalWorksWithStaysAsItIs() async throws {
+        let name = try XCTUnwrap(InstallName("apptest-choice"))
+        let all = try await text(Helper().start(.up(name, port: nil)))
+        XCTAssertTrue(all.contains(#""current":false"#), all)
+        _ = try await text(Helper().start(.remove(name)))
+    }
+
     func testCancellingEndsTheCommandWithItsLastWord() async throws {
         let name = try XCTUnwrap(InstallName("apptest-cancel"))
         let run = Helper().start(.up(name, port: nil))

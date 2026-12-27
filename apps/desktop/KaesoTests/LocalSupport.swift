@@ -6,6 +6,8 @@ import Foundation
 final class DirectedCommands {
     private(set) var requests: [HelperRequest] = []
     private(set) var cancelled = 0
+    // Docker takes the question and never answers.
+    var hangs = false
     var check = "check-running"
     var freePort = 8080
     var installs: [(name: String, state: String, port: Int, update: String?)] = []
@@ -41,6 +43,7 @@ final class DirectedCommands {
     fileprivate func take(_ request: HelperRequest, _ sink: AsyncThrowingStream<Data, any Error>.Continuation) {
         requests.append(request)
         switch request {
+        case .check where hangs, .list where hangs: break
         case .check:
             let answer = String(decoding: Self.recording("looking/\(check).json"), as: UTF8.self)
             sink.yield(Data(answer.replacing("8080", with: "\(freePort)").utf8))

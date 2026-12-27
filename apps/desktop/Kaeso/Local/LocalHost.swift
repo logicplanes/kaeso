@@ -23,16 +23,19 @@ final class LocalHost: ObservableObject {
     var failed: (LocalWork, LocalFailure) -> Void = { _, _ in }
     private let commands: any LocalCommands
     private let pause: @Sendable () async throws -> Void
+    private let patience: @Sendable () async -> Void
     private let now: () -> ContinuousClock.Instant
     private var runs: [InstallName: LocalRun] = [:]
 
     init(
         commands: any LocalCommands,
         pause: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(3)) },
+        patience: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(2)) },
         now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
         self.commands = commands
         self.pause = pause
+        self.patience = patience
         self.now = now
     }
 
@@ -150,8 +153,7 @@ final class LocalHost: ObservableObject {
             last = last ?? .failed(LocalFailure(.commandLost))
         }
         runs[name] = nil
-        // The list is fresh before the work leaves it, so an install never shows its state of before.
-        await look()
+        await lookBriefly()
         guard let work = works.removeValue(forKey: name) else { return }
         switch last {
         case .done(let result): finished(work, result)
@@ -159,6 +161,22 @@ final class LocalHost: ObservableObject {
         case .failed(let failure): fail(work, failure)
         default: fail(work, LocalFailure(.commandLost))
         }
+    }
+
+    // The list is fresh before the work leaves it, so an install never shows its state of before. A Docker that hangs keeps the
+    // command from answering for seconds; what it says then comes later.
+    private func lookBriefly() async {
+        let (ended, end) = AsyncStream.makeStream(of: Void.self)
+        Task {
+            await look()
+            end.yield()
+        }
+        let limit = Task {
+            await patience()
+            end.yield()
+        }
+        for await _ in ended { break }
+        limit.cancel()
     }
 
     private func fail(_ work: LocalWork, _ failure: LocalFailure) {

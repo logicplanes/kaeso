@@ -6,7 +6,8 @@ enum Arguments {
         switch request {
         case .check: ["--json", "local", "check"]
         case .list: ["--json", "local", "list"]
-        case .up(let name, let port): events + ["up", name.text, "--no-open"] + (port.map { ["--port", String($0.number)] } ?? [])
+        // Without --no-use an install that is new to the list would become the one `kaeso` in a terminal works with.
+        case .up(let name, let port): events + ["up", name.text, "--no-open", "--no-use"] + (port.map { ["--port", String($0.number)] } ?? [])
         case .down(let name): events + ["down", "--instance", name.text]
         case .restart(let name): events + ["restart", "--instance", name.text]
         case .update(let name, let stepsByHandDone): events + ["update", "--instance", name.text] + (stepsByHandDone ? ["--yes"] : [])

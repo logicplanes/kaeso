@@ -91,6 +91,20 @@ final class LocalInstancesTests: XCTestCase {
         XCTAssertEqual(places, [])
     }
 
+    func testAFailureIsShownAlthoughDockerHangs() async throws {
+        let gate = AsyncStream.makeStream(of: Void.self)
+        let host = LocalHost(commands: directed.commands, patience: { for await _ in gate.stream { break } })
+        host.start(.usual)
+        await asked(.up(.usual, port: nil))
+        directed.hangs = true
+        directed.say("did-not-start")
+        await until("the list is asked for") { directed.requests.contains(.list) }
+        XCTAssertNotNil(host.works[.usual])
+        gate.continuation.yield()
+        await until("the failure") { host.works[.usual] == nil }
+        XCTAssertNotNil(host.troubles[.usual])
+    }
+
     func testASetupTriedAgainOpensWhereItIsWatched() async throws {
         await found(("local", "stopped", 8080, nil))
         let id = store.instances[0].id

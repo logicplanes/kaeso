@@ -8,7 +8,7 @@ setvbuf(stdout, nil, _IOLBF, 0)
 
 let environment = ProcessInfo.processInfo.environment
 let recordings = Bundle.main.executableURL!.resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Resources/fixtures")
-let words = CommandLine.arguments.dropFirst().filter { !["--json", "--events", "--no-open", "--yes"].contains($0) }
+let words = CommandLine.arguments.dropFirst().filter { !["--json", "--events", "--no-open", "--no-use", "--yes"].contains($0) }
 
 struct Install: Codable {
     var name: String
@@ -16,7 +16,8 @@ struct Install: Codable {
     var running = true
 
     func fits(_ text: String) -> String {
-        text.replacing("kaeso-local", with: "kaeso-\(name)").replacing("\"name\":\"local\"", with: "\"name\":\"\(name)\"")
+        text.replacing("\"current\":true", with: "\"current\":\(!CommandLine.arguments.contains("--no-use"))")
+            .replacing("kaeso-local", with: "kaeso-\(name)").replacing("\"name\":\"local\"", with: "\"name\":\"\(name)\"")
             .replacing("\\\"local\\\"", with: "\\\"\(name)\\\"").replacing("local/local", with: "local/\(name)").replacing("8080", with: "\(port)")
     }
 }

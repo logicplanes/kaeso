@@ -1328,7 +1328,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Docker hat weniger als 4 GB Speicher, Kaeso kann langsam sein.\nMehr geben Sie ihm in den Einstellungen von Docker."
+            "value" : "Mit unter 4 GB Arbeitsspeicher kann Kaeso langsam sein.\nMehr geben Sie Docker in seinen Einstellungen."
           }
         },
         "zh-Hans" : {
