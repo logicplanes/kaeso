@@ -1150,7 +1150,6 @@
   "The diagram's height in px (320 by default).": "图示的高度，单位 px（默认 320）。",
   "The flows, each with a `source` and a `target` node `id` and a `value`.": "流向，每个包含 `source` 和 `target` 节点的 `id` 以及 `value`。",
   "The nodes, each with an `id` and a `label`. Columns follow from the links.": "节点，每个包含 `id` 和 `label`。列由连接关系决定。",
-  "ThemeMenu is deprecated: the next minor release removes it. System, light and dark are three icons in a Segmented.": "ThemeMenu 已弃用：下一个次要版本将移除它。系统、浅色和深色是 Segmented 中的三个图标。",
   "CompareGrid is a part of the Playground, where several models answer one prompt side by side.": "CompareGrid 是试验场的一部分，多个模型在其中并排回答同一条提示词。",
   "DecisionQuestions is a part of the request log: what a decision model was asked.": "DecisionQuestions 是请求日志的一部分：向决策模型提出的问题。",
   "DecisionResponse is a part of the Playground and the request log: what a decision model answered.": "DecisionResponse 是试验场和请求日志的一部分：决策模型给出的回答。",

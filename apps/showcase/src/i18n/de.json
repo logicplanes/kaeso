@@ -1150,7 +1150,6 @@
   "The diagram's height in px (320 by default).": "Die Höhe des Diagramms in px (standardmäßig 320).",
   "The flows, each with a `source` and a `target` node `id` and a `value`.": "Die Flüsse, jeder mit `source`- und `target`-Knoten-`id` und einem `value`.",
   "The nodes, each with an `id` and a `label`. Columns follow from the links.": "Die Knoten, jeder mit `id` und `label`. Die Spalten ergeben sich aus den Verbindungen.",
-  "ThemeMenu is deprecated: the next minor release removes it. System, light and dark are three icons in a Segmented.": "ThemeMenu ist veraltet: Das nächste Minor-Release entfernt die Komponente. System, Hell und Dunkel sind drei Symbole in einem Segmented.",
   "CompareGrid is a part of the Playground, where several models answer one prompt side by side.": "CompareGrid ist ein Teil des Playgrounds, in dem mehrere Modelle nebeneinander auf einen Prompt antworten.",
   "DecisionQuestions is a part of the request log: what a decision model was asked.": "DecisionQuestions ist ein Teil des Anfrageprotokolls: was ein Entscheidungsmodell gefragt wurde.",
   "DecisionResponse is a part of the Playground and the request log: what a decision model answered.": "DecisionResponse ist ein Teil des Playgrounds und des Anfrageprotokolls: was ein Entscheidungsmodell geantwortet hat.",

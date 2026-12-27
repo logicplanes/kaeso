@@ -18,7 +18,6 @@ import {
   icons,
   cn,
 } from "@logicplanes/kaeso-ui";
-import { useUiText } from "@logicplanes/kaeso-ui/i18n";
 import { useMediaQuery, usePhone } from "@logicplanes/kaeso-ui/utils";
 import { BESIDE } from "@kaeso-ui-src/hooks/use-compact";
 import { NavSheet } from "@kaeso-ui-src/components/app-frame/nav-sheet";
@@ -286,18 +285,19 @@ const Foot = () => (
 );
 
 function ThemeSwitch() {
-  const t = useUiText();
+  const { lang } = useDocsLang();
+  const t = (english: string) => docsText(lang, english);
   const { theme, setTheme } = useTheme();
   return (
     <Segmented
-      aria-label={t("themeMenu.theme", "Theme")}
+      aria-label={t("Theme")}
       size="sm"
       value={theme}
       onValueChange={(value) => setTheme(value as ThemePreference)}
       options={[
-        { value: "system", icon: icons.themeSystem, "aria-label": t("themeMenu.system", "System") },
-        { value: "light", icon: icons.themeLight, "aria-label": t("themeMenu.light", "Light") },
-        { value: "dark", icon: icons.themeDark, "aria-label": t("themeMenu.dark", "Dark") },
+        { value: "system", icon: icons.themeSystem, "aria-label": t("System") },
+        { value: "light", icon: icons.themeLight, "aria-label": t("Light") },
+        { value: "dark", icon: icons.themeDark, "aria-label": t("Dark") },
       ]}
     />
   );

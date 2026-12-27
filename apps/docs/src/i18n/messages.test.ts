@@ -11,9 +11,12 @@ describe("the site's own text", () => {
     for (const [key, value] of Object.entries(messages)) expect(value.trim(), key).not.toBe("");
   });
 
-  it.each(["de", "zh-CN"] as const)("%s is translated, apart from names", (locale) => {
+  it.each([
+    ["de", ["theme.systemName"]],
+    ["zh-CN", []],
+  ] as const)("%s is translated, apart from the words it shares with English", (locale, shared) => {
     const same = Object.entries(MESSAGES[locale]).filter(([key, value]) => value === english[key as keyof typeof english]);
-    expect(same).toEqual([]);
+    expect(same.map(([key]) => key)).toEqual(shared);
   });
 
   it("addresses the reader formally: „Sie“ without „bitte“ in German, 您 in Chinese", () => {

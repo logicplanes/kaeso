@@ -8,8 +8,6 @@ import { Select } from "../select/select.js";
 import { Combobox, Autocomplete } from "../combobox/combobox.js";
 import { FilterChip } from "../filter-chip/filter-chip.js";
 import { FilterRow } from "../filter-row/filter-row.js";
-import { ThemeMenu } from "../theme-menu/theme-menu.js";
-import { ThemeProvider } from "../../theme/theme-provider.js";
 import { DisplayOptions } from "../display-options/display-options.js";
 import { Segmented } from "../segmented/segmented.js";
 import { Slider } from "../slider/slider.js";
@@ -184,21 +182,6 @@ describe("FilterRow", () => {
     expect(screen.getByRole("button", { name: "checkout" })).toHaveFocus();
     await userEvent.keyboard("{ArrowLeft}");
     expect(screen.getByRole("button", { name: /Remove/ })).toHaveFocus();
-  });
-});
-
-describe("ThemeMenu", () => {
-  it("closes when a theme is chosen with Enter", async () => {
-    render(
-      <ThemeProvider>
-        <ThemeMenu />
-      </ThemeProvider>,
-    );
-    screen.getByRole("button", { name: "Theme" }).focus();
-    await userEvent.keyboard("{Enter}");
-    await screen.findByRole("menu");
-    await userEvent.keyboard("{ArrowDown}{Enter}");
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
 
