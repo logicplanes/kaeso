@@ -2409,5 +2409,6 @@
   "for an area with many pages, such as the settings": "用于页面较多的区域，例如设置",
   "The rail alone": "只有区域栏",
   "once people put the panel away; an area's pages then come over the page": "收起面板之后；区域的页面会浮在当前页面上方",
-  "Something waits there": "有事项待处理"
+  "Something waits there": "有事项待处理",
+  "The id of the row whose detail is open, in a sheet beside the list: it keeps the selected fill and is marked aria-current.": "其详情在列表旁的面板中打开的那一行的 ID：该行保持选中填充，并标记为 aria-current。"
 }

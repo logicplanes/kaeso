@@ -101,6 +101,7 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
             aria-label={t("project.datasets.title", "Datasets")}
             items={items}
             loading={datasets.isPending}
+            activeRowId={search.dataset}
             onOpen={(item) => setSearch({ dataset: item.id })}
             ghost={{ meta: 1 }}
             empty={

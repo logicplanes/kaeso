@@ -2409,5 +2409,6 @@
   "for an area with many pages, such as the settings": "für einen Bereich mit vielen Seiten, etwa die Einstellungen",
   "The rail alone": "Die Leiste allein,",
   "once people put the panel away; an area's pages then come over the page": "wenn man die Seiten daneben ausgeblendet hat; sie legen sich dann über den Inhalt",
-  "Something waits there": "Dort wartet etwas"
+  "Something waits there": "Dort wartet etwas",
+  "The id of the row whose detail is open, in a sheet beside the list: it keeps the selected fill and is marked aria-current.": "Die ID der Zeile, deren Details in einem Sheet neben der Liste geöffnet sind: Sie behält die Auswahlfläche und ist mit aria-current markiert."
 }

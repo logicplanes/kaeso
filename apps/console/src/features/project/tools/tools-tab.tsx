@@ -314,6 +314,7 @@ export function ToolsTab({
             aria-label={t("project.tools.title", "Tools")}
             groups={groups}
             loading={tools.isPending || servers.isPending}
+            activeRowId={search.tool}
             onOpen={(item) => setSearch({ tool: item.id })}
             ghost={{ meta: 1 }}
             empty={

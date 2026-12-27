@@ -146,6 +146,7 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
             aria-label={t("project.sources.title", "Sources")}
             items={items}
             loading={sources.isPending}
+            activeRowId={search.source}
             onOpen={(item) => setSearch({ source: item.id })}
             ghost={{ leading: true, meta: 1 }}
             empty={

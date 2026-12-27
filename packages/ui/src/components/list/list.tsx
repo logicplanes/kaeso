@@ -108,6 +108,7 @@ export interface ListProps {
   groups?: ListGroup[] | undefined;
   headings?: ListHeadings | undefined;
   onOpen?: ((item: ListItemData) => void) | undefined;
+  activeRowId?: string | undefined;
   selectable?: boolean | undefined;
   selectOnLeading?: boolean | undefined;
   selected?: Set<string> | undefined;
@@ -157,6 +158,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     groups,
     headings,
     onOpen,
+    activeRowId,
     selectable,
     selectOnLeading,
     selected: selectedProp,
@@ -440,6 +442,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         acted={acted}
         active={i === tabStop}
         selected={selected.has(f.item.id)}
+        current={f.item.id === activeRowId}
         selectable={!!selectable}
         selectOnLeading={selectOnLeading ? (coarse ? "instead" : "over") : undefined}
         selecting={selecting}
@@ -702,6 +705,8 @@ export interface ListRowProps {
   acted?: boolean | undefined;
   active?: boolean | undefined;
   selected?: boolean | undefined;
+  /** Its detail is open beside the list. */
+  current?: boolean | undefined;
   selectable?: boolean | undefined;
   /** The box takes the place of the row's picture: `over` it while it is wanted, or `instead` of it. */
   selectOnLeading?: "over" | "instead" | undefined;
@@ -728,6 +733,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     acted = false,
     active,
     selected,
+    current,
     selectable,
     selectOnLeading,
     selecting,
@@ -783,6 +789,8 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
         role="gridcell"
         aria-selected={selectable ? !!selected : undefined}
         aria-disabled={off || undefined}
+        aria-current={current || undefined}
+        data-active={current || undefined}
         data-index={index}
         data-row=""
         data-line-end=""
@@ -808,7 +816,8 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
                 : card && density === "default"
                   ? "h-48"
                   : KAESO_LIST_VARIANTS.density[density].classes,
-          rowTone(card, !!selected, opens),
+          rowTone(card, !!(selected || current), opens),
+          "forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-solid",
           off && "pointer-events-none text-fg-disabled",
         )}
       >

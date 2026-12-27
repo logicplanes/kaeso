@@ -463,6 +463,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                     date: dated ? t("models.field.released", "Released") : undefined,
                     phone: usage.phoneHeading,
                   }}
+                  activeRowId={search.model}
                   onOpen={(item) => setSearch({ model: item.id })}
                   ghost={{ leading: true, meta: 2 }}
                   empty={

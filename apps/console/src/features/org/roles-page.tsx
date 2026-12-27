@@ -61,6 +61,7 @@ export function RolesPanel({
             items={rows(rolesOfScope(roles ?? [], "org"))}
             loading={!roles}
             wrapSubtitle
+            activeRowId={role}
             onOpen={(item) => open(item.id)}
           />
         </Reach>
@@ -79,6 +80,7 @@ export function RolesPanel({
               aria-label={t("org.roles.projectRoles", "Project roles")}
               items={rows(rolesOfScope(roles, "project"))}
               wrapSubtitle
+              activeRowId={role}
               onOpen={(item) => open(item.id)}
               empty={<Empty title={t("org.roles.noProjectRoles", "No project roles")} />}
             />

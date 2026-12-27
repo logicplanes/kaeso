@@ -112,6 +112,7 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
             aria-label={t("project.serviceAccounts.title", "Service accounts")}
             items={items}
             loading={accounts.isPending}
+            activeRowId={search.account}
             onOpen={(item) => setSearch({ account: item.id })}
             ghost={{ meta: 1 }}
             empty={

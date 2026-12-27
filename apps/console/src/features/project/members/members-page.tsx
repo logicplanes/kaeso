@@ -124,6 +124,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
               aria-label={common.members()}
               items={items}
               loading={members.isPending}
+              activeRowId={search.member}
               onOpen={(item) => setSearch({ member: item.id })}
               ghost={{ leading: true, meta: 1 }}
               empty={

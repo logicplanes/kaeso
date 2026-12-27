@@ -81,6 +81,7 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
             aria-label={t("project.evals.title", "Evals")}
             items={items}
             loading={evals.isPending}
+            activeRowId={search.eval}
             onOpen={(item) => setSearch({ eval: item.id })}
             ghost={{ meta: 2 }}
             empty={

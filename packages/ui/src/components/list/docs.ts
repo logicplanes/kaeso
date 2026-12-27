@@ -5,6 +5,7 @@ export const docs = {
     description:
       "Things people look through and act on, one to a row: keys, limits, members. Rows of 44px on the panel (48px in a card, 56px with a second line), each parted from the next by a hairline, with a square fill under it on hover and selection and its metadata on the right. Only a row that `onOpen` opens, or that a click selects, shows the hand and answers a press. A group's title is as large as the rows' and in full ink. On a phone a row runs from edge to edge in two lines: the title over its subtitle, and at its end the metadata over the date; with `stackOnPhone` or `wrapSubtitle` the metadata takes a line of its own under the text instead. An ARIA grid of one-cell rows with one tab stop: arrows move between rows, Space selects, Enter opens, the right arrow reaches a row's actions and Escape comes back. A row's text can be selected and copied; a click that selects text doesn't open the row.",
     props: {
+      activeRowId: "The id of the row whose detail is open, in a sheet beside the list: it keeps the selected fill and is marked aria-current.",
       "aria-label": "The list's accessible name.",
       "data-force-row": "Force a state on the first row for state matrices: hover, pressed, focus.",
       density:

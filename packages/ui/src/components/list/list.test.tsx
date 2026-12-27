@@ -744,4 +744,23 @@ describe("a subtitle beside its title", () => {
     expect(screen.getByText("Prompt added").closest("[data-index]")).toHaveFocus();
     expect(screen.getByRole("status")).toHaveTextContent("2 more rows loaded; all rows shown");
   });
+
+  it("keeps the row whose detail is open marked, as a table does", () => {
+    render(
+      <List
+        aria-label="Keys"
+        items={[
+          { id: "a", title: "checkout-web" },
+          { id: "b", title: "ci-runner" },
+        ]}
+        activeRowId="b"
+        onOpen={() => {}}
+      />,
+    );
+    const [web, ci] = screen.getAllByRole("gridcell");
+    expect(ci).toHaveAttribute("aria-current", "true");
+    expect(ci).toHaveClass("bg-fill-2");
+    expect(web).not.toHaveAttribute("aria-current");
+    expect(web).not.toHaveClass("bg-fill-2");
+  });
 });

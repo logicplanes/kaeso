@@ -172,6 +172,7 @@ export function WebhooksPage({ org }: { org: string }) {
           items={items}
           loading={hooks.isPending}
           ghost={!hooks.isError && { meta: 1 }}
+          activeRowId={open}
           onOpen={(item) => setOpen(item.id)}
           empty={
             hooks.isError ? (

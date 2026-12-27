@@ -95,6 +95,7 @@ export function GroupsPanel({
           wrapSubtitle
           loading={groups.isPending}
           ghost={!groups.isError && { meta: 2 }}
+          activeRowId={group}
           onOpen={(item) => onGroup(item.id)}
           empty={
             groups.isError ? (

@@ -178,6 +178,7 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
         items={items}
         loading={keys.isPending}
         ghost={!keys.isError && { meta: 1 }}
+        activeRowId={open}
         onOpen={(item) => onOpen(item.id)}
         empty={
           keys.isError ? (

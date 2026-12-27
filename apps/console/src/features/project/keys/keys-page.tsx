@@ -296,6 +296,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               {...(scope === "all" ? { groups } : { items: groups.flatMap((g) => g.items) })}
               loading={keys.isPending}
               keepSubtitle
+              activeRowId={search.key}
               onOpen={(item) => setSearch({ key: item.id })}
               headings={{
                 title: t("keys.heading.key", "Key"),

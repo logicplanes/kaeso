@@ -93,7 +93,7 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
           <Tabs.Tab value="roles">{t("org.members.roles", "Roles")}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="members">
-          <MembersPanel org={org} role={search.role} onRole={(role) => setSearch({ role })} onOpen={(member) => setSearch({ member })} />
+          <MembersPanel org={org} member={search.member} role={search.role} onRole={(role) => setSearch({ role })} onOpen={(member) => setSearch({ member })} />
         </Tabs.Panel>
         <Tabs.Panel value="groups">
           <GroupsPanel
@@ -141,11 +141,13 @@ function MembersPanel({
   org,
   role,
   onRole,
+  member,
   onOpen,
 }: {
   org: string;
   role: string | undefined;
   onRole: (role: string | undefined) => void;
+  member: string | undefined;
   onOpen: (member: string) => void;
 }) {
   const session = useSession();
@@ -216,6 +218,7 @@ function MembersPanel({
           items={items}
           loading={members.isPending}
           ghost={!members.isError && { leading: true, meta: 1 }}
+          activeRowId={member}
           onOpen={(item) => onOpen(item.id)}
           empty={
             members.isError ? (

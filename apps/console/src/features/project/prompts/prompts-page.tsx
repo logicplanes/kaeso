@@ -96,6 +96,7 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
             aria-label={t("project.prompts.title", "Prompts")}
             items={items}
             loading={prompts.isPending}
+            activeRowId={search.prompt}
             onOpen={(item) => setSearch({ prompt: item.id })}
             ghost={{ meta: 2 }}
             empty={
