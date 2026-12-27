@@ -41410,6 +41410,14 @@
             "description": "The provider it authenticates to.",
             "example": "openai"
           },
+          "refused_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when the provider refuses the key as wrong or revoked; `null` while it\ntakes it. Replacing the key and a check it passes clear it at once, a request\nthat succeeds from a minute after the refusal."
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -48742,6 +48750,14 @@
                   "type": "string",
                   "description": "The provider it authenticates to.",
                   "example": "openai"
+                },
+                "refused_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "Since when the provider refuses the key as wrong or revoked; `null` while it\ntakes it. Replacing the key and a check it passes clear it at once, a request\nthat succeeds from a minute after the refusal."
                 },
                 "updated_at": {
                   "type": "string",

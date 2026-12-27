@@ -307,6 +307,52 @@ describe("organization providers", () => {
     expect(await screen.findByRole("dialog", { name: /Sign in again to OpenAI · Ada's plan/ })).toBeInTheDocument();
   });
 
+  it("says of a refused key that it is, and to who may replace it since when and where", async () => {
+    signedIn();
+    const refused = credential({ id: "cred_refused", name: "Staging key", is_default: false, refused_at: "2026-10-14T11:00:00Z" });
+    keys([production, refused]);
+    const { user, unmount } = await renderApp(PATH);
+    const line = await row("Staging key");
+    expect(line).toHaveTextContent("Refused");
+    expect(line).toHaveTextContent("Replace it · since 14 Oct 2026");
+    await hoverReason(user, within(line).getByText("Refused"), /^OpenAI has refused this key since 14 Oct 2026, \d\d:\d\d\.$/);
+    expect(await row("OpenAI production")).not.toHaveTextContent("efused");
+    await user.click(within(line).getByRole("link", { name: "Replace it" }));
+    expect(await screen.findByRole("dialog", { name: /Staging key/ })).toBeInTheDocument();
+    unmount();
+    queryClient.clear();
+
+    withRights(["org.view", "provider_credentials.view"]);
+    await renderApp(PATH);
+    const plain = await row("Staging key");
+    expect(plain).toHaveTextContent("Refused");
+    expect(plain).not.toHaveTextContent("since");
+    expect(within(plain).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("on a phone, says it where the last use stands", async () => {
+    asPhone();
+    signedIn();
+    keys([credential({ refused_at: "2026-10-14T11:00:00Z", last_used_at: "2026-10-15T11:00:00Z" })]);
+    await renderApp(PATH);
+    const list = await screen.findByRole("grid", { name: "Provider keys" });
+    const line = within(list).getByText("OpenAI production").closest("[role=row]") as HTMLElement;
+    expect(line).toHaveTextContent("Refused");
+    expect(line).toHaveTextContent(/Replace it · since 14 Oct 2026, \d\d:\d\d/);
+    expect(within(line).getByRole("link", { name: "Replace it" })).toHaveAttribute("href", `/orgs/${ORG}/providers?replace=cred_openai`);
+  });
+
+  it("reads the keys again after a test, whose answer stands in the row", async () => {
+    signedIn();
+    keys([credential({ refused_at: "2026-10-15T11:00:00Z" })]);
+    const { user } = await renderApp(PATH);
+    expect(await row("OpenAI production")).toHaveTextContent("Refused");
+    keys([credential()]);
+    on("POST", "orgs/:org/credentials/:credential/check", { result: "ok", models: 3, detail: null });
+    await user.click(within(await openMenu(user, "OpenAI production")).getByRole("menuitem", { name: "Test key" }));
+    await waitFor(async () => expect(await row("OpenAI production")).not.toHaveTextContent("Refused"));
+  });
+
   it("shows a Grok account's product badge, and Experimental and the email on its second line, and offers to sign in again", async () => {
     signedIn();
     const grok = credential({ id: "cred_grok", name: "Ada's Grok", provider: "xai", auth_method: "grok", account: "ada@example.com", last4: "" });
@@ -1056,7 +1102,11 @@ describe("organization providers", () => {
         toJSON: () => ({}),
       });
       signedIn();
-      keys([production, { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 }] }]);
+      keys([
+        production,
+        { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 }] },
+        credential({ id: "cred_refused", name: "Evals", is_default: false, refused_at: "2026-10-14T11:00:00Z" }),
+      ]);
       const { user } = await renderApp(PATH);
       await row("Staging");
       const headers = within(await table())
@@ -1071,6 +1121,8 @@ describe("organization providers", () => {
           wholeText("Default · Projects: Checkout assistant, and every unassigned project · Last used: Never · Added: Ada Okafor (you), 15 Oct 2026"),
         ),
       ).toBeInTheDocument();
+      // A refused key says that instead of who added it, which has no room beside it.
+      expect(within(await table()).getByText(wholeText("Replace it · since 14 Oct 2026 · Projects: No project · Last used: Never"))).toBeInTheDocument();
       // Its hidden labels ("Projects:") are absolutely placed: the line holds them, so they can't widen the page on a phone.
       const line = within(await table()).getByText(wholeText("Projects: Support triage · Last used: Never · Added: Ada Okafor (you), 1 Oct 2026"));
       expect(line).toHaveClass("truncate", "relative");

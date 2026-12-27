@@ -38,6 +38,7 @@ import { byBucket } from "~/kaeso/usage-panels";
 import { orgPath, projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import { NewModels } from "./home-news";
+import { stopped } from "./key-state";
 
 const REFRESH = 30_000;
 const ROWS = 4;
@@ -190,9 +191,7 @@ function ProvidersCell({ org, className }: CellProps) {
   const navigate = useNavigate();
   const keys = useQuery(orgCredentialsQuery(org));
   // A key its provider turns away comes first, whenever it last worked.
-  const list = [...(keys.data ?? [])].sort(
-    (a, b) => Number(!!b.auth_error) - Number(!!a.auth_error) || (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""),
-  );
+  const list = [...(keys.data ?? [])].sort((a, b) => Number(!!stopped(b)) - Number(!!stopped(a)) || (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""));
   const none = keys.data?.length === 0;
   return (
     <DashboardCell
@@ -237,8 +236,8 @@ function ProvidersCell({ org, className }: CellProps) {
                 )}
               </>
             ),
-            secondary: k.auth_error ? (
-              <Status tone="warning">{k.auth_error === "signed_out" ? t("orgHome.signedOut", "Signed out") : t("orgHome.noApiAccess", "No API access")}</Status>
+            secondary: stopped(k) ? (
+              <Status tone="warning">{stopped(k)}</Status>
             ) : k.last_used_at ? (
               formatRelative(k.last_used_at)
             ) : (

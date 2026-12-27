@@ -143,12 +143,14 @@ The list shows each key's name, its last four characters, the projects that use 
 
 With the rights to see the organization's usage and costs, the list also shows what each key cost in the last 30 days.
 
-- **Test key.** Asks the provider whether it takes the key, by reading its model list with it: it says the provider takes the key, and how many models it lists for it, or shows the provider's refusal. Nothing is billed. A provider that lists no models where the key calls it, such as Amazon Bedrock, can't tell; only a model request confirms the key.
+- **Test key.** Asks the provider whether it takes the key, by reading its model list with it: it says the provider takes the key, and how many models it lists for it, or shows the provider's refusal, which then also stands in the key's row. Nothing is billed. A provider that lists no models where the key calls it, such as Amazon Bedrock, can't tell; only a model request confirms the key.
 - **Replace.** Takes a new secret for the same key, for example after you rotated it at the provider; for a service account key, a new JSON key file.
 - **Sign in again.** For an account: signs the same account in again, for example after it shows **Signed out** or **No API access**, and ends its previous session at OpenAI or xAI.
 - **Manage usage.** For a ChatGPT account: opens ChatGPT's usage settings, where its owner reviews and limits what Kaeso uses.
 - **Rename.** Changes the name the console shows. For a service account key it's **Edit**, which also changes the location; for a Cloudflare AI Gateway key, **Edit** also changes the account and the gateway, and for an Amazon Bedrock key the region.
 - **Delete.** Removes the key. Its projects without another key of the provider use the default again. For an account, Kaeso also ends its session at OpenAI or xAI.
+
+A key shows **Refused** once its provider answers a request that the key is wrong or revoked, and who may change provider keys also sees since when, with **Replace it** beside it. A missing right for one model, a used-up balance or a rate limit doesn't count. Replacing the key or passing **Test key** clears it at once; otherwise the first request that succeeds clears it, a minute after the refusal at the earliest.
 
 An account shows **Signed out** when the provider has ended its session, for example after its owner disconnected Kaeso in ChatGPT. A Grok account shows **No API access** when xAI refuses its plan. In both cases, its requests fail until someone with **Change provider keys** chooses **Sign in again**.
 

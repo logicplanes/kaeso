@@ -143,12 +143,14 @@ Die Liste zeigt zu jedem Schlüssel seinen Namen, die letzten vier Zeichen, die 
 
 Mit den Rechten, Nutzung und Kosten der Organisation zu sehen, zeigt die Liste auch, was jeder Schlüssel in den letzten 30 Tagen gekostet hat.
 
-- **Schlüssel testen.** Fragt den Anbieter, ob er den Schlüssel annimmt, indem es seine Modellliste damit liest: Es meldet, dass der Anbieter den Schlüssel annimmt und wie viele Modelle er dafür führt, oder zeigt die Ablehnung des Anbieters. Nichts wird abgerechnet. Ein Anbieter, der dort, wo der Schlüssel ihn aufruft, keine Modelle führt, etwa Amazon Bedrock, kann es nicht sagen; nur eine Modellanfrage bestätigt den Schlüssel.
+- **Schlüssel testen.** Fragt den Anbieter, ob er den Schlüssel annimmt, indem es seine Modellliste damit liest: Es meldet, dass der Anbieter den Schlüssel annimmt und wie viele Modelle er dafür führt, oder zeigt die Ablehnung des Anbieters, die dann auch in der Zeile des Schlüssels steht. Nichts wird abgerechnet. Ein Anbieter, der dort, wo der Schlüssel ihn aufruft, keine Modelle führt, etwa Amazon Bedrock, kann es nicht sagen; nur eine Modellanfrage bestätigt den Schlüssel.
 - **Ersetzen.** Nimmt ein neues Secret für denselben Schlüssel an, etwa nachdem Sie ihn beim Anbieter rotiert haben; bei einem Dienstkonto-Schlüssel eine neue JSON-Schlüsseldatei.
 - **Erneut anmelden.** Für ein Konto: meldet dasselbe Konto erneut an, etwa nachdem es **Abgemeldet** oder **Kein API-Zugang** zeigt, und beendet seine vorherige Sitzung bei OpenAI oder xAI.
 - **Nutzung verwalten.** Für ein ChatGPT-Konto: öffnet die Nutzungseinstellungen von ChatGPT, in denen sein Inhaber prüft und begrenzt, was Kaeso nutzt.
 - **Umbenennen.** Ändert den Namen, den die Konsole zeigt. Bei einem Dienstkonto-Schlüssel heißt es **Bearbeiten** und ändert auch den Standort, bei einem Schlüssel für Cloudflare AI Gateway das Konto und das Gateway, bei einem Schlüssel für Amazon Bedrock die Region.
 - **Löschen.** Entfernt den Schlüssel. Seine Projekte ohne weiteren Schlüssel des Anbieters nutzen wieder den Standard. Bei einem Konto beendet Kaeso außerdem seine Sitzung bei OpenAI oder xAI.
+
+Ein Schlüssel zeigt **Abgelehnt**, sobald sein Anbieter auf eine Anfrage antwortet, dass der Schlüssel falsch oder widerrufen ist; wer Anbieter-Schlüssel ändern darf, sieht auch, seit wann, und daneben **Ersetzen**. Ein fehlendes Recht für ein Modell, ein aufgebrauchtes Guthaben oder ein Rate-Limit zählt nicht. Wird der Schlüssel ersetzt oder besteht er **Schlüssel testen**, verschwindet das Wort sofort; sonst mit der ersten erfolgreichen Anfrage, frühestens eine Minute nach der Ablehnung.
 
 Ein Konto zeigt **Abgemeldet**, wenn der Anbieter seine Sitzung beendet hat, etwa nachdem sein Inhaber Kaeso in ChatGPT getrennt hat. Ein Grok-Konto zeigt **Kein API-Zugang**, wenn xAI sein Abo ablehnt. In beiden Fällen schlagen seine Anfragen fehl, bis jemand mit **Anbieter-Schlüssel ändern** **Erneut anmelden** wählt.
 

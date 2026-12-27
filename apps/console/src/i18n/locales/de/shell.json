@@ -209,6 +209,7 @@
   "shell.unpin": "Lösen",
   "shell.shortcut.areas": "Der erste Bereich der Seitenleiste; 2 und 3 öffnen die nächsten",
   "shell.copyLink": "Link kopieren",
+  "shell.mark.providerRefused": "ein Anbieter-Schlüssel wird abgelehnt",
   "shell.mark.providerSignedOut": "ein Anbieterkonto ist abgemeldet",
   "shell.mark.providerNoAccess": "ein Anbieterkonto hat keinen API-Zugang",
   "shell.linkCopied": "Link kopiert",

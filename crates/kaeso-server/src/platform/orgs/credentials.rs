@@ -102,6 +102,11 @@ pub struct CredentialView {
         `signed_out` when the provider ended its session, `no_api_access` when its\n\
         plan doesn't include API access; `null` while it works."]
     pub auth_error: Option<AuthErrorView>,
+    #[doc = "Since when the provider refuses the key as wrong or revoked; `null` while it\n\
+        takes it. Replacing the key and a check it passes clear it at once, a request\n\
+        that succeeds from a minute after the refusal."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub refused_at: Option<OffsetDateTime>,
     #[doc = "The id of the master key that wraps it (never the key)."]
     #[schema(example = "k1")]
     pub key_id: String,
@@ -214,6 +219,7 @@ impl CredentialView {
                 service::NO_API_ACCESS => AuthErrorView::NoApiAccess,
                 _ => AuthErrorView::SignedOut,
             }),
+            refused_at: r.refused_at,
             key_id: r.key_id.clone(),
             created_by: creator(&r.created_by_kind, r.created_by_id),
             created_at: r.created_at,
@@ -1361,22 +1367,28 @@ pub async fn check(
         Err(ResolveError::Store(e)) => return Err(e.into()),
         Err(e) => return Err(ApiError::internal(e)),
     };
-    Ok(Json(
-        match availability::check_key(&state, &resolved, &provider).await {
-            KeyCheck::Works(models) => CredentialCheck {
-                result: CredentialCheckResult::Ok,
-                models,
-                detail: None,
-            },
-            KeyCheck::Refused(e) => {
-                CredentialCheck::of(CredentialCheckResult::Refused, Some(e.message))
-            }
-            KeyCheck::Unreached(e) => {
-                CredentialCheck::of(CredentialCheckResult::Unreachable, Some(e.message))
-            }
-            KeyCheck::Unknown => CredentialCheck::of(CredentialCheckResult::Unknown, None),
+    let checked = availability::check_key(&state, &resolved, &provider).await;
+    match &checked {
+        KeyCheck::Works(_) => service::tested(&state, &resolved, true).await?,
+        KeyCheck::Refused(e) if e.kind == kaeso_kpp::ErrorKind::Authentication => {
+            service::tested(&state, &resolved, false).await?;
+        }
+        _ => {}
+    }
+    Ok(Json(match checked {
+        KeyCheck::Works(models) => CredentialCheck {
+            result: CredentialCheckResult::Ok,
+            models,
+            detail: None,
         },
-    ))
+        KeyCheck::Refused(e) => {
+            CredentialCheck::of(CredentialCheckResult::Refused, Some(e.message))
+        }
+        KeyCheck::Unreached(e) => {
+            CredentialCheck::of(CredentialCheckResult::Unreachable, Some(e.message))
+        }
+        KeyCheck::Unknown => CredentialCheck::of(CredentialCheckResult::Unknown, None),
+    }))
 }
 
 const REPLACE_ACCOUNT: &str =

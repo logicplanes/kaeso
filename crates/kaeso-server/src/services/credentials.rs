@@ -49,6 +49,8 @@ pub struct Resolved {
     pub pool: Vec<kaeso_store::pg::credentials::PoolMember>,
     keyless: bool,
     last_touched: AtomicI64,
+    // Since when the provider refuses the key, in Unix seconds; 0 while it takes it.
+    refused_since: AtomicI64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,6 +105,7 @@ impl Resolved {
             pool: Vec::new(),
             keyless: true,
             last_touched: AtomicI64::new(0),
+            refused_since: AtomicI64::new(0),
         }
     }
 
@@ -683,6 +686,7 @@ fn open(
         pool: Vec::new(),
         keyless: false,
         last_touched: AtomicI64::new(0),
+        refused_since: AtomicI64::new(row.refused_at.map_or(0, OffsetDateTime::unix_timestamp)),
     })
 }
 
@@ -705,6 +709,80 @@ fn touch(state: &AppState, resolved: &Resolved) {
             tracing::warn!(error = %e, "cannot record the credential's last use");
         }
     });
+}
+
+// A success this soon after a refusal doesn't count: it may answer a request that began before the
+// key was revoked, and a key refused every other time would be written about all the time.
+const REFUSED_AT_LEAST: i64 = 60;
+
+// What a provider can call a wrong or revoked key: one someone stored. An account and a service
+// principal are signed out instead, and an AWS role has no key of its own.
+fn has_a_key(resolved: &Resolved) -> bool {
+    !resolved.keyless
+        && matches!(
+            resolved.method,
+            AuthMethod::ApiKey | AuthMethod::GoogleServiceAccount | AuthMethod::AwsAccessKey
+        )
+}
+
+/// Notes that the provider refused the key as wrong or revoked. The key in the cache knows whether
+/// that is noted already, so of any number of refusals only the first one writes, beside the
+/// request; the other gateways read it when they load the key again.
+pub fn refused(state: &AppState, resolved: &Resolved) {
+    let now = state.clock.now();
+    if !has_a_key(resolved)
+        || resolved
+            .refused_since
+            .compare_exchange(
+                0,
+                now.unix_timestamp(),
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            )
+            .is_err()
+    {
+        return;
+    }
+    let (pg, id, revision) = (state.pg.clone(), resolved.id.uuid(), resolved.revision);
+    tokio::spawn(async move {
+        if let Err(e) = credentials::refused(&pg, id, revision, now).await {
+            tracing::warn!(error = %e, "cannot record that a provider refused its key");
+        }
+    });
+}
+
+/// Notes that the provider took the key. For a key that isn't refused this reads one number.
+pub fn taken(state: &AppState, resolved: &Resolved) {
+    let since = resolved.refused_since.load(Ordering::Relaxed);
+    if since == 0
+        || state.clock.now().unix_timestamp() - since < REFUSED_AT_LEAST
+        || resolved
+            .refused_since
+            .compare_exchange(since, 0, Ordering::Relaxed, Ordering::Relaxed)
+            .is_err()
+    {
+        return;
+    }
+    let (pg, id, revision) = (state.pg.clone(), resolved.id.uuid(), resolved.revision);
+    tokio::spawn(async move {
+        if let Err(e) = credentials::taken_again(&pg, id, revision).await {
+            tracing::warn!(error = %e, "cannot record that a provider takes its key again");
+        }
+    });
+}
+
+/// Notes what someone who asked about the key was told, at once.
+pub async fn tested(state: &AppState, resolved: &Resolved, works: bool) -> Result<(), StoreError> {
+    if !has_a_key(resolved) {
+        return Ok(());
+    }
+    let (id, revision) = (resolved.id.uuid(), resolved.revision);
+    if works {
+        credentials::taken_again(&state.pg, id, revision).await?;
+    } else {
+        credentials::refused(&state.pg, id, revision, state.clock.now()).await?;
+    }
+    Ok(())
 }
 
 // Renews the accounts used within `RENEW_IF_USED_WITHIN` that a request would find due within
@@ -781,6 +859,7 @@ mod tests {
             auth_method: "chatgpt".into(),
             expires_at,
             auth_error: auth_error.map(str::to_owned),
+            refused_at: None,
             location: None,
             account_id: None,
             gateway_id: None,

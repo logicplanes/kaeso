@@ -1,4 +1,4 @@
-import { Fragment, useDeferredValue, useMemo, useState, type ReactElement } from "react";
+import { Fragment, useDeferredValue, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -48,6 +48,7 @@ import { keyTitle, useProviders, type Providers } from "~/kaeso/providers";
 import { usePageCreateAction } from "~/shell/create-action";
 import { OrgHeader } from "~/shell/org-header";
 import { CustomProvidersTab } from "./custom-providers";
+import { stopped } from "./key-state";
 import { toast } from "~/shell/toast";
 import { orgUsageQuery } from "~/api/queries/usage";
 import { resolvePeriod } from "~/format/presets";
@@ -110,7 +111,7 @@ function withProjectNames(k: CredentialView, text: ReactElement) {
   return k.projects.length > 0 ? <Tooltip content={joined(k.projects.map((p) => p.name))}>{text}</Tooltip> : text;
 }
 
-type Part = { id: string; label: string | null; value: string; whole?: string };
+type Part = { id: string; label: string | null; value: ReactNode; whole?: string };
 
 /** What a key is, in one line: a screen reader hears what each part means, which a sighted reader sees from its words. */
 function Parts({ parts }: { parts: readonly Part[] }) {
@@ -235,6 +236,8 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
       quiet,
       check: data(await api.POST("/platform/v1/orgs/{org}/credentials/{credential}/check", { params: { path: { org, credential: k.id } } })),
     }),
+    // What the provider said stands in the key's row.
+    invalidates: [["orgs", org, "credentials"]],
     onSuccess: ({ key, quiet, check }) => {
       if (quiet && check.result !== "refused" && check.result !== "unreachable") return;
       const names = { name: key.name, provider: providers.name(key.provider) };
@@ -268,7 +271,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
   const usage = useQuery({ ...orgUsageQuery(org, last30.from, last30.to, "billed_to"), enabled: seesCost, meta: { quiet: true } });
   const money = useOrgMoney(org);
   const costs = seesCost && !usage.isError;
-  const { columns, spent, menu, accountParts } = useMemo(() => {
+  const { columns, spent, menu, accountParts, refusalParts } = useMemo(() => {
     const spent = (k: CredentialView) => {
       const row = usage.data?.find((r) => r.key === k.id);
       return row ? <UsageCost row={row} money={money} /> : <Text tone="tertiary">{money.period("0")}</Text>;
@@ -356,6 +359,15 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         : null;
     };
 
+    /** For who may replace a refused key: the way there, first so that no width cuts it off, and since when. The hint has the time; a phone, which has no hint, says it here. */
+    const refusalParts = (k: CredentialView): Part[] =>
+      k.refused_at && canChange
+        ? [
+            { id: "replace", label: null, value: <Link href={`/orgs/${org}/providers?replace=${k.id}`}>{t("orgHome.replaceIt", "Replace it")}</Link> },
+            { id: "refused", label: null, value: t("orgHome.refusedSince", "since {date}", { date: formatDate(k.refused_at, { time: phone }) }) },
+          ]
+        : [];
+
     const accountParts = (k: CredentialView): Part[] =>
       [
         signsIn(k) && providers.get(k.provider)?.account?.experimental
@@ -404,14 +416,17 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         },
         (r: Row) => r,
         (r: Row) => {
+          const refusal = refusalParts(r.key);
           const under = [
+            ...refusal,
             r.key.is_default && hidden.includes("projects") ? { id: "default", label: null, value: t("orgHome.default", "Default") } : null,
             ...accountParts(r.key),
             hidden.includes("projects") ? { id: "projects", label: t("common.projects", "Projects"), value: assignment(r.key) } : null,
             costs && hidden.includes("cost") && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
             costs && hidden.includes("cost") ? unpriced(r.key) : null,
             hidden.includes("used") ? { id: "used", label: t("common.lastUsed", "Last used"), value: lastUsed(r.key) } : null,
-            hidden.includes("added") ? { id: "added", label: t("orgHome.added", "Added"), value: addedBy(r.key) } : null,
+            // Who made the key and when has no room beside why it's refused.
+            hidden.includes("added") && refusal.length === 0 ? { id: "added", label: t("orgHome.added", "Added"), value: addedBy(r.key) } : null,
           ].filter((part) => part !== null);
           return (
             <span className="flex min-w-0 flex-col">
@@ -426,6 +441,19 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                     <Code className="hidden sm:inline">{`…${r.key.last4}`}</Code>
                   </Tooltip>
                 )}
+                {r.key.refused_at &&
+                  (canChange ? (
+                    <Tooltip
+                      content={t("orgHome.refusedHint", "{provider} has refused this key since {date}.", {
+                        provider: providers.name(r.provider),
+                        date: formatDate(r.key.refused_at, { time: true }),
+                      })}
+                    >
+                      <Badge tone="warning">{t("orgHome.refused", "Refused")}</Badge>
+                    </Tooltip>
+                  ) : (
+                    <Badge tone="warning">{t("orgHome.refused", "Refused")}</Badge>
+                  ))}
                 {r.key.auth_error === "signed_out" && <Badge tone="warning">{t("orgHome.signedOut", "Signed out")}</Badge>}
                 {r.key.auth_error === "no_api_access" && (
                   <Tooltip content={t("orgHome.noApiAccessHint", "This {product} plan has no API access.", { product: providers.product(r.provider) })}>
@@ -500,8 +528,8 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         { align: "end" },
       ),
     ].map((c) => ({ ...c, enableSorting: false }));
-    return { columns: all, spent, menu, accountParts };
-  }, [accounts, canChange, canDelete, costs, hidden, money, partyName, providers, runTest, setDefault, usage.data, usage.isPending]);
+    return { columns: all, spent, menu, accountParts, refusalParts };
+  }, [accounts, canChange, canDelete, costs, hidden, money, org, partyName, phone, providers, runTest, setDefault, usage.data, usage.isPending]);
 
   const groups = rows.reduce<ListGroup[]>((all, { provider, key: k }) => {
     const item = {
@@ -510,14 +538,14 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
       title: <span className="block wrap-anywhere whitespace-normal">{k.name}</span>,
       subtitle: (
         <span className="block wrap-anywhere whitespace-normal">
-          <Parts parts={[...accountParts(k), { id: "projects", label: t("common.projects", "Projects"), value: assignment(k) }]} />
+          <Parts parts={[...refusalParts(k), ...accountParts(k), { id: "projects", label: t("common.projects", "Projects"), value: assignment(k) }]} />
         </span>
       ),
       meta: costs && (usage.isPending ? <Skeleton shape="word" className="w-48" /> : spent(k)),
       // What needs someone goes before what already happened.
-      date: k.auth_error ? (
+      date: stopped(k) ? (
         <Text variant="small" tone="warning">
-          {k.auth_error === "signed_out" ? t("orgHome.signedOut", "Signed out") : t("orgHome.noApiAccess", "No API access")}
+          {stopped(k)}
         </Text>
       ) : (
         <LastUsed at={k.last_used_at} />

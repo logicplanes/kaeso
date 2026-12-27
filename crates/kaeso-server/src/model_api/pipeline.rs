@@ -3444,6 +3444,7 @@ async fn attempt(
                 return Err(fail(Stage::Credential)(e.into_kpp()));
             };
             let message = format!("Google refused the service account key: {reason}");
+            credentials::refused(state, &credential);
             Box::pin(crate::services::notifications::system::key_refused(
                 state,
                 caller.org_id,
@@ -3849,6 +3850,7 @@ async fn attempt(
     }
     if success {
         crate::services::notifications::system::key_answered(credential.id.uuid());
+        credentials::taken(state, &credential);
     }
 
     let started_req = Arc::clone(&app_req);
@@ -4262,6 +4264,9 @@ async fn attempt(
                     }
                     let said = redacted(err);
                     tracing::warn!(provider, status, kind = said.kind.as_str(), upstream = %Said(&said.message), "the provider refused the project's provider key");
+                    if said.kind == ErrorKind::Authentication {
+                        credentials::refused(state, &credential);
+                    }
                     if !credential.is_keyless() {
                         Box::pin(crate::services::notifications::system::key_refused(
                             state,
