@@ -1,0 +1,7 @@
+{"event":"hello","protocol":1,"version":"1.4.0","steps":["docker","databases","gateway","answer"]}
+{"event":"step","step":"docker","state":"running"}
+{"event":"step","step":"docker","state":"done"}
+{"event":"step","step":"databases","state":"running"}
+{"event":"step","step":"databases","state":"done"}
+{"event":"step","step":"gateway","state":"running"}
+{"event":"failed","error":{"code":"failed","exit_code":1,"message":"Kaeso \"local\" didn't start: gateway didn't become healthy.","hint":"`kaeso logs -i local` shows more; fix the cause, then run `kaeso up local` again.\nDocker said: dependency failed to start: container kaeso-local-gateway-1 is unhealthy","request_id":null,"reason":"did_not_start","details":{"service":"gateway"}}}

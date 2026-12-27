@@ -1,0 +1,10 @@
+{"event":"hello","protocol":1,"version":"1.4.0","steps":["docker","release","images","databases","gateway","answer"]}
+{"event":"step","step":"docker","state":"running"}
+{"event":"step","step":"docker","state":"done"}
+{"event":"step","step":"release","state":"running"}
+{"event":"step","step":"release","state":"done"}
+{"event":"step","step":"images","state":"running"}
+{"event":"step","step":"images","state":"running","done":0,"total":3,"unit":"images"}
+{"event":"step","step":"images","state":"running","done":31457280,"total":419430400,"unit":"bytes"}
+{"event":"step","step":"images","state":"running","done":146800640,"total":419430400,"unit":"bytes"}
+{"event":"failed","error":{"code":"failed","exit_code":1,"message":"Docker's disk is full.","hint":"Free space, for example with `docker system prune`, or give Docker Desktop a larger disk in its settings, then run this again.\nDocker said: failed to register layer: write /usr/bin/clickhouse: no space left on device","request_id":null,"reason":"disk_full","details":{"needed":5000000000,"free":null}}}

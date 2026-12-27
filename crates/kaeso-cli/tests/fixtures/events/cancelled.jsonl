@@ -1,0 +1,10 @@
+{"event":"hello","protocol":1,"version":"1.4.0","steps":["docker","release","images","databases","gateway","answer"]}
+{"event":"step","step":"docker","state":"running"}
+{"event":"step","step":"docker","state":"done"}
+{"event":"step","step":"release","state":"running"}
+{"event":"step","step":"release","state":"done"}
+{"event":"step","step":"images","state":"running"}
+{"event":"step","step":"images","state":"running","done":0,"total":3,"unit":"images"}
+{"event":"step","step":"images","state":"running","done":31457280,"total":419430400,"unit":"bytes"}
+{"event":"step","step":"images","state":"running","done":146800640,"total":419430400,"unit":"bytes"}
+{"event":"failed","error":{"code":"cancelled","exit_code":11,"message":"Stopped.","hint":null,"request_id":null,"reason":"cancelled","details":null}}

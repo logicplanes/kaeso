@@ -1,0 +1,19 @@
+{
+  "docker": {
+    "state": "missing",
+    "engine": null,
+    "version": null,
+    "compose": null,
+    "memory": null,
+    "free": null
+  },
+  "found": [],
+  "problems": [
+    {
+      "reason": "docker_missing",
+      "message": "Docker isn't installed, and a local Kaeso runs in it.",
+      "hint": "Install Docker Engine (https://docs.docker.com/engine/install/), then run this again."
+    }
+  ],
+  "port": 8080
+}

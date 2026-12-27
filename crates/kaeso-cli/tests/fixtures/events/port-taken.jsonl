@@ -1,0 +1,4 @@
+{"event":"hello","protocol":1,"version":"1.4.0","steps":["docker","release","images","databases","gateway","answer"]}
+{"event":"step","step":"docker","state":"running"}
+{"event":"step","step":"docker","state":"done"}
+{"event":"failed","error":{"code":"conflict","exit_code":7,"message":"Port 8080 on this machine is taken by another program.","hint":"Give another port with --port, or leave it out and kaeso takes a free one.","request_id":null,"reason":"port_taken","details":{"port":8080}}}
