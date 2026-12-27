@@ -88,7 +88,7 @@
   "logs.inspector.replaceKey": "Ersetzen",
   "logs.inspector.metadata": "Metadaten",
   "logs.inspector.microseconds": "{us} µs",
-  "logs.inspector.modelRequestedAs": "Modell, angefragt als {model}",
+  "logs.inspector.requestedAs": "Angefragt als",
   "logs.inspector.noBreakpoint": "Kein Cache-Breakpoint",
   "logs.inspector.noBreakpointHint": "Ohne `cache_control` gesendet, und nichts wurde aus dem Cache gelesen oder in ihn geschrieben; Anthropic speichert nur den Teil des Prompts zwischen, den eine Anfrage markiert.",
   "logs.inspector.noContentRight": "Kein Zugriff auf Anfrageinhalte",

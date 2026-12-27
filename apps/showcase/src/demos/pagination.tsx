@@ -5,7 +5,10 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Pagination",
   description: "Cursor-style paging for the console's APIs: “Load more”, or previous and next.",
-  group: "Rows and tables",
+  moved: {
+    to: "data-table",
+    says: "Pagination is deprecated: the next minor release removes it. DataTable and List show Load more under their rows.",
+  },
   entry: "pagination",
   import: "Pagination",
 };

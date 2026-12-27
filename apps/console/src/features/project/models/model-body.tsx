@@ -32,7 +32,6 @@ import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
 import { useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
-import { usePhone } from "~/shell/use-phone";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
 
@@ -67,7 +66,6 @@ export function ModelBody({
   const [removing, setRemoving] = useState(false);
   const prices = useOrgPrices(org);
   const rates = useQuery(exchangeRatesQuery);
-  const phone = usePhone();
 
   const patch = useApiMutation({
     mutationFn: async (overrides: Partial<Fields> | Record<string, null>) =>
@@ -152,7 +150,7 @@ export function ModelBody({
   }
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-4">
         <ModelLabel className="max-w-full shrink-0" provider={m.provider} providerName={provider} model={m.model_id} capabilities={capabilities(m.effective)} />
         {/* On a phone they have a line of their own: the first begins with the text above it, the menu ends at the right. */}
@@ -194,7 +192,6 @@ export function ModelBody({
           {
             label: t("models.addedAt", "Added"),
             value: t("models.addedBy", "{date} by {name}", { date: formatDate(m.created_at), name: partyName(m.created_by) }),
-            wrap: true,
           },
         ]}
       />
@@ -227,7 +224,6 @@ export function ModelBody({
         }
       >
         <KeyValue
-          layout={phone ? "stacked" : "columns"}
           items={fieldRows().map((row) => {
             const priced = PRICE_KINDS.has(row.kind);
             const overridden = !priced && m.overrides[row.key] !== null && m.overrides[row.key] !== undefined;
@@ -244,17 +240,17 @@ export function ModelBody({
             return {
               label: row.label,
               value: (
-                <span className="flex min-w-0 items-center gap-8">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-8">
                   {tiers.length ? (
                     <span className="flex min-w-0 flex-col">
                       {tiers.map((label) => (
-                        <Text key={label} tone={overridden || own ? "default" : "secondary"} truncate>
+                        <Text key={label} tone={overridden || own ? "default" : "secondary"}>
                           {label}
                         </Text>
                       ))}
                     </span>
                   ) : (
-                    <Text tone={overridden || own ? "default" : "secondary"} truncate>
+                    <Text tone={overridden || own ? "default" : "secondary"}>
                       {own && m.overrides[row.key] && m.overrides.currency
                         ? entered(prices, m.overrides[row.key] as string, m.overrides.currency, value as string | null | undefined)
                         : show(prices, row.kind, row.key, value)}
@@ -263,19 +259,19 @@ export function ModelBody({
                   <Text variant="caption" tone="tertiary">
                     {own && !isEmpty(value) ? t("models.source.project", "project price") : sourceOf(m, overridden, row.key, value)}
                   </Text>
-                  {overridden && !m.custom && canManage && (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      loading={patch.isPending && patch.variables?.[row.key] === null}
-                      onClick={() =>
-                        patch.mutate({ [row.key]: null }, { onSuccess: () => toast(t("models.fieldReset", "{field} reset to KPMR", { field: row.label })) })
-                      }
-                    >
-                      {t("models.resetToKpmr", "Reset to KPMR")}
-                    </Button>
-                  )}
                 </span>
+              ),
+              action: overridden && !m.custom && canManage && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  loading={patch.isPending && patch.variables?.[row.key] === null}
+                  onClick={() =>
+                    patch.mutate({ [row.key]: null }, { onSuccess: () => toast(t("models.fieldReset", "{field} reset to KPMR", { field: row.label })) })
+                  }
+                >
+                  {t("models.resetToKpmr", "Reset to KPMR")}
+                </Button>
               ),
             };
           })}

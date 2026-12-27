@@ -13,14 +13,14 @@ export const docs = {
   },
   Section: {
     description:
-      "A section of a page or a sheet: a heading with an optional sentence under it and actions at the end of its row, a quiet one ending on the content's edge with its words. No frame and no rule: the content follows 16px under the heading. With `rule`, for a document, the heading is a step larger and stands on a line. The title keeps 240px beside the actions before they wrap under it, and actions wider than the row wrap among themselves.",
+      "A section of a page or a sheet: a heading with an optional sentence under it, and actions at the end of the heading's line, a quiet one ending on the content's edge with its words. No frame and no rule: the content follows 12px under the heading, beside a button as without one. With `rule`, for a document, the heading is a step larger and stands on a line. Actions that leave the title less than 240px, on a phone 120px, go under it, and those wider than the row wrap among themselves.",
     props: {
       actions: "Actions at the end of the heading row.",
       children: "The section's content.",
       description: "One sentence under the heading.",
       rule: "A rule under a larger heading, for the sections of a document. Without it (default) room alone parts one section from the next.",
       spacing:
-        "The space above the section: the default, or none. `settings` is a section of `AppFrame.Settings`: its heading 12px above its rows and its actions on the heading's line.",
+        "The space above the section: 40px, or none in a sheet, whose column puts 32px between its parts. `settings` is a section of `AppFrame.Settings`: its actions stay on the heading's line on a phone too, and its description runs under both.",
       title: "The section's heading.",
     },
   },

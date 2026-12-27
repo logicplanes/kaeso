@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DataTable } from "./data-table.js";
 import { col } from "./columns.js";
+import { InsetContent } from "../../utils/inset.js";
 
 type Row = { id: string; key: string; requests: number };
 const rows: Row[] = [
@@ -168,7 +169,7 @@ describe("DataTable selection and rows", () => {
       page.scrollTop = above + 200 * 40;
       fireEvent.scroll(page);
       expect(screen.getByText("key-200")).toBeInTheDocument();
-      expect(screen.getByText("key-200").closest("[role=row]")).toHaveStyle({ transform: "translateY(8000px)" });
+      expect(screen.getByText("key-200").closest("[style*=translateY]")).toHaveStyle({ transform: "translateY(8000px)" });
     } finally {
       size.mockRestore();
       rect.mockRestore();
@@ -224,5 +225,20 @@ describe("DataTable load more", () => {
     render(<DataTable aria-label="Keys" data={rows} columns={columns} getRowId={(r) => r.id} hasMore={false} onLoadMore={() => undefined} />);
     expect(screen.queryByRole("navigation", { name: "Pagination" })).toBeNull();
     expect(screen.queryByText("All rows shown")).toBeNull();
+  });
+
+  it("draws a hairline under each row, also while rows load; in a card the last one ends on the card's edge", () => {
+    const lines = () => screen.getAllByRole("row").slice(1);
+    const { rerender } = render(<DataTable aria-label="Keys" data={[]} columns={columns} loading />);
+    for (const line of lines()) expect(line).toHaveClass("row-rule");
+    rerender(
+      <InsetContent>
+        <DataTable aria-label="Keys" data={rows} columns={columns} getRowId={(r) => r.id} />
+      </InsetContent>,
+    );
+    const inCard = lines();
+    expect(inCard.length).toBeGreaterThan(1);
+    expect(inCard.at(-1)).not.toHaveClass("row-rule-pinned");
+    for (const line of inCard.slice(0, -1)) expect(line).toHaveClass("row-rule-pinned");
   });
 });

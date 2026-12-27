@@ -374,7 +374,7 @@ function PriceBody({
   });
   const dims = MAIN_PRICES.concat(MORE_PRICES).filter((k) => row.catalogue?.[k] || row.effective?.[k]);
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {canManage && (
         <div className="flex flex-wrap gap-8">
           <Button size="sm" leadingIcon={icons.edit} onClick={() => onEdit(row)}>

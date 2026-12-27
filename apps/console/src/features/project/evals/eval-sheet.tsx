@@ -101,7 +101,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
   const estimate = e.estimate && shownCost({ cost: e.estimate, currency: "USD" });
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {(e.state === "budget_exhausted" || e.state === "failed") && e.state_reason && (
         <Banner tone={stateTone(e.state) === "danger" ? "danger" : "warning"}>{e.state_reason}</Banner>
       )}
@@ -115,7 +115,6 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
           {
             label: t("project.evals.startedBy", "Started by"),
             value: t("project.evals.startedByValue", "{who}, {when}", { who: by, when: formatRelative(e.created_at) }),
-            wrap: true,
           },
           ...(estimate ? [{ label: t("project.evals.estimateLabel", "Estimate"), value: estimateText(estimate, e.estimate_complete) }] : []),
           ...(e.finished_at ? [{ label: t("project.evals.ended", "Ended"), value: formatDate(e.finished_at, { time: true }) }] : []),
@@ -208,34 +207,28 @@ function Results({ org, project, run, onOpen }: { org: string; project: string; 
       ) : results.isError ? (
         <LoadFailed size="sm" query={results} title={t("project.evals.resultsFailed", "The results couldn't load")} />
       ) : (
-        <div className="flex flex-col gap-12">
-          <List
-            aria-label={t("project.evals.items", "Items")}
-            density="compact"
-            items={rows.map((item) => ({
-              id: item.item_id,
-              title: item.input ? itemTitle(item.input) : t("project.evals.itemRemoved", "An item removed from the dataset"),
-              meta: (
-                <span className="flex flex-wrap items-center justify-end gap-4">
-                  {item.results.map((r, i) => (
-                    <ResultBadge key={r.candidate_id} n={i + 1} result={r} />
-                  ))}
-                </span>
-              ),
-            }))}
-            onOpen={(row) => {
-              const found = rows.find((i) => i.item_id === row.id);
-              if (found) onOpen(found);
-            }}
-          />
-          {results.hasNextPage && (
-            <div>
-              <Button size="sm" loading={results.isFetchingNextPage} onClick={() => void results.fetchNextPage()}>
-                {t("project.evals.showMore", "Show more")}
-              </Button>
-            </div>
-          )}
-        </div>
+        <List
+          aria-label={t("project.evals.items", "Items")}
+          density="compact"
+          items={rows.map((item) => ({
+            id: item.item_id,
+            title: item.input ? itemTitle(item.input) : t("project.evals.itemRemoved", "An item removed from the dataset"),
+            meta: (
+              <span className="flex flex-wrap items-center justify-end gap-4">
+                {item.results.map((r, i) => (
+                  <ResultBadge key={r.candidate_id} n={i + 1} result={r} />
+                ))}
+              </span>
+            ),
+          }))}
+          onOpen={(row) => {
+            const found = rows.find((i) => i.item_id === row.id);
+            if (found) onOpen(found);
+          }}
+          hasMore={results.hasNextPage}
+          loadingMore={results.isFetchingNextPage}
+          onLoadMore={() => void results.fetchNextPage()}
+        />
       )}
     </Section>
   );
@@ -314,7 +307,6 @@ function ResultDialog({ org, project, run, item, onClose }: { org: string; proje
                                 score: formatNumber(s.score, { maximumFractionDigits: 2 }),
                                 verdict: s.passed ? t("project.evals.passed", "passed") : t("project.evals.notPassed", "not passed"),
                               }),
-                      wrap: true,
                     })),
                     ...r.feedback.map((f) => ({ label: f.name, value: formatNumber(f.score, { maximumFractionDigits: 2 }) })),
                     ...(r.latency_ms != null ? [{ label: t("project.evals.time", "Time"), value: timeTaken(r.latency_ms) }] : []),

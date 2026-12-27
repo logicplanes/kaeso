@@ -494,7 +494,7 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
             title={t("instance.updates.window", "Update window")}
             description={t("instance.updates.windowHint", "When updates install by themselves, in {zone} time.", { zone: schedule.timezone })}
             control={
-              <div className="flex flex-wrap items-center gap-8">
+              <div className="flex flex-wrap items-center gap-8 *:grow sm:min-w-240">
                 <div className="w-120">
                   <Select
                     aria-label={t("instance.updates.frequency", "How often")}

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { NumberInput, SettingsGroup, SettingsRow, Section, Status } from "@logicplanes/kaeso-ui";
+import { NumberInput, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { awaitingFirst } from "~/api/first-answer";
@@ -177,11 +177,11 @@ function OrgDeletion({ settings }: { settings: SettingsView }) {
 
 // What the gateway's configuration decides: shown here, changed there.
 function SignIn({ settings }: { settings: SettingsView }) {
-  const state = (on: boolean) => <Status tone={on ? "success" : "neutral"}>{on ? t("common.on", "On") : t("common.off", "Off")}</Status>;
+  const state = (on: boolean) => (on ? t("common.on", "On") : t("common.off", "Off"));
   return (
     <Section spacing="settings" title={t("instance.signInPage", "Sign-in page")} description={t("instance.setInConfig", "Set in the gateway's configuration.")}>
       <SettingsGroup>
-        <SettingsRow title={t("instance.password", "Password")} control={state(settings.sign_in.password)} />
+        <SettingsRow title={t("instance.password", "Password")} value={state(settings.sign_in.password)} />
         <SettingsRow
           title={t("instance.signInLink", "Sign-in link")}
           description={
@@ -189,12 +189,12 @@ function SignIn({ settings }: { settings: SettingsView }) {
               ? t("instance.signInLinkNoMail", "Not offered while this install sends no email.")
               : undefined
           }
-          control={state(settings.sign_in.magic_link)}
+          value={state(settings.sign_in.magic_link)}
         />
         <SettingsRow
           title={t("instance.searchEnginesIndex", "Open to search engines")}
           description={t("instance.searchEnginesHint", "KAESO_SEARCH_ENGINES, for the gateway and the console.")}
-          control={state(settings.search_engines)}
+          value={state(settings.search_engines)}
         />
       </SettingsGroup>
     </Section>

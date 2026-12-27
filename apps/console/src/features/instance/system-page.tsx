@@ -61,17 +61,13 @@ function ModelData({ data }: { data: ModelDataView }) {
               ? t("instance.snapshot", "Snapshot, {when}", { when: formatRelative(data.fetched_at) })
               : t("instance.fetched", "Fetched {when}", { when: formatRelative(data.fetched_at) })
           }
-          control={
-            <Text tabular tone="secondary">
-              {t("instance.modelCount", "{count, plural, one {# model} other {# models}}", { count: data.model_count })}
-            </Text>
-          }
+          value={t("instance.modelCount", "{count, plural, one {# model} other {# models}}", { count: data.model_count })}
         />
-        <SettingsRow title={t("instance.source", "Source")} description={data.url} control={<Text tone="secondary">KPMR</Text>} />
+        <SettingsRow title={t("instance.source", "Source")} description={data.url} value="KPMR" />
         <SettingsRow
           title={t("instance.autoSync", "Automatic sync")}
           description={t("instance.gatewaySetting", "Gateway setting")}
-          control={<Status tone={data.sync_enabled ? "success" : "neutral"}>{data.sync_enabled ? t("common.on", "On") : t("common.off", "Off")}</Status>}
+          value={data.sync_enabled ? t("common.on", "On") : t("common.off", "Off")}
         />
         <SettingsRow
           title={t("instance.lastSync", "Last sync")}
@@ -142,7 +138,7 @@ export function InstanceSystemPage() {
           <Section spacing="settings" title={t("instance.gateway", "Gateway")}>
             <SettingsGroup>
               <SettingsRow title={t("common.status", "Status")} control={<Status tone={status.tone}>{status.label}</Status>} />
-              <SettingsRow title={t("instance.version", "Version")} control={<Text tone="secondary">{s.version}</Text>} />
+              <SettingsRow title={t("instance.version", "Version")} value={s.version} />
             </SettingsGroup>
           </Section>
           <Section spacing="settings" title={t("instance.services", "Services")} description={t("instance.servicesHint", "Refreshed every 10 seconds.")}>
@@ -166,11 +162,7 @@ export function InstanceSystemPage() {
                 <SettingsRow
                   title={t("instance.waiting", "Waiting")}
                   description={t("instance.waitingHint", "Entries this instance holds until ClickHouse takes them.")}
-                  control={
-                    <Text tabular tone="secondary">
-                      {formatNumber(s.log_buffer.rows)}
-                    </Text>
-                  }
+                  value={formatNumber(s.log_buffer.rows)}
                 />
                 <SettingsRow
                   title={t("instance.dropped", "Dropped since start")}
@@ -194,31 +186,13 @@ export function InstanceSystemPage() {
             description={t("instance.storageHint", "The whole install; each organization shows its own on its Logging page.")}
           >
             <SettingsGroup>
-              <SettingsRow
-                title={SERVICE.postgres}
-                control={
-                  <Text tabular tone="secondary">
-                    {size(s.storage.postgres_bytes)}
-                  </Text>
-                }
-              />
+              <SettingsRow title={SERVICE.postgres} value={size(s.storage.postgres_bytes)} />
               {!logsOff && (
                 <>
-                  <SettingsRow
-                    title={SERVICE.clickhouse}
-                    control={
-                      <Text tabular tone="secondary">
-                        {size(s.storage.clickhouse_bytes_on_disk)}
-                      </Text>
-                    }
-                  />
+                  <SettingsRow title={SERVICE.clickhouse} value={size(s.storage.clickhouse_bytes_on_disk)} />
                   <SettingsRow
                     title={t("instance.logEntries", "Request log entries")}
-                    control={
-                      <Text tabular tone="secondary">
-                        {s.storage.request_log_rows == null ? t("common.unknown", "Unknown") : formatNumber(s.storage.request_log_rows)}
-                      </Text>
-                    }
+                    value={s.storage.request_log_rows == null ? t("common.unknown", "Unknown") : formatNumber(s.storage.request_log_rows)}
                   />
                 </>
               )}

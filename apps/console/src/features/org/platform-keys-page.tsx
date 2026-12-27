@@ -406,7 +406,7 @@ function PlatformKeyDetails({ org, k }: { org: string; k: OrgKeyView }) {
   const partyName = useOrgPartyName(org);
   const refusal = useMintRefusal(org);
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <KeyDisplay redacted={k.redacted} state={asKeyState(k.state)} access="platform" copy />
       <KeyValue
         items={[

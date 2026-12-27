@@ -55,6 +55,7 @@ const WITHOUT_REF = new Map([
   ["src/components/menu/menu.tsx#Sub", "Base UI's submenu root renders no element"],
   ["src/components/menu/menu.tsx#ContextRoot", "Base UI's root renders no element"],
   ["src/components/dialog/dialog.tsx#Close", "its child is the button and takes its own ref"],
+  ["src/components/data-table/more-rows.tsx#MoreRows", "internal: Load more and what it says, two elements under a list or a table"],
   ["src/components/date-picker/date-popup.tsx#DatePopup", "internal, loaded lazily by DatePicker"],
   ["src/components/date-picker/range-popup.tsx#RangePopup", "internal, loaded lazily by DateRangePicker"],
   ["src/components/date-picker/iso-field.tsx#IsoField", "internal to the date pickers' popups"],

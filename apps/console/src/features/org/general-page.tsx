@@ -74,7 +74,7 @@ export function OrgGeneralPage({ org }: { org: string }) {
                 title={t("org.general.id", "Organization id")}
                 control={<CopyValue value={o.id} label={t("org.general.copyId", "Copy organization id")} />}
               />
-              <SettingsRow title={common.created()} control={<Text tone="secondary">{formatDate(o.created_at)}</Text>} />
+              <SettingsRow title={common.created()} value={formatDate(o.created_at)} />
             </SettingsGroup>
           </Section>
           <Section spacing="settings" title={t("org.general.currencyAndZone", "Currency and time zone")}>
@@ -405,17 +405,14 @@ function DeleteOrgDialog({
                   {
                     label: t("org.delete.atOnce", "At once"),
                     value: t("org.delete.atOnceText", "Every API key of the organization stops working."),
-                    wrap: true,
                   },
                   {
                     label: t("org.delete.during", "For {grace}", { grace }),
                     value: t("org.delete.duringText", "Members still see everything, read-only; an owner can restore it."),
-                    wrap: true,
                   },
                   {
                     label: t("org.delete.then", "Then"),
                     value: t("org.delete.thenText", "Projects, keys, provider keys, settings, usage and logs are removed."),
-                    wrap: true,
                   },
                 ]}
               />

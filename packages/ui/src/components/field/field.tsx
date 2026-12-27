@@ -1,6 +1,7 @@
 import { createContext, forwardRef, useContext, useId, type FieldsetHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { Label } from "../label/label.js";
+import { useRowDescription } from "../../utils/row-description.js";
 
 export const KAESO_FIELD_VARIANTS = {
   layout: {
@@ -45,12 +46,13 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(function Field(
   ref,
 ) {
   const auto = useId();
+  const row = useRowDescription();
   const controlId = id ?? `k-field-${auto}`;
   const labelId = label ? `${controlId}-label` : undefined;
   const descriptionId = description ? `${controlId}-description` : undefined;
   const errorId = error ? `${controlId}-error` : undefined;
   const invalid = !!invalidProp || !!error;
-  const describedBy = [descriptionId, errorId].filter(Boolean).join(" ") || undefined;
+  const describedBy = [row, descriptionId, errorId].filter(Boolean).join(" ") || undefined;
   const value: FieldContextValue = {
     controlId,
     labelId,
@@ -128,12 +130,17 @@ export function useFieldControl(props: {
   id?: string | undefined;
 }) {
   const field = useField();
+  const row = useRowDescription();
   const auto = useId();
   if (field) return { controlProps: field.controlProps as Record<string, unknown>, wrapId: undefined };
   const wraps = props.label !== undefined || props.description !== undefined || props.error !== undefined;
-  if (!wraps) return { controlProps: (props.invalid ? { "aria-invalid": true } : {}) as Record<string, unknown>, wrapId: undefined };
+  if (!wraps)
+    return {
+      controlProps: { ...(row ? { "aria-describedby": row } : {}), ...(props.invalid ? { "aria-invalid": true } : {}) } as Record<string, unknown>,
+      wrapId: undefined,
+    };
   const controlId = props.id ?? `k-field-${auto}`;
-  const describedBy = [props.description ? `${controlId}-description` : "", props.error ? `${controlId}-error` : ""].filter(Boolean).join(" ");
+  const describedBy = [row, props.description ? `${controlId}-description` : "", props.error ? `${controlId}-error` : ""].filter(Boolean).join(" ");
   return {
     controlProps: {
       id: controlId,

@@ -161,7 +161,6 @@ function Details({ news, installedWith }: { news: WhatsNewView | undefined; inst
   const list = details(news, installedWith);
   const copyLabel = t("account.about.copy", "Copy details");
   const copiedLabel = t("account.about.copied", "Copied");
-  const items: KeyValueItem[] = list.map((d) => ({ ...d, wrap: true }));
   return (
     <section aria-labelledby={heading} className="mt-80">
       <SectionHead
@@ -179,7 +178,7 @@ function Details({ news, installedWith }: { news: WhatsNewView | undefined; inst
           </Button>
         }
       />
-      <KeyValue className="mt-8" items={items} />
+      <KeyValue className="mt-8" items={list} />
       <Text as="p" variant="small" tone="secondary" className="mt-16">
         <Link href={`${REPOSITORY}/issues/new/choose`} variant="quiet" external>
           {t("account.about.report", "Report a problem")}
@@ -203,7 +202,6 @@ function updateItems(u: UpdatesView): KeyValueItem[] {
   return [
     {
       label: t("account.about.status", "Status"),
-      wrap: true,
       value: (
         <>
           {updateTitle(u)}

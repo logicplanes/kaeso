@@ -235,7 +235,7 @@ describe("identity parts", () => {
     );
     expect(screen.getByText("429").nextSibling).toHaveTextContent(/./);
     expect(screen.getByText("503")).toHaveClass("text-danger-text");
-    expect(screen.getByText("299")).toHaveClass("text-fg");
+    expect(screen.getByText("299")).toHaveClass("text-fg-secondary");
   });
 
   it("shows a key with its state and access, without copy", () => {

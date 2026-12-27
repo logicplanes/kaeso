@@ -340,7 +340,8 @@ export const StatusCode = forwardRef<
   const t = useUiText();
   const text = statusTexts(t)[code];
   const tone = STATUS_CLASS(code);
-  const color = { danger: "text-danger-text", warning: "text-warning-text", neutral: code >= 200 && code < 300 ? "text-fg" : "text-fg-secondary" }[tone];
+  // Most of a list is 200: only what needs a look stands out.
+  const color = { danger: "font-medium text-danger-text", warning: "font-medium text-warning-text", neutral: "text-fg-secondary" }[tone];
   const tooltip = !showText && !!text;
   const el = (
     <span
@@ -349,7 +350,7 @@ export const StatusCode = forwardRef<
       data-force={force}
       className={cn("inline-flex items-center gap-6", tooltip && "rounded-code focus-ring", className)}
     >
-      <span className={cn("mono text-small font-medium tabular", color)}>{code}</span>
+      <span className={cn("mono text-small tabular", color)}>{code}</span>
       {showText && <span className="text-small text-fg-secondary">{text ?? ""}</span>}
       <span className="sr-only">{text ?? ""}</span>
     </span>

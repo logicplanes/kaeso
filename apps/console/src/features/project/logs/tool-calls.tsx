@@ -431,7 +431,7 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
   if (!c) return <Skeleton announce lines={4} />;
   const status = statusOf(c.status);
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {c.source_id && (
         <Banner tone="info" title={t("logs.tools.observed", "Reported by a source")}>
           {t("logs.tools.observedHint", "{source} reported this call; the client called the server itself, so Kaeso only logged it.", {
@@ -441,26 +441,22 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
       )}
       <Section title={t("logs.inspector.outcome", "Outcome")} spacing="none">
         <KeyValue
-          layout="stacked"
-          className="grid grid-cols-1 gap-x-32 sm:grid-cols-2"
           items={[
             { label: common.status(), value: <Status tone={status.tone}>{status.label}</Status> },
             ...(c.error_type ? [{ label: t("logs.inspector.error", "Error"), value: errorLabel(c.error_type) }] : []),
-            ...(c.error_message ? [{ label: t("logs.inspector.message", "Message"), value: c.error_message, wrap: true }] : []),
+            ...(c.error_message ? [{ label: t("logs.inspector.message", "Message"), value: c.error_message }] : []),
             { label: t("logs.column.duration", "Duration"), value: timeTaken(c.duration_ms) },
-            { label: t("logs.tools.serverTime", "Server time"), value: c.upstream_ms == null ? "—" : timeTaken(c.upstream_ms) },
+            { label: t("logs.tools.serverTime", "Server time"), value: c.upstream_ms == null ? null : timeTaken(c.upstream_ms) },
           ]}
         />
       </Section>
       <Section title={t("logs.inspector.sentBy", "Sent by")} spacing="none">
         <KeyValue
-          layout="stacked"
-          className="grid grid-cols-1 gap-x-32 sm:grid-cols-2"
           items={[
             { label: t("logs.tools.caller", "Caller"), value: partyName(c.caller) },
             ...(c.source_id ? [{ label: t("logs.filter.reportedBy", "Reported by"), value: <ReportedBy source={sources.source(c.source_id)} /> }] : []),
             ...(!c.server && c.server_name ? [{ label: t("logs.tools.server", "MCP server"), value: c.server_name }] : []),
-            { label: t("logs.tools.client", "Client"), value: c.client ? toolClientLabel(c.client) : "—" },
+            { label: t("logs.tools.client", "Client"), value: c.client && toolClientLabel(c.client) },
             { label: t("logs.tools.onServer", "Name on the server"), value: c.upstream_tool, mono: true },
             { label: t("logs.tools.protocol", "MCP version"), value: c.protocol_version, mono: true },
             { label: t("logs.tools.sizes", "Request and answer"), value: `${formatBytes(c.request_bytes)} · ${formatBytes(c.response_bytes)}` },

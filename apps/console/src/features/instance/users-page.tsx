@@ -374,7 +374,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
   const self = u.id === session.user.id;
   const deleted = u.state === "deleted";
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <KeyValue
         items={[
           { label: t("common.email", "Email"), value: u.email ?? t("common.none", "None"), ...(u.email ? { copy: u.email } : {}) },

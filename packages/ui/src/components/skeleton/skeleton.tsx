@@ -21,7 +21,7 @@ export const KAESO_SKELETON_VARIANTS = {
     trend: { classes: "h-48 rounded-well", description: "The plate of a 48px trend line, such as a dashboard cell's fluid Sparkline" },
     chart: { classes: "h-220 rounded-well", description: "The plate of a dashboard's lead chart while its code loads" },
     fields: {
-      classes: "grid grid-cols-kv content-start",
+      classes: "-my-6 grid grid-cols-kv content-start gap-x-16",
       description: "Label and value pairs in KeyValue's columns, for a sheet or a details panel still loading; `lines` sets how many (5 by default)",
     },
   },
@@ -64,10 +64,10 @@ function skeletonShapes(
       <div ref={ref} aria-hidden className={cn(KAESO_SKELETON_VARIANTS.shape.fields.classes, className)} {...props}>
         {Array.from({ length: lines ?? 5 }, (_, i) => (
           <div key={i} className="contents">
-            <div className="flex h-36 items-center">
+            <div className="flex h-32 items-center">
               <div className={cn(BASE, KAESO_SKELETON_VARIANTS.shape.line.classes, "w-80")} />
             </div>
-            <div className="flex h-36 items-center">
+            <div className="flex h-32 items-center">
               <div className={cn(BASE, KAESO_SKELETON_VARIANTS.shape.line.classes, FIELD_WIDTHS[i % FIELD_WIDTHS.length])} />
             </div>
           </div>

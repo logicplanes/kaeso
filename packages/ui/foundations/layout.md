@@ -82,11 +82,14 @@ The components do this by themselves; a page chooses what goes into a row and wh
 - The page header is 52px and the toolbar under it 48px. Neither draws a line until content scrolls under them; then a hairline at the foot of the band shows where the page goes on.
 - The sidebar's list does the same at both ends: its line sits at the foot of everything fixed above the list, under the search when there is one and never between it and the switcher, and at the top of the foot. It never touches a control.
 - A list or table starts 8px under the toolbar (`AppFrame.Body padding="list"`); a content page 16px under the header (`padding="page"`).
-- List rows are 44px (36px compact, 56px with a second line); table rows 40px; group headers 36px, with 16px above every one after the first.
+- List rows are 44px (36px compact, 56px with a second line); table rows 40px, 56px with a second line; group headers 36px, with 16px above every one after the first.
 - A row's height never depends on its content: badges, pills and avatars fit inside it.
 - A settings page begins with its content, 32px under its title: no sentence stands between them, and what adds to a list stands at the right end of the row above that list (`FilterRow`'s `action`, or a `Section`'s `actions`).
 - On a settings page a heading stands 12px above its rows, at every width, and 40px part one section from the next, without lines between them. A row is 48px with a title alone and 60px with a description, and every control ends on one line at the right.
+- In a sheet the parts stand 32px from each other (`gap-32` around `Section`s with `spacing="none"`) and a heading 12px above its content, with or without a button beside it.
+- Facts about one thing (`KeyValue`) stand in rows of 32px without lines, and all their values start on one edge: the column of labels is a share of the width, so the lists of a sheet share it. A value shows whole; nothing is cut to keep a row low.
 - An action on a section's rows stands on the heading's line at the right, as a quiet icon; one that belongs to a single row stands in that row.
+- In settings rows lists to choose from are 240px wide, 120px in a group whose choices are all one short word (`fields="narrow"`), and never as wide as the chosen word. What can only be read is plain grey text (`value`), without a frame or a colour.
 
 ## Numbers and truncation
 

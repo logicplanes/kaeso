@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Button, DialogScope, Input, NumberInput, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, Input, NumberInput, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { awaitingFirst } from "~/api/first-answer";
 import { toast } from "~/shell/toast";
@@ -284,7 +284,7 @@ function General({
           title={t("project.settings.id", "Project id")}
           control={<CopyValue value={id} label={t("project.settings.copyId", "Copy project id")} />}
         />
-        <SettingsRow title={common.created()} control={<Text tone="secondary">{formatDate(createdAt)}</Text>} />
+        <SettingsRow title={common.created()} value={formatDate(createdAt)} />
       </SettingsGroup>
     </Section>
   );
@@ -503,7 +503,7 @@ function ArchivedOn({ date }: { date: string }) {
         <SettingsRow
           title={t("project.settings.archivedTitle", "Archived")}
           description={t("project.settings.archivedHint", "Its keys and service accounts went with it; history is kept.")}
-          control={<Text tone="secondary">{formatDate(date)}</Text>}
+          value={formatDate(date)}
         />
       </SettingsGroup>
     </Section>

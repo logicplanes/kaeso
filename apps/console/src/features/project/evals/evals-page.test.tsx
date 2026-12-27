@@ -636,7 +636,7 @@ describe("the eval forms and sheets", () => {
     expect(within(sheet).getByRole("link", { name: "dset_gone" })).toBeInTheDocument();
     expect(within(sheet).getByText("0 of 0")).toBeInTheDocument();
     expect(within(sheet).getByRole("table", { name: "How the candidates did" })).toHaveTextContent("0% passed, mean 0");
-    await user.click(await within(sheet).findByRole("button", { name: "Show more" }));
+    await user.click(await within(sheet).findByRole("button", { name: "Load more" }));
     const list = within(sheet).getByRole("grid", { name: "Items" });
     expect(await within(list).findByText("Refund?")).toBeInTheDocument();
     expect(list).toHaveTextContent("1: 1 of 1");

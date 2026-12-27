@@ -82,6 +82,8 @@ describe("column helpers", () => {
     for (const text of ["Checkout assistant", "sk-kso-1a2b", "12,400", "$12.50", "$0.00400", "1.84M", "1.5 s", "1 h ago", "Active", "Ada Okafor", "r2"]) {
       expect(table).toHaveTextContent(text);
     }
+    // A status too long for its column ends with an ellipsis, not in the middle of a letter.
+    expect(screen.getByText("Active")).toHaveClass("truncate");
     expect(table.querySelectorAll("time").length).toBeGreaterThanOrEqual(4);
     expect(table).toHaveTextContent("1,840,000 tokens");
     expect(table).toHaveTextContent(/1 h ago 15 Oct 2026, \d\d:00:00/);

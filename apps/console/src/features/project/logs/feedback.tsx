@@ -61,8 +61,6 @@ export function FeedbackSection({ org, project, e, keyName }: { org: string; pro
         <KeyValue
           items={e.feedback.map((f) => ({
             label: f.name,
-            span: "row" as const,
-            wrap: true,
             value: (
               <span className="flex min-w-0 flex-col gap-4">
                 <Text>{scoreText(f)}</Text>

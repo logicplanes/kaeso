@@ -253,7 +253,7 @@ function RetiringBody({
       ? t("models.retiring.nothingToMove", "Nothing to move; no alias calls it.")
       : t("models.retiring.replacementUnlisted", "KPMR doesn't list the replacement, so it can't be added.");
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <div className="flex flex-wrap items-center gap-8">
         {stateBadge(m)}
         {m.days_left !== null && m.days_left !== undefined && (

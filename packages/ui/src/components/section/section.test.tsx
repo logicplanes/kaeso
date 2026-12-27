@@ -35,20 +35,31 @@ describe("Section", () => {
     expect(group.parentElement?.parentElement).toHaveClass("*:min-w-0", "*:max-w-full");
   });
 
-  it("lines its actions up with the description when there is one, and with the title when there isn't", () => {
+  it("keeps the title's line as high beside a button as without one, so every heading stands as far from its content", () => {
     const { rerender } = render(
       <Section title="Models" description="Every model its owner may use" actions={<Button size="sm">Edit</Button>}>
         <p>Rows</p>
       </Section>,
     );
-    expect(screen.getByRole("heading", { name: "Models" }).closest("header")).toHaveClass("items-end");
+    const heading = () => screen.getByRole("heading", { name: "Models" });
+    expect(heading().parentElement).toHaveClass("min-h-24");
+    expect(heading().closest("header"), "the actions stand on the title's line, not on the description's").toHaveClass("items-start");
+    expect(screen.getByRole("button", { name: "Edit" }).parentElement, "the button's 32px count as the line's 24").toHaveClass("-my-4", "min-h-32");
     rerender(
-      <Section title="Models" actions={<Button size="sm">Edit</Button>}>
+      <Section title="Models">
         <p>Rows</p>
       </Section>,
     );
-    expect(screen.getByRole("heading", { name: "Models" }).closest("header")).toHaveClass("items-center");
-    expect(screen.getByRole("heading", { name: "Models" }).closest("header")).not.toHaveClass("items-end");
+    expect(heading().parentElement).toHaveClass("min-h-24");
+  });
+
+  it("breaks a name without spaces instead of pushing its actions out of a sheet", () => {
+    render(
+      <Section title="a-long-name-for-a-prompt-that-somebody-really-uses-in-production" actions={<button type="button">Edit</button>}>
+        <p>Rows</p>
+      </Section>,
+    );
+    expect(screen.getByRole("heading", { level: 2 })).toHaveClass("min-w-0", "wrap-break-word");
   });
 
   it("keeps a section's actions beside a long title instead of dropping them under it at the start", () => {
@@ -57,8 +68,13 @@ describe("Section", () => {
         <p>Rows</p>
       </Section>,
     );
-    const titleBlock = screen.getByRole("heading", { name: /^Internationale/ }).parentElement!;
-    expect(titleBlock, "the title grows beside the actions and keeps 240px before they wrap under it").toHaveClass("min-w-0", "sm:grow", "sm:basis-240");
+    const titleBlock = screen.getByRole("heading", { name: /^Internationale/ }).parentElement!.parentElement!;
+    expect(titleBlock, "the title grows beside the actions and keeps 240px, on a phone 120, before they wrap under it").toHaveClass(
+      "min-w-0",
+      "grow",
+      "basis-120",
+      "sm:basis-240",
+    );
     expect(titleBlock).not.toHaveClass("sm:flex-1");
   });
 

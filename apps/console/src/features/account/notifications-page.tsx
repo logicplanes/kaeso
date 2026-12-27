@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banner, Section, Select, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
+import { Banner, Section, Select, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { NotificationDelivery } from "~/api/generated/types";
@@ -41,7 +41,7 @@ export function NotificationsPage() {
           )}
           {settings.areas.map((area) => (
             <Section key={area.area} spacing="settings" title={areaName(area)}>
-              <SettingsGroup>
+              <SettingsGroup fields="narrow">
                 {area.kinds.map((kind) => {
                   const words = kindWords(kind);
                   const value = pending?.kind === kind.kind ? pending.delivery : kind.delivery;
@@ -50,10 +50,9 @@ export function NotificationsPage() {
                       key={kind.kind}
                       title={words.name}
                       description={words.description}
+                      value={kind.always ? t("account.alwaysSent", "Always sent") : undefined}
                       control={
-                        kind.always ? (
-                          <Status tone="neutral">{t("account.alwaysSent", "Always sent")}</Status>
-                        ) : kind.scheduled ? (
+                        kind.always ? undefined : kind.scheduled ? (
                           <SavedSwitch
                             aria-label={words.name}
                             checked={kind.delivery !== "off"}

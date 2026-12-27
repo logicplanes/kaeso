@@ -1,6 +1,7 @@
 import { forwardRef, useId, type CSSProperties, type ReactNode } from "react";
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { cn } from "../../utils/cn.js";
+import { useRowDescription } from "../../utils/row-description.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { Spinner, useDelayedLoading } from "../loader/loader.js";
 import { labelled } from "../radio/labelled.js";
@@ -83,6 +84,7 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
   const soft = !!disabledReason && !!disabled;
   const going = saving === undefined ? undefined : saving ? "on" : "off";
   const busy = !!loading || !!going;
+  const rowDescription = useRowDescription();
   const spinning = useDelayedLoading(busy);
   const reason = soft && label ? disabledReason : undefined;
   const named = labelled(sid, label, label ? (description ?? reason) : undefined, aria);
@@ -102,6 +104,7 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
       {...(force ? { "data-force": force } : {})}
       {...aria}
       {...named.aria}
+      {...(rowDescription && !named.aria["aria-describedby"] ? { "aria-describedby": rowDescription } : {})}
       data-choice=""
       className={cn(
         "group/sw relative inline-flex shrink-0 cursor-pointer items-center rounded-pill choice-track focus-ring tap-target",

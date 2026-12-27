@@ -136,7 +136,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
       : t("project.sources.countsForNobody", "Nobody");
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {unsaved.confirm}
       {archived && s.archived_at && (
         <Banner tone="neutral">
@@ -176,15 +176,11 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
           items={[
             {
               label: common.name(),
-              value: (
-                <span className="flex flex-wrap items-center gap-x-8 gap-y-4">
-                  <span className="min-w-0 wrap-break-word">{s.name}</span>
-                  {!archived && (
-                    <Button variant="ghost" size="xs" disabled={!!readOnly} {...(readOnly ? { disabledReason: readOnly } : {})} onClick={() => setName(s.name)}>
-                      {common.rename()}
-                    </Button>
-                  )}
-                </span>
+              value: s.name,
+              action: !archived && (
+                <Button variant="ghost" size="xs" disabled={!!readOnly} {...(readOnly ? { disabledReason: readOnly } : {})} onClick={() => setName(s.name)}>
+                  {common.rename()}
+                </Button>
               ),
             },
             { label: t("project.sources.kindLabel", "Kind of source"), value: <SourceBadge kind={s.kind} size="sm" withName /> },
@@ -202,16 +198,14 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
                   </Text>
                 </span>
               ),
-              wrap: true,
             },
             { label: t("project.sources.key", "Key"), value: s.key, mono: true },
-            { label: t("project.sources.countsFor", "Counts for"), value: countsFor, wrap: true },
+            { label: t("project.sources.countsFor", "Counts for"), value: countsFor },
             {
               label: common.created(),
               value: s.created_by
                 ? t("project.sources.createdOnBy", "{date} by {name}", { date: formatDate(s.created_at), name: partyName({ kind: "user", id: s.created_by }) })
                 : formatDate(s.created_at),
-              wrap: true,
             },
             { label: t("project.sources.id", "Id"), value: s.id, mono: true, copy: s.id },
           ]}

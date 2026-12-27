@@ -31,7 +31,8 @@ describe("KeyDisplay state", () => {
 describe("StatusCode", () => {
   it("colors only what needs a look: a success is the plain code", () => {
     const { rerender } = render(<StatusCode code={200} />);
-    expect(screen.getByText("200")).toHaveClass("text-fg");
+    expect(screen.getByText("200")).toHaveClass("text-fg-secondary");
+    expect(screen.getByText("200")).not.toHaveClass("font-medium");
     rerender(<StatusCode code={429} />);
     expect(screen.getByText("429")).toHaveClass("text-warning-text");
     rerender(<StatusCode code={529} />);

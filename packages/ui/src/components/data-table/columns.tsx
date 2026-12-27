@@ -121,7 +121,16 @@ export const col = {
       ),
     ),
   status: <T,>(b: Base<T>, get: Accessor<T, { tone: NonNullable<StatusProps["tone"]>; label: string }>) =>
-    make(b, get, (v) => <Status tone={v.tone}>{v.label}</Status>, { text: undefined }),
+    make(
+      b,
+      get,
+      (v) => (
+        <Status tone={v.tone}>
+          <TruncatedText>{v.label}</TruncatedText>
+        </Status>
+      ),
+      { text: undefined },
+    ),
   avatar: <T,>(b: Base<T>, get: Accessor<T, { name: string; src?: string | undefined }>) =>
     make(
       b,

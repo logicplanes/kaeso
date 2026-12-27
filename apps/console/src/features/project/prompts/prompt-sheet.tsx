@@ -68,7 +68,7 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
   const version = versions.data?.find((v) => v.version === shown);
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {archived && p.archived_at && (
         <Banner tone="neutral">
           {t("project.prompts.archivedOn", "Archived {date}. Requests that name it are refused; its versions stay.", { date: formatDate(p.archived_at) })}
@@ -77,11 +77,10 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
       <KeyValue
         items={[
           { label: common.name(), value: p.name, mono: true, copy: p.name },
-          { label: t("project.prompts.description", "Description"), value: p.description || t("project.prompts.noDescription", "No description"), wrap: true },
+          { label: t("project.prompts.description", "Description"), value: p.description || t("project.prompts.noDescription", "No description") },
           { label: t("project.prompts.id", "Id"), value: p.id, mono: true, copy: p.id },
           {
             label: t("project.prompts.labels", "Labels"),
-            wrap: true,
             value:
               p.labels.length === 0 ? (
                 t("project.prompts.noLabels", "No labels; requests must name a version")
@@ -153,6 +152,7 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
           <CodeText text={t("project.prompts.useHint", "Send these headers with any model request; Responses apps may name it in `prompt` instead.")} />
         </Text>
         <CodeBlock
+          className="mt-12"
           lang="bash"
           wrap="phone"
           code={[
@@ -226,13 +226,10 @@ function VersionDetails({
           ...version.messages.map((m, i) => ({
             label: t("project.prompts.messageOf", "{role} · {n}", { role: roleName(m.role), n: i + 1 }),
             value: m.content,
-            wrap: true,
-            span: "row" as const,
           })),
           ...version.variables.map((v) => ({
             label: `{{${v.name}}}`,
             value: v.default ?? t("project.prompts.required", "Every request gives a value"),
-            wrap: true,
           })),
           ...settings,
           {
@@ -241,9 +238,8 @@ function VersionDetails({
               when: formatRelative(version.created_at),
               who: version.created_by ? partyName({ kind: "user", id: version.created_by }) : t("project.prompts.aKey", "a key"),
             }),
-            wrap: true,
           },
-          ...(version.note ? [{ label: t("project.prompts.note", "What changed"), value: version.note, wrap: true }] : []),
+          ...(version.note ? [{ label: t("project.prompts.note", "What changed"), value: version.note }] : []),
           ...version.labels.map((label) => ({
             label: t("project.prompts.label", "Label"),
             value: label,
@@ -316,7 +312,7 @@ function Usage({ org, project, prompt }: { org: string; project: string; prompt:
                 }),
               ),
             ];
-            return { label: versionName(v.version), value: parts.join(" · "), wrap: true };
+            return { label: versionName(v.version), value: parts.join(" · ") };
           })}
         />
       )}

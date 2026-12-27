@@ -212,10 +212,10 @@ function WebhookDetails({ org, webhook, onClose }: { org: string; webhook: Webho
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} modal={false} size="md" title={webhook.name}>
       {
-        <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-32">
           <KeyValue
             items={[
-              { label: t("org.webhooks.url", "URL"), value: webhook.url, mono: true, wrap: true, copy: webhook.url },
+              { label: t("org.webhooks.url", "URL"), value: webhook.url, mono: true, copy: webhook.url },
               { label: t("org.webhooks.format", "Format"), value: formatLabel(webhook.format) },
               { label: t("org.webhooks.state", "State"), value: stateBadge(webhook) },
               {
@@ -224,7 +224,7 @@ function WebhookDetails({ org, webhook, onClose }: { org: string; webhook: Webho
                   ? (projects.data?.find((p) => p.id === webhook.project)?.name ?? webhook.project)
                   : t("org.webhooks.wholeOrg", "The whole organization"),
               },
-              { label: t("org.webhooks.receives", "Receives"), value: joinList(webhook.kinds.map((k) => kindName(k, k))), wrap: true },
+              { label: t("org.webhooks.receives", "Receives"), value: joinList(webhook.kinds.map((k) => kindName(k, k))) },
             ]}
           />
           <Deliveries key={webhook.id} org={org} webhook={webhook.id} />

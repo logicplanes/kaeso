@@ -119,7 +119,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           ),
         ),
         col.custom(
-          { id: "handle", header: t("orgHome.mcp.handle", "Handle"), size: 192, priority: 2 },
+          { id: "handle", header: t("orgHome.mcp.handle", "Handle"), size: 160, priority: 2 },
           (s: McpServerView) => s.handle,
           (handle: string) => (
             <Text variant="small" mono truncate>
@@ -138,8 +138,8 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
               columnWidth(
                 t("orgHome.mcp.connection", "Connection"),
                 list.map((s) => connectionWord(s).label),
-                { min: 120, max: 208 },
-              ) + 8,
+                { min: 112, max: 208 },
+              ) + 16,
             ),
             priority: 1,
           },
@@ -158,7 +158,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           ),
         ),
         col.custom(
-          { id: "projects", header: t("common.projects", "Projects"), size: 184, priority: 3 },
+          { id: "projects", header: t("common.projects", "Projects"), size: 208, minWidth: 184, priority: 3, grow: true },
           (s: McpServerView) => s,
           (s: McpServerView) =>
             s.projects.length ? (

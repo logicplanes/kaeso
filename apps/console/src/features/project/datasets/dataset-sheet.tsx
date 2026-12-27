@@ -52,7 +52,7 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
   const item = typeof open === "object" ? open.item : undefined;
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {archived && d.archived_at && (
         <Banner tone="neutral">
           {t("project.datasets.archivedOn", "Archived {date}. Its items stay but can't change.", { date: formatDate(d.archived_at) })}
@@ -60,11 +60,10 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
       )}
       <KeyValue
         items={[
-          { label: common.name(), value: d.name, wrap: true },
+          { label: common.name(), value: d.name },
           {
             label: t("project.datasets.description", "Description"),
             value: d.description || t("project.datasets.noDescription", "No description"),
-            wrap: true,
           },
           { label: t("project.datasets.id", "Id"), value: d.id, mono: true, copy: d.id },
           { label: t("project.datasets.size", "Items"), value: itemCount(d.item_count) },
@@ -180,29 +179,23 @@ function Items({
       ) : rows.length === 0 ? (
         <Text tone="secondary">{t("project.datasets.noItems", "No items yet; add them here or from the request log.")}</Text>
       ) : (
-        <div className="flex flex-col gap-12">
-          <List
-            aria-label={t("project.datasets.itemsTitle", "Items")}
-            density="compact"
-            items={rows.map((i) => ({
-              id: i.id,
-              title: itemTitle(i.input),
-              subtitle: expectedText(i.expected) || t("project.datasets.nothingExpected", "Nothing expected"),
-              date: formatRelative(i.created_at),
-            }))}
-            onOpen={(row) => {
-              const found = rows.find((i) => i.id === row.id);
-              if (found) onOpen(found);
-            }}
-          />
-          {items.hasNextPage && (
-            <div>
-              <Button size="sm" loading={items.isFetchingNextPage} onClick={() => void items.fetchNextPage()}>
-                {t("project.datasets.showMore", "Show more")}
-              </Button>
-            </div>
-          )}
-        </div>
+        <List
+          aria-label={t("project.datasets.itemsTitle", "Items")}
+          density="compact"
+          items={rows.map((i) => ({
+            id: i.id,
+            title: itemTitle(i.input),
+            subtitle: expectedText(i.expected) || t("project.datasets.nothingExpected", "Nothing expected"),
+            date: formatRelative(i.created_at),
+          }))}
+          onOpen={(row) => {
+            const found = rows.find((i) => i.id === row.id);
+            if (found) onOpen(found);
+          }}
+          hasMore={items.hasNextPage}
+          loadingMore={items.isFetchingNextPage}
+          onLoadMore={() => void items.fetchNextPage()}
+        />
       )}
     </Section>
   );

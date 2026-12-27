@@ -36,6 +36,7 @@ export const ALSO: Record<string, string[]> = {
   popover: ["popup"],
   sankey: ["graph", "Sankey-Diagramm", "桑基图"],
   section: ["split view"],
+  "auth-layout": ["login", "sign in", "Anmeldung", "登录"],
   segmented: ["segmented control", "button toggle"],
   select: ["dropdown", "listbox", "Auswahlfeld", "选择框"],
   separator: ["divider", "Trennlinie", "分隔线"],

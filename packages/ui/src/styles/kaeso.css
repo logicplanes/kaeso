@@ -655,10 +655,10 @@
   :where([role^="menuitem"][data-disabled], [role="option"][aria-disabled="true"]) {
     color: GrayText;
   }
-  :where(.hairline-b, .hairline-b-strong) {
+  :where(.hairline-b, .hairline-b-strong, .row-rule, .row-rule-pinned) {
     border-bottom: 1px solid CanvasText;
   }
-  :where(.hairline-t, .hairline-t-strong) {
+  :where(.hairline-t, .hairline-t-strong, .not-first\:hairline-t:not(:first-child)) {
     border-top: 1px solid CanvasText;
   }
   :where(.hairline-l, .divider-l) {
@@ -1267,6 +1267,10 @@
   & > * {
     max-width: 100%;
   }
+  /* A mark's baseline is its picture's, another one for each: words beside one stand in the row's middle instead. */
+  & > :has(svg, img) {
+    vertical-align: top;
+  }
 }
 
 @utility compare-grid {
@@ -1815,15 +1819,14 @@
     }
   }
 }
-@utility controls-quiet {
-  @apply rings-quiet;
-  & > [role="combobox"] {
-    min-width: 120px;
-  }
-}
-/* A settings row's control on a phone: a switch or a button stays at the row's end, and a field takes a line of its own, edge to
-   edge, also one that chooses from a list. Beside the text, a select's place hung on how long the chosen word was. */
+/* A settings row's control: fields one chooses from have one width in a group, whatever is chosen and whatever is wrapped around
+   them; one that looks like text keeps its word's. On a phone a switch or a button stays at the row's end, and a field takes a line
+   of its own, edge to edge. */
 @utility row-field {
+  & > [role="combobox"]:not(.material-ghost),
+  & > :has(> [role="combobox"]:not(.material-ghost)) {
+    width: var(--k-settings-field, 240px);
+  }
   @variant @max-settings-row {
     &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [tabindex="-1"]), textarea, [role="combobox"]) {
       flex: 1 0 100%;
@@ -2783,7 +2786,7 @@
   }
 }
 @utility grid-cols-kv {
-  grid-template-columns: fit-content(var(--k-width-field-label)) minmax(0, 1fr);
+  grid-template-columns: var(--k-width-kv-label) minmax(0, 1fr);
 }
 
 @utility chart-fill-top {

@@ -113,7 +113,7 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
   const rotateBlocked = k.state === "disabled" ? t("keys.rotateDisabled", "Enable the key before you rotate it.") : null;
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <div data-line-end="" className="flex items-center justify-between gap-12">
         <KeyDisplay redacted={k.redacted} state={asKeyState(k.state)} copy />
         {k.state !== "archived" && canManage && (
@@ -163,13 +163,12 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
           {
             label: common.created(),
             value: t("keys.createdBy", "{date} by {name}", { date: formatDate(k.created_at), name: partyName(k.created_by) }),
-            wrap: true,
           },
-          { label: common.expires(), value: k.expires_at ? expiryDetail(k.expires_at) : common.never(), wrap: true },
+          { label: common.expires(), value: k.expires_at ? expiryDetail(k.expires_at) : common.never() },
           { label: common.lastUsed(), value: k.last_used_at ? formatRelative(k.last_used_at) : common.never() },
           ...(k.replaced_by ? [{ label: t("keys.replacedBy", "Replaced by"), value: <KeyLink org={org} project={project} keyId={k.replaced_by} /> }] : []),
           ...(k.rotated_from ? [{ label: t("keys.rotatedFrom", "Rotated from"), value: <KeyLink org={org} project={project} keyId={k.rotated_from} /> }] : []),
-          { label: t("keys.id", "Id"), value: k.id, copy: k.id },
+          { label: t("keys.id", "Id"), value: k.id, copy: k.id, mono: true },
         ]}
       />
       <SheetLinks org={org} project={project} requests={{ key: k.id }} target={k.id} />

@@ -207,18 +207,16 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
   });
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <KeyValue
-        layout="grid"
         items={[
-          { label: t("keys.tokenAudience", "Audience"), value: token.audience, copy: token.audience, wrap: true },
-          { label: t("keys.tokenIssuer", "Issuer"), value: token.issuer, copy: token.issuer, wrap: true },
+          { label: t("keys.tokenAudience", "Audience"), value: token.audience, copy: token.audience },
+          { label: t("keys.tokenIssuer", "Issuer"), value: token.issuer, copy: token.issuer },
           {
             label: t("keys.tokenClients", "Client apps"),
             value: token.clients.length > 0 ? token.clients.join(", ") : t("keys.tokenClientsAny", "Any app with this audience"),
-            wrap: true,
           },
-          { label: t("keys.tokenProjectHeader", "Project ID for {header}", { header: PROJECT_HEADER }), value: project, copy: project, wrap: true },
+          { label: t("keys.tokenProjectHeader", "Project ID for {header}", { header: PROJECT_HEADER }), value: project, copy: project },
           { label: common.lastUsed(), value: <LastUsed at={token.last_used_at} /> },
           { label: common.status(), value: tokenState(token.enabled, connected) },
         ]}

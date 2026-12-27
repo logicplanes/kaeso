@@ -224,7 +224,8 @@ describe("List", () => {
       </InsetContent>,
     );
     expect(faint(container)).toHaveLength(3);
-    expect(faint(container)[0]!.firstElementChild).toHaveClass("h-48", "px-20");
+    // A card's rows have their second line under the title.
+    expect(faint(container)[0]!.firstElementChild).toHaveClass("h-56", "px-20");
     expect(faint(container)[1]).toHaveClass("hairline-t");
     rerender(
       <GutterContent>
@@ -246,6 +247,37 @@ describe("List", () => {
     rerender(<List aria-label="Keys" items={[]} empty="No keys yet" ghost={false} />);
     expect(container.querySelector("[role=gridcell] > [aria-hidden]")).toBeNull();
     expect(screen.getByText("No keys yet")).toBeInTheDocument();
+  });
+  it("loads in the shape its rows will have, on their hairlines and under the line of its headings, whose words come with the rows", () => {
+    const { container, rerender } = render(<List aria-label="Keys" headings={{ title: "Key", date: "Last used" }} items={[]} loading ghost={{ meta: 1 }} />);
+    const shapes = () => [...container.querySelectorAll<HTMLElement>("[aria-hidden].px-gutter > *")];
+    expect(shapes()).toHaveLength(6);
+    for (const row of shapes()) {
+      expect(row).toHaveClass("h-44", "row-rule");
+      expect(row.querySelectorAll(".rounded-code")).toHaveLength(1);
+    }
+    expect(container.querySelector(".rule-b")).toHaveClass("h-36");
+    expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
+    rerender(<List aria-label="Keys" headings={{ title: "Key", date: "Last used" }} items={items} />);
+    expect(container.querySelector(".rule-b")).toHaveClass("h-36");
+    expect(screen.getByRole("columnheader", { name: "Key" })).toBeInTheDocument();
+  });
+  it("shows the hand and answers a press only on a row that opens or that a click selects", () => {
+    const row = () => screen.getAllByRole("gridcell")[0]!;
+    const { rerender } = render(<List aria-label="People" items={items} />);
+    expect(row()).not.toHaveClass("cursor-pointer");
+    expect(row()).not.toHaveClass("active:bg-fill-2");
+    expect(row()).toHaveClass("hover:bg-fill-1");
+    rerender(<List aria-label="People" items={items} onOpen={() => {}} />);
+    expect(row()).toHaveClass("cursor-pointer", "active:bg-fill-2");
+    rerender(<List aria-label="People" items={items} selectable selected={new Set(["ci-runner"])} />);
+    expect(row()).toHaveClass("cursor-pointer", "active:bg-fill-2");
+  });
+  it("counts a group's rows beside its title, unless the title says it already", () => {
+    const { rerender } = render(<List aria-label="Tools" groups={[{ id: "a", title: "Archive", items }]} />);
+    expect(screen.getByRole("button", { expanded: true })).toHaveAccessibleName("Archive 3");
+    rerender(<List aria-label="Tools" groups={[{ id: "a", title: "Archive, 2 of 3 on", count: false, items }]} />);
+    expect(screen.getByRole("button", { expanded: true })).toHaveAccessibleName("Archive, 2 of 3 on");
   });
   it("shows loading rows, not the empty state, while loading", () => {
     render(<List aria-label="Invitations" items={[]} loading empty={<Empty title="No invitations yet" />} />);
@@ -446,6 +478,24 @@ describe("List", () => {
     expect(screen.getByText("Ada Okafor").parentElement).toContainElement(screen.getByText("ada@example.com"));
   });
 
+  it("narrow, puts every row's subtitle under its title, also where the row has no metadata", () => {
+    const offset = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(390);
+    render(
+      <List
+        aria-label="Activity"
+        density="comfortable"
+        wrapSubtitle
+        items={[
+          { id: "a", title: "patch_org_project_key", subtitle: "Done 3 h ago", meta: "key_01" },
+          { id: "b", title: "get_me", subtitle: "Done 6 h ago" },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Done 3 h ago")).toHaveClass("text-pretty");
+    expect(screen.getByText("Done 6 h ago")).toHaveClass("text-pretty");
+    expect(screen.getByText("get_me").parentElement).toHaveClass("flex-col");
+    offset.mockRestore();
+  });
   it("comfortable, on a phone: badges stand over the date at the row's end, and a wrapping subtitle puts both under it", () => {
     const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 390, height: 44 } as DOMRect);
     const offset = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(390);
@@ -682,5 +732,17 @@ describe("a subtitle beside its title", () => {
     render(<List aria-label="Instances" inset items={[{ id: "a", title: "Work", subtitle: "kaeso.example.com" }]} />);
     expect(screen.getByRole("grid", { name: "Instances" })).toHaveClass("rounded-group", "shadow-xs");
     expect(screen.getByRole("row")).toHaveTextContent("Workkaeso.example.com");
+  });
+
+  it("loads more under its rows, moves to the first new one and counts rows, not the headings that came with them", async () => {
+    const user = userEvent.setup();
+    const day = (id: string, ...rows: string[]) => ({ id, title: id, items: rows.map((r) => ({ id: r, title: r })) });
+    const props = { "aria-label": "Audit log", hasMore: true, onLoadMore: () => {} };
+    const { rerender } = render(<List {...props} groups={[day("Today", "Key added")]} />);
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    rerender(<List {...props} groups={[day("Today", "Key added")]} loadingMore />);
+    rerender(<List {...props} groups={[day("Today", "Key added", "Prompt added"), day("Yesterday", "Limit changed")]} hasMore={false} />);
+    expect(screen.getByText("Prompt added").closest("[data-index]")).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("2 more rows loaded; all rows shown");
   });
 });

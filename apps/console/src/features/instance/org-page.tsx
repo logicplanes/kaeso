@@ -17,7 +17,6 @@ import {
   Section,
   Skeleton,
   StepDialog,
-  Text,
   icons,
 } from "@logicplanes/kaeso-ui";
 import { formatBytes, formatDate, formatNumber, formatTokens, formatUSD } from "@logicplanes/kaeso-ui/format";
@@ -159,11 +158,11 @@ function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
           title={t("instance.orgId", "Organization id")}
           control={<CopyValue value={o.id} label={t("instance.copyOrgId", "Copy organization id")} />}
         />
-        <SettingsRow title={t("common.created", "Created")} control={<Text tone="secondary">{formatDate(o.created_at)}</Text>} />
+        <SettingsRow title={t("common.created", "Created")} value={formatDate(o.created_at)} />
         <SettingsRow
           title={t("instance.signIn", "Sign-in")}
           description={t("instance.signInHint", "What the organization requires of its members.")}
-          control={<Text tone="secondary">{orgSignIn(o)}</Text>}
+          value={orgSignIn(o)}
         />
         <SettingsRow
           title={t("instance.requestLogs", "Request logs")}
@@ -175,7 +174,7 @@ function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
                 })
               : t("instance.keptMetadata", "Metadata kept {metadata} days.", { metadata: o.metadata_retention_days })
           }
-          control={<Text tone="secondary">{o.content_logging ? t("instance.withContent", "With content") : t("instance.metadataOnly", "Metadata only")}</Text>}
+          value={o.content_logging ? t("instance.withContent", "With content") : t("instance.metadataOnly", "Metadata only")}
         />
         <SettingsRow
           title={t("instance.owners", "Owners")}
@@ -532,7 +531,6 @@ function ScheduleDeletionDialog({ o, days, onClose }: { o: InstanceOrgView; days
                     value: mails
                       ? t("instance.toldByEmailWho", "Its members and the instance admins")
                       : t("instance.toldByEmailNobody", "Nobody; this install sends no email"),
-                    wrap: true,
                   },
                 ]}
               />

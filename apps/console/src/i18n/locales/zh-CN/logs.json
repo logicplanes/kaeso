@@ -88,7 +88,7 @@
   "logs.inspector.replaceKey": "更换密钥",
   "logs.inspector.metadata": "元数据",
   "logs.inspector.microseconds": "{us} µs",
-  "logs.inspector.modelRequestedAs": "模型（请求为 {model}）",
+  "logs.inspector.requestedAs": "请求的名称",
   "logs.inspector.noBreakpoint": "无缓存断点",
   "logs.inspector.noBreakpointHint": "发送时没有 `cache_control`，且未从缓存读取或向缓存写入任何内容；Anthropic 只缓存请求标记的提示部分。",
   "logs.inspector.noContentRight": "无权查看请求内容",

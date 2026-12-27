@@ -145,7 +145,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
     ) : null;
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <div data-line-end="" className="flex items-center justify-between gap-12">
         <Status tone={status.tone}>{status.label}</Status>
         {canManage && (
@@ -177,12 +177,12 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
       )}
       <KeyValue
         items={[
-          { label: t("orgHome.mcp.address", "Address"), value: s.url, copy: s.url, wrap: true },
+          { label: t("orgHome.mcp.address", "Address"), value: s.url, copy: s.url },
           { label: t("orgHome.mcp.handle", "Handle"), value: s.handle, mono: true },
           ...(info ? [{ label: t("orgHome.mcp.serverInfo", "Says it is"), value: info }] : []),
           ...(s.protocol_version ? [{ label: t("orgHome.mcp.protocol", "MCP version"), value: s.protocol_version, mono: true }] : []),
           { label: t("orgHome.mcp.checked", "Checked"), value: s.last_checked_at ? formatRelative(s.last_checked_at) : t("common.never", "Never") },
-          ...(s.last_error ? [{ label: t("orgHome.mcp.lastError", "Last error"), value: s.last_error, wrap: true }] : []),
+          ...(s.last_error ? [{ label: t("orgHome.mcp.lastError", "Last error"), value: s.last_error }] : []),
           {
             label: t("orgHome.added", "Added"),
             value: t("orgHome.addedBy", "{name}, {date}", { name: partyName(s.created_by), date: formatDate(s.created_at) }),
@@ -423,8 +423,8 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
       ))}
       <KeyValue
         items={[
-          { label: t("orgHome.mcp.approvedHash", "Approved definition"), value: tool.approved_hash ?? "—", mono: true, wrap: true },
-          { label: t("orgHome.mcp.currentHash", "Current definition"), value: tool.hash, mono: true, wrap: true },
+          { label: t("orgHome.mcp.approvedHash", "Approved definition"), value: tool.approved_hash, mono: true },
+          { label: t("orgHome.mcp.currentHash", "Current definition"), value: tool.hash, mono: true },
         ]}
       />
     </div>

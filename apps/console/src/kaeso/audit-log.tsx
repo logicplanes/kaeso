@@ -14,7 +14,6 @@ import {
   KeyValue,
   Link,
   List,
-  Pagination,
   Section,
   Sheet,
   Skeleton,
@@ -186,7 +185,7 @@ export function AuditLog({
           ]),
       col.text({ id: "ip", header: t("kaeso.audit.ip", "IP"), size: 136, priority: 3 }, (r: AuditEventView) => r.ip ?? ""),
       col.custom(
-        { id: "agent", header: t("kaeso.audit.userAgent", "User agent"), size: 200, priority: 4 },
+        { id: "agent", header: t("kaeso.audit.userAgent", "User agent"), size: 160, priority: 4 },
         (r: AuditEventView) => r.user_agent ?? "",
         (v: string) =>
           v ? (
@@ -339,18 +338,18 @@ export function AuditLog({
         )}
       </PageFilters>
       {phone && !failed ? (
-        <>
-          <List
-            aria-label={t("kaeso.audit.title", "Audit log")}
-            density="comfortable"
-            groups={dayGroups(rows, (r) => phoneRow(r, partyLabel, about ? undefined : nameOf))}
-            onOpen={(item) => set({ event: item.id })}
-            loading={log.isPending}
-            ghost={{ leading: true }}
-            empty={empty}
-          />
-          <Pagination variant="load-more" hasMore={log.hasNextPage} loading={log.isFetchingNextPage} onLoadMore={() => void log.fetchNextPage()} />
-        </>
+        <List
+          aria-label={t("kaeso.audit.title", "Audit log")}
+          density="comfortable"
+          groups={dayGroups(rows, (r) => phoneRow(r, partyLabel, about ? undefined : nameOf))}
+          onOpen={(item) => set({ event: item.id })}
+          loading={log.isPending}
+          ghost={{ leading: true }}
+          empty={empty}
+          hasMore={log.hasNextPage}
+          loadingMore={log.isFetchingNextPage}
+          onLoadMore={() => void log.fetchNextPage()}
+        />
       ) : (
         <DataTable
           aria-label={t("kaeso.audit.title", "Audit log")}
@@ -544,7 +543,7 @@ function AuditEventSheet({
           actions={<Button onClick={onClose}>{t("kaeso.audit.back", "Back to the audit log")}</Button>}
         />
       ) : (
-        <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-32">
           <KeyValue
             items={[
               {
@@ -570,7 +569,7 @@ function AuditEventSheet({
                   ),
               },
               ...(e.ip ? [{ label: t("kaeso.audit.ip", "IP"), value: e.ip, mono: true }] : []),
-              ...(e.user_agent ? [{ label: t("kaeso.audit.userAgent", "User agent"), value: e.user_agent, wrap: true }] : []),
+              ...(e.user_agent ? [{ label: t("kaeso.audit.userAgent", "User agent"), value: e.user_agent }] : []),
               ...(e.request_id
                 ? [
                     {

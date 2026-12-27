@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Banner, Button, Code, Empty, GrantSummary, Input, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, Code, Empty, GrantSummary, Input, List, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
@@ -16,7 +16,7 @@ import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
 import { EmptyRow, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
-import { RowsLoading, SettingsLoading, SettingsPage } from "~/shell/settings-page";
+import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -158,15 +158,10 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
               </SavedField>
             }
           />
-          {agent.client && agent.client !== agent.name && (
-            <SettingsRow title={t("account.agentApp", "App")} control={<Text tone="secondary">{agent.client}</Text>} />
-          )}
-          {model && <SettingsRow title={t("account.agentModelFamily", "Model family")} control={<Text tone="secondary">{model}</Text>} />}
-          <SettingsRow title={t("account.agentAdded", "Added")} control={<Text tone="secondary">{formatDate(agent.created_at)}</Text>} />
-          <SettingsRow
-            title={t("common.lastUsed", "Last used")}
-            control={<Text tone="secondary">{agent.last_used_at ? formatRelative(agent.last_used_at) : t("common.never", "Never")}</Text>}
-          />
+          {agent.client && agent.client !== agent.name && <SettingsRow title={t("account.agentApp", "App")} value={agent.client} />}
+          {model && <SettingsRow title={t("account.agentModelFamily", "Model family")} value={model} />}
+          <SettingsRow title={t("account.agentAdded", "Added")} value={formatDate(agent.created_at)} />
+          <SettingsRow title={t("common.lastUsed", "Last used")} value={agent.last_used_at ? formatRelative(agent.last_used_at) : t("common.never", "Never")} />
           <SettingsRow
             title={t("account.revokeAgentTitle", "Revoke access")}
             description={t("account.revokeAgentHint", "It's signed out at once and can't act for you any more.")}
@@ -274,44 +269,46 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
     >
       {activity.isError ? (
         <LoadFailed query={activity} title={t("account.agentActivityFailed", "The activity couldn't load")} />
-      ) : activity.isPending ? (
-        <RowsLoading rows={3} />
-      ) : calls.length === 0 ? (
+      ) : activity.isSuccess && calls.length === 0 ? (
         <EmptyRow>{t("account.agentNoActivity", "No tool calls yet")}</EmptyRow>
       ) : (
-        <SettingsGroup>
-          {calls.map((c) => {
+        <List
+          density="comfortable"
+          wrapSubtitle
+          aria-label={t("account.agentActivity", "Activity")}
+          loading={activity.isPending}
+          ghost={{ date: false }}
+          items={calls.map((c) => {
             const where = place(c);
-            return (
-              <SettingsRow
-                key={c.id}
-                title={
-                  <span className="flex flex-wrap items-center gap-8">
-                    <Code>{c.tool}</Code>
-                    {where && (
-                      <Text variant="small" tone="secondary">
-                        {where}
-                      </Text>
-                    )}
-                  </span>
-                }
-                description={t("account.agentCall", "{result} · {when} · {address}", {
-                  result: RESULTS[c.result]?.() ?? c.result,
-                  when: formatRelative(c.at),
-                  address: c.ip ?? t("account.unknownAddress", "Unknown address"),
-                })}
-                value={c.target ?? undefined}
-              />
-            );
+            return {
+              id: c.id,
+              textValue: c.tool,
+              title: (
+                <span className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-2">
+                  <Code>{c.tool}</Code>
+                  {where && (
+                    <Text variant="small" tone="secondary" truncate>
+                      {where}
+                    </Text>
+                  )}
+                </span>
+              ),
+              subtitle: t("account.agentCall", "{result} · {when} · {address}", {
+                result: RESULTS[c.result]?.() ?? c.result,
+                when: formatRelative(c.at),
+                address: c.ip ?? t("account.unknownAddress", "Unknown address"),
+              }),
+              meta: c.target && (
+                <Text variant="small" tone="secondary" truncate>
+                  {c.target}
+                </Text>
+              ),
+            };
           })}
-        </SettingsGroup>
-      )}
-      {activity.hasNextPage && (
-        <div>
-          <Button size="sm" loading={activity.isFetchingNextPage} onClick={() => void activity.fetchNextPage()}>
-            {t("common.loadMore", "Load more")}
-          </Button>
-        </div>
+          hasMore={activity.hasNextPage}
+          loadingMore={activity.isFetchingNextPage}
+          onLoadMore={() => void activity.fetchNextPage()}
+        />
       )}
     </Section>
   );

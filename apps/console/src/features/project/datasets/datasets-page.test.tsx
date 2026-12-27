@@ -327,9 +327,9 @@ describe("DatasetsPage", () => {
     const { user } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     await within(sheet).findByText("Where is my parcel?");
-    await user.click(within(sheet).getByRole("button", { name: "Show more" }));
+    await user.click(within(sheet).getByRole("button", { name: "Load more" }));
     expect(await within(sheet).findByText("Refund?")).toBeInTheDocument();
-    expect(within(sheet).queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });
 
   it("uploads JSON Lines, naming the line the gateway refused", async () => {

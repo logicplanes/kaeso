@@ -669,25 +669,19 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
       <KeyValue
         items={step.branches.map((b, i) => ({
           label: t("models.route.branchN", "Branch {n}: {name}", { n: formatNumber(i + 1), name: ctx.stepName(b.step) }),
-          value: (
-            <span className="flex items-center gap-8">
-              <Text variant="small">
-                {current?.branches[i]
-                  ? bestNumber(step.by, current.branches[i])
-                  : ctx.numbersShown
-                    ? bestValue(step.by, null)
-                    : t("models.route.best.afterSave", "Shown once the route is valid")}
-              </Text>
-              {!ctx.readOnly && step.branches.length > 2 && (
-                <Button
-                  size="sm"
-                  icon={icons.close}
-                  variant="ghost"
-                  aria-label={t("models.route.removeBranchN", "Remove branch {n}", { n: formatNumber(i + 1) })}
-                  onClick={() => ctx.onRemove(b.step.id, { kind: "branch" })}
-                />
-              )}
-            </span>
+          value: current?.branches[i]
+            ? bestNumber(step.by, current.branches[i])
+            : ctx.numbersShown
+              ? bestValue(step.by, null)
+              : t("models.route.best.afterSave", "Shown once the route is valid"),
+          action: !ctx.readOnly && step.branches.length > 2 && (
+            <Button
+              size="xs"
+              icon={icons.close}
+              variant="ghost"
+              aria-label={t("models.route.removeBranchN", "Remove branch {n}", { n: formatNumber(i + 1) })}
+              onClick={() => ctx.onRemove(b.step.id, { kind: "branch" })}
+            />
           ),
         }))}
       />

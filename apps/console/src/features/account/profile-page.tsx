@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -54,7 +54,7 @@ export function ProfilePage() {
                 title={t("account.accountId", "Account id")}
                 control={<CopyValue value={m.id} label={t("account.copyAccountId", "Copy account id")} />}
               />
-              <SettingsRow title={t("common.created", "Created")} control={<Text tone="secondary">{formatDate(m.created_at)}</Text>} />
+              <SettingsRow title={t("common.created", "Created")} value={formatDate(m.created_at)} />
             </SettingsGroup>
           </Section>
           <DeleteAccount email={m.email ?? ""} />
@@ -71,7 +71,7 @@ export function ManagedByRow() {
     <SettingsRow
       title={t("account.managedBy", "Managed by")}
       description={t("account.managedByHint", "Your address is at its domain; its SSO signs you in fully.")}
-      control={<Text tone="secondary">{managedBy.name}</Text>}
+      value={managedBy.name}
     />
   );
 }

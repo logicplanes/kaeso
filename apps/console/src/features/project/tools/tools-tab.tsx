@@ -147,9 +147,7 @@ export function ToolsTab({
           : {}),
         title: (
           <span className="flex min-w-0 items-center gap-12">
-            <Text weight="medium" truncate className="min-w-48">
-              {s.name}
-            </Text>
+            <span className="min-w-48 truncate">{s.name}</span>
             {(!phone || word.tone === "warning") && (
               <Status tone={word.tone} className="shrink-0">
                 {word.label}
@@ -162,7 +160,7 @@ export function ToolsTab({
             )}
           </span>
         ),
-        count: items.length,
+        count: phone && items.length,
         items: items.map((x) => {
           const state = stateWord(stateOf(x));
           const label = x.title || x.description;

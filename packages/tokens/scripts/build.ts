@@ -84,6 +84,7 @@ fixed.push(
   `  --k-width-auth: ${t.width.auth}px;`,
   `  --k-width-tooltip: ${t.width.tooltipMax}px;`,
   `  --k-width-field-label: ${t.width.fieldLabel}px;`,
+  `  --k-width-kv-label: ${t.width.kvLabel};`,
   `  --k-width-aside: ${t.width.aside}px;`,
   `  --k-width-menu-min: ${t.width.menuMin}px;`,
   `  --k-width-menu-max: ${t.width.menuMax}px;`,

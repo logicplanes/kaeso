@@ -196,8 +196,9 @@ describe("organization security", () => {
       "You need Require two-factor; ask an owner or admin for it.",
     );
     await hoverReason(user, screen.getByRole("switch", { name: "Unlimited key lifetime" }), "You need Set key lifetime; ask an owner or admin for it.");
-    expect(screen.getByRole("spinbutton", { name: "Maximum key lifetime" })).toBeDisabled();
-    expect(screen.getByText("You need Set key lifetime; ask an owner or admin for it.")).toBeInTheDocument();
+    const lifetime = screen.getByRole("spinbutton", { name: "Maximum key lifetime" });
+    expect(lifetime).toBeDisabled();
+    expect(lifetime).toHaveAccessibleDescription(/You need Set key lifetime; ask an owner or admin for it\.$/);
   });
 
   it("shows the provider without its actions to people who can't manage it", async () => {
