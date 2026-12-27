@@ -35,7 +35,7 @@ import {
 } from "@logicplanes/kaeso-ui";
 import { ToastCapsule } from "@kaeso-ui-src/components/toast/toast";
 
-import { keys, models } from "~/fixtures/kaeso";
+import { keys } from "~/fixtures/kaeso";
 import { DocsLocale, docsText, useDocsLang } from "~/lib/locale";
 import { localizedPath } from "~/lib/languages";
 import titles from "~/generated/titles.json";
@@ -44,7 +44,7 @@ function Cell({ slug, children }: { slug: keyof typeof titles; children: ReactNo
   const title = titles[slug];
   const { lang } = useDocsLang();
   return (
-    <section aria-label={title} className="group/cell flex min-h-240 min-w-0 flex-col bg-panel p-24 md:min-h-320">
+    <section aria-label={title} className="group/cell flex min-h-240 min-w-0 flex-col bg-panel px-gutter py-24 md:min-h-320">
       <a
         href={localizedPath(lang, `/components/${slug}`)}
         className="-mx-6 inline-flex h-24 items-center gap-6 self-start rounded-pill px-6 text-body font-regular text-fg-secondary transition-control hover:text-fg focus-ring"
@@ -59,7 +59,12 @@ function Cell({ slug, children }: { slug: keyof typeof titles; children: ReactNo
   );
 }
 
-const modelOptions = models.map((m) => ({ value: m.model, label: m.model, description: m.name }));
+const modelOptions = [
+  { value: "gpt-6.2-sol", label: "GPT-6.2 Sol", description: "OpenAI" },
+  { value: "gpt-6-luna", label: "GPT-6 Luna", description: "OpenAI" },
+  { value: "claude-sonnet-5-6", label: "Claude Sonnet 5.6", description: "Anthropic" },
+  { value: "claude-haiku-5-5", label: "Claude Haiku 5.5", description: "Anthropic" },
+];
 
 function CreateKey({ t }: { t: (s: string) => string }) {
   const [open, setOpen] = useState(false);
@@ -125,7 +130,7 @@ function Cells() {
   ];
   return (
     <>
-      <div className="grid grid-cols-1 gap-1 bg-line hairline-b-strong lg:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-1 bg-line lg:grid-cols-2 xl:grid-cols-3">
         <Cell slug="button">
           <Button leadingIcon={icons.add}>{t("Create key")}</Button>
           <Button variant="primary" leadingIcon={icons.add}>

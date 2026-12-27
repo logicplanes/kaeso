@@ -2,7 +2,7 @@ const LOCALIZED = /\/src\/guides\/[^/]+\/(de|zh-CN)\.mdx?$/;
 
 const textOf = (node) => (node.type === "text" ? node.value : (node.children ?? []).map(textOf).join(""));
 
-const slug = (text) =>
+export const slug = (text) =>
   text
     .toLowerCase()
     .trim()

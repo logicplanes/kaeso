@@ -29,11 +29,17 @@ const copyLabel = docsText(docsLangOf(Astro.params.lang), "Copy code");
       type="button"
       data-copy={code}
       aria-label={copyLabel}
-      class="absolute top-8 right-8 inline-flex size-32 items-center justify-center rounded-pill material-ghost text-fg-secondary opacity-0 transition-control focus-ring group-hover:opacity-100 focus-visible:opacity-100"
+      class="absolute top-8 right-8 inline-flex size-32 items-center justify-center rounded-pill material-ghost text-fg-secondary opacity-0 transition-control focus-ring group-hover:opacity-100 focus-visible:opacity-100 data-copied:opacity-100 coarse:bg-panel coarse:opacity-100"
     >
-      <Icon icon={icons.copy} />
+      <span class="[[data-copied]>&]:hidden">
+        <Icon icon={icons.copy} />
+      </span>
+      <span class="hidden [[data-copied]>&]:block">
+        <Icon icon={icons.check} />
+      </span>
     </button>
   )}
+  {copy && <p role="status" class="sr-only px-16 pb-12 text-small text-danger-text" data-copy-says />}
 </div>
 <script>
   import { docsText } from "~/lib/locale";
@@ -44,12 +50,22 @@ const copyLabel = docsText(docsLangOf(Astro.params.lang), "Copy code");
   document.addEventListener("click", async (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-copy]");
     if (!btn) return;
+    const lang = docsLangOf(document.documentElement.lang);
+    const view = btn.closest("[data-code-view]");
+    const says = view?.querySelector("[data-copy-says]");
+    let refused = false;
     try {
       await navigator.clipboard.writeText(btn.dataset.copy ?? "");
     } catch {
+      refused = true;
+    }
+    says?.classList.toggle("sr-only", !refused);
+    if (says) says.textContent = refused ? docsText(lang, "The browser refused to copy. The text is selected: copy it from there.") : docsText(lang, "Copied");
+    if (refused) {
+      const code = view?.querySelector("pre");
+      if (code) getSelection()?.selectAllChildren(code);
       return;
     }
-    const lang = docsLangOf(document.documentElement.lang);
     btn.setAttribute("aria-label", docsText(lang, "Copied"));
     btn.dataset.copied = "";
     clearTimeout(resets.get(btn));

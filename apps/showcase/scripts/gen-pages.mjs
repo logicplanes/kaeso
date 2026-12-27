@@ -6,6 +6,7 @@ import ts from "typescript";
 import { translationProblem } from "./translation-problems.mjs";
 import { commitOf } from "./source-ref.mjs";
 import { exampleReader, importLines, namedInGuide } from "./example-code.mjs";
+import { guideSections } from "./guide-sections.mjs";
 import { readIcons } from "./icon-list.mjs";
 import { interfaceTexts } from "./interface-texts.mjs";
 import { sourcePathOf, missingSources } from "./source-path.mjs";
@@ -192,6 +193,7 @@ if (unexplained.length) {
   process.exit(1);
 }
 writeFileSync(join(genDir, "icons.json"), `${JSON.stringify(iconList)}\n`);
+for (const lang of ["en", "de", "zh-CN"]) writeFileSync(join(genDir, `guides.${lang}.json`), `${JSON.stringify(guideSections(root, lang))}\n`);
 
 const withoutVariants = pagesWithoutVariants(
   Object.values(out).map((page) => ({

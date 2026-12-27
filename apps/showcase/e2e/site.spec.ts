@@ -55,9 +55,9 @@ test.describe("the changelog", () => {
     });
   }
 
-  test("the package version in the bar leads to its release on kaeso.app", async ({ page }) => {
+  test("the package version on the start page leads to its release on kaeso.app", async ({ page }) => {
     await open(page, "/de");
-    await expect(page.getByRole("link", { name: `@logicplanes/kaeso-ui v${version}` })).toHaveAttribute("href", `https://kaeso.app/de/changelog/${version}`);
+    await expect(page.getByRole("link", { name: `Version ${version}` })).toHaveAttribute("href", `https://kaeso.app/de/changelog/${version}`);
   });
 
   test("the site keeps no changelog of its own", async ({ request }) => {
@@ -131,7 +131,7 @@ test.describe("for search engines and link previews", () => {
       name: "Kaeso UI",
       url: `${SITE}/zh-CN`,
       inLanguage: "zh-CN",
-      description: "Kaeso 的 UI 库：纯白与纯黑、胶囊形控件、单色界面。",
+      description: "构成 Kaeso 的 React 组件：纯白或纯黑，沉静，适合人们整天使用的工具。",
     });
   });
 

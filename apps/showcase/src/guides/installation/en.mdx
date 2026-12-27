@@ -4,6 +4,9 @@ description: Install the package, import the stylesheet once, and mount the them
 ---
 
 import CodeView from "~/components/CodeView.astro";
+import InstallCommand from "~/components/InstallCommand";
+import { FirstScreen } from "~/guides/code/first-screen";
+import firstScreen from "~/guides/code/first-screen.tsx?raw";
 import providers from "~/guides/code/providers.tsx?raw";
 import themeInVite from "~/guides/code/theme-in-vite.ts.txt?raw";
 import clientComponent from "~/guides/code/client-component.tsx?raw";
@@ -15,13 +18,15 @@ import routerLink from "~/guides/code/router-link.tsx.txt?raw";
 
 `@logicplanes/kaeso-ui` brings `@logicplanes/kaeso-tokens` with it; both are released together, always with the same version. React 19 is a peer dependency.
 
-<CodeView lang="bash" code={`pnpm add @logicplanes/kaeso-ui react react-dom`} />
+<InstallCommand client:idle packages="@logicplanes/kaeso-ui react react-dom" />
 
 ## Styles
 
-With Tailwind CSS v4, import the library's Tailwind entry after Tailwind itself. It brings the tokens, the theme in which only token values exist, the fonts and the component styles, and tells Tailwind to scan the library. Until Inter arrives, text is drawn in Arial, Liberation Sans or Roboto scaled to Inter's widths (`Inter Fallback`, `Inter Fallback Roboto`), so nothing moves when it does; there is nothing more to download.
+With Tailwind CSS v4, import the library's Tailwind entry after Tailwind itself. It brings the tokens, the theme in which only token values exist, the fonts and the component styles, and tells Tailwind to scan the library.
 
 <CodeView lang="css" code={`@import "tailwindcss";\n@import "@logicplanes/kaeso-ui/tailwind.css";`} />
+
+Until Inter has loaded, text stands in a font of the system, scaled to Inter's widths, so nothing moves when it comes.
 
 Without Tailwind, import the prebuilt stylesheet instead. It holds the classes the library itself uses; the layout classes in the examples, such as `h-480` or `max-w-640`, need Tailwind or styles of your own.
 
@@ -36,6 +41,16 @@ Put the theme script in the document head so the first paint already has the rig
 In a Vite app, `index.html` is the document. A plugin of one line writes the script into it; the providers go around your app:
 
 <CodeView code={themeInVite} />
+
+## A first screen
+
+A field, a button and a message. When they look like this, everything is in its place:
+
+<div class="mt-12 overflow-hidden rounded-group shadow-frame k-frame">
+  <FirstScreen client:visible />
+</div>
+
+<CodeView code={firstScreen} />
 
 ## Server components
 

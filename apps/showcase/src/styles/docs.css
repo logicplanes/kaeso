@@ -14,6 +14,9 @@
   & p + p {
     margin-top: 12px;
   }
+  & :where([data-code-view], .k-frame, p + pre) {
+    margin-bottom: 20px;
+  }
   & h2 {
     margin-top: 48px;
     margin-bottom: 12px;
@@ -116,7 +119,29 @@
   --container-docs: 1200px;
   --spacing-960: 960px;
   --spacing-1200: 1200px;
-  --breakpoint-3xl: 1600px;
+}
+
+:has(> .k-heading) {
+  scroll-margin-top: 24px;
+}
+/* A heading leads to itself, so that one can pass on its address: the sign comes with the pointer or the focus. */
+.k-heading {
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  outline-offset: 4px;
+  &::after {
+    content: "#" / "";
+    margin-inline-start: 8px;
+    font-weight: var(--k-weight-regular);
+    color: var(--k-text-tertiary);
+    opacity: 0;
+    transition: opacity var(--k-duration-fast);
+  }
+  &:hover::after,
+  &:focus-visible::after {
+    opacity: 1;
+  }
 }
 
 .k-agents > h1:first-child {
@@ -142,4 +167,42 @@ html[data-sidebar-collapsed] .k-bar {
 /* An icon the arrow keys lead to keeps room over and under it, away from the page's edge. */
 .k-icon {
   scroll-margin-block: 64px;
+}
+
+/* The start page's icons: the first and the last drawing, not the boxes around them, stand on the page's edges. */
+.k-icon-row {
+  display: grid;
+  grid-template-columns: repeat(5, 44px);
+  justify-content: space-between;
+  margin-inline: -12px;
+  @media (width >= 40rem) {
+    grid-template-columns: repeat(10, 44px);
+  }
+  @media (width >= 80rem) {
+    grid-template-columns: repeat(20, 44px);
+  }
+}
+
+/* Under a finger the button that copies is always there: the code's first lines end before it. */
+@media (pointer: coarse) {
+  [data-code-view]:has(> [data-copy]) code::before {
+    content: "";
+    float: inline-end;
+    width: 32px;
+    height: 28px;
+  }
+  /* Where lines don't wrap, the longest scrolls out from under it. */
+  [data-code-view]:has(> [data-copy]):not(.prose-k *) code {
+    display: block;
+    width: max-content;
+    min-width: 100%;
+    padding-inline-end: 40px;
+  }
+}
+/* What a block of code says when the browser refuses to copy keeps its own look among a guide's paragraphs. */
+.prose-k [data-copy-says] {
+  max-width: none;
+  margin: 0;
+  font-size: var(--k-text-small);
+  color: var(--k-danger-text);
 }

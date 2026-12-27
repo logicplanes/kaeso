@@ -86,7 +86,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 test("the home page counts the components the sidebar lists, each with its own page", async ({ page }) => {
   await open(page, "/");
   const listed = page.locator('nav[data-sidebar-root] a[href^="/components/"]');
-  await expect(page.locator("main h1")).toContainText(String(componentPages.length));
+  await expect(page.getByRole("heading", { level: 2, name: "Components" })).toContainText(String(componentPages.length));
   await expect(listed).toHaveCount(componentPages.length);
 });
 
