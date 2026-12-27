@@ -146,7 +146,7 @@ function details(news: WhatsNewView | undefined, installedWith: UpdatesView["ins
 
 function SectionHead({ id, title, action }: { id: string; title: string; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-16">
+    <div data-line-end="" className="flex items-center justify-between gap-16">
       <Text as="h2" id={id} variant="caption" tone="tertiary">
         {title}
       </Text>
@@ -171,7 +171,6 @@ function Details({ news, installedWith }: { news: WhatsNewView | undefined; inst
           <Button
             size="sm"
             variant="quiet"
-            className="-me-12"
             leadingIcon={copied ? icons.check : icons.copy}
             reserveLabels={[copyLabel, copiedLabel]}
             onClick={() => void copy(list.map((d) => t("account.about.detailLine", "{label}: {value}", { label: d.label, value: d.value })).join("\n"))}
@@ -245,7 +244,7 @@ function Updates({ query }: { query: UseQueryResult<UpdatesView> }) {
           manual(u) &&
           u.can_apply &&
           waitsForAdmin(u) && (
-            <Button size="sm" variant="quiet" href="/settings/instance/updates" trailingIcon={icons.chevronRight} className="-me-12">
+            <Button size="sm" variant="quiet" href="/settings/instance/updates" trailingIcon={icons.chevronRight}>
               {t("account.about.openUpdates", "Open Updates")}
             </Button>
           )

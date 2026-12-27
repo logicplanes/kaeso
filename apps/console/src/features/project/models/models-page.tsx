@@ -304,7 +304,13 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
         onValueChange={(v) => setSearch({ status: MODEL_STATUSES.find((s) => s === v) })}
         options={[{ value: "any", label: t("models.anyStatus", "Any status") }, ...statusOptions()]}
       />
-      <Button variant="selector" size="sm" pressed={!!search.overridden} onPressedChange={(v) => setSearch({ overridden: v || undefined })}>
+      <Button
+        variant="selector"
+        size="sm"
+        {...(stacked ? { fullWidth: true } : {})}
+        pressed={!!search.overridden}
+        onPressedChange={(v) => setSearch({ overridden: v || undefined })}
+      >
         {t("models.onlyOverridden", "Only overridden")}
       </Button>
     </>

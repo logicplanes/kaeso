@@ -6,28 +6,30 @@ A monochrome interface on pure white and pure black. Color appears only in data,
 
 Two tint-free ramps. Components use the role names, never a step, so both themes are designed rather than inverted.
 
-| Role             | Use                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------- |
-| `bg-panel`       | The brightest surface: pure white, pure black. Content lives here.                    |
-| `bg-chrome`      | A quiet band beside the panel where a page needs one; the frame itself is one ground. |
-| `bg-side`        | The panel of an app sidebar, between the frame's ground and the page.                 |
-| `bg-raised`      | Controls, menus, popovers: a surface above the panel.                                 |
-| `raised-hover`   | A raised control under the pointer: secondary buttons, list items.                    |
-| `raised-pressed` | A raised control while it is pressed.                                                 |
-| `fill-1`         | Quiet fills: inputs at rest, code wells, group headers.                               |
-| `fill-2`         | Pressed on the page; hover on a quiet fill or the frame; a chosen row or tab.         |
-| `fill-3`         | A chosen row or tab under the pointer; the chosen row on the frame.                   |
-| `line-subtle`    | Separators inside groups.                                                             |
-| `line`           | Rings around controls and groups.                                                     |
-| `line-strong`    | Hovered rings, fields in a bar or a settings row, table header rules.                 |
-| `text`           | Titles, labels, values.                                                               |
-| `text-secondary` | Descriptions, metadata, icons at rest.                                                |
-| `text-tertiary`  | Placeholders, counts, axis labels.                                                    |
-| `text-disabled`  | Disabled labels.                                                                      |
-| `ink`            | The primary button and selected marks.                                                |
-| `ink-hover`      | The primary button under the pointer.                                                 |
-| `ink-pressed`    | The primary button while pressed, or while its menu is open.                          |
-| `focus`          | Keyboard focus rings.                                                                 |
+| Role             | Use                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------- |
+| `bg-panel`       | The brightest surface: pure white, pure black. Content lives here.                        |
+| `bg-chrome`      | A quiet band beside the panel where a page needs one; the frame itself is one ground.     |
+| `bg-side`        | The panel of an app sidebar, between the frame's ground and the page.                     |
+| `bg-raised`      | Controls, menus, popovers: a surface above the panel.                                     |
+| `raised-hover`   | A raised control under the pointer: secondary buttons, list items.                        |
+| `raised-pressed` | A raised control while it is pressed.                                                     |
+| `fill-1`         | Quiet fills: inputs at rest, code wells, group headers.                                   |
+| `fill-2`         | Pressed on the page; hover on a quiet fill or the frame; a chosen row or tab.             |
+| `fill-3`         | A chosen row or tab under the pointer; the chosen row on the frame.                       |
+| `fill-over-1`    | Hover of a quiet button: `fill-1` from the page, seen through, so it shows on any ground. |
+| `fill-over-2`    | The same pressed, open or on: `fill-2` from the page, seen through.                       |
+| `line-subtle`    | Separators inside groups.                                                                 |
+| `line`           | Rings around controls and groups.                                                         |
+| `line-strong`    | Hovered rings, fields in a bar or a settings row, table header rules.                     |
+| `text`           | Titles, labels, values.                                                                   |
+| `text-secondary` | Descriptions, metadata, icons at rest.                                                    |
+| `text-tertiary`  | Placeholders, counts, axis labels.                                                        |
+| `text-disabled`  | Disabled labels.                                                                          |
+| `ink`            | The primary button and selected marks.                                                    |
+| `ink-hover`      | The primary button under the pointer.                                                     |
+| `ink-pressed`    | The primary button while pressed, or while its menu is open.                              |
+| `focus`          | Keyboard focus rings.                                                                     |
 
 ## Status
 

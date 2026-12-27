@@ -155,8 +155,48 @@ describe("Button", () => {
     expect(screen.getByRole("button", { name: "End session" })).toHaveClass("material-ghost", "px-12", "ghost-end:-mr-12", "ghost-start:-ml-12");
     expect(screen.getByRole("button", { name: "Show" })).toHaveClass("material-ghost", "px-16", "ghost-end:-mr-16", "ghost-start:-ml-16");
     const circle = screen.getByRole("button", { name: "More" });
-    expect(circle).toHaveClass("ghost-end:mr-0", "ghost-start:ml-0");
+    expect(circle).toHaveClass("ghost-end:-mr-8", "ghost-start:-ml-8");
     expect(circle).not.toHaveClass("ghost-end:-mr-12");
+  });
+  it("keeps the word of a full-width button while it works, and puts the spinner in the word's place where there is no room", () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <Button loading fullWidth>
+          Sign in
+        </Button>
+        <Button loading>Save</Button>
+      </>,
+    );
+    act(() => vi.advanceTimersByTime(400));
+    const wide = screen.getByRole("button", { name: "Sign in" });
+    expect(wide.querySelector(".k-spinner")).not.toBeNull();
+    expect(screen.getByText("Sign in")).not.toHaveClass("opacity-0");
+    expect(screen.getByRole("button", { name: "Save" }).querySelector(".k-spinner")).not.toBeNull();
+    expect(screen.getByText("Save")).toHaveClass("opacity-0");
+    vi.useRealTimers();
+  });
+  it("is busy and names its shortcut as a download too, and opens no tab for one", async () => {
+    const onClick = vi.fn((e: React.MouseEvent) => e.preventDefault());
+    const { rerender } = render(
+      <Button href="https://files.example.com/usage.csv" download="usage.csv" shortcut={["mod", "s"]} loading onClick={onClick}>
+        Save
+      </Button>,
+    );
+    const link = screen.getByRole("link", { name: "Save" });
+    expect(link).toHaveAttribute("download", "usage.csv");
+    expect(link).toHaveAttribute("aria-busy", "true");
+    expect(link).toHaveAttribute("aria-keyshortcuts", "Meta+S Control+S");
+    expect(link).not.toHaveAttribute("target");
+    await userEvent.click(link);
+    expect(onClick).not.toHaveBeenCalled();
+    rerender(
+      <Button href="https://files.example.com/usage.csv" download="usage.csv" onClick={onClick}>
+        Save
+      </Button>,
+    );
+    await userEvent.click(screen.getByRole("link", { name: "Save" }));
+    expect(onClick).toHaveBeenCalledOnce();
   });
   it("reserves the width of every label it can show", () => {
     const { container } = render(<Button reserveLabels={["Copied"]}>Copy page</Button>);

@@ -16,12 +16,13 @@ export const docs = {
       leadingIcon: "An icon before the text.",
       onPressedChange: "Called with the new state when a toggle button is pressed.",
       loading:
-        "Work is underway: the button is busy and ignores clicks at once; the spinner shows only once the work has taken 300ms, then for at least 400ms (`useDelayedLoading`). It replaces the leading icon, or covers the label; the width never changes.",
-      pressed: 'Makes it a toggle button that is on or off (`aria-pressed`); with `variant="selector"`, a check shows while it is on.',
+        "Work is underway: the button is busy and ignores clicks at once, and after a moment shows a spinner in place of its icon, before the word of a full-width button, or else in the word's place. The width never changes (`useDelayedLoading`).",
+      pressed:
+        "Makes it a toggle button that is on or off (`aria-pressed`): `selector` shows a box that is ticked, `ghost` and `quiet` are filled while it is on.",
       rel: "The link's relationship, as on an `a` element.",
       reserveLabels: 'Every label this button can show ("Copy key", "Copied"). The button keeps the width of the widest, so a state change never resizes it.',
-      shortcut: "A shortcut hint: after the label (lg and xl, and in menus), or in the tooltip of an icon-only button.",
-      size: "The height, from `xs` (24px) to `xl` (48px).",
+      shortcut: "A shortcut hint: after the label, or in the tooltip of an icon-only button.",
+      size: "The height: `sm` on a page, in bars and rows, `md` in forms and dialogs, `xl` on a page of its own such as sign-in, `xs` inside a row. `lg` is deprecated: the next minor release removes it.",
       static: "Keeps the button still when pressed, for a control whose 0.96 press would distract; it still darkens.",
       target:
         'Where the link opens, as on an `a` element. An outside address opens in a new tab unless you set one. A button that opens a new tab says so to screen readers after its label, as `Link` does; an `aria-label` replaces that note, so put "(opens in a new tab)" into the label yourself.',
@@ -29,7 +30,7 @@ export const docs = {
       tooltipSide: "Where an icon-only button's tooltip appears.",
       trailingIcon: "An icon after the text.",
       variant:
-        "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for toolbars and rows, `danger` for destructive actions. A ghost or quiet button at the end of a settings row's control pulls its padding past the row's edge, so its label ends where an outlined button's ring does.",
+        "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for bars and rows, `selector` for a filter that is on or off, `danger-secondary` for what opens the question before something is lost and `danger` for its answer, `link` inside a sentence. At the end of a section's heading or a settings row, a ghost or quiet button ends on the edge with its word or icon. `soft` is deprecated: the next minor release removes it.",
     },
   },
 } satisfies ComponentDocs;

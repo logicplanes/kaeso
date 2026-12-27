@@ -381,12 +381,10 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
           />
         </div>
       )}
-      <div className="flex justify-end">
+      <div data-line-end="" className="flex justify-end">
         <Button
           size="sm"
           variant="ghost"
-          // Its words end where the fields do.
-          className="-mr-10"
           disabled={disabled || !changed}
           onClick={() => onValueChange(value.instructions !== undefined ? { instructions: value.instructions } : {})}
         >

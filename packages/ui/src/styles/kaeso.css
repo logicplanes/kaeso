@@ -377,17 +377,18 @@
   color: var(--k-text);
   @media (hover: hover) and (pointer: fine) {
     &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      background-color: var(--k-fill-1);
+      background-color: var(--k-fill-over-1);
     }
   }
   &:where([data-force~="hover"]) {
-    background-color: var(--k-fill-1);
+    background-color: var(--k-fill-over-1);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
   &[data-force~="pressed"],
   &[data-popup-open],
+  &[aria-pressed="true"],
   &[data-force~="open"] {
-    background-color: var(--k-fill-2);
+    background-color: var(--k-fill-over-2);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
@@ -573,23 +574,6 @@
     background-color: var(--k-fill-1);
     color: var(--k-text-disabled);
     box-shadow: none;
-  }
-  /* Ghost controls in the button row sit on the raised surface, where fill-1 disappears in dark. */
-  & .material-ghost {
-    @media (hover: hover) and (pointer: fine) {
-      &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-        background-color: var(--k-raised-hover);
-      }
-    }
-    &:where([data-force~="hover"]) {
-      background-color: var(--k-raised-hover);
-    }
-    &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
-    &[data-force~="pressed"],
-    &[data-popup-open],
-    &[data-force~="open"] {
-      background-color: var(--k-raised-pressed);
-    }
   }
 }
 

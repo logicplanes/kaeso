@@ -146,12 +146,12 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
 
   return (
     <div className="flex flex-col gap-24">
-      <div className="flex items-center justify-between gap-12">
+      <div data-line-end="" className="flex items-center justify-between gap-12">
         <Status tone={status.tone}>{status.label}</Status>
         {canManage && (
           <Menu>
             <Menu.Trigger>
-              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("orgHome.mcp.actions", "Server actions")} className="-mr-8" />
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("orgHome.mcp.actions", "Server actions")} />
             </Menu.Trigger>
             <Menu.Content align="end">
               <Menu.Item icon={icons.refresh} onClick={() => refresh.mutate()}>

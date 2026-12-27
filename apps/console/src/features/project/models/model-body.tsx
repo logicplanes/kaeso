@@ -157,6 +157,7 @@ export function ModelBody({
         <ModelLabel className="max-w-full shrink-0" provider={m.provider} providerName={provider} model={m.model_id} capabilities={capabilities(m.effective)} />
         {/* On a phone they have a line of their own: the first begins with the text above it, the menu ends at the right. */}
         <span
+          data-line-end=""
           className={inPlayground ? "flex items-center gap-4 max-sm:-ml-10 max-sm:grow max-sm:basis-full max-sm:justify-between" : "flex items-center gap-4"}
         >
           {inPlayground && (
@@ -172,7 +173,7 @@ export function ModelBody({
           {canManage && (
             <Menu>
               <Menu.Trigger>
-                <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("models.actions", "Model actions")} className="-mr-8" />
+                <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("models.actions", "Model actions")} />
               </Menu.Trigger>
               <Menu.Content align="end">
                 <Menu.Item icon={icons.delete} variant="danger" onClick={() => setRemoving(true)}>

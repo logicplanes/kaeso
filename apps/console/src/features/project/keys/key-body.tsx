@@ -114,12 +114,12 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
 
   return (
     <div className="flex flex-col gap-24">
-      <div className="flex items-center justify-between gap-12">
+      <div data-line-end="" className="flex items-center justify-between gap-12">
         <KeyDisplay redacted={k.redacted} state={asKeyState(k.state)} copy />
         {k.state !== "archived" && canManage && (
           <Menu>
             <Menu.Trigger>
-              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} className="-mr-8" />
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} />
             </Menu.Trigger>
             <Menu.Content align="end">
               {k.state === "disabled" ? (

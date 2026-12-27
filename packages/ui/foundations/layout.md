@@ -37,6 +37,8 @@ A surface that already pads its content by the gutter, such as a dialog, a sheet
 
 The same holds at the right edge: the last box ends on the gutter, the last column's text 12px inside it.
 
+A quiet button at the end of a line shows no box, so its word or its icon ends on the edge, not the room around it. The actions of a `Section` and the control of a `SettingsRow` do that by themselves; a line of your own says so with `data-line-end=""` on the element whose last child the button is, never with a negative margin.
+
 ## Where a layer stands
 
 | Layer                                               | On a computer and a tablet                                                                                                                  |

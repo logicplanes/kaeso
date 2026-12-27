@@ -1,10 +1,25 @@
 import { useState } from "react";
-import { Button, ClientLogo, Select, icons, useHasClientLogo, KAESO_BUTTON_VARIANTS, type ButtonVariant, type ButtonSize } from "@logicplanes/kaeso-ui";
+import {
+  Button,
+  ClientLogo,
+  CopyButton,
+  Input,
+  Section,
+  Select,
+  SettingsGroup,
+  SettingsRow,
+  Toolbar,
+  icons,
+  useHasClientLogo,
+  KAESO_BUTTON_VARIANTS,
+  type ButtonVariant,
+  type ButtonSize,
+} from "@logicplanes/kaeso-ui";
 import { StateMatrix, StateRow, StateCell, StateSection } from "~/lib/states";
 
 export const meta = {
   title: "Button",
-  description: "Starts an action. Every button is a pill; exactly one per view is ink.",
+  description: "Does something when it is pressed: creates a key, saves a form, opens a question. One on a page stands out, the others stay quiet.",
   group: "Buttons and links",
   entry: "button",
   import: "Button, ClientLogo",
@@ -19,27 +34,27 @@ export const meta = {
     "Loading sets aria-busy at once and keeps the button focusable; clicks are ignored until it finishes. The spinner shows once the work has taken 300ms, for at least 400ms. The width never changes.",
     "With disabledReason, the button uses aria-disabled instead of disabled so keyboard users can reach the tooltip that explains why.",
     "Primary and danger labels measure at least 4.5:1 on their fills in both themes.",
-    "With pressed, it is a toggle button (aria-pressed), named by its label; the selector's check is decoration.",
+    "With pressed, it is a toggle button (aria-pressed), named by its label; the selector's box is decoration.",
+  ],
+  instead: [
+    { when: "Going to another page from a sentence or a list", use: "link" },
+    { when: "One of a few choices that are all worth seeing", use: "segmented" },
+    { when: "A setting that is on or off", use: "switch" },
+    { when: "Several actions for one thing", use: "menu" },
+    { when: "Copying a value", use: "copy-button" },
   ],
 };
 
 export const examples = [
-  { id: "basic", title: "Basic", fn: "Basic" },
-  { id: "variant-primary", title: "Primary", fn: "Primary", description: "Ink with a faint top light. Use it for the one action a view exists for." },
-  { id: "variant-secondary", title: "Secondary", fn: "Secondary", description: "The default: raised, with a ring and a shadow you feel more than see." },
-  { id: "variant-ghost", title: "Ghost", fn: "Ghost", description: "Transparent until touched; for toolbars, rows and quiet actions." },
-  { id: "variant-soft", title: "Soft", fn: "Soft", description: "A fill without a ring, for the active pill in a header or toolbar." },
-  { id: "variant-danger", title: "Danger", fn: "Danger", description: "The confirm of a destructive flow. Its trigger is usually danger-secondary." },
-  { id: "variant-link", title: "Link", fn: "LinkVariant", description: "An action inside a sentence." },
+  { id: "form", title: "In a form", fn: "InAForm" },
   {
-    id: "sizes",
-    title: "Sizes",
-    fn: "Sizes",
-    description: "24 for chips inside rows, 32 in toolbars, 36 by default, 40 for prominent actions, 48 in sign-in and setup forms.",
+    id: "line-end",
+    title: "At the end of a line",
+    fn: "LineEnd",
+    description: "A quiet button's word or icon ends on the edge everything else ends on.",
   },
-  { id: "icons", title: "With icons", fn: "WithIcons", description: "A leading icon takes 2px off its side's padding so the label looks centered." },
-  { id: "icon-only", title: "Icon only", fn: "IconOnly", description: "A circle of the same height, with its name in a tooltip." },
-  { id: "icon-shortcut", title: "Icon only, with a shortcut", fn: "IconWithShortcut", description: "The shortcut shows in the tooltip as key caps." },
+  { id: "bar", title: "In a bar", fn: "InABar", description: "Beside selects, a filter that is on or off has their shape and a box to tick." },
+  { id: "full-width", title: "Full width", fn: "FullWidth", description: "On a page of its own, such as sign-in. While it works, the word stays." },
   {
     id: "client-logo",
     title: "With a client's logo",
@@ -47,80 +62,143 @@ export const examples = [
     description:
       "A circle with the client's own logo in the icon's place; the tooltip and the accessible name say what it does. A client without a logo keeps its name.",
   },
-  {
-    id: "filter-toggle",
-    title: "On-or-off filter",
-    fn: "FilterToggle",
-    description: '`variant="selector"` with `pressed`: quiet like an unset select when off, a check and full text when on.',
-  },
-  {
-    id: "loading",
-    title: "Loading",
-    fn: "Loading",
-    description:
-      "Busy at once; the spinner shows once the work has taken 300ms, then for at least 400ms, replacing the leading icon or covering the label. The width never changes.",
-  },
-  { id: "disabled", title: "Disabled", fn: "Disabled", description: "Give a reason when you can: it shows as a tooltip and keeps the button focusable." },
   { id: "count-shortcut", title: "Count and shortcut", fn: "CountShortcut" },
   { id: "link", title: "As a link", fn: "AsLink", description: "With href the button renders a link through LinkProvider." },
-  { id: "full-width", title: "Full width", fn: "FullWidth" },
 ];
 
-export function Basic() {
-  return <Button variant="primary">Create key</Button>;
+export const kinds = [
+  { name: "Primary", says: "for the one thing a page is there for", fn: "Primary" },
+  { name: "Secondary", says: "for everything else that needs an outline to be found", fn: "Secondary" },
+  { name: "Ghost", says: "in bars and rows, and to step back", fn: "Ghost" },
+  { name: "Quiet", says: "where even a ghost is too loud, under an answer or in a field", fn: "Quiet" },
+  { name: "Danger, outlined", says: "opens the question before something is lost", fn: "DangerOutlined" },
+  { name: "Danger", says: "answers that question", fn: "Danger" },
+  { name: "Selector", says: "for a filter that is on or off", fn: "Selector" },
+  { name: "Link", says: "for an action inside a sentence", fn: "LinkVariant" },
+  { name: "Icon alone", says: "where the picture is known; its name is a tooltip", fn: "IconOnly" },
+  { name: "Four heights", says: "inside a row, on a page, in a form, on a page of its own", fn: "Sizes", wide: true },
+];
+
+export const conditions = [
+  { name: "Busy", fn: "Busy" },
+  { name: "Busy, with an icon", fn: "BusyWithIcon" },
+  { name: "Off", fn: "Off" },
+  { name: "Off, and it says why", fn: "OffWithReason" },
+  { name: "On", fn: "On" },
+  { name: "Too long for its place", fn: "TooLong" },
+];
+
+export function InAForm() {
+  const [name, setName] = useState("Checkout worker");
+  const [saving, setSaving] = useState(false);
+  const create = () => {
+    setSaving(true);
+    setTimeout(() => setSaving(false), 1600);
+  };
+  return (
+    <div className="flex w-360 max-w-full flex-col gap-20">
+      <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+      <div className="flex justify-end gap-8">
+        <Button onClick={() => setName("")}>Cancel</Button>
+        <Button variant="primary" loading={saving} disabled={!name} onClick={create}>
+          Create key
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function LineEnd() {
+  return (
+    <div className="w-560 max-w-full">
+      <Section
+        spacing="settings"
+        title="Sessions"
+        actions={
+          <Button variant="ghost" size="sm">
+            End all others
+          </Button>
+        }
+      >
+        <SettingsGroup>
+          <SettingsRow
+            title="Chrome on macOS"
+            description="Signed in 2 hours ago"
+            control={
+              <Button variant="ghost" size="sm">
+                End session
+              </Button>
+            }
+          />
+          <SettingsRow
+            title="Sign in with Kaeso CLI"
+            description="kaeso login https://kaeso.example.com"
+            control={<CopyButton value="kaeso login https://kaeso.example.com" aria-label="Copy the command" size="sm" />}
+          />
+          <SettingsRow title="Passkey" description="Added in July" control={<Button variant="ghost" size="sm" icon={icons.more} aria-label="More actions" />} />
+        </SettingsGroup>
+      </Section>
+    </div>
+  );
+}
+
+export function InABar() {
+  const [agents, setAgents] = useState(true);
+  return (
+    <div className="w-full">
+      <Toolbar aria-label="Audit log">
+        <Select size="sm" aria-label="Actor" placeholder="Any actor" options={[{ value: "ada", label: "Ada Okafor" }]} value={null} onValueChange={() => {}} />
+        <Button variant="selector" size="sm" pressed={agents} onPressedChange={setAgents}>
+          Agents
+        </Button>
+        <Toolbar.Spacer />
+        <Button size="sm" leadingIcon={icons.download}>
+          Export CSV
+        </Button>
+        <Button variant="ghost" size="sm" icon={icons.more} aria-label="More actions" />
+      </Toolbar>
+    </div>
+  );
 }
 
 export function Primary() {
   return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button variant="primary">Create key</Button>
-      <Button variant="primary" leadingIcon={icons.add}>
-        Add model
-      </Button>
-    </div>
+    <Button variant="primary" leadingIcon={icons.add}>
+      Create key
+    </Button>
   );
 }
 
 export function Secondary() {
-  return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button>Edit limits</Button>
-      <Button leadingIcon={icons.download}>Export CSV</Button>
-      <Button trailingIcon={icons.chevronDown}>Last 30 days</Button>
-    </div>
-  );
+  return <Button leadingIcon={icons.download}>Export CSV</Button>;
 }
 
 export function Ghost() {
+  return <Button variant="ghost">Cancel</Button>;
+}
+
+export function Quiet() {
   return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button variant="ghost">Cancel</Button>
-      <Button variant="ghost" leadingIcon={icons.add}>
-        Add filter
-      </Button>
-    </div>
+    <Button variant="quiet" leadingIcon={icons.copy}>
+      Copy details
+    </Button>
   );
 }
 
-export function Soft() {
-  return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button variant="soft" size="sm">
-        Errors only
-      </Button>
-      <Button variant="soft" size="sm" leadingIcon={icons.filter}>
-        Filter
-      </Button>
-    </div>
-  );
+export function DangerOutlined() {
+  return <Button variant="danger-secondary">Archive project</Button>;
 }
 
 export function Danger() {
+  return <Button variant="danger">Delete key</Button>;
+}
+
+export function Selector() {
+  const [on, setOn] = useState(true);
   return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button variant="danger-secondary">Archive project</Button>
-      <Button variant="danger">Delete key</Button>
-    </div>
+    <Button variant="selector" size="sm" pressed={on} onPressedChange={setOn}>
+      Only overridden
+    </Button>
   );
 }
 
@@ -137,34 +215,66 @@ export function LinkVariant() {
 
 export function Sizes() {
   return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button size="xs">Extra small</Button>
-      <Button size="sm">Small</Button>
-      <Button size="md">Medium</Button>
-      <Button size="lg">Large</Button>
-      <Button size="xl">Extra large</Button>
-    </div>
-  );
-}
-
-export function WithIcons() {
-  return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button variant="primary" leadingIcon={icons.key}>
-        Create key
-      </Button>
-      <Button leadingIcon={icons.copy}>Copy key</Button>
-      <Button trailingIcon={icons.externalLink}>Open docs</Button>
+    <div className="flex flex-wrap items-center justify-center gap-12">
+      <Button size="xs">Show 3 more</Button>
+      <Button size="sm">Export CSV</Button>
+      <Button size="md">Save changes</Button>
+      <Button size="xl">Continue with email</Button>
     </div>
   );
 }
 
 export function IconOnly() {
   return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button icon={icons.filter} aria-label="Filter" />
-      <Button variant="ghost" icon={icons.more} aria-label="More actions" />
-      <Button variant="primary" icon={icons.add} aria-label="Create key" />
+    <div className="flex items-center gap-8">
+      <Button size="sm" icon={icons.filter} aria-label="Filter" />
+      <Button size="sm" variant="ghost" icon={icons.search} aria-label="Search" shortcut={["mod", "k"]} />
+      <Button size="sm" variant="primary" icon={icons.add} aria-label="Create key" />
+    </div>
+  );
+}
+
+export function Busy() {
+  return (
+    <Button variant="primary" loading>
+      Save changes
+    </Button>
+  );
+}
+
+export function BusyWithIcon() {
+  return (
+    <Button loading leadingIcon={icons.refresh}>
+      Check now
+    </Button>
+  );
+}
+
+export function Off() {
+  return <Button disabled>Save changes</Button>;
+}
+
+export function OffWithReason() {
+  return (
+    <Button variant="primary" disabled disabledReason="Add a provider key first">
+      Add model
+    </Button>
+  );
+}
+
+export function On() {
+  const [on, setOn] = useState(true);
+  return (
+    <Button variant="ghost" size="sm" leadingIcon={icons.list} pressed={on} onPressedChange={setOn}>
+      Questions
+    </Button>
+  );
+}
+
+export function TooLong() {
+  return (
+    <div className="w-160">
+      <Button fullWidth>Read the gateway setup guide</Button>
     </div>
   );
 }
@@ -193,65 +303,11 @@ export function WithClientLogo() {
   );
 }
 
-export function FilterToggle() {
-  const [agents, setAgents] = useState(false);
-  const [overridden, setOverridden] = useState(true);
-  return (
-    <div className="flex flex-wrap items-center gap-8">
-      <Select size="sm" aria-label="Actor" placeholder="Any actor" options={[{ value: "ada", label: "Ada Okafor" }]} value={null} onValueChange={() => {}} />
-      <Button variant="selector" size="sm" pressed={agents} onPressedChange={setAgents}>
-        Agents
-      </Button>
-      <Button variant="selector" size="sm" pressed={overridden} onPressedChange={setOverridden}>
-        Only overridden
-      </Button>
-    </div>
-  );
-}
-
-export function IconWithShortcut() {
-  return <Button size="sm" icon={icons.search} aria-label="Search" shortcut={["mod", "k"]} />;
-}
-
-export function Loading() {
-  const [saving, setSaving] = useState(false);
-  return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button
-        variant="primary"
-        loading={saving}
-        onClick={() => {
-          setSaving(true);
-          setTimeout(() => setSaving(false), 1600);
-        }}
-      >
-        Save changes
-      </Button>
-      <Button loading leadingIcon={icons.refresh}>
-        Syncing models
-      </Button>
-    </div>
-  );
-}
-
-export function Disabled() {
-  return (
-    <div className="flex flex-wrap items-center gap-12">
-      <Button variant="primary" disabled>
-        Create key
-      </Button>
-      <Button disabled disabledReason="Add a provider key first">
-        Add model
-      </Button>
-    </div>
-  );
-}
-
 export function CountShortcut() {
   return (
     <div className="flex flex-wrap items-center gap-12">
       <Button count={12}>Requests</Button>
-      <Button size="lg" variant="primary" shortcut={["mod", "enter"]}>
+      <Button variant="primary" shortcut={["mod", "enter"]}>
         Create key
       </Button>
     </div>
@@ -260,16 +316,26 @@ export function CountShortcut() {
 
 export function AsLink() {
   return (
-    <Button href="https://ui.kaeso.app" trailingIcon={icons.externalLink}>
+    <Button href="https://docs.kaeso.app" trailingIcon={icons.externalLink}>
       Read the gateway setup guide
     </Button>
   );
 }
 
 export function FullWidth() {
+  const [busy, setBusy] = useState(false);
   return (
-    <div className="w-320">
-      <Button variant="primary" size="xl" fullWidth>
+    <div className="w-320 max-w-full">
+      <Button
+        variant="primary"
+        size="xl"
+        fullWidth
+        loading={busy}
+        onClick={() => {
+          setBusy(true);
+          setTimeout(() => setBusy(false), 1600);
+        }}
+      >
         Sign in
       </Button>
     </div>
@@ -347,7 +413,7 @@ export function States() {
         {VARIANTS.filter((v) => v !== "link").map((v) => (
           <StateRow key={v} label={v}>
             <StateCell>
-              <Button variant={v} size="lg" shortcut={["mod", "enter"]}>
+              <Button variant={v} shortcut={["mod", "enter"]}>
                 Send
               </Button>
             </StateCell>
@@ -408,6 +474,59 @@ export function States() {
           ))}
         </StateMatrix>
       ))}
+      <StateMatrix title="On or off × states" columns={["Rest", "Hover", "Focus", "Pressed", "Disabled"]}>
+        {(["selector", "ghost", "quiet"] as const).flatMap((v) =>
+          [false, true].map((on) => (
+            <StateRow key={`${v}-${on}`} label={`${v}, ${on ? "on" : "off"}`}>
+              {["", "hover", "focus", "pressed", "disabled"].map((force) => (
+                <StateCell key={force} id={`toggle-${v}-${on ? "on" : "off"}-${force || "rest"}`}>
+                  <Button
+                    variant={v}
+                    size="sm"
+                    pressed={on}
+                    disabled={force === "disabled"}
+                    {...(force && force !== "disabled" ? { "data-force": force } : {})}
+                  >
+                    Agents
+                  </Button>
+                </StateCell>
+              ))}
+            </StateRow>
+          )),
+        )}
+      </StateMatrix>
+      <StateSection title="Full width, at rest and busy">
+        <div className="flex w-320 flex-col gap-12">
+          <Button variant="primary" size="xl" fullWidth>
+            Sign in
+          </Button>
+          <Button variant="primary" size="xl" fullWidth loading>
+            Sign in
+          </Button>
+          <Button fullWidth loading>
+            Continue with email
+          </Button>
+        </div>
+      </StateSection>
+      <StateSection title="Quiet buttons on every ground">
+        <div className="flex flex-wrap gap-12">
+          {["bg-panel shadow-ring", "bg-raised shadow-xs", "bg-fill-1", "bg-fill-2"].map((ground) => (
+            <div key={ground} className={`flex gap-4 rounded-group p-12 ${ground}`}>
+              {["", "hover", "pressed"].map((force) => (
+                <Button
+                  key={force}
+                  variant="ghost"
+                  size="sm"
+                  icon={icons.more}
+                  aria-label="More actions"
+                  tooltip={false}
+                  {...(force ? { "data-force": force } : {})}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      </StateSection>
       <StateMatrix title="Clients' logos × states" columns={["Rest", "Hover", "Focus", "Pressed"]}>
         {CLIENTS.filter(({ client }) => hasLogo(client)).map(({ client, name }) => (
           <StateRow key={client} label={client}>

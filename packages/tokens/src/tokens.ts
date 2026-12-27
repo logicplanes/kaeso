@@ -11,6 +11,10 @@ export const neutral = {
   "fill-1": mode(brand.color.light.muted, brand.color.dark.muted),
   "fill-2": mode("#ebebeb", "#1c1c1c"),
   "fill-3": mode("#e0e0e0", "#262626"),
+  // What a control without a ground of its own shows under the pointer and under a press, on whatever it stands: the steps of
+  // fill-1 and fill-2 from the page, seen through.
+  "fill-over-1": mode("rgb(0 0 0 / 0.04)", "rgb(255 255 255 / 0.08)"),
+  "fill-over-2": mode("rgb(0 0 0 / 0.08)", "rgb(255 255 255 / 0.11)"),
   "line-subtle": mode("#f0f0f0", "#1f1f1f"),
   line: mode(brand.color.light.border, brand.color.dark.border),
   "line-strong": mode(brand.color.light.borderEmphasized, brand.color.dark.borderEmphasized),

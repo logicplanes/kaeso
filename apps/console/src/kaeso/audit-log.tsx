@@ -305,7 +305,13 @@ export function AuditLog({
         </div>
       )}
       {!phone && targetField}
-      <Button variant="selector" size="sm" pressed={!!filters.by_agents} onPressedChange={(on) => set({ by_agents: on || undefined, event: undefined })}>
+      <Button
+        variant="selector"
+        size="sm"
+        fullWidth={phone}
+        pressed={!!filters.by_agents}
+        onPressedChange={(on) => set({ by_agents: on || undefined, event: undefined })}
+      >
         {t("kaeso.audit.byAgents", "Agents")}
       </Button>
       <DateRangePicker

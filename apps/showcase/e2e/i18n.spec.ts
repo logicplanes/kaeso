@@ -3,9 +3,9 @@ import { open } from "./support";
 
 const SIDEBAR = { en: "Overview", de: "Übersicht", "zh-CN": "概览" } as const;
 const SOURCE = { en: "View source", de: "Quelltext ansehen", "zh-CN": "查看源码" } as const;
-const PRIMARY = {
-  de: ["Primär", "Tinte mit einem feinen Licht oben. Für die eine Aktion, für die eine Ansicht da ist."],
-  "zh-CN": ["主要", "墨色，顶部带一抹微光。用于视图存在意义所在的那一个操作。"],
+const BAR = {
+  de: ["In einer Leiste", "Neben Auswahlfeldern hat ein Filter, der an oder aus ist, deren Form und ein Kästchen zum Ankreuzen."],
+  "zh-CN": ["在工具栏中", "在选择框旁边，可开可关的筛选与其形状相同，并带有可勾选的方框。"],
 } as const;
 
 function failures(page: Page) {
@@ -30,12 +30,12 @@ test.describe("pages in every language", () => {
     });
 
     test(`/${lang} names and describes every example in ${lang}`, async ({ page }) => {
-      const [title, description] = PRIMARY[lang];
+      const [title, description] = BAR[lang];
       await open(page, `/${lang}/components/button/examples`);
-      const example = page.locator("#ex-variant-primary");
+      const example = page.locator("#ex-bar");
       await expect(example.getByRole("heading", { level: 2 })).toHaveText(title);
       await expect(example.getByText(description)).toBeVisible();
-      await expect(page.getByRole("heading", { level: 2, name: "Primary", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("heading", { level: 2, name: "In a bar", exact: true })).toHaveCount(0);
     });
 
     test(`/${lang} hydrates in ${lang} without a mismatch`, async ({ page }) => {
