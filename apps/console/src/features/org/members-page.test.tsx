@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { ORG, membership, roles, signedIn, whoAmI, withRights } from "~/test/fixtures";
-import { OTHER_USER, THIRD_USER, member, notifications, paged, roleGrant } from "~/test/fixtures/org";
+import { OTHER_USER, THIRD_USER, invite, member, notifications, paged, roleGrant } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 /** The search field's own clear circle, which shares its name with the empty state's Clear search. */
@@ -241,6 +241,30 @@ describe("organization members", () => {
     await user.click(screen.getByRole("tab", { name: "Members" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     expect(await screen.findByRole("button", { name: "Invite members" })).toBeInTheDocument();
+  });
+
+  it.each([
+    [[invite({ id: "inv_1", email: "grace@example.com" }), invite({ id: "inv_2", email: "lin@example.com" })], "Invites 2"],
+    [[], "Invites"],
+  ])("counts the open invitations on their tab, and shows no number for none", async (open, name) => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged(people));
+    on("GET", "orgs/:org/invites", paged(open));
+    await renderApp(PATH);
+    expect(await screen.findByRole("tab", { name })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["answer late", () => new Promise(() => {})],
+    ["can't be read", apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly.")],
+  ])("opens without the number when the invitations %s", async (_, invitations) => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged(people));
+    on("GET", "orgs/:org/invites", invitations);
+    await renderApp(PATH);
+    expect(await screen.findByRole("tab", { name: "Invites" }, { timeout: 4_000 })).toBeInTheDocument();
+    expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
+    expect(notifications().queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("sends the old invites address to the invites tab", async () => {

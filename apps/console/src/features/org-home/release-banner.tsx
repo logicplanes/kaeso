@@ -19,11 +19,11 @@ const firstSentence = (notes: string) =>
     .find((l) => l.length > 0) ?? "";
 
 export function ReleaseBanner() {
-  const { loading, releases, running } = useReleases();
+  const { loading, none, releases, running } = useReleases();
   const [dismissed, setDismissed] = useState(dismissedRelease);
   const latest = releases[0];
   if (loading) return <ReleaseBannerPending />;
-  if (!latest || latest.version === dismissed) return null;
+  if (none || !latest || latest.version === dismissed) return null;
   const art = isReleaseArtSpec(latest.art) ? latest.art : releaseArtFor(latest.version);
   const isNew = latest.version !== running?.version;
   return (

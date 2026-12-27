@@ -129,6 +129,27 @@ async fn next_check(app: &App) {
     tick(app).await;
 }
 
+/// One request to a model today, answered or failed.
+async fn requested(app: &App, owner: &Owner, model: &str, answered: bool) {
+    let projects = app
+        .get(&format!("/orgs/{}/projects", owner.org_id), &owner.cookie)
+        .await;
+    sqlx::query(
+        "INSERT INTO usage_daily (day, org_id, project_id, model_id, provider, requests, errors) \
+         VALUES ($1, $2, $3, $4, 'openai', 1, $5)",
+    )
+    .bind(kaeso_core::clock::Clock::now(&app.clock).date())
+    .bind(common::uuid(&owner.org_id))
+    .bind(common::uuid(
+        projects.body["data"][0]["id"].as_str().unwrap(),
+    ))
+    .bind(model)
+    .bind(i64::from(!answered))
+    .execute(&app.state.pg)
+    .await
+    .unwrap();
+}
+
 async fn notice(app: &App, owner: &Owner) -> bool {
     app.get("/auth/session", &owner.cookie).await.body["usage_report_notice"]
         .as_bool()
@@ -150,7 +171,14 @@ async fn nothing_is_sent_until_an_instance_admin_agrees_then_exactly_the_documen
     assert_eq!(before["stopped_by"], Value::Null);
     assert_eq!(before["next_at"], Value::Null);
     assert_eq!(before["notice"], true);
-    assert!(notice(&app, &owner).await);
+    assert!(!notice(&app, &owner).await, "nobody is asked during setup");
+    requested(&app, &owner, "gpt-5", false).await;
+    assert!(
+        !notice(&app, &owner).await,
+        "nor after a request that failed"
+    );
+    requested(&app, &owner, "claude-haiku-4-5", true).await;
+    assert!(notice(&app, &owner).await, "asked once one went through");
     assert_eq!(
         before["destination"],
         url.replace("/v1/releases.json", "/v1/reports")
@@ -394,6 +422,7 @@ async fn an_answer_holds_only_for_the_schema_it_was_given_for() {
     let (server, url) = release_server().await;
     let app = start(&s, &url, &[]).await;
     let owner = app.setup().await;
+    requested(&app, &owner, "gpt-5", true).await;
     for (enabled, what) in [(true, "a yes"), (false, "a no")] {
         sqlx::query("UPDATE usage_report SET enabled = $1, consent_schema = 1")
             .bind(enabled)

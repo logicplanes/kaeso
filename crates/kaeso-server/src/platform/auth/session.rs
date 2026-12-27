@@ -121,6 +121,7 @@ pub struct WhoAmI {
     #[doc = "Whether the console asks this instance admin about the anonymous\n\
         usage report: the configuration leaves it to instance admins and none\n\
         answered for the report's current schema (`instance/usage-report`).\n\
+        `false` until a first request went through.\n\
         Always `false` for everyone else."]
     pub usage_report_notice: bool,
     #[doc = "Whether the console's account menu offers Send feedback (`me/feedback`):\n\
@@ -207,11 +208,8 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
     let admin_sso = kaeso_store::pg::instance::admin_sso_org(&state.pg).await?;
     let can_administer_instance = session.is_instance_admin
         && policy_gap(session, managed, Area::Instance { admin_sso }).is_none();
-    let usage_report_notice = can_administer_instance
-        && crate::services::usage_report::notice(
-            &state.config,
-            &kaeso_store::pg::usage_report::get(&state.pg).await?,
-        );
+    let usage_report_notice =
+        can_administer_instance && crate::services::usage_report::asks(&state).await?;
     Ok(Json(WhoAmI {
         org_deletion: OrgDeletionPolicy {
             allowed: instance.org_deletion,

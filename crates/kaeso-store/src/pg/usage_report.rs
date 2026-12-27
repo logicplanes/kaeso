@@ -93,6 +93,16 @@ pub async fn record(
     Ok(())
 }
 
+/// Whether a request of an app or the Playground ever succeeded here; one that a source reports never
+/// went through Kaeso.
+pub async fn went_through(db: impl PgExecutor<'_>) -> Result<bool, StoreError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM usage_daily WHERE source_id IS NULL AND requests > errors) AS "any!""#
+    )
+    .fetch_one(db)
+    .await?)
+}
+
 // Rows external sources reported (`source_id`) are traffic the gateway never processed.
 pub async fn requests_on(db: impl PgExecutor<'_>, day: Date) -> Result<i64, StoreError> {
     Ok(sqlx::query_scalar!(

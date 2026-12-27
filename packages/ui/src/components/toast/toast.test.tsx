@@ -134,6 +134,63 @@ describe("toasts on a hidden tab", () => {
   });
 });
 
+// Base UI doesn't take the test window for its own, so these hold what it is told; it stops and starts the time by that.
+describe("notices behind a phone's menu", () => {
+  const start = (animationName: string) => {
+    const e = Object.assign(new Event("animationstart", { bubbles: true }), { animationName });
+    act(() => void screen.getByRole("region", { name: "Notifications" }).dispatchEvent(e));
+  };
+
+  it("have their time stopped while they wait, after each new one and each touch too, and started again afterwards", async () => {
+    vi.useFakeTimers();
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const heard: string[] = [];
+    const listen = (e: Event) => heard.push(e.type);
+    window.addEventListener("blur", listen, true);
+    window.addEventListener("focus", listen, true);
+    const touch = () => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      vi.runOnlyPendingTimers();
+    };
+    try {
+      render(<Toaster timeout={0} />);
+      start("k-toasts-return");
+      touch();
+      expect(heard, "nothing waits yet").toEqual([]);
+      start("k-toasts-wait");
+      expect(heard).toEqual(["blur"]);
+      act(() => void toast("Said meanwhile"));
+      expect(heard).toEqual(["blur", "blur"]);
+      act(touch);
+      expect(heard).toEqual(["blur", "blur", "blur"]);
+      start("k-toasts-return");
+      expect(heard).toEqual(["blur", "blur", "blur", "focus"]);
+      act(touch);
+      expect(heard).toHaveLength(4);
+    } finally {
+      window.removeEventListener("blur", listen, true);
+      window.removeEventListener("focus", listen, true);
+      focused.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("stay stopped when the menu closes in a window that is away", () => {
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const heard = vi.fn();
+    window.addEventListener("focus", heard, true);
+    try {
+      render(<Toaster />);
+      start("k-toasts-wait");
+      start("k-toasts-return");
+      expect(heard).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("focus", heard, true);
+      focused.mockRestore();
+    }
+  });
+});
+
 describe("the toast's close button", () => {
   it("sits at the end of a toast that stays and dismisses it, while a toast that leaves by itself has none", async () => {
     render(<Toaster />);

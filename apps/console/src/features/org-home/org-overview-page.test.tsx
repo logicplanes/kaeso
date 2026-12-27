@@ -100,6 +100,36 @@ describe("the organization overview", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent("40.4.2");
   });
 
+  it.each([
+    ["has no news on an install set up with the release it runs", false, [], null],
+    ["has no news while the gateway doesn't know that release yet", null, [], null],
+    ["has news on such an install once a newer release is out", false, ["40.5.0"], "Kaeso 40.5.0"],
+  ])("%s", async (_, updated, newer, news) => {
+    signedIn();
+    usage();
+    models(0);
+    const release = (version: string, published_at: string) => ({
+      version,
+      published_at,
+      prerelease: false,
+      notes: `Notes of ${version}.`,
+      url: "",
+      art: null,
+    });
+    on("GET", "me/whats-new", {
+      current: "40.4.2",
+      seen: "40.4.2",
+      releases: newer.map((v) => release(v, "2026-10-08T12:00:00Z")),
+      running: release("40.4.2", "2026-10-01T12:00:00Z"),
+      updated,
+    });
+    await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByRole("group", { name: "This organization at a glance" })).toBeInTheDocument();
+    // What's new opens by itself over a release nobody here saw, so the page behind it is hidden.
+    if (news) expect(await screen.findByRole("group", { name: "News", hidden: true })).toHaveTextContent(news);
+    else expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
+  });
+
   it("closes the release banner for good, until a newer release brings it back", async () => {
     signedIn();
     usage();

@@ -2692,6 +2692,30 @@
     outline-color: Highlight;
   }
 }
+/* A menu, a select or a popover on a phone comes up where the notices stand, and a long one leaves no room for them
+   anywhere: they wait until it is gone. The animations' names tell `Toaster` to stop their time meanwhile. */
+@keyframes k-toasts-wait {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes k-toasts-return {
+  from {
+    opacity: 0;
+  }
+}
+@media (pointer: coarse) and (max-width: 639px) {
+  .k-toast-viewport {
+    animation: k-toasts-return var(--k-duration-toast-in) var(--k-ease-standard);
+  }
+  /* Only the portals beside the notices' own are asked, before it and after it, not the whole page. */
+  [data-base-ui-portal]:has(~ [data-base-ui-portal] [class~="foot:phone-sheet"][data-open]) .k-toast-viewport,
+  [data-base-ui-portal]:has([class~="foot:phone-sheet"][data-open]) ~ [data-base-ui-portal] .k-toast-viewport {
+    opacity: 0;
+    pointer-events: none;
+    animation: k-toasts-wait var(--k-duration-fast) var(--k-ease-standard);
+  }
+}
 @utility toast-viewport-width {
   max-width: min(560px, calc(100vw - 32px));
 }

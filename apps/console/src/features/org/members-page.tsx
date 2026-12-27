@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Avatar, Badge, Button, Empty, List, Input, Select, Tabs, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
-import { orgMembersQuery } from "~/api/queries/orgs";
+import { invitesQuery, orgMembersQuery } from "~/api/queries/orgs";
 import { useMembership, useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { compareNames } from "~/format/collate";
@@ -36,6 +36,8 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
   const tab: OrgMembersTab = search.tab ?? "members";
   const roles = tab === "roles";
   const groups = tab === "groups";
+  // Someone just invited is under another tab, whose number says so.
+  const invited = useQuery({ ...invitesQuery(org, true), enabled: rights.has("members.view"), meta: { quiet: true } }).data?.length;
   const [draft, setDraft] = useState<RoleDraft | null>(search.create && roles ? emptyDraft : null);
   const [creatingGroup, setCreatingGroup] = useState(!!search.create && groups);
   const right = roles ? "roles.manage" : groups ? "members.rights.update" : "members.invite";
@@ -85,7 +87,9 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
         <Tabs.List aria-label={t("org.members.people", "People")}>
           <Tabs.Tab value="members">{common.members()}</Tabs.Tab>
           <Tabs.Tab value="groups">{t("org.groups.title", "Groups")}</Tabs.Tab>
-          <Tabs.Tab value="invites">{t("org.members.invites", "Invites")}</Tabs.Tab>
+          <Tabs.Tab value="invites" {...(invited ? { count: invited } : {})}>
+            {t("org.members.invites", "Invites")}
+          </Tabs.Tab>
           <Tabs.Tab value="roles">{t("org.members.roles", "Roles")}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="members">

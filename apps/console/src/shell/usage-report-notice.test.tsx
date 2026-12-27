@@ -6,6 +6,8 @@ import { notifications } from "~/test/fixtures/org";
 import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { act } from "@testing-library/react";
+import { sessionQuery } from "~/auth/session";
+import { queryClient } from "~/query";
 import { showWhatsNew } from "./whats-new-request";
 
 const PATH = `/orgs/${ORG}`;
@@ -28,17 +30,17 @@ describe("the usage report notice", () => {
     const { user } = await renderApp(PATH);
     const dialog = await screen.findByRole("dialog", { name: TITLE });
     expect(dialog).toHaveTextContent("Nothing is sent unless you agree.");
-    expect(within(dialog).getByText(/If you agree, Kaeso tells update\.kaeso\.app once a day which version runs here/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Once a day, Kaeso would tell update\.kaeso\.app which version runs here/)).toBeInTheDocument();
     expect(dialog).toHaveTextContent('"schema": 2');
     expect(dialog).not.toHaveTextContent("install");
     expect(dialog).toHaveTextContent('"requests": "1000-9999"');
-    expect(within(dialog).getByText(/Until an instance admin chooses, nothing is sent/)).toBeInTheDocument();
+    expect(within(dialog).getByText("You can change this any time under Instance › Updates.")).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent(/a week|Keep it on|Turn it off/);
     expect(within(dialog).getByRole("link", { name: /What's sent/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/usage-report");
     const decline = within(dialog).getByRole("button", { name: "Don't send" });
     const agree = within(dialog).getByRole("button", { name: "Send the report" });
     expect(agree.className).toBe(decline.className);
-    expect([agree, decline]).not.toContain(document.activeElement);
+    expect(dialog, "no answer is picked, and no ring stands anywhere").toHaveFocus();
     await user.click(decline);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: TITLE })).not.toBeInTheDocument());
     expect(requests("PATCH", "instance/usage-report").map((r) => r.body)).toEqual([{ enabled: false }]);
@@ -63,6 +65,20 @@ describe("the usage report notice", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: TITLE })).not.toBeInTheDocument());
     expect(requests("PATCH", "instance/usage-report")).toHaveLength(0);
+    cleanup();
+    await renderApp(PATH);
+    expect(await screen.findByRole("dialog", { name: TITLE })).toBeInTheDocument();
+  });
+
+  it("asks at the next visit when the first request went through while the console was open", async () => {
+    signedIn();
+    await renderApp(PATH);
+    await screen.findByRole("heading", { level: 1 });
+    on("GET", "auth/session", whoAmI({ usage_report_notice: true }));
+    await act(() => queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey }));
+    expect(queryClient.getQueryData(sessionQuery.queryKey)?.usage_report_notice).toBe(true);
+    expect(requests("GET", "instance/usage-report")).toHaveLength(0);
+    expect(screen.queryByRole("dialog", { name: TITLE })).not.toBeInTheDocument();
     cleanup();
     await renderApp(PATH);
     expect(await screen.findByRole("dialog", { name: TITLE })).toBeInTheDocument();

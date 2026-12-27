@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type AnimationEvent, type ReactNode, type Ref } from "react";
 import { Toast as BaseToast } from "@base-ui/react/toast";
 import { usePortalContainer } from "../../utils/portal-context.js";
 import { observeResize } from "../../utils/observe-resize.js";
@@ -234,12 +234,14 @@ function List({ limit, viewportRef }: { limit: number; viewportRef: Ref<HTMLDivE
   const { toasts } = BaseToast.useToastManager();
   const live = toasts.filter((item) => item.transitionStatus !== "ending");
   const [front, setFront] = useState<Front | null>(null);
+  const onAnimationStart = usePauseWhileWaiting(toasts.length);
   const t = useUiText();
   return (
     <BaseToast.Portal container={usePortalContainer()}>
       <BaseToast.Viewport
         ref={viewportRef}
         aria-label={t("toast.notifications", "Notifications")}
+        onAnimationStart={onAnimationStart}
         className="k-toast-viewport fixed right-0 bottom-safe-24 left-0 z-60 mx-auto h-0 w-full toast-viewport-width outline-none"
         style={{ ["--k-front-width" as string]: front ? `${front.width}px` : "auto", ["--k-front-radius" as string]: front?.radius }}
       >
@@ -256,13 +258,40 @@ export interface ToasterProps {
   timeout?: number | undefined;
 }
 
-// Base UI pauses toast timers while the window is blurred but not while the tab is hidden, which a phone's app
-// switcher or a minimised window does without a blur: tell it the same way the browser would.
+// Base UI pauses toast timers while the window is blurred, and only then: tell it the same way the browser would.
+const pauseTimers = () => window.dispatchEvent(new FocusEvent("blur"));
+const resumeTimers = () => window.dispatchEvent(new FocusEvent("focus"));
+
+/** Stops the time of notices that wait behind a phone's menu, those that come meanwhile too. The style sheet says when, by the animation it starts. */
+function usePauseWhileWaiting(count: number) {
+  const waits = useRef(false);
+  // Base UI hears the window only while there are notices, so one that comes to none has to be stopped by itself.
+  useEffect(() => {
+    if (count > 0 && waits.current) pauseTimers();
+  }, [count]);
+  // A touch outside the notices, such as one that scrolls the menu, starts their time again, right after this hears it.
+  useEffect(() => {
+    const again = () => void setTimeout(() => waits.current && pauseTimers());
+    window.addEventListener("pointerdown", again, true);
+    return () => window.removeEventListener("pointerdown", again, true);
+  }, []);
+  return (e: AnimationEvent<HTMLElement>) => {
+    if (e.animationName === "k-toasts-wait") {
+      waits.current = true;
+      pauseTimers();
+    } else if (e.animationName === "k-toasts-return" && waits.current) {
+      waits.current = false;
+      if (document.hasFocus()) resumeTimers();
+    }
+  };
+}
+
+// A hidden tab, which a phone's app switcher or a minimised window makes without a blur, pauses them too.
 function usePauseWhileHidden() {
   useEffect(() => {
     const onChange = () => {
-      if (document.visibilityState === "hidden") window.dispatchEvent(new FocusEvent("blur"));
-      else if (document.hasFocus()) window.dispatchEvent(new FocusEvent("focus"));
+      if (document.visibilityState === "hidden") pauseTimers();
+      else if (document.hasFocus()) resumeTimers();
     };
     document.addEventListener("visibilitychange", onChange);
     return () => document.removeEventListener("visibilitychange", onChange);

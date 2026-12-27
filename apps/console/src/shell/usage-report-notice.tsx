@@ -66,13 +66,13 @@ export default function UsageReportNotice({ onClose }: { onClose: () => void }) 
           <Text>
             {t(
               "shell.usageReport.text",
-              "If you agree, Kaeso tells {host} once a day which version runs here and roughly how much it's used, so its maintainers know which versions are still in use. It never sends an id, names, addresses, models, keys or content.",
+              "Once a day, Kaeso would tell {host} which version runs here and roughly how much it's used, so its maintainers know which versions are still in use. It never sends an id, names, addresses, models, keys or content.",
               { host: reportHost(r) },
             )}
           </Text>
           <CodeBlock title={t("shell.usageReport.preview", "This is all it would send")} lang="json" code={reportJson(r)} collapseAfter={0} wrap="phone" />
           <Text variant="small" tone="secondary">
-            {t("shell.usageReport.later", "Until an instance admin chooses, nothing is sent. You can change the choice any time under Instance › Updates.")}
+            {t("shell.usageReport.later", "You can change this any time under Instance › Updates.")}
           </Text>
         </div>
       </Dialog>

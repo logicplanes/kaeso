@@ -218,9 +218,12 @@ function MissingPartNotice() {
 const UsageReportNotice = lazyReady(() => import("./late-windows").then(async (late) => (await late.usageReportNotice()).default));
 
 // Here rather than beside What's new, so the shell's first load doesn't carry it; it waits until What's new has nothing
-// to show, so an upgraded install shows one dialog at a time.
+// to show, so an upgraded install shows one dialog at a time. The first request that goes through makes it due, often
+// while someone reads the answer: it asks only where it was due when the console opened, so at their next visit.
 function UsageReportNoticeHost() {
-  const pending = useSession().usage_report_notice;
+  const due = useSession().usage_report_notice;
+  const [dueAtOpening] = useState(due);
+  const pending = due && dueAtOpening;
   const news = useQuery({ ...whatsNewQuery, enabled: pending });
   const asked = useWhatsNewAsked();
   const [askedBefore] = useState(asked);

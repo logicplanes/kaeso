@@ -42,7 +42,7 @@ describe("invitations to the install", () => {
     signedIn();
     api();
     const { user } = await renderApp(PATH);
-    expect(screen.getByRole("tab", { name: "Invitations" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Invitations 2" })).toHaveAttribute("aria-selected", "true");
     expect(await within(await row("ada@example.com")).findByText(/Invited by Ada Okafor/)).toBeInTheDocument();
     expect(within(await row("ada@example.com")).getByText(/expires in/)).toBeInTheDocument();
     expect(await within(await row("lin@example.com")).findByText(/Invited by an instance admin/)).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe("invitations to the install", () => {
     api();
     const { user, router } = await renderApp("/settings/instance/users");
     await screen.findByRole("heading", { name: "Users", level: 1 });
-    await user.click(screen.getByRole("tab", { name: "Invitations" }));
+    await user.click(screen.getByRole("tab", { name: "Invitations 2" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "invites" }));
     await user.click(screen.getByRole("tab", { name: "Users" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));

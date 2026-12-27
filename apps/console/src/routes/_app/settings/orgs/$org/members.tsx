@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { inTime } from "~/api/in-time";
+import { invitesQuery } from "~/api/queries/orgs";
+import { loadedOrgRights } from "~/auth/session";
 import { GroupBody } from "~/features/org/group-sheet";
 import { MemberBody } from "~/features/org/member-sheet";
 import { OrgMembersPage, type OrgMembersSearch } from "~/features/org/members-page";
@@ -14,10 +17,12 @@ const membersSearch = (s: Record<string, unknown>): OrgMembersSearch => ({
 
 export const Route = createFileRoute("/_app/settings/orgs/$org/members")({
   validateSearch: membersSearch,
-  loader: ({ location }) => {
+  loader: async ({ location, context: { queryClient }, params: { org } }) => {
     const { member, group } = membersSearch(location.search);
     if (member) MemberBody.preload();
     if (group) GroupBody.preload();
+    // Its number stands on a tab with another behind it, which would move when it came later.
+    if (loadedOrgRights(queryClient, org).has("members.view")) await inTime(queryClient, { ...invitesQuery(org, true), retry: false });
   },
   component: Members,
 });
