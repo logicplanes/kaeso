@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Autocomplete, Combobox } from "./combobox.js";
+import { Combobox } from "./combobox.js";
 import { Field } from "../field/field.js";
 import { icons } from "../../icons/vocabulary.js";
 
@@ -132,31 +132,5 @@ describe("Combobox right to left", () => {
       expect(field).toHaveClass(end);
       expect(within(field as HTMLElement).getByRole("button", { name: "Show options" })).toHaveClass("size-28");
     }
-  });
-});
-
-describe("Autocomplete, deprecated", () => {
-  it("suggests values and keeps any text", async () => {
-    const onChange = vi.fn();
-    render(
-      <Autocomplete label="Model" suggestions={["gpt-5", "gpt-5-mini", "claude-sonnet-4-5"]} onValueChange={onChange} leadingIcon={icons.model} name="model" />,
-    );
-    const input = screen.getByRole("combobox", { name: "Model" });
-    await userEvent.type(input, "gpt");
-    const options = await screen.findAllByRole("option");
-    expect(options.map((o) => o.textContent)).toEqual(["gpt-5", "gpt-5-mini"]);
-    await userEvent.click(options[1]!);
-    expect(onChange).toHaveBeenLastCalledWith("gpt-5-mini");
-  });
-
-  it("follows a controlled value inside a Field", () => {
-    render(
-      <Field label="Region" error="Unknown region.">
-        <Autocomplete suggestions={["eu-west-1"]} value="mars-1" disabled data-force="focus" id="region" />
-      </Field>,
-    );
-    expect(screen.getByRole("combobox", { name: "Region" })).toHaveValue("mars-1");
-    render(<Autocomplete aria-label="Plain" suggestions={[]} defaultValue="draft" size="sm" className="w-200" />);
-    expect(screen.getByRole("combobox", { name: "Plain" })).toHaveValue("draft");
   });
 });

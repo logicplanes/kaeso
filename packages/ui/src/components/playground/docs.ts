@@ -111,6 +111,7 @@ export const docs = {
     description:
       "A model from a catalogue of any size, by its name: a button that opens a searchable list, grouped by provider, connected ones first and recent models on top, with a filter for one provider. Each row shows the name, the id where it says something the name doesn't, what the model can do, its context and its price. With `multiple` the chosen ones stand on the field as chips; with `wholeProviders` a provider can be chosen with every model it has. Deprecated models wait behind a switch, and come by themselves when a search finds nothing else.",
     props: {
+      error: "The error message, shown under the control in the danger color; it marks the control invalid and is read out with its description.",
       description: "One sentence of help under the control.",
       label: "The visible label.",
       layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
@@ -145,10 +146,6 @@ export const docs = {
       value: "The chosen model, or models with `multiple`, when you control it.",
       wholeProviders:
         "With `multiple`: whole providers can be chosen beside single models, and `value` is `{ providers, models }`. Choosing a provider drops its models, which it already covers.",
-    },
-    deprecated: {
-      error:
-        "Errors are toasts, never text under a field: `error` marks the control invalid and stays its description for screen readers, but isn't drawn. Pass `invalid` and toast the message.",
     },
   },
   ParameterPanel: {

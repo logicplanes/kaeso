@@ -1,6 +1,6 @@
 import { createRef, useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Toolbar } from "./toolbar.js";
 import { FilterChip } from "../filter-chip/filter-chip.js";
@@ -9,7 +9,6 @@ import { Tabs } from "../tabs/tabs.js";
 import { Button } from "../button/button.js";
 import { Input } from "../input/input.js";
 import { Combobox } from "../combobox/combobox.js";
-import { phone } from "../../../test/phone.js";
 import { matchesOn } from "../../../test/screen.js";
 import { InsetContent } from "../../utils/inset.js";
 import { icons } from "../../icons/vocabulary.js";

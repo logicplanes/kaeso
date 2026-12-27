@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { ProviderPicker } from "./provider-picker.js";
 import { RolePicker } from "./role-picker.js";
 import { Select } from "../select/select.js";
-import { Combobox, Autocomplete } from "../combobox/combobox.js";
+import { Combobox } from "../combobox/combobox.js";
 import { FilterChip } from "../filter-chip/filter-chip.js";
 import { Toolbar } from "../toolbar/toolbar.js";
 import { DisplayOptions } from "../display-options/display-options.js";
@@ -100,7 +100,7 @@ describe("Combobox", () => {
     expect(screen.getByRole("combobox", { name: "Models" }).closest(".material-field")).toHaveClass("min-h-32");
   });
   it("pads a leading icon by the field's size", () => {
-    const { container } = render(<Autocomplete aria-label="Path" size="sm" leadingIcon={icons.search} suggestions={[]} />);
+    const { container } = render(<Combobox freeText aria-label="Path" size="sm" leadingIcon={icons.search} options={[]} />);
     expect(container.querySelector(".material-field")).toHaveClass("ps-10");
   });
 });

@@ -1678,7 +1678,6 @@
   "Any text is the value, and the options only suggest: choosing one writes its `value` into the field. Not with `multiple`.": "任意文本都可作为值，选项仅供参考：选择某项会将其 `value` 写入字段。不可与 `multiple` 同用。",
   "An icon at the start of the input, in place of the magnifier.": "输入框开头的图标，取代放大镜。",
   "Can be read, selected and copied, not changed: no arrow, and no crosses on the chips.": "可阅读、选中和复制，但不能更改：没有箭头，标签上也没有叉号。",
-  "A day, a period or a time of day: when a key expires, which days a chart shows, when a report is sent.": "一天、一段时间或一个时刻：密钥何时过期、图表显示哪些天、报告何时发送。",
   "A few periods that are all worth seeing": "少数几个都值得显示的时间段",
   "Answers such as “In 30 days” or “Never”": "“30 天后”或“永不”之类的答案",
   "A number of days": "天数",
@@ -2399,5 +2398,7 @@
   "What one point or comma alone before three digits is, where the language would guess wrong: `decimal` in a price, a factor or a share, so 1.125 pasted from another language's page stays 1.125, `thousands` in a count of tokens. Without it the language decides.": "当语言会猜错时，说明三位数字前单独的一个点或逗号的含义：价格、系数或占比用 `decimal`，这样从其他语言页面粘贴的 1.125 仍为 1.125；Token 数量用 `thousands`。不设置时由语言决定。",
   "The height: `sm` on a page, in bars and rows, `md` in forms and dialogs, `xl` on a page of its own such as sign-in, `xs` inside a row.": "高度：`sm` 用于页面、工具栏和行，`md` 用于表单和对话框，`xl` 用于登录等独立页面，`xs` 用于行内。",
   "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for bars and rows, `selector` for a filter that is on or off, `danger-secondary` for what opens the question before something is lost and `danger` for its answer, `link` inside a sentence. At the end of a section's heading or a settings row, a ghost or quiet button ends on the edge with its word or icon.": "`primary` 用于视图的唯一主要操作，`secondary` 用于其他操作，`ghost` 和 `quiet` 用于工具栏和行，`selector` 用于可开可关的筛选，`danger-secondary` 用于打开丢失数据前的确认，`danger` 用于确认本身，`link` 用于句子中。在分区标题或设置行的末尾，ghost 或 quiet 按钮以其文字或图标对齐边缘。",
-  "The size and what it is for. A title that wraps has lines of about one length.": "字号及其用途。换行的标题各行长度大致相同。"
+  "The size and what it is for. A title that wraps has lines of about one length.": "字号及其用途。换行的标题各行长度大致相同。",
+  "A day or a period: when a key expires, which days a chart shows.": "一天或一段时间：密钥何时过期、图表显示哪些天。",
+  "A time of day, for what happens daily": "一个时刻，用于每天发生的事"
 }

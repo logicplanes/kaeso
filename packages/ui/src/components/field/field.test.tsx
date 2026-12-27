@@ -13,7 +13,6 @@ import { Textarea } from "../input/textarea.js";
 import { Radio, RadioGroup } from "../radio/radio.js";
 import { Select } from "../select/select.js";
 import { Field, Fieldset } from "./field.js";
-import { withField } from "./use-field-control.js";
 
 describe("labels", () => {
   it("Input's label names its input", () => {
@@ -191,12 +190,6 @@ describe("a message that comes and goes", () => {
     expect(screen.getByRole("textbox")).toHaveFocus();
     expect(screen.getByText("lin@example.com")).toBeInTheDocument();
     expect(screen.getByRole("textbox")).toHaveAccessibleDescription(/^Enter an email address\./);
-  });
-
-  it("wraps a control by hand as before", () => {
-    render(<>{withField({ label: "Name", id: "name" }, <input id="name" />)}</>);
-    expect(screen.getByLabelText("Name")).toBeInstanceOf(HTMLInputElement);
-    expect(withField({}, "control")).toBe("control");
   });
 });
 

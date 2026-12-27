@@ -98,6 +98,7 @@ export const docs = {
     description:
       "Choosing a provider from any number of them, connected ones first with their key counts, then the rest from A to Z, each with its mark. Tiles for a dialog's first step, a pill for forms and toolbars, or a list that is always open. More than nine can be searched, by name, by id and by what else people call them, such as Claude for Anthropic.",
     props: {
+      error: "The error message, shown under the control in the danger color; it marks the control invalid and is read out with its description.",
       description: "One sentence of help under the control.",
       label: "The visible label.",
       layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
@@ -123,10 +124,6 @@ export const docs = {
       ordered: "Keeps the providers in the order given instead of A to Z, for a list whose last entry, such as “Other”, must stay last.",
       size: "Select only: the height of the pill.",
       value: "The chosen provider's id, when you control it.",
-    },
-    deprecated: {
-      error:
-        "Errors are toasts, never text under a field: `error` marks the control invalid and stays its description for screen readers, but isn't drawn. Pass `invalid` and toast the message.",
     },
   },
   RequestTimeline: {
@@ -165,29 +162,6 @@ export const docs = {
       roles: "The roles to choose from.",
       size: "The height of the control.",
       value: "The chosen role's id, when you control it.",
-    },
-  },
-  ScopePicker: {
-    description:
-      "Deprecated: a ModelPicker with `multiple`, `wholeProviders` and `fullWidth` is the same field. Every request, or any mix of providers and models.",
-    props: {
-      description: "One sentence of help under the control.",
-      error: "A message under the control that says what is wrong with the choice.",
-      label: "The visible label.",
-      layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
-      optional: "Adds “Optional” to the label, for forms where most fields are required.",
-      required: "Marks it as required in a form.",
-      "aria-label": "What the picker is for, when there is no visible label; it names the pill and the list.",
-      defaultValue: "The providers and models chosen at first, when you don't control the value.",
-      disabled: "Turns it off: the list doesn't open and the chips can't be removed.",
-      everyLabel: 'The first option and the pill\'s text while nothing is chosen, such as "Every provider and model"; choosing it clears the choice.',
-      models:
-        "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show once chosen, or behind the list's Show deprecated switch.",
-      onValueChange: "Called with the chosen provider ids and model values. Choosing a provider drops its models, which it already covers.",
-      providers:
-        "The providers to offer: id, name, whether the organization has connected it, which lists it first, and whether it shows only once searched for.",
-      size: "The height of the pill.",
-      value: "The chosen provider ids and model values, when you control them.",
     },
   },
   SecretReveal: {
