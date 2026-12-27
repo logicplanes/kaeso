@@ -50,11 +50,21 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
         stop: stop::Stop::default(),
         steps: local::Steps::default(),
     };
-    let mut ends = stop::Ends::listen(local::changes_an_install(matches), out.events);
+    let mut ends = stop::Ends::listen(
+        local::changes_an_install(matches) || local::shows_logs(matches),
+        out.events,
+    );
     let mut command = std::pin::pin!(commands::run(&ctx, matches));
     tokio::select! {
         reply = &mut command => return reply,
         () = ends.next() => {}
+    }
+    if local::shows_logs(matches) {
+        local::cancel_docker();
+        tokio::select! {
+            _ = &mut command => {}
+            () = local::docker_is_quiet() => {}
+        }
     }
     if local::ends_with_interrupt(matches) {
         return Ok(output::Reply::nothing());

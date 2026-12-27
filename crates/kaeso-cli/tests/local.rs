@@ -162,6 +162,7 @@ case "$*" in
   "compose logs --no-log-prefix --tail 15 gateway")
     [ "$(migrated)" = 20260101000000 ] || echo "Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration $(migrated) is unknown to this version); run that version or newer" ;;
   "compose logs "*)
+    at logs
     echo 'gateway-1  | {"level":"INFO","message":"listening"}'
     echo 'caddy-1    | serving'
     [ ! -f "$state/interrupted" ] || exit "$(cat "$state/interrupted")" ;;
@@ -1485,6 +1486,8 @@ async fn an_engine_that_opens_local_ports_to_the_network_is_named_at_install() {
     assert!(!again.err.contains("Docker 27.5.1"));
 }
 
+#[path = "local/apps.rs"]
+mod apps;
 #[path = "local/events.rs"]
 mod events;
 #[path = "local/looking.rs"]

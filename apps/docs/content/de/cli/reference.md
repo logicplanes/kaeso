@@ -481,7 +481,7 @@ Zeigt, welches Docker auf diesem Rechner ist, ob Kaeso darin laufen kann und wel
 
 Alias: `rm` · Option: `--yes`, `-y`
 
-Löscht eine Installation mit all ihren Daten und nimmt sie von Ihrer Liste. In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben; `--yes` überspringt die Frage. Ohne Terminal oder mit `--json` löscht er nur mit `--yes`.
+Löscht eine Installation mit all ihren Daten und nimmt sie von Ihrer Liste. In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben; `--yes` überspringt die Frage. Ohne Terminal oder mit `--json` löscht er nur mit `--yes`. Mit `--yes` zählt nur der eigene Name der Installation, nicht der einer Instanz Ihrer Liste.
 
 ## Der Befehl selbst
 
@@ -594,7 +594,7 @@ kaeso --json --events up
 - **`note`** nennt etwas Wissenswertes, das den Befehl nicht aufhält.
 - **`done`** oder **`failed`** kommt zuletzt. `data` ist, was `--json` ohne `--events` ausgibt, und `error` das Objekt von oben mit `reason` und `details`.
 
-Übergehen Sie Ereignisse, Schritte, Gründe und Felder, die Sie nicht kennen; spätere Versionen fügen welche hinzu. Nur `data` enthält den Einrichtungslink, und keine Zeile ein Passwort oder einen Schlüssel. `kaeso up` gibt bei jedem Start einen neuen Link aus, bis es den ersten Benutzer gibt.
+Übergehen Sie Ereignisse, Schritte, Gründe und Felder, die Sie nicht kennen; spätere Versionen fügen welche hinzu. Nennen Sie eine Installation bei ihrem eigenen Namen: Mit `--events` zählt der Name einer Instanz Ihrer Liste nicht. Nur `data` enthält den Einrichtungslink, und keine Zeile ein Passwort oder einen Schlüssel. `kaeso up` gibt bei jedem Start einen neuen Link aus, bis es den ersten Benutzer gibt.
 
 Die Schritte sind `docker`, `release`, `images`, `settings`, `databases`, `gateway` und `answer`, in dieser Reihenfolge. `kaeso down` hat `stop` und `kaeso local remove` hat `delete`.
 

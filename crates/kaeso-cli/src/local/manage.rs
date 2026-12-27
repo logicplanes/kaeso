@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 use std::time::Duration;
@@ -16,7 +17,9 @@ use super::docker::Stopped;
 use super::install::{self, Install};
 use super::progress::Database;
 use super::steps::Step;
-use super::{chosen, docker, home, latest, many, named, of_instance, root, string, updater};
+use super::{
+    Names, chosen, chosen_by, docker, home, latest, many, named, of_instance, root, string, updater,
+};
 
 pub(super) const GATEWAY: &str = "gateway";
 const PROJECT_LABEL: &str = "com.docker.compose.project";
@@ -945,28 +948,44 @@ pub(super) async fn logs(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     };
     if !ctx.out.json {
         args.extend(wanted);
-        let code = docker::pass(Some(&install.dir), &args, false).await?;
-        return match failed(code) {
-            Some(failure) => Err(failure),
+        let mut shown = docker::shown(&install.dir, &args, ctx.out.interactive)?;
+        return match shown.until_read(&Cell::new(false)).await? {
+            Some(status) => failed(status.code()).map_or_else(|| Ok(Reply::nothing()), Err),
             None => Ok(Reply::nothing()),
         };
     }
     args.push("--no-color".to_owned());
     args.extend(wanted);
-    let mut child = docker::piped(&install.dir, &args)?;
-    if let Some(stdout) = child.stdout.take() {
+    let mut shown = docker::piped(&install.dir, &args)?;
+    let lines = shown.stdout();
+    let unread = Cell::new(false);
+    let written = async {
+        let Some(stdout) = lines else {
+            return;
+        };
         let mut lines = BufReader::new(stdout).lines();
         while let Ok(Some(line)) = lines.next_line().await {
             if writeln!(std::io::stdout(), "{}", log_line(&line)).is_err() {
-                break;
+                unread.set(true);
+                return;
             }
         }
+    };
+    let mut written = std::pin::pin!(written);
+    let mut whole = false;
+    let ended = {
+        let mut ended = std::pin::pin!(shown.until_read(&unread));
+        loop {
+            tokio::select! {
+                ended = &mut ended => break ended?,
+                () = &mut written, if !whole => whole = true,
+            }
+        }
+    };
+    if ended.is_some() && !whole {
+        written.await;
     }
-    let status = child
-        .wait()
-        .await
-        .map_err(|e| Failure::failed(e.to_string()))?;
-    match failed(status.code()) {
+    match ended.and_then(|status| failed(status.code())) {
         Some(failure) => Err(failure),
         None => Ok(Reply::nothing()),
     }
@@ -1071,9 +1090,14 @@ fn kept() -> Failure {
 }
 
 pub(super) async fn remove(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
+    let by = if matches.get_flag("yes") {
+        Names::Own
+    } else {
+        Names::of(ctx)
+    };
     let install = match string(matches, "name") {
-        Some(name) => named(ctx, &install::all(&root(ctx))?, name)?,
-        None => chosen(ctx)?,
+        Some(name) => named(ctx, &install::all(&root(ctx))?, name, by)?,
+        None => chosen_by(ctx, by)?,
     };
     ctx.steps.expect(&ctx.out, &Step::DELETE);
     let name = install.name.clone();

@@ -481,7 +481,7 @@ Shows which Docker is on this machine, whether Kaeso can run in it, and the firs
 
 Alias: `rm` · option: `--yes`, `-y`
 
-Deletes an install with all of its data and takes it off your list. On a terminal, the command asks you to type the install's name; `--yes` skips the question. Without a terminal, or with `--json`, it deletes only with `--yes`.
+Deletes an install with all of its data and takes it off your list. On a terminal, the command asks you to type the install's name; `--yes` skips the question. Without a terminal, or with `--json`, it deletes only with `--yes`. With `--yes`, the name must be the install's own; the name of an instance in your list doesn't count.
 
 ## The command itself
 
@@ -594,7 +594,7 @@ kaeso --json --events up
 - **`note`** says something worth knowing that doesn't stop the command.
 - **`done`** or **`failed`** comes last. `data` is what `--json` prints without `--events`, and `error` the object above with `reason` and `details`.
 
-Ignore events, steps, reasons and fields you don't know; later versions add some. Only `data` holds the setup link, and no line a password or key. `kaeso up` gives a new link at every start until the first user exists.
+Ignore events, steps, reasons and fields you don't know; later versions add some. Name an install by its own name: with `--events`, the name of an instance in your list doesn't count. Only `data` holds the setup link, and no line a password or key. `kaeso up` gives a new link at every start until the first user exists.
 
 The steps are `docker`, `release`, `images`, `settings`, `databases`, `gateway` and `answer`, in this order. `kaeso down` has `stop`, and `kaeso local remove` has `delete`.
 

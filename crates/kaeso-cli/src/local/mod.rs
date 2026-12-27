@@ -362,14 +362,32 @@ fn of_instance<'a>(installs: &'a [Install], instance: &Instance) -> Option<&'a I
     })
 }
 
+// Which names count. An app that acts on an install, or a command that deletes one without a
+// question, must not reach another one because an instance of the list has the name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Names {
+    Own,
+    AndInstances,
+}
+
+impl Names {
+    fn of(ctx: &Ctx) -> Names {
+        if ctx.out.events {
+            Names::Own
+        } else {
+            Names::AndInstances
+        }
+    }
+}
+
 // An install is named by its own name, or by the instance of the list that has its address.
-fn named(ctx: &Ctx, installs: &[Install], wanted: &str) -> Outcome<Install> {
+fn named(ctx: &Ctx, installs: &[Install], wanted: &str, by: Names) -> Outcome<Install> {
     let lower = wanted.trim().to_lowercase();
     if let Some(install) = installs.iter().find(|install| install.name == lower) {
         return Ok(install.clone());
     }
-    let list = ctx.store.load()?;
-    if let Ok(instance) = list.find(wanted)
+    if by == Names::AndInstances
+        && let Ok(instance) = ctx.store.load()?.find(wanted)
         && let Some(install) = of_instance(installs, instance)
     {
         return Ok(install.clone());
@@ -396,9 +414,13 @@ fn named(ctx: &Ctx, installs: &[Install], wanted: &str) -> Outcome<Install> {
 // --instance or KAESO_INSTANCE first, then the current instance when it runs here, then the
 // only install there is.
 fn chosen(ctx: &Ctx) -> Outcome<Install> {
+    chosen_by(ctx, Names::of(ctx))
+}
+
+fn chosen_by(ctx: &Ctx, by: Names) -> Outcome<Install> {
     let installs = install::all(&root(ctx))?;
     if let Some(wanted) = &ctx.chosen {
-        return named(ctx, &installs, wanted);
+        return named(ctx, &installs, wanted, by);
     }
     let list = ctx.store.load()?;
     if let Some(install) = list.current().and_then(|c| of_instance(&installs, c)) {
@@ -476,6 +498,11 @@ fn many(matches: &ArgMatches, name: &str) -> Vec<String> {
         .get_many::<String>(name)
         .map(|values| values.cloned().collect())
         .unwrap_or_default()
+}
+
+// Docker's command must not go on after it.
+pub fn shows_logs(matches: &ArgMatches) -> bool {
+    matches.subcommand_name() == Some("logs")
 }
 
 pub fn ends_with_interrupt(matches: &ArgMatches) -> bool {
