@@ -42,13 +42,16 @@ export function readIcons(root) {
   const library = "../../packages/ui/src/icons/";
   const own = existsSync(join(root, library, "meanings.ts"));
   const names = vocabulary(read(`${library}vocabulary.ts`));
-  const meanings = value(constant(read(own ? `${library}meanings.ts` : "src/lib/icon-meanings.ts"), "iconMeanings"));
+  const from = own ? `${library}meanings.ts` : "src/lib/icon-meanings.ts";
+  const meanings = value(constant(read(from), "iconMeanings"));
   const words = value(constant(read("src/lib/icon-words.ts"), "iconWords"));
   // Until the library marks them itself: two names for a drawing that another name already has.
   const twice = own ? [] : ["switcher", "reveal"];
-  return iconEntries(
+  const entries = iconEntries(
     names.filter((name) => !twice.includes(name)),
     meanings,
     words,
   );
+  // Where the meanings were read, as the repository names it.
+  return { ...entries, from: join("apps/showcase", from) };
 }

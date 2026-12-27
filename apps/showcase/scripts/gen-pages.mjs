@@ -186,12 +186,9 @@ if (unindexed.length) {
 }
 writeFileSync(join(genDir, "search.json"), `${JSON.stringify(search)}\n`);
 
-const { icons: iconList, missing: unexplained } = readIcons(root);
+const { icons: iconList, missing: unexplained, from: meaningsFile } = readIcons(root);
 if (unexplained.length) {
-  writeSync(
-    2,
-    `docs: ${unexplained.length} icons without a word on what they mean; say it in packages/ui/src/icons/meanings.ts:\n  ${unexplained.join("\n  ")}\n`,
-  );
+  writeSync(2, `docs: ${unexplained.length} icons without a word on what they mean; say it in ${meaningsFile}:\n  ${unexplained.join("\n  ")}\n`);
   process.exit(1);
 }
 writeFileSync(join(genDir, "icons.json"), `${JSON.stringify(iconList)}\n`);

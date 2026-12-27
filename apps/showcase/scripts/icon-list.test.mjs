@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,7 +34,9 @@ test("a new icon nobody has explained is named, so that the build can stop", () 
 });
 
 test("the library's own icons are all explained, each once", () => {
-  const { icons, missing } = readIcons(join(dirname(fileURLToPath(import.meta.url)), ".."));
+  const showcase = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const { icons, missing, from } = readIcons(showcase);
+  assert.ok(existsSync(join(showcase, "../..", from)), `${from} is where the meanings are`);
   assert.deepEqual(missing, []);
   assert.equal(new Set(icons.map((i) => i.name)).size, icons.length);
   assert.ok(icons.length > 100);
