@@ -73,7 +73,7 @@ The components do this by themselves; a page chooses what goes into a row and wh
 
 - **Text in running text.** A link or an inline copyable value inside a sentence keeps its 2 to 4px of hit padding around the text. It is part of the line, not a box.
 - **Controls inside a box on the gutter.** Inside a box that already sits on the gutter, such as a table's header cell, a settings group's header or a banner, a control may use that box's own padding and keep its label on the box's text line: a column's sort button keeps its label on the column's edge.
-- **A quiet button at the end of a heading's line.** Its word ends on the line's edge, where everything under it ends, and only its hover fill reaches 12px beyond (`PageHeader`'s and `Section`'s `actions`, a settings row's control).
+- **A quiet button at the end of a heading's line.** Its word ends on the line's edge, where everything under it ends, and only its hover fill reaches 12px beyond (`PageHeader`'s and `Section`'s `actions`, a dashboard card's, a settings row's control). A quiet icon there ends on it with its drawing.
 - **Pane dividers.** Hairlines that split the panel into panes, such as the playground's columns, run from edge to edge; each pane keeps the gutter inside it.
 - **The wordmark** sits 28px in and 28px down in the sidebar and on sign-in screens, on the sidebar's content line. On the phone bar it sits on the page's 16px gutter (an app with places gives that spot to the sidebar's switcher, `AppFrame`'s `phoneLead`, whose avatar stands on the gutter, its box reaching 12px beyond), and on a sign-in screen narrower than 640px on the form's 16px gutter, like everything under it.
 
@@ -90,6 +90,8 @@ The components do this by themselves; a page chooses what goes into a row and wh
 - Facts about one thing (`KeyValue`) stand in rows of 32px without lines, and all their values start on one edge: the column of labels is a share of the width, so the lists of a sheet share it. A value shows whole; nothing is cut to keep a row low.
 - An action on a section's rows stands on the heading's line at the right, as a quiet icon; one that belongs to a single row stands in that row.
 - In settings rows lists to choose from are 240px wide, 120px in a group whose choices are all one short word (`fields="narrow"`), and never as wide as the chosen word. What can only be read is plain grey text (`value`), without a frame or a colour.
+- A card of a dashboard has one way to the rest at the end of its heading's line: "All 7", with the number there and not in the heading, so the heading stands still while the rows load; the page's name where that page is called something else ("Audit log"). Its cards end together in a row and a short list leaves room at its foot; where they stand one under the other, it ends with its last row.
+- A ranking's bar lies behind the name and ends before the figures: they stand on clean ground in columns, and the largest row is a bar like the others, not a chosen row. A row that leads to a page is a link.
 
 ## Numbers and truncation
 

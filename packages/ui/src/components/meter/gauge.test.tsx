@@ -14,11 +14,11 @@ describe("a gauge Meter", () => {
     expect(container.querySelectorAll("line")).toHaveLength(1);
   });
 
-  it("turns to warning from the lowest threshold and to danger when full", () => {
-    const { container, rerender } = render(<Meter shape="gauge" aria-label="Budget" value={0.6} thresholds={[0.9, 0.5]} label="of $500.00 budget" />);
+  it("turns to warning at 80%, whatever its thresholds, and to danger when full", () => {
+    const { container, rerender } = render(<Meter shape="gauge" aria-label="Budget" value={0.8} thresholds={[0.9, 0.5]} label="of $500.00 budget" />);
     expect(arc(container)).toBe("var(--k-warning)");
     expect(screen.getByText("Near the limit")).toHaveClass("text-fg");
-    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "60%, of $500.00 budget, Near the limit");
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "80%, of $500.00 budget, Near the limit");
     rerender(<Meter shape="gauge" aria-label="Budget" value={1.3} valueLabel="$650.00" />);
     expect(arc(container)).toBe("var(--k-danger)");
     expect(screen.getByRole("meter")).toHaveTextContent("$650.00");

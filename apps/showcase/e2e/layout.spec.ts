@@ -244,6 +244,84 @@ test("a dashboard spreads its cells by its own width, keeps its metrics on one r
   expect(narrow).toMatchObject({ columns: 1, tabRows: 1, cut: [] });
   expect(narrow.fullWidth).toBe(narrow.cells);
   const wide = await at(1000);
-  expect(wide).toMatchObject({ columns: 12, tabRows: 1, cut: [] });
+  expect(wide).toMatchObject({ columns: 2, tabRows: 1, cut: [] });
   expect(wide.fullWidth).toBeLessThan(wide.cells);
+});
+
+test("what ends the line of a dashboard card's heading ends where its rows and figures do, a word as well as an icon", async ({ page }) => {
+  await open(page, "/components/dashboard/examples");
+  const grid = page.getByRole("group", { name: "Usage in the period" }).first();
+  const right = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().right;
+  };
+  const icon = await grid.getByRole("button", { name: "View as table" }).locator("svg").evaluate((el) => el.getBoundingClientRect().right);
+  const lead = await grid.getByRole("tablist").evaluate((el) => el.closest("section")!.getBoundingClientRect().right);
+  expect(lead - icon).toBeCloseTo(20, 0);
+  const word = await grid.getByRole("button", { name: "All 7" }).evaluate(right);
+  const figure = await grid.getByRole("list", { name: "Models by requests" }).getByRole("link").first().evaluate((el) => el.getBoundingClientRect().right - 12);
+  expect(word).toBeCloseTo(figure, 0);
+});
+
+test("a ranking's bars end before its figures, which stand in columns, and a narrow one gives the share's room to the name", async ({ page }) => {
+  await open(page, "/components/rank-list/examples");
+  const list = page.getByRole("list", { name: "Models by requests" });
+  const rows = () =>
+    list.locator("li").evaluateAll((items) =>
+      items.map((li) => {
+        const cells = [...li.querySelectorAll<HTMLElement>(":scope > a > span:not([aria-hidden])")].map((c) => c.getBoundingClientRect());
+        return { bar: li.querySelector(".width-motion")!.getBoundingClientRect().right, name: cells[0]!.width, ends: cells.map((c) => Math.round(c.right)), figures: cells[1]! };
+      }),
+    );
+  const wide = await rows();
+  for (const row of wide) {
+    expect(row.bar).toBeLessThan(row.figures.left);
+    expect(row.ends.slice(1), "every column ends where the first row's does").toEqual(wide[0]!.ends.slice(1));
+  }
+  await expect(list.getByText("53%")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(list.getByText("53%")).toBeHidden();
+  await expect(list.getByText("31,425")).toBeVisible();
+  for (const row of await rows()) expect(row.name).toBeGreaterThan(140);
+});
+
+for (const at of ["", "/de", "/zh-CN"])
+  test(`a share bar's parts stand whole on one line or in rows that end with the bar ${at}`, async ({ page }) => {
+    await open(page, `${at}/components/share-bar`);
+    const bar = page.getByRole("img", { name: /^Tokens?[:：]/ }).first();
+    const legend = bar.locator("xpath=../../ul");
+    await legend.scrollIntoViewIfNeeded();
+    const stands = async () => {
+      const end = (await bar.boundingBox())!;
+      const items = await legend.locator("li").evaluateAll((all) =>
+        all.map((li) => {
+          const box = li.getBoundingClientRect();
+          const words = [...li.querySelectorAll<HTMLElement>("span")];
+          return { top: Math.round(box.top), right: Math.round(box.right), cut: words.some((w) => w.scrollWidth > w.clientWidth && getComputedStyle(w).overflow !== "visible") };
+        }),
+      );
+      expect(items).toHaveLength(5);
+      return {
+        cut: items.filter((i) => i.cut).length,
+        lines: new Set(items.map((i) => i.top)).size,
+        inside: items.every((i) => i.right <= Math.round(end.x + end.width)),
+        flush: items.every((i) => i.right === Math.round(end.x + end.width)),
+      };
+    };
+    await expect.poll(stands).toMatchObject({ cut: 0, inside: true, lines: 1 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(stands).toMatchObject({ cut: 0, flush: true, lines: 5 });
+  });
+
+test("in forced colors a dashboard's figures stand on the system's ground, not on the colour of their own text", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page, "/components/dashboard/examples");
+  const cells = await page
+    .getByRole("group", { name: "Usage in the period" })
+    .first()
+    .locator(":scope > section")
+    .evaluateAll((all) => all.map((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector("h2")!).color]));
+  expect(cells).toHaveLength(3);
+  for (const [ground, words] of cells) expect(ground).not.toBe(words);
 });

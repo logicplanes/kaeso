@@ -54,6 +54,7 @@ export const MetricTabs = forwardRef<
     loading?: boolean | undefined;
     "aria-label": string;
     controls?: string | undefined;
+    /** @deprecated The next minor release removes it; `figures` stands every total in a row, two by two where it is narrow. */
     orientation?: "horizontal" | "vertical" | undefined;
     figures?: boolean | undefined;
     className?: string | undefined;
@@ -118,11 +119,11 @@ export const MetricTabs = forwardRef<
                 <Tooltip key={item.id} content={about} shape="multiline" side="bottom" disabled={!about}>
                   <button
                     {...tab(item, i)}
-                    className="group relative my-4 flex min-w-0 cursor-pointer flex-col items-start rounded-cell-lg px-12 py-10 text-left transition-control focus-ring-inset active:opacity-80"
+                    className="group relative my-4 flex min-w-0 cursor-pointer flex-col items-start rounded-cell-lg px-12 py-10 text-left text-fg-tertiary transition-control focus-ring-inset active:text-fg"
                   >
                     {/* What stands beside the name is there whole or not at all. */}
                     <span className="flex h-18 max-w-full min-w-0 flex-wrap items-baseline gap-x-8 overflow-hidden text-small">
-                      <span className={cn("shrink-0 font-medium transition-control", strength)}>{item.label}</span>
+                      <span className={cn("max-w-full truncate font-medium transition-control", strength)}>{item.label}</span>
                       {!loading && item.detail && <span className="whitespace-nowrap text-fg-tertiary">{item.detail}</span>}
                     </span>
                     <span className="mt-2 flex h-32 max-w-full min-w-0 items-center overflow-hidden">
@@ -153,8 +154,13 @@ export const MetricTabs = forwardRef<
                       className="absolute h-2 transition-control @figures:hidden"
                       style={{ ...UNDER, backgroundColor: selected ? "var(--k-ink)" : "transparent" }}
                     />
+                    {/* Quiet under the pointer, in ink under a press. */}
                     {!selected && (
-                      <span aria-hidden className="absolute h-1 bg-fg-tertiary opacity-0 transition-control group-hover:opacity-100" style={UNDER} />
+                      <span
+                        aria-hidden
+                        className="absolute h-1 bg-current opacity-0 transition-control group-hover:opacity-100 group-active:opacity-100"
+                        style={UNDER}
+                      />
                     )}
                   </button>
                 </Tooltip>
@@ -173,7 +179,11 @@ export const MetricTabs = forwardRef<
           <span
             key={n}
             aria-hidden
-            className={cn("absolute inset-x-0 -z-10 -mx-8 h-1 bg-line foot:mx-0", n > 0 && "@figures:hidden", n === 0 && alone && "hidden foot:block")}
+            className={cn(
+              "absolute inset-x-0 -z-10 -mx-8 h-1 bg-line forced-line foot:mx-0",
+              n > 0 && "@figures:hidden",
+              n === 0 && alone && "hidden foot:block",
+            )}
             style={{ bottom: `${(n * 100) / rows}%` }}
           />
         ))}

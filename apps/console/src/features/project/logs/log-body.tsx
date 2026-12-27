@@ -16,6 +16,7 @@ import {
   ProviderBadge,
   RequestTimeline,
   Section,
+  ShareBar,
   Skeleton,
   StatusCode,
   Switch,
@@ -23,7 +24,6 @@ import {
   Tag,
   Text,
   Tooltip,
-  UsageBreakdown,
   icons,
 } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -895,7 +895,7 @@ function Overview({
                 />
               </Text>
             )}
-            <UsageBreakdown
+            <ShareBar
               tokens={
                 embeddings
                   ? { input: u.input_tokens }

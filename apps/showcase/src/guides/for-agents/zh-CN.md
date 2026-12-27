@@ -107,7 +107,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 | 每次打开都重新开始的对话框 | 用 `DialogScope` 包住保存其状态的组件                                                                                                              |
 | 操作后的反馈               | `toast()`，可撤销的操作提供撤销                                                                                                                    |
 | 只显示一次的机密           | `SecretReveal`                                                                                                                                     |
-| 一目了然的数字             | `StatGroup` 搭配 `Stat variant="tile"`；随时间变化：`TimeseriesChart`                                                                              |
+| 一目了然的数字             | `Dashboard` 搭配 `DashboardCell` 和 `Readout`；多个数字位于图表上方：`MetricTabs figures`                                                          |
 | 尚无内容可显示             | 带一个操作的 `Empty`                                                                                                                               |
 
 ## 一个界面

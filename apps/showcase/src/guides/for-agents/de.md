@@ -107,7 +107,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 | Ein Dialog, der jedes Mal frisch öffnet          | `DialogScope` um die Komponente, die seinen Zustand hält                                                                                                                                                   |
 | Rückmeldung nach einer Aktion                    | `toast()`, mit Rückgängig für umkehrbare Aktionen                                                                                                                                                          |
 | Ein Geheimnis, das einmal gezeigt wird           | `SecretReveal`                                                                                                                                                                                             |
-| Zahlen auf einen Blick                           | `StatGroup` mit `Stat variant="tile"`; im Zeitverlauf: `TimeseriesChart`                                                                                                                                   |
+| Zahlen auf einen Blick                           | `Dashboard` mit `DashboardCell` und `Readout`; mehrere über ihrem Diagramm: `MetricTabs figures`                                                                                                           |
 | Noch nichts zu zeigen                            | `Empty` mit einer Aktion                                                                                                                                                                                   |
 
 ## Eine Ansicht

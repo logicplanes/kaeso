@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TimeseriesChart } from "./timeseries.js";
 import { BarChart } from "./bar.js";
-import { Donut, ShareBar } from "./donut.js";
+import { Donut } from "./donut.js";
 import { ChartTooltip, Legend, seriesColor, seriesColors, tokenKindColor, tokenKindLabel, TOKEN_KIND_ORDER } from "./core.js";
 import { formatTokens, setFormatLocale } from "../../format/index.js";
 import { phone } from "../../../test/phone.js";
@@ -58,7 +58,7 @@ describe("TimeseriesChart", () => {
         series={[{ id: "a", label: "Requests", points: [1, 2, 3, 4].map((d) => ({ t: new Date(Date.UTC(2026, 9, d)), v: d * 10 })) }]}
       />,
     );
-    expect(line.querySelector("svg text[paint-order=stroke]")).not.toBeNull();
+    expect(line.querySelector("mask use")).not.toBeNull();
   });
 
   it("on a phone, names the lowest line of values under zero too, each line once", () => {
@@ -72,9 +72,9 @@ describe("TimeseriesChart", () => {
       return written;
     };
     const warned = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    expect(labels([-8, 4, 10])).toEqual(["-10", "15"]);
-    expect(labels([-8, -4, -10])).toEqual(["-12"]);
-    expect(labels([8, 4, 10])).toEqual(["12"]);
+    expect(labels([-8, 4, 10])).toEqual(["-10", "10"]);
+    expect(labels([-8, -4, -10])).toEqual(["-10"]);
+    expect(labels([8, 4, 10])).toEqual(["10"]);
     expect(warned).not.toHaveBeenCalled();
   });
 
@@ -111,8 +111,12 @@ describe("TimeseriesChart", () => {
     const labels = [...container.querySelectorAll("svg text")];
     const values = labels.filter((l) => l.textContent?.endsWith("K"));
     expect(values.length).toBeGreaterThan(1);
-    // The page's colour stands around the letters, so a line passing under them leaves them readable.
-    for (const v of values) expect([v.getAttribute("x"), v.getAttribute("paint-order")]).toEqual(["0", "stroke"]);
+    // A line stops before the letters written on it, and nothing is drawn around them that the area would show.
+    const written = values[0]!.parentElement!;
+    for (const v of values) expect([v.parentElement, v.getAttribute("x"), v.getAttribute("stroke")]).toEqual([written, null, null]);
+    const mask = container.querySelector("mask")!;
+    expect(mask.querySelector("use")).toHaveAttribute("href", `#${written.id}`);
+    expect(container.querySelector("path[stroke-width='2']")).toHaveAttribute("mask", `url(#${mask.id})`);
     expect(labels.some((l) => l.textContent === "0")).toBe(false);
     const dates = labels.filter((l) => /Jan/.test(l.textContent ?? ""));
     expect(dates.map((l) => l.textContent)).toEqual(["4 Jan", "9 Jan", "14 Jan"]);
@@ -138,13 +142,56 @@ describe("TimeseriesChart", () => {
     expect(container.querySelectorAll("path[fill^='url(']")).toHaveLength(1);
   });
 
+  it("names a comparison by its dots in the legend, and puts the period's own point on top where the two meet", () => {
+    const [now, before] = series(days(5));
+    const { container } = render(<TimeseriesChart aria-label="Requests" kind="area" series={[now!, { ...before!, dashed: true }]} highlight={2} />);
+    const pills = within(screen.getByRole("list", { name: "Legend" })).getAllByRole("button");
+    expect(pills.map((p) => !!p.querySelector("svg line[stroke-dasharray]"))).toEqual([false, true]);
+    const points = [...container.querySelectorAll("circle")].map((c) => Number(c.getAttribute("r")));
+    expect(points).toEqual([3.5, 4.5]);
+  });
+
+  it("stands its tooltip over a plot too narrow for a side of every point, and beside the point in a wide one", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(90);
+    const tip = (width: number, highlight: number) => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+      const { container, unmount } = render(<TimeseriesChart aria-label="Requests" axis="inside" series={series(days(5))} highlight={highlight} />);
+      const { left, top } = container.querySelector<HTMLElement>("div[role=presentation]")!.style;
+      unmount();
+      return [left, top].map(Number.parseFloat);
+    };
+    expect(tip(360, 0)).toEqual([0, -74]);
+    expect(tip(360, 2)).toEqual([80, -74]);
+    expect(tip(360, 4)).toEqual([160, -74]);
+    const [left, top] = tip(640, 2);
+    expect(left).toBe(336);
+    expect(top).toBeGreaterThanOrEqual(0);
+  });
+
+  it("writes a limit's name on its line in the colour of the other labels, out of the way of the values inside", () => {
+    const limit = (axis: "inside" | "beside") => {
+      const { unmount } = render(<TimeseriesChart aria-label="Spend" axis={axis} series={series(days(5))} threshold={{ value: 400, label: "Daily budget" }} />);
+      const name = screen.getByText("Daily budget");
+      const look = [
+        name.getAttribute("text-anchor"),
+        name.getAttribute("fill"),
+        document.querySelector("[data-threshold]")?.getAttribute("stroke-dasharray") ?? null,
+      ];
+      unmount();
+      return look;
+    };
+    expect(limit("beside")).toEqual(["start", "inherit", null]);
+    expect(limit("inside")).toEqual(["end", "inherit", null]);
+  });
+
   it("draws lines, shows a tooltip on hover and hides a series from the legend", async () => {
     const { container } = render(<TimeseriesChart aria-label="Requests" series={series(hours(24))} threshold={{ value: 200, label: "Limit" }} />);
     const plot = screen.getByRole("group", { name: "Requests" });
     expect(container.querySelectorAll("path").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Limit")).toBeInTheDocument();
     fireEvent.pointerMove(plot.querySelector("rect[fill=transparent]")!, { clientX: 320, clientY: 100 });
-    expect(container.querySelectorAll('circle[r="4"]').length).toBe(2);
+    expect(container.querySelectorAll('circle[r="4.5"]').length).toBe(2);
     fireEvent.pointerLeave(plot.querySelector("rect[fill=transparent]")!);
     const legend = screen.getByRole("list", { name: "Legend" });
     await userEvent.click(within(legend).getByRole("button", { name: /Claude/ }));
@@ -174,9 +221,9 @@ describe("TimeseriesChart", () => {
 
   it("draws once its data arrives after loading without any", () => {
     const { rerender } = render(<TimeseriesChart aria-label="Requests" series={[]} loading />);
-    expect(screen.getByRole("figure", { name: "Requests" }).querySelector("svg")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Requests" })).toBeNull();
     rerender(<TimeseriesChart aria-label="Requests" series={series(hours(24))} />);
-    expect(screen.getByRole("figure", { name: "Requests" }).querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("group", { name: "Requests" }).querySelector("svg")).not.toBeNull();
   });
 
   it("shows loading, empty and failed states", async () => {
@@ -186,7 +233,6 @@ describe("TimeseriesChart", () => {
     expect(screen.getByRole("group", { name: "Spend" })).toHaveTextContent("02:00");
     rerender(<TimeseriesChart aria-label="Spend" series={[]} loading />);
     expect(screen.queryByRole("group", { name: "Spend" })).not.toBeInTheDocument();
-    expect(screen.getByRole("figure", { name: "Spend" }).querySelector("svg")).toBeNull();
     expect(screen.queryByText("No data for this period")).not.toBeInTheDocument();
     rerender(<TimeseriesChart aria-label="Spend" series={[{ id: "a", label: "A", points: [] }]} />);
     expect(screen.getByText("No data for this period")).toBeInTheDocument();
@@ -330,7 +376,7 @@ describe("BarChart", () => {
   });
 });
 
-describe("Donut and ShareBar", () => {
+describe("Donut", () => {
   const slices = [
     { id: "a", label: "Checkout assistant", value: 990 },
     { id: "b", label: "Docs search", value: 9 },
@@ -350,59 +396,6 @@ describe("Donut and ShareBar", () => {
     fireEvent.mouseLeave(within(legend).getByText("Checkout assistant").closest("li")!);
     rerender(<Donut ref={fnRef} aria-label="Cost" slices={slices} size="lg" />);
     expect(fnRef).toHaveBeenCalled();
-  });
-
-  it("splits a bar by share with its own legend, or none", () => {
-    const { container, rerender } = render(
-      <ShareBar aria-label="Spend by project" slices={[...slices, { id: "d", label: "Unused", value: 0 }]} formatValue={(v) => `$${v}`} />,
-    );
-    expect(
-      screen.getByRole("img", { name: "Spend by project: Checkout assistant $990 (99%), Docs search $9 (1%), Fraud screening $1 (<1%), Unused $0 (0%)" }),
-    ).toBeInTheDocument();
-    expect(container.querySelectorAll("[role=img] > span")).toHaveLength(3);
-    rerender(<ShareBar aria-label="Spend by project" slices={[]} legend={false} />);
-    expect(container.querySelector("ul")).toBeNull();
-  });
-
-  it("holds the bar's and its legend's room while the parts load, one entry per part it usually shows", () => {
-    const { container, rerender } = render(<ShareBar aria-label="Requests by model" slices={[]} loading entries={6} />);
-    expect(screen.queryByRole("img")).toBeNull();
-    expect(container.firstElementChild).toHaveAttribute("aria-hidden");
-    expect(container.querySelectorAll("li")).toHaveLength(6);
-    for (const entry of container.querySelectorAll("li")) expect(entry).toHaveClass("h-28");
-    rerender(<ShareBar aria-label="Requests by model" slices={slices} />);
-    expect(screen.getByRole("img", { name: /^Requests by model: / })).toBeInTheDocument();
-    for (const entry of container.querySelectorAll("li > span")) expect(entry).toHaveClass("h-28");
-  });
-
-  it("keeps the rows of the most entries it shows, loading or not, however many parts there are", () => {
-    const rows = (c: HTMLElement) => (c.querySelector("ul") as HTMLElement).style.gridTemplateRows;
-    const { container, rerender } = render(<ShareBar aria-label="Requests by model" slices={[]} loading entries={6} />);
-    expect(rows(container)).toBe("repeat(3, var(--spacing-28))");
-    expect(container.querySelector("ul")).toHaveClass("grid-cols-2");
-    rerender(<ShareBar aria-label="Requests by model" slices={slices.slice(0, 1)} entries={6} />);
-    expect(rows(container)).toBe("repeat(3, var(--spacing-28))");
-    const legend = screen.getByRole("list", { name: "Legend" });
-    expect(within(legend).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(legend).getByText("Checkout assistant")).toHaveClass("truncate");
-    expect(within(legend).getByText("100%")).toHaveClass("tabular");
-    rerender(<ShareBar aria-label="Requests by model" slices={slices} entries={1} />);
-    expect(rows(container)).toBe("repeat(1, var(--spacing-28))");
-  });
-
-  it("gives each entry a line of its own unless every name it may show fits whole beside another, from the loading state on", () => {
-    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
-    const wide = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(344);
-    const { container, rerender, unmount } = render(<ShareBar aria-label="Spend by project" slices={[]} loading entries={3} names={["Checkout assistant"]} />);
-    const legend = () => container.querySelector("ul");
-    expect(legend()).toHaveClass("grid-cols-1");
-    expect(legend()?.style.gridTemplateRows).toBe("repeat(3, var(--spacing-28))");
-    rerender(<ShareBar aria-label="Spend by project" slices={slices} entries={3} names={["Checkout assistant"]} />);
-    expect(legend()).toHaveClass("grid-cols-1");
-    unmount();
-    wide.mockReturnValue(480);
-    render(<ShareBar aria-label="Spend by project" slices={slices} entries={3} names={["Checkout assistant"]} />);
-    expect(screen.getByRole("list", { name: "Legend" })).toHaveClass("grid-cols-2");
   });
 });
 

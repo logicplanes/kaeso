@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { Button, CellInset, Dashboard, DashboardCell, RankList, Readout, Text, UsageBreakdown, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
+import { Button, CellInset, Dashboard, DashboardCell, RankList, Readout, ShareBar, Text, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import { timeTaken } from "~/format/time-taken";
 import type { UsageRow } from "~/api/generated/types";
@@ -10,22 +9,7 @@ import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import { figureChange } from "./figures";
-import {
-  BESIDE,
-  CHART,
-  ChartLine,
-  DayContext,
-  FAILED,
-  logsRange,
-  MetricChart,
-  PHONE_CHART,
-  rank,
-  useOnce,
-  useRoom,
-  useOpenRow,
-  type ChartView,
-  type Drawn,
-} from "./parts";
+import { BESIDE, CHART, ChartLine, DayContext, FAILED, logsRange, MetricChart, PHONE_CHART, rank, useOnce, useRoom, type ChartView, type Drawn } from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
 import { cacheHit, formatRate, formatShare, METRICS, metricTotal, type MetricId } from "./metrics";
@@ -82,21 +66,21 @@ function FailedCell({ o }: { o: Overview }) {
 }
 
 function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overview["failures"]> }) {
-  const navigate = useNavigate();
   const title = t("kaeso.overview.failedByKind", "Failures by kind");
   const counts = new Map<string, number>();
   for (const b of failures.data ?? []) counts.set(b.key ?? "", (counts.get(b.key ?? "") ?? 0) + b.requests);
   const kinds = [...counts].sort((a, b) => b[1] - a[1]);
   const shares = wholeShares(kinds.map(([, n]) => n));
+  const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   const items: RankItem[] = kinds.slice(0, ROWS).map(([kind, n], i) => ({
     id: kind,
-    label: <span className="min-w-0 truncate">{kind ? errorKindLabel(kind) : t("kaeso.overview.otherFailures", "Other failures")}</span>,
+    label: kind ? errorKindLabel(kind) : t("kaeso.overview.otherFailures", "Other failures"),
     secondary: shares[i],
     value: formatNumber(n),
     share: n,
+    href: logs && `${logs}?failed=true${kind ? `&error=${encodeURIComponent(kind)}` : ""}&${logsRange(o)}`,
   }));
   const room = useRoom(failures.isPending, items.length);
-  const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={title}>
       <RankList
@@ -107,9 +91,6 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
         onRetry={failures.refetch}
         rows={room}
         empty={t("project.overview.noErrors", "No failed requests")}
-        {...(logs
-          ? { onOpen: (kind: string) => void navigate({ href: `${logs}?failed=true${kind ? `&error=${encodeURIComponent(kind)}` : ""}&${logsRange(o)}` }) }
-          : {})}
       />
     </DashboardCell>
   );
@@ -120,7 +101,6 @@ function FailedByCell({ o, wide }: { o: Overview; wide: boolean }) {
   const title = o.project ? t("kaeso.overview.failedByModel", "Failed requests by model") : t("kaeso.overview.failedByProject", "Failed requests by project");
   const r = rank(o, dim, "errors", ROWS);
   const room = useRoom(r.loading, r.items.length);
-  const open = useOpenRow(o, dim, true);
   return (
     <DashboardCell className={wide ? "col-span-full" : "@dashboard-2:col-span-1"} title={title}>
       <RankList
@@ -131,32 +111,33 @@ function FailedByCell({ o, wide }: { o: Overview; wide: boolean }) {
         onRetry={r.retry}
         rows={room}
         empty={t("project.overview.noErrors", "No failed requests")}
-        {...(open ? { onOpen: open } : {})}
       />
     </DashboardCell>
   );
 }
 
 function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<Overview["hours"]>; className: string }) {
-  const navigate = useNavigate();
   const title = t("kaeso.overview.slowest", "Slowest hours, 95th percentile");
   // An hour of only observed requests whose source sends no timing has no latency.
   const all = (hours.data ?? []).flatMap((b) => (b.duration_p95_ms == null ? [] : [{ ...b, p95: b.duration_p95_ms }]));
   const busy = all.filter((b) => b.requests >= BUSY_HOUR);
+  const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   const items: RankItem[] = [...(busy.length ? busy : all)]
     .sort((a, b) => b.p95 - a.p95)
     .slice(0, ROWS)
-    .map((b) => ({
-      id: b.start,
-      label: <span className="min-w-0 truncate">{hourOf(new Date(b.start))}</span>,
-      secondary: t("kaeso.analytics.ofRequests", "{requests} requests", { requests: formatNumber(b.requests) }),
-      // No plate behind them: the slowest hours are all nearly as slow.
-      value: timeTaken(b.p95),
-    }));
+    .map((b) => {
+      const day = utcDay(new Date(b.start));
+      return {
+        id: b.start,
+        label: hourOf(new Date(b.start)),
+        secondary: t("kaeso.analytics.ofRequests", "{requests} requests", { requests: formatNumber(b.requests) }),
+        // No bar behind them: the slowest hours are all nearly as slow.
+        value: timeTaken(b.p95),
+        // That day's requests at least as slow as the hour's 95th percentile.
+        href: logs && `${logs}?from=${day}&to=${day}&utc=true&min_duration_ms=${String(b.p95)}`,
+      };
+    });
   const room = useRoom(hours.isPending, items.length);
-  const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
-  // Every listed hour is one of these.
-  const p95 = new Map(all.map((b) => [b.start, b.p95]));
   return (
     <DashboardCell className={className} title={title}>
       <RankList
@@ -167,15 +148,6 @@ function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<
         onRetry={hours.refetch}
         rows={room}
         empty={t("kaeso.overview.nothing", "Nothing in this period")}
-        {...(logs
-          ? {
-              // That day's requests at least as slow as the hour's 95th percentile.
-              onOpen: (start: string) => {
-                const day = utcDay(new Date(start));
-                void navigate({ href: `${logs}?from=${day}&to=${day}&utc=true&min_duration_ms=${String(p95.get(start))}` });
-              },
-            }
-          : {})}
       />
     </DashboardCell>
   );
@@ -254,7 +226,7 @@ function TokenCell({ o }: { o: Overview }) {
         <CellInset>
           <div className="flex flex-col">
             <div className="mt-20">
-              <UsageBreakdown
+              <ShareBar
                 loading={o.loading}
                 tokens={{
                   input: sum((r) => r.input_tokens),
@@ -328,7 +300,6 @@ function CostSplitCell({ o }: { o: Overview }) {
   const title = o.project ? t("kaeso.overview.costByModel", "Cost by model") : t("kaeso.overview.costByProject", "Cost by project");
   const r = rank(o, dim, "cost", ROWS);
   const room = useRoom(r.loading, r.items.length);
-  const open = useOpenRow(o, dim, false);
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={title}>
       <RankList
@@ -339,7 +310,6 @@ function CostSplitCell({ o }: { o: Overview }) {
         onRetry={r.retry}
         rows={room}
         empty={t("kaeso.overview.noCost", "No cost in this period")}
-        {...(open ? { onOpen: open } : {})}
       />
       {o.now.unpriced > 0 && (
         <CellInset>

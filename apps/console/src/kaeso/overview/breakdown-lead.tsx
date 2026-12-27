@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { Dashboard, DashboardCell, RankList, wholeShares } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
 import { t } from "~/i18n";
@@ -34,7 +33,6 @@ export interface BreakdownRows {
 }
 
 function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: BreakdownBy; metric: MetricId; rows: BreakdownRows; lead: ReactNode }) {
-  const navigate = useNavigate();
   const m = METRICS[metric];
   // The hourly timeline behind a client, a repository or a branch is too long a read to repeat for the period before.
   const timeline = isTimelineBy(by);
@@ -47,7 +45,6 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
   const rest = by === "client" ? ranked.slice(ROWS) : [];
   const sum = (of: (r: UsageRow) => number) => rest.reduce((n, r) => n + of(r), 0);
   const shares = wholeShares(rest.length > 0 ? [...top.map(m.rank), sum(m.rank)] : ranked.map(m.rank));
-  const hrefs = new Map(top.map((r) => [r.key, rows.href?.(r, metric === "errors")]));
   const room = useRoom(rows.loading, rows.data.length);
   const title = rankTitle(metric, by);
   return (
@@ -63,7 +60,7 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
               secondary: metric === "errors" ? formatRate(r.errors / r.requests) : shares[i],
               change: changes.of(metric, r),
               share: m.rank(r) / total,
-              opens: hrefs.get(r.key) !== undefined,
+              href: rows.href?.(r, metric === "errors"),
             })),
             ...(rest.length > 0
               ? [
@@ -73,7 +70,6 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
                     value: m.formatRank(sum(m.rank), o.money),
                     secondary: metric === "errors" ? formatRate(sum((r) => r.errors) / sum((r) => r.requests)) : shares[ROWS],
                     share: sum(m.rank) / total,
-                    opens: false,
                   },
                 ]
               : []),
@@ -83,7 +79,6 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
           onRetry={rows.onRetry}
           rows={room}
           empty={metric === "errors" ? t("project.overview.noErrors", "No failed requests") : t("kaeso.overview.nothing", "Nothing in this period")}
-          {...(rows.href ? { onOpen: (key: string) => void navigate({ href: hrefs.get(key) as string }) } : {})}
         />
       </div>
     </DashboardCell>

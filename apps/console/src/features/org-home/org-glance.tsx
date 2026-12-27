@@ -1,5 +1,4 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import {
   Avatar,
   Button,
@@ -33,6 +32,7 @@ import type { Home } from "~/kaeso/overview/home";
 import { formatRate, METRICS, rankedBy } from "~/kaeso/overview/metrics";
 import { RecentChanges } from "~/kaeso/overview/recent-changes";
 import { cellSpan } from "~/kaeso/overview/spans";
+import { ToAll } from "~/kaeso/overview/to-all";
 import { useProviders } from "~/kaeso/providers";
 import { byBucket } from "~/kaeso/usage-panels";
 import { orgPath, projectPath } from "~/shell/pages";
@@ -71,7 +71,6 @@ export function OrgGlance({ org, home, narrow }: { org: string; home: Home; narr
 
 function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: boolean }) {
   const rights = useOrgRights(org);
-  const navigate = useNavigate();
   const phone = usePhone();
   const { canUsage, from, today, metric, money } = home;
   const m = METRICS[metric];
@@ -105,6 +104,7 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
     const part = metric === "errors" ? (row?.requests ? formatRate(row.errors / row.requests) : "") : amount > 0 ? shares.get(p.id) : "";
     return {
       id: p.id,
+      href: `${projectPath(org, p.id)}${home.chosen && `?${home.chosen}`}`,
       label: (
         <>
           <ProjectPicture org={org} project={p} />
@@ -143,11 +143,7 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
       className={!canUsage ? "col-span-full" : narrow ? "@dashboard-3:col-span-1" : "@dashboard-3:col-span-2"}
       title={canUsage ? rankedBy("project", metric) : t("common.projects", "Projects")}
       {...(canUsage ? { href: home.link({ view: "projects", metric }) } : {})}
-      actions={
-        <Button size="sm" variant="quiet" href={`${orgPath(org)}/projects`}>
-          {total > LEAD_ROWS ? t("orgHome.allCount", "All {count}", { count: total }) : t("orgHome.allProjects", "All projects")}
-        </Button>
-      }
+      actions={<ToAll href={`${orgPath(org)}/projects`} count={total} loading={projects.isPending} />}
     >
       {!projects.isPending && !projects.isError && total === 0 ? (
         <CellInset>
@@ -178,7 +174,6 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
           onRetry={projects.refetch}
           // As many as there are, so nothing under the list moves when their usage is in.
           rows={Math.min(LEAD_ROWS, total || LEAD_ROWS)}
-          onOpen={(id) => void navigate({ href: `${projectPath(org, id)}${home.chosen && `?${home.chosen}`}` })}
         />
       )}
     </DashboardCell>
@@ -188,7 +183,6 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
 function ProvidersCell({ org, className }: CellProps) {
   const rights = useOrgRights(org);
   const providers = useProviders(org);
-  const navigate = useNavigate();
   const keys = useQuery(orgCredentialsQuery(org));
   // A key its provider turns away comes first, whenever it last worked.
   const list = [...(keys.data ?? [])].sort((a, b) => Number(!!stopped(b)) - Number(!!stopped(a)) || (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""));
@@ -196,16 +190,10 @@ function ProvidersCell({ org, className }: CellProps) {
   return (
     <DashboardCell
       className={className}
-      title={
-        list.length
-          ? t("orgHome.home.providerKeys", "{count, plural, one {# provider key} other {# provider keys}}", { count: list.length })
-          : t("orgHome.home.providerKeysTitle", "Provider keys")
-      }
+      title={t("orgHome.home.providerKeysTitle", "Provider keys")}
       actions={
         !none ? (
-          <Button size="sm" variant="quiet" href={`${orgPath(org)}/providers`}>
-            {t("project.home.manage", "Manage")}
-          </Button>
+          <ToAll href={`${orgPath(org)}/providers`} count={list.length} loading={keys.isPending} />
         ) : (
           rights.has("provider_credentials.create") && (
             <Button size="sm" variant="quiet" href={`${orgPath(org)}/providers?add=true`}>
@@ -225,6 +213,7 @@ function ProvidersCell({ org, className }: CellProps) {
           onRetry={keys.refetch}
           items={list.slice(0, ROWS).map((k) => ({
             id: k.id,
+            href: `${orgPath(org)}/providers`,
             label: (
               <>
                 <ProviderBadge provider={k.provider} size="sm" decorative />
@@ -248,7 +237,6 @@ function ProvidersCell({ org, className }: CellProps) {
             ),
           }))}
           rows={ROWS}
-          onOpen={() => void navigate({ href: `${orgPath(org)}/providers` })}
         />
       )}
     </DashboardCell>
@@ -257,23 +245,16 @@ function ProvidersCell({ org, className }: CellProps) {
 
 function McpCell({ org, className }: CellProps) {
   const rights = useOrgRights(org);
-  const navigate = useNavigate();
   const servers = useQuery(mcpServersQuery(org));
   const list = servers.data ?? [];
   const none = servers.data?.length === 0;
   return (
     <DashboardCell
       className={className}
-      title={
-        list.length
-          ? t("orgHome.mcpCount", "{count, plural, one {# MCP server} other {# MCP servers}}", { count: list.length })
-          : t("shell.page.mcpServers", "MCP servers")
-      }
+      title={t("shell.page.mcpServers", "MCP servers")}
       actions={
         !none ? (
-          <Button size="sm" variant="quiet" href={`${orgPath(org)}/mcp-servers`}>
-            {t("project.home.manage", "Manage")}
-          </Button>
+          <ToAll href={`${orgPath(org)}/mcp-servers`} count={list.length} loading={servers.isPending} />
         ) : (
           rights.has("mcp_servers.manage") && (
             <Button size="sm" variant="quiet" href={`${orgPath(org)}/mcp-servers?add=true`}>
@@ -295,7 +276,8 @@ function McpCell({ org, className }: CellProps) {
             const word = statusWord(s.status);
             return {
               id: s.id,
-              label: <span className="min-w-0 truncate">{s.name}</span>,
+              href: `${orgPath(org)}/mcp-servers?server=${encodeURIComponent(s.id)}`,
+              label: s.name,
               secondary:
                 s.status === "ok" && s.last_checked_at ? (
                   formatRelative(s.last_checked_at)
@@ -307,7 +289,6 @@ function McpCell({ org, className }: CellProps) {
             };
           })}
           rows={ROWS}
-          onOpen={(id) => void navigate({ href: `${orgPath(org)}/mcp-servers?server=${encodeURIComponent(id)}` })}
         />
       )}
     </DashboardCell>
@@ -316,7 +297,6 @@ function McpCell({ org, className }: CellProps) {
 
 function MembersCell({ org, home, className }: CellProps) {
   const session = useSession();
-  const navigate = useNavigate();
   const members = useQuery(orgMembersQuery(org));
   const invites = useQuery(invitesQuery(org, true));
   const list = members.data ?? [];
@@ -326,16 +306,8 @@ function MembersCell({ org, home, className }: CellProps) {
     <DashboardCell
       className={className}
       {...(home.canUsage ? { href: home.link({ view: "members", metric: home.metric }) } : {})}
-      title={
-        pending
-          ? t("orgHome.membersInvited", "{count, plural, one {# member} other {# members}}, {pending} invited", { count: list.length, pending })
-          : t("project.home.members", "{count, plural, one {# member} other {# members}}", { count: list.length })
-      }
-      actions={
-        <Button size="sm" variant="quiet" href={href}>
-          {t("project.home.manage", "Manage")}
-        </Button>
-      }
+      title={pending ? t("orgHome.membersAndInvited", "Members, {pending} invited", { pending }) : t("common.members", "Members")}
+      actions={<ToAll href={href} count={list.length} loading={members.isPending} />}
     >
       <RankList
         aria-label={t("common.members", "Members")}
@@ -344,6 +316,7 @@ function MembersCell({ org, home, className }: CellProps) {
         onRetry={members.refetch}
         items={list.slice(0, ROWS).map((m) => ({
           id: m.user.id,
+          href,
           label: (
             <>
               <Avatar name={m.user.name} size={20} decorative {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} />
@@ -356,7 +329,6 @@ function MembersCell({ org, home, className }: CellProps) {
         }))}
         rows={ROWS}
         empty={t("project.home.noMembers", "No members yet")}
-        onOpen={() => void navigate({ href })}
       />
     </DashboardCell>
   );

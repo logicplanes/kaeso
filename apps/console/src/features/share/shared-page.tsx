@@ -341,16 +341,19 @@ function Budgets({ v }: { v: SharedView }) {
         const amount = Number(l.amount);
         const ahead = forecast(l, now);
         const use = limitUse(l, (values) => t("kaeso.share.usedOf", "{used} of {amount}", values), CENTS);
+        const title = `${limitName(l)} · ${limitKindLabel(l.kind, l.measure)}`;
         return (
-          <DashboardCell
-            key={i}
-            className={rowAlone(i, v.limits.length) ? "@dashboard-2:col-span-2" : "@dashboard-2:col-span-1"}
-            title={`${limitName(l)} · ${limitKindLabel(l.kind, l.measure)}`}
-          >
+          <DashboardCell key={i} className={rowAlone(i, v.limits.length) ? "@dashboard-2:col-span-2" : "@dashboard-2:col-span-1"} title={title}>
             <CellInset>
               <Meter
                 value={Number(l.used) / amount}
-                label={[windowLabel(l), sharedScope(l)].filter(Boolean).join(" · ")}
+                hard={l.hard}
+                aria-label={title}
+                label={
+                  <Text tone="secondary" truncate>
+                    {[windowLabel(l), sharedScope(l)].filter(Boolean).join(" · ")}
+                  </Text>
+                }
                 valueLabel={<LimitFigure figure={use} />}
                 valueText={use.exact}
                 caption={

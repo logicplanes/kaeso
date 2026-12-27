@@ -7,11 +7,8 @@ import { Skeleton } from "../skeleton/skeleton.js";
 import { Button } from "../button/button.js";
 import { Empty } from "../empty/empty.js";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
-import { SwapText } from "../swap-text/swap-text.js";
 import { Table } from "../table/table.js";
 import { useRaised } from "../../utils/inset.js";
-import { useCompact } from "../../hooks/use-compact.js";
 
 import { ChartTooltip, Swatch, useSize, type TooltipRow } from "./tooltip.js";
 
@@ -19,9 +16,6 @@ export { ChartTooltip, Swatch, useSize };
 export type { TooltipRow };
 import { englishText, useUiText, type UiText } from "../../i18n/context.js";
 
-export function wholeTicks(ticks: number[], values: number[]): number[] {
-  return values.every(Number.isInteger) ? ticks.filter(Number.isInteger) : ticks;
-}
 export const VIZ = [
   "var(--k-viz-1)",
   "var(--k-viz-2)",
@@ -197,17 +191,14 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
 ) {
   const [toggled, setAsTable] = useState(false);
   const asTable = view === undefined ? toggled : view === "table";
-  const phone = useCompact();
   const idle = useIdle();
   const quiet = useDeferredValue(table);
   const t = useUiText();
   const failed = !!state.error;
-  // A chart that finished loading empty offers no table, but keeps the room of View as table, so the frame is as tall
-  // empty as with data, and as while it loaded.
+  // A chart that finished loading empty offers no table, but keeps the line it stands on, so the frame is as tall empty
+  // as with data, and as while it loaded.
   const blank = !!state.empty && !state.loading;
   const showTable = asTable && !!table && !failed && !blank;
-  const toTable = t("chartFrame.viewAsTable", "View as table");
-  const toChart = t("chartFrame.viewAsChart", "View as chart");
   return (
     <figure
       ref={ref}
@@ -215,6 +206,21 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
       aria-label={label}
       {...(state.loading ? { "aria-busy": true } : {})}
     >
+      {!failed && (legend || (toggle && table)) && (
+        <div className="-mr-8 flex min-h-32 items-start justify-end gap-8">
+          {!showTable && legend && <div className="min-w-0 flex-1 py-2">{legend}</div>}
+          {toggle && table && !blank && (
+            <Button
+              size="sm"
+              variant="quiet"
+              icon={showTable ? icons.chart : icons.list}
+              disabled={!!state.loading && !!state.empty}
+              aria-label={showTable ? t("chartFrame.viewAsChart", "View as chart") : t("chartFrame.viewAsTable", "View as table")}
+              onClick={() => setAsTable(!showTable)}
+            />
+          )}
+        </div>
+      )}
       {failed ? (
         <div className="flex flex-col justify-center" style={{ height }}>
           <Empty
@@ -243,7 +249,7 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
           </div>
         </div>
       ) : (
-        <div className="relative" style={{ height }}>
+        <div className="relative text-fg-secondary" style={{ height }}>
           {state.loading && state.empty ? (
             <Skeleton className="absolute inset-0" />
           ) : (
@@ -255,26 +261,6 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-24 text-center text-body text-pretty text-fg-secondary">
               <div className="pointer-events-auto max-w-full">{state.emptyText ?? t("chartFrame.noData", "No data for this period")}</div>
             </div>
-          )}
-        </div>
-      )}
-      {!failed && (legend || (toggle && table)) && (
-        <div className="flex flex-col gap-8 max-sm:order-first max-sm:flex-row @chart-legend:flex-row @chart-legend:gap-12">
-          {!showTable && legend && <div className="min-w-0 @chart-legend:flex-1">{legend}</div>}
-          {toggle && table && blank && <span aria-hidden className="ml-auto h-28 shrink-0 self-end" />}
-          {toggle && table && !blank && (
-            <button
-              type="button"
-              {...(phone ? { "aria-label": showTable ? toChart : toTable } : {})}
-              onClick={() => setAsTable((v) => !v)}
-              className="relative ml-auto inline-flex h-28 shrink-0 cursor-pointer items-center self-end rounded-pill px-10 text-small font-medium text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg focus-ring tap-target max-sm:-mr-6 max-sm:px-6"
-            >
-              {phone ? (
-                <Icon icon={showTable ? icons.chart : icons.list} size="sm" />
-              ) : (
-                <SwapText reserve={[toTable, toChart]}>{showTable ? toChart : toTable}</SwapText>
-              )}
-            </button>
           )}
         </div>
       )}
@@ -328,7 +314,7 @@ const DataTablePlain = memo(function DataTablePlain({
         {table.rows.map((r, i) => (
           <Table.Row key={i}>
             {r.map((v, j) => (
-              <Table.Cell key={j} align={end[j] ? "end" : "start"}>
+              <Table.Cell key={j} align={end[j] ? "end" : "start"} {...(j === 0 ? { className: "whitespace-nowrap" } : {})}>
                 {v}
               </Table.Cell>
             ))}
@@ -344,29 +330,14 @@ export interface LegendItem {
   label: ReactNode;
   color: string;
   value?: ReactNode | undefined;
+  /** A row of dots in place of the line, for a comparison. */
+  dotted?: boolean | undefined;
 }
 
 export const tickLabel = (format: (v: number) => string) => (v: number) => format(v).replace(/[.,]00(?=\D*$)/, "");
 
 // A 12px axis label needs this much room above the next one to read on its own.
-const TICK_GAP = 22;
-
-/** Value axis ticks whose labels differ, and, given the axis's length, that sit at least `TICK_GAP` apart. */
-export function readableTicks(
-  scale: { ticks: (count: number) => number[]; domain: () => number[] },
-  label: (v: number) => string,
-  count = 4,
-  length = Infinity,
-): number[] {
-  for (let n = count; n >= 1; n--) {
-    const ticks = scale.ticks(n);
-    const [lo = 0, hi = 0] = scale.domain();
-    const roomy = ticks.length < 2 || n === 1 || (length * Math.abs(ticks[1]! - ticks[0]!)) / Math.abs(hi - lo || 1) >= TICK_GAP;
-    if (roomy && new Set(ticks.map(label)).size === ticks.length) return ticks;
-  }
-  const [lo = 0, hi = 0] = scale.domain();
-  return label(lo) === label(hi) ? [lo] : [lo, hi];
-}
+export const TICK_GAP = 22;
 
 export type AxisDate = Date | string;
 
@@ -469,12 +440,14 @@ export interface LegendProps {
   onToggle?: ((id: string) => void) | undefined;
   onHover?: ((id: string | null) => void) | undefined;
   shape?: "square" | "line" | undefined;
+  /** What the dashed outline around a bar means, where one has it. */
+  unfinished?: ReactNode | undefined;
 }
 
-export const Legend = forwardRef<HTMLUListElement, LegendProps>(function Legend({ items, hidden, onToggle, onHover, shape = "square" }, ref) {
+export const Legend = forwardRef<HTMLUListElement, LegendProps>(function Legend({ items, hidden, onToggle, onHover, shape = "square", unfinished }, ref) {
   const t = useUiText();
   return (
-    <ul ref={ref} className={cn("flex flex-wrap items-center", onToggle ? "gap-4" : "gap-x-16 gap-y-4")} aria-label={t("chartLegend.label", "Legend")}>
+    <ul ref={ref} className={cn("flex flex-wrap items-center", onToggle ? "-ml-10 gap-4" : "gap-x-16 gap-y-4")} aria-label={t("chartLegend.label", "Legend")}>
       {items.map((it) => {
         const off = hidden?.has(it.id);
         const Comp = onToggle ? "button" : "span";
@@ -492,13 +465,21 @@ export const Legend = forwardRef<HTMLUListElement, LegendProps>(function Legend(
                 off ? "text-fg-tertiary" : "text-fg",
               )}
             >
-              <Swatch color={it.color} shape={shape} off={off} />
+              <Swatch color={it.color} shape={shape} off={off} dotted={it.dotted && !off} />
               {it.label}
               {it.value !== undefined && <span className="text-fg-secondary tabular">{it.value}</span>}
             </Comp>
           </li>
         );
       })}
+      {unfinished && (
+        <li className={cn("inline-flex h-28 items-center gap-8 text-small text-fg-secondary", onToggle && "px-10")}>
+          <svg aria-hidden width="10" height="10" className="shrink-0">
+            <rect x="0.5" y="0.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" strokeDasharray="3 3" />
+          </svg>
+          {unfinished}
+        </li>
+      )}
     </ul>
   );
 });
@@ -507,15 +488,16 @@ Legend.displayName = "Legend";
 export const AXIS = {
   grid: { stroke: "var(--k-line-subtle)", strokeWidth: 1 },
   baseline: { stroke: "var(--k-line)", strokeWidth: 1 },
-  label: { fill: "var(--k-text-tertiary)", fontSize: 12, fontWeight: 500, style: { fontVariantNumeric: "tabular-nums" as const } },
-  name: { fill: "var(--k-text-tertiary)", fontSize: 12, fontWeight: 500 },
+  // The plot's own colour (ChartFrame), which forced colours replace; a colour written here they would not.
+  label: { fill: "currentColor", fontSize: 12, fontWeight: 500, style: { fontVariantNumeric: "tabular-nums" as const } },
+  name: { fill: "currentColor", fontSize: 12, fontWeight: 500 },
 };
 
 /** The axis style for a category label: proportional figures for a hyphenated name, tabular ones for everything else. */
 export const axisText = (label: string) => (tabularText(label) ? AXIS.label : AXIS.name);
 
 export const KAESO_CHARTS_VARIANTS = {
-  chrome: { default: { classes: "", description: "Solid 1px hairline grid of few, quiet lines, so only data is ever dashed; tertiary 12px labels; no frame" } },
+  chrome: { default: { classes: "", description: "Solid 1px hairline grid of few, quiet lines, so only data is ever dashed; grey 12px labels; no frame" } },
 } as const;
 export const KAESO_CHARTS_DEFAULT_VARIANTS = { chrome: "default" } as const;
 
@@ -561,7 +543,8 @@ export function useChartKeys(count: number, options: { vertical?: boolean | unde
   return { index: index !== null && index < count ? index : null, props };
 }
 
-type HitEvent = React.PointerEvent<SVGElement>;
+type HitEvent<E = SVGElement> = React.PointerEvent<E>;
+const chartOf = (el: SVGElement | HTMLElement) => ("ownerSVGElement" in el ? el.ownerSVGElement : null) ?? el;
 
 /** Room above a plot, and below it for its time or category labels; the value axis spaces its ticks in what is left. */
 export const PLOT = { top: 8, bottom: 28 } as const;
@@ -594,15 +577,15 @@ export function useChartPointer(hide: () => void) {
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
   }, [tapped]);
-  const pressed = (e: HitEvent) => e.pointerType === "touch" || (e.pointerType === "pen" && e.buttons > 0);
-  return (show: (e: HitEvent) => void) => ({
-    onPointerDown: (e: HitEvent) => {
+  const pressed = (e: HitEvent<Element>) => e.pointerType === "touch" || (e.pointerType === "pen" && e.buttons > 0);
+  return <E extends SVGElement | HTMLElement = SVGElement>(show: (e: HitEvent<E>) => void) => ({
+    onPointerDown: (e: HitEvent<E>) => {
       if (!pressed(e)) return;
       // A touch stays with the hit area it began on; let it go, so a slide across a bar chart reaches the next bar.
       if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
       start.current = { x: e.clientX, y: e.clientY, sliding: false };
     },
-    onPointerMove: (e: HitEvent) => {
+    onPointerMove: (e: HitEvent<E>) => {
       const from = start.current;
       if (!from) {
         if (!pressed(e)) show(e);
@@ -610,16 +593,16 @@ export function useChartPointer(hide: () => void) {
       }
       if (!from.sliding && Math.abs(e.clientX - from.x) <= Math.abs(e.clientY - from.y)) return;
       from.sliding = true;
-      setTapped(e.currentTarget.ownerSVGElement ?? e.currentTarget);
+      setTapped(chartOf(e.currentTarget));
       show(e);
     },
-    onPointerUp: (e: HitEvent) => {
+    onPointerUp: (e: HitEvent<E>) => {
       if (!start.current) return;
       start.current = null;
-      setTapped(e.currentTarget.ownerSVGElement ?? e.currentTarget);
+      setTapped(chartOf(e.currentTarget));
       show(e);
     },
-    onPointerLeave: (e: HitEvent) => {
+    onPointerLeave: (e: HitEvent<E>) => {
       if (!start.current && !tapped && !pressed(e) && e.pointerType !== "touch") hide();
     },
     onPointerCancel: () => {

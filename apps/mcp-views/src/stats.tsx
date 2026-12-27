@@ -162,7 +162,7 @@ function Breakdown({ stats, loading }: { stats: Stats | null; loading: boolean }
     const v = numeric(g.value);
     return {
       id: g.key,
-      label: <span className="min-w-0 truncate">{groupName(g)}</span>,
+      label: groupName(g),
       value: formatValue(metric, g.value),
       secondary:
         metric === "latency"
@@ -183,7 +183,7 @@ function Breakdown({ stats, loading }: { stats: Stats | null; loading: boolean }
       loading={loading}
       rows={Math.max(3, Math.min(rows.length, 8))}
       empty={t("stats.emptyBreakdown", "Nothing in this period.")}
-      className="mx-24"
+      className="mx-12 foot:mx-12"
     />
   );
 }

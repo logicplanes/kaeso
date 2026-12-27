@@ -11,9 +11,17 @@ function useMoney() {
   return (v: number) => formatUSD(v.toFixed(2));
 }
 
+const day = (offset: number) => new Date(Date.UTC(2026, 9, 6 + offset, 0, 0));
+const days = (values: number[]) => values.map((v, i) => ({ t: day(i + 7 - values.length), v }));
+const now = days([3265, 3280, 3322, 3160, 3274, 3470, 4448, 3302, 3118, 3307, 3266, 3140, 2921, 1204]);
+const before = days([3070, 3118, 3207, 3081, 2966, 3120, 4465, 3164, 3275, 3166, 5392, 3377, 3081, 4438]);
+const requests = [{ id: "requests", label: "This period", color: "var(--k-viz-1)", points: now }];
+const compared = [...requests, { id: "before", label: "Previous 14 days", color: "var(--k-text-tertiary)", dashed: true, points: before }];
+const daily = { timeZone: "UTC", tickAt: "points", height: 200 } as const;
+
 export const meta = {
   title: "TimeseriesChart",
-  description: "Spend over time: y labels on the right, a dashed grid, smart time ticks, a crosshair and tooltip.",
+  description: "Shows how something went over time, such as requests, cost or failures, by the hour, the day or the month.",
   group: "Charts and numbers",
   entry: "charts",
   import: "TimeseriesChart",
@@ -29,21 +37,35 @@ export const meta = {
     "Series keep their color in every chart for the session.",
     "Legend pills toggle series and are buttons with aria-pressed.",
   ],
+  instead: [
+    { when: "Separate periods or things to compare, side by side", use: "bar-chart" },
+    { when: "Only the course, beside a figure or in a row", use: "sparkline" },
+    { when: "The figure itself, with its chart under it", use: "dashboard" },
+    { when: "How much of a limit is used right now", use: "meter" },
+  ],
 };
 export const examples = [
-  { id: "line", title: "Lines", fn: "Lines", minHeight: 360 },
-  { id: "area", title: "Area with a budget line", fn: "Area", minHeight: 360 },
-  { id: "stacked", title: "Stacked", fn: "Stacked", minHeight: 360 },
+  { id: "requests", title: "Requests per day", fn: "Requests", minHeight: 320 },
+  { id: "budget", title: "Under a daily budget", fn: "Budget", minHeight: 280 },
 ];
-export function Lines() {
-  const money = useMoney();
+export function Requests() {
+  const { formatNumber } = useFormatters();
   return (
     <div className="w-full">
-      <TimeseriesChart aria-label="Spend per model, last 30 days" series={series} formatValue={money} />
+      <TimeseriesChart
+        aria-label="Requests per day"
+        kind="area"
+        series={compared}
+        shares={false}
+        timeZone="UTC"
+        tickAt="points"
+        formatAxis={formatNumber}
+        partial={{ ongoing: true }}
+      />
     </div>
   );
 }
-export function Area() {
+export function Budget() {
   const money = useMoney();
   return (
     <div className="w-full">
@@ -53,8 +75,38 @@ export function Area() {
         series={series.slice(0, 1)}
         formatValue={money}
         threshold={{ value: 9, label: "Daily budget $9.00" }}
-        hideLegend
       />
+    </div>
+  );
+}
+
+export const kinds = [
+  { name: "An area", says: "for one thing on its own", fn: "OneThing", wide: true },
+  { name: "Lines", says: "for several things beside each other", fn: "Lines", wide: true },
+  { name: "Stacked", says: "for parts that add up to one total", fn: "Stacked", wide: true },
+  { name: "Values inside", says: "where there is little width, as on a phone", fn: "Inside" },
+];
+export const conditions = [
+  { name: "Today still counting", fn: "SoFar" },
+  { name: "Every value zero", fn: "Zero" },
+  { name: "A single point", fn: "One" },
+  { name: "Below zero", fn: "Below" },
+  { name: "Nothing in the period", fn: "Nothing" },
+  { name: "Loading", fn: "Loading" },
+  { name: "Failed", fn: "Failed" },
+];
+export function OneThing() {
+  return (
+    <div className="w-full">
+      <TimeseriesChart aria-label="Requests per day, one series" kind="area" series={requests} {...daily} />
+    </div>
+  );
+}
+export function Lines() {
+  const money = useMoney();
+  return (
+    <div className="w-full">
+      <TimeseriesChart aria-label="Spend per model, last 30 days" series={series} formatValue={money} height={200} />
     </div>
   );
 }
@@ -62,12 +114,69 @@ export function Stacked() {
   const money = useMoney();
   return (
     <div className="w-full">
-      <TimeseriesChart aria-label="Spend by model, stacked" kind="stacked" series={series} formatValue={money} />
+      <TimeseriesChart aria-label="Spend by model, stacked" kind="stacked" series={series} formatValue={money} height={200} />
+    </div>
+  );
+}
+export function Inside() {
+  return (
+    <div className="w-320 max-w-full">
+      <TimeseriesChart aria-label="Requests per day, values inside" kind="area" axis="inside" series={requests} {...daily} />
+    </div>
+  );
+}
+const small = { timeZone: "UTC", tickAt: "points", height: 140 } as const;
+export function SoFar() {
+  return (
+    <div className="w-320 max-w-full">
+      <TimeseriesChart aria-label="Requests per day, today so far" kind="area" series={requests} partial={{ ongoing: true }} {...small} />
+    </div>
+  );
+}
+export function Zero() {
+  return (
+    <div className="w-320 max-w-full">
+      <TimeseriesChart aria-label="Failed requests per day, none" series={quiet} {...small} />
+    </div>
+  );
+}
+export function One() {
+  return (
+    <div className="w-320 max-w-full">
+      <TimeseriesChart aria-label="Requests on one day" series={one} {...small} />
+    </div>
+  );
+}
+export function Below() {
+  const money = useMoney();
+  return (
+    <div className="w-320 max-w-full">
+      <TimeseriesChart aria-label="Change of the credit per day" kind="area" series={net} formatValue={money} {...small} />
+    </div>
+  );
+}
+export function Nothing() {
+  return (
+    <div className="w-320 max-w-full">
+      <TimeseriesChart aria-label="Requests per day, none" series={[{ ...requests[0]!, points: now.map((p) => ({ ...p, v: NaN })) }]} {...small} />
+    </div>
+  );
+}
+export function Loading() {
+  return (
+    <div className="w-320 max-w-full">
+      <TimeseriesChart aria-label="Requests per day, loading" series={[]} loading {...small} />
+    </div>
+  );
+}
+export function Failed() {
+  return (
+    <div className="w-320 max-w-full">
+      <TimeseriesChart aria-label="Requests per day, failed" series={requests} error onRetry={() => undefined} {...small} />
     </div>
   );
 }
 const week = usageSeries(7);
-const day = (offset: number) => new Date(Date.UTC(2026, 9, 6 + offset, 0, 0));
 const net = [
   {
     id: "credits",

@@ -5,6 +5,7 @@ import { useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import { Button } from "../button/button.js";
 import { Markdown } from "../markdown/markdown.js";
+import { Progress } from "../meter/meter.js";
 
 export const KAESO_MEDIA_RESPONSE_VARIANTS = {
   kind: {
@@ -163,19 +164,7 @@ export const MediaResponse = forwardRef<HTMLElement, MediaResponseProps>(functio
           <div className={cn(FRAME, waiting && "flex flex-col items-center justify-center gap-12 px-24")} style={VIDEO_FRAME}>
             {waiting ? (
               <>
-                <div
-                  role="progressbar"
-                  aria-label={making}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  {...(percent !== null ? { "aria-valuenow": Math.round(percent) } : {})}
-                  className="h-6 w-full max-w-240 overflow-hidden rounded-pill bg-fill-2"
-                >
-                  <div
-                    className={cn("h-full rounded-pill bg-fg-secondary", percent === null && WAITING)}
-                    style={{ width: `${percent === null ? 100 : Math.max(4, percent)}%` }}
-                  />
-                </div>
+                <Progress aria-label={making} value={percent === null ? undefined : percent / 100} className="max-w-240" />
                 {onCancel && (
                   <Button size="sm" variant="secondary" onClick={onCancel}>
                     {t("mediaResponse.cancel", "Cancel")}

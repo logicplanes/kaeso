@@ -1,16 +1,15 @@
-import { useState, type ReactElement, type ReactNode } from "react";
-import { Button, CellInset, Dashboard, DashboardCell, RankList, Section, Skeleton, Text } from "@logicplanes/kaeso-ui";
-import { formatNumber } from "@logicplanes/kaeso-ui/format";
+import { useState, type ReactNode } from "react";
+import { CellInset, Dashboard, DashboardCell, RankList, Section, Skeleton, Text } from "@logicplanes/kaeso-ui";
 import { bucketLabel, spansYears } from "~/format/buckets";
 import { utcDay } from "~/format/period";
 import { t } from "~/i18n";
-import { tRich } from "~/i18n/rich";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
 import { Figures } from "./figures";
 import { METRICS, rankedBy, type MetricId, type Ranked } from "./metrics";
-import { CHART, ChartActions, DayContext, PHONE_CHART, hourLabel, MetricChart, perBucket, rank, tabRange, useOpenRow, type ChartView } from "./parts";
+import { CHART, ChartActions, DayContext, PHONE_CHART, hourLabel, MetricChart, perBucket, rank, tabRange, type ChartView } from "./parts";
+import { ToAll } from "./to-all";
 import { RatesNote } from "~/kaeso/rates-note";
 
 const TOP = 5;
@@ -65,28 +64,17 @@ function ChartCell({ o, metric, lead }: { o: Overview; metric: MetricId; lead: R
 
 const DIM_VIEW: Record<Ranked, string> = { project: "projects", model: "models", key: "keys" };
 
-const showAll = (count: ReactElement | string) => tRich("kaeso.overview.showAllCount", "Show all {count}", { count });
-
 function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricId }) {
   const r = rank(o, dim, metric, TOP);
   const title = rankedBy(dim, metric);
-  const open = useOpenRow(o, dim, metric === "errors");
   const base = o.project ? `${projectPath(o.org, o.project)}/analytics` : `/orgs/${o.org}/analytics`;
   return (
     <DashboardCell
       className="@dashboard-2:col-span-1"
       title={title}
       actions={
-        // The count is what the view lists, every row of the period, not only those the metric ranks. The button keeps room for
-        // two figures before the sentence, loading or not, so nothing moves when the rows arrive and its end stays on the numbers' edge.
-        <Button size="sm" variant="quiet" href={`${base}/${DIM_VIEW[dim]}?${tabRange(o)}`}>
-          <span className="inline-grid justify-items-end">
-            <span className="col-start-1 row-start-1">{showAll(r.loading ? <Skeleton shape="word" className="w-16" /> : formatNumber(r.listed))}</span>
-            <span aria-hidden className="invisible col-start-1 row-start-1">
-              {showAll(formatNumber(88))}
-            </span>
-          </span>
-        </Button>
+        // The count is what the view lists, every row of the period, not only those the metric ranks.
+        <ToAll href={`${base}/${DIM_VIEW[dim]}?${tabRange(o)}`} count={r.listed} loading={r.loading} />
       }
     >
       <RankList
@@ -96,7 +84,6 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
         error={r.failed}
         onRetry={r.retry}
         empty={t("kaeso.overview.nothing", "Nothing in this period")}
-        {...(open ? { onOpen: open } : {})}
       />
     </DashboardCell>
   );

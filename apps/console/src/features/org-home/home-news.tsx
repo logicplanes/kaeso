@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { Button, DashboardCell, Dialog, ModelLabel, RankList, type RankItem } from "@logicplanes/kaeso-ui";
+import { DashboardCell, Dialog, ModelLabel, RankList, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatPrice } from "@logicplanes/kaeso-ui/format";
 import type { SearchHit } from "~/api/generated/types";
 import { newestModelsQuery } from "~/api/queries/models";
 import { fullDayLabel, monthLabel } from "~/format/period";
 import { t } from "~/i18n";
 import { CellEmpty } from "~/kaeso/overview/cell-empty";
+import { ToAll } from "~/kaeso/overview/to-all";
 import { useProviders } from "~/kaeso/providers";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
@@ -23,7 +23,6 @@ export function NewModels({ org, project, className }: { org: string; project: s
   const [since] = useState(() => Date.now() - LIST_DAYS * 86_400_000);
   const phone = usePhone();
   const providers = useProviders(org);
-  const navigate = useNavigate();
   const newest = useQuery({ ...newestModelsQuery(org, project), retry: false });
   const models = newest.data ?? [];
   const recent = models.filter((m) => m.release_date && Date.parse(m.release_date) >= since);
@@ -39,6 +38,7 @@ export function NewModels({ org, project, className }: { org: string; project: s
         {...(m.name && m.name !== m.model_id ? { name: m.name } : {})}
       />
     ),
+    href: `${projectPath(org, project)}/models?provider=${encodeURIComponent(m.provider)}`,
     secondary: (
       <span className="flex justify-end gap-16">
         {price && m.input_price && m.output_price && (
@@ -48,21 +48,11 @@ export function NewModels({ org, project, className }: { org: string; project: s
       </span>
     ),
   });
-  const show = (id: string) => {
-    setOpen(false);
-    void navigate({ href: `${projectPath(org, project)}/models?provider=${encodeURIComponent(id.slice(0, id.indexOf("/")))}` });
-  };
   return (
     <DashboardCell
       className={className}
       title={t("kaeso.home.newModels", "New models")}
-      actions={
-        list.length > ROWS && (
-          <Button size="sm" variant="quiet" onClick={() => setOpen(true)}>
-            {t("kaeso.home.seeAll", "See all {count}", { count: list.length })}
-          </Button>
-        )
-      }
+      actions={list.length > ROWS && <ToAll count={list.length} onClick={() => setOpen(true)} />}
     >
       {newest.data && models.length === 0 ? (
         <CellEmpty>{t("kaeso.home.noNewModels", "The model catalogue is empty")}</CellEmpty>
@@ -72,7 +62,6 @@ export function NewModels({ org, project, className }: { org: string; project: s
           items={list.slice(0, ROWS).map((m) => row(m, !phone))}
           loading={newest.isPending}
           rows={ROWS}
-          onOpen={show}
         />
       )}
       <Dialog
@@ -82,7 +71,7 @@ export function NewModels({ org, project, className }: { org: string; project: s
         title={t("kaeso.home.newModels", "New models")}
         description={t("kaeso.home.newModelsHint", "Newest first, from the model catalogue Kaeso keeps up to date.")}
       >
-        <RankList aria-label={t("kaeso.home.newModels", "New models")} items={list.map((m) => row(m, false))} onOpen={show} />
+        <RankList aria-label={t("kaeso.home.newModels", "New models")} items={list.map((m) => row(m, false))} onOpen={() => setOpen(false)} />
       </Dialog>
     </DashboardCell>
   );

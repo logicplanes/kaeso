@@ -86,7 +86,7 @@ describe("organization analytics", () => {
     await user.click(screen.getByRole("tab", { name: /^Cost(?! and)/ }));
     const ranked = await items("Cost by key that paid");
     expect(ranked[1]).toHaveTextContent(/Live key.*25%.*\$2\.00$/);
-    expect(within(ranked[1] as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(ranked[1] as HTMLElement).queryByRole("link")).not.toBeInTheDocument();
     expect(within(await breakdown("Provider keys")).getAllByRole("row")[1]).toHaveTextContent("No provider");
   });
 
@@ -238,8 +238,8 @@ describe("organization analytics", () => {
     await user.click(screen.getByRole("tab", { name: /^Requests/ }));
 
     const list = await screen.findByRole("list", { name: "Projects by requests" });
-    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
-    const ranked = within(list).getAllByRole("button");
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(3));
+    const ranked = within(list).getAllByRole("link");
     // As many as before is no change, and a handful says nothing about one.
     expect(ranked[0]).toHaveTextContent(/Checkout assistant67%30$/);
     expect(ranked[1]).toHaveTextContent(/Support triage22%10$/);
@@ -273,7 +273,7 @@ describe("organization analytics", () => {
     expect(requests("GET", "orgs/:org/projects").some((r) => r.query.get("include_archived") === "true")).toBe(true);
 
     await user.click(screen.getByRole("tab", { name: "Overview" }));
-    await user.click(within(await screen.findByRole("list", { name: "Projects by requests" })).getByRole("button", { name: /Support triage/ }));
+    await user.click(within(await screen.findByRole("list", { name: "Projects by requests" })).getByRole("link", { name: /Support triage/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
   });
 

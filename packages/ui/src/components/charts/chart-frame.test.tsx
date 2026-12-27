@@ -11,7 +11,7 @@ const items = [
 ];
 
 describe("ChartFrame", () => {
-  it("keeps View as table apart from the legend: at the end of its last line, or on a line of its own under it when narrow", async () => {
+  it("holds the legend and View as table on one line over the plot, the button at its end, and in the table's view the button alone", async () => {
     const { container } = render(
       <ChartFrame label="Tokens by kind per day" height={200} table={table} legend={<Legend items={items} />}>
         <svg />
@@ -21,16 +21,27 @@ describe("ChartFrame", () => {
     const toggle = screen.getByRole("button", { name: "View as table" });
     const legend = screen.getByRole("list", { name: "Legend" });
     const row = toggle.parentElement!;
-    expect(row).toHaveClass("flex-col", "@chart-legend:flex-row");
-    expect(toggle).toHaveClass("ml-auto", "self-end", "shrink-0");
-    expect(legend.parentElement).toHaveClass("@chart-legend:flex-1");
-    expect(row.contains(legend)).toBe(true);
-    expect(legend.contains(toggle)).toBe(false);
+    expect(row).toContainElement(legend);
+    expect(row.lastElementChild).toBe(toggle);
+    expect(row).toBe(container.querySelector("figure")!.firstElementChild);
+    // An icon says it, as in the header of a card; the words are its name.
+    expect(toggle).toHaveTextContent("");
 
     await userEvent.click(toggle);
     expect(screen.queryByRole("list", { name: "Legend" })).toBeNull();
     expect(screen.getByRole("button", { name: "View as chart" }).parentElement!.children).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "View as chart" })).toHaveFocus();
     expect(container.querySelector("table")).not.toBeNull();
+  });
+
+  it("keeps a time on one line in its table, however narrow", async () => {
+    render(
+      <ChartFrame label="Tokens" height={200} table={table}>
+        <svg />
+      </ChartFrame>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "View as table" }));
+    expect(screen.getByRole("cell", { name: "2 Oct" })).toHaveClass("whitespace-nowrap");
   });
 });
 
@@ -48,7 +59,13 @@ describe("ChartFrame while it loads", () => {
       </ChartFrame>,
     );
     expect(screen.queryByRole("button", { name: "View as table" })).toBeNull();
-    expect(container.querySelector("figure span.ml-auto[aria-hidden]")).toHaveClass("h-28");
+    expect(container.querySelector("figure")!.firstElementChild).toHaveClass("min-h-32");
+    rerender(
+      <ChartFrame label="Requests per day" height={200} table={table} state={{ empty: true }}>
+        <svg />
+      </ChartFrame>,
+    );
+    expect(container.querySelector("figure")!.firstElementChild).toHaveClass("min-h-32");
   });
 });
 

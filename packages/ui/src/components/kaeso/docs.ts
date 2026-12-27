@@ -70,9 +70,9 @@ export const docs = {
   },
   LimitMeter: {
     description:
-      "A limit: its kind, scope and window, hard or soft, the meter with alert ticks, and when it resets. Over the limit it says so, and what happens to requests.",
+      "A limit as a Meter: its kind, scope and window, hard or soft, how much is used and when it resets. Once it is reached it says so, and what happens to requests.",
     props: {
-      alerts: "Alert thresholds as ratios.",
+      alerts: "Alerts as ratios, such as [0.5, 0.8]: gaps in the track ahead of the bar.",
       hard: "Whether requests are refused at the limit (`true`) or only alerted (`false`).",
       kind: "What is limited: requests, tokens or spend, and over which period.",
       limit: "The limit.",
@@ -243,12 +243,10 @@ export const docs = {
     },
   },
   UsageBreakdown: {
-    description:
-      "A stacked bar of token kinds with the numbers under it, in the fixed series mapping; cache read is a soft blue edged in input's blue. Each rounded count shows the exact one on hover and focus.",
+    description: "Deprecated: the next minor release removes it. `ShareBar` with `tokens` shows the same.",
     props: {
-      tokens:
-        "Tokens by kind: input, output, cache reads and writes, reasoning. A kind left out isn't listed, for kinds that can't apply, such as output for embeddings; pass 0 to list it.",
-      loading: "Keeps the bar and the kinds of `tokens` in their places while the counts load, with a placeholder for each.",
+      tokens: "Tokens by kind, as in `ShareBar`.",
+      loading: "Keeps the bar and the kinds of `tokens` in their places while the counts load.",
     },
   },
 } satisfies ComponentDocs;

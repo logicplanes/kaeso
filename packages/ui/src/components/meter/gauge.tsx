@@ -1,5 +1,6 @@
 import { forwardRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
+import { meterState } from "./state.js";
 import { useTweened } from "../charts/core.js";
 import { useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
@@ -30,8 +31,9 @@ export const MeterGauge = forwardRef<
     return `M${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}`;
   };
   const now = known ? Math.round(value * 100) : 0;
-  const over = known && value >= 1;
-  const near = known && !over && value >= Math.min(...thresholds, 1);
+  const state = known ? meterState(value) : "under";
+  const over = state === "reached";
+  const near = state === "near";
   const tone = over ? "var(--k-danger)" : near ? "var(--k-warning)" : "var(--k-viz-1)";
   const status = over ? t("gauge.over", "Over the limit") : near ? t("gauge.near", "Near the limit") : null;
   const shown = valueLabel ?? (known ? formatPercent(value, 0) : "–");

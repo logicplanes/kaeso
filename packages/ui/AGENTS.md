@@ -112,7 +112,7 @@ A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower tha
 | Which model, provider or client app      | `ModelLabel`, `ProviderBadge`, `SourceBadge`: `decorative` beside the name; an id that only repeats a model's name is left out, `keepId` where people look ids up                        |
 | A name or a command in a sentence        | `Code`; a message with `backticks`: `CodeText`. A value alone, in a list or a table: `Text mono`; to copy: `CopyButton`, `CodeBlock`                                                     |
 | A key to press                           | `shortcut` of the button, menu item or tooltip it belongs to; elsewhere `Kbd` with `keys`, and `tone="plain"`, letters without a cap, in rows of a menu or a search                      |
-| Numbers at a glance                      | `StatGroup` with `Stat variant="tile"`; over time: `TimeseriesChart`                                                                                                                     |
+| Numbers at a glance                      | `Dashboard` with `DashboardCell` and `Readout`; several over their chart: `MetricTabs figures`                                                                                           |
 | Content still loading                    | `Skeleton` in the shape of what comes, its `text` where the words are known; `List`, `DataTable` and the charts draw their own with `loading`                                            |
 | Nothing to show yet                      | `Empty` with one action; as `List`/`DataTable` `empty` where the list would be; in a section or a card one line, `size="compact"`, the action on the heading's line                      |
 

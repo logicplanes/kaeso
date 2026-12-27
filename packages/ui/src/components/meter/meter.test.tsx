@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Meter, Progress, meterColor } from "./meter.js";
+import userEvent from "@testing-library/user-event";
+import { Meter, Progress } from "./meter.js";
+import { meterColor } from "./state.js";
 import { neutral, semantic, viz } from "@logicplanes/kaeso-tokens";
 
 const lum = (hex: string) => {
@@ -13,16 +15,38 @@ const ratio = (a: string, b: string) => {
 };
 
 describe("Meter", () => {
-  it("turns amber at the first threshold and red at the limit, steps its value up to the text color and says so to screen readers", () => {
-    const { rerender } = render(<Meter label="Monthly budget" value={0.5} valueLabel="$25.00 of $50.00" thresholds={[0.8]} caption="Resets in 12 days" />);
-    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "$25.00 of $50.00");
-    expect(screen.getByText("$25.00 of $50.00")).toHaveClass("text-fg-secondary");
-    rerender(<Meter label="Monthly budget" value={0.86} valueLabel="$43.00 of $50.00" thresholds={[0.8]} caption="Resets in 12 days" />);
-    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "$43.00 of $50.00, near the limit");
-    expect(screen.getByText("$43.00 of $50.00")).toHaveClass("text-fg");
-    rerender(<Meter label="Monthly budget" value={1.1} valueLabel="$55.00 of $50.00" thresholds={[0.8]} caption="Over the limit: requests are refused" />);
-    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "$55.00 of $50.00, over the limit");
-    expect(screen.getByText("Over the limit: requests are refused")).toHaveClass("text-fg");
+  it("turns amber at 80%, whatever its alerts, and red at the limit, steps its value up to the text color and says so to screen readers", () => {
+    const bar = () => screen.getByRole("meter").querySelector(".data-mark");
+    const meter = (value: number, valueLabel: string, hard = true) => (
+      <Meter label="Monthly budget" value={value} valueLabel={valueLabel} thresholds={[0.5, 0.95]} hard={hard} caption="Resets in 12 days" />
+    );
+    const { rerender } = render(meter(0.61, "$30.50 of $50.00"));
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "$30.50 of $50.00");
+    expect(screen.getByText("$30.50 of $50.00")).toHaveClass("text-fg-secondary");
+    expect(bar()).toHaveClass("bg-viz-1");
+    rerender(meter(0.8, "$40.00 of $50.00"));
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "$40.00 of $50.00, near the limit");
+    expect(screen.getByText("$40.00 of $50.00")).toHaveClass("text-fg");
+    expect(screen.getByText("Resets in 12 days")).toHaveClass("text-fg-secondary");
+    expect(bar()).toHaveClass("bg-viz-2");
+    rerender(meter(1, "$50.00 of $50.00"));
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "$50.00 of $50.00, limit reached");
+    expect(bar()).toHaveClass("bg-danger");
+    rerender(meter(1.1, "$55.00 of $50.00", false));
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "$55.00 of $50.00, limit reached");
+    expect(bar(), "nothing is refused where a limit only alerts").toHaveClass("bg-viz-2");
+  });
+  it("shows a use too small to draw, and nothing where there is none or it isn't known", () => {
+    const bar = () => screen.getByRole("meter").querySelector(".data-mark");
+    const { rerender } = render(<Meter aria-label="Budget" value={0.003} />);
+    expect(bar()).toHaveClass("min-w-2");
+    rerender(<Meter aria-label="Budget" value={0} />);
+    expect(bar()).not.toHaveClass("min-w-2");
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "0%");
+    rerender(<Meter aria-label="Budget" value={Number.NaN} />);
+    expect(bar()).toHaveStyle({ width: "0%" });
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "0");
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "No data");
   });
   it("reads out the value it is given in words when the value shown is not plain text", () => {
     const shown = <span aria-hidden>10.6M of 100M</span>;
@@ -34,23 +58,26 @@ describe("Meter", () => {
     rerender(<Meter label="Per day" value={0.106} shape="gauge" valueLabel={shown} valueText="10,624,184 of 100,000,000" />);
     expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "10,624,184 of 100,000,000, Per day");
   });
-  it("cuts each threshold out of the bar exactly at its value, so the tick shows the surface below", () => {
-    render(<Meter label="Requests" value={0.4} thresholds={[0.8, 0.5]} />);
-    const mask = screen.getByRole("meter").style.maskImage;
-    expect(mask).toContain("calc(50% - 1px)");
-    expect(mask).toContain("calc(80% + 1px)");
-    expect(mask.indexOf("50%")).toBeLessThan(mask.indexOf("80%"));
+  it("parts its track at each alert under the bar, but not at its end, and says where they are", async () => {
+    const user = userEvent.setup();
+    render(<Meter label="Requests" value={0.4} thresholds={[1, 0.8, 0.5]} />);
+    const meter = screen.getByRole("meter");
+    const parts = [...meter.querySelectorAll<HTMLElement>(".bar-track")].map((part) => Number(part.style.flexGrow).toFixed(1));
+    expect(parts).toEqual(["0.5", "0.3", "0.2"]);
+    expect(meter).toHaveAttribute("aria-description", "Alerts at 50%, 80%, 100%");
+    await user.hover(meter);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Alerts at 50%, 80%, 100%");
   });
-  it("keeps its fill in forced colours, where an outline draws the track", () => {
+  it("is one piece without alerts, and nothing to point at", () => {
     render(<Meter label="Requests" value={0.4} />);
-    expect(screen.getByRole("meter")).toHaveClass("forced-colors:outline");
-    expect(screen.getByRole("meter").firstElementChild).toHaveClass("data-mark");
+    expect(screen.getByRole("meter").querySelectorAll(".bar-track")).toHaveLength(1);
+    expect(screen.getByRole("meter")).not.toHaveAttribute("aria-description");
   });
   it("ends its bar at 3:1 or more against the track in both themes, in every state", () => {
-    const track = neutral["fill-2"];
+    const track = { light: neutral["fill-2"].light, dark: neutral["fill-3"].dark };
     const fills = { "bg-viz-1": viz[0]!, "bg-viz-2": viz[1]!, "bg-danger": semantic.danger.solid } as const;
     for (const value of [0.4, 0.9, 1.2]) {
-      const fill = fills[meterColor(value, [0.8]) as keyof typeof fills];
+      const fill = fills[meterColor(value) as keyof typeof fills];
       expect(ratio(fill.light, track.light)).toBeGreaterThanOrEqual(3);
       expect(ratio(fill.dark, track.dark)).toBeGreaterThanOrEqual(3);
     }
@@ -58,11 +85,17 @@ describe("Meter", () => {
 });
 
 describe("Progress", () => {
-  it("is an indeterminate line without a value and a pill bar with one", () => {
+  it("is a bar with an amount, and keeps its size without one", () => {
     const { rerender } = render(<Progress aria-label="Uploading" />);
     expect(screen.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
     expect(screen.getByRole("progressbar").firstElementChild).toHaveClass("animate-indeterminate");
+    expect(screen.getByRole("progressbar")).toHaveClass("h-6");
     rerender(<Progress aria-label="Uploading" value={0.4} />);
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+    expect(screen.getByRole("progressbar")).toHaveClass("h-6");
+  });
+  it("is named after its label and reads its amount as it is written", () => {
+    render(<Progress label="Calls" value={0.75} valueLabel="3 of 4" />);
+    expect(screen.getByRole("progressbar", { name: "Calls" })).toHaveAttribute("aria-valuetext", "3 of 4");
   });
 });

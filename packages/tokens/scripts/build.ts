@@ -215,6 +215,7 @@ theme.push(
   `  --container-cell-lg: ${t.width.cellLg}px;`,
   ...Object.entries(t.dashboard.columns).map(([n, px]) => `  --container-dashboard-${n}: ${px}px;`),
   `  --container-figures: ${t.dashboard.figures}px;`,
+  `  --container-ranking: ${t.dashboard.ranking}px;`,
   ...Object.entries(t.dashboard.tabs).map(([n, px]) => `  --container-tabs-${n}: ${px}px;`),
 );
 theme.push("  --breakpoint-*: initial;", "  --breakpoint-sm: 640px;", "  --breakpoint-md: 768px;", "  --breakpoint-lg: 1024px;", "  --breakpoint-xl: 1280px;");

@@ -8,7 +8,7 @@ import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
 import { LimitFigure } from "./limit-figure";
 
-type Limit = Pick<LimitView, "kind" | "measure" | "amount" | "used" | "period" | "alert_thresholds">;
+type Limit = Pick<LimitView, "kind" | "measure" | "amount" | "used" | "period" | "hard" | "alert_thresholds">;
 
 /** A limit row's use: the figure, its meter and the share used; on a phone the meter takes the row's width. */
 export function LimitUseCell({ limit, figure, wide }: { limit: Limit; figure: LimitFigureText; wide?: boolean }) {
@@ -32,6 +32,7 @@ export function LimitUseCell({ limit, figure, wide }: { limit: Limit; figure: Li
       className={phone ? "w-full" : wide ? "w-64 max-md:hidden xl:w-200" : "w-64 max-md:hidden xl:w-120"}
       value={value}
       thresholds={alertMarks(limit)}
+      hard={limit.hard}
       aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}
     />
   );

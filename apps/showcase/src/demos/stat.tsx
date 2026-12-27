@@ -4,7 +4,10 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Stat",
   description: "A big number followed by its word, no box, or a tile with its label, change and trend. StatGroup lines numbers up in a row or tiles in a grid.",
-  group: "Charts and numbers",
+  moved: {
+    to: "dashboard",
+    says: "Stat is deprecated: the next minor release removes it. In a Dashboard a Readout shows a figure with its change, and MetricTabs show several over the chart they pick.",
+  },
   entry: "stat",
   import: "Stat, StatGroup",
 };

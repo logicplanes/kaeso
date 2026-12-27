@@ -1,5 +1,3 @@
-import { tickIncrement, ticks } from "d3-array";
-
 type Pair = readonly [number, number];
 type NumberLike = number | { valueOf(): number };
 
@@ -9,10 +7,7 @@ export interface LinearScale {
   domain(next: Pair): LinearScale;
   range(): [number, number];
   range(next: Pair): LinearScale;
-  nice(count?: number): LinearScale;
-  ticks(count?: number): number[];
   invert(value: number): number;
-  copy(): LinearScale;
 }
 
 function map(from: Pair, to: Pair): (value: NumberLike) => number {
@@ -23,26 +18,6 @@ function map(from: Pair, to: Pair): (value: NumberLike) => number {
     const t = span ? (+value - a) / span : Number.isNaN(span) ? NaN : 0.5;
     return c * (1 - t) + d * t;
   };
-}
-
-function niceDomain([lo, hi]: Pair, count: number): [number, number] {
-  const reversed = hi < lo;
-  let start = reversed ? hi : lo;
-  let stop = reversed ? lo : hi;
-  let previous: number | undefined;
-  for (let i = 0; i < 10; i++) {
-    const step = tickIncrement(start, stop, count);
-    if (step === previous) return reversed ? [stop, start] : [start, stop];
-    if (step > 0) {
-      start = Math.floor(start / step) * step;
-      stop = Math.ceil(stop / step) * step;
-    } else if (step < 0) {
-      start = Math.ceil(start * step) / step;
-      stop = Math.floor(stop * step) / step;
-    } else break;
-    previous = step;
-  }
-  return [lo, hi];
 }
 
 export function scaleLinear(domain: Pair = [0, 1], range: Pair = [0, 1]): LinearScale {
@@ -73,9 +48,6 @@ export function scaleLinear(domain: Pair = [0, 1], range: Pair = [0, 1]): Linear
   }
   scale.domain = domainOf;
   scale.range = rangeOf;
-  scale.nice = (count = 10) => domainOf(niceDomain(d, count));
-  scale.ticks = (count = 10) => ticks(d[0], d[1], count);
   scale.invert = (value) => backward(value);
-  scale.copy = () => scaleLinear(d, r);
   return scale;
 }

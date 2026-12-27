@@ -640,7 +640,8 @@
     .shadow-panel,
     .shadow-raised,
     .shadow-dialog,
-    .shadow-toast
+    .shadow-toast,
+    .bg-line > *
   ) {
     outline: 1px solid CanvasText;
     outline-offset: -1px;
@@ -836,30 +837,6 @@
   }
 }
 
-/* A ranking row's share: a plate behind the row, on a phone a hairline at its foot. */
-@utility rank-share {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: var(--k-radius-cell-lg);
-  & > * {
-    display: block;
-    height: 100%;
-    border-radius: var(--k-radius-cell);
-    background-color: var(--k-fill-2);
-  }
-  @media (width < 40rem) {
-    top: auto;
-    height: 1px;
-    border-radius: 0;
-    background-color: var(--k-line-subtle);
-    & > * {
-      border-radius: 0;
-      background-color: var(--k-line-strong);
-    }
-  }
-}
-
 /* One line of small text in pieces: a piece that doesn't fit whole wraps out of sight instead of being cut. */
 @utility whole-pieces {
   height: var(--text-small--line-height);
@@ -1031,7 +1008,7 @@
     transform: translateX(-100%);
   }
   to {
-    transform: translateX(250%);
+    transform: translateX(300%);
   }
 }
 @utility animate-pulse-quiet {
@@ -2858,6 +2835,13 @@
   &::after {
     content: "";
     flex: 3;
+  }
+}
+/* What a bar still has room for: on black the light mode's step can hardly be seen. */
+@utility bar-track {
+  background-color: var(--k-fill-2);
+  @variant night {
+    background-color: var(--k-fill-3);
   }
 }
 @utility width-motion {

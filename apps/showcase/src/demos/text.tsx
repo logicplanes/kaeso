@@ -17,7 +17,7 @@ export const meta = {
     { when: "A state, such as Active or Failed", use: "status" },
     { when: "A name from code, in the middle of a sentence", use: "code" },
     { when: "Labels with their values, one under the other", use: "key-value" },
-    { when: "A big figure one looks for first", use: "stat" },
+    { when: "A big figure one looks for first", use: "dashboard" },
     { when: "What a model wrote, with lists and code", use: "markdown" },
   ],
 };

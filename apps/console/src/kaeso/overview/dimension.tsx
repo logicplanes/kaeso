@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { Badge, CellInset, Dashboard, DashboardCell, RankList, Link, Text, wholeShares, type Change, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
@@ -65,7 +64,6 @@ function RankCell({
   note,
   wide,
   className,
-  onOpen,
 }: {
   title: string;
   items: RankItem[];
@@ -79,20 +77,10 @@ function RankCell({
   note?: string | undefined;
   wide?: boolean;
   className?: string | undefined;
-  onOpen: ((key: string) => void) | undefined;
 }) {
   return (
     <DashboardCell className={className ?? (wide ? "col-span-full" : "@dashboard-2:col-span-1")} title={title}>
-      <RankList
-        aria-label={title}
-        items={items}
-        loading={busy || !!loading}
-        rows={rows}
-        empty={empty}
-        error={failed}
-        onRetry={onRetry}
-        {...(onOpen ? { onOpen } : {})}
-      />
+      <RankList aria-label={title} items={items} loading={busy || !!loading} rows={rows} empty={empty} error={failed} onRetry={onRetry} />
       {note && (
         <CellInset>
           <Text as="p" variant="small" tone="secondary" className="mt-12">
@@ -109,7 +97,6 @@ const CARDS = ["requests", "cost", "tokens", "errors"] as const;
 
 /** `metric` is the figure someone came with: its card leads, and the table starts with its largest rows. */
 export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; dim: Dimension; metric?: MetricId | undefined }) {
-  const navigate = useNavigate();
   const before = previousPeriod(o.from, o.to);
   const usage = (from: string, to: string) => (o.project ? projectUsageQuery(o.org, o.project, from, to, dim) : orgUsageQuery(o.org, from, to, dim));
   const now = useQuery({ ...usage(o.from, o.to), enabled: o.canUsage });
@@ -211,8 +198,10 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const opens = (key: string) => (dim === "project" ? !!o.projectOf(key) : dim !== "model" || key.includes("/"));
   const base = dim === "project" ? (key: string) => projectPath(o.org, key) : logs ? (key: string) => `${logs}?${filter(key)}` : undefined;
   const hrefOf = base && ((r: UsageRow) => (opens(r.key) ? base(r.key) : undefined));
-  const open = base && ((key: string) => void navigate({ href: base(key) }));
-  const openFailed = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key)}&failed=true` }) : open;
+  const failedHref = (r: UsageRow) => {
+    const href = hrefOf?.(r);
+    return href && dim !== "project" ? `${href}&failed=true` : href;
+  };
 
   // What had requests before and has none now has no row in this period, though nothing changed more. Until this period's
   // rows are in, or when they can't load, nobody knows what stopped.
@@ -220,7 +209,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const stopped = now.data ? changes.before.filter((r) => r.requests > 0 && !listed.has(r.key)) : [];
   const active = new Set(rows.filter((r) => r.requests > 0).map((r) => r.key));
   const beforeLogged = before.to > shiftDay(utcDay(new Date()), -LOG_DAYS);
-  const openMover = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key, active.has(key) ? o : before)}` }) : open;
+  const moverHref = dim !== "project" && logs ? (key: string) => `${logs}?${filter(key, active.has(key) ? o : before)}` : base;
   const nothing = (r: UsageRow): UsageRow => ({ ...r, requests: 0 });
   const moved = (
     changes.tooNew
@@ -238,13 +227,15 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
     value: `${e.delta > 0 ? "+" : "−"}${formatNumber(Math.abs(e.delta))}`,
     change: e.change,
     share: Math.abs(e.delta),
-    opens: opens(e.row.key) && (dim === "project" || active.has(e.row.key) || beforeLogged),
+    href: opens(e.row.key) && (dim === "project" || active.has(e.row.key) || beforeLogged) ? moverHref?.(e.row.key) : undefined,
   });
   const movers = moved.map(mover);
   const ranked = (value: (e: Entity) => number, format: (e: Entity) => string): RankItem[] => {
     const list = entities.filter((e) => value(e) > 0).sort((a, b) => value(b) - value(a));
     const shares = wholeShares(list.map(value));
-    return list.slice(0, TOP).map((e, i) => ({ id: e.key, label: label(e.row), value: format(e), secondary: shares[i], share: value(e), opens: opens(e.key) }));
+    return list
+      .slice(0, TOP)
+      .map((e, i) => ({ id: e.key, label: label(e.row), value: format(e), secondary: shares[i], share: value(e), href: hrefOf?.(e.row) }));
   };
   const failing = entities
     .filter((e) => e.requests >= MIN_REQUESTS && e.errors > 0)
@@ -256,7 +247,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       value: formatRate(e.errors / e.requests),
       secondary: t("kaeso.analytics.failedCount", "{errors} of {requests}", { errors: formatNumber(e.errors), requests: formatNumber(e.requests) }),
       share: e.errors / e.requests,
-      opens: opens(e.key),
+      href: failedHref(e.row),
     }));
   const loading = now.isPending || o.namesLoading;
   const moversLoading = changes.pending || o.namesLoading;
@@ -265,7 +256,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const counted = !loading && !changes.pending;
   const room = useRoom(!counted, entities.length, movers.length);
   const known = useOnce(counted);
-  const cellProps = { rows: room, busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
+  const cellProps = { rows: room, busy: loading, failed: now.isError, onRetry: () => void now.refetch() };
 
   const cards = (className?: string): Record<(typeof CARDS)[number], ReactElement> => ({
     requests: (
@@ -313,7 +304,6 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
         className={className}
         title={t("kaeso.analytics.flakiest", "Highest error rate")}
         items={failing}
-        onOpen={openFailed}
         empty={
           entities.some((e) => e.errors > 0)
             ? t("kaeso.analytics.tooFewToRank", "Too few requests to compare")
@@ -336,7 +326,6 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
             {...cellProps}
             title={t("kaeso.analytics.movers", "Changed the most")}
             items={movers}
-            onOpen={openMover}
             loading={moversLoading}
             failed={now.isError || changes.failed}
             onRetry={() => (now.isError ? void now.refetch() : changes.refetch())}

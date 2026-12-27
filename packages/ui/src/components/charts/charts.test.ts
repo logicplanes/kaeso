@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { groupSmall } from "./donut.js";
 import { shareLabel, wholeShares } from "./shares.js";
-import { VIZ, assignSeries, readableTicks, seriesColors, seriesIndex, tickLabel, tokenKindColor, wholeTicks } from "./core.js";
+import { VIZ, assignSeries, seriesColors, seriesIndex, tickLabel, tokenKindColor } from "./core.js";
 import { swatches } from "@logicplanes/kaeso-tokens";
 import { SWATCHES } from "../avatar/swatches.js";
 import { nearestSwatches } from "./swatches.js";
-import { scaleLinear } from "d3-scale";
 
 describe("series colors", () => {
   it("keeps an entity's slot for the session", () => {
@@ -69,32 +68,10 @@ describe("chart helpers", () => {
     expect(shareLabel(99.7, 100)).toBe(">99%");
     expect(shareLabel(100, 100)).toBe("100%");
   });
-  it("keeps value ticks whose labels differ", () => {
-    const whole = (v: number) => String(Math.round(v));
-    expect(readableTicks(scaleLinear().domain([0, 1]).nice(4), whole)).toEqual([0, 1]);
-    expect(readableTicks(scaleLinear().domain([0, 400]).nice(4), whole)).toEqual([0, 100, 200, 300, 400]);
-  });
-  it("spaces value ticks so a short chart's labels don't touch", () => {
-    const whole = (v: number) => String(Math.round(v));
-    const axis = scaleLinear().domain([0, 120]).nice(4);
-    expect(readableTicks(axis, whole)).toEqual([0, 20, 40, 60, 80, 100, 120]);
-    expect(readableTicks(axis, whole, 4, 96)).toEqual([0, 50, 100]);
-    expect(readableTicks(axis, whole, 4, 244)).toEqual([0, 20, 40, 60, 80, 100, 120]);
-  });
   it("drops zero cents from axis labels", () => {
     const label = tickLabel((v) => `$${v.toFixed(2)}`);
     expect(label(20)).toBe("$20");
     expect(label(2.5)).toBe("$2.50");
-  });
-});
-
-describe("whole ticks", () => {
-  it("labels only whole ticks for whole counts", () => {
-    expect(wholeTicks([0, 0.2, 0.4, 0.6, 0.8, 1], [0, 1, 0])).toEqual([0, 1]);
-    expect(wholeTicks([0, 0.2, 0.4, 0.6, 0.8, 1], [])).toEqual([0, 1]);
-  });
-  it("keeps fractional ticks for fractional values (dollars)", () => {
-    expect(wholeTicks([0, 0.02, 0.04], [0.01, 0.03])).toEqual([0, 0.02, 0.04]);
   });
 });
 

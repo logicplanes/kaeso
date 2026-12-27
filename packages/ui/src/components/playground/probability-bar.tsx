@@ -86,14 +86,14 @@ export const ProbabilityBar = forwardRef<HTMLDivElement, ProbabilityBarProps>(fu
       <span
         aria-hidden
         className={cn(
-          "relative block h-6 min-w-0 overflow-hidden rounded-pill bg-fill-2 forced-colors:outline forced-colors:-outline-offset-1",
+          "relative block h-6 min-w-0 overflow-hidden rounded-bar bar-track forced-colors:outline forced-colors:-outline-offset-1",
           layout === "inline" && "flex-1",
           pending && "animate-pulse-quiet reduced:animate-none",
         )}
       >
         {has && (
           <span
-            className={cn("block h-full rounded-pill width-motion reduced:transition-none data-mark forced-line", highlight ? "bg-viz-1" : "bg-fg-tertiary")}
+            className={cn("block h-full width-motion reduced:transition-none data-mark forced-line", highlight ? "bg-viz-1" : "bg-fg-tertiary")}
             style={{ width: `${p * 100}%` }}
           />
         )}

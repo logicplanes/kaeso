@@ -42,6 +42,7 @@ import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { dayLabel } from "~/format/period";
+import { METRICS } from "~/kaeso/overview/metrics";
 import { toast } from "~/shell/toast";
 import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
@@ -235,16 +236,19 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
               {
                 id: "requests",
                 label: t("project.sources.requests", "Requests"),
+                color: METRICS.requests.color,
                 values: days.map((d) => s.activity.find((a) => a.day === d.day)?.requests ?? 0),
               },
               {
                 id: "tool_calls",
                 label: t("project.sources.toolCalls", "Tool calls"),
+                color: METRICS.tools.color,
                 values: days.map((d) => s.activity.find((a) => a.day === d.day)?.tool_calls ?? 0),
               },
             ]}
             layout="stacked"
             height={160}
+            shares={false}
             partial={{ last: true, ongoing: true }}
             emptyText={t("project.sources.noActivity", "Nothing reported in the last 14 days")}
           />

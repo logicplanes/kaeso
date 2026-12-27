@@ -13,16 +13,15 @@ import {
   KeyDisplay,
   Menu,
   Meter,
-  StatGroup,
   Tabs,
   PortalContainer,
   Radio,
   RadioGroup,
+  Readout,
   Segmented,
   Select,
   Slider,
   Sparkline,
-  Stat,
   Switch,
   TagInput,
   Tooltip,
@@ -263,12 +262,12 @@ function Cells() {
             <Status tone="danger">{t("Disabled")}</Status>
           </div>
         </Cell>
-        <Cell slug="stat">
+        <Cell slug="dashboard">
           <div className="flex w-full flex-col gap-16">
-            <StatGroup variant="row">
-              <Stat value={t("12,480")} unit={t("requests")} />
-              <Stat value={t("$184.20")} unit={t("spend")} />
-            </StatGroup>
+            {/* A figure stands on a card's text edge; without the card it begins where the line under it does. */}
+            <div className="-mx-12">
+              <Readout value={t("12,480")} unit={t("requests")} change={{ value: 0.12, better: "none" }} />
+            </div>
             <Sparkline fluid aria-label={t("Requests over 14 days, rising")} values={[12, 18, 15, 22, 28, 26, 34, 31, 36, 40, 38, 44, 47, 52]} />
           </div>
         </Cell>

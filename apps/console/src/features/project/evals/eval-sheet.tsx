@@ -12,7 +12,7 @@ import {
   KeyValue,
   Link,
   List,
-  Meter,
+  Progress,
   Section,
   Sheet,
   Skeleton,
@@ -125,7 +125,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
           ...(e.finished_at ? [{ label: t("project.evals.ended", "Ended"), value: formatDate(e.finished_at, { time: true }) }] : []),
         ]}
       />
-      <Meter tone="neutral" value={total ? ended / total : 0} label={t("project.evals.progress", "Calls")} valueLabel={progressLabel(e)} />
+      <Progress value={total ? ended / total : 0} label={t("project.evals.progress", "Calls")} valueLabel={progressLabel(e)} />
       <div className="flex flex-wrap gap-8">
         {isOpen(e) &&
           !e.cancel_requested_at &&

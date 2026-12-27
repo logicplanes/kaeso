@@ -96,10 +96,7 @@ export const Announcement = forwardRef<
     return (
       <section
         ref={ref}
-        className={cn(
-          "@container flex min-h-44 min-w-0 items-center gap-8 bg-raised py-6 pr-6 pl-20 foot:rounded-group foot:pl-16 foot:shadow-xs foot:forced-line",
-          className,
-        )}
+        className={cn("@container flex min-h-44 min-w-0 items-center gap-8 bg-raised py-6 pr-6 pl-20 foot:rounded-group foot:pl-16 foot:shadow-xs", className)}
       >
         <div className="flex min-w-0 flex-1 items-baseline gap-8">
           <h2 className="shrink-0 text-body font-medium text-fg">{title}</h2>
@@ -116,7 +113,7 @@ export const Announcement = forwardRef<
     <section
       ref={ref}
       {...(accent === undefined ? {} : { style: { "--k-accent-hue": accent } as CSSProperties })}
-      className={cn("@container relative flex min-w-0 overflow-hidden bg-raised foot:rounded-group foot:shadow-xs foot:forced-line", className)}
+      className={cn("@container relative flex min-w-0 overflow-hidden bg-raised foot:rounded-group foot:shadow-xs", className)}
     >
       <div className="flex min-w-0 flex-1 flex-col justify-center px-20 py-24">
         <h2 className={cn("text-title-lg font-semibold text-pretty text-fg", onDismiss && "pr-40")}>{title}</h2>

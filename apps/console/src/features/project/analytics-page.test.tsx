@@ -195,7 +195,7 @@ describe("AnalyticsPage", () => {
     await user.click(screen.getByRole("tab", { name: /^Error rate/ }));
     const failed = await items("Failed requests by route");
     expect(failed).toHaveLength(1);
-    await user.click(within(failed[0] as HTMLElement).getByRole("button"));
+    await user.click(within(failed[0] as HTMLElement).getByRole("link"));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
     expect(router.state.location.search).toMatchObject({ ingress: "openai_chat", egress: "openai_chat", provider: "openai" });
     expect(router.state.location.searchStr).toContain("failed=true");
@@ -229,7 +229,7 @@ describe("AnalyticsPage", () => {
     await waitFor(() => expect(screen.getByRole("list", { name: "Tokens by route" })).toHaveTextContent("Chat → Messages"));
     const list = screen.getByRole("list", { name: "Tokens by route" });
     expect(within(list).getByText("Route not recorded").closest("button")).toBeNull();
-    expect(within(list).getByRole("button")).toHaveTextContent("Chat → Messages");
+    expect(within(list).getByRole("link")).toHaveTextContent("Chat → Messages");
   });
 
   it("ranks rows that tie on the metric as the table does, by their requests", async () => {
@@ -1196,8 +1196,8 @@ describe("the analytics views", () => {
     await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
     const movers = async () => {
       const list = await screen.findByRole("list", { name: /^Changed the most/ });
-      await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
-      return within(screen.getByRole("list", { name: /^Changed the most/ })).getAllByRole("button");
+      await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(3));
+      return within(screen.getByRole("list", { name: /^Changed the most/ })).getAllByRole("link");
     };
     const rows = await movers();
     expect(rows[0]).toHaveTextContent(/Claude Sonnet 4\.5.*↓100%.*−5,000/);
@@ -1229,8 +1229,8 @@ describe("the analytics views", () => {
     await renderApp(projectPath(`analytics/models?${PERIOD}`));
     const list = await screen.findByRole("list", { name: /^Changed the most/ });
     await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
-    expect(within(list).getAllByRole("button")).toHaveLength(1);
-    expect(within(list).getByRole("button")).toHaveTextContent("new");
+    expect(within(list).getAllByRole("link")).toHaveLength(1);
+    expect(within(list).getByRole("link")).toHaveTextContent("new");
   });
 
   it("orders a phone's table by the count it shows once another one is chosen", async () => {

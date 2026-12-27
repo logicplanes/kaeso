@@ -32,7 +32,7 @@ export const meta = {
   instead: [
     { when: "Something people change here", use: "settings-group" },
     { when: "The same facts about many things", use: "data-table" },
-    { when: "One figure that should be seen first", use: "stat" },
+    { when: "One figure that should be seen first", use: "dashboard" },
     { when: "Data as an app sent it, with its own names", use: "json-view" },
   ],
 };

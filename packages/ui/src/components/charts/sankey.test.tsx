@@ -20,21 +20,21 @@ describe("Sankey", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
     const { container } = render(<Sankey aria-label="Routes" nodes={nodes} links={links} height={240} />);
     expect(container.querySelectorAll("rect")).toHaveLength(3);
-    const paths = container.querySelectorAll("path");
+    const paths = container.querySelectorAll("[role=group] path");
     expect(paths).toHaveLength(2);
     expect(paths[0]).toHaveAttribute("opacity", "0.48");
     expect(paths[0]).toHaveClass("opacity-motion");
     expect(screen.getByText("Checkout assistant → OpenAI: 1,200")).toBeInTheDocument();
     fireEvent.mouseEnter(container.querySelectorAll("rect")[2]!.parentElement!);
-    const lit = [...container.querySelectorAll("path")].map((p) => p.getAttribute("opacity"));
+    const lit = [...container.querySelectorAll("[role=group] path")].map((p) => p.getAttribute("opacity"));
     expect(lit.sort()).toEqual(["0.12", "1"]);
     fireEvent.mouseLeave(container.querySelectorAll("rect")[2]!.parentElement!);
-    expect(container.querySelectorAll("path")[0]).toHaveAttribute("opacity", "0.48");
+    expect(container.querySelectorAll("[role=group] path")[0]).toHaveAttribute("opacity", "0.48");
   });
 
   it("draws nothing before it has a width and offers the flows as a table", async () => {
     const { container } = render(<Sankey aria-label="Routes" nodes={nodes} links={links} formatValue={(v) => `${v} req`} />);
-    expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelector("[role=group] svg")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "View as table" }));
     expect(screen.getByRole("table")).toHaveTextContent("Checkout assistantAnthropic300 req");
   });

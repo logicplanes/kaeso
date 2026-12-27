@@ -14,9 +14,9 @@ describe("Donut", () => {
   it("draws data with fewer or more slices at once, never a slice the data doesn't have", () => {
     const { rerender } = render(<Donut aria-label="Cost by project" slices={three} />);
     rerender(<Donut aria-label="Cost by project" slices={[{ id: "a", label: "Checkout assistant", value: 3 }]} />);
-    expect(document.querySelectorAll("svg path")).toHaveLength(1);
+    expect(document.querySelectorAll("[style] svg path")).toHaveLength(1);
     rerender(<Donut aria-label="Cost by project" slices={three} />);
-    expect(document.querySelectorAll("svg path")).toHaveLength(3);
+    expect(document.querySelectorAll("[style] svg path")).toHaveLength(3);
   });
   afterEach(() => vi.restoreAllMocks());
   it("puts the legend under the ring when the chart is too narrow for it beside (a phone), and beside it otherwise", () => {

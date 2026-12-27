@@ -527,6 +527,8 @@ export const dashboard = {
   tabs: { 3: 576, 4: 768, 5: 960, 6: 1152 },
   /** From this width of their own, an overview's figures stand in one row, each with its change; under it two by two. */
   figures: 640,
+  /** Narrower than this, a ranking's row with a change leaves its share to the bar, so the name keeps its room. */
+  ranking: 400,
 } as const;
 
 export const breakpoint = { sidebar: 768 } as const;
