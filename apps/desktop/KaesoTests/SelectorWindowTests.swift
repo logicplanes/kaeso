@@ -27,7 +27,7 @@ final class SelectorWindowTests: XCTestCase {
         for index in 0..<count {
             store.add(url: url("https://kaeso-\(index).example.com"), name: "Instance \(index + 1)")
         }
-        let model = SelectorModel(store: store)
+        let model = SelectorModel(store: store, locals: LocalInstances(store: store, host: LocalHost(commands: NoCommands())))
         model.pointerLocation = { .zero }
         model.probe = InstanceProbe(session: ProbeURLProtocol.session(), timeout: 5)
         let controller = SelectorWindowController(model: model, store: store)
@@ -45,7 +45,7 @@ final class SelectorWindowTests: XCTestCase {
 
     // The height SwiftUI wants for the same state, measured by a hosting view of its own.
     private func contentHeight(_ model: SelectorModel, _ store: InstanceStore) -> CGFloat {
-        let probe = NSHostingView(rootView: SelectorView(model: model, store: store))
+        let probe = NSHostingView(rootView: SelectorView(model: model, store: store, host: model.locals.host))
         return probe.fittingSize.height.rounded(.up)
     }
 
@@ -87,13 +87,21 @@ final class SelectorWindowTests: XCTestCase {
     func testTheWindowFitsOneRow() {
         let (controller, model, store) = makeSelector(instances: 0)
         _ = show(controller)
+        model.activate(.connect)
         XCTAssertEqual(model.rows, [.demo])
         assertFits(controller, model, store, expectedHeight(rows: 1, extra: SelectorLayout.welcomeHeight))
+    }
+
+    func testTheWindowFitsTheTwoWaysToBegin() {
+        let (controller, model, store) = makeSelector(instances: 0)
+        _ = show(controller)
+        assertFits(controller, model, store, SelectorLayout.welcomeHeight + SelectorLayout.listHeight(rows: 2) + 1 + SelectorLayout.footerHeight)
     }
 
     func testTheWelcomeStaysWhileTheFirstAddressIsTypedAndLeavesWithTheFirstInstance() {
         let (controller, model, store) = makeSelector(instances: 0)
         _ = show(controller)
+        model.activate(.connect)
         model.query = "kaeso.example.org"
         assertFits(controller, model, store, expectedHeight(rows: 1, extra: SelectorLayout.welcomeHeight))
         store.add(url: url("https://kaeso.example.org"), name: "Example")

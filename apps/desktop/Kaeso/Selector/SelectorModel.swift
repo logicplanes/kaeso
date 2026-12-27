@@ -5,14 +5,20 @@ import Foundation
 final class SelectorModel: ObservableObject {
     enum Row: Identifiable, Equatable {
         case instance(Instance)
+        case settingUp(InstallName)
         case add(URL)
         case demo
+        case runHere
+        case connect
 
         var id: String {
             switch self {
             case .instance(let instance): instance.id.uuidString
+            case .settingUp: "setting-up"
             case .add: "add"
             case .demo: "demo"
+            case .runHere: "run-here"
+            case .connect: "connect"
             }
         }
     }
@@ -33,30 +39,38 @@ final class SelectorModel: ObservableObject {
     }
     @Published var selection: String?
     @Published private(set) var returnTo: UUID?
+    // Whether a window lies under the panel that a click beside it goes back to.
+    private(set) var canReturn = false
+    // Before the first instance: whether the person has chosen to connect to one, which takes an address.
+    @Published private(set) var connects = false
     @Published private(set) var checking: URL?
     @Published private(set) var problem: Problem?
     @Published var renaming: Instance?
     @Published var removing: Instance?
 
     static let demo = URL(link: "https://demo.kaeso.app")
-    static let installGuide = URL(link: "https://docs.kaeso.app/self-hosting/installation")
 
     let store: InstanceStore
+    let locals: LocalInstances
     var probe = InstanceProbe()
     var open: (UUID) -> Void = { _ in }
+    var setUpHere: () -> Void = {}
     var pointerLocation: () -> NSPoint = { NSEvent.mouseLocation }
     private var check: Task<Void, Never>?
     private var pointer: NSPoint?
 
-    init(store: InstanceStore) {
+    init(store: InstanceStore, locals: LocalInstances) {
         self.store = store
+        self.locals = locals
     }
 
-    func prepare(returnTo id: UUID?) {
+    func prepare(returnTo id: UUID?, overWindow: Bool? = nil) {
         cancelCheck()
         query = ""
         problem = nil
+        connects = false
         returnTo = id.flatMap { store[$0] }?.id
+        canReturn = overWindow ?? (returnTo != nil)
         let recent = store.instances.max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
         selection = (returnTo ?? recent?.id)?.uuidString ?? rows.first?.id
         anchorPointer()
@@ -65,7 +79,9 @@ final class SelectorModel: ObservableObject {
     var rows: [Row] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty {
-            return store.instances.isEmpty ? [.demo] : store.instances.map(Row.instance)
+            let settingUp = settingUp.map { [Row.settingUp($0)] } ?? []
+            guard store.instances.isEmpty else { return store.instances.map(Row.instance) + settingUp }
+            return connects ? [.demo] : (settingUp.isEmpty ? [.runHere] : settingUp) + [.connect]
         }
         let matches = store.instances.filter { $0.name.localizedCaseInsensitiveContains(text) || $0.host.localizedCaseInsensitiveContains(text) }
         var rows = matches.map(Row.instance)
@@ -76,6 +92,11 @@ final class SelectorModel: ObservableObject {
             rows.append(.add(url))
         }
         return rows
+    }
+
+    // A new install has no instance yet, but whoever left its page finds the way back here.
+    private var settingUp: InstallName? {
+        locals.host.works.values.first { $0.kind == .setUp && store.instance(of: $0.name) == nil }?.name
     }
 
     // An address the app can't add says why, instead of only finding no instance by that name.
@@ -97,13 +118,22 @@ final class SelectorModel: ObservableObject {
         case nil: nil
         case .add: problem == nil ? String(localized: "Add") : String(localized: "Try Again")
         case .demo: String(localized: "Open the demo")
-        case .instance: String(localized: "Open")
+        case .instance(let instance): isStopped(instance) ? String(localized: "Start") : String(localized: "Open")
+        case .settingUp: String(localized: "Show")
+        case .runHere, .connect: String(localized: "Continue")
         }
     }
 
-    var showsDemoLink: Bool {
-        !store.instances.isEmpty && store.instance(for: Self.demo) == nil
+    private func isStopped(_ instance: Instance) -> Bool {
+        instance.install.map { locals.status(of: $0).mark == .stopped } ?? false
     }
+
+    var showsDemoLink: Bool {
+        store.instance(for: Self.demo) == nil && !rows.contains(.demo)
+    }
+
+    // The choice between the two ways to begin has no field; everything after it does.
+    var asksHowToBegin: Bool { store.instances.isEmpty && !connects }
 
     var selectedRow: Row? {
         rows.first { $0.id == selection }
@@ -135,8 +165,13 @@ final class SelectorModel: ObservableObject {
             cancelCheck()
             return true
         }
-        guard !query.isEmpty else { return false }
-        query = ""
+        if !query.isEmpty {
+            query = ""
+            return true
+        }
+        guard connects else { return false }
+        connects = false
+        selection = Row.connect.id
         return true
     }
 
@@ -149,6 +184,10 @@ final class SelectorModel: ObservableObject {
         switch row {
         case .instance(let instance): open(instance.id)
         case .demo: openDemo()
+        case .runHere, .settingUp: setUpHere()
+        case .connect:
+            connects = true
+            selection = rows.first?.id
         case .add(let url):
             cancelCheck()
             check = Task { await verify(url) }
@@ -189,12 +228,11 @@ final class SelectorModel: ObservableObject {
         open(store.add(url: Self.demo, name: String(localized: "Kaeso demo")).id)
     }
 
-    func openInstallGuide() {
-        NSWorkspace.shared.open(Self.installGuide)
-    }
-
     func remove(_ instance: Instance) {
-        if returnTo == instance.id { returnTo = nil }
+        if returnTo == instance.id {
+            returnTo = nil
+            canReturn = false
+        }
         store.remove(instance.id)
         InstancePage.forgetData(of: instance.id)
         if !rows.contains(where: { $0.id == selection }) { selection = rows.first?.id }

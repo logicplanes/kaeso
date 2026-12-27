@@ -13,8 +13,8 @@ const PX = { xs: 14, sm: 16, md: 18, lg: 20, xl: 24 };
 // The vocabulary's names (packages/ui/ai/icons.md) at the library's sizes, since each size has a line weight of its own.
 const used = {
   xs: ["externalLink", "search", "close", "security"],
-  sm: ["close", "chevronUp", "chevronDown", "warning", "help"],
-  md: ["sidebar", "chevronLeft", "chevronRight", "add"],
+  sm: ["close", "chevronUp", "chevronDown", "warning", "help", "check", "copy", "download"],
+  md: ["sidebar", "chevronLeft", "chevronRight", "add", "instance", "language", "more"],
   lg: ["search", "language"],
   xl: ["offline", "help", "unreachable", "instance", "insecure", "blocked", "warning", "error"],
 };

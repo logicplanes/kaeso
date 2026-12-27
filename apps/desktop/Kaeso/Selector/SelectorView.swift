@@ -49,11 +49,14 @@ enum SelectorLayout {
 struct SelectorView: View {
     @ObservedObject var model: SelectorModel
     @ObservedObject var store: InstanceStore
+    @ObservedObject var host: LocalHost
     var onHeightChange: @MainActor (CGFloat) -> Void = { _ in }
     var onEscape: @MainActor () -> Void = {}
-    @FocusState private var fieldFocused: Bool
+    @FocusState private var focus: Focus?
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private enum Focus { case field, choice }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -75,7 +78,8 @@ struct SelectorView: View {
                     .allowsHitTesting(false)
             }
         }
-        .onAppear { fieldFocused = true }
+        .onAppear { focus = model.asksHowToBegin ? .choice : .field }
+        .onChange(of: model.asksHowToBegin) { _, asks in focus = asks ? .choice : .field }
         .onChange(of: model.problem) { _, problem in
             guard problem != nil, let title = model.problemTitle else { return }
             AccessibilityNotification.Announcement(title).post()
@@ -102,12 +106,26 @@ struct SelectorView: View {
         let rows = model.rows
         let first = store.instances.isEmpty
         return VStack(spacing: 0) {
-            if first { Welcome() }
-            field
-                .background { if first { FieldPlate() } }
-            Hairline()
-                .opacity(first ? 0 : 1)
-            if rows.isEmpty {
+            if model.asksHowToBegin {
+                Welcome(title: String(localized: "Welcome to Kaeso"), text: String(localized: "One gateway for all your AI models, on a machine of your own."))
+            } else {
+                if first {
+                    Welcome(title: String(localized: "Connect to a Kaeso"), text: String(localized: "Enter its address to open its console in this app."))
+                        .overlay(alignment: .topLeading) { BackButton { _ = model.cancel() } }
+                }
+                field
+                    .background { if first { FieldPlate() } }
+                Hairline()
+                    .opacity(first ? 0 : 1)
+            }
+            if model.asksHowToBegin {
+                list(rows)
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($focus, equals: .choice)
+                    .modifier(RowKeys(model: model, escape: onEscape))
+                    .onKeyPress(.return) { model.activateSelection(); return .handled }
+            } else if rows.isEmpty {
                 Text(model.addressNote ?? String(localized: "No matching instances"))
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
@@ -134,14 +152,12 @@ struct SelectorView: View {
             TextField("", text: $model.query, prompt: Text(prompt))
                 .textFieldStyle(.plain)
                 .font(.system(size: 20))
-                .focused($fieldFocused)
+                .focused($focus, equals: .field)
                 .autocorrectionDisabled()
                 .textContentType(.URL)
                 .accessibilityLabel(String(localized: "Search instances or enter an address"))
                 .onSubmit(model.activateSelection)
-                .onKeyPress(.upArrow) { model.move(-1); return .handled }
-                .onKeyPress(.downArrow) { model.move(1); return .handled }
-                .onKeyPress(.escape) { onEscape(); return .handled }
+                .modifier(RowKeys(model: model, escape: onEscape))
         }
         .padding(.leading, SelectorLayout.iconLeading)
         .padding(.trailing, 20)
@@ -164,7 +180,7 @@ struct SelectorView: View {
             ScrollView {
                 VStack(spacing: SelectorLayout.rowSpacing) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        SelectorRow(row: row, index: index, model: model)
+                        SelectorRow(row: row, index: index, model: model, host: host)
                             .id(row.id)
                     }
                 }
@@ -185,10 +201,12 @@ struct SelectorView: View {
 
     private var footer: some View {
         HStack(spacing: 16) {
+            if !store.instances.isEmpty {
+                FooterLink(title: String(localized: "New Kaeso on this Mac…"), action: model.setUpHere)
+            }
             if model.showsDemoLink {
                 FooterLink(title: String(localized: "Try the demo"), action: model.openDemo)
             }
-            FooterLink(title: String(localized: "Install Kaeso"), external: true, action: model.openInstallGuide)
             Spacer(minLength: 0)
             if let hint = model.returnHint {
                 KeyHint(key: "↩", label: hint)
@@ -197,6 +215,18 @@ struct SelectorView: View {
         .padding(.leading, 20)
         .padding(.trailing, 14)
         .frame(height: SelectorLayout.footerHeight)
+    }
+}
+
+private struct RowKeys: ViewModifier {
+    let model: SelectorModel
+    let escape: @MainActor () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onKeyPress(.upArrow) { model.move(-1); return .handled }
+            .onKeyPress(.downArrow) { model.move(1); return .handled }
+            .onKeyPress(.escape) { escape(); return .handled }
     }
 }
 
@@ -237,6 +267,7 @@ private struct SelectorRow: View {
     let row: SelectorModel.Row
     let index: Int
     @ObservedObject var model: SelectorModel
+    @ObservedObject var host: LocalHost
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var selected: Bool { model.selection == row.id }
@@ -244,7 +275,7 @@ private struct SelectorRow: View {
     var body: some View {
         Button { model.activate(row) } label: {
             HStack(spacing: SelectorLayout.rowGap) {
-                RowIcon(row: row)
+                RowIcon(row: row, busy: status?.mark == .busy)
                 content
                 Spacer(minLength: 12)
                 trailing
@@ -272,9 +303,22 @@ private struct SelectorRow: View {
         if case .instance(let instance) = row { instance.id } else { nil }
     }
 
+    // How an install on this Mac is; an instance that is only an address has nothing to tell.
+    private var status: LocalStatus? {
+        if case .instance(let instance) = row { instance.install.map(model.locals.status) } else { nil }
+    }
+
+    private func settingUpDetail(_ name: InstallName) -> String {
+        guard let work = host.works[name], let step = work.step else { return String(localized: "Setting up…") }
+        return [step.title, work.detail].compactMap { $0 }.joined(separator: " · ")
+    }
+
     private var accessibilityLabel: String {
         switch row {
-        case .instance(let instance): [instance.name, instance.detail].compactMap { $0 }.joined(separator: ", ")
+        case .instance(let instance): [instance.name, status.map { String(localized: "On this Mac") + ", " + $0.text } ?? instance.detail].compactMap { $0 }.joined(separator: ", ")
+        case .settingUp(let name): [String(localized: "Setting up “\(name.title)”"), settingUpDetail(name)].joined(separator: ", ")
+        case .runHere: String(localized: "Run Kaeso on this Mac")
+        case .connect: String(localized: "Connect to a Kaeso")
         case .add(let url): String(localized: "Add \(InstanceAddress.label(for: url))")
         case .demo: String(localized: "Try the demo")
         }
@@ -284,7 +328,17 @@ private struct SelectorRow: View {
     private var content: some View {
         switch row {
         case .instance(let instance):
-            RowText(title: Text(instance.name), detail: instance.detail)
+            if let status {
+                RowText(title: Text(instance.name), detail: String(localized: "On this Mac"), status: status)
+            } else {
+                RowText(title: Text(instance.name), detail: instance.detail)
+            }
+        case .settingUp(let name):
+            RowText(title: Text("Setting up “\(name.title)”"), detail: settingUpDetail(name))
+        case .runHere:
+            RowText(title: Text("Run Kaeso on this Mac"), detail: String(localized: "A new one of your own, set up here in a few minutes"))
+        case .connect:
+            RowText(title: Text("Connect to a Kaeso"), detail: String(localized: "One that already runs, on a server or for your team"))
         case .add(let url):
             RowText(title: Text("Add \(InstanceAddress.label(for: url))"), detail: nil)
         case .demo:
@@ -297,6 +351,9 @@ private struct SelectorRow: View {
         switch row {
         case .instance(let instance):
             HStack(spacing: 10) {
+                if selected, instance.install != nil {
+                    LocalMenuButton { menu }
+                }
                 if instance.id == model.returnTo {
                     Text("Current")
                         .font(.system(size: 11, weight: .medium))
@@ -329,7 +386,26 @@ private struct SelectorRow: View {
 
     @ViewBuilder
     private var menu: some View {
-        if case .instance(let instance) = row {
+        if case .instance(let instance) = row, instance.install != nil {
+            Button(String(localized: "Open")) { model.open(instance.id) }
+            Button(String(localized: "Open in Browser")) { NSWorkspace.shared.open(instance.url) }
+                .disabled(status?.mark != .running)
+            Divider()
+            ForEach(model.locals.commands(for: instance), id: \.self) { group in
+                ForEach(group, id: \.self) { command in
+                    if let isOn = model.locals.isOn(command, for: instance) {
+                        Toggle(isOn: Binding(get: { isOn }, set: { _ in model.locals.perform(command, on: instance) })) {
+                            Text(command.title)
+                            if let remark = command.remark { Text(remark) }
+                        }
+                    } else {
+                        Button(command.title, role: command == .delete ? .destructive : nil) { model.locals.perform(command, on: instance) }
+                    }
+                }
+                if !group.contains(.delete) { Divider() }
+            }
+            Button(String(localized: "Rename…")) { model.renaming = instance }
+        } else if case .instance(let instance) = row {
             Button(String(localized: "Open")) { model.open(instance.id) }
             Button(String(localized: "Open in Browser")) { NSWorkspace.shared.open(instance.url) }
             Button(String(localized: "Copy Address")) {
@@ -347,6 +423,7 @@ private struct SelectorRow: View {
 private struct RowText: View {
     let title: Text
     let detail: String?
+    var status: LocalStatus?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -355,18 +432,86 @@ private struct RowText: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             if let detail {
-                Text(detail)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                HStack(spacing: 6) {
+                    Text(detail)
+                    if let status {
+                        StatusMark(mark: status.mark)
+                        Text(status.text)
+                    }
+                }
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
             }
         }
     }
 }
 
-// What a person sees before the first instance: whose app this is and what the field below is for.
+// Full, open or half: the shape tells the state without its colour, and the word beside it says it.
+private struct StatusMark: View {
+    let mark: LocalStatus.Mark
+
+    var body: some View {
+        ZStack {
+            switch mark {
+            case .running: Circle().fill(Color(nsColor: .systemGreen))
+            case .stopped: Circle().strokeBorder(Color.secondary, lineWidth: 1.5)
+            case .busy:
+                Circle().strokeBorder(Color.secondary, lineWidth: 1.5)
+                Circle().fill(Color.secondary).mask(alignment: .leading) { Rectangle().frame(width: 3.5) }
+            }
+        }
+        .frame(width: 7, height: 7)
+        .padding(.leading, 2)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct LocalMenuButton<Items: View>: View {
+    @ViewBuilder var items: Items
+    @State private var hovering = false
+
+    var body: some View {
+        Menu { items } label: {
+            Image(.more18)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .foregroundStyle(hovering ? .primary : .secondary)
+        .frame(width: 26, height: 26)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hovering ? 0.08 : 0)))
+        .onHover { hovering = $0 }
+        .accessibilityLabel(String(localized: "Actions"))
+    }
+}
+
+private struct BackButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(.chevronLeft18)
+                .foregroundStyle(hovering ? .primary : .secondary)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(Color.primary.opacity(hovering ? 0.08 : 0)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .padding(12)
+        .help(String(localized: "Back"))
+        .accessibilityLabel(String(localized: "Back"))
+    }
+}
+
+// What a person sees before the first instance: whose app this is and what the lines below are for.
 private struct Welcome: View {
+    let title: String
+    let text: String
+
     var body: some View {
         VStack(spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage)
@@ -374,11 +519,11 @@ private struct Welcome: View {
                 .interpolation(.high)
                 .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
-            Text("Welcome to Kaeso")
+            Text(title)
                 .font(.system(size: 28, weight: .semibold))
                 .padding(.top, 14)
                 .accessibilityAddTraits(.isHeader)
-            Text("Connect to your install to open its console in this app.")
+            Text(text)
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
                 .padding(.top, 6)
@@ -405,10 +550,19 @@ private struct FieldPlate: View {
 
 private struct RowIcon: View {
     let row: SelectorModel.Row
+    var busy = false
 
     var body: some View {
         Group {
             switch row {
+            case .settingUp:
+                spinner
+            case .instance where busy:
+                spinner
+            case .runHere:
+                symbol(.instance18)
+            case .connect:
+                symbol(.language18)
             case .instance(let instance):
                 Text(verbatim: monogram(instance.name))
                     .font(.system(size: 15, weight: .semibold))
@@ -416,10 +570,7 @@ private struct RowIcon: View {
                     .frame(width: SelectorLayout.rowIcon, height: SelectorLayout.rowIcon)
                     .background(Tile())
             case .add:
-                Image(.add18)
-                    .foregroundStyle(.secondary)
-                    .frame(width: SelectorLayout.rowIcon, height: SelectorLayout.rowIcon)
-                    .background(Tile())
+                symbol(.add18)
             case .demo:
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
@@ -429,6 +580,19 @@ private struct RowIcon: View {
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private var spinner: some View {
+        Spinner(size: 18)
+            .frame(width: SelectorLayout.rowIcon, height: SelectorLayout.rowIcon)
+            .background(Tile())
+    }
+
+    private func symbol(_ icon: ImageResource) -> some View {
+        Image(icon)
+            .foregroundStyle(.secondary)
+            .frame(width: SelectorLayout.rowIcon, height: SelectorLayout.rowIcon)
+            .background(Tile())
     }
 
     private func monogram(_ name: String) -> String {
@@ -494,22 +658,15 @@ private struct ProblemBar: View {
 
 private struct FooterLink: View {
     let title: String
-    var external = false
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 3) {
-                Text(title)
-                if external {
-                    Image(.externalLink14)
-                        .accessibilityHidden(true)
-                }
-            }
-            .font(.system(size: 12))
-            .foregroundStyle(hovering ? .primary : .secondary)
-            .contentShape(Rectangle())
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(hovering ? .primary : .secondary)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

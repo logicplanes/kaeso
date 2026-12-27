@@ -2,19 +2,24 @@ import Foundation
 
 struct AuthMethods: Decodable, Equatable, Sendable {
     var appHandoff: Bool
+    // Nobody has an account yet.
+    var isNew: Bool
 
     private enum CodingKeys: String, CodingKey {
         case appHandoff = "app_handoff"
+        case setUp = "set_up"
     }
 
-    init(appHandoff: Bool) {
+    init(appHandoff: Bool, isNew: Bool = false) {
         self.appHandoff = appHandoff
+        self.isNew = isNew
     }
 
     // Installs from before the handoff don't send the field; they sign in inside the app as they always did.
     init(from decoder: any Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         appHandoff = try fields.decodeIfPresent(Bool.self, forKey: .appHandoff) ?? false
+        isNew = try fields.decodeIfPresent(Bool.self, forKey: .setUp) == false
     }
 
     static func decode(_ data: Data, response: URLResponse) -> AuthMethods? {

@@ -11,7 +11,7 @@ order: 1
 kaeso up
 ```
 
-如果是供他人通过域名访问的服务器，请改用[安装脚本](../self-hosting/installation.md)。
+如果是供他人通过域名访问的服务器，请改用[安装脚本](../self-hosting/installation.md)。在 Mac 上，[Kaeso 应用](../console/desktop-app.md#在此-mac-上设置-kaeso)无需终端即可完成同样的操作。
 
 ## 开始之前
 

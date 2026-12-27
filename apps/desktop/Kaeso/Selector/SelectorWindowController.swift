@@ -19,7 +19,7 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        hostingView = NSHostingView(rootView: SelectorView(model: model, store: store))
+        hostingView = NSHostingView(rootView: SelectorView(model: model, store: store, host: model.locals.host))
         super.init(window: window)
         window.title = String(localized: "Instances")
         window.isOpaque = false
@@ -37,6 +37,7 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
         hostingView.rootView = SelectorView(
             model: model,
             store: store,
+            host: model.locals.host,
             onHeightChange: { [weak self] height in self?.fit(height) },
             onEscape: { [weak self] in self?.escape() }
         )
@@ -206,7 +207,7 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
 
     // Clicking back into the instance closes the list, as a popover would; with nothing to return to it stays.
     func windowDidResignKey(_ notification: Notification) {
-        guard let window, window.isVisible, window.attachedSheet == nil, model.returnTo != nil else { return }
+        guard let window, window.isVisible, window.attachedSheet == nil, model.canReturn else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, let window = self.window, !window.isKeyWindow, window.attachedSheet == nil, NSApp.modalWindow == nil else { return }
             self.dismiss()

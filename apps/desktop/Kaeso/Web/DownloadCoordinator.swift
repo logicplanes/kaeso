@@ -68,7 +68,6 @@ final class DownloadProgress {
 
     private var transfers: [ObjectIdentifier: Transfer] = [:]
     private var ticker: Task<Void, Never>?
-    private let tile = DockProgressView()
 
     var isDownloading: Bool { !transfers.isEmpty }
 
@@ -121,36 +120,6 @@ final class DownloadProgress {
             transfer.file.completedUnitCount = progress.completedUnitCount
             parts.append((progress.completedUnitCount, progress.totalUnitCount))
         }
-        let dock = NSApp.dockTile
-        if transfers.isEmpty {
-            if dock.contentView != nil {
-                dock.contentView = nil
-                dock.badgeLabel = nil
-                dock.display()
-            }
-            return
-        }
-        tile.fraction = Self.fraction(of: parts)
-        if dock.contentView !== tile { dock.contentView = tile }
-        dock.badgeLabel = transfers.count > 1 ? NumberFormatter.localizedString(from: NSNumber(value: transfers.count), number: .none) : nil
-        dock.display()
-    }
-}
-
-@MainActor
-private final class DockProgressView: NSView {
-    var fraction: Double? { didSet { needsDisplay = true } }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSApp.applicationIconImage?.draw(in: bounds)
-        let track = NSRect(x: bounds.width * 0.14, y: bounds.height * 0.1, width: bounds.width * 0.72, height: max(6, bounds.height * 0.085))
-        let radius = track.height / 2
-        NSColor.black.withAlphaComponent(0.55).setFill()
-        NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius).fill()
-        let inner = track.insetBy(dx: 1.5, dy: 1.5)
-        let share = fraction ?? 0.1
-        let fill = NSRect(x: inner.minX, y: inner.minY, width: max(inner.height, inner.width * share), height: inner.height)
-        NSColor.white.setFill()
-        NSBezierPath(roundedRect: fill, xRadius: inner.height / 2, yRadius: inner.height / 2).fill()
+        DockTile.shared.show(transfers.isEmpty ? nil : DockTile.Load(fraction: Self.fraction(of: parts), count: transfers.count), from: .downloads)
     }
 }

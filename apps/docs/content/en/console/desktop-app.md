@@ -1,18 +1,19 @@
 ---
 title: Kaeso app for Mac
 nav: App for Mac
-description: Use the console in a Mac window of its own, switch between your Kaeso installs, and sign in through your browser.
+description: Use the console in a Mac window of its own, run a Kaeso on your Mac, switch between your installs, and sign in through your browser.
 order: 26
 ---
 
-The Kaeso app for Mac shows the console of every install you use in a native window, with menus and keyboard shortcuts of its own. Add your installs once, then switch between them with ⇧⌘O.
+The Kaeso app for Mac shows the console of every install you use in a native window, with menus and keyboard shortcuts of its own. It also sets up a Kaeso of your own on your Mac and runs it there. Add your installs once, then switch between them with ⇧⌘O.
 
 ![The Kaeso app for Mac showing an organization's overview, with the window buttons and the page's title on one line](images/mac-app-console.webp "The app for Mac: the console in a window of its own, with the window buttons and the page's title on one line.")
 
 ## Before you begin
 
 - A Mac with macOS 14 Sonoma or later.
-- The address of a Kaeso install, such as `kaeso.example.com`. Without one, try the demo.
+- To run Kaeso on this Mac: Docker Desktop, OrbStack or Colima, with 4 GB of memory and 5 GB of free disk for Docker. Without one of them, the app shows where to get it.
+- To connect to a Kaeso that runs already: its address, such as `kaeso.example.com`.
 
 ## Install the app
 
@@ -20,11 +21,11 @@ The Kaeso app for Mac shows the console of every install you use in a native win
 2. Open it and drag **Kaeso** onto **Applications**.
 3. Open Kaeso from your Applications folder.
 
-The app opens with the instance selector. It is signed with a Developer ID and notarized, so macOS opens it like any app from an identified developer.
+The app opens with two ways to begin: **Run Kaeso on this Mac** and **Connect to a Kaeso**. It is signed with a Developer ID and notarized, so macOS opens it like any app from an identified developer.
 
 ### Build the app yourself
 
-To change the app, build it from Kaeso's repository instead. You need Xcode 26 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and Python 3.11 or later. Install XcodeGen and Python with Homebrew and get the code of this release:
+To change the app, build it from Kaeso's repository instead. You need Xcode 26 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Python 3.11 or later and [rustup](https://rustup.rs), which builds the `kaeso` command inside the app. Install XcodeGen and Python with Homebrew and get the code of this release:
 
 ```bash
 brew install xcodegen python
@@ -41,31 +42,73 @@ apps/desktop/scripts/package.sh
 
 Open the disk image and drag **Kaeso** onto **Applications**, as above. An app you built yourself never checks for updates, so build each new release the same way.
 
+## Set up Kaeso on this Mac
+
+The app sets up a whole Kaeso with its databases in Docker on your Mac. You need no terminal and no server.
+
+1. Choose **Run Kaeso on this Mac** when the app opens for the first time. Later, choose **New Kaeso on this Mac…** at the foot of the selector or in the **Instance** menu.
+2. Choose **Set Up**. **Options** has the name, `local` at first, and the port, the first free one from 8080.
+3. The app starts Docker if it isn't running, downloads Kaeso and starts it. The download takes a few minutes.
+4. Create your account on the page that opens.
+
+![The app setting up Kaeso: Docker is started, 147 of 419 MB are downloaded, and about 2 minutes are left](images/mac-app-setting-up.webp "Setting up Kaeso: each step, and how long the download still takes.")
+
+You can close the window meanwhile. The Kaeso icon in the Dock shows how much is done, and a notification says when Kaeso is ready; macOS asks you once whether Kaeso may send them. **Cancel** stops the setup. What was downloaded stays, and **Set Up** goes on from there.
+
+This Kaeso answers only on your Mac, at an address such as `http://localhost:8080`, and keeps its data there. It keeps running when you quit the app, and unless you stopped it, it comes back whenever Docker starts.
+
+The app and the [`kaeso` command](../cli/local.md) manage the same installs: one you made with `kaeso up` is in the app too, and the command knows the ones you set up here. In a terminal, `kaeso` keeps working with the [instance you chose](../cli/instance-list.md); `kaeso instance use local` switches to the new one.
+
+### Get Docker
+
+On a Mac without Docker, the app lists Docker Desktop, OrbStack and Colima. Each opens its website in your browser. Install one and open it, and the setup goes on by itself.
+
+### Set up on a server instead
+
+A Kaeso on your Mac is for you alone. For a team, choose **Set up on a server instead** and type your domain: the app shows the command to run on the server, and **Connect** then adds that install. The [installation guide](../self-hosting/installation.md) has the details.
+
+## Manage the Kaeso on this Mac
+
+Control-click it in the selector, or open the **Instance** menu while you use it:
+
+- **Start**, **Stop** and **Restart**. A stopped Kaeso keeps its data, and its page in the app has a **Start** button, too.
+- **Update to …** shows when there is a newer release, with **What's New in …** beside it. Kaeso restarts for the update. When a release asks for steps by hand, the app shows them first.
+- **Install Updates Automatically** is off until you turn it on. The app then installs a new release by itself once it has been in the background for 10 minutes and nothing else is under way. Kaeso restarts for it, and requests running at that moment end. A release that asks for steps by hand waits for you. The switch is missing where Kaeso's own [updater](../self-hosting/upgrades.md#the-updater) runs.
+- **Show Logs** opens a window with the lines of every service as they come. Choose one service, search, or save them to a file.
+- **Copy API Address** copies the address your tools use, such as `http://localhost:8080/v1`.
+- **Show in Finder** shows the folder with its settings.
+- **Delete…** asks you to type its name first.
+
+> [!WARNING]
+> **Delete…** removes this Kaeso's users, keys, settings and request logs for good. Nothing brings them back.
+
+When you quit the app while it sets up a Kaeso or downloads a version, it asks first. **Quit** ends that work cleanly, and it goes on from there next time. The app finishes everything else before it quits, such as a stop, a restart or a deletion. If that takes more than a minute, it asks whether to quit anyway.
+
 ## Add an instance
 
 An instance is one Kaeso install in the app.
 
-1. Open the selector with ⇧⌘O. The app opens it by itself at first launch.
+1. Open the selector with ⇧⌘O. When the app opens for the first time, choose **Connect to a Kaeso**.
 2. Type the install's address, such as `kaeso.example.com`, and press Return.
 3. The app checks that Kaeso answers there, adds the instance and opens its sign-in page.
 
-![The instance selector with kaeso.example.com typed in and one row below it that offers to add the address](images/mac-app-add-instance.webp "Add an instance: type the address and press Return.")
+![The page Connect to a Kaeso with kaeso.example.com typed in and one row below it that offers to add the address](images/mac-app-add-instance.webp "Add an instance: type the address and press Return.")
 
 An address without `https://` or `http://` uses HTTPS. Addresses on this Mac or the local network, such as `localhost`, `kaeso.local` or `192.168.1.20`, use HTTP unless you type `https://`. The app names the instance after its address, such as **Example** for `kaeso.example.com`.
 
-At the foot of the selector, **Try the demo** adds Kaeso's read-only demo, and **Install Kaeso** opens the [installation guide](../self-hosting/installation.md).
+At the foot of the selector, **Try the demo** adds Kaeso's read-only demo, and **New Kaeso on this Mac…** [sets up one of your own](#set-up-kaeso-on-this-mac).
 
 ## Switch between instances
 
 Press ⇧⌘O, or choose **Switch** in the menu of your picture, at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Return. Esc takes you back to the instance you came from, which the list marks **Current**.
 
-![The instance selector open over the console, listing the instance Example with its address, marked Current](images/mac-app-instance-selector.webp "The selector lists your instances; the one you came from is marked Current.")
+![The instance selector with three instances: Example, marked Current, Staging, and Local, which is on this Mac and running](images/mac-app-instance-selector.webp "The selector lists your instances. One on this Mac shows whether it is running.")
 
 You can also open an instance from the **Instance** menu, from the Kaeso icon's menu in the Dock, or with ⌘1 to ⌘9 for the first nine.
 
 The four instances you used last stay loaded, so switching back is instant. The app starts with the instance you used last, or the selector if you left it open.
 
-To rename or remove an instance, Control-click it in the selector and choose **Rename…** or **Remove…** from the menu. The name shows only in the app. The same menu has **Open in Browser** and **Copy Address**.
+To rename or remove an instance, Control-click it in the selector and choose **Rename…** or **Remove…** from the menu. The name shows only in the app. The same menu has **Open in Browser** and **Copy Address**. For a Kaeso on this Mac, it has [its commands](#manage-the-kaeso-on-this-mac) instead of **Remove…**.
 
 Closing the window keeps the app running; click its Dock icon to bring it back.
 
@@ -201,9 +244,13 @@ Each instance keeps its own cookies, storage and cache, apart from the other ins
 
 Removing an instance deletes its cookies and storage, and the app forgets its address. The install and your account don't change. The app's session stays under **Account** › **Sessions** until it expires; end it there to sign it out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
 
-The app connects only to the instances you add, and to GitHub to check for updates. Only an instance's own pages may use the microphone, to record a prompt in the playground, after macOS asks you.
+The app connects only to the instances you add, and to GitHub to check for updates. Setting up or updating a Kaeso on this Mac also downloads Kaeso from GitHub and its databases from Docker Hub. Only an instance's own pages may use the microphone, to record a prompt in the playground, after macOS asks you.
 
 ## Fix problems
+
+### "“Local” is in OrbStack" or "“Local” is in another Docker"
+
+You set this Kaeso up in one Docker, and this Mac uses another one now, which doesn't have its data. The app started nothing, so nothing is lost. Start the Docker it names, or restart it if it's running, and choose **Try Again**.
 
 ### "No Kaeso install answers at this address."
 

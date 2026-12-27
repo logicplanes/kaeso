@@ -112,6 +112,28 @@ final class BrowserSignInPageTests: XCTestCase {
         XCTAssertNotEqual(page.mode, .foreign)
     }
 
+    func testASignInPageNobodyCanUseYetNeedsTheSetupLink() async {
+        for (setUp, needs) in [("false", true), ("true", false)] {
+            let page = makePage(methods: AuthMethodsReader { request in
+                (Data(#"{"set_up":\#(setUp)}"#.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            })
+            let delegate = RecordingPageDelegate()
+            let themed = expectation(description: "the page has loaded")
+            themed.assertForOverFulfill = false
+            let asked = expectation(description: "it needs the link")
+            asked.assertForOverFulfill = false
+            asked.isInverted = !needs
+            delegate.onChange = {
+                if $0.theme == "dark" { themed.fulfill() }
+                if $0.needsSetupLink { asked.fulfill() }
+            }
+            page.delegate = delegate
+            page.webView.loadHTMLString(#"<script>window.kaesoShell.post({ type: "theme", value: "dark" })</script>"#, baseURL: URL(string: "https://kaeso.example.com/sign-in"))
+            await fulfillment(of: [themed], timeout: 20)
+            await fulfillment(of: [asked], timeout: needs ? 20 : 0.5)
+        }
+    }
+
     func testTheInstallsMethodsAreReadOncePerLoadWithoutTheWebViewsCookies() async {
         let read = expectation(description: "the methods are read")
         let reader = AuthMethodsReader { request in

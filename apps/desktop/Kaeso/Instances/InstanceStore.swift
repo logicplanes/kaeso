@@ -60,6 +60,36 @@ final class InstanceStore: ObservableObject {
         return instance
     }
 
+    func instance(of install: InstallName) -> Instance? { instances.first { $0.install == install } }
+
+    // An install found on this Mac becomes an instance of its own, or belongs to the one that already has its address.
+    func join(_ install: InstallName, at url: URL) {
+        if let index = instances.firstIndex(where: { $0.install == install }) {
+            guard !instances[index].owns(url) else { return }
+            instances[index].url = url
+        } else if let index = instances.firstIndex(where: { $0.owns(url) }) {
+            instances[index].install = install
+            if instances[index].detail == nil { instances[index].name = install.title }
+        } else {
+            instances.append(Instance(id: UUID(), name: install.title, url: url, addedAt: now(), lastOpenedAt: nil, install: install))
+        }
+        save()
+    }
+
+    // The install is gone from this Mac; what is left is an address, which a person may still want.
+    func leave(_ id: UUID) {
+        guard let index = instances.firstIndex(where: { $0.id == id }), instances[index].install != nil else { return }
+        instances[index].install = nil
+        instances[index].updatesItself = nil
+        save()
+    }
+
+    func setUpdatesItself(_ id: UUID, _ automatic: Bool) {
+        guard let index = instances.firstIndex(where: { $0.id == id }) else { return }
+        instances[index].updatesItself = automatic
+        save()
+    }
+
     func rename(_ id: UUID, to name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = instances.firstIndex(where: { $0.id == id }) else { return }
