@@ -1,18 +1,19 @@
 ---
 title: Kaeso-App für den Mac
 nav: App für den Mac
-description: Nutzen Sie die Konsole in einem eigenen Mac-Fenster, wechseln Sie zwischen Ihren Kaeso-Installationen und melden Sie sich im Browser an.
+description: Die Konsole im eigenen Mac-Fenster, ein Kaeso auf Ihrem Mac, Wechsel zwischen Ihren Installationen und Anmeldung im Browser.
 order: 26
 ---
 
-Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit eigenen Menüs und Tastenkürzeln. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit ⇧⌘O zwischen ihnen.
+Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit eigenen Menüs und Tastenkürzeln. Sie richtet auch ein eigenes Kaeso auf Ihrem Mac ein und betreibt es dort. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit ⇧⌘O zwischen ihnen.
 
 ![Die Kaeso-App für den Mac zeigt die Übersicht einer Organisation, mit den Fensterknöpfen und dem Titel der Seite auf einer Linie](images/mac-app-console.webp "Die App für den Mac: die Konsole in einem eigenen Fenster, mit den Fensterknöpfen und dem Titel der Seite auf einer Linie.")
 
 ## Bevor Sie beginnen
 
 - Ein Mac mit macOS 14 Sonoma oder neuer.
-- Die Adresse einer Kaeso-Installation, etwa `kaeso.example.com`. Ohne eine probieren Sie die Demo aus.
+- Für ein Kaeso auf diesem Mac: Docker Desktop, OrbStack oder Colima, mit 4 GB Arbeitsspeicher und 5 GB freiem Speicherplatz für Docker. Fehlt es, zeigt die App, woher Sie es bekommen.
+- Für ein Kaeso, das schon läuft: seine Adresse, etwa `kaeso.example.com`.
 
 ## App installieren
 
@@ -20,11 +21,11 @@ Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen,
 2. Öffnen Sie die Datei und ziehen Sie **Kaeso** auf **Applications**.
 3. Öffnen Sie Kaeso aus Ihrem Programme-Ordner.
 
-Die App öffnet sich mit der Instanzauswahl. Sie ist mit einer Developer ID signiert und notarisiert, daher öffnet macOS sie wie jede App eines bekannten Entwicklers.
+Die App öffnet sich mit zwei Wegen zum Anfangen: **Kaeso auf diesem Mac betreiben** und **Mit einem Kaeso verbinden**. Sie ist mit einer Developer ID signiert und notarisiert, daher öffnet macOS sie wie jede App eines bekannten Entwicklers.
 
 ### App selbst bauen
 
-Um die App zu ändern, bauen Sie sie stattdessen aus dem Repository von Kaeso. Sie brauchen Xcode 26 oder neuer, [XcodeGen](https://github.com/yonaskolb/XcodeGen) und Python 3.11 oder neuer. Installieren Sie XcodeGen und Python mit Homebrew und holen Sie den Code dieses Release:
+Um die App zu ändern, bauen Sie sie stattdessen aus dem Repository von Kaeso. Sie brauchen Xcode 26 oder neuer, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Python 3.11 oder neuer und [rustup](https://rustup.rs), das den Befehl `kaeso` in der App baut. Installieren Sie XcodeGen und Python mit Homebrew und holen Sie den Code dieses Release:
 
 ```bash
 brew install xcodegen python
@@ -41,31 +42,73 @@ apps/desktop/scripts/package.sh
 
 Öffnen Sie das Disk-Image und ziehen Sie **Kaeso** auf **Applications**, wie oben. Eine selbst gebaute App sucht nie nach Updates, bauen Sie also jedes neue Release auf dieselbe Weise.
 
+## Kaeso auf diesem Mac einrichten
+
+Die App richtet ein ganzes Kaeso mit seinen Datenbanken in Docker auf Ihrem Mac ein. Sie brauchen weder Terminal noch Server.
+
+1. Wählen Sie **Kaeso auf diesem Mac betreiben**, wenn sich die App zum ersten Mal öffnet. Später wählen Sie **Neues Kaeso auf diesem Mac …** am Fuß der Auswahl oder im Menü **Instanz**.
+2. Wählen Sie **Einrichten**. Unter **Optionen** stehen der Name, zunächst `local`, und der Port, der erste freie ab 8080.
+3. Die App startet Docker, falls es nicht läuft, lädt Kaeso und startet es. Das Laden dauert einige Minuten.
+4. Erstellen Sie Ihr Konto auf der Seite, die sich öffnet.
+
+![Die App richtet Kaeso ein: Docker ist gestartet, 147 von 419 MB sind geladen, und es dauert noch etwa 2 Minuten](images/mac-app-setting-up.webp "Kaeso wird eingerichtet: jeder Schritt, und wie lange das Laden noch dauert.")
+
+Das Fenster können Sie währenddessen schließen. Das Kaeso-Symbol im Dock zeigt, wie weit es ist, und eine Mitteilung meldet, wenn Kaeso bereit ist; macOS fragt Sie einmal, ob Kaeso Mitteilungen senden darf. **Abbrechen** hält das Einrichten an. Was geladen ist, bleibt, und **Einrichten** macht dort weiter.
+
+Dieses Kaeso antwortet nur auf Ihrem Mac, unter einer Adresse wie `http://localhost:8080`, und behält seine Daten dort. Es läuft weiter, wenn Sie die App beenden, und kommt wieder, sobald Docker startet, außer Sie haben es angehalten.
+
+Die App und der [Befehl `kaeso`](../cli/local.md) verwalten dieselben Installationen: Eine, die Sie mit `kaeso up` angelegt haben, steht auch in der App, und der Befehl kennt die, die Sie hier einrichten.
+
+### Docker holen
+
+Auf einem Mac ohne Docker nennt die App Docker Desktop, OrbStack und Colima. Jeder Eintrag öffnet die Website in Ihrem Browser. Installieren und öffnen Sie eines davon, dann geht das Einrichten von selbst weiter.
+
+### Stattdessen auf einem Server einrichten
+
+Ein Kaeso auf Ihrem Mac ist für Sie allein. Für ein Team wählen Sie **Stattdessen auf einem Server einrichten** und geben Ihre Domain ein: Die App zeigt den Befehl für den Server, und **Verbinden** fügt diese Installation danach hinzu. Einzelheiten stehen in der [Installationsanleitung](../self-hosting/installation.md).
+
+## Kaeso auf diesem Mac verwalten
+
+Klicken Sie es in der Auswahl bei gedrückter Ctrl-Taste an, oder öffnen Sie das Menü **Instanz**, während Sie es nutzen:
+
+- **Starten**, **Anhalten** und **Neu starten**. Ein angehaltenes Kaeso behält seine Daten, und auch seine Seite in der App hat einen Knopf **Starten**.
+- **Auf … aktualisieren** erscheint, wenn es ein neueres Release gibt, daneben **Neu in …**. Kaeso startet für das Update neu. Verlangt ein Release Schritte von Hand, zeigt die App sie zuerst.
+- **Updates automatisch installieren** ist aus, bis Sie es einschalten. Dann installiert die App ein neues Release von selbst, sobald sie 10 Minuten im Hintergrund war und nichts anderes im Gang ist. Kaeso startet dafür neu, und Anfragen, die in diesem Moment laufen, brechen ab. Ein Release, das Schritte von Hand verlangt, wartet auf Sie. Der Schalter fehlt, wo der [Updater](../self-hosting/upgrades.md#der-updater) von Kaeso selbst läuft.
+- **Protokolle anzeigen** öffnet ein Fenster mit den Zeilen aller Dienste, sobald sie kommen. Wählen Sie einen Dienst, suchen Sie oder sichern Sie die Zeilen in eine Datei.
+- **API-Adresse kopieren** kopiert die Adresse für Ihre Werkzeuge, etwa `http://localhost:8080/v1`.
+- **Im Finder zeigen** zeigt den Ordner mit den Einstellungen.
+- **Löschen …** lässt Sie zuerst den Namen eingeben.
+
+> [!WARNING]
+> **Löschen …** entfernt Benutzer, Schlüssel, Einstellungen und Anfrageprotokolle dieses Kaeso endgültig. Nichts stellt sie wieder her.
+
+Beenden Sie die App, während sie ein Kaeso einrichtet, startet oder aktualisiert, fragt sie zuerst nach. **Beenden** bricht die Arbeit sauber ab, und beim nächsten Mal geht sie dort weiter.
+
 ## Instanz hinzufügen
 
 Eine Instanz ist eine Kaeso-Installation in der App.
 
-1. Öffnen Sie die Auswahl mit ⇧⌘O. Beim ersten Start öffnet die App sie von selbst.
+1. Öffnen Sie die Auswahl mit ⇧⌘O. Öffnet sich die App zum ersten Mal, wählen Sie **Mit einem Kaeso verbinden**.
 2. Geben Sie die Adresse der Installation ein, etwa `kaeso.example.com`, und drücken Sie den Zeilenschalter.
 3. Die App prüft, ob dort Kaeso antwortet, fügt die Instanz hinzu und öffnet ihre Anmeldeseite.
 
-![Die Instanzauswahl mit der eingegebenen Adresse kaeso.example.com und einer Zeile darunter, die anbietet, die Adresse hinzuzufügen](images/mac-app-add-instance.webp "Instanz hinzufügen: Adresse eingeben und den Zeilenschalter drücken.")
+![Die Seite Mit einem Kaeso verbinden mit der eingegebenen Adresse kaeso.example.com und einer Zeile darunter, die anbietet, die Adresse hinzuzufügen](images/mac-app-add-instance.webp "Instanz hinzufügen: Adresse eingeben und den Zeilenschalter drücken.")
 
 Eine Adresse ohne `https://` oder `http://` verwendet HTTPS. Adressen auf diesem Mac oder im lokalen Netz, etwa `localhost`, `kaeso.local` oder `192.168.1.20`, verwenden HTTP, solange Sie nicht `https://` eingeben. Die App benennt die Instanz nach ihrer Adresse, etwa **Example** für `kaeso.example.com`.
 
-Am Fuß der Auswahl fügt **Demo ausprobieren** die schreibgeschützte Demo von Kaeso hinzu, und **Kaeso installieren** öffnet die [Installationsanleitung](../self-hosting/installation.md).
+Am Fuß der Auswahl fügt **Demo ausprobieren** die schreibgeschützte Demo von Kaeso hinzu, und **Neues Kaeso auf diesem Mac …** [richtet ein eigenes ein](#kaeso-auf-diesem-mac-einrichten).
 
 ## Zwischen Instanzen wechseln
 
 Drücken Sie ⇧⌘O oder wählen Sie **Wechseln** im Menü Ihres Bildes, unten in der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie den Zeilenschalter. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
 
-![Die Instanzauswahl über der Konsole mit der Instanz Example, ihrer Adresse und der Markierung Aktuell](images/mac-app-instance-selector.webp "Die Auswahl listet Ihre Instanzen; die, von der Sie kommen, ist mit Aktuell markiert.")
+![Die Instanzauswahl mit drei Instanzen: Example, mit Aktuell markiert, Staging und Local, das auf diesem Mac läuft](images/mac-app-instance-selector.webp "Die Auswahl listet Ihre Instanzen. Bei einer auf diesem Mac steht, ob sie läuft.")
 
 Sie können eine Instanz auch im Menü **Instanz** öffnen, im Menü des Kaeso-Symbols im Dock oder mit ⌘1 bis ⌘9 für die ersten neun.
 
 Die vier zuletzt genutzten Instanzen bleiben geladen, sodass der Wechsel zurück sofort geht. Die App startet mit der zuletzt genutzten Instanz oder mit der Auswahl, wenn Sie sie offen gelassen haben.
 
-Um eine Instanz umzubenennen oder zu entfernen, klicken Sie sie in der Auswahl bei gedrückter Ctrl-Taste an und wählen im Menü **Umbenennen …** oder **Entfernen …**. Der Name erscheint nur in der App. Dasselbe Menü enthält **Im Browser öffnen** und **Adresse kopieren**.
+Um eine Instanz umzubenennen oder zu entfernen, klicken Sie sie in der Auswahl bei gedrückter Ctrl-Taste an und wählen im Menü **Umbenennen …** oder **Entfernen …**. Der Name erscheint nur in der App. Dasselbe Menü enthält **Im Browser öffnen** und **Adresse kopieren**. Bei einem Kaeso auf diesem Mac stehen statt **Entfernen …** [seine Befehle](#kaeso-auf-diesem-mac-verwalten) darin.
 
 Wenn Sie das Fenster schließen, läuft die App weiter; ein Klick auf ihr Symbol im Dock holt es zurück.
 
@@ -201,9 +244,13 @@ Jede Instanz hat eigene Cookies, eigenen Speicher und Cache, getrennt von den an
 
 Wenn Sie eine Instanz entfernen, löscht die App ihre Cookies und ihren Speicher und vergisst ihre Adresse. Die Installation und Ihr Konto ändern sich nicht. Die Sitzung der App bleibt unter **Konto** › **Sitzungen**, bis sie abläuft; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
 
-Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Nur die eigenen Seiten einer Instanz dürfen das Mikrofon nutzen, um im Playground einen Prompt aufzunehmen, nachdem macOS Sie gefragt hat.
+Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Beim Einrichten oder Aktualisieren eines Kaeso auf diesem Mac lädt sie außerdem Kaeso von GitHub und seine Datenbanken von Docker Hub. Nur die eigenen Seiten einer Instanz dürfen das Mikrofon nutzen, um im Playground einen Prompt aufzunehmen, nachdem macOS Sie gefragt hat.
 
 ## Probleme beheben
+
+### „‚Local‘ liegt in OrbStack“ oder „‚Local‘ liegt in einem anderen Docker“
+
+Sie haben dieses Kaeso in einem Docker eingerichtet, und dieser Mac nutzt jetzt ein anderes, in dem seine Daten fehlen. Die App hat nichts gestartet, also ist nichts verloren. Starten Sie das Docker, das sie nennt, oder starten Sie es neu, falls es schon läuft, und wählen Sie **Erneut versuchen**.
 
 ### „Unter dieser Adresse antwortet keine Kaeso-Installation.“
 

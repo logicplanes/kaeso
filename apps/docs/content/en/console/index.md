@@ -69,5 +69,5 @@ The page ends with links to the website, the documentation, the changelog and th
 - [Read and share usage](share-usage.md): Read requests, tokens and costs over time, and share read-only links with people without an account.
 - [Account and language](account.md): Secure your account, and choose your theme and language.
 - [Instance administration](instance-administration.md): Manage the users, organizations, settings and updates of the install.
-- [Kaeso app for Mac](desktop-app.md): Use the console in a Mac window of its own, and switch between your installs.
+- [Kaeso app for Mac](desktop-app.md): Use the console in a Mac window of its own, run a Kaeso on your Mac, and switch between your installs.
 - [Kaeso app for Windows and Linux](desktop-app-windows-linux.md): Use the console in a window of its own on Windows or Linux, and switch between your installs.

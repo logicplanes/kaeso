@@ -11,7 +11,7 @@ order: 1
 kaeso up
 ```
 
-For a server that others reach under a domain, use [the installer](../self-hosting/installation.md) instead.
+For a server that others reach under a domain, use [the installer](../self-hosting/installation.md) instead. On a Mac, the [Kaeso app](../console/desktop-app.md#set-up-kaeso-on-this-mac) does the same without a terminal.
 
 ## Before you begin
 
