@@ -1,0 +1,4 @@
+{"event":"hello","protocol":1,"version":"1.4.0","steps":["docker","databases","gateway","answer"]}
+{"event":"step","step":"docker","state":"running"}
+{"event":"step","step":"docker","state":"done"}
+{"event":"failed","error":{"code":"conflict","exit_code":7,"message":"The data of Kaeso \"local\" is in OrbStack, and Colima answers now, so nothing was started.","hint":"Choose that Docker with `docker context use orbstack`, then run this again.\nIf it is gone for good, `kaeso local remove local` deletes the install, and `kaeso up local` makes a new one.","request_id":null,"reason":"other_docker","details":{"answers":{"engine":"colima","context":"colima"},"holds":{"engine":"orbstack","context":"orbstack"}}}}

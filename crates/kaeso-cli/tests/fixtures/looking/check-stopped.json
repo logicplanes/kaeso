@@ -1,0 +1,24 @@
+{
+  "docker": {
+    "state": "stopped",
+    "engine": "colima",
+    "version": null,
+    "compose": "2.40.0",
+    "memory": null,
+    "free": null
+  },
+  "found": [
+    {
+      "engine": "colima",
+      "running": false
+    }
+  ],
+  "problems": [
+    {
+      "reason": "docker_stopped",
+      "message": "Docker isn't running.",
+      "hint": "`kaeso up` starts Colima by itself."
+    }
+  ],
+  "port": 8080
+}

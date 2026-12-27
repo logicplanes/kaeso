@@ -44,6 +44,10 @@ terminal_size = "0.4"
 flate2.workspace = true
 tar = { version = "0.4", default-features = false }
 
+# Signals to a Docker command and the plugins it runs, and whether anybody still reads the logs.
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["event"] }
+
 [target.'cfg(windows)'.dependencies]
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 

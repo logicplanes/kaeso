@@ -1,9 +1,15 @@
+mod check;
 mod docker;
+mod engine;
 mod forward;
+mod home;
 mod install;
+mod latest;
 mod manage;
 mod progress;
+mod pull;
 mod release;
+mod steps;
 mod up;
 mod updater;
 
@@ -13,7 +19,7 @@ use clap::{Arg, ArgMatches, Command};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::cli::{command, flag, group, options, positional};
+use crate::cli::{EVENTS, command, events, flag, group, options, positional};
 use crate::commands::Ctx;
 use crate::error::{Code, Failure, Outcome};
 use crate::i18n::tr;
@@ -22,6 +28,9 @@ use crate::output::Reply;
 use crate::{address, instances};
 
 use install::Install;
+
+pub use docker::{cancel as cancel_docker, quiet as docker_is_quiet};
+pub use steps::Steps;
 
 const COMMANDS: [&str; 8] = [
     "up", "down", "restart", "status", "logs", "update", "admin", "local",
@@ -248,6 +257,14 @@ pub fn commands() -> Vec<Command> {
         ),
     )
     .visible_alias("ls");
+    let check = command(
+        "check",
+        tr!(
+            "Check whether Kaeso can run in the Docker on this machine",
+            "Prüfen, ob Kaeso im Docker dieses Rechners laufen kann",
+            "检查 Kaeso 能否在本机的 Docker 中运行"
+        ),
+    );
     let remove = command(
         "remove",
         tr!(
@@ -270,16 +287,19 @@ pub fn commands() -> Vec<Command> {
         "Don't ask before deleting; needed with --json and without a terminal",
         "Vor dem Löschen nicht nachfragen; nötig mit --json und ohne Terminal",
         "删除前不询问；使用 --json 或没有终端时必须指定"
-    )));
+    )))
+    .arg(events());
     let local = group(
         "local",
         tr!(
-            "List and delete the installs on this machine",
-            "Die Installationen auf diesem Rechner auflisten und löschen",
-            "列出和删除本机上的安装"
+            "List and delete the installs on this machine, and check its Docker",
+            "Die Installationen auf diesem Rechner auflisten und löschen sowie sein Docker prüfen",
+            "列出和删除本机上的安装，并检查本机的 Docker"
         ),
-        vec![list, remove],
+        vec![list, check, remove],
     );
+    let [up, down, restart, update] =
+        [up, down, restart, update].map(|command| command.arg(events()));
     vec![up, down, restart, status, logs, update, admin, local]
 }
 
@@ -288,6 +308,7 @@ pub fn handles(name: &str) -> bool {
 }
 
 pub async fn run(ctx: &Ctx, name: &str, matches: &ArgMatches) -> Outcome<Reply> {
+    docker::cancel_with_the_command(ctx.out.events);
     match name {
         "up" => up::up(ctx, matches).await,
         "down" => manage::down(ctx).await,
@@ -298,6 +319,7 @@ pub async fn run(ctx: &Ctx, name: &str, matches: &ArgMatches) -> Outcome<Reply> 
         "admin" => manage::admin(ctx, matches).await,
         _ => match matches.subcommand() {
             Some(("remove", m)) => manage::remove(ctx, m).await,
+            Some(("check", _)) => check::check(ctx).await,
             _ => manage::list(ctx).await,
         },
     }
@@ -340,14 +362,32 @@ fn of_instance<'a>(installs: &'a [Install], instance: &Instance) -> Option<&'a I
     })
 }
 
+// Which names count. An app that acts on an install, or a command that deletes one without a
+// question, must not reach another one because an instance of the list has the name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Names {
+    Own,
+    AndInstances,
+}
+
+impl Names {
+    fn of(ctx: &Ctx) -> Names {
+        if ctx.out.events {
+            Names::Own
+        } else {
+            Names::AndInstances
+        }
+    }
+}
+
 // An install is named by its own name, or by the instance of the list that has its address.
-fn named(ctx: &Ctx, installs: &[Install], wanted: &str) -> Outcome<Install> {
+fn named(ctx: &Ctx, installs: &[Install], wanted: &str, by: Names) -> Outcome<Install> {
     let lower = wanted.trim().to_lowercase();
     if let Some(install) = installs.iter().find(|install| install.name == lower) {
         return Ok(install.clone());
     }
-    let list = ctx.store.load()?;
-    if let Ok(instance) = list.find(wanted)
+    if by == Names::AndInstances
+        && let Ok(instance) = ctx.store.load()?.find(wanted)
         && let Some(install) = of_instance(installs, instance)
     {
         return Ok(install.clone());
@@ -374,9 +414,13 @@ fn named(ctx: &Ctx, installs: &[Install], wanted: &str) -> Outcome<Install> {
 // --instance or KAESO_INSTANCE first, then the current instance when it runs here, then the
 // only install there is.
 fn chosen(ctx: &Ctx) -> Outcome<Install> {
+    chosen_by(ctx, Names::of(ctx))
+}
+
+fn chosen_by(ctx: &Ctx, by: Names) -> Outcome<Install> {
     let installs = install::all(&root(ctx))?;
     if let Some(wanted) = &ctx.chosen {
-        return named(ctx, &installs, wanted);
+        return named(ctx, &installs, wanted, by);
     }
     let list = ctx.store.load()?;
     if let Some(install) = list.current().and_then(|c| of_instance(&installs, c)) {
@@ -436,7 +480,8 @@ fn enlist(ctx: &Ctx, install: &Install, switch: bool) -> Outcome<(Instance, bool
             last_opened_at: None,
             extra: serde_json::Map::new(),
         };
-        if switch {
+        // With nothing chosen before, there is no choice to keep.
+        if switch || list.instances.is_empty() {
             list.current = Some(instance.id);
         }
         list.instances.push(instance.clone());
@@ -455,6 +500,11 @@ fn many(matches: &ArgMatches, name: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+// Docker's command must not go on after it.
+pub fn shows_logs(matches: &ArgMatches) -> bool {
+    matches.subcommand_name() == Some("logs")
+}
+
 pub fn ends_with_interrupt(matches: &ArgMatches) -> bool {
     matches.subcommand().is_some_and(|(name, sub)| match name {
         "logs" => sub.get_flag("follow"),
@@ -463,13 +513,21 @@ pub fn ends_with_interrupt(matches: &ArgMatches) -> bool {
     })
 }
 
+fn changing(matches: &ArgMatches) -> Option<&ArgMatches> {
+    match matches.subcommand()? {
+        ("up" | "down" | "restart" | "update", sub) => Some(sub),
+        ("local", sub) => sub.subcommand_matches("remove"),
+        _ => None,
+    }
+}
+
 // The updater of the install must not stay stopped, however one of these commands ends.
 pub fn changes_an_install(matches: &ArgMatches) -> bool {
-    matches.subcommand().is_some_and(|(name, sub)| match name {
-        "up" | "down" | "restart" | "update" => true,
-        "local" => sub.subcommand_name() == Some("remove"),
-        _ => false,
-    })
+    changing(matches).is_some()
+}
+
+pub fn wants_events(matches: &ArgMatches) -> bool {
+    changing(matches).is_some_and(|sub| sub.get_flag(EVENTS))
 }
 
 pub(super) fn comma() -> String {

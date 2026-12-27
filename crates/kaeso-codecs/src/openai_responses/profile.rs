@@ -46,9 +46,11 @@ pub struct ResponsesProfile {
 pub enum InputItems {
     /// Every type, as the app wrote it.
     AsSent,
-    /// Every type but Codex's `agent_message`, which only OpenAI reads: each becomes a message.
+    /// Every type but what only OpenAI reads, Codex's `agent_message` and a
+    /// `function_call_output` without a `call_id`: each becomes a message.
     WithoutAgentMessages,
-    /// Only these types. `agent_message` becomes a message, Codex's `local_shell_call` and
+    /// Only these types. What only OpenAI reads becomes a message, as for
+    /// [`InputItems::WithoutAgentMessages`], Codex's `local_shell_call` and
     /// `local_shell_call_output` become a function call and its output, and any other type
     /// is refused before the request is sent.
     Only(&'static [&'static str]),
@@ -114,8 +116,8 @@ impl ResponsesProfile {
     };
 
     /// Another provider's Responses API: as OpenAI's, but without tool namespaces, freeform
-    /// tools, Codex's agent messages and `tool_choice` in a request without tools, which only
-    /// OpenAI takes.
+    /// tools, Codex's agent messages, function outputs without a call and `tool_choice` in a
+    /// request without tools, which only OpenAI takes.
     pub const fn compatible(provider: &'static str) -> Self {
         ResponsesProfile {
             provider,

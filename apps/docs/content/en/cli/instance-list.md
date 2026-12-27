@@ -108,7 +108,7 @@ A reader needs no lock, because the rename replaces the file at once. `kaeso` wa
 
 ## Local installs
 
-`kaeso up` keeps each install in a folder of its own, `local/<name>`, beside the list. The folder holds what [the installer](../self-hosting/installation.md) writes: `compose.yaml`, `.env` with the install's passwords, the `master-keys` file and `compose.override.yaml` with its port. The install's data is in Docker volumes of the Compose project `kaeso-<name>`.
+`kaeso up` keeps each install in a folder of its own, `local/<name>`, beside the list. The folder holds what [the installer](../self-hosting/installation.md) writes: `compose.yaml`, `.env` with the install's passwords, the `master-keys` file and `compose.override.yaml` with its port. `docker.json` names the Docker that holds its data. The install's data is in Docker volumes of the Compose project `kaeso-<name>`.
 
 An install is the instance in the list whose `url` is `http://localhost:<port>`, with the port from the install's `.env`. The list has no field of its own for it.
 

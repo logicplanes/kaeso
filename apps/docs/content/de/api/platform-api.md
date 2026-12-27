@@ -225,7 +225,7 @@ Jedes Mitglied einer Organisation hat eine Organisationsrolle, und jedes Projekt
 | `GET orgs/{org}/rights/{right}/grantors` | `members.view` | Bis zu 10 aktiven Mitgliedern, die das Recht haben und Rechte ändern dürfen, Inhaber zuerst. |
 | `GET orgs/{org}/projects/{project}/rights/{right}/grantors` | `project.members.view` | Dasselbe, für ein Recht in diesem Projekt. |
 
-Senden Sie eine Vergabe als `{"role": "developer", "rights_added": [], "rights_removed": []}`. `role` ist der Name einer integrierten Rolle oder die ID einer eigenen Rolle; `preset` ist ihr veralteter Name. Die Antwort enthält `role` als `{id, kind, name}`, die wirksamen `rights` und bei Vergaben in der Organisation `project_rights`. Einladungen nehmen `role` und `project_roles: [{project_id, role}]`, die Einrichtung von Single Sign-on nimmt `default_role`.
+Senden Sie eine Vergabe als `{"role": "developer", "rights_added": [], "rights_removed": []}`. `role` ist der Name einer integrierten Rolle oder die ID einer eigenen Rolle; `preset` ist ihr veralteter Name, den 0.13.0 entfernt. Die Antwort enthält `role` als `{id, kind, name}`, die wirksamen `rights` und bei Vergaben in der Organisation `project_rights`. Einladungen nehmen `role` und `project_roles: [{project_id, role}]`, die Einrichtung von Single Sign-on nimmt `default_role`.
 
 Jede Änderung von Rechten folgt den [Vergaberegeln](../concepts/rights.md#vergaberegeln):
 

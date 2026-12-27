@@ -1,0 +1,88 @@
+{
+  "model": "grok-4.7",
+  "input": [
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000001",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Another thread sends you its findings."
+        }
+      ]
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_00000000-0000-7000-8000-000000000002",
+      "name": "send_message_to_thread",
+      "namespace": "codex_app",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "The chart of the last run:"
+        },
+        {
+          "type": "input_image",
+          "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        },
+        {
+          "type": "input_text",
+          "text": "The second bar is wrong."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000003",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Fix the bar the other thread names."
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "name": "exec_command",
+      "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+      "strict": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "string",
+            "description": "Shell command to execute."
+          },
+          "workdir": {
+            "type": "string",
+            "description": "Working directory for the command. Defaults to the turn cwd."
+          }
+        },
+        "required": [
+          "cmd"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": true,
+  "reasoning": {
+    "effort": "low",
+    "summary": "auto"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "00000000-0000-7000-8000-000000000000",
+  "client_metadata": {
+    "thread_id": "00000000-0000-7000-8000-000000000000",
+    "turn_id": "00000000-0000-7000-8000-0000000000ff"
+  }
+}

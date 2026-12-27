@@ -16,12 +16,20 @@ Für einen Server, den andere unter einer Domain erreichen, nutzen Sie stattdess
 ## Bevor Sie beginnen
 
 - Der Befehl `kaeso` ([den Befehl installieren](index.md#den-befehl-installieren)).
-- Docker mit Compose 2.24 oder neuer, gestartet: Docker Desktop unter macOS und Windows, Docker Engine 28 oder neuer oder Docker Desktop unter Linux. Eine ältere Docker Engine lässt andere Rechner in Ihrem Netz auf die Installation zugreifen.
+- Docker mit Compose 2.24 oder neuer: Docker Desktop, OrbStack oder Colima unter macOS, Docker Desktop unter Windows, Docker Engine 28 oder neuer oder Docker Desktop unter Linux. Eine ältere Docker Engine lässt andere Rechner in Ihrem Netz auf die Installation zugreifen.
 - 4 GB Arbeitsspeicher und 5 GB freier Speicherplatz für Docker, auf einem 64-Bit-Rechner mit Intel-, AMD- oder Arm-Prozessor.
+
+## Docker prüfen
+
+```bash
+kaeso local check
+```
+
+Der Befehl sagt, welches Docker der Rechner hat, ob Kaeso darin laufen kann und was zu tun ist, wenn nicht. Er startet und ändert nichts.
 
 ## Kaeso starten
 
-1. Führen Sie `kaeso up` aus. Der erste Lauf lädt die Images von Kaeso herunter und dauert einige Minuten. Dauert der Start länger, sagt der Befehl, worauf er wartet, etwa auf die Datenbanken oder das Gateway, und wie lange der Start schon dauert.
+1. Führen Sie `kaeso up` aus. Läuft Docker nicht, startet der Befehl es: das Docker, das Ihr Docker-Kontext nennt, sonst das gefundene. Unter Linux fragt das System möglicherweise nach Ihrem Passwort. Der erste Lauf lädt danach die Images von Kaeso herunter und dauert einige Minuten. In einem Terminal sehen Sie, wie viel davon geschafft ist. Dauert der Start länger, sagt der Befehl, worauf er wartet, etwa auf die Datenbanken oder das Gateway, und wie lange der Start schon dauert.
 2. Der Befehl gibt `Kaeso „local“ läuft unter http://localhost:8080.` aus und öffnet den Einrichtungslink in Ihrem Browser.
 3. Legen Sie auf der geöffneten Seite den ersten Benutzer an.
 
@@ -101,7 +109,9 @@ In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben. 
 | Der Befehl meldet | Das tun Sie |
 | --- | --- |
 | Docker ist nicht installiert | Docker Desktop oder Docker Engine installieren |
-| Docker läuft nicht | Docker Desktop oder den Docker-Dienst starten |
+| Docker läuft nicht | Docker Desktop oder den Docker-Dienst starten. `kaeso up` konnte es nicht |
+| Die Daten liegen in einem anderen Docker | Das Docker starten, in dem die Installation entstanden ist, oder es mit `docker context use` wählen |
+| Docker wurde gestartet und hat nicht geantwortet | Nachsehen, ob Docker Desktop etwas verlangt, etwa die Zustimmung zu seinen Bedingungen |
 | Der Port ist belegt | Einen anderen `--port` angeben oder das andere Programm beenden |
 | Dockers Speicherplatz ist voll | Mit `docker system prune` Platz schaffen oder Docker Desktops Datenträger vergrößern |
 | Die Installation ist nicht gestartet | `kaeso logs` lesen, die Ursache beheben, `kaeso up` erneut ausführen |

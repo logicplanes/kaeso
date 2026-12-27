@@ -165,7 +165,7 @@ pub(crate) fn for_target<'a>(
             if ctx.messages_profile.forced_tool_without_thinking {
                 tool_thinking::off_for_forced_tools(&mut draft, target);
             }
-            history::agent_messages(&mut draft, "Anthropic")?;
+            history::openai_items_as_messages(&mut draft, "Anthropic")?;
             history::as_function_calls(&mut draft)?;
             object_arguments(&mut draft, target)?;
             fold_later_system(&mut draft, target)?;
@@ -177,7 +177,7 @@ pub(crate) fn for_target<'a>(
             if ctx.chat_profile.request.forced_tool_without_thinking {
                 tool_thinking::off_for_forced_tools(&mut draft, target);
             }
-            history::agent_messages(&mut draft, ctx.chat_profile.provider)?;
+            history::openai_items_as_messages(&mut draft, ctx.chat_profile.provider)?;
             history::as_function_calls(&mut draft)?;
             if ctx.chat_profile.request.leading_system_only {
                 fold_later_system(&mut draft, target)?;
@@ -189,14 +189,14 @@ pub(crate) fn for_target<'a>(
         }
         DialectId::Gemini => {
             web_search::for_gemini(&mut draft)?;
-            history::agent_messages(&mut draft, "Gemini")?;
+            history::openai_items_as_messages(&mut draft, "Gemini")?;
             history::as_function_calls(&mut draft)?;
             freeform::as_functions(&mut draft, target)?;
             object_arguments(&mut draft, target)?;
             fold_later_system(&mut draft, target)?;
         }
         DialectId::BedrockConverse => {
-            history::agent_messages(&mut draft, "Amazon Bedrock")?;
+            history::openai_items_as_messages(&mut draft, "Amazon Bedrock")?;
             history::as_function_calls(&mut draft)?;
             freeform::as_functions(&mut draft, target)?;
             object_arguments(&mut draft, target)?;
@@ -213,10 +213,10 @@ pub(crate) fn for_target<'a>(
             match profile.input_items {
                 InputItems::AsSent => {}
                 InputItems::WithoutAgentMessages => {
-                    history::agent_messages(&mut draft, profile.provider)?;
+                    history::openai_items_as_messages(&mut draft, profile.provider)?;
                 }
                 InputItems::Only(allowed) => {
-                    history::agent_messages(&mut draft, profile.provider)?;
+                    history::openai_items_as_messages(&mut draft, profile.provider)?;
                     history::only_items(&mut draft, allowed, profile.provider)?;
                 }
             }

@@ -3,7 +3,7 @@ use std::sync::{Mutex, PoisonError};
 
 use tokio::sync::watch;
 
-use crate::error::{Code, Failure};
+use crate::error::{Code, Failure, Reason};
 use crate::i18n::tr;
 
 /// How Ctrl+C reaches a command with a step that must not end halfway. Without one it ends the
@@ -138,16 +138,38 @@ impl Stop {
     }
 }
 
-/// What ends a command: Ctrl+C, and for a command that must not be cut off also the signals that
+/// What ends a command: Ctrl+C, and for a command that must not be cut off or leave Docker at work also the signals that
 /// `kill`, a time limit or a terminal that closes send.
+/// For a program that watches the command, also the end of its standard input.
 pub struct Ends {
     #[cfg(unix)]
     others: Vec<tokio::signal::unix::Signal>,
+    closed: Option<tokio::sync::oneshot::Receiver<()>>,
+}
+
+// A thread of its own: the runtime waits for its own reads of standard input when it ends, and
+// this one may never return.
+fn input_closed() -> tokio::sync::oneshot::Receiver<()> {
+    let (told, closed) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+        let _ = told.send(());
+    });
+    closed
+}
+
+async fn until(closed: &mut Option<tokio::sync::oneshot::Receiver<()>>) {
+    match closed {
+        Some(closed) => {
+            let _ = closed.await;
+        }
+        None => std::future::pending().await,
+    }
 }
 
 impl Ends {
     #[cfg(unix)]
-    pub fn listen(careful: bool) -> Ends {
+    pub fn listen(careful: bool, watched: bool) -> Ends {
         use tokio::signal::unix::{SignalKind, signal};
         let mut kinds = Vec::new();
         if careful {
@@ -161,12 +183,15 @@ impl Ends {
                 .into_iter()
                 .filter_map(|kind| signal(kind).ok())
                 .collect(),
+            closed: watched.then(input_closed),
         }
     }
 
     #[cfg(not(unix))]
-    pub fn listen(_careful: bool) -> Ends {
-        Ends {}
+    pub fn listen(_careful: bool, watched: bool) -> Ends {
+        Ends {
+            closed: watched.then(input_closed),
+        }
     }
 
     pub async fn next(&mut self) {
@@ -186,10 +211,14 @@ impl Ends {
             tokio::select! {
                 _ = tokio::signal::ctrl_c() => {}
                 () = other => {}
+                () = until(&mut self.closed) => {}
             }
         }
         #[cfg(not(unix))]
-        let _ = tokio::signal::ctrl_c().await;
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            () = until(&mut self.closed) => {}
+        }
     }
 }
 
@@ -207,6 +236,7 @@ fn hang_ups_are_ignored() -> bool {
 
 pub fn stopped() -> Failure {
     Failure::new(Code::Cancelled, tr!("Stopped.", "Abgebrochen.", "已停止。"))
+        .because(Reason::Cancelled)
 }
 
 /// A key without a name at hand that nothing uses and that may still work.

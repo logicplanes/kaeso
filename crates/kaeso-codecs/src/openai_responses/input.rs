@@ -17,7 +17,7 @@ use crate::inline_media::Media;
 use crate::wire::{StringOr, type_tag};
 
 pub(super) const RAW_ITEM: &str = "raw_item";
-const EMPTY_AT: &str = "empty_at";
+pub(super) const EMPTY_AT: &str = "empty_at";
 pub(super) const SYSTEM_ITEMS: &str = "system_items";
 pub(super) const INSTRUCTIONS: &str = "instructions";
 

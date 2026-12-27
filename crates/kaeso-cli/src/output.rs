@@ -1,18 +1,22 @@
 use std::borrow::Cow;
 use std::io::{IsTerminal, Write};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use unicode_width::UnicodeWidthStr;
 
-use crate::error::Failure;
+use crate::error::{Failure, Reason};
 use crate::i18n::tr;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Out {
     pub json: bool,
+    // One JSON object per line on standard output for each thing that happens, the result last.
+    pub events: bool,
     color: bool,
     color_err: bool,
     pub interactive: bool,
+    // Standard error is a terminal that can draw a line again.
+    live: bool,
     // The terminal's width, for tables; `None` when the output goes to a pipe or a file, which
     // get every value whole.
     width: Option<usize>,
@@ -41,6 +45,10 @@ static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
 pub fn watched(on: bool) {
     WATCHED.store(on, std::sync::atomic::Ordering::Relaxed);
 }
+
+// The version of what `--events` prints. Additions keep it.
+const PROTOCOL: u32 = 1;
+static GREETED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 // Once per command, however many calls it makes.
 pub fn still_waiting(host: &str) {
@@ -187,7 +195,7 @@ fn paint(on: bool, code: &str, text: &str) -> String {
 }
 
 impl Out {
-    pub fn detect(json: bool) -> Out {
+    pub fn detect(json: bool, events: bool) -> Out {
         let (stdin, stdout, stderr) = (
             std::io::stdin().is_terminal(),
             std::io::stdout().is_terminal(),
@@ -195,9 +203,11 @@ impl Out {
         );
         Out {
             json,
+            events: json && events,
             color: !json && colors(stdout),
             color_err: !json && colors(stderr),
             interactive: !json && stdin && stderr,
+            live: !json && stderr && std::env::var_os("TERM").is_none_or(|v| v != "dumb"),
             width: stdout.then(terminal_width).flatten(),
         }
     }
@@ -206,9 +216,11 @@ impl Out {
     pub fn plain() -> Out {
         Out {
             json: false,
+            events: false,
             color: false,
             color_err: false,
             interactive: false,
+            live: false,
             width: None,
         }
     }
@@ -289,13 +301,80 @@ impl Out {
         }
     }
 
+    // Whether anybody follows numbers that go up while a command runs.
+    pub fn is_followed(&self) -> bool {
+        self.events || self.live
+    }
+
+    // A line that the next one replaces, for numbers that go up; empty takes it away again.
+    pub fn passing(&self, text: &str) {
+        if self.live {
+            let mut stderr = std::io::stderr();
+            let _ = write!(stderr, "\r\x1b[2K{}", visible(text));
+            let _ = stderr.flush();
+        }
+    }
+
+    // What a program reads that watches the command with `--events`.
+    pub fn tell(&self, event: &Value) {
+        if self.events {
+            let mut stdout = std::io::stdout();
+            let _ = writeln!(stdout, "{}", json_text(&event.to_string()));
+            let _ = stdout.flush();
+        }
+    }
+
+    // The first line, with the steps this run is expected to take. A command that fails before it
+    // knows them has none.
+    pub fn greet(&self, steps: &[&str]) {
+        if self.events && !GREETED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            self.tell(&json!({
+                "event": "hello",
+                "protocol": PROTOCOL,
+                "version": env!("CARGO_PKG_VERSION"),
+                "steps": steps,
+            }));
+        }
+    }
+
+    // Something worth knowing that doesn't end the command.
+    pub fn note(&self, reason: Option<Reason>, message: &str, hint: Option<&str>, details: &Value) {
+        match hint {
+            Some(hint) => self.progress(&format!("{message} {hint}")),
+            None => self.progress(message),
+        }
+        self.tell_note(reason, message, hint, details);
+    }
+
+    // For a note that people read in other words, or in more lines than one.
+    pub fn tell_note(
+        &self,
+        reason: Option<Reason>,
+        message: &str,
+        hint: Option<&str>,
+        details: &Value,
+    ) {
+        self.tell(&json!({
+            "event": "note",
+            "reason": reason.map(Reason::name),
+            "message": message,
+            "hint": hint,
+            "details": details,
+        }));
+    }
+
     pub fn event(&self, event: &Value) {
-        if self.json {
+        if self.json && !self.events {
             let _ = writeln!(std::io::stderr(), "{}", json_text(&event.to_string()));
         }
     }
 
     pub fn print(&self, reply: &Reply) {
+        if self.events {
+            self.greet(&[]);
+            self.tell(&json!({ "event": "done", "data": reply.data }));
+            return;
+        }
         if self.json {
             if !(reply.data.is_null() && reply.text.is_empty()) {
                 let data = format!("{:#}", reply.data);
@@ -307,6 +386,11 @@ impl Out {
     }
 
     pub fn fail(&self, failure: &Failure) {
+        if self.events {
+            self.greet(&[]);
+            self.tell(&failure.to_event());
+            return;
+        }
         if self.json {
             let failure = format!("{:#}", failure.to_json());
             let _ = writeln!(std::io::stderr(), "{}", json_text(&failure));

@@ -24,6 +24,12 @@ Schalter
 
 Gibt das Ergebnis als JSON auf der Standardausgabe aus und stellt nie eine Frage ([JSON-Ausgabe](#json-ausgabe)).
 
+#### `--events`
+
+Schalter · braucht `--json` · für `up`, `down`, `restart`, `update` und `local remove`
+
+Gibt für alles, was geschieht, eine Zeile JSON aus, für ein Programm, das den Fortschritt zeigt ([Ereignisse](#ereignisse)).
+
 #### `--help`, `-h`
 
 Schalter
@@ -38,7 +44,7 @@ Optionen: `--name`, `--no-use`
 
 Prüft, ob Kaeso unter der Adresse antwortet, und fügt sie Ihrer Liste hinzu. Eine Adresse ohne Schema nutzt HTTPS; Adressen auf diesem Rechner oder im lokalen Netz nutzen HTTP.
 
-`--name` setzt den Namen, ohne Angabe einen aus der Adresse. Zwei Instanzen können nicht gleich heißen. Die neue Instanz wird zur aktuellen, außer Sie übergeben `--no-use`. Eine bereits gelistete Adresse hinzuzufügen ändert nichts.
+`--name` setzt den Namen, ohne Angabe einen aus der Adresse. Zwei Instanzen können nicht gleich heißen. Die neue Instanz wird zur aktuellen, außer Sie übergeben `--no-use`. Die erste Instanz einer leeren Liste wird es immer. Eine bereits gelistete Adresse hinzuzufügen ändert nichts.
 
 #### `kaeso instance list`
 
@@ -429,7 +435,7 @@ Diese Befehle brauchen Docker ([Kaeso auf Ihrem Rechner betreiben](local.md)). A
 
 Optionen: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
 
-Startet die Installation mit diesem Namen, ohne Angabe `local`. Der Befehl startet auch, was fehlt, und räumt zuvor Container auf, die ein Update zurückgelassen hat: Er entfernt einen, dessen Dienst einen weiteren hat, und gibt dem einzigen seinen Namen zurück. Die Daten bleiben. Ist ein Update abgebrochen, nachdem ein neueres Release als das in der `compose.yaml` die Datenbanken umgestellt hatte, macht er mit diesem Release weiter, denn ein älteres läuft nicht darauf. Legen Sie eine ältere `compose.yaml` zurück, während ein neueres Release läuft, startet der Befehl das ältere, sofern keine Migration dazwischenliegt. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, und `--no-updater` lässt den Updater weg.
+Startet die Installation mit diesem Namen, ohne Angabe `local`, und vorher Docker, wenn es nicht läuft. Der Befehl startet auch, was fehlt, und räumt zuvor Container auf, die ein Update zurückgelassen hat: Er entfernt einen, dessen Dienst einen weiteren hat, und gibt dem einzigen seinen Namen zurück. Die Daten bleiben. Ist ein Update abgebrochen, nachdem ein neueres Release als das in der `compose.yaml` die Datenbanken umgestellt hatte, macht er mit diesem Release weiter, denn ein älteres läuft nicht darauf. Legen Sie eine ältere `compose.yaml` zurück, während ein neueres Release läuft, startet der Befehl das ältere, sofern keine Migration dazwischenliegt. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, außer Ihre Liste war leer, und `--no-updater` lässt den Updater weg.
 
 #### `kaeso down`
 
@@ -437,7 +443,7 @@ Hält die Installation an und behält ihre Daten.
 
 #### `kaeso restart [Dienst…]`
 
-Startet die Installation neu oder nur die genannten Dienste, etwa `gateway`. Macht die Installation wie bei `kaeso up` mit einem neueren Release weiter, wechseln alle Dienste auf dieses Release.
+Startet die Installation neu oder nur die genannten Dienste, etwa `gateway`, und vorher Docker, wenn es nicht läuft. Macht die Installation wie bei `kaeso up` mit einem neueren Release weiter, wechseln alle Dienste auf dieses Release.
 
 #### `kaeso status`
 
@@ -453,7 +459,7 @@ Gibt aus, was die Dienste protokolliert haben, ohne Angabe die letzten 100 Zeile
 
 Optionen: `--version` · `--yes`, `-y`
 
-Aktualisiert die Installation auf das neueste stabile Release oder auf das mit `--version` genannte. Der Befehl wechselt nie auf ein früheres Release. `--yes` stimmt einem Release zu, dessen Hinweise Schritte von Hand nennen; ohne die Option und ohne Terminal oder mit `--json` endet ein solches Update mit dem Exit-Code 11.
+Aktualisiert die Installation auf das neueste stabile Release oder auf das mit `--version` genannte und startet vorher Docker, wenn es nicht läuft. Der Befehl wechselt nie auf ein früheres Release. `--yes` stimmt einem Release zu, dessen Hinweise Schritte von Hand nennen; ohne die Option und ohne Terminal oder mit `--json` endet ein solches Update mit dem Exit-Code 11.
 
 #### `kaeso admin <Befehl…>`
 
@@ -465,11 +471,17 @@ Alias: `ls`
 
 Listet die Installationen auf diesem Rechner mit Zustand, Adresse und Version auf. `*` markiert die Installation der aktuellen Instanz.
 
+Mit `--json` nennt `update` das neueste stabile Release, wenn es neuer ist als das installierte. Der Befehl sieht höchstens alle sechs Stunden auf GitHub nach, nach fünf Minuten erneut, wenn GitHub nicht geantwortet hat. Er wartet darauf nie länger als zwei Sekunden.
+
+#### `kaeso local check`
+
+Zeigt, welches Docker auf diesem Rechner ist, ob Kaeso darin laufen kann und welcher Port ab 8080 als erster frei ist. Der Befehl startet nichts, antwortet innerhalb von zwei Sekunden und endet auch dann mit 0, wenn Kaeso nicht laufen kann. Mit `--json` enthält `docker` die Felder `state` (`running`, `stopped`, `missing` oder `not_allowed`), `engine`, `version`, `compose`, `memory` und `free`. `found` listet die Docker-Engines dieses Rechners auf, und `problems` enthält zu jedem Problem [`reason`](#ereignisse), `message` und `hint`.
+
 #### `kaeso local remove [Name]`
 
 Alias: `rm` · Option: `--yes`, `-y`
 
-Löscht eine Installation mit all ihren Daten und nimmt sie von Ihrer Liste. In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben; `--yes` überspringt die Frage. Ohne Terminal oder mit `--json` löscht er nur mit `--yes`.
+Löscht eine Installation mit all ihren Daten und nimmt sie von Ihrer Liste. In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben; `--yes` überspringt die Frage. Ohne Terminal oder mit `--json` löscht er nur mit `--yes`. Mit `--yes` zählt nur der eigene Name der Installation, nicht der einer Instanz Ihrer Liste.
 
 ## Der Befehl selbst
 
@@ -559,7 +571,68 @@ Ein fehlgeschlagener Befehl gibt nichts auf der Standardausgabe aus und dieses O
 }
 ```
 
-`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. `kaeso setup` und `kaeso setup --undo` richten jedes Tool für sich ein oder machen es für sich rückgängig: Scheitern einige Tools, enthält die Standardausgabe trotzdem das Ergebnis jedes Tools und die Standardfehlerausgabe den Fehler, der den Exit-Code bestimmt ([wenn sich die Einstellungen eines Tools nicht ändern lassen](setup.md#wenn-sich-die-einstellungen-eines-tools-nicht-ändern-lassen)). Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`. `kaeso up --json` und `kaeso update --json` geben auf dieselbe Weise die Ereignisse `installing`, `pulling`, `starting` und `updating` aus. Ein Befehl, der auf den Updater der Installation wartet, gibt bei jedem Schritt `waiting_for_updater` mit `version` und `step` aus, `removing_left_over` mit `containers`, bevor er entfernt, was ein Update zurückgelassen hat, und `update_set_aside`, wenn er ein Update verwirft, an dem nichts mehr arbeitet ([eine lokale Installation aktualisieren](local.md#aktualisieren)). Jeder Befehl gibt `{"event":"waiting_for_credential_store"}` aus, wenn der Anmeldedatenspeicher des Systems länger als zwei Sekunden für eine Antwort braucht ([wo Anmeldungen liegen](instance-list.md#wo-anmeldungen-liegen)).
+`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. `kaeso setup` und `kaeso setup --undo` richten jedes Tool für sich ein oder machen es für sich rückgängig: Scheitern einige Tools, enthält die Standardausgabe trotzdem das Ergebnis jedes Tools und die Standardfehlerausgabe den Fehler, der den Exit-Code bestimmt ([wenn sich die Einstellungen eines Tools nicht ändern lassen](setup.md#wenn-sich-die-einstellungen-eines-tools-nicht-ändern-lassen)). Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`. `kaeso up --json` und `kaeso update --json` geben auf dieselbe Weise die Ereignisse `installing`, `pulling`, `starting` und `updating` aus sowie `starting_docker` mit `engine`, bevor sie Docker starten. Ein Befehl, der auf den Updater der Installation wartet, gibt bei jedem Schritt `waiting_for_updater` mit `version` und `step` aus, `removing_left_over` mit `containers`, bevor er entfernt, was ein Update zurückgelassen hat, und `update_set_aside`, wenn er ein Update verwirft, an dem nichts mehr arbeitet ([eine lokale Installation aktualisieren](local.md#aktualisieren)). Jeder Befehl gibt `{"event":"waiting_for_credential_store"}` aus, wenn der Anmeldedatenspeicher des Systems länger als zwei Sekunden für eine Antwort braucht ([wo Anmeldungen liegen](instance-list.md#wo-anmeldungen-liegen)).
+
+### Ereignisse
+
+`--events` ist für Programme, die zeigen, was `kaeso up`, `down`, `restart`, `update` oder `local remove` tut. Damit geht alles auf die Standardausgabe, ein JSON-Objekt je Zeile:
+
+```bash
+kaeso --json --events up
+```
+
+```json
+{"event":"hello","protocol":1,"version":"{{version}}","steps":["docker","release","images","databases","gateway","answer"]}
+{"event":"step","step":"images","state":"running","done":734003200,"total":1610612736,"unit":"bytes"}
+{"event":"step","step":"images","state":"done"}
+{"event":"note","reason":"memory_low","message":"…","hint":"…","details":{"memory":2000000000}}
+{"event":"done","data":{"name":"local","state":"running"}}
+```
+
+- **`hello`** kommt zuerst und nennt die erwarteten Schritte. Ein nicht genannter kann trotzdem kommen, und ein nicht nötiger bleibt aus.
+- **`step`** sagt, wann ein Schritt läuft und wann er fertig ist. Scheitert der Befehl, ist der Schritt gescheitert, der noch läuft. Während Images herunterladen, zählen `done` und `total` Bytes, wenn Docker jede Größe kennt, sonst Images.
+- **`note`** nennt etwas Wissenswertes, das den Befehl nicht aufhält.
+- **`done`** oder **`failed`** kommt zuletzt. `data` ist, was `--json` ohne `--events` ausgibt, und `error` das Objekt von oben mit `reason` und `details`.
+
+Übergehen Sie Ereignisse, Schritte, Gründe und Felder, die Sie nicht kennen; spätere Versionen fügen welche hinzu. Nennen Sie eine Installation bei ihrem eigenen Namen: Mit `--events` zählt der Name einer Instanz Ihrer Liste nicht. Nur `data` enthält den Einrichtungslink, und keine Zeile ein Passwort oder einen Schlüssel. `kaeso up` gibt bei jedem Start einen neuen Link aus, bis es den ersten Benutzer gibt.
+
+Die Schritte sind `docker`, `release`, `images`, `settings`, `databases`, `gateway` und `answer`, in dieser Reihenfolge. `kaeso down` hat `stop` und `kaeso local remove` hat `delete`.
+
+> [!IMPORTANT]
+> Lassen Sie die Standardeingabe des Befehls offen, solange er läuft. Wird sie geschlossen, bricht er ab, wie bei Strg+C und SIGTERM. Die Installation bleibt ganz. Ein abgebrochenes `kaeso up` macht dort weiter, und ein Update, das vor dem Start des neuen Release abbricht, ändert nichts.
+
+`reason` ist ein fester Name oder `null`, wenn nur die Meldung sagt, was geschehen ist. Diese betreffen Docker:
+
+| `reason` | Bedeutung | `details` |
+| --- | --- | --- |
+| `docker_missing` | Docker ist nicht installiert | |
+| `docker_stopped` | Docker läuft nicht oder antwortet nicht | `engine`, wenn der Befehl eines gestartet hat |
+| `docker_not_allowed` | Ihr Konto darf Docker nicht verwenden | |
+| `docker_old` | Docker Engine ist älter als 28 | `version` |
+| `other_docker` | Die Daten der Installation liegen in einem anderen Docker | `answers`, `holds` |
+| `compose_missing` | Docker Compose ist nicht installiert | |
+| `compose_old` | Docker Compose ist älter als 2.24 | `version` |
+| `architecture` | Für diesen Rechner gibt es keine Images von Kaeso | |
+| `memory_low` | Docker hat weniger als 4 GB Arbeitsspeicher | `memory` |
+| `disk_full` | Auf Dockers Datenträger ist zu wenig Platz | `needed`, `free` |
+
+Bei `other_docker` ist `answers` das Docker, das jetzt antwortet, und `holds` das mit den Daten, jeweils mit `engine` und `context`. `holds` ist `null`, wenn es nicht bekannt ist.
+
+Diese betreffen die Installation:
+
+| `reason` | Bedeutung | `details` |
+| --- | --- | --- |
+| `name_invalid` | So kann eine Installation nicht heißen | |
+| `port_taken` | Etwas anderes belegt den Port | `port` |
+| `release_unreachable` | Das Release ließ sich nicht herunterladen | |
+| `release_unknown` | Dieses Release gibt es nicht | `version` |
+| `image_unreachable` | Die Images ließen sich nicht herunterladen | |
+| `did_not_start` | Ein Dienst wurde nicht gesund | `service` |
+| `no_answer` | Die Dienste laufen, aber Kaeso antwortet nicht | `url` |
+| `steps_by_hand` | Das Release verlangt Handarbeit | `version`, `notes` |
+| `never_back` | Die Installation ist auf einem neueren Release | `installed`, `version` |
+| `update_running` | Der Updater installiert gerade ein Release | `version`, `step` |
+| `cancelled` | Der Befehl wurde abgebrochen | |
 
 ## Exit-Codes
 

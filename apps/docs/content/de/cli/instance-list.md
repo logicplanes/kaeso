@@ -108,7 +108,7 @@ Ein Leser braucht keine Sperre, weil das Umbenennen die Datei auf einmal ersetzt
 
 ## Lokale Installationen
 
-`kaeso up` legt jede Installation in einem eigenen Ordner ab, `local/<Name>`, neben der Liste. Der Ordner enthält, was [das Installationsskript](../self-hosting/installation.md) schreibt: `compose.yaml`, `.env` mit den Passwörtern der Installation, die Datei `master-keys` und `compose.override.yaml` mit ihrem Port. Die Daten der Installation liegen in Docker-Volumes des Compose-Projekts `kaeso-<Name>`.
+`kaeso up` legt jede Installation in einem eigenen Ordner ab, `local/<Name>`, neben der Liste. Der Ordner enthält, was [das Installationsskript](../self-hosting/installation.md) schreibt: `compose.yaml`, `.env` mit den Passwörtern der Installation, die Datei `master-keys` und `compose.override.yaml` mit ihrem Port. `docker.json` nennt das Docker mit ihren Daten. Die Daten der Installation liegen in Docker-Volumes des Compose-Projekts `kaeso-<Name>`.
 
 Eine Installation ist die Instanz der Liste, deren `url` `http://localhost:<Port>` ist, mit dem Port aus der `.env` der Installation. Die Liste hat dafür kein eigenes Feld.
 

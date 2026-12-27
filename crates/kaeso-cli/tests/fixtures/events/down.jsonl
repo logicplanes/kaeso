@@ -1,0 +1,6 @@
+{"event":"hello","protocol":1,"version":"1.4.0","steps":["docker","stop"]}
+{"event":"step","step":"docker","state":"running"}
+{"event":"step","step":"docker","state":"done"}
+{"event":"step","step":"stop","state":"running"}
+{"event":"step","step":"stop","state":"done"}
+{"event":"done","data":{"name":"local","state":"stopped","url":"http://localhost:8080","port":8080,"version":"1.4.0","directory":"/home/owner/.config/kaeso/local/local","project":"kaeso-local","updater":false,"instance":{"id":"01920000-0000-7000-8000-000000000001","name":"local","current":true}}}

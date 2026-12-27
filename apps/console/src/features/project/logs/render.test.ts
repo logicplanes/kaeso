@@ -196,6 +196,14 @@ describe("requestView", () => {
 const blob = (block: object) => "kpp:reasoning:v1:" + btoa(JSON.stringify(block)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const anthropic = { dialect: "anthropic_messages", provider: "anthropic" };
 
+it("shows the goal Codex writes as a tool's output that answers no call", () => {
+  const item = { type: "function_call_output", id: "fco_1", name: "goal_objective", namespace: "agent", output: "Fix the build" };
+  expect(requestView("openai_responses", { input: [item, { role: "user", content: "Go on." }] })?.messages).toEqual([
+    { role: "tool", content: [{ type: "tool_result", content: "Fix the build" }] },
+    { role: "user", content: [{ type: "text", text: "Go on." }] },
+  ]);
+});
+
 describe("reasoning", () => {
   const turn2 = {
     model: "claude-haiku-5-5",

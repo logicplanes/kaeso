@@ -234,6 +234,46 @@ async fn codex_continues_on_grok_after_an_apply_patch_call() {
 }
 
 #[tokio::test]
+async fn codex_works_on_a_goal_with_grok() {
+    let env = env().await;
+    let fixture = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../kaeso-codecs/fixtures/openai_responses/requests/codex-goal.json"
+    ))
+    .unwrap();
+    let mut body: Value = serde_json::from_str(&fixture).unwrap();
+    body["model"] = json!("grok-4.3");
+    body["stream"] = json!(false);
+    body["input"][3]["content"][0]["text"] =
+        json!("Go on. [mock:fixture=providers/xai/recorded-tools-function]");
+
+    let r = call(&env, "/v1/responses", Some(&env.key), false, Some(body)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert!(
+        r.header("kaeso-adapted")
+            .unwrap()
+            .contains("tool output fco_00000000-0000-7000-8000-000000000005"),
+        "{:?}",
+        r.header("kaeso-adapted")
+    );
+    let (_, _, sent) = sent(&env).unwrap();
+    let input = sent["input"].as_array().unwrap();
+    assert!(
+        input
+            .iter()
+            .all(|i| i["type"] != "function_call_output" || i["call_id"].is_string()),
+        "{sent}"
+    );
+    assert!(
+        input.iter().any(|i| i["role"] == "user"
+            && i["content"]
+                .to_string()
+                .contains("<external_goal_objective>Write the number of lines")),
+        "{sent}"
+    );
+}
+
+#[tokio::test]
 async fn an_anthropic_app_gets_xai_tool_calls_and_streams_in_its_own_format() {
     let env = env().await;
     let r = call(

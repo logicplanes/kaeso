@@ -12,6 +12,7 @@ pub fn open(address: &str) -> bool {
     } else {
         Command::new("xdg-open")
     };
+    crate::programs::of_the_system(&mut command);
     command
         .arg(address)
         .stdin(Stdio::null())
