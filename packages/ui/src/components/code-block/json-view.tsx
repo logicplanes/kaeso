@@ -26,6 +26,7 @@ export interface JsonViewProps {
   value: unknown;
   defaultDepth?: number | undefined;
   query?: string | undefined;
+  /** @deprecated The next minor release removes it; leave it out, the plate it stands in decides. */
   surface?: keyof typeof KAESO_JSON_VIEW_VARIANTS.surface | undefined;
   className?: string | undefined;
 }

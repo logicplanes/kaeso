@@ -13,6 +13,7 @@ export const KAESO_QR_CODE_DEFAULT_VARIANTS = { size: "md" } as const;
 export interface QRCodeProps {
   value: string;
   label: string;
+  /** @deprecated The next minor release removes it; leave it out, every code is 160px. */
   size?: keyof typeof KAESO_QR_CODE_VARIANTS.size | undefined;
   className?: string | undefined;
 }

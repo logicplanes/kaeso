@@ -61,8 +61,10 @@ export const docs = {
       length: "How many characters the code has.",
       onComplete: "Called once every cell is filled.",
       onValueChange: "Called with the code as it is typed.",
-      size: "The size of each character's box.",
       value: "The code typed so far, when you control it.",
+    },
+    deprecated: {
+      size: "Leave it out: the cells are as tall as an `xl` input. The next minor release removes it.",
     },
   },
   TagInput: {

@@ -65,11 +65,7 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar(
   return (
     <div
       ref={ref}
-      className={cn(
-        "rings-quiet phone-controls-soft flex min-w-0 shrink-0 items-start gap-8",
-        KAESO_TOOLBAR_VARIANTS.size[size].classes,
-        className,
-      )}
+      className={cn("rings-quiet phone-controls-soft flex min-w-0 shrink-0 items-start gap-8", KAESO_TOOLBAR_VARIANTS.size[size].classes, className)}
       onFocus={(e) => {
         onFocus?.(e);
         const target = e.target as HTMLElement;
@@ -94,9 +90,7 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar(
             aria-orientation="horizontal"
             className={cn("flex max-w-full min-w-0 flex-wrap items-start gap-8", tabs ? "max-sm:w-full" : "flex-1")}
           >
-            <div className={cn("flex min-h-32 min-w-0 flex-1 basis-160 flex-wrap items-center gap-8", !end && last)}>
-              {children}
-            </div>
+            <div className={cn("flex min-h-32 min-w-0 flex-1 basis-160 flex-wrap items-center gap-8", !end && last)}>{children}</div>
             {end && <div className={cn("flex max-w-full shrink-0 flex-wrap items-center gap-8", last)}>{end}</div>}
           </div>
         )}

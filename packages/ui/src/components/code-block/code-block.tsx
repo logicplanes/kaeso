@@ -96,6 +96,7 @@ export interface CodeBlockProps {
   lineNumbers?: boolean | undefined;
   highlightLines?: number[] | undefined;
   collapseAfter?: number | undefined;
+  /** @deprecated The next minor release removes it; leave it out, the plate it stands in decides. */
   surface?: keyof typeof KAESO_CODE_BLOCK_VARIANTS.surface | undefined;
   copy?: boolean | undefined;
   onCopy?: ((code: string) => void) | undefined;

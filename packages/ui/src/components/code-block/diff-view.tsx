@@ -38,6 +38,7 @@ export interface DiffViewProps {
   title?: ReactNode | undefined;
   context?: number | undefined;
   lineNumbers?: boolean | undefined;
+  /** @deprecated The next minor release removes it; leave it out, the plate it stands in decides. */
   surface?: keyof typeof KAESO_DIFF_VIEW_VARIANTS.surface | undefined;
   copy?: boolean | undefined;
   wrap?: boolean | undefined;
