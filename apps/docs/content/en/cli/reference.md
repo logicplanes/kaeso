@@ -44,7 +44,7 @@ Options: `--name`, `--no-use`
 
 Checks that Kaeso answers at the address and adds it to your list. An address without a scheme uses HTTPS; addresses on this machine or the local network use HTTP.
 
-`--name` sets the name, by default one from the address. Two instances can't share a name. The new instance becomes the current one unless you pass `--no-use`. Adding an address that is already listed changes nothing.
+`--name` sets the name, by default one from the address. Two instances can't share a name. The new instance becomes the current one unless you pass `--no-use`. The first instance of an empty list always does. Adding an address that is already listed changes nothing.
 
 #### `kaeso instance list`
 
@@ -435,7 +435,7 @@ These commands need Docker ([run Kaeso on your machine](local.md)). All but `kae
 
 Options: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
 
-Starts the install with that name, by default `local`, and Docker first when it isn't running. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. When an update broke off after a newer release than `compose.yaml` names had changed the databases, it goes on with that release, since an older one can't run on them. When you put an older `compose.yaml` back while a newer release runs, it starts the older one, unless a migration lies between the two. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
+Starts the install with that name, by default `local`, and Docker first when it isn't running. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. When an update broke off after a newer release than `compose.yaml` names had changed the databases, it goes on with that release, since an older one can't run on them. When you put an older `compose.yaml` back while a newer release runs, it starts the older one, unless a migration lies between the two. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance unless your list was empty, and `--no-updater` leaves the updater out.
 
 #### `kaeso down`
 

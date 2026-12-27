@@ -681,6 +681,25 @@ async fn several_installs_run_side_by_side_under_their_names_and_ports() {
 }
 
 #[tokio::test]
+async fn an_install_beside_the_current_instance_is_current_only_in_an_empty_list() {
+    let machine = Machine::new("no-use").await;
+    let up = async |name: &str| {
+        let up = machine.run(&["up", name, "--no-use", "--json"]).await;
+        assert_eq!(up.code, 0, "{}", up.err);
+        up.json()["instance"]["current"].clone()
+    };
+    assert_eq!(up("first").await, true);
+    assert_eq!(up("second").await, false);
+    let list = machine.list();
+    assert_eq!(list["current"], list["instances"][0]["id"]);
+
+    let removed = machine.run(&["local", "remove", "first", "--yes"]).await;
+    assert_eq!(removed.code, 0, "{}", removed.err);
+    assert_eq!(up("third").await, false);
+    assert_eq!(machine.list()["current"], Value::Null);
+}
+
+#[tokio::test]
 async fn status_shows_the_install_and_each_service() {
     let machine = Machine::new("status").await;
     let port = free_port();

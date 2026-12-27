@@ -458,7 +458,8 @@ fn enlist(ctx: &Ctx, install: &Install, switch: bool) -> Outcome<(Instance, bool
             last_opened_at: None,
             extra: serde_json::Map::new(),
         };
-        if switch {
+        // With nothing chosen before, there is no choice to keep.
+        if switch || list.instances.is_empty() {
             list.current = Some(instance.id);
         }
         list.instances.push(instance.clone());

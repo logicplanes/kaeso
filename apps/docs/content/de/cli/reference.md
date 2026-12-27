@@ -44,7 +44,7 @@ Optionen: `--name`, `--no-use`
 
 Prüft, ob Kaeso unter der Adresse antwortet, und fügt sie Ihrer Liste hinzu. Eine Adresse ohne Schema nutzt HTTPS; Adressen auf diesem Rechner oder im lokalen Netz nutzen HTTP.
 
-`--name` setzt den Namen, ohne Angabe einen aus der Adresse. Zwei Instanzen können nicht gleich heißen. Die neue Instanz wird zur aktuellen, außer Sie übergeben `--no-use`. Eine bereits gelistete Adresse hinzuzufügen ändert nichts.
+`--name` setzt den Namen, ohne Angabe einen aus der Adresse. Zwei Instanzen können nicht gleich heißen. Die neue Instanz wird zur aktuellen, außer Sie übergeben `--no-use`. Die erste Instanz einer leeren Liste wird es immer. Eine bereits gelistete Adresse hinzuzufügen ändert nichts.
 
 #### `kaeso instance list`
 
@@ -435,7 +435,7 @@ Diese Befehle brauchen Docker ([Kaeso auf Ihrem Rechner betreiben](local.md)). A
 
 Optionen: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
 
-Startet die Installation mit diesem Namen, ohne Angabe `local`, und vorher Docker, wenn es nicht läuft. Der Befehl startet auch, was fehlt, und räumt zuvor Container auf, die ein Update zurückgelassen hat: Er entfernt einen, dessen Dienst einen weiteren hat, und gibt dem einzigen seinen Namen zurück. Die Daten bleiben. Ist ein Update abgebrochen, nachdem ein neueres Release als das in der `compose.yaml` die Datenbanken umgestellt hatte, macht er mit diesem Release weiter, denn ein älteres läuft nicht darauf. Legen Sie eine ältere `compose.yaml` zurück, während ein neueres Release läuft, startet der Befehl das ältere, sofern keine Migration dazwischenliegt. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, und `--no-updater` lässt den Updater weg.
+Startet die Installation mit diesem Namen, ohne Angabe `local`, und vorher Docker, wenn es nicht läuft. Der Befehl startet auch, was fehlt, und räumt zuvor Container auf, die ein Update zurückgelassen hat: Er entfernt einen, dessen Dienst einen weiteren hat, und gibt dem einzigen seinen Namen zurück. Die Daten bleiben. Ist ein Update abgebrochen, nachdem ein neueres Release als das in der `compose.yaml` die Datenbanken umgestellt hatte, macht er mit diesem Release weiter, denn ein älteres läuft nicht darauf. Legen Sie eine ältere `compose.yaml` zurück, während ein neueres Release läuft, startet der Befehl das ältere, sofern keine Migration dazwischenliegt. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, außer Ihre Liste war leer, und `--no-updater` lässt den Updater weg.
 
 #### `kaeso down`
 
