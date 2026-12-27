@@ -40,6 +40,7 @@ export * from "./components/app-sidebar-filter/index.js";
 export * from "./components/app-sidebar-section-action/index.js";
 export * from "./components/phone-nav/index.js";
 export * from "./components/phone-nav-pending/index.js";
+export * from "./components/site-nav/index.js";
 export * from "./components/app-frame/index.js";
 export * from "./components/theme-menu/index.js";
 export * from "./components/theme-image/index.js";

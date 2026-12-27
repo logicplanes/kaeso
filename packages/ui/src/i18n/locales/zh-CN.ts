@@ -496,6 +496,7 @@ const zhCN: Readonly<Record<string, string>> = {
   "sidebar.rowMenu": "{name} 的更多操作",
   "sidebar.switchOrOpenSettings": "切换或打开设置",
   "sidebar.switchPlace": "切换项目",
+  "siteNav.nothing": "没有这个名称的页面",
   "skeleton.loading": "加载中",
   "slider.rangeEnd": "范围终点：{value}",
   "slider.rangeStart": "范围起点：{value}",

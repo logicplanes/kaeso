@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { screenOf } from "../../test/phone.js";
 import { matchesOn, type Screen } from "../../test/screen.js";
 import { PhoneMarkup } from "../utils/phone-markup.js";
-import { useCompact, usePhone } from "./use-compact.js";
+import { BESIDE, useCompact, usePhone } from "./use-compact.js";
 import { isPhone, PHONE, useMediaQuery, usePhoneSheet } from "./use-phone.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -41,6 +41,24 @@ describe("what a phone is", () => {
 
   it("is written once in the code and once in the stylesheet, the same", () => {
     expect(variant("phone")).toBe(PHONE);
+  });
+
+  it.each([
+    ["a small window of 767px", { width: 767 }, false],
+    ["a window of 768px, however low", { width: 768, height: 300 }, true],
+    ["a tablet held upright", { width: 820, height: 1180, touch: true }, true],
+    ["a phone held sideways", { width: 844, height: 390, touch: true }, false],
+  ] satisfies [string, Screen, boolean][])("puts a sidebar beside the page of %s: %s", (_name, size, expected) => {
+    expect(matchesOn(size, BESIDE)).toBe(expected);
+    const query = (name: string) => new RegExp(`@custom-variant ${name} \\{[\\s\\S]*?@media (.+) \\{`).exec(css)![1]!;
+    // The stylesheet writes the same in ranges, which leave no gap between two widths.
+    const plain = (media: string) =>
+      media
+        .replaceAll("48rem", "768px")
+        .replace(/\((width|height) >= (\d+)px\)/g, "(min-$1: $2px)")
+        .replace(/\((width|height) < (\d+)px\)/g, (_, side: string, px: string) => `(max-${side}: ${Number(px) - 1}px)`);
+    expect(plain(query("beside"))).toBe(BESIDE);
+    expect(matchesOn(size, plain(query("bar")))).toBe(!expected);
   });
 
   it("hears a device that is turned and a window that is dragged", () => {

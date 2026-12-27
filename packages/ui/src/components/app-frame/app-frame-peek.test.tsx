@@ -10,7 +10,7 @@ function wideScreen(wide: boolean) {
   vi.spyOn(window, "matchMedia").mockImplementation(
     (q: string) =>
       ({
-        matches: wide && q.includes("min-width: 1024px"),
+        matches: wide && q.includes("min-width: 768px"),
         media: q,
         addEventListener() {},
         removeEventListener() {},

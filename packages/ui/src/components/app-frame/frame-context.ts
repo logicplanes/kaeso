@@ -1,23 +1,24 @@
 import { createContext, useContext, type RefObject } from "react";
-import { usePhone } from "../../hooks/use-compact.js";
+import { BESIDE, usePhone } from "../../hooks/use-compact.js";
 import { useMediaQuery } from "../../hooks/use-phone.js";
 import { useSidebar } from "../sidebar/sidebar-state.js";
 
 /**
  * Whether the sidebar stands beside the page; without it the page's header is the bar that opens it. An app whose sidebar has a
- * rail keeps it in every window and on every screen but a phone's; any other sidebar needs a window of 1024px.
+ * rail keeps it in every window and on every screen but a phone's; any other sidebar needs a window of 768px,
+ * or of 1024px where the frame is only a part of the page.
  */
-export function useWide(): boolean {
+export function useWide(embedded = useContext(FrameCtx).embedded): boolean {
   const { railed } = useSidebar();
   const phone = usePhone();
-  const wide = useMediaQuery("(min-width: 1024px)", true);
+  const wide = useMediaQuery(embedded ? "(min-width: 1024px)" : BESIDE, true);
   return railed ? !phone : wide;
 }
 
 const pageOf = (el: Element) => el.closest("[data-tab]");
 
 /**
- * Under 1024px a page's tabs scroll away with what they switch, but the header that draws them stands above the scroller.
+ * Without a sidebar beside it a page's tabs scroll away with what they switch, but the header that draws them stands above the scroller.
  * So the header keeps them in an element of its own, which stands in the page's `AppFrame.Body` while there is one: a page
  * may swap its body with every tab, and its tabs keep their state and the keyboard's place.
  */

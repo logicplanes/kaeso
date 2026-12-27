@@ -387,8 +387,8 @@ describe("AppFrame's phone bar", () => {
     render(<Shell />);
     const header = screen.getByRole("heading", { level: 1, name: "Request logs" }).closest("header")!;
     const menu = within(header).getByRole("button", { hidden: true });
-    expect(menu).toHaveClass("lg:hidden");
-    expect(menu).not.toHaveClass("lg:inline-flex");
+    expect(menu).toHaveClass("beside:hidden");
+    expect(menu).not.toHaveClass("beside:inline-flex");
   });
 });
 
@@ -583,7 +583,7 @@ describe("AppFrame's panel", () => {
     expect(main).toHaveClass("bg-panel", "frame-panel");
     expect(main.closest("[data-app-frame]")).toHaveClass("frame-ground");
     const sidebar = screen.getByRole("navigation", { name: "Console" });
-    expect(sidebar).toHaveClass("bg-panel", "lg:bg-chrome");
+    expect(sidebar).toHaveClass("bg-panel", "beside:bg-chrome");
     expect(sidebar).not.toHaveClass("divider-r");
   });
 });

@@ -5,6 +5,7 @@ export const de: Messages = {
   "site.home": "Startseite der Kaeso-Dokumentation",
   "site.navigation": "Dokumentation",
   "nav.introduction": "Einführung",
+  "nav.find": "Seite finden",
   "nav.changelog": "Änderungen",
   "nav.star": "Stern auf GitHub",
   "nav.overview": "Übersicht",

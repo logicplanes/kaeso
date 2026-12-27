@@ -407,6 +407,55 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Models" })).toBeVisible();
   });
 
+  test("the menu fills the screen, shows the current page's group in one column and finds pages by their name", async ({ page }) => {
+    await page.goto("/reference/platform-api/keys");
+    const toggle = page.getByRole("button", { name: "Open navigation" });
+    const button = await toggle.boundingBox();
+    await toggle.tap();
+    const menu = page.getByRole("dialog", { name: "Navigation" });
+    expect(await menu.boundingBox()).toEqual({ x: 0, y: 0, width: 375, height: 812 });
+    expect(await menu.getByRole("button", { name: "Close navigation" }).boundingBox()).toEqual(button);
+    await expect(menu.getByRole("button", { name: "Reference" })).toHaveAttribute("aria-expanded", "true");
+    await expect(menu.getByRole("button", { name: "Guides" })).toHaveAttribute("aria-expanded", "false");
+    await expect(menu.getByRole("link", { name: "Keys", exact: true })).toHaveAttribute("aria-current", "page");
+    const lefts = await menu.locator('[role=group][aria-label="Reference"] li').evaluateAll((all) => all.map((li) => li.getBoundingClientRect().left));
+    expect(new Set(lefts).size).toBe(1);
+
+    const field = menu.getByRole("searchbox", { name: "Find a page" });
+    await expect(field).not.toBeFocused();
+    await field.fill("keys");
+    await expect(menu.getByRole("link", { name: "Provider keys" })).toBeVisible();
+    await field.press("Enter");
+    await expect(page).toHaveURL("/reference/platform-api/keys");
+    await expect(menu).toBeHidden();
+  });
+
+  test("until its code has come the menu shows a line with the way out, and going back closes it", async ({ page }) => {
+    let go!: () => void;
+    const held = new Promise<void>((resolve) => (go = resolve));
+    await page.route(/\/phone-menu-[\w-]+\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/guides/keys-and-limits");
+    await page.getByRole("link", { name: "Kaeso documentation home" }).first().tap();
+    await expect(page).toHaveURL("/");
+    const toggle = page.getByRole("button", { name: "Open navigation" });
+    const button = await toggle.boundingBox();
+    await toggle.tap();
+    const menu = page.getByRole("dialog", { name: "Navigation" });
+    const close = menu.getByRole("button", { name: "Close navigation" });
+    expect(await close.boundingBox()).toEqual(button);
+    await close.tap();
+    await expect(menu).toBeHidden();
+    await toggle.tap();
+    go();
+    await expect(menu.getByRole("searchbox")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL("/guides/keys-and-limits");
+    await expect(menu).toBeHidden();
+  });
+
   for (const [path, search, navigation, placeholder, query, option] of [
     ["/", "Search", "Open navigation", "Search the documentation", "alias", /^Aliases/],
     ["/de", "Suchen", "Navigation öffnen", "Dokumentation durchsuchen", "Anbieter", /^Anbieter-Schlüssel/],

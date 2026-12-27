@@ -5,6 +5,7 @@ export const zhCN: Messages = {
   "site.home": "Kaeso 文档首页",
   "site.navigation": "文档",
   "nav.introduction": "简介",
+  "nav.find": "查找页面",
   "nav.changelog": "更新日志",
   "nav.star": "在 GitHub 上加星标",
   "nav.overview": "概览",

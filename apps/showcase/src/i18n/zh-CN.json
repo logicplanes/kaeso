@@ -1353,5 +1353,7 @@
   "ClientButton is deprecated: the next minor release removes it. A client's logo stands in an ordinary round Button, with its name in the tooltip.": "ClientButton 已弃用：下一个次要版本将移除它。客户端的徽标放在普通的圆形 Button 中，名称显示在提示框里。",
   "DialogScope draws nothing. It stands around the component that holds a Dialog, so that every opening starts afresh.": "DialogScope 本身不显示任何内容。它包住包含 Dialog 的组件，让每次打开都从头开始。",
   "ScrollArea is a helper inside other components, for a box with a height of its own. A wide table scrolls sideways by itself.": "ScrollArea 是其他组件内部的辅助件，用于高度固定的区域。较宽的表格会自行横向滚动。",
-  "A key shown once; the next opening starts afresh": "仅显示一次的密钥；下次打开时从头开始"
+  "A key shown once; the next opening starts afresh": "仅显示一次的密钥；下次打开时从头开始",
+  "On a site with many pages": "在页面众多的网站上",
+  "The families fold, with the one of the current page open, and the field finds a page by its name in place. This site and the documentation use it.": "各分组可以折叠，当前页面所在的分组保持展开，搜索框可在原处按名称查找页面。本网站和文档网站都使用它。"
 }

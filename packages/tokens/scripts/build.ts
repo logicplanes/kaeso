@@ -211,13 +211,7 @@ theme.push(
   `  --container-figures: ${t.dashboard.figures}px;`,
   ...Object.entries(t.dashboard.tabs).map(([n, px]) => `  --container-tabs-${n}: ${px}px;`),
 );
-theme.push(
-  "  --breakpoint-*: initial;",
-  "  --breakpoint-sm: 640px;",
-  "  --breakpoint-md: 768px;",
-  `  --breakpoint-lg: ${t.breakpoint.sidebar}px;`,
-  "  --breakpoint-xl: 1280px;",
-);
+theme.push("  --breakpoint-*: initial;", "  --breakpoint-sm: 640px;", "  --breakpoint-md: 768px;", "  --breakpoint-lg: 1024px;", "  --breakpoint-xl: 1280px;");
 theme.push("  --default-transition-duration: 120ms;", "  --default-transition-timing-function: var(--k-ease-standard);");
 theme.push("}");
 writeFileSync(join(dist, "theme.css"), `\n${theme.join("\n")}\n`);

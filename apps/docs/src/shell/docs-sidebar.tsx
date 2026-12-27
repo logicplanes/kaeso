@@ -1,5 +1,5 @@
 import { Suspense, lazy, useRef, useState } from "react";
-import { Icon, Button, Sidebar, Text, icons } from "@logicplanes/kaeso-ui";
+import { Icon, Button, PhoneNavPending, Sidebar, Text, icons, useInNavigationSheet } from "@logicplanes/kaeso-ui";
 import { useFormatters } from "@logicplanes/kaeso-ui/i18n";
 import { homePath, localizedPath, type Locale } from "~/i18n/locales";
 import { useSiteLocale, useText } from "~/i18n/text";
@@ -30,28 +30,28 @@ export function SearchButton({ tooltip = true }: { tooltip?: boolean }) {
   );
 }
 
-const CHANGELOG: Record<Locale, string> = {
+export const CHANGELOG: Record<Locale, string> = {
   en: "https://kaeso.app/changelog",
   de: "https://kaeso.app/de/changelog",
   "zh-CN": "https://kaeso.app/zh-CN/changelog",
 };
 
-const REPOSITORY = "https://github.com/logicplanes/kaeso";
+export const REPOSITORY = "https://github.com/logicplanes/kaeso";
 const STARS_SHOWN_FROM = 100;
 
 const LanguageMenu = lazy(() => import("./menus"));
+// Only a phone loads it, before it is asked for. Without a network the list takes its place.
+const PhoneMenu = lazy(() => import("./phone-menu").catch(() => ({ default: DocsList })));
 
-function StarCount({ stars }: { stars: number | null }) {
+export function StarCount({ stars }: { stars: number | null }) {
   const { formatNumber } = useFormatters();
   return (
-    <>
-      {stars !== null && stars >= STARS_SHOWN_FROM && (
-        <Text variant="caption" tone="tertiary" tabular>
-          {formatNumber(stars, { notation: "compact", maximumFractionDigits: 1 })}
-        </Text>
-      )}
-      <Icon icon={icons.externalLink} size="xs" />
-    </>
+    stars !== null &&
+    stars >= STARS_SHOWN_FROM && (
+      <Text variant="caption" tone="tertiary" tabular>
+        {formatNumber(stars, { notation: "compact", maximumFractionDigits: 1 })}
+      </Text>
+    )
   );
 }
 
@@ -80,11 +80,46 @@ export function foldNav(items: NavItem[], paths: string[]): { item: NavItem; fol
   return out;
 }
 
-export function DocsSidebar({ nav, stars, place }: { nav: NavGroup[]; stars: number | null; place: ReturnType<typeof useListPlace> }) {
+export interface DocsSidebarProps {
+  nav: NavGroup[];
+  stars: number | null;
+  place: ReturnType<typeof useListPlace>;
+}
+
+/** The list of pages: beside the page and in the sheet of a small window, and on a phone the menu that fills its screen. */
+export function DocsSidebar({ phone, ...props }: DocsSidebarProps & { phone: boolean }) {
   const t = useText();
+  const locale = useSiteLocale();
+  if (!useInNavigationSheet() || !phone) return <DocsList {...props} />;
+  return (
+    <Suspense fallback={<PhoneNavPending aria-label={t("site.navigation")} brandHref={homePath(locale)} brandLabel={t("site.home")} />}>
+      <PhoneMenu {...props} />
+    </Suspense>
+  );
+}
+
+export function Foot() {
   const [opening, setOpening] = useState(false);
   const hydrating = useHydrating();
   const languageButton = <LanguageButton onClick={() => setOpening(true)} />;
+  return (
+    <>
+      <ThemeSwitch />
+      {/* The menu's code loads after the page is taken over: until then its button notes a click, and the menu opens on loading. */}
+      {hydrating ? (
+        languageButton
+      ) : (
+        <Suspense fallback={languageButton}>
+          <LanguageMenu opening={opening} />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+function DocsList({ nav, stars, place }: DocsSidebarProps) {
+  const t = useText();
+  const hydrating = useHydrating();
   const locale = useSiteLocale();
   const list = useRef<HTMLDivElement>(null);
   useKeptPlace(list, place, hydrating);
@@ -135,7 +170,15 @@ export function DocsSidebar({ nav, stars, place }: { nav: NavGroup[]; stars: num
                 <Sidebar.Item href={CHANGELOG[locale]} trailing={<Icon icon={icons.externalLink} size="xs" />}>
                   {t("nav.changelog")}
                 </Sidebar.Item>
-                <Sidebar.Item href={REPOSITORY} trailing={<StarCount stars={stars} />}>
+                <Sidebar.Item
+                  href={REPOSITORY}
+                  trailing={
+                    <>
+                      <StarCount stars={stars} />
+                      <Icon icon={icons.externalLink} size="xs" />
+                    </>
+                  }
+                >
                   {t("nav.star")}
                 </Sidebar.Item>
               </>
@@ -144,15 +187,7 @@ export function DocsSidebar({ nav, stars, place }: { nav: NavGroup[]; stars: num
         ))}
       </Sidebar.Content>
       <Sidebar.Footer className="justify-between gap-8">
-        <ThemeSwitch />
-        {/* The menu's code loads after the page is taken over: until then its button notes a click, and the menu opens on loading. */}
-        {hydrating ? (
-          languageButton
-        ) : (
-          <Suspense fallback={languageButton}>
-            <LanguageMenu opening={opening} />
-          </Suspense>
-        )}
+        <Foot />
       </Sidebar.Footer>
     </Sidebar>
   );

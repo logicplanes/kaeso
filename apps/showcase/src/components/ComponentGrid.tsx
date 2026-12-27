@@ -125,7 +125,7 @@ function Cells() {
   ];
   return (
     <>
-      <div className="grid grid-cols-1 gap-1 bg-line hairline-b-strong md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-1 bg-line hairline-b-strong lg:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
         <Cell slug="button">
           <Button leadingIcon={icons.add}>{t("Create key")}</Button>
           <Button variant="primary" leadingIcon={icons.add}>

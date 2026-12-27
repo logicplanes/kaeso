@@ -162,20 +162,20 @@ test("going back from a heading, and to a page opened at one, leads to where one
   await expect.poll(read).toBe(heading + 150);
 });
 
-test.describe("on a phone", () => {
-  test.use({ viewport: { width: 390, height: 420 }, hasTouch: true, isMobile: true });
+test.describe("in a small window", () => {
+  test.use({ viewport: { width: 390, height: 420 } });
 
   test("the sheet opens where it was left, with the current page in sight", async ({ page }) => {
     await page.goto("/reference/platform-api/keys");
-    await page.getByRole("button", { name: "Open navigation" }).tap();
+    await page.getByRole("button", { name: "Open navigation" }).click();
     await expectInSight(page, "Keys");
     await row(page, "Models").scrollIntoViewIfNeeded();
     await twoFrames(page);
     const place = await scrolled(page);
-    await row(page, "Models").tap();
+    await row(page, "Models").click();
     await expect(page).toHaveURL("/reference/models");
     await expect(list(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "Open navigation" }).tap();
+    await page.getByRole("button", { name: "Open navigation" }).click();
     await expectInSight(page, "Models");
     expect(await scrolled(page)).toBe(place);
   });

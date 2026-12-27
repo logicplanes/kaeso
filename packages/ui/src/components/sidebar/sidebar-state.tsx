@@ -13,6 +13,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { BESIDE } from "../../hooks/use-compact.js";
 import { isPhone, useMediaQuery } from "../../hooks/use-phone.js";
 import { moveFocus } from "../../utils/move-focus.js";
 import { observeResize } from "../../utils/observe-resize.js";
@@ -159,7 +160,7 @@ export function SidebarState({
       if (e.key !== "[" || e.defaultPrevented || e.repeat || e.metaKey || (e.ctrlKey && !e.altKey)) return;
       const t = e.target;
       if (t instanceof HTMLElement && (t.isContentEditable || t.closest(TYPING))) return;
-      if (document.querySelector('[aria-modal="true"], [data-backdrop]') || (railed ? isPhone() : !window.matchMedia("(min-width: 1024px)").matches)) return;
+      if (document.querySelector('[aria-modal="true"], [data-backdrop]') || (railed ? isPhone() : !window.matchMedia(BESIDE).matches)) return;
       setCollapsed(overlaid ? held : !collapsed, { animate: false });
     };
     window.addEventListener("keydown", onKey);

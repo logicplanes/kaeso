@@ -182,6 +182,8 @@ const Search = forwardRef<HTMLInputElement, PhoneNavSearchProps>(function PhoneN
         onFocus={onFocus}
         onBlur={onBlur}
         onKeyDown={(e) => {
+          // An input method takes these keys for its own word; Safari says so by the code alone.
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "Enter") onSubmit?.();
           // Escape empties the field first, then closes the menu.
           if (e.key === "Escape" && value) {

@@ -33,7 +33,7 @@ const markdown = [
 ---
 
 <Shell title={page.title} description={description} path={`/components/${page.slug}`}>
-  <article class="mx-auto w-full max-w-960 px-24 pt-48 pb-96 md:px-40">
+  <article class="mx-auto w-full max-w-960 px-gutter pt-48 pb-96 md:px-40">
     <header class="flex flex-col gap-12">
       <h1 class="text-title-lg font-semibold text-fg text-balance">{page.title}</h1>
       <p class="max-w-prose text-body-lg font-regular text-fg-secondary text-pretty" set:html={inlineCode(t(description))} />

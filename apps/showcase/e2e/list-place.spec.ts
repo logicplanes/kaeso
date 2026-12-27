@@ -301,24 +301,24 @@ test("a row pressed before the sidebar's code has come opens its page with the l
   expect(await top(wanted)).toBe(before);
 });
 
-test.describe("on a phone", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test.describe("in a small window", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
 
   test("the sheet opens where it was left, with the current page in sight", async ({ page }) => {
     await open(page, "/components/toast");
     const navigation = page.getByRole("button", { name: "Open navigation" }).first();
-    await navigation.tap();
+    await navigation.click();
     await expectInTheMiddle(page, "Toast");
     await list(page).evaluate((el) => el.scrollBy({ top: 200, behavior: "instant" }));
     const place = await scrolled(list(page));
     const seen = await follow(page, "Banner");
     const before = await seen();
-    await row(page, "Banner").tap();
+    await row(page, "Banner").click();
     await expect(page).toHaveURL(/\/banner$/);
     await expect(list(page)).toHaveCount(0);
     await settle(page);
     expect(await seen()).toEqual(before);
-    await navigation.tap();
+    await navigation.click();
     await expectInSight(page, "Banner");
     expect(await scrolled(list(page))).toBe(place);
   });

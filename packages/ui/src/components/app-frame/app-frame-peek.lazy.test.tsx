@@ -58,7 +58,7 @@ function restOn(button: HTMLElement) {
 describe("the collapsed sidebar's peek on a slow network", () => {
   it("never peeks once the pointer has left before the sheet's code arrived, and peeks on the next rest", async () => {
     vi.spyOn(window, "matchMedia").mockImplementation(
-      (q: string) => ({ matches: q.includes("min-width: 1024px"), media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList,
+      (q: string) => ({ matches: q.includes("min-width: 768px"), media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList,
     );
     render(<Shell />);
     await userEvent.click(screen.getByRole("button", { name: "Collapse now" }));
