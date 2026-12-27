@@ -75,7 +75,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Console" }).getByRole("button", { name: "Switch narrow" })).toBeVisible();
   await expect(breakdownRows(page)).toHaveCount(1);
-  await expect(breakdownRows(page).first()).toContainText("gpt-6-sol");
+  await expect(breakdownRows(page).first()).toContainText("GPT-6 Sol");
   expect(await page.locator("main > div.overflow-y-auto").evaluate((el) => (el as unknown as Scroller).scrollTop)).toBe(0);
 
   await page.goBack();

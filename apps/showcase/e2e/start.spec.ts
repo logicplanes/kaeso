@@ -146,7 +146,7 @@ test("the search leaves no page out and puts a page of that name before an icon"
     await expect(options.first(), words).toHaveText(first);
   }
   await dialog.getByRole("combobox").fill("chart");
-  for (const name of [/^Meter/, /^Stat/, /^Waterfall/]) await expect(options.filter({ hasText: name }).first()).toBeAttached();
+  for (const name of [/^Meter/, /^Dashboard/, /^Waterfall/]) await expect(options.filter({ hasText: name }).first()).toBeAttached();
 });
 
 test("every heading of a guide the search leads to stands on its page", () => {

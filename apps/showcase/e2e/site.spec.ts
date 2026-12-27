@@ -167,27 +167,27 @@ test.describe("search beyond names", () => {
     en: {
       section: "Buttons and links",
       reasons: [
-        ["destructive", "Example: Danger"],
-        ["archive project", "Example: Danger"],
-        ["exactly one per view", "Description"],
+        ["beside selects", "Example: In a bar"],
+        ["checkout worker", "Example: In a form"],
+        ["others stay quiet", "Description"],
         ["pressed", "Prop: pressed"],
       ],
     },
     de: {
       section: "Buttons und Links",
       reasons: [
-        ["zerstörerischen", "Beispiel: Gefahr"],
-        ["archive project", "Beispiel: Gefahr"],
-        ["genau einer pro Ansicht", "Beschreibung"],
+        ["neben auswahlfeldern", "Beispiel: In einer Leiste"],
+        ["checkout worker", "Beispiel: In einem Formular"],
+        ["speichert ein Formular", "Beschreibung"],
         ["pressed", "Prop: pressed"],
       ],
     },
     "zh-CN": {
       section: "按钮与链接",
       reasons: [
-        ["破坏性", "示例：危险"],
-        ["archive project", "示例：危险"],
-        ["墨色主按钮", "描述"],
+        ["选择框旁边", "示例：在工具栏中"],
+        ["checkout worker", "示例：在表单中"],
+        ["其余保持安静", "描述"],
         ["pressed", "属性：pressed"],
       ],
     },

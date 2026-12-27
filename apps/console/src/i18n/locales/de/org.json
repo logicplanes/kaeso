@@ -587,7 +587,7 @@
   "org.guardrails.projectCount": "{count, plural, =0 {Keine Projekte} one {# Projekt} other {# Projekte}}",
   "org.guardrails.reason": "Grund",
   "org.guardrails.rewritten": "Umgeschriebener Text",
-  "org.guardrails.rotated": "Neues Signatur-Secret",
+  "org.guardrails.rotated": "Neues Signaturgeheimnis",
   "org.guardrails.runTest": "Beispiel senden",
   "org.guardrails.samplePrompt": "Prompt",
   "org.guardrails.sampleReply": "Antwort",

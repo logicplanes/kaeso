@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Button, Empty, List, Text, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Button, Empty, List, Text, Toolbar } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { GroupView } from "~/api/generated/types";
 import { groupsQuery } from "~/api/queries/groups";
@@ -111,7 +111,6 @@ export function GroupsPanel({
               />
             ) : (
               <Empty
-                icon={icons.members}
                 title={t("org.groups.none", "No groups yet")}
                 description={t("org.groups.noneHint", "Groups arrive through SCIM or a sign-in's group claim, or you make one here.")}
               />

@@ -241,7 +241,9 @@ for (const viewport of [
         await expect(question).toBeHidden();
       });
 
-      test("connecting an identity provider: each step at its own height, there and back, in the middle of the window (on a phone at its foot)", async ({ page }) => {
+      test("connecting an identity provider: each step at its own height, there and back, in the middle of the window (on a phone at its foot)", async ({
+        page,
+      }) => {
         await signInAsOwner(page);
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         const org = /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
@@ -370,7 +372,7 @@ for (const [viewport, colorScheme] of [
       const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
       await expect(dialog.getByRole("img", { name: "QR code to add Kaeso to an authenticator app" })).toBeVisible();
       await anchoredAtNaturalSize(page, dialog);
-      const secret = ((await dialog.locator("code").first().textContent()) ?? "").replace(/ /g, "");
+      const secret = ((await dialog.getByText(/^[A-Z2-7]{4}( [A-Z2-7=]{1,4})+$/).textContent()) ?? "").replace(/ /g, "");
       const motion = await record(page, async () => {
         await dialog.getByRole("textbox", { name: "Code from the app" }).fill(totp(secret));
         await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();

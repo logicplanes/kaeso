@@ -15,7 +15,7 @@ export const KAESO_TEXT_VARIANTS = {
     title: { classes: "text-title font-semibold", description: "The title of a page with nothing on it yet" },
     "title-lg": { classes: "text-title-lg font-semibold", description: "The title of a settings page, or of a page that stands alone, such as sign-in" },
     display: { classes: "text-display font-semibold", description: "The title of a site's page" },
-    /** @deprecated The next minor release removes it; `Stat` for a figure at a glance. */
+    /** @deprecated The next minor release removes it; `Readout` for a figure at a glance. */
     metric: { classes: "text-metric font-medium tabular", description: "Deprecated: goes with the next minor release. A big figure, which is `Stat`" },
   },
   tone: {

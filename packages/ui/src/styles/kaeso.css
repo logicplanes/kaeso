@@ -391,6 +391,17 @@
   &[data-force~="open"] {
     background-color: var(--k-fill-over-2);
   }
+  /* What is on answers too, one step on. */
+  &[aria-pressed="true"]:where([data-force~="hover"]),
+  &[aria-pressed="true"][data-force~="pressed"],
+  &[aria-pressed="true"]:active {
+    background-color: color-mix(in srgb, var(--k-text) 13%, transparent);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &[aria-pressed="true"]:where(:hover) {
+      background-color: color-mix(in srgb, var(--k-text) 13%, transparent);
+    }
+  }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {

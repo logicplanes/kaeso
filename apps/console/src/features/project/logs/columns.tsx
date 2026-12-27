@@ -396,7 +396,7 @@ function PhoneRequest({
   // On a list of thousands, 200 beside a model says nothing; what went wrong or still runs does. The open request always says it.
   const status = shown.includes("status") && (!!row.running || row.status >= 400 || !shown.includes("model"));
   return (
-    <span className="flex w-full min-w-0 flex-col gap-2">
+    <span className="flex w-full min-w-0 flex-col gap-3">
       <span className="flex min-w-0 items-center gap-8">
         {provider}
         {"agent_tripped" in row && row.agent_tripped[0] && <TrippedBadge tripped={row.agent_tripped[0]} />}
@@ -437,7 +437,7 @@ function PhoneRequest({
 function PhoneFigures({ row, shown, output }: { row: LiveRow; shown: readonly ColumnId[]; output: ReadonlyMap<string, Output> | undefined }) {
   const u = row.usage;
   return (
-    <span className="flex min-w-0 flex-col items-end gap-2">
+    <span className="flex min-w-0 flex-col items-end gap-3">
       {shown.includes("cost") && <Cost row={row} />}
       {shown.includes("tokens") && (
         <Text variant="small" tone="secondary" tabular truncate className="max-w-full">

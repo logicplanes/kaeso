@@ -257,7 +257,8 @@ for (const viewport of [
         const after = await anchoredAtNaturalSize(page, dialog);
         expect(after.height).toBeGreaterThan(before.height);
         if (viewport.width > 760) expect(after.width).toBe(720);
-        await expect(dialog.getByRole("button", { name: "Done" })).toBeFocused();
+        // The key is shown once, so the keyboard stands on the button that copies it.
+        await expect(dialog.getByRole("button", { name: "Copy key" })).toBeFocused();
       });
 
       test("a dialog whose content grows and shrinks, an error and revealed fields, keeps its head, or on a phone its foot, at its content's height", async ({ page }) => {

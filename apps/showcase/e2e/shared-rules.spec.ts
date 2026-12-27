@@ -48,7 +48,7 @@ test("on a phone a bar's fields carry a soft fill in place of a ring", async ({ 
 test("in dark a disabled control on a card stands out from it as on the page", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await open(page, "/components/settings-group/states");
-  const off = page.getByRole("combobox", { name: "Sent when" }).first();
+  const off = page.locator(`[data-states-theme="dark"]`).getByRole("combobox", { name: "Sent when" }).first();
   expect(await fill(off)).toBe(await colour(off, "--k-fill-2"));
   expect(await fill(off)).not.toBe(await colour(off, "--k-bg-raised"));
 });

@@ -21,7 +21,7 @@ test("an identity provider is connected over SAML, and a new person signs in thr
   await stepTo(dialog, emailAttribute);
   await emailAttribute.fill("email");
   await dialog.getByRole("textbox", { name: "Name attribute" }).fill("displayName");
-  const domains = dialog.getByRole("combobox", { name: "Email domains" });
+  const domains = dialog.getByRole("textbox", { name: "Email domains" });
   await stepTo(dialog, domains);
   const domain = dialog.getByText("saml.example", { exact: true });
   // A second run edits the first run's provider: Enter on a domain that's already chosen would take it out again.

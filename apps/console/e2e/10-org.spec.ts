@@ -59,7 +59,7 @@ test("invites: an invitation is sent, resent and revoked on the Members page's I
   const emails = dialog.getByRole("textbox", { name: "Email addresses" });
   await emails.fill("temp@example.com");
   await emails.press("Enter");
-  await expect(dialog.getByText("temp@example.com")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Change temp@example.com" })).toBeVisible();
   await submitSteps(dialog, "Send invitation");
   await expect(toastText(page, "Invitation sent to temp@example.com")).toBeVisible();
 

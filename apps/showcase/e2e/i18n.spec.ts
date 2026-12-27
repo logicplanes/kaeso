@@ -114,7 +114,7 @@ test.describe("the visitor's language", () => {
 
 test("a German page loads the whole dictionary only for the search, which then finds German words", async ({ page }) => {
   const errors = failures(page);
-  const SENTENCE = "Startet eine Aktion";
+  const SENTENCE = "Tut etwas, wenn man ihn drückt";
   const scripts: Promise<string>[] = [];
   page.on("response", (r) => {
     if (r.request().resourceType() === "script") scripts.push(r.text().catch(() => ""));

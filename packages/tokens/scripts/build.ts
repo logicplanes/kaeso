@@ -119,6 +119,8 @@ const colorRoles: Record<string, string> = {
   "raised-pressed": "raised-pressed",
   "fill-2": "fill-2",
   "fill-3": "fill-3",
+  "fill-over-1": "fill-over-1",
+  "fill-over-2": "fill-over-2",
   "line-subtle": "line-subtle",
   line: "line",
   "line-strong": "line-strong",

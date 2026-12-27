@@ -24,6 +24,8 @@ function totp(secret: string, at = Date.now()): string {
   return code.padStart(6, "0");
 }
 
+const SETUP_KEY = /^[A-Z2-7]{4}( [A-Z2-7=]{1,4})+$/;
+
 test("profile, notifications, sessions and memberships", async ({ page }) => {
   await signInAsOwner(page);
   await page.goto("/settings");
@@ -66,10 +68,10 @@ test("two-factor authentication: a setup cancelled half-way starts again with a 
   await page.goto("/settings/account/security");
   const setUp = page.getByRole("button", { name: "Set up" });
   const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
-  const key = dialog.locator("code").first();
+  const key = dialog.getByText(SETUP_KEY);
   const code = dialog.getByRole("textbox", { name: "Code from the app" });
   await setUp.click();
-  await expect(key).toHaveText(/^[A-Z2-7]{4}( [A-Z2-7=]{1,4})*$/);
+  await expect(key).toHaveText(SETUP_KEY);
   const first = (await key.textContent()) ?? "";
   await code.fill("123");
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -78,7 +80,7 @@ test("two-factor authentication: a setup cancelled half-way starts again with a 
   await expect.poll(() => page.content()).not.toContain(first);
 
   await setUp.click();
-  await expect(key).toHaveText(/^[A-Z2-7]{4}( [A-Z2-7=]{1,4})*$/);
+  await expect(key).toHaveText(SETUP_KEY);
   await expect(key).not.toHaveText(first);
   await expect(code).toHaveValue("");
   await expect(dialog.getByRole("button", { name: "Turn on" })).toBeDisabled();
@@ -95,7 +97,7 @@ test("two-factor authentication: set up with the QR code's key, sign in with a c
   await page.getByRole("button", { name: "Set up" }).click();
   const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
   await expect(dialog.getByRole("img", { name: "QR code to add Kaeso to an authenticator app" })).toBeVisible();
-  const secret = ((await dialog.locator("code").first().textContent()) ?? "").replace(/ /g, "");
+  const secret = ((await dialog.getByText(SETUP_KEY).textContent()) ?? "").replace(/ /g, "");
   expect(secret).toMatch(/^[A-Z2-7]+=*$/);
   ownerTwoFactorMayBeOn = true;
   await dialog.getByRole("textbox", { name: "Code from the app" }).fill(totp(secret));

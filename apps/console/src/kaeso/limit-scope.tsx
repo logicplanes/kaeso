@@ -141,7 +141,8 @@ export function ScopeNames({ models, scope, providerName }: { models: readonly S
       {entries.slice(0, SHOWN_IN_A_LINE).map((e, i) => (
         <Fragment key={e.key}>
           {i > 0 && t("orgHome.listSeparator", ", ")}
-          {e.provider && <ProviderBadge provider={e.provider} size="sm" decorative className="me-4 align-middle" />}
+          {/* No comma stands in the room an owner asks for around its mark. */}
+          {e.provider && <ProviderBadge provider={e.provider} size="sm" decorative className={i > 0 ? "mx-4 align-middle" : "me-4 align-middle"} />}
           {e.name}
         </Fragment>
       ))}

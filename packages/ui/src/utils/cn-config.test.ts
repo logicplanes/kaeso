@@ -26,6 +26,8 @@ const colors = [
   "fill-1",
   "fill-2",
   "fill-3",
+  "fill-over-1",
+  "fill-over-2",
   "item-hover",
   "item-pressed",
   "line-subtle",

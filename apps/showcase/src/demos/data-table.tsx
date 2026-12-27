@@ -2,6 +2,7 @@ import type * as React from "react";
 import { useMemo, useState } from "react";
 import {
   Avatar,
+  Badge,
   DataTable,
   Empty,
   Text,
@@ -14,7 +15,6 @@ import {
   RequestTimeline,
   Button,
   InsetContent,
-  Tag,
   VisuallyHidden,
   icons,
   type ColumnDef,
@@ -44,12 +44,7 @@ const columns: ColumnDef<LogRow, any>[] = [
   col.custom(
     { id: "stream", header: "Stream", size: 104, priority: 2 },
     (r) => r.streamed,
-    (v) =>
-      v ? (
-        <Tag size="sm" variant="outline">
-          Stream
-        </Tag>
-      ) : null,
+    (v) => (v ? <Badge>Stream</Badge> : null),
   ),
   col.money({ id: "cost", header: "Cost", size: 112, priority: 2 }, (r) => r.cost, { decimals: 4 }),
 ];

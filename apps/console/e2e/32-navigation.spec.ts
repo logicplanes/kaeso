@@ -641,10 +641,16 @@ test("on a phone, the menu is whole in the frame after the tap and gone in the o
     else held.push(route);
   });
   await atRest(phone);
-  for (const frame of await framesOf(() => menu.getByRole("link", { name: "Webhooks" }).tap())) expect(frame).toMatchObject({ ...still("gone"), name: "Webhooks" });
+  for (const frame of await framesOf(() => menu.getByRole("link", { name: "Webhooks" }).tap()))
+    expect(frame).toMatchObject({ ...still("gone"), name: "Webhooks" });
   released = true;
   await Promise.all(held.map((route) => route.continue()));
-  await expect(phone.getByRole("main").getByRole("button", { name: /webhook/i }).first()).toBeVisible();
+  await expect(
+    phone
+      .getByRole("main")
+      .getByRole("button", { name: /webhook/i })
+      .first(),
+  ).toBeVisible();
   await phone.context().close();
 });
 

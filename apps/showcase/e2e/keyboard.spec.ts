@@ -74,7 +74,7 @@ test("StepDialog from a list keeps the focus in the step it shows, so ⌘Enter s
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("gridcell").first()).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  const row = dialog.getByRole("gridcell", { name: /gpt-5-mini/ });
+  const row = dialog.getByRole("gridcell", { name: /GPT-5 mini/ });
   await expect(row).toBeFocused();
 
   await page.keyboard.press("Enter");

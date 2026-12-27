@@ -263,7 +263,7 @@
   "format.targetKind.webhook": "Webhook",
   "format.audit.action.guardrailCreate": "Guardrail hinzugefügt",
   "format.audit.action.guardrailDelete": "Guardrail gelöscht",
-  "format.audit.action.guardrailSecretRotate": "Signatur-Secret einer Guardrail ersetzt",
+  "format.audit.action.guardrailSecretRotate": "Signaturgeheimnis einer Guardrail ersetzt",
   "format.audit.action.guardrailUpdate": "Guardrail geändert",
   "format.audit.action.projectGuardrailsUpdate": "Guardrails des Projekts geändert",
   "format.audit.kind.guardrail": "Guardrails",

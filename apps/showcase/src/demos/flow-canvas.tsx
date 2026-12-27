@@ -32,7 +32,7 @@ export const meta = {
   ],
   instead: [
     { when: "How long each part of one request took", use: "waterfall" },
-    { when: "Steps that someone goes through one after another", use: "dialog" },
+    { when: "Steps that someone goes through one after another", use: "step-dialog" },
     { when: "How traffic or cost splits into shares", use: "share-bar" },
   ],
 };

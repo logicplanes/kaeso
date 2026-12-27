@@ -15,7 +15,7 @@ test("a component's page shows its kinds, its states and when another fits bette
   await open(page, "/components/segmented");
   expect(
     await page
-      .locator("main h2")
+      .locator("main h2[id]")
       .allTextContents()
       .then((all) => all.map((x) => x.trim())),
   ).toEqual(["Kinds", "States", "When to use another", "Examples", "Import", "Props"]);
