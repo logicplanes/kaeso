@@ -125,7 +125,7 @@ describe("sharing a page as a read-only link", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create link" }));
 
     expect(await within(dialog).findByText(URL)).toBeInTheDocument();
-    expect(within(dialog).getByText("Copy the link now; Kaeso shows it only once and keeps only its hash.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Kaeso keeps only its hash, so nobody can look it up later.")).toBeInTheDocument();
     expect(requests("POST", LINKS).map((r) => r.body)).toEqual([
       {
         kind: "analytics",

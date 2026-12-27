@@ -212,15 +212,16 @@ export const docs = {
   },
   SecretReveal: {
     description:
-      'The one-time secret: calm, centered, certain. The secret on a well (selected on click), a plain warning, a large "Copy key" that becomes "Key copied" without changing size, and a `.env` tab with the gateway\'s URL and the key beside SDK snippets that read the key from the environment.',
+      "A secret that is shown once: the whole of it in a read-only field, the button that copies it, one line that says so, and what to paste where. Every way to copy it counts, with the button, by hand or with the code under it: the button then says Copied and steps back. The code shows the secret as Kaeso's lists do, with its middle left out, and copies all of it. Where the browser refuses to copy, the secret is selected and the line says so.",
     props: {
-      apiKey: "What stands in for the key: the real key right after creation, a placeholder elsewhere.",
-      baseUrl: "The gateway's address, for the `.env` tab and the code snippets.",
-      model: "A model id for the code snippet.",
-      name: "The key's name, for the heading.",
-      onCopied: "Called when the secret was copied: with the button, by hand, or inside a snippet that holds it.",
-      secret: "The full secret, shown once.",
-      snippets: "What follows the secret: the SDK snippets for calling models (default), other snippets (a key for the Platform API), or none (`false`).",
+      apiKey: "Without effect: the snippets take `secret`.",
+      baseUrl: "The gateway's address, for a `.env` tab and the SDK snippets under the secret. Without it, and without `snippets`, nothing stands there.",
+      kind: "What the secret is, for the button and the field's name: a `key` (default), a signing `secret`, a `token` or a `link`.",
+      model: "A model id for the code snippets.",
+      name: "What the secret belongs to, for the field's name: “Key for checkout-web”.",
+      onCopied: "Called each time the secret was copied: with the button, by hand, or inside a snippet that holds it.",
+      secret: "The whole secret.",
+      snippets: "What stands under the secret instead of the SDK snippets: others, such as a call of the Platform API, or none (`false`).",
     },
   },
   SourceBadge: {

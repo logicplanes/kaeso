@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -9,14 +10,18 @@ import {
   type DragEvent,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { useUiText } from "../../i18n/context.js";
 import { cn } from "../../utils/cn.js";
+import { observeResize } from "../../utils/observe-resize.js";
 import { useControllable } from "../../utils/use-controllable.js";
+import { scrollEdges } from "../../hooks/scroll-edges.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
+import { Icon } from "../icon/icon.js";
 import { Attachments, type Attachment } from "./attachments.js";
 
 export const KAESO_COMPOSER_VARIANTS = {
@@ -40,6 +45,7 @@ export interface ComposerProps {
   streaming?: boolean | undefined;
   loading?: boolean | undefined;
   disabled?: boolean | undefined;
+  disabledReason?: string | undefined;
   clearOnSubmit?: boolean | undefined;
   placeholder?: string | undefined;
   "aria-label"?: string | undefined;
@@ -59,6 +65,7 @@ export interface ComposerProps {
   className?: string | undefined;
 }
 
+const NO_FILES: readonly Attachment[] = [];
 const files = (list: FileList | null | undefined): File[] => (list ? Array.from(list) : []);
 const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
@@ -73,6 +80,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
     streaming = false,
     loading = false,
     disabled = false,
+    disabledReason,
     clearOnSubmit = true,
     placeholder: placeholderProp,
     "aria-label": ariaLabelProp,
@@ -83,7 +91,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
     stopLabel: stopLabelProp,
     autoFocus,
     name,
-    attachments = [],
+    attachments = NO_FILES,
     onAttach,
     onRemoveAttachment,
     accept,
@@ -94,7 +102,8 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
   ref,
 ) {
   const t = useUiText();
-  const placeholder = placeholderProp ?? t("composer.placeholder", "Write a prompt");
+  const reason = disabled ? disabledReason : undefined;
+  const placeholder = reason ?? placeholderProp ?? t("composer.placeholder", "Write a prompt");
   const ariaLabel = ariaLabelProp ?? t("composer.prompt", "Prompt");
   const submitLabel = submitLabelProp ?? t("composer.send", "Send");
   const stopLabel = stopLabelProp ?? t("composer.stop", "Stop");
@@ -103,10 +112,11 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
   const picker = useRef<HTMLInputElement | null>(null);
   const [dropping, setDropping] = useState(false);
   const attaching = !!onAttach && !disabled;
+  const over = attaching && (dropping || force === "drop");
   const waitHint = useId();
+  const stopToSend = t("composer.stopToSend", "Stop the response to send this");
 
   const box = useRef<HTMLTextAreaElement | null>(null);
-  const minRows = size === "sm" ? 1 : 2;
   const fade = useCallback(() => {
     const el = box.current;
     if (!el) return;
@@ -116,15 +126,23 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
   const grow = useCallback(() => {
     const el = box.current;
     if (!el) return;
+    const { lineHeight, paddingTop, paddingBottom } = getComputedStyle(el);
     el.style.height = "auto";
-    el.style.height = `${Math.min(Math.max(el.scrollHeight, minRows * 20 + 16), maxRows * 20 + 16)}px`;
+    // Hidden, such as in a closed tab, it measures nothing; its rows hold until it shows.
+    if (el.scrollHeight)
+      el.style.height = `${Math.min(el.scrollHeight, maxRows * parseFloat(lineHeight) + parseFloat(paddingTop) + parseFloat(paddingBottom))}px`;
     fade();
-  }, [maxRows, minRows, fade]);
+  }, [maxRows, fade]);
   useLayoutEffect(grow, [grow, text]);
+  // Another width breaks the lines anew.
+  useEffect(() => (box.current ? observeResize([box.current], grow) : undefined), [grow]);
 
   const empty = text.trim() === "" && attachments.length === 0;
   const canSend = !disabled && !streaming && !loading && !empty;
+  const [refused, setRefused] = useState(false);
+  if (refused && (!streaming || empty)) setRefused(false);
   const send = () => {
+    if (streaming && !empty) setRefused(true);
     if (!canSend) return;
     onSubmit?.(text);
     if (clearOnSubmit && value === undefined) setText("");
@@ -149,35 +167,56 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
     if (!e.clipboardData.getData("text/plain")) e.preventDefault();
     onAttach?.(pasted);
   };
-  const drop = attaching
-    ? {
-        onDragEnter: (e: DragEvent<HTMLFormElement>) => {
-          if (carriesFiles(e)) setDropping(true);
-        },
-        onDragOver: (e: DragEvent<HTMLFormElement>) => {
-          if (!carriesFiles(e)) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "copy";
-        },
-        onDragLeave: (e: DragEvent<HTMLFormElement>) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
-        },
-        onDrop: (e: DragEvent<HTMLFormElement>) => {
-          setDropping(false);
-          const dropped = files(e.dataTransfer?.files);
-          if (dropped.length === 0) return;
-          e.preventDefault();
-          onAttach?.(dropped);
-        },
-      }
-    : {};
+  // A box that takes no files refuses them: left to itself, the browser would open the file in the page's place.
+  const drop = {
+    onDragEnter: (e: DragEvent<HTMLFormElement>) => {
+      if (carriesFiles(e)) setDropping(attaching);
+    },
+    onDragOver: (e: DragEvent<HTMLFormElement>) => {
+      if (!carriesFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = attaching ? "copy" : "none";
+      setDropping(attaching);
+    },
+    onDragLeave: (e: DragEvent<HTMLFormElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+    },
+    onDrop: (e: DragEvent<HTMLFormElement>) => {
+      setDropping(false);
+      const dropped = files(e.dataTransfer?.files);
+      if (dropped.length === 0) return;
+      e.preventDefault();
+      if (attaching) onAttach(dropped);
+    },
+  };
+  // The box's own buttons leave the cursor in the text, so one writes on after Send or a file.
+  const keepCursor = (e: MouseEvent) => {
+    if (!coarse && box.current && document.activeElement === box.current) e.preventDefault();
+  };
+
+  const waiting = useRef<HTMLDivElement | null>(null);
+  const waitingRef = useCallback((el: HTMLDivElement | null) => {
+    waiting.current = el;
+    return scrollEdges(el);
+  }, []);
+  const known = useRef(attachments);
+  const [added, setAdded] = useState("");
+  useEffect(() => {
+    const before = new Set(known.current.map((a) => a.id));
+    const names = attachments.filter((a) => !before.has(a.id)).map((a) => a.name);
+    known.current = attachments;
+    if (attachments.length === 0) setAdded("");
+    if (names.length === 0) return;
+    setAdded(names.join(", "));
+    waiting.current?.scrollTo?.({ top: waiting.current.scrollHeight });
+  }, [attachments]);
 
   return (
     <form
       onSubmit={onFormSubmit}
       onMouseDown={(e) => {
         if (disabled || e.button !== 0 || !e.currentTarget.contains(e.target as Node)) return;
-        const control = (e.target as Element).closest("textarea, button, a, input, select, label, [role], [tabindex]");
+        const control = (e.target as Element).closest("textarea, button, a, input, select, label, [role]:not([role=status]), [tabindex]");
         if (control && e.currentTarget.contains(control)) return;
         e.preventDefault();
         box.current?.focus();
@@ -185,22 +224,26 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
       {...drop}
       {...(force ? { "data-force": force } : {})}
       {...(disabled ? { "data-disabled": "" } : {})}
-      {...(dropping && attaching ? { "data-drop": "" } : {})}
+      {...(over ? { "data-drop": "" } : {})}
       className={cn(
-        "flex min-w-0 cursor-text flex-col material-composer transition-control",
+        "relative flex min-w-0 cursor-text flex-col material-composer transition-control",
         KAESO_COMPOSER_VARIANTS.size[size].classes,
         disabled && "cursor-not-allowed",
         className,
       )}
     >
-      {attachments.length > 0 && <Attachments items={attachments} onRemove={disabled ? undefined : onRemoveAttachment} className="px-8 pt-8" />}
+      {attachments.length > 0 && (
+        <div ref={waitingRef} onMouseDown={keepCursor} className="max-h-180 overflow-y-auto px-16 pt-16 scrollbar-quiet scroll-fade-y">
+          <Attachments items={attachments} onRemove={disabled ? undefined : onRemoveAttachment} className={cn(disabled && "opacity-40")} />
+        </div>
+      )}
       <textarea
         ref={(el) => {
           box.current = el;
           if (typeof ref === "function") ref(el);
           else if (ref) ref.current = el;
         }}
-        rows={minRows}
+        rows={size === "sm" ? 1 : 2}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
@@ -209,20 +252,26 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
         disabled={disabled}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        {...(streaming && !empty ? { "aria-describedby": waitHint } : {})}
+        {...(streaming && !empty ? { "aria-describedby": waitHint } : reason ? { "aria-description": reason } : {})}
         aria-keyshortcuts={enterSends ? "Enter Meta+Enter Control+Enter" : "Meta+Enter Control+Enter"}
         {...(enterSends ? { enterKeyHint: "send" as const } : {})}
         autoFocus={autoFocus}
         {...(name ? { name } : {})}
-        className="block w-full min-w-0 resize-none bg-transparent px-16 pt-12 pb-4 text-body text-fg outline-none scrollbar-quiet scroll-fade-y placeholder:text-fg-tertiary disabled:cursor-not-allowed disabled:text-fg-disabled disabled:placeholder:text-fg-disabled"
+        className={cn(
+          "block w-full min-w-0 resize-none bg-transparent px-16 pt-12 pb-4 text-body text-fg outline-none scrollbar-quiet scroll-fade-y placeholder:text-fg-tertiary disabled:cursor-not-allowed disabled:text-fg-disabled",
+          !reason && "disabled:placeholder:text-fg-disabled",
+        )}
       />
       {streaming && !empty && (
         <span id={waitHint} className="sr-only">
-          {t("composer.stopToSend", "A response is arriving; stop it to send this prompt.")}
+          {stopToSend}
         </span>
       )}
+      <span role="status" className="sr-only">
+        {added && t("composer.attached", "Attached: {names}", { names: added })}
+      </span>
       <div className="flex min-w-0 items-center gap-8 p-8 pt-4 controls-on-fill">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
+        <div className="flex min-w-0 items-center gap-4 coarse:gap-12">
           {onAttach && (
             <>
               <Button
@@ -232,6 +281,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
                 icon={icons.attach}
                 aria-label={attachLabel}
                 disabled={disabled}
+                onMouseDown={keepCursor}
                 onClick={() => picker.current?.click()}
               />
               <input
@@ -251,12 +301,40 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
           )}
           {actions}
         </div>
+        <span role="status" className="min-w-0 flex-1 truncate text-end text-small text-fg-secondary">
+          {refused && stopToSend}
+        </span>
         {streaming ? (
-          <Button type="button" size="sm" variant="secondary" icon={icons.stop} aria-label={stopLabel} onClick={() => onStop?.()} disabled={disabled} />
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            icon={icons.stop}
+            aria-label={stopLabel}
+            onMouseDown={keepCursor}
+            onClick={() => onStop?.()}
+            disabled={disabled}
+          />
         ) : (
-          <Button type="submit" size="sm" variant="primary" icon={icons.send} aria-label={submitLabel} loading={loading} disabled={!canSend && !loading} />
+          <Button
+            type="submit"
+            size="sm"
+            variant="primary"
+            icon={icons.send}
+            aria-label={submitLabel}
+            onMouseDown={keepCursor}
+            loading={loading}
+            disabled={!canSend && !loading}
+            disabledReason={reason ?? (disabled ? undefined : t("composer.nothing", "Nothing to send yet"))}
+          />
         )}
       </div>
+      {over && (
+        <div className="pointer-events-none absolute inset-2 flex items-center justify-center gap-8 rounded-field bg-raised text-body font-medium text-fg">
+          <Icon icon={icons.attach} />
+          {attachLabel}
+        </div>
+      )}
     </form>
   );
 });

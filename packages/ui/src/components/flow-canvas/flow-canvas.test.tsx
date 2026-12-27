@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { FlowCanvas, type FlowCanvasNode } from "./flow-canvas.js";
@@ -53,7 +53,7 @@ const route: FlowCanvasNode = {
   ],
 };
 
-const transform = () => screen.getByRole("tree").style.transform;
+const transform = () => screen.getByRole("tree").parentElement!.style.transform;
 const scale = () => Number(/scale\(([\d.]+)\)/.exec(transform())![1]);
 const translate = () => /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(transform())!.slice(1).map(Number);
 
@@ -94,14 +94,16 @@ describe("FlowCanvas", () => {
     expect(tree).toHaveAccessibleDescription(/Arrow keys move between steps/);
     const items = within(tree).getAllByRole("treeitem");
     expect(items.map((i) => i.textContent)).toEqual([
-      "Startfast",
-      "Conditionx-plan is paid1 rule",
-      "Modelclaude-opus-4-1Anthropic",
-      "ModelModel removedgpt-5-miniOpenAI",
+      "Start fastStart",
+      "Condition x-plan is paid1 rule",
+      "Model claude-opus-4-1Anthropic",
+      "Model gpt-5-miniModel removedOpenAI\u00a0·\u00a0",
     ]);
     expect(items.map((i) => i.getAttribute("aria-level"))).toEqual(["1", "2", "3", "3"]);
     expect(items[2]).toHaveAttribute("aria-posinset", "1");
     expect(items[3]).toHaveAttribute("aria-setsize", "2");
+    expect(items[0]).toHaveAccessibleName("Start fast");
+    expect(items[3]).toHaveAccessibleName(/^Model gpt-5-mini Model removed OpenAI/);
     expect(items[3]).toHaveClass("ring-invalid");
     expect(screen.getByTestId("badge")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add a fallback/ })).toBeNull();
@@ -112,7 +114,7 @@ describe("FlowCanvas", () => {
         .map((li) => li.textContent),
     ).toEqual(["fast to x-plan is paid", "x-plan is paid to claude-opus-4-1, Then", "x-plan is paid to gpt-5-mini, Else"]);
     expect([...container.querySelectorAll("[data-flow-label]")].map((l) => l.textContent)).toEqual(["Then", "Else"]);
-    expect(container.querySelector("[data-flow-canvas]")).toHaveClass("flow-canvas-dots");
+    expect(container.querySelector("[data-flow-canvas]")).toHaveClass("bg-side");
   });
 
   it("selects a step on click and with Enter, highlights its lines, and clears with Escape or a click on the background", async () => {
@@ -137,7 +139,7 @@ describe("FlowCanvas", () => {
     expect(onSelect).toHaveBeenLastCalledWith("opus");
     expect(opus).toHaveAttribute("aria-selected", "true");
     expect(container.querySelector('[data-flow-wire="wire:opus"]')).toHaveAttribute("stroke", "var(--k-text-secondary)");
-    expect(container.querySelector('[data-flow-wire="wire:mini"]')).toHaveAttribute("stroke", "var(--k-text-tertiary)");
+    expect(container.querySelector('[data-flow-wire="wire:mini"]')).toHaveAttribute("stroke", "var(--k-line-field)");
     await userEvent.keyboard("{Escape}");
     expect(onSelect).toHaveBeenLastCalledWith(null);
     await userEvent.keyboard("{Escape}");
@@ -197,7 +199,8 @@ describe("FlowCanvas", () => {
     await userEvent.click(insert);
     expect(await screen.findByRole("menuitem", { name: "Insert model" })).toBeInTheDocument();
     expect(addMenu).toHaveBeenCalledWith({ edge: "root", insert: true });
-    expect(screen.getAllByRole("button", { name: "Insert a step here" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /, Insert a step here$/ }).map((b) => b.dataset["flowLabel"])).toEqual(["opus", "mini"]);
+    expect(slot).toHaveTextContent("Fallback");
     expect(container.querySelector('[data-flow-wire="wire:opus::opus-fb"]')).toHaveAttribute("stroke-dasharray", "4 5");
   });
 
@@ -229,10 +232,10 @@ describe("FlowCanvas", () => {
   });
 
   it("fits the route on first render and keeps the view when the route changes", () => {
-    size(800, 420);
+    size(800, 340);
     const { rerender } = render(<FlowCanvas root={route} aria-label="Route" />);
     expect(scale()).toBeLessThan(1);
-    expect(scale()).toBeGreaterThanOrEqual(0.67);
+    expect(scale()).toBeGreaterThanOrEqual(0.8);
     const before = transform();
     rerender(<FlowCanvas root={{ ...route, title: "faster" }} aria-label="Route" />);
     expect(transform()).toBe(before);
@@ -301,17 +304,48 @@ describe("FlowCanvas", () => {
     expect(scale()).toBe(1);
   });
 
-  it("pans with the wheel and a drag, zooms at the pointer with Ctrl and the wheel, and with a pinch", () => {
-    size(1200, 900);
+  it("moves with the wheel as far as the route reaches, and lets the page scroll where there is nothing more to see", () => {
+    size(400, 260);
     const { container } = render(<FlowCanvas root={route} aria-label="Route" />);
     const canvas = container.querySelector("[data-flow-canvas]") as HTMLElement;
     const [x0, y0] = translate();
-    expect(wheel(canvas, { deltaX: 30, deltaY: 50 }).defaultPrevented).toBe(true);
-    expect(translate()).toEqual([x0! - 30, y0! - 50]);
-    wheel(canvas, { deltaY: 2, deltaMode: 1 });
-    expect(translate()[1]).toBe(y0! - 50 - 32);
+    expect(wheel(canvas, { deltaX: 10, deltaY: 20 }).defaultPrevented).toBe(true);
+    expect(translate()).toEqual([x0! - 10, y0! - 20]);
+    wheel(canvas, { deltaY: 1, deltaMode: 1 });
+    expect(translate()[1]).toBe(y0! - 36);
     wheel(canvas, { deltaY: 1, deltaMode: 2 });
-    expect(translate()[1]).toBe(y0! - 50 - 32 - 900);
+    const foot = translate()[1]!;
+    expect(foot + 296 * scale()).toBeCloseTo(260 - 72);
+    expect(wheel(canvas, { deltaY: 50 }).defaultPrevented).toBe(false);
+    expect(translate()[1]).toBe(foot);
+    // Sideways the browser would go a page back, so the canvas keeps the wheel at its end too.
+    wheel(canvas, { deltaX: 4000 });
+    expect(wheel(canvas, { deltaX: 50 }).defaultPrevented).toBe(true);
+  });
+
+  it("leaves the wheel to the page while the whole route is in sight", () => {
+    size(1200, 900);
+    const { container } = render(<FlowCanvas root={route} aria-label="Route" />);
+    const before = transform();
+    expect(wheel(container.querySelector("[data-flow-canvas]") as HTMLElement, { deltaY: 50 }).defaultPrevented).toBe(false);
+    expect(transform()).toBe(before);
+  });
+
+  it("keeps a part of the route in sight, however far it is dragged", () => {
+    size(1200, 900);
+    const { container } = render(<FlowCanvas root={route} aria-label="Route" />);
+    const canvas = container.querySelector("[data-flow-canvas]") as HTMLElement;
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, pointerType: "mouse", clientX: 600, clientY: 450 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, pointerType: "mouse", clientX: 9000, clientY: -9000 });
+    const [x, y] = translate();
+    expect(x! - 220).toBe(1200 - 64);
+    expect(y! + 296).toBe(64);
+  });
+
+  it("pans with a drag, zooms at the pointer with Ctrl and the wheel, and with a pinch", () => {
+    size(1200, 900);
+    const { container } = render(<FlowCanvas root={route} aria-label="Route" />);
+    const canvas = container.querySelector("[data-flow-canvas]") as HTMLElement;
     wheel(canvas, { deltaY: -10, ctrlKey: true, clientX: 600, clientY: 450 });
     expect(scale()).toBeCloseTo(Math.exp(0.1));
     wheel(canvas, { deltaY: 10, metaKey: true, clientX: 600, clientY: 450 });
@@ -387,18 +421,27 @@ describe("FlowCanvas", () => {
     expect(screen.getByRole("treeitem", { name: "Add a fallback to claude-opus-4-1" })).toBeInTheDocument();
   });
 
-  it("on a phone keeps steps nearly full size, so their text is readable and their buttons take a finger", () => {
-    size(390, 400);
+  it("shows the whole route where it can be read at that size, and on a phone else its start nearly at full size", () => {
+    size(390, 600);
+    const { unmount } = render(<FlowCanvas root={route} aria-label="Route" />);
+    expect(scale()).toBeCloseTo((390 - 32) / 440);
+    unmount();
+    size(320, 600);
     render(<FlowCanvas root={route} aria-label="Route" />);
     expect(scale()).toBe(0.9);
   });
 
-  it("never fits below 67%: a route wider than the view keeps its start in the middle", () => {
-    size(700, 300);
+  it("begins a route too wide to read at once with its start in the middle, and shows all of it on request", async () => {
+    size(700, 200);
     render(<FlowCanvas root={route} aria-label="Route" />);
-    expect(scale()).toBe(0.67);
-    const [x] = translate();
-    expect(x).toBe(64 + (700 - 64) / 2);
+    expect(scale()).toBe(0.8);
+    expect(translate()[0]).toBe(350);
+    await userEvent.click(screen.getByRole("button", { name: "Fit to view" }));
+    expect(scale()).toBeCloseTo((200 - 24 - 72) / 296);
+    await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    act(() => screen.getAllByRole("treeitem")[0]!.focus());
+    await userEvent.keyboard("0");
+    expect(scale()).toBeCloseTo((200 - 24 - 72) / 296);
   });
 
   it("keeps a traced request's steps and lines strong, fades the rest and shows each step's badge", () => {
@@ -418,7 +461,9 @@ describe("FlowCanvas", () => {
     const items = screen.getAllByRole("treeitem");
     expect(items.map((i) => i.getAttribute("data-trace"))).toEqual(["on", "on", "on", "off"]);
     expect(items[2]).toHaveTextContent("Try 1");
-    expect(items[3]).toHaveClass("shadow-ring");
+    expect(items[2]).toHaveClass("bg-raised");
+    expect(items[3]).not.toHaveClass("bg-raised");
+    expect(items[3]).toHaveClass("shadow-control");
     expect(within(items[3]!).getByText("gpt-5-mini")).toHaveClass("text-fg-secondary");
     expect(within(items[2]!).getByText("claude-opus-4-1")).toHaveClass("text-fg");
     expect(items[3]).toHaveTextContent("Model removed");
@@ -426,8 +471,8 @@ describe("FlowCanvas", () => {
     expect(stroke("opus")).toHaveAttribute("stroke", "var(--k-text)");
     expect(stroke("opus")).toHaveAttribute("stroke-width", "2");
     expect(stroke("mini")).toHaveAttribute("stroke", "var(--k-line)");
-    expect(container.querySelector('[data-flow-label="mini"]')).toHaveClass("text-fg-tertiary");
-    expect(container.querySelector('[data-flow-label="opus"]')).toHaveClass("text-fg-secondary");
+    expect(container.querySelector('[data-flow-label="mini"]')).toHaveClass("text-fg-secondary");
+    expect(container.querySelector('[data-flow-label="opus"]')).toHaveClass("text-fg");
   });
 
   it("colors a tried path by its outcome, rings each tried step and runs the line while the request is on its way", () => {
@@ -500,5 +545,147 @@ describe("FlowCanvas", () => {
   it("rings a step whose status warns", () => {
     render(<FlowCanvas root={{ id: "start", kind: "Start", title: "fast", status: { tone: "warning", label: "429 Rate limited" } }} aria-label="Route" />);
     expect(screen.getByRole("treeitem", { name: /fast/ })).toHaveClass("ring-warning");
+  });
+
+  describe("the keyboard's focus", () => {
+    type Chain = string[];
+    const chain = (models: Chain): FlowCanvasNode => {
+      const node = (i: number): FlowCanvasNode => ({
+        id: models[i]!,
+        kind: "Model",
+        title: models[i]!,
+        terminal: true,
+        children: [
+          {
+            id: `after-${models[i]}`,
+            label: "Fallback",
+            variant: "fallback",
+            addLabel: `Add after ${models[i]}`,
+            ...(models[i + 1] ? { node: node(i + 1) } : {}),
+          },
+        ],
+      });
+      return { id: "start", kind: "Start", title: "fast", children: [{ id: "root", node: node(0) }] };
+    };
+    function Editing() {
+      const [models, setModels] = useState<Chain>(["one", "two"]);
+      const [selected, setSelected] = useState<string | null>(null);
+      const remove = (id: string) => {
+        setModels((m) => m.filter((x) => x !== id));
+        setSelected(null);
+      };
+      return (
+        <FlowCanvas
+          root={chain(models)}
+          aria-label="Route"
+          selected={selected}
+          onSelect={setSelected}
+          onDelete={remove}
+          addMenu={() => (
+            <Menu.Item
+              onClick={() => {
+                setModels((m) => [...m, "three"]);
+                setSelected("three");
+              }}
+            >
+              Add model
+            </Menu.Item>
+          )}
+          nodeActions={(id) => (id === "start" ? null : <Menu.Item onClick={() => remove(id)}>Remove {id}</Menu.Item>)}
+        />
+      );
+    }
+    const on = (name: RegExp | string) => screen.getByRole("treeitem", { name });
+
+    it("moves on from an open slot with the arrows, and goes to the step added there", async () => {
+      render(<Editing />);
+      await userEvent.tab();
+      await userEvent.keyboard("{End}");
+      expect(on("Add after two")).toHaveFocus();
+      await userEvent.keyboard("{ArrowUp}");
+      expect(on("Model two")).toHaveFocus();
+      expect(screen.queryByRole("menu")).toBeNull();
+      await userEvent.keyboard("{ArrowDown}{Enter}");
+      await screen.findByRole("menuitem", { name: "Add model" });
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(on("Model three")).toHaveFocus());
+    });
+
+    it("goes to the step above one that is removed", async () => {
+      render(<Editing />);
+      await userEvent.tab();
+      await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+      expect(on("Model two")).toHaveFocus();
+      await userEvent.keyboard("{Delete}");
+      expect(screen.queryByRole("treeitem", { name: "Model two" })).toBeNull();
+      expect(on("Model one")).toHaveFocus();
+    });
+
+    it("stays in the menu of a step's actions, whose arrows don't move through the route", async () => {
+      render(<Editing />);
+      await userEvent.tab();
+      await userEvent.keyboard("{ArrowDown}{ArrowDown}{Shift>}{F10}{/Shift}");
+      const item = await screen.findByRole("menuitem", { name: "Remove two" });
+      await waitFor(() => expect(screen.getByRole("menu")).toContainElement(document.activeElement as HTMLElement));
+      await userEvent.keyboard("{ArrowDown}");
+      expect(item).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(on("Model one")).toHaveFocus());
+    });
+  });
+
+  it("read only is a figure to look at: no tree, no buttons, as high as the route, with its path and its words", () => {
+    const ref = createRef<HTMLDivElement>();
+    const onSelect = vi.fn();
+    const { container } = render(
+      <FlowCanvas
+        ref={ref}
+        readOnly
+        background="plain"
+        root={route}
+        aria-label="Route of fast"
+        onSelect={onSelect}
+        addMenu={() => null}
+        trace={["start", "plan", "opus"]}
+      />,
+    );
+    const figure = screen.getByRole("figure", { name: "Route of fast" });
+    expect(figure).toBe(ref.current);
+    expect(figure).not.toHaveAttribute("tabindex");
+    expect(screen.queryByRole("tree")).toBeNull();
+    expect(screen.queryByRole("treeitem")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    fireEvent.click(screen.getByText("claude-opus-4-1", { selector: "[data-flow-item] *" }));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect([...container.querySelectorAll("[data-flow-label]")].map((l) => l.textContent)).toEqual(["Then", "Else"]);
+    expect([...container.querySelectorAll("[data-flow-item]")].map((e) => e.getAttribute("data-trace"))).toEqual(["on", "on", "on", "off"]);
+    expect(within(figure).getAllByRole("listitem")).toHaveLength(3);
+    expect(container.querySelector<HTMLElement>("[data-flow-drawing] > div")!.style.height).toBe("296px");
+    expect(container.querySelector<HTMLElement>("[data-flow-drawing] > div")!.style.width).toBe("440px");
+  });
+
+  it("stands beside its inspector, whose panel has a heading, a description and actions", () => {
+    const ref = createRef<HTMLDivElement>();
+    render(
+      <FlowCanvas
+        ref={ref}
+        className="mt-8"
+        root={route}
+        aria-label="Route of fast"
+        inspectorLabel="Step settings"
+        inspector={
+          <FlowCanvas.Panel title="Model step" description="Requests go to this model first." actions={<button type="button">Remove step</button>}>
+            <input aria-label="Model" />
+          </FlowCanvas.Panel>
+        }
+      />,
+    );
+    expect(ref.current).toHaveClass("mt-8", "lg:flex-row");
+    expect(ref.current).toContainElement(screen.getByRole("tree"));
+    const inspector = screen.getByRole("complementary", { name: "Step settings" });
+    const section = within(inspector).getByRole("region", { name: "Model step" });
+    expect(within(section).getByText("Requests go to this model first.")).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Remove step" })).toBeInTheDocument();
+    expect(within(section).getByRole("textbox", { name: "Model" })).toBeInTheDocument();
   });
 });

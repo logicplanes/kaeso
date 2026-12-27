@@ -208,3 +208,52 @@ test("Sidebar collapses with [ and hands focus to the control that brings it bac
   await page.keyboard.press("[");
   await expect(page.locator("html")).not.toHaveAttribute("data-sidebar-collapsed", /.*/);
 });
+
+test("a secret is copied whole, by its button, from its field and out of the code that shows it shortened", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page, "/components/secret-reveal");
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  const field = pane(page).getByRole("textbox", { name: "Key for checkout-web" });
+  const secret = (await field.textContent()) ?? "";
+  await field.focus();
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(copied).toBe(secret);
+  await expect(pane(page).getByRole("button", { name: "Copied" })).toBeVisible();
+
+  const code = pane(page).getByRole("tabpanel").locator("code");
+  await expect(code).not.toContainText(secret);
+  await code.evaluate((el) => window.getSelection()?.selectAllChildren(el));
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(copied).toBe(`KAESO_BASE_URL=https://kaeso.example.com/v1\nKAESO_API_KEY=${secret}`);
+
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await pane(page).getByRole("button", { name: "Copied" }).click();
+  await expect.poll(copied).toBe(secret);
+});
+
+test("a route is built from the keyboard alone, and the focus stays on it", async ({ page }) => {
+  await open(page, "/components/flow-canvas");
+  const step = (name: string | RegExp) => pane(page).getByRole("treeitem", { name });
+  await step(/claude-opus-4-1/)
+    .first()
+    .focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(step("Add a fallback to claude-opus-4-1")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(step(/^Model .*claude-opus-4-1/)).toBeFocused();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Try a model" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(step(/^Model .*claude-haiku-4-5/)).toBeFocused();
+
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Remove step" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(step(/^Model .*claude-opus-4-1/)).toBeFocused();
+  await expect(step(/claude-haiku-4-5/)).toHaveCount(0);
+});

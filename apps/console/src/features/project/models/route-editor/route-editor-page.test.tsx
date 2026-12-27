@@ -763,8 +763,8 @@ describe("RouteEditorPage", () => {
     expect(traced.map((i) => i.textContent)).toEqual([
       expect.stringMatching(/^Start/),
       expect.stringMatching(/^Condition/),
-      expect.stringMatching(/^ModelTry 1Claude Sonnet 4\.5/),
-      expect.stringMatching(/^ModelTry 2Claude Haiku 4\.5/),
+      expect.stringMatching(/^Model Claude Sonnet 4\.5Try 1/),
+      expect.stringMatching(/^Model Claude Haiku 4\.5Try 2/),
     ]);
     const last = requests("POST", TRACE).at(-1)?.body as Traced;
     expect(last).toMatchObject({

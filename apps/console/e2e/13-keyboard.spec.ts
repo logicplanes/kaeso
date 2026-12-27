@@ -39,7 +39,7 @@ test("the main flow works from the keyboard alone", async ({ page }) => {
   expect(sent.ok()).toBe(true);
   await reveal.getByRole("button", { name: "Copy key" }).focus();
   await page.keyboard.press("Enter");
-  await expect(reveal.getByRole("button", { name: "Key copied" })).toBeVisible();
+  await expect(reveal.getByRole("button", { name: "Copied" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(reveal).toBeHidden();
 

@@ -17,7 +17,7 @@ describe("SecretReveal", () => {
     expect(window.getSelection()?.toString()).toBe("sk-kso-live-1a2b");
     await user.click(screen.getByRole("button", { name: "Copy key" }));
     expect(onCopied).toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Key copied" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
     expect(await navigator.clipboard.readText()).toBe("sk-kso-live-1a2b");
   });
 

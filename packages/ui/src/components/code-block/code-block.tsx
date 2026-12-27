@@ -81,6 +81,7 @@ function useRoom(tabs: readonly CodeTab[] | undefined, collapseAfter: number, ta
 export interface CodeTab {
   label: string;
   code: string;
+  copies?: string | undefined;
   lang?: CodeLang | undefined;
   title?: ReactNode | undefined;
 }
@@ -134,6 +135,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
   const t = useUiText();
   const current = tabs?.[tab] ?? { label: "", code, lang };
   const text = shownText(current.code);
+  const copies = "copies" in current && current.copies ? shownText(current.copies) : text;
   const lines = useMemo(() => text.split("\n"), [text]);
   const [highlighted, setHighlighted] = useState<{ text: string; lang: CodeLang; tokens: CodeToken[][] | null } | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -284,7 +286,11 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
             )}
             {copy && (
               <span className="ml-auto shrink-0">
-                <CopyButton value={text} label={t("codeBlock.copy", "Copy code")} {...(onCopy ? { onCopy } : {})} />
+                <CopyButton
+                  value={copies}
+                  label={copies === text ? t("codeBlock.copy", "Copy code") : t("codeBlock.copyFull", "Copy the full code")}
+                  {...(onCopy ? { onCopy } : {})}
+                />
               </span>
             )}
           </div>

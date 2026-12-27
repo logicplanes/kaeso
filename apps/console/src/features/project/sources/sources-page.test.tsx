@@ -185,7 +185,7 @@ describe("SourcesPage", () => {
     await user.click(within(question).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     // The setup holds the key, so copying it is enough.
-    await user.click(within(result).getByRole("button", { name: "Copy code" }));
+    await user.click(within(result).getByRole("button", { name: "Copy the full code" }));
     await user.click(within(result).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });

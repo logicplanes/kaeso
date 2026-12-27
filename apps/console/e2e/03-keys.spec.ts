@@ -102,7 +102,7 @@ test("rotating a key shows the new key once, and the old key works until the gra
   await submitSteps(dialog, "Rotate key");
 
   const reveal = page.getByRole("dialog", { name: "Key rotated" });
-  await expect(reveal.getByText("Copy the new key now: it's shown once, and the old key stops in 1 hour.")).toBeVisible();
+  await expect(reveal.getByText("The old key stops in 1 hour.")).toBeVisible();
   const field = reveal.getByRole("textbox", { name: "Key for deploy-preview" });
   await expect(field).toHaveText(/^sk-kso-/);
   const rotated = (await field.textContent()) ?? "";

@@ -6,8 +6,9 @@ import { useFormatters } from "../../i18n/formatters.js";
 
 export const KAESO_RESPONSE_METRICS_VARIANTS = {
   size: {
-    sm: { classes: "text-caption gap-x-16 gap-y-2", description: "12/16: a column footer or under a turn (default)" },
-    md: { classes: "text-small gap-x-20 gap-y-4", description: "13/18: a response on its own" },
+    sm: { classes: "text-small gap-x-16 gap-y-2", description: "Under a response (default)" },
+    /** @deprecated The next minor release removes it; there is one size. */
+    md: { classes: "text-small gap-x-16 gap-y-2", description: "Deprecated: goes with the next minor release. The same as `sm`" },
   },
 } as const;
 export const KAESO_RESPONSE_METRICS_DEFAULT_VARIANTS = { size: "sm" } as const;
@@ -23,6 +24,7 @@ export interface ResponseMetricsProps {
   cost?: string | null | undefined;
   costKnown?: boolean | undefined;
   formatCost?: ((cost: string) => string) | undefined;
+  /** @deprecated The next minor release removes it; there is one size. */
   size?: keyof typeof KAESO_RESPONSE_METRICS_VARIANTS.size | undefined;
   className?: string | undefined;
 }
@@ -54,12 +56,13 @@ function known(n: number | null | undefined): n is number {
 function Item({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline gap-6 whitespace-nowrap">
-      <dt className="text-fg-tertiary">{label}</dt>
-      <dd className="text-fg-secondary tabular">{children}</dd>
+      <dt className="text-fg-secondary">{label}</dt>
+      <dd className="text-fg tabular">{children}</dd>
     </div>
   );
 }
 
+/** Used inside Kaeso; no component to choose: give `metrics` to `ResponseView`. */
 export const ResponseMetrics = forwardRef<HTMLDListElement, ResponseMetricsProps>(function ResponseMetrics(
   {
     timeToFirstToken,
@@ -87,7 +90,7 @@ export const ResponseMetrics = forwardRef<HTMLDListElement, ResponseMetricsProps
   const hasCost = unknownCost || (cost != null && cost !== "");
   const line = cn("flex min-w-0 flex-wrap items-baseline", KAESO_RESPONSE_METRICS_VARIANTS.size[size].classes, className);
   if (!tokens && !hasCost && !known(timeToFirstToken) && !known(duration) && !known(reasoningTokens) && elapsed === undefined) {
-    return <dl ref={ref} aria-label={t("responseMetrics.metrics", "Metrics")} className={cn(line, size === "sm" ? "min-h-16" : "min-h-18")} />;
+    return <dl ref={ref} aria-label={t("responseMetrics.metrics", "Metrics")} className={cn(line, "min-h-18")} />;
   }
   const seconds = (ms: number) =>
     ms < 10_000
@@ -100,7 +103,7 @@ export const ResponseMetrics = forwardRef<HTMLDListElement, ResponseMetricsProps
       {known(timeToFirstToken) && <Item label={t("responseMetrics.firstToken", "First token")}>{formatLatency(timeToFirstToken, f)}</Item>}
       {(known(duration) || elapsed !== undefined) && (
         <Item label={t("responseMetrics.total", "Total")}>
-          {known(duration) ? formatLatency(duration, f) : <span className="text-fg-tertiary">{seconds(elapsed ?? 0)}</span>}
+          {known(duration) ? formatLatency(duration, f) : <span className="text-fg-secondary">{seconds(elapsed ?? 0)}</span>}
         </Item>
       )}
       {tokens && (

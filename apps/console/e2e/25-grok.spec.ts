@@ -36,7 +36,7 @@ test("a Grok account becomes a SpaceX key once its code is approved on another d
   const qr = add.getByRole("img", { name: "QR code to open the Grok sign-in page" });
   await stands(qr);
   expect(await qr.boundingBox()).toMatchObject({ width: 160, height: 160 });
-  await expect(add.getByRole("button", { name: "Copy code" })).toBeVisible();
+  await expect(add.getByRole("button", { name: "Copy the full code" })).toBeVisible();
   const link = add.getByRole("link", { name: /^accounts\.x\.ai/ });
   const code = (await link.getAttribute("href"))?.split("user_code=")[1] ?? "";
   expect(code).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}$/);

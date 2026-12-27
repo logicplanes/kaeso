@@ -1,18 +1,28 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, icons } from "@logicplanes/kaeso-ui";
 import { Composer, type Attachment } from "@logicplanes/kaeso-ui/playground";
 import { prompts } from "~/fixtures/playground";
 import { StateSection } from "~/lib/states";
 
+const receipt: Attachment = { id: "receipt", name: "receipt-northwind.svg", type: "image/svg+xml", src: "/demos/receipt.svg" };
+const invoice: Attachment = { id: "invoice", name: "invoice-2026-10.pdf", type: "application/pdf" };
+const files: Attachment[] = [
+  receipt,
+  invoice,
+  { id: "screen", name: "settings-screen.svg", type: "image/svg+xml", src: "/demos/screenshot.svg" },
+  { id: "standup", name: "standup-notes.m4a", type: "audio/mp4" },
+];
+const takes = { onAttach: () => undefined, onRemoveAttachment: () => undefined };
+
 export const meta = {
   title: "Composer",
-  description: "The prompt box: grows with what is written, then scrolls; Send, which becomes Stop while a response streams.",
+  description: "Where one writes to a model: the prompt, the files that go with it, and the button that sends it or stops the answer.",
   group: "Requests and routes",
   entry: "playground",
   import: "Composer",
   barrel: false,
   keyboard: [
-    ["Enter", 'Sends; nothing while a response streams or the prompt is empty (with submitOn="mod-enter", adds a line)'],
+    ["Enter", 'Sends; while a response arrives it says how to send instead (with submitOn="mod-enter", adds a line)'],
     ["Shift Enter", "Adds a line"],
     ["⌘ Enter", "Sends (Ctrl Enter on Windows and Linux)"],
   ],
@@ -21,89 +31,127 @@ export const meta = {
     "Enter never sends while an input method is composing (Chinese, Japanese, Korean): the Enter that picks a candidate stays the input method's.",
     "On a touch screen Enter adds a line and the Send button sends, as in the messaging apps there; elsewhere the on-screen keyboard's Enter key reads Send (enterkeyhint).",
     "Send and Stop are one button that keeps its place and width, so the focus stays on it when a response starts or ends.",
-    "While a response arrives, the text box's description says to stop it to send the next prompt.",
+    "Send can be reached while there is nothing to send, and says why it waits.",
+    "While a response arrives, the text box's description says to stop it to send the next prompt; Enter shows that beside Stop.",
     "A click anywhere in the box, the button row included, puts the cursor in the text box.",
-    "Attach files is a button in the row, so files reach the prompt without dragging; dropping and pasting are shortcuts for it. Each waiting file has a remove button named after it.",
+    "Attach files is a button in the row, so files reach the prompt without dragging; dropping and pasting are shortcuts for it, and a status message names what was added.",
+    "Each waiting file has a remove button named after it. Pressed by keyboard, it hands the focus to the next file's, and after the last one to the text box.",
+  ],
+  instead: [
+    { when: "Text that is saved, not sent", use: "textarea" },
+    { when: "What the model answered", use: "response-view" },
+    { when: "Choosing the model that answers", use: "model-picker" },
   ],
 };
-export const examples = [
-  { id: "basic", title: "Send and stop", fn: "Basic", minHeight: 200 },
-  { id: "actions", title: "With actions", description: "Controls at the start of the button row.", fn: "WithActions" },
-  {
-    id: "attachments",
-    title: "With attachments",
-    description: "Files picked with Attach files, dropped on the box or pasted wait above the prompt; Send works with files alone.",
-    fn: "WithAttachments",
-  },
-  {
-    id: "mod-enter",
-    title: "Send with ⌘ Enter",
-    description: 'submitOn="mod-enter": Enter adds a line, ⌘ Enter or Ctrl Enter sends. For long prompts written in several lines.',
-    fn: "ModEnter",
-  },
+export const examples = [{ id: "ask", title: "A prompt with its files", fn: "Ask", minHeight: 280 }];
+export const kinds = [
+  { name: "One line to start", says: "under a conversation, which needs the room", fn: "Small" },
+  { name: "Two lines to start", says: "where writing the prompt comes first", fn: "Medium" },
+  { name: "With controls", says: "for what belongs to the next prompt, such as its parameters", fn: "WithControls" },
+  { name: "For long texts", says: "where Enter adds a line and ⌘ Enter sends", fn: "ModEnter" },
+  { name: "With files", says: "for models that read pictures, documents or sound", fn: "WithFiles", wide: true },
 ];
-export function Basic() {
+export const conditions = [
+  { name: "A response arrives", fn: "Streaming" },
+  { name: "Being sent", fn: "Sending" },
+  { name: "Files over it", fn: "Over" },
+  { name: "Off", fn: "Off" },
+  { name: "Longer than it grows", fn: "Long", wide: true },
+];
+
+/** Keeps the files a person picks, drops or pastes until they are sent. */
+function useFiles(first: Attachment[]) {
+  const [attachments, setAttachments] = useState(first);
+  return {
+    attachments,
+    onAttach: (picked: File[]) =>
+      setAttachments((now) => [
+        ...now,
+        ...picked.map((f) => ({
+          id: crypto.randomUUID(),
+          name: f.name,
+          type: f.type,
+          ...(f.type.startsWith("image/") ? { src: URL.createObjectURL(f) } : {}),
+        })),
+      ]),
+    onRemoveAttachment: (id: string) => setAttachments((now) => now.filter((a) => a.id !== id)),
+    clear: () => setAttachments([]),
+  };
+}
+export function Ask() {
+  const { clear, ...waiting } = useFiles([receipt, invoice]);
   const [streaming, setStreaming] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <Composer
+      {...waiting}
       className="w-full max-w-640"
+      defaultValue="What did we pay Northwind in October?"
+      accept="image/*,application/pdf"
       streaming={streaming}
       onSubmit={() => {
+        clear();
         setStreaming(true);
-        setTimeout(() => setStreaming(false), 2400);
+        timer.current = setTimeout(() => setStreaming(false), 2400);
       }}
-      onStop={() => setStreaming(false)}
-    />
-  );
-}
-export function WithActions() {
-  return (
-    <Composer
-      className="w-full max-w-640"
-      aria-label="Message all models"
-      placeholder="Message 3 models"
+      onStop={() => {
+        clearTimeout(timer.current);
+        setStreaming(false);
+      }}
       actions={<Button size="sm" variant="ghost" icon={icons.displayOptions} aria-label="Parameters" />}
     />
   );
 }
-const receipt: Attachment = { id: "receipt", name: "receipt-northwind.svg", type: "image/svg+xml", src: "/demos/receipt.svg" };
-const invoice: Attachment = { id: "invoice", name: "invoice-2026-10.pdf", type: "application/pdf" };
-export function WithAttachments() {
-  const [items, setItems] = useState<Attachment[]>([receipt, invoice]);
+export function Small() {
+  return <Composer size="sm" className="w-full" placeholder="Ask a follow-up" />;
+}
+export function Medium() {
+  return <Composer className="w-full" />;
+}
+export function WithControls() {
   return (
     <Composer
-      className="w-full max-w-640"
-      placeholder="Ask about the files"
-      accept="image/*,application/pdf"
-      attachments={items}
-      onAttach={(files) =>
-        setItems((now) => [
-          ...now,
-          ...files.map((f) => ({
-            id: `${f.name}-${f.size}`,
-            name: f.name,
-            type: f.type,
-            ...(f.type.startsWith("image/") ? { src: URL.createObjectURL(f) } : {}),
-          })),
-        ])
+      size="sm"
+      className="w-full"
+      aria-label="Message all models"
+      placeholder="Message 3 models"
+      actions={
+        <>
+          <Button size="sm" variant="ghost" icon={icons.displayOptions} aria-label="Parameters" />
+          <Button size="sm" variant="ghost" leadingIcon={icons.list}>
+            Questions
+          </Button>
+        </>
       }
-      onRemoveAttachment={(id) => setItems((now) => now.filter((a) => a.id !== id))}
     />
   );
 }
 export function ModEnter() {
-  return <Composer className="w-full max-w-640" submitOn="mod-enter" placeholder="Write the system prompt" />;
+  return <Composer size="sm" className="w-full" submitOn="mod-enter" placeholder="Write the system prompt" />;
 }
-function Disabled() {
-  return (
-    <div className="flex flex-col gap-8">
-      <Composer disabled placeholder="Message GPT-5" />
-      <p className="px-16 text-small text-fg-secondary">Choose a model to write a prompt.</p>
-    </div>
-  );
+export function WithFiles() {
+  const { clear, ...waiting } = useFiles(files);
+  return <Composer {...waiting} size="sm" className="w-full" placeholder="Ask about the files" onSubmit={clear} />;
 }
+export function Streaming() {
+  return <Composer streaming size="sm" className="w-full" defaultValue={prompts[1]} />;
+}
+export function Sending() {
+  return <Composer loading size="sm" className="w-full" defaultValue={prompts[1]} />;
+}
+export function Over() {
+  return <Composer {...takes} data-force="drop" size="sm" className="w-full" attachLabel="Attach images or PDFs" />;
+}
+export function Off() {
+  return <Composer disabled disabledReason="Choose a model to write a prompt" size="sm" className="w-full" />;
+}
+export function Long() {
+  return <Composer size="sm" className="w-full" maxRows={6} defaultValue={manyLines} />;
+}
+const manyLines = Array.from({ length: 14 }, (_, i) => `${i + 1}. ${prompts[0]}`).join("\n");
+
 export function States() {
-  const long = Array.from({ length: 14 }, (_, i) => `${i + 1}. ${prompts[0]}`).join("\n");
   const parameters = (force?: string) => (
     <Button size="sm" variant="ghost" icon={icons.displayOptions} aria-label="Parameters" {...(force ? { "data-force": force } : {})} />
   );
@@ -122,7 +170,7 @@ export function States() {
         <Composer data-force="focus" defaultValue={prompts[1]} />
       </StateSection>
       <StateSection title="Ten lines, then it scrolls with a fade">
-        <Composer defaultValue={long} />
+        <Composer defaultValue={manyLines} />
       </StateSection>
       <StateSection title="Sending">
         <Composer loading defaultValue={prompts[0]} />
@@ -143,27 +191,35 @@ export function States() {
         <Composer submitOn="mod-enter" defaultValue="You write support replies for Northwind." />
       </StateSection>
       <StateSection title="Disabled">
-        <Disabled />
+        <Composer disabled disabledReason="Choose a model to write a prompt" />
       </StateSection>
       <StateSection title="Disabled, with a prompt">
         <Composer disabled defaultValue={prompts[0]} />
       </StateSection>
-      <StateSection title="With actions">
-        <WithActions />
+      <StateSection title="With controls">
+        <WithControls />
       </StateSection>
       <StateSection title="With attachments">
+        <Composer attachments={[receipt, invoice]} defaultValue="What did we pay Northwind in October?" {...takes} />
+      </StateSection>
+      <StateSection title="More files than two rows hold">
+        <Composer size="sm" {...takes} attachments={Array.from({ length: 4 }, (_, n) => files.map((f) => ({ ...f, id: `${f.id}-${n}` }))).flat()} />
+      </StateSection>
+      <StateSection title="A long name, and an image that can't load">
         <Composer
-          attachments={[receipt, invoice]}
-          defaultValue="What did we pay Northwind in October?"
-          onAttach={() => undefined}
-          onRemoveAttachment={() => undefined}
+          size="sm"
+          {...takes}
+          attachments={[
+            { id: "long", name: "quarterly-provider-spend-by-project-2026-q3-final-reviewed.pdf", type: "application/pdf" },
+            { id: "broken", name: "receipt-northwind.png", type: "image/png", src: "data:image/png;base64,AAAA" },
+          ]}
         />
       </StateSection>
-      <StateSection title="Files hovering over it">
-        <Composer data-force="drop" attachments={[receipt]} onAttach={() => undefined} onRemoveAttachment={() => undefined} />
+      <StateSection title="Files over it">
+        <Composer data-force="drop" attachments={[receipt]} {...takes} />
       </StateSection>
       <StateSection title="Disabled, with attachments">
-        <Composer disabled attachments={[receipt, invoice]} onAttach={() => undefined} onRemoveAttachment={() => undefined} />
+        <Composer disabled attachments={[receipt, invoice]} {...takes} />
       </StateSection>
       <StateSection title="Button row controls on the composer">
         <div className="flex flex-col gap-12">

@@ -406,7 +406,7 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
         onOpenChange={(o) => !o && once.done()}
         size="lg"
         title={t("project.sources.rotated", "Key rotated")}
-        description={t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client.")}
+        description={t("project.sources.rotatedHint", "The old key stopped working, so update the client.")}
         footer={<Button onClick={once.done}>{common.done()}</Button>}
       >
         {secret && (

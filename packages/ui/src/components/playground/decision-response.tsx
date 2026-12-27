@@ -1,12 +1,12 @@
-import { forwardRef, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useId, useState, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
 import { icons } from "../../icons/vocabulary.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import { Button } from "../button/button.js";
-import { Markdown } from "../markdown/markdown.js";
 import { ProbabilityBar, probabilityText } from "./probability-bar.js";
+import { ReplyFailure, ReplyFoot, keepingFocus, useEndAnnouncement } from "./reply-parts.js";
 import { kindLabel, levelLabel, optionLabel, questionName, type DecisionAnswer, type DecisionQuestion } from "./decision-types.js";
 
 export const KAESO_DECISION_RESPONSE_VARIANTS = {
@@ -38,6 +38,7 @@ export interface DecisionResponseProps {
   showInstructions?: boolean | undefined;
   error?: string | undefined;
   onRetry?: (() => void) | undefined;
+  actions?: ReactNode | undefined;
   footer?: ReactNode | undefined;
   "aria-label"?: string | undefined;
   className?: string | undefined;
@@ -276,22 +277,29 @@ function QuestionAnswer({
 
 /** Used inside Kaeso; no component to choose. */
 export const DecisionResponse = forwardRef<HTMLElement, DecisionResponseProps>(function DecisionResponse(
-  { questions, answers = [], status = "done", image, maxBars = 8, showInstructions = false, error, onRetry, footer, "aria-label": ariaLabelProp, className },
+  {
+    questions,
+    answers = [],
+    status = "done",
+    image,
+    maxBars = 8,
+    showInstructions = false,
+    error,
+    onRetry,
+    actions,
+    footer,
+    "aria-label": ariaLabelProp,
+    className,
+  },
   ref,
 ) {
   const t = useUiText();
   const ariaLabel = ariaLabelProp ?? t("responseView.response", "Response");
   const pending = status === "pending";
   const said = useId();
-  const before = useRef(status);
-  const [announced, setAnnounced] = useState("");
-  useEffect(() => {
-    const was = before.current;
-    before.current = status;
-    if (pending) setAnnounced("");
-    else if (was === "pending" && status === "done") setAnnounced(t("responseView.endedDone", "{label} finished", { label: ariaLabel }));
-  }, [status, pending, ariaLabel, t]);
-  const hasFooter = footer !== undefined && footer !== null;
+  const announced = useEndAnnouncement(pending, status === "done" ? t("responseView.endedDone", "{label} finished", { label: ariaLabel }) : "");
+  const again = status === "done" && onRetry;
+  const more = status === "error" ? undefined : actions;
   const bars = Math.max(1, Math.floor(maxBars));
   return (
     <article
@@ -299,20 +307,11 @@ export const DecisionResponse = forwardRef<HTMLElement, DecisionResponseProps>(f
       aria-label={ariaLabel}
       aria-busy={pending || undefined}
       {...(pending ? { "aria-describedby": said } : {})}
-      className={cn("flex min-w-0 flex-col gap-16", className)}
+      tabIndex={-1}
+      className={cn("flex min-w-0 flex-col gap-16 outline-none", className)}
     >
       {status === "error" ? (
-        <div className="flex flex-col items-start gap-8 px-12">
-          <div role="alert" className="flex min-w-0 flex-col gap-4">
-            <span className="text-small font-medium text-fg">{t("decisionResponse.failed", "No answers")}</span>
-            {error && <Markdown text={error} size="small" tone="secondary" className="max-w-prose min-w-0" />}
-          </div>
-          {onRetry && (
-            <Button size="sm" variant="secondary" onClick={onRetry}>
-              {t("responseView.retry", "Retry")}
-            </Button>
-          )}
-        </div>
+        <ReplyFailure title={t("decisionResponse.failed", "No answers")} error={error} actions={actions} onRetry={onRetry} />
       ) : (
         <ol className="flex min-w-0 flex-col">
           {questions.map((q, i) => (
@@ -334,21 +333,18 @@ export const DecisionResponse = forwardRef<HTMLElement, DecisionResponseProps>(f
           {t("decisionResponse.waiting", "Waiting for the answers")}
         </p>
       )}
-      {(hasFooter || (status === "done" && onRetry)) && (
-        <div className="flex min-h-32 min-w-0 flex-wrap items-center gap-x-4 gap-y-4">
-          {pending && hasFooter && onRetry && (
-            <span data-reply-actions="" aria-hidden className="flex items-center gap-x-4">
-              <span className="size-32" />
-            </span>
-          )}
-          {status === "done" && onRetry && (
-            <span data-reply-actions="" className="flex items-center gap-x-4 transition-arrive reduced:transition-none starting:opacity-0">
-              <Button size="sm" variant="quiet" icon={icons.retry} aria-label={t("responseView.retry", "Retry")} onClick={onRetry} />
-            </span>
-          )}
-          {hasFooter && <div className={cn("min-w-0", (pending || status === "done") && onRetry ? "px-8" : "px-12")}>{footer}</div>}
-        </div>
-      )}
+      <ReplyFoot
+        actions={
+          again || more ? (
+            <>
+              {again && <Button size="sm" variant="quiet" icon={icons.retry} aria-label={t("responseView.retry", "Retry")} onClick={keepingFocus(onRetry)} />}
+              {more}
+            </>
+          ) : undefined
+        }
+      >
+        {footer}
+      </ReplyFoot>
       <span role="status" className="sr-only">
         {announced}
       </span>

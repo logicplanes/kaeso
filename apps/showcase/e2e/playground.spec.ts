@@ -23,7 +23,26 @@ test("Send and Stop keep the focus through a whole response", async ({ page }) =
   await expect(composer.getByRole("button", { name: "Send" })).toBeFocused();
 });
 
-test("a response keeps its text on one line, Copy's glyph on the text's edge before its metrics, code and tables on the edge", async ({ page }) => {
+test("the prompt box grows as its column gets narrower, and says what may be dropped while files are over it", async ({ page }) => {
+  await open(page, "/components/composer/examples");
+  const composer = page.locator("[data-preview] form").first();
+  const box = composer.getByRole("textbox");
+  await box.fill("Order #4471 shipped three days late because of a carrier delay. Draft a short apology to the customer, name the new date, and suggest a subject line.");
+  await composer.evaluate((el) => (el.style.maxWidth = "280px"));
+  await expect.poll(() => box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  const files = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "chart.png", { type: "image/png" }));
+    return data;
+  });
+  await composer.dispatchEvent("dragover", { dataTransfer: files });
+  await expect(composer.getByText("Attach files")).toBeVisible();
+  await composer.dispatchEvent("drop", { dataTransfer: files });
+  await expect(composer.getByRole("button", { name: "Remove chart.png" })).toBeVisible();
+  await expect(composer.getByText("Attach files")).toHaveCount(0);
+});
+
+test("a response, its numbers and code each keep their edge, with Copy at the numbers' line end", async ({ page }) => {
   await open(page, "/components/response-view/states");
   const light = page.locator('[data-states-theme="light"]');
   const withFooter = light.locator("[data-matrix='Done, no reasoning, with metrics'] article");
@@ -39,15 +58,35 @@ test("a response keeps its text on one line, Copy's glyph on the text's edge bef
       });
   const boxLeft = async (selector: string, scope = withFooter) => Math.round((await scope.locator(selector).first().boundingBox())!.x);
   const article = Math.round((await withFooter.boundingBox())!.x);
-  expect(await boxLeft("button")).toBe(article + 4);
-  expect(await boxLeft("button svg")).toBe(article + 12);
+  const { width } = (await withFooter.boundingBox())!;
   expect(await textLeft("p")).toBe(article + 12);
-  expect(await boxLeft("dl")).toBeGreaterThan(await boxLeft("button"));
+  expect(await boxLeft("dt")).toBe(article + 12);
+  const copy = (await withFooter.locator("button svg").boundingBox())!;
+  expect(Math.round(copy.x + copy.width)).toBe(Math.round(article + width) - 12);
+  // In a narrow column the numbers take several lines, and the actions stand on the last of them.
+  await withFooter.evaluate((el) => (el.style.width = "240px"));
+  const [first, last, narrow] = await Promise.all(
+    [withFooter.locator("dt").first(), withFooter.locator("dt").last(), withFooter.locator("button svg").first()].map(async (at) => (await at.boundingBox())!),
+  );
+  expect(last!.y).toBeGreaterThan(first!.y + 16);
+  expect(Math.abs(narrow!.y + narrow!.height / 2 - (last!.y + last!.height / 2))).toBeLessThan(2);
   const mixed = light.locator("[data-matrix='A table and code'] article");
   const edge = Math.round((await mixed.boundingBox())!.x);
   expect(await boxLeft("table", mixed)).toBe(edge);
   expect(await boxLeft(".rounded-group", mixed)).toBe(edge);
   expect(await textLeft("p", mixed)).toBe(edge + 12);
+  expect(await boxLeft("[data-reply-actions] button svg", mixed)).toBe(edge + 12);
+});
+
+test("a long prompt ends with its last whole line, nothing of the next one under it", async ({ page }) => {
+  await open(page, "/components/response-view/states");
+  const words = page.locator('[data-states-theme="light"] [data-matrix="A long prompt, clamped"] p');
+  const { height, padding, lines } = await words.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { height: el.clientHeight, padding: parseFloat(style.paddingBottom), lines: 4 * parseFloat(style.lineHeight) };
+  });
+  expect(padding).toBe(0);
+  expect(height).toBe(lines);
 });
 
 test("columns that don't fit are reached with Previous and Next, and a focused thread shows its whole ring", async ({ page }) => {

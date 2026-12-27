@@ -130,7 +130,7 @@ describe("webhooks", () => {
     await user.click(await screen.findByRole("option", { name: "Checkout assistant" }));
     await user.click(within(dialog).getByRole("button", { name: "Add webhook" }));
     const reveal = await screen.findByRole("dialog", { name: "Webhook added" });
-    expect(within(reveal).getByText("Copy the signing secret for Ops now; it's shown only once.")).toBeInTheDocument();
+    expect(within(reveal).getByText("Ops's receiver uses this secret to check that a delivery comes from Kaeso.")).toBeInTheDocument();
     expect(reveal).toHaveTextContent("whsec_c2VjcmV0");
     expect(requests("POST", "orgs/:org/webhooks").map((r) => r.body)).toEqual([
       { name: "Ops", url: "https://hooks.example.com/ops", format: "slack", kinds: ["budget_alerts"], project: PROJECT },
@@ -140,7 +140,7 @@ describe("webhooks", () => {
     expect(reveal).toHaveTextContent("whsec_c2VjcmV0");
     await user.click(within(question).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    await user.click(within(reveal).getByRole("button", { name: "Copy key" }));
+    await user.click(within(reveal).getByRole("button", { name: "Copy secret" }));
     await user.click(within(reveal).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });

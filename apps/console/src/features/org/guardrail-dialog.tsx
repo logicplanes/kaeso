@@ -18,7 +18,6 @@ import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { GuardrailKind, GuardrailOnError, GuardrailPhase, GuardrailStreams, GuardrailView, GuardrailWithSecret } from "~/api/generated/types";
 import { guardrailsKey } from "~/api/queries/guardrails";
-import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useEdited, useShownOnce } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
@@ -341,13 +340,11 @@ function useSecretReveal(created: GuardrailWithSecret | null, rotated: boolean, 
     ? {
         size: "lg",
         title: rotated ? t("org.guardrails.rotated", "New signing secret") : t("org.guardrails.created", "Guardrail added"),
-        description: t("org.guardrails.secretHint", "Copy the signing secret for {name} now; your service checks requests with it.", {
+        description: t("org.guardrails.secretHint", "Your service uses this secret to check that {name}'s requests come from Kaeso.", {
           name: created.guardrail.name,
         }),
         footer: <Button onClick={once.done}>{common.done()}</Button>,
-        content: (
-          <SecretReveal secret={String(created.secret)} name={created.guardrail.name} baseUrl={instanceOrigin()} snippets={false} onCopied={once.onCopied} />
-        ),
+        content: <SecretReveal kind="secret" secret={String(created.secret)} name={created.guardrail.name} onCopied={once.onCopied} />,
       }
     : undefined;
   return {

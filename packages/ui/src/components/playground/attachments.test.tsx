@@ -34,7 +34,7 @@ function Attaching({ onSubmit, disabled }: { onSubmit?: (text: string, files: At
 }
 
 describe("Attachments", () => {
-  it("shows an image as a thumbnail and every other file by its name, each with a named remove button", async () => {
+  it("shows an image as a picture and every other file by its name and kind, each with a named remove button", async () => {
     const onRemove = vi.fn();
     render(<Attachments items={[photo, invoice, memo, notes]} onRemove={onRemove} />);
     const list = screen.getByRole("list", { name: "Attachments" });
@@ -42,6 +42,7 @@ describe("Attachments", () => {
     expect(screen.getByRole("img", { name: "dock.png" })).toHaveAttribute("src", PIXEL);
     expect(screen.getByText("invoice-2026-10.pdf")).toBeInTheDocument();
     expect(screen.getByText("standup.m4a")).toBeInTheDocument();
+    expect(["PDF", "M4A", "TXT"].map((kind) => screen.getByText(kind).tagName)).toEqual(["SPAN", "SPAN", "SPAN"]);
     expect(screen.getByRole("button", { name: "Remove dock.png" })).toHaveClass("controls-on-picture");
     await userEvent.click(screen.getByRole("button", { name: "Remove dock.png" }));
     await userEvent.click(screen.getByRole("button", { name: "Remove notes.txt" }));
@@ -62,7 +63,7 @@ describe("Composer with attachments", () => {
     const sent = vi.fn();
     render(<Attaching onSubmit={sent} />);
     const send = screen.getByRole("button", { name: "Send" });
-    expect(send).toBeDisabled();
+    expect(send).toHaveAttribute("aria-disabled", "true");
     const input = document.querySelector("input[type=file]") as HTMLInputElement;
     expect(input).toHaveAttribute("accept", "image/*,application/pdf");
     expect(input).toHaveAttribute("multiple");
@@ -84,7 +85,7 @@ describe("Composer with attachments", () => {
     expect(click).toHaveBeenCalled();
   });
 
-  it("takes files dropped on it, darkening its outline while they hover, and ignores a drag without files", () => {
+  it("takes files dropped on it, says so while they are over it, and ignores a drag without files", () => {
     render(<Attaching />);
     const form = screen.getByRole("textbox", { name: "Prompt" }).closest("form") as HTMLFormElement;
     const text = { types: ["text/plain"], files: [] };
@@ -92,8 +93,10 @@ describe("Composer with attachments", () => {
     expect(form).not.toHaveAttribute("data-drop");
     const dropped = file("receipt.png", "image/png");
     const files = { types: ["Files"], files: [dropped], dropEffect: "none" };
+    expect(screen.queryByText("Attach files")).toBeNull();
     fireEvent.dragEnter(form, { dataTransfer: files });
     expect(form).toHaveAttribute("data-drop");
+    expect(screen.getByText("Attach files")).toBeInTheDocument();
     fireEvent.dragOver(form, { dataTransfer: files });
     fireEvent.dragOver(form, { dataTransfer: text });
     fireEvent.dragLeave(form, { dataTransfer: files, relatedTarget: document.body });
@@ -130,6 +133,46 @@ describe("Composer with attachments", () => {
   it("has no Attach button without onAttach", () => {
     render(<Composer />);
     expect(screen.queryByRole("button", { name: "Attach files" })).toBeNull();
+  });
+});
+
+describe("Composer's files by keyboard and beside the box", () => {
+  const two = [file("a.pdf", "application/pdf"), file("b.pdf", "application/pdf"), file("c.pdf", "application/pdf")];
+
+  it("hands the focus to the next file's button as one is removed, and after the last to the text box", async () => {
+    render(<Attaching />);
+    await userEvent.upload(document.querySelector("input[type=file]") as HTMLInputElement, two);
+    screen.getByRole("button", { name: "Remove b.pdf" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Remove c.pdf" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Remove a.pdf" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveFocus();
+  });
+
+  it("names what was added, once each time", async () => {
+    render(<Attaching />);
+    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    await userEvent.upload(input, two.slice(0, 2));
+    expect(screen.getByText("Attached: a.pdf, b.pdf")).toHaveAttribute("role", "status");
+    await userEvent.upload(input, two[2]!);
+    expect(screen.getByText("Attached: c.pdf")).toBeInTheDocument();
+    for (const name of ["a.pdf", "b.pdf", "c.pdf"]) await userEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
+    expect(screen.queryByText(/^Attached/)).toBeNull();
+  });
+
+  it("refuses files it doesn't take, so the browser doesn't open them in the page's place", () => {
+    for (const box of [<Composer key="none" />, <Composer key="off" disabled onAttach={() => undefined} />]) {
+      const { unmount } = render(box);
+      const form = screen.getByRole("textbox", { name: "Prompt" }).closest("form") as HTMLFormElement;
+      const carried = { types: ["Files"], files: [two[0]], dropEffect: "copy" };
+      expect(fireEvent.dragOver(form, { dataTransfer: carried })).toBe(false);
+      expect(form).not.toHaveAttribute("data-drop");
+      expect(fireEvent.drop(form, { dataTransfer: carried })).toBe(false);
+      unmount();
+    }
   });
 });
 

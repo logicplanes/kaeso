@@ -444,6 +444,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                           onRetry={m && !isLive(lastTurn.response) ? retryThread : null}
                           onCancel={cancel}
                           onEdit={editable.has(lastTurn.id) ? () => editLast(lastTurn) : null}
+                          busy={busy}
                           logHref={logHref}
                           keysHref={keysHref}
                           formatCost={prices.money.code === USD ? undefined : prices.price}
@@ -475,6 +476,13 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                   onStop={stop}
                   streaming={busy}
                   disabled={catalogue.isPending || chosen.length === 0}
+                  disabledReason={
+                    catalogue.isPending
+                      ? undefined
+                      : catalogue.isError
+                        ? t("playground.modelsFailed", "The models couldn't load")
+                        : t("playground.chooseModel", "Choose a model")
+                  }
                   placeholder={placeholder}
                   attachments={waiting}
                   // Shown while the catalogue loads (the composer is disabled then), so Parameters beside it doesn't move when it arrives.

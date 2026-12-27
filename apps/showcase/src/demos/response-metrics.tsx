@@ -4,9 +4,8 @@ import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "ResponseMetrics",
-  description:
-    "A response's numbers on one line: time to first token, total time, tokens in and out, reasoning, cost. Empty before a response; while one streams it shows what is known so far.",
-  group: "Requests and routes",
+  description: "What a model's answer took: the time to its first token and in all, its tokens, its cost.",
+  moved: { to: "response-view", says: "ResponseMetrics is a part of ResponseView: what an answer took, in time, tokens and money." },
   entry: "playground",
   import: "ResponseMetrics, formatLatency",
   barrel: false,
@@ -58,12 +57,6 @@ export function States() {
       </StateSection>
       <StateSection title="Failed: nothing to show">
         <ResponseMetrics live={false} />
-      </StateSection>
-      <StateSection title="Medium">
-        <ResponseMetrics size="md" timeToFirstToken={420} duration={3140} inputTokens={1204} outputTokens={856} cost="0.009725" />
-      </StateSection>
-      <StateSection title="Medium, while it streams">
-        <ResponseMetrics size="md" live timeToFirstToken={420} />
       </StateSection>
       <StateSection title="In a narrow column">
         <div className="w-240">

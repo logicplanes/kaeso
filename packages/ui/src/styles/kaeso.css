@@ -577,26 +577,31 @@
 @utility material-composer {
   background-color: var(--k-fill-control, var(--k-bg-raised));
   color: var(--k-text);
-  box-shadow: var(--k-shadow-composer);
+  box-shadow: var(--k-shadow-field);
   @media (hover: hover) and (pointer: fine) {
     &:where(:hover:not(:has(textarea:disabled), :has(textarea:focus-visible))) {
-      box-shadow: var(--k-shadow-composer-hover);
+      box-shadow: var(--k-shadow-field-hover);
     }
   }
   &:where([data-force~="hover"]) {
-    box-shadow: var(--k-shadow-composer-hover);
+    box-shadow: var(--k-shadow-field-hover);
   }
   &:has(textarea:focus-visible),
   &[data-force~="focus"],
-  &[data-drop],
-  &[data-force~="drop"] {
-    box-shadow: var(--k-shadow-control-selected);
+  &[data-drop] {
+    box-shadow: inset 0 0 0 1.5px var(--k-ink);
   }
-  &:has(textarea:disabled),
-  &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+  &:has(textarea:disabled) {
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
+  }
+}
+
+/* The numbers under a reply and its actions wrap as one row, so the actions join the last line that has room. */
+@utility reply-foot {
+  & > dl {
+    display: contents;
   }
 }
 
@@ -658,7 +663,7 @@
   :where(.material-field, .material-selector):is([aria-invalid="true"], [data-invalid], :has([aria-invalid="true"]), [data-force~="invalid"]) {
     outline-style: dashed;
   }
-  :where(.material-field):is(:disabled, [data-disabled], :has(:is(input, textarea):disabled), [data-force~="disabled"]) {
+  :where(.material-field, .material-composer):is(:disabled, [data-disabled], :has(:is(input, textarea):disabled), [data-force~="disabled"]) {
     outline-color: GrayText;
     &,
     & :where(*),
@@ -1824,21 +1829,10 @@
   }
 }
 
-/* The flow canvas's grid: one dot every 16px of the route, so the dots move and scale with the view
-   (FlowCanvas sets the three variables from its pan and zoom). */
 /* Half the screen at most, so the inspector under a stacked canvas shows on a short screen or at
    200% zoom: the canvas pans on the wheel and would otherwise leave nothing on screen to scroll. */
 @utility flow-stacked-height {
   height: min(400px, 50dvh);
-}
-
-@utility flow-canvas-dots {
-  background-image: radial-gradient(circle, var(--k-line) 1px, transparent 1.25px);
-  background-size: var(--k-flow-dot-gap, 16px) var(--k-flow-dot-gap, 16px);
-  background-position: var(--k-flow-dot-x, 0) var(--k-flow-dot-y, 0);
-  @media (forced-colors: active) {
-    background-image: none;
-  }
 }
 
 @utility grid-cols-label {

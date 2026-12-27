@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Button, Link, icons } from "@logicplanes/kaeso-ui";
+import { Button, icons } from "@logicplanes/kaeso-ui";
 import type { PlaygroundModel } from "~/api/queries/playground";
 import {
   DecisionResponse,
@@ -64,6 +64,7 @@ const TurnView = memo(function TurnView({
   onRetry,
   onCancel,
   onEdit,
+  busy,
   logHref,
   keysHref,
   formatCost,
@@ -76,6 +77,7 @@ const TurnView = memo(function TurnView({
   onRetry: ((thread: string) => void) | null;
   onCancel: ((turn: string) => void) | null;
   onEdit: (() => void) | null;
+  busy: boolean;
   logHref: ((id: string) => string) | null;
   keysHref: string | null;
   formatCost: ((usd: string) => string) | undefined;
@@ -85,23 +87,18 @@ const TurnView = memo(function TurnView({
   const kind = KIND[mode];
   // A reply reaches the log once it ended, so the link waits for that.
   const log = logHref && r.requestId && !isLive(r) ? logHref(r.requestId) : null;
-  const shownMetrics = r.status === "failed" && !r.usage ? null : <ResponseMetrics {...metricsOf(r, model, mode)} formatCost={formatCost} />;
   const keys = r.keyRefused ? keysHref : null;
-  const metrics =
-    shownMetrics || log || keys ? (
-      <span className="flex flex-wrap items-center gap-x-16 gap-y-4">
-        {shownMetrics}
-        {log && (
-          <Link href={log} variant="quiet">
-            {t("playground.viewInLog", "View in request log")}
-          </Link>
-        )}
+  const numbers = r.status === "failed" && !r.usage ? null : { ...metricsOf(r, model, mode), formatCost };
+  const actions =
+    log || keys ? (
+      <>
+        {log && <Button size="sm" variant="quiet" icon={icons.requestLog} aria-label={t("playground.viewInLog", "View in request log")} href={log} />}
         {keys && (
-          <Link href={keys} variant="quiet">
+          <Button size="sm" variant="quiet" href={keys}>
             {t("playground.openKeys", "Open provider keys")}
-          </Link>
+          </Button>
         )}
-      </span>
+      </>
     ) : null;
   const name = t("playground.response", "{model} response", { model: label });
   const error = errorOf(r, !!logHref);
@@ -112,7 +109,8 @@ const TurnView = memo(function TurnView({
         {...(onEdit
           ? {
               actions: (
-                <Button size="sm" variant="quiet" leadingIcon={icons.edit} onClick={onEdit}>
+                // Out of sight while a reply comes: its row stands from the beginning, so the reply doesn't move down as it ends.
+                <Button size="sm" variant="quiet" leadingIcon={icons.edit} onClick={onEdit} {...(busy ? { style: { visibility: "hidden" } } : {})}>
                   {t("playground.edit", "Edit")}
                 </Button>
               ),
@@ -130,7 +128,8 @@ const TurnView = memo(function TurnView({
           image={imageOf(turn)}
           {...(r.status === "stopped" ? { error: t("playground.decisions.stopped", "Stopped before the model answered.") } : error ? { error } : {})}
           {...(onRetry ? { onRetry: () => onRetry(threadKey) } : {})}
-          {...(metrics ? { footer: metrics } : {})}
+          {...(numbers ? { footer: <ResponseMetrics {...numbers} /> } : {})}
+          actions={actions}
         />
       ) : kind ? (
         <MediaResponse
@@ -143,14 +142,16 @@ const TurnView = memo(function TurnView({
           {...(error ? { error } : {})}
           {...(onCancel && kind === "video" ? { onCancel: () => onCancel(turn.id) } : {})}
           {...(onRetry ? { onRetry: () => onRetry(threadKey) } : {})}
-          {...(metrics ? { footer: metrics } : {})}
+          {...(numbers ? { footer: <ResponseMetrics {...numbers} /> } : {})}
+          actions={actions}
         />
       ) : (
         <ResponseView
           aria-label={name}
           {...replyView(r, !!logHref)}
           {...(onRetry ? { onRetry: () => onRetry(threadKey) } : {})}
-          {...(metrics ? { footer: metrics } : {})}
+          {...(numbers ? { metrics: numbers } : {})}
+          actions={actions}
         />
       )}
     </div>
@@ -166,6 +167,7 @@ export default function Thread({
   onRetry,
   onCancel = null,
   onEdit = null,
+  busy = false,
   logHref = null,
   keysHref = null,
   formatCost,
@@ -180,6 +182,8 @@ export default function Thread({
   onCancel?: ((turn: string) => void) | null | undefined;
   /** Takes the last prompt back into the composer, from every column. */
   onEdit?: (() => void) | null | undefined;
+  /** A reply is on its way in some column: Edit waits until none is. */
+  busy?: boolean | undefined;
   /** Where a reply's entry in the request log opens, for someone who may read the log. */
   logHref?: ((id: string) => string) | null | undefined;
   /** Where a refused provider key is replaced, for someone who may. */
@@ -191,9 +195,10 @@ export default function Thread({
   const last = turns.at(-1);
   return (
     <Turns className={className}>
-      {turns.map((turn) => (
+      {/* By place, not by id: a retry takes the last turn's place, and the focus stays in it. */}
+      {turns.map((turn, i) => (
         <TurnView
-          key={turn.id}
+          key={i}
           turn={turn}
           model={model}
           label={label}
@@ -202,6 +207,7 @@ export default function Thread({
           onRetry={turn === last ? onRetry : null}
           onCancel={turn === last ? onCancel : null}
           onEdit={turn === last ? onEdit : null}
+          busy={turn === last && busy}
           logHref={logHref}
           keysHref={keysHref}
           formatCost={formatCost}

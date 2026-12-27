@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertDialog, AppFrame, Button, DialogScope, Empty, Loader, Menu, PageHeader, Tabs, icons } from "@logicplanes/kaeso-ui";
-import { FlowCanvas, FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
+import { FlowCanvas } from "@logicplanes/kaeso-ui/flow-canvas";
 import { formatDuration } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { AliasView, CatalogueModelView, RouteStep, UnreadableAliasView } from "~/api/generated/types";
@@ -773,32 +773,32 @@ function Editor({
       {tab === "audit" && saved ? (
         <AliasAuditLog org={org} project={project} alias={saved.id} current={{ name: doc.name, route }} readOnly={readOnly} onRestore={restore} />
       ) : (
-        <FlowWorkspace panel={panel} panelLabel={t("models.route.inspector", "Step settings")}>
-          <FlowCanvas
-            aria-label={t("models.route.canvasLabel", "Route of {name}", { name: doc.name.trim() || t("models.route.newAlias", "New alias") })}
-            root={tree}
-            selected={testing ? null : (selected ?? null)}
-            trace={result ? [START, ...pathIds(doc.root, result)] : trace ? [START, ...trace.ids] : undefined}
-            busy={sending && sender.busy && !result}
-            onSelect={(id) => {
-              if (testing) {
-                if (id) openStep(id);
-                return;
+        <FlowCanvas
+          inspector={panel}
+          inspectorLabel={t("models.route.inspector", "Step settings")}
+          aria-label={t("models.route.canvasLabel", "Route of {name}", { name: doc.name.trim() || t("models.route.newAlias", "New alias") })}
+          root={tree}
+          selected={testing ? null : (selected ?? null)}
+          trace={result ? [START, ...pathIds(doc.root, result)] : trace ? [START, ...trace.ids] : undefined}
+          busy={sending && sender.busy && !result}
+          onSelect={(id) => {
+            if (testing) {
+              if (id) openStep(id);
+              return;
+            }
+            setSelected(id);
+          }}
+          {...(!readOnly && !testing
+            ? {
+                addMenu,
+                nodeActions,
+                onDelete: (id: string) => {
+                  const how = defaultRemoval(doc.root, id);
+                  if (how) removeStep(id, how);
+                },
               }
-              setSelected(id);
-            }}
-            {...(!readOnly && !testing
-              ? {
-                  addMenu,
-                  nodeActions,
-                  onDelete: (id: string) => {
-                    const how = defaultRemoval(doc.root, id);
-                    if (how) removeStep(id, how);
-                  },
-                }
-              : {})}
-          />
-        </FlowWorkspace>
+            : {})}
+        />
       )}
       <RouteJsonDialog open={json} onOpenChange={setJson} name={doc.name.trim()} route={route} />
       {saved && (

@@ -11,7 +11,7 @@ export function ClaimDialog({ provision: p, open, onClose }: { provision: KeyPro
   const [created, setCreated] = useState<{ key: CreatedKey_KeyView; models: string[] } | null>(null);
   const reveal = useKeyReveal(p.org_id, p.project_id, created, onClose, {
     title: t("kaeso.keyProvisions.claimedTitle", "Key claimed"),
-    description: t("kaeso.createKey.createdHint", "Copy the key now: it's shown once, and Kaeso keeps only a hash of it."),
+    description: t("kaeso.createKey.createdHint", "Kaeso keeps only a hash of it, so nobody can look it up later."),
   });
   const claim = useApiMutation({
     mutationFn: async () =>

@@ -1,66 +1,105 @@
-import { SecretReveal, Dialog, Button } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, SecretReveal, type CodeTab } from "@logicplanes/kaeso-ui";
 import { SECRET } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
+const URL = "https://kaeso.example.com";
+const SIGNING = "whsec_BzG9HAkhhBtwuRA8p3pQw1PgIYkRP/CBBslrikkSheg=";
+const TOKEN = "sk-kso-scim-Vb71QkzYt8LmCw3RxHd9PfGs2JnUa6Ze4TiKo5XqEyMr0Bvc";
+const LINK = `${URL}/share/Vb71QkzYt8LmCw3RxHd9PfGs2JnUa6Ze4TiKo5Xq`;
+const client: CodeTab[] = [
+  {
+    label: "~/.claude/settings.json",
+    lang: "json",
+    code: JSON.stringify({ env: { OTEL_EXPORTER_OTLP_ENDPOINT: `${URL}/ingest/otlp`, OTEL_EXPORTER_OTLP_HEADERS: `Authorization=Bearer ${SECRET}` } }, null, 2),
+  },
+];
+
 export const meta = {
   title: "SecretReveal",
-  description: "The one-time key: calm, centered, certain. Copy it, store it, see how to use it.",
+  description: "A key, token or link in the one moment it can be seen: read it, copy it, and paste the code that goes with it.",
   group: "Requests and routes",
   entry: "kaeso",
   import: "SecretReveal",
   variants: "MOMENTS",
+  keyboard: [
+    ["Enter", "Copies the secret"],
+    ["Tab", "Selects the whole secret on the way through its field, for ⌘ C or Ctrl C"],
+  ],
   a11y: [
-    "The key is a read-only text box named “Key for …”; a click selects all of it.",
-    "“Copy key” becomes “Key copied” without changing size.",
-    "The warning comes before the button, so it is read before the key is copied; it is text, not only color.",
-    "The snippets start with a .env line and read the key from the environment, so no code example hard-codes it.",
+    "When a dialog opens on it, the focus is on “Copy key”, whose description says that the secret is shown once.",
+    "The secret is a read-only text box named after what it belongs to, such as “Key for checkout-web”.",
+    "“Copy key” becomes “Copied” without changing size, and a screen reader hears it.",
+    "The code shows the secret with its middle left out, and its copy button is called “Copy the full code”.",
+    "Where the browser refuses to copy, the focus goes to the secret, selected, and the line under it says what to do.",
+  ],
+  instead: [
+    { when: "A key that was made earlier, of which only the ends are known", use: "key-display" },
+    { when: "A value one may copy again at any time", use: "copy-button" },
+    { when: "Typing a secret in", use: "input" },
   ],
 };
-export const examples = [
-  { id: "reveal", title: "After creating a key", fn: "Reveal", minHeight: 560 },
-  { id: "platform", title: "A Platform API key", fn: "Platform", minHeight: 440 },
+export const examples = [{ id: "created", title: "A new key", fn: "Created", minHeight: 420 }];
+export const kinds = [
+  { name: "A key", says: "with the code that uses it", fn: "Key", wide: true },
+  { name: "With lines of your own", says: "for a client that has its key in a file", fn: "Client", wide: true },
+  { name: "A signing secret", says: "for a service that checks what Kaeso sends", fn: "Signing" },
+  { name: "A token", says: "for an identity provider", fn: "Token" },
+  { name: "A link", says: "for whoever may open it", fn: "SharedLink" },
 ];
-export function Reveal() {
+export const conditions = [
+  { name: "Copied", fn: "Copied" },
+  { name: "The browser refused to copy", fn: "Refused" },
+];
+
+export function Created() {
   return (
-    <div className="w-560">
-      <SecretReveal secret={SECRET} name="checkout-web" baseUrl="https://kaeso.example.com" model="gpt-5-mini" />
-    </div>
-  );
-}
-export function Platform() {
-  return (
-    <div className="w-560">
-      <SecretReveal
-        secret={SECRET}
-        name="terraform"
-        baseUrl="https://kaeso.example.com"
-        snippets={[
-          {
-            label: "curl",
-            lang: "bash",
-            code: `curl https://kaeso.example.com/platform/v1/orgs/org_01/projects \\\n  -H "Authorization: Bearer ${SECRET}"`,
-          },
-        ]}
-      />
-    </div>
-  );
-}
-export function InDialog() {
-  return (
-    <Dialog trigger={<Button variant="primary">Create key</Button>} title="Key created" description="checkout-web can call the gateway now." size="lg">
-      <SecretReveal secret={SECRET} baseUrl="https://kaeso.example.com" />
+    <Dialog inline size="lg" title="Key created" description="Kaeso keeps only a hash of it, so nobody can look it up later." footer={<Button>Done</Button>}>
+      <SecretReveal secret={SECRET} name="checkout-web" baseUrl={URL} model="gpt-5-mini" />
     </Dialog>
   );
+}
+export function Key() {
+  return <SecretReveal secret={SECRET} name="checkout-web" baseUrl={URL} model="gpt-5-mini" />;
+}
+export function Client() {
+  return <SecretReveal secret={SECRET} name="Claude Code" snippets={client} />;
+}
+export function Signing() {
+  return <SecretReveal kind="secret" secret={SIGNING} name="On-call" />;
+}
+export function Token() {
+  return <SecretReveal kind="token" secret={TOKEN} />;
+}
+export function SharedLink() {
+  return <SecretReveal kind="link" secret={LINK} />;
+}
+export function Copied() {
+  return <SecretReveal data-force="copied" secret={SECRET} />;
+}
+export function Refused() {
+  return <SecretReveal data-force="failed" secret={SECRET} />;
 }
 export function States() {
   return (
     <>
-      <StateSection title="Reveal">
-        <Reveal />
+      <StateSection title="With code">
+        <div className="w-640 max-w-full">
+          <Key />
+        </div>
       </StateSection>
-      <StateSection title="Phone width, no snippets">
-        <div className="w-320">
-          <SecretReveal secret={SECRET} name="checkout-web" baseUrl="https://kaeso.example.com" snippets={false} />
+      <StateSection title="Copied">
+        <div className="w-640 max-w-full">
+          <Copied />
+        </div>
+      </StateSection>
+      <StateSection title="The browser refused to copy">
+        <div className="w-640 max-w-full">
+          <Refused />
+        </div>
+      </StateSection>
+      <StateSection title="In a narrow column">
+        <div className="w-320 max-w-full">
+          <Key />
         </div>
       </StateSection>
     </>

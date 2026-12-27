@@ -416,7 +416,7 @@ export function useKeyReveal(
     ? {
         size: "lg",
         title: heading?.title ?? t("kaeso.createKey.created", "Key created"),
-        description: heading?.description ?? t("kaeso.createKey.createdHint", "Copy the key now: it's shown once, and Kaeso keeps only a hash of it."),
+        description: heading?.description ?? t("kaeso.createKey.createdHint", "Kaeso keeps only a hash of it, so nobody can look it up later."),
         footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: (
           <SecretReveal

@@ -48,7 +48,7 @@ describe("CreateKeyDialog", () => {
     expect(reveal).toBe(dialog);
     expect(within(reveal).queryByRole("heading", { name: "Models and limits" })).not.toBeInTheDocument();
     expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "checkout-web", access: "inference", expires_in_days: 90 }]);
-    expect(within(reveal).getByText("Copy the key now: it's shown once, and Kaeso keeps only a hash of it.")).toBeInTheDocument();
+    expect(within(reveal).getByText("Kaeso keeps only a hash of it, so nobody can look it up later.")).toBeInTheDocument();
     await user.click(within(reveal).getByRole("button", { name: "Done" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Did you copy the key?" });
     await user.click(within(confirm).getByRole("button", { name: "Go back" }));
@@ -325,7 +325,7 @@ describe("CreateKeyDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     const reveal = await screen.findByRole("dialog", { name: "Key created" });
-    expect(within(reveal).getByText("Copy the key now: it's shown once, and Kaeso keeps only a hash of it.")).toBeInTheDocument();
+    expect(within(reveal).getByText("Kaeso keeps only a hash of it, so nobody can look it up later.")).toBeInTheDocument();
     expect(requests("POST", MEMBER_KEYS).map((r) => [r.params.user, r.body])).toEqual([
       ["usr_grace", { name: "grace-laptop", access: "inference", expires_in_days: 90 }],
     ]);

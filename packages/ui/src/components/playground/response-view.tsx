@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { Button } from "../button/button.js";
 import { CopyButton } from "../copy-button/copy-button.js";
@@ -8,6 +8,8 @@ import { Reasoning } from "./reasoning.js";
 import { useTruncated } from "../../hooks/use-truncated.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { Attachments, type Attachment } from "./attachments.js";
+import { ReplyFailure, ReplyFoot, keepingFocus, useEndAnnouncement } from "./reply-parts.js";
+import { ResponseMetrics, type ResponseMetricsProps } from "./response-metrics.js";
 
 export const KAESO_RESPONSE_VIEW_VARIANTS = {
   status: {
@@ -34,6 +36,8 @@ export interface ResponseViewProps {
   incompleteReason?: string | undefined;
   error?: string | undefined;
   onRetry?: (() => void) | undefined;
+  metrics?: ResponseMetricsProps | undefined;
+  actions?: ReactNode | undefined;
   footer?: ReactNode | undefined;
   "aria-label"?: string | undefined;
   className?: string | undefined;
@@ -43,18 +47,6 @@ function incompleteText(t: UiText, reason: string | undefined): string {
   if (reason === "max_output_tokens") return t("responseView.outputLimit", "Stopped at the output limit");
   if (reason === "content_filter") return t("responseView.contentFilter", "Stopped by the provider's content filter");
   return t("responseView.incomplete", "The model ended the response early");
-}
-
-function useEndAnnouncement(status: ResponseStatus, ended: string) {
-  const [said, setSaid] = useState("");
-  const before = useRef(status);
-  useEffect(() => {
-    const was = before.current;
-    before.current = status;
-    if (status === "pending" || status === "streaming") setSaid("");
-    else if ((was === "pending" || was === "streaming") && status !== "error") setSaid(ended);
-  }, [status, ended]);
-  return said;
 }
 
 export const ResponseView = forwardRef<HTMLElement, ResponseViewProps>(function ResponseView(
@@ -69,6 +61,8 @@ export const ResponseView = forwardRef<HTMLElement, ResponseViewProps>(function 
     incompleteReason,
     error,
     onRetry,
+    metrics,
+    actions,
     footer,
     "aria-label": ariaLabelProp,
     className,
@@ -88,36 +82,21 @@ export const ResponseView = forwardRef<HTMLElement, ResponseViewProps>(function 
       : status === "incomplete"
         ? t("responseView.endedIncomplete", "{label}: {reason}", { label: ariaLabel, reason: incompleteText(t, incompleteReason) })
         : t("responseView.endedDone", "{label} finished", { label: ariaLabel });
-  const said = useEndAnnouncement(status, ended);
+  const said = useEndAnnouncement(active, status === "error" ? "" : ended);
   const retryLabel = t("responseView.retry", "Retry");
-  const retry = onRetry ? (
-    <Button size="sm" variant="secondary" onClick={onRetry}>
-      {retryLabel}
-    </Button>
-  ) : null;
-  const copyLabel = t("responseView.copy", "Copy response");
-  const hasFooter = footer !== undefined && footer !== null;
-  // While the reply comes, its buttons' places beside the footer are held by blanks of their size, and the buttons fade in once
-  // it's done: the metrics and the link in the footer never move as the reply ends.
-  const tools =
-    active && hasFooter ? (
-      <span data-reply-actions="" aria-hidden className="flex items-center gap-x-4">
-        <span className="size-32" />
-        {onRetry && <span className="size-32" />}
-      </span>
-    ) : status === "done" && (hasText || onRetry) ? (
-      <span data-reply-actions="" className="flex items-center gap-x-4 transition-arrive reduced:transition-none starting:opacity-0">
-        {hasText && <CopyButton value={text} size="sm" variant="quiet" label={copyLabel} />}
-        {onRetry && <Button size="sm" variant="quiet" icon={icons.retry} aria-label={retryLabel} onClick={onRetry} />}
-      </span>
-    ) : null;
+  const failed = status === "error";
+  const cut = status === "incomplete";
+  const copies = !active && !failed && hasText;
+  const again = status === "done" && onRetry;
+  const more = failed ? undefined : actions;
   return (
     <article
       ref={ref}
       aria-label={ariaLabel}
       aria-busy={active || undefined}
       aria-describedby={announce}
-      className={cn("flex min-w-0 flex-col gap-8", className)}
+      tabIndex={-1}
+      className={cn("flex min-w-0 flex-col gap-8 outline-none", className)}
     >
       {hasReasoning && (
         <Reasoning
@@ -129,37 +108,51 @@ export const ResponseView = forwardRef<HTMLElement, ResponseViewProps>(function 
           onOpenChange={onReasoningOpenChange}
         />
       )}
-      {hasText ? <Markdown text={text} size="lg" streaming={active} collapseAfter={0} wrapCode className="markdown-text-inset" /> : null}
-      {(status === "stopped" || status === "incomplete") && (
+      {hasText ? <Markdown text={text} size="lg" streaming={active} collapseAfter={0} wrapCode className="markdown-text-inset text-wrap" /> : null}
+      {(status === "stopped" || cut) && (
         <div className="flex min-h-32 flex-wrap items-center gap-x-12 gap-y-4 px-12">
-          <span className="text-small text-fg-secondary">
-            {status === "incomplete"
+          <span className={cn("text-small", cut ? "font-medium text-fg" : "text-fg-secondary")}>
+            {cut
               ? incompleteText(t, incompleteReason)
               : hasText
                 ? t("responseView.stopped", "Stopped")
                 : t("responseView.stoppedBeforeResponse", "Stopped before a response")}
           </span>
-          {retry}
+          {onRetry && (
+            <Button size="sm" variant="secondary" onClick={keepingFocus(onRetry)}>
+              {retryLabel}
+            </Button>
+          )}
         </div>
       )}
-      {status === "error" && (
-        <div className="flex flex-col items-start gap-8 px-12">
-          <div role="alert" className="flex min-w-0 flex-col gap-4">
-            <span className="text-small font-medium text-fg">
-              {hasText ? t("responseView.failedPartway", "The response failed partway") : t("responseView.noResponse", "No response")}
-            </span>
-            {error && <Markdown text={error} size="small" tone="secondary" className="max-w-prose min-w-0" />}
-          </div>
-          {retry}
-        </div>
+      {failed && (
+        <ReplyFailure
+          title={hasText ? t("responseView.failedPartway", "The response failed partway") : t("responseView.noResponse", "No response")}
+          error={error}
+          actions={actions}
+          onRetry={onRetry}
+          className={hasText ? "mt-8" : undefined}
+        />
       )}
-      {status === "done" && !hasText && <span className="px-12 text-small text-fg-tertiary">{t("responseView.noText", "The model returned no text")}</span>}
-      {(tools || hasFooter) && (
-        <div data-reply-tools="" className={cn("flex min-h-32 min-w-0 flex-wrap items-center gap-x-4 gap-y-4", tools && "pl-4")}>
-          {tools}
-          {hasFooter && <div className={cn("min-w-0", tools ? "px-8" : "px-12")}>{footer}</div>}
-        </div>
-      )}
+      {status === "done" && !hasText && <span className="px-12 text-small text-fg-secondary">{t("responseView.noText", "The model returned no text")}</span>}
+      <ReplyFoot
+        actions={
+          copies || again || more ? (
+            <>
+              {copies && <CopyButton value={text} size="sm" variant="quiet" label={t("responseView.copy", "Copy response")} />}
+              {again && <Button size="sm" variant="quiet" icon={icons.retry} aria-label={retryLabel} onClick={keepingFocus(onRetry)} />}
+              {more}
+            </>
+          ) : undefined
+        }
+      >
+        {metrics || footer ? (
+          <>
+            {metrics && <ResponseMetrics {...metrics} />}
+            {footer}
+          </>
+        ) : undefined}
+      </ReplyFoot>
       <span id={announce} className="sr-only">
         {status === "pending"
           ? t("responseView.waiting", "Waiting for the response")
@@ -204,19 +197,15 @@ export const UserMessage = forwardRef<HTMLDivElement, UserMessageProps>(function
     <div ref={ref} role="group" aria-label={ariaLabel} className={cn("flex min-w-0 flex-col items-end gap-2", className)}>
       <Attachments items={attachments} align="end" className={hasText ? "mb-6" : undefined} />
       {hasText && (
-        <p
-          id={body}
-          ref={text}
-          className={cn(
-            "max-w-prose min-w-0 rounded-frame bg-fill-1 px-16 py-10 text-body-lg whitespace-pre-wrap wrap-break-word text-fg",
-            maxLines !== 0 && !all && CLAMP[maxLines],
-          )}
-        >
-          {children}
-        </p>
+        <div className="max-w-prose min-w-0 rounded-field bg-fill-1 px-16 py-10 forced-colors:outline forced-colors:-outline-offset-1">
+          {/* Cut on its own line: with the bubble's padding on it, the line after the last one shows through. */}
+          <p id={body} ref={text} className={cn("text-body-lg whitespace-pre-wrap wrap-break-word text-fg", maxLines !== 0 && !all && CLAMP[maxLines])}>
+            {children}
+          </p>
+        </div>
       )}
       {(clamped || all || actions) && (
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 pe-4">
           {(clamped || all) && (
             <Button size="sm" variant="quiet" aria-expanded={all} aria-controls={body} reserveLabels={[showAll, showLess]} onClick={() => setAll((a) => !a)}>
               {all ? showLess : showAll}

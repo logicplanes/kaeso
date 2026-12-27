@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Composer } from "./composer.js";
 import { CompareGrid } from "./compare-grid.js";
-import { ResponseView, UserMessage } from "./response-view.js";
+import { ResponseView, UserMessage, type ResponseStatus } from "./response-view.js";
 import { ResponseMetrics } from "./response-metrics.js";
 import { Reasoning } from "./reasoning.js";
 import { ParameterPanel } from "./parameter-panel.js";
@@ -43,9 +43,9 @@ describe("Composer focus and hit areas", () => {
     const { rerender } = render(<Composer streaming defaultValue="" />);
     const box = screen.getByRole("textbox", { name: "Prompt" });
     expect(box).not.toHaveAttribute("aria-describedby");
-    expect(screen.queryByText(/^A response is arriving/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Stop the response/)).not.toBeInTheDocument();
     await userEvent.type(box, "Shorter, please");
-    expect(box).toHaveAccessibleDescription("A response is arriving; stop it to send this prompt.");
+    expect(box).toHaveAccessibleDescription("Stop the response to send this");
     rerender(<Composer defaultValue="" />);
     expect(box).not.toHaveAttribute("aria-describedby");
   });
@@ -53,10 +53,13 @@ describe("Composer focus and hit areas", () => {
   it("puts the cursor in the text box on a click anywhere in the box but its controls", () => {
     render(<Composer actions={<button type="button">Parameters</button>} />);
     const box = screen.getByRole("textbox", { name: "Prompt" });
-    const row = screen.getByRole("button", { name: "Parameters" }).parentElement!;
-    fireEvent.mouseDown(row);
-    expect(box).toHaveFocus();
-    box.blur();
+    const row = screen.getByRole("button", { name: "Parameters" }).parentElement!.parentElement!;
+    for (const place of [row, ...row.children]) {
+      fireEvent.mouseDown(place);
+      if (place.matches("button")) continue;
+      expect(box).toHaveFocus();
+      box.blur();
+    }
     fireEvent.mouseDown(screen.getByRole("button", { name: "Parameters" }));
     expect(box).not.toHaveFocus();
   });
@@ -178,26 +181,59 @@ describe("ResponseView marks and announcements", () => {
       rerender(<ResponseView text="Half" onRetry={() => undefined} {...props} />);
       const retry = screen.getByRole("button", { name: "Retry" });
       expect(retry).toHaveClass("h-32", "material-secondary");
-      expect(screen.queryByRole("alert")?.contains(retry) ?? false).toBe(false);
     }
   });
 
-  it("sets text 12px in and leaves code and tables on the edge; the footer on the text line, after Copy and Retry", () => {
-    const { container } = render(<ResponseView text={"Two did:\n\n```json\n{}\n```"} footer={<ResponseMetrics duration={1200} />} onRetry={() => undefined} />);
+  it("sets text 12px in and leaves code and tables on the edge; the numbers on the text line, the actions after them", () => {
+    const { container } = render(<ResponseView text={"Two did:\n\n```json\n{}\n```"} metrics={{ duration: 1200 }} onRetry={() => undefined} />);
     expect(container.querySelector(".markdown-text-inset")).toBeInTheDocument();
-    const metrics = screen.getByLabelText("Metrics").parentElement!;
-    expect(metrics).toHaveClass("px-8");
-    expect(metrics.parentElement).toHaveClass("min-h-32");
-    expect(metrics.parentElement).not.toHaveClass("px-4");
-    const row = metrics.parentElement!;
-    expect(row).toHaveClass("pl-4");
-    expect(within(row).getByRole("button", { name: "Copy response" })).toHaveClass("size-32", "text-fg-secondary");
-    expect(within(row).getByRole("button", { name: "Retry" })).toHaveClass("material-ghost", "text-fg-secondary");
+    const numbers = screen.getByLabelText("Metrics");
+    expect(numbers.parentElement).toHaveClass("px-12", "min-h-32", "flex-wrap");
+    const actions = numbers.nextElementSibling as HTMLElement;
+    expect(actions).toHaveClass("ms-auto");
+    expect(within(actions).getByRole("button", { name: "Copy response" })).toHaveClass("size-32", "text-fg-secondary");
+    expect(within(actions).getByRole("button", { name: "Retry" })).toHaveClass("material-ghost", "text-fg-secondary");
   });
 
-  it("keeps the metrics on the text line when no Copy or Retry comes before them", () => {
-    render(<ResponseView status="done" text="" footer={<ResponseMetrics duration={1200} />} />);
-    expect(screen.getByLabelText("Metrics").parentElement).toHaveClass("px-12");
+  it("begins the actions on the text line where no numbers stand before them", () => {
+    const { container } = render(<ResponseView text="Two did." />);
+    expect(container.querySelector("[data-reply-actions]")).not.toHaveClass("ms-auto");
+  });
+
+  it("puts the app's own actions after Retry: under the reply, or in the message when it failed", () => {
+    const log = <a href="/logs">View in request log</a>;
+    const names = () => [...document.querySelectorAll("button, a")].map((el) => el.getAttribute("aria-label") ?? el.textContent);
+    const { rerender } = render(<ResponseView text="Two did." onRetry={() => undefined} actions={log} footer="Kept for 30 days" />);
+    expect(names()).toEqual(["Copy response", "Retry", "View in request log"]);
+    expect(screen.getByText("Kept for 30 days")).toBeInTheDocument();
+    rerender(<ResponseView status="error" error="Timed out." onRetry={() => undefined} actions={log} />);
+    expect(names()).toEqual(["Retry", "View in request log"]);
+    expect(within(screen.getByRole("alert")).getByRole("link", { name: "View in request log" })).toBeInTheDocument();
+  });
+
+  it("copies what arrived before a stop or a cut-off", () => {
+    const { rerender } = render(<ResponseView status="stopped" text="Half" />);
+    expect(screen.getByRole("button", { name: "Copy response" })).toBeInTheDocument();
+    rerender(<ResponseView status="incomplete" text="Half" />);
+    expect(screen.getByRole("button", { name: "Copy response" })).toBeInTheDocument();
+    rerender(<ResponseView status="stopped" />);
+    expect(screen.queryByRole("button", { name: "Copy response" })).toBeNull();
+  });
+
+  it("keeps the focus in the reply when Retry gives way to a new one", async () => {
+    const user = userEvent.setup();
+    function Asked({ first }: { first: ResponseStatus }) {
+      const [status, setStatus] = useState(first);
+      return <ResponseView status={status} text={status === "pending" ? "" : "Half"} error="Timed out." onRetry={() => setStatus("pending")} />;
+    }
+    for (const first of ["done", "stopped", "error"] as const) {
+      const { unmount } = render(<Asked first={first} />);
+      screen.getByRole("button", { name: "Retry" }).focus();
+      await user.keyboard("{Enter}");
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+      expect(screen.getByRole("article", { name: "Response" })).toHaveFocus();
+      unmount();
+    }
   });
 
   it("offers Copy and the icon Retry only under a finished reply with text", () => {
@@ -215,7 +251,11 @@ describe("ResponseView marks and announcements", () => {
     render(<UserMessage>{"Why did errors spike?"}</UserMessage>);
     const group = screen.getByRole("group", { name: "Prompt" });
     expect(group).toHaveClass("items-end");
-    expect(group.querySelector("p")).toHaveClass("bg-fill-1", "rounded-frame", "px-16", "py-10", "text-body-lg", "text-fg", "max-w-prose");
+    const words = group.querySelector("p")!;
+    expect(words).toHaveClass("text-body-lg", "text-fg", "line-clamp-4");
+    // The bubble's padding is not on what is cut: the line after the last one would show in it.
+    expect(words.className).not.toMatch(/\bp[xytb]?-/);
+    expect(words.parentElement).toHaveClass("bg-fill-1", "px-16", "py-10", "max-w-prose");
   });
 
   it("opens a long prompt with a disclosure button that says whether it is open", async () => {
@@ -264,6 +304,16 @@ describe("ResponseMetrics room and money", () => {
 });
 
 describe("Reasoning and the request log share one disclosure", () => {
+  it("shows the latest line without its Markdown marks, and leaves every other sign in it", () => {
+    const { rerender } = render(<Reasoning live text={"**Plan**\n\nOrder #4471 hit `max_output_tokens`, *twice*."} />);
+    const row = () => screen.getByRole("button").textContent;
+    expect(row()).toBe("ThinkingOrder #4471 hit max_output_tokens, twice.");
+    rerender(<Reasoning live text={"## Choosing the tone"} />);
+    expect(row()).toBe("ThinkingChoosing the tone");
+    rerender(<Reasoning live text={"- **Warm and bri"} />);
+    expect(row()).toBe("ThinkingWarm and bri");
+  });
+
   it("puts the chevron first, and grows to 44px for a coarse pointer", () => {
     render(<Reasoning text="Checking the facts" duration={4200} />);
     const trigger = screen.getByRole("button", { name: /Thought for 4\.2 s/ });

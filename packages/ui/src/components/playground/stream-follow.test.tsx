@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { CompareGrid } from "./compare-grid.js";
-import { ResponseMetrics } from "./response-metrics.js";
 import { ResponseView } from "./response-view.js";
 
 let grow: (() => void)[] = [];
@@ -128,27 +127,22 @@ describe("a column that follows a stream", () => {
 });
 
 describe("a response's row as it finishes", () => {
-  it("holds Copy's and Retry's places while the reply streams, then fades them in, so the metrics beside them never move", () => {
-    const footer = <ResponseMetrics live inputTokens={null} outputTokens={null} />;
-    const { container, rerender } = render(<ResponseView status="streaming" text="Half a reply" footer={footer} onRetry={() => undefined} />);
-    const held = container.querySelector("[data-reply-actions]");
-    expect(held).toHaveAttribute("aria-hidden", "true");
-    expect(held?.querySelectorAll(".size-32")).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: "Copy response" })).toBeNull();
-    expect(container.querySelector("dl")?.parentElement).toHaveClass("px-8");
+  it("leaves the numbers where they are and fades the actions in after them", () => {
+    const { container, rerender } = render(<ResponseView status="streaming" text="Half a reply" metrics={{ live: true }} onRetry={() => undefined} />);
+    const row = container.querySelector("dl")!.parentElement!;
+    expect(row.children).toHaveLength(1);
+    expect(screen.queryByRole("button")).toBeNull();
+    const before = row.className;
 
-    rerender(<ResponseView status="done" text="Half a reply, then the rest." footer={footer} onRetry={() => undefined} />);
-    const actions = container.querySelector("[data-reply-actions]");
-    expect(actions).not.toHaveAttribute("aria-hidden");
+    rerender(<ResponseView status="done" text="Half a reply, then the rest." metrics={{ duration: 1200 }} onRetry={() => undefined} />);
+    expect(container.querySelector("dl")!.parentElement).toBe(row);
+    expect(row.className).toBe(before);
+    expect(row.firstElementChild?.tagName).toBe("DL");
+    const actions = row.lastElementChild;
+    // Taken out of the line's height, so a line of numbers is no higher with them than before.
+    expect(actions).toHaveClass("-my-6");
     expect(actions).toHaveClass("starting:opacity-0", "reduced:transition-none");
-    expect(actions?.className).not.toMatch(/-ml-/);
     expect(actions).toContainElement(screen.getByRole("button", { name: "Copy response" }));
     expect(actions).toContainElement(screen.getByRole("button", { name: "Retry" }));
-    expect(container.querySelector("dl")?.parentElement).toHaveClass("px-8");
-  });
-
-  it("holds one place for a reply without Retry", () => {
-    const { container } = render(<ResponseView status="pending" footer={<ResponseMetrics live />} />);
-    expect(container.querySelector("[data-reply-actions]")?.querySelectorAll(".size-32")).toHaveLength(1);
   });
 });

@@ -39,7 +39,7 @@ describe("provisioned keys", () => {
     await user.click(within(await screen.findByRole("dialog", { name: "Claim ada-laptop" })).getByRole("button", { name: "Claim key" }));
 
     const reveal = await screen.findByRole("dialog", { name: "Key claimed" });
-    expect(within(reveal).getByText("Copy the key now: it's shown once, and Kaeso keeps only a hash of it.")).toBeInTheDocument();
+    expect(within(reveal).getByText("Kaeso keeps only a hash of it, so nobody can look it up later.")).toBeInTheDocument();
     expect(within(reveal).getAllByText(createdKey().secret).length).toBeGreaterThan(0);
     expect(requests("POST", CLAIM).map((r) => r.params.provision)).toEqual(["kprov_mine"]);
     await user.keyboard("{Escape}");

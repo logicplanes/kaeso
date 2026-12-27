@@ -283,6 +283,6 @@ export function useThreads(
 
   const busy = threads.some((t) => t.turns.some((x) => isLive(x.response)));
   // The last prompt's turns, which Edit takes back once no reply is arriving.
-  const editable: ReadonlySet<string> = new Set(busy ? [] : lastSend);
+  const editable: ReadonlySet<string> = new Set(lastSend);
   return { threads, busy, editable, send, retry, stop, cancel, add, remove, clear, restore, takeLast, putBack };
 }

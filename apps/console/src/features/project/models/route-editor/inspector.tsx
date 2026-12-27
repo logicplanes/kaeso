@@ -20,7 +20,7 @@ import {
   Textarea,
   icons,
 } from "@logicplanes/kaeso-ui";
-import { FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
+import { FlowCanvas } from "@logicplanes/kaeso-ui/flow-canvas";
 import { retriesLabel } from "../../settings/retries-row";
 import { ModelPicker, type ModelPickerOption, type ModelPickerProvider } from "@logicplanes/kaeso-ui/playground";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
@@ -228,7 +228,7 @@ function RemoveMenu({ ctx, step }: { ctx: InspectorContext; step: DraftStep }) {
 export function ModelPanel({ ctx, step }: { ctx: InspectorContext; step: DraftModel }) {
   const set = (change: Partial<DraftModel>, coalesce?: string) => update(ctx, step, (s) => ({ ...s, ...change }), coalesce);
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.model()}
       description={t("models.route.modelHint", "Calls a model; when it fails as checked below, its fallback takes over.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -296,7 +296,7 @@ export function ModelPanel({ ctx, step }: { ctx: InspectorContext; step: DraftMo
           ...[0, 1, 2, 3].map((n) => ({ value: String(n), label: retriesLabel(n) })),
         ]}
       />
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
 
@@ -488,7 +488,7 @@ function blankRule(field: RouteRule["field"], id: string): DraftRule {
 export function ConditionPanel({ ctx, step }: { ctx: InspectorContext; step: DraftCondition }) {
   const set = (change: (s: DraftCondition) => DraftCondition) => update(ctx, step, change);
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.condition()}
       description={t("models.route.conditionHint", "Requests that match the rules take Then; every other request takes Else.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -543,7 +543,7 @@ export function ConditionPanel({ ctx, step }: { ctx: InspectorContext; step: Dra
           {t("models.route.addRule", "Add rule")}
         </Button>
       )}
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
 
@@ -552,7 +552,7 @@ export function SplitPanel({ ctx, step }: { ctx: InspectorContext; step: DraftSp
   const total = step.branches.reduce((n, b) => n + b.weight, 0);
   const headerIssue = step.header.trim() ? headerProblem(step.header) : undefined;
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.split()}
       description={t("models.route.splitHint", "Sends each request down one branch, by the branches' weights.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -639,7 +639,7 @@ export function SplitPanel({ ctx, step }: { ctx: InspectorContext; step: DraftSp
           )}
         </div>
       )}
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
 
@@ -651,7 +651,7 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
   const current = numbers?.by === step.by ? numbers : undefined;
   const sampled = SAMPLED.has(step.by);
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.best()}
       description={t("models.route.bestHint", "Sends each request down the branch that is best right now.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -732,7 +732,7 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
           )}
         </div>
       )}
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
 
@@ -746,7 +746,7 @@ export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: Draf
   const timeoutOff = step.timeout_ms < CLASSIFY_TIMEOUT.min || step.timeout_ms > CLASSIFY_TIMEOUT.max;
   const tokensOff = step.max_input_tokens < CLASSIFY_TOKENS.min || step.max_input_tokens > CLASSIFY_TOKENS.max;
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.classify()}
       description={t("models.route.classifyHint", "Asks a decision model which label fits each request and takes that label's branch.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -908,7 +908,7 @@ export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: Draf
       <Text variant="small" tone="secondary">
         {t("models.route.classify.cacheHint", "A request with the same text reuses its label for a while without asking again.")}
       </Text>
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
 
@@ -949,7 +949,7 @@ export function AliasPanel({
     },
   ];
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={t("models.route.alias", "Alias")}
       description={t("models.route.aliasHint", "Apps send its name as model, and the route picks the model that answers.")}
     >
@@ -991,6 +991,6 @@ export function AliasPanel({
         </Text>
         <CodeBlock tabs={tabs} collapseAfter={0} wrap="phone" />
       </div>
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }

@@ -3,12 +3,12 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Attachments: {
     description:
-      "The files sent with a prompt, in a row that wraps: an image as a 64px thumbnail, a PDF, audio or any other file as a pill with its name. In the composer each has a remove button; above a sent prompt they line up at the end, over its bubble.",
+      "Deprecated: the next minor release removes it from the package. The files sent with a prompt, in a row that wraps: an image as a picture, any other file as a tile of the same height with its name and kind. `Composer` draws them while they wait, `UserMessage` over a sent prompt.",
     props: {
       align: "Where the row lines up: the start (in the composer) or the end (above a sent prompt).",
       "aria-label": 'The list\'s accessible name ("Attachments" by default).',
       items: "The files: an id, the name, the media type and, for an image, a `blob:` or `data:` URL to draw it from.",
-      onRemove: "Removes a file by its id: a remove button on each thumbnail and pill, named after the file.",
+      onRemove: "Removes a file by its id: a remove button on each picture and tile, named after the file.",
     },
   },
   CompareGrid: {
@@ -28,23 +28,24 @@ export const docs = {
   },
   Composer: {
     description:
-      "The prompt box: a text box that grows with what is written up to `maxRows`, then scrolls, its edge fading where more lines wait; under it a row with the caller's actions at the start and a round Send arrow at the end, which becomes a Stop square while a response streams. Enter sends and Shift Enter adds a line (`submitOn`); ⌘ Enter or Ctrl Enter also sends. On a touch screen Enter adds a line and the button sends. A click anywhere in the box, the button row included, puts the cursor in the text.",
+      "The prompt box: a text box that grows with what is written up to `maxRows`, then scrolls, its edge fading where more lines wait; under it a row with the caller's actions at the start and a round Send arrow at the end, which becomes a Stop square while a response streams. Enter sends and Shift Enter adds a line (`submitOn`); ⌘ Enter or Ctrl Enter also sends. On a touch screen Enter adds a line and the button sends. A click anywhere in the box, the button row included, puts the cursor in the text, and a click on Send, Stop or Attach leaves it there.",
     props: {
       accept: "The file types the Attach button offers, as an `accept` attribute (`image/*,application/pdf`).",
       actions: "Controls at the start of the button row: parameters, clear. Ghost and secondary buttons there take tones made for the composer's surface.",
       attachLabel: 'The Attach button\'s name and tooltip ("Attach files" by default).',
-      attachments: "Files waiting to go with the prompt, drawn above the text box; with any, Send works without text.",
+      attachments: "Files waiting to go with the prompt, drawn above the text box; with any, Send works without text. More than two rows of them scroll.",
       "aria-label": 'The text box\'s accessible name ("Prompt" by default).',
       autoFocus: "Focuses the composer when it appears.",
       clearOnSubmit: "Clears an uncontrolled composer after Send (true by default).",
       defaultValue: "The message on first render.",
       disabled: "Turns it off: it can't be used, and it looks dimmed.",
+      disabledReason: "Why it is off: in the placeholder's place, and on Send.",
       loading: "The prompt is being sent: Send shows a spinner.",
       maxRows: "Lines before the text box scrolls (10 by default).",
       name: "The field name the value is sent under in a form.",
       onStop: "Stop: the button while `streaming`.",
       onAttach:
-        "Takes files: an Attach button at the start of the button row, files dropped anywhere on the composer (its outline darkens while they hover) and files pasted into the text box. Check their type and size here and say what was refused.",
+        "Takes files: an Attach button at the start of the button row, files dropped anywhere on the composer (it says so while they are over it) and files pasted into the text box. Check their type and size here and say what was refused.",
       onRemoveAttachment: "Removes a waiting file by its id.",
       onSubmit:
         "Send: the Send button, Enter in the text box (see `submitOn`), or ⌘ Enter (Ctrl Enter). Not called for a prompt that is empty or only spaces, while disabled, sending or streaming, or while an input method is composing.",
@@ -53,7 +54,7 @@ export const docs = {
       size: "The composer's height.",
       stopLabel: 'The Stop button\'s name and tooltip, while a response streams ("Stop" by default).',
       streaming:
-        "A response is arriving: Send becomes Stop. The text box stays editable for the next prompt; Enter waits, and the text box's description says to stop the response to send.",
+        "A response is arriving: Send becomes Stop. The text box stays editable for the next prompt; Enter waits, and says beside Stop that the response has to be stopped first.",
       submitLabel: 'The Send button\'s name and tooltip ("Send" by default).',
       submitOn:
         'The key that sends from the text box. `"enter"` (default): Enter sends and Shift Enter adds a line; on a touch screen Enter adds a line and the Send button sends. `"mod-enter"`: Enter adds a line and only ⌘ Enter (Ctrl Enter) sends. ⌘ Enter and Ctrl Enter send with either.',
@@ -77,7 +78,8 @@ export const docs = {
         "The answers in question order: a yes probability, a chosen option index with a probability per option, a score with a probability per level, a box's four edges from 0 to 1, or a refusal with its reason. A probability left out reads “Not given”; a missing answer reads “No answer”.",
       "aria-label": 'The response\'s accessible name ("GPT-6 Luna response" in a comparison). Defaults to "Response" in the provider\'s language.',
       error: 'Why the call failed, shown under "No answers" with status "error".',
-      footer: "Under the answers, after Retry: the call's metrics.",
+      actions: "More to do with the answers, such as opening the call in the request log: after Retry, or in the message when it failed.",
+      footer: "Under the answers, before their actions: the call's metrics.",
       image: "The image a box question was asked about: the box is drawn on it, and its edges stay as numbers under it.",
       maxBars:
         "Bars shown per question before “Show all” (8 by default): the most likely ones and the answer's, in their order, so a choice of 200 options stays short.",
@@ -94,7 +96,8 @@ export const docs = {
       "aria-label": 'The response\'s accessible name ("GPT Image 2 response" in a comparison). Defaults to "Response" in the provider\'s language.',
       error: 'Why it failed, shown under "No response" with status "error".',
       expected: "How many images to hold room for while they are made.",
-      footer: "Under the response, after Retry: its metrics.",
+      actions: "More to do with the response, such as opening it in the request log: after Retry, or in the message when it failed.",
+      footer: "Under the response, before its actions: its metrics.",
       items:
         "The files: where to show or play each from (`blob:`, `data:` or a same-origin link), the file name it downloads under, and a label in the reader's language that Download and screen readers say.",
       kind: "What the model makes: images, audio or a video.",
@@ -202,7 +205,7 @@ export const docs = {
   },
   Reasoning: {
     description:
-      "Used inside Kaeso; no component to choose. A model's reasoning behind a quiet disclosure, closed by default: a chevron, then “Thought for 4.2 s” when it is done, or “Thinking” with the latest line beside it while it streams. Opened, the reasoning reads in small secondary text under the title, beside a line under the chevron. The Playground and the request log (ConversationView) show reasoning with it.",
+      "Used inside Kaeso; no component to choose. A model's reasoning behind a quiet disclosure, closed by default: “Thought for 4.2 s” when it is done, or “Thinking” with the latest line beside it while it streams. The Playground and the request log (ConversationView) show reasoning with it.",
     props: {
       children: "What the open disclosure shows in place of `text`, such as why the reasoning can't be shown.",
       defaultOpen: "Whether it starts open.",
@@ -217,7 +220,7 @@ export const docs = {
   },
   ResponseMetrics: {
     description:
-      'A response\'s numbers on one line: time to first token, total time, tokens ("412 in · 168 out"), reasoning tokens, cost with the decimals it was given, as request logs show it. Tabular figures, labels in tertiary text, the same gap between items. Only what is known is shown: while `live` that is the first token and a quietly counting Total, and the rest joins at the end, so no placeholder or empty room sits between items. Empty before a response, keeping its height.',
+      'Used inside Kaeso; no component to choose: give `metrics` to ResponseView. A response\'s numbers: time to first token, total time, tokens ("412 in · 168 out"), reasoning tokens, cost with the decimals it was given, as request logs show it. Only what is known is shown: while `live` that is the first token and a quietly counting Total, and the rest joins at the end, so no placeholder or empty room sits between items. Empty before a response, keeping its height.',
     props: {
       costKnown: 'False when the model has no price for what it made: the cost reads "Unknown" (true by default).',
       cost: 'USD as a decimal string, shown with its own decimals (two at least, six at most): "0.004213" reads "$0.004213", "1.2311" reads "$1.2311", zero reads "$0" and less than a millionth reads "< $0.000001".',
@@ -235,15 +238,17 @@ export const docs = {
   },
   ResponseView: {
     description:
-      'A model\'s response as it arrives: nothing until the first token, then Markdown text for reading (15/22) that grows as it streams; the reasoning summary in a "Thinking" disclosure (closed by default, live while it streams); and calm states for a stop, a cut-off reply or a failure, which shows its error in place. Text sits 12px in, code and tables on the edge; screen readers hear when a response finishes or stops.',
+      "What a model answered, while it arrives and after: its reasoning behind a quiet line, the text as Markdown, the numbers and what one can do with it underneath. A stop, a cut-off or a failure says so in place.",
     props: {
       "aria-label": 'The response\'s accessible name ("GPT-5 response" in a comparison). Defaults to "Response" in the provider\'s language.',
       defaultReasoningOpen: "Whether the reasoning starts expanded.",
       error:
         'Why the reply failed, shown under "No response" with status "error": the gateway\'s message in the reader\'s language; `code` spans render as code.',
-      footer: "Under the response, after Copy and Retry on their row: its metrics.",
+      actions: "More to do with the response, such as opening it in the request log: after Copy and Retry, or in the message when it failed.",
+      footer: "Anything else under the response, after its metrics.",
       incompleteReason:
         'Why the model cut the reply off, with status "incomplete": `max_output_tokens` reads "Stopped at the output limit", `content_filter` names the filter.',
+      metrics: "The response's numbers, as `ResponseMetrics` takes them: times, tokens and cost. What isn't known yet is left out.",
       onReasoningOpenChange: "Called when the reasoning is expanded or collapsed.",
       onRetry: "Sends the turn again: a Retry button after a stop, a cut-off reply or an error, and a quiet Retry circle under a finished reply.",
       reasoning: 'The reasoning summary so far, as Markdown. A "Thinking" disclosure shows it, closed by default.',

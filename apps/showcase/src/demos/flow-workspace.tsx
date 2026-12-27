@@ -6,14 +6,13 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "FlowWorkspace",
   description: "The body of a route editor: the canvas fills the panel under the page header, with an inspector on the right that edits what is selected.",
-  group: "Requests and routes",
+  moved: {
+    to: "flow-canvas",
+    says: "FlowWorkspace is deprecated: the next minor release removes it. FlowCanvas takes the inspector itself.",
+  },
   entry: "flow-canvas",
   import: "FlowWorkspace",
   barrel: false,
-  a11y: [
-    "The inspector is a complementary region named by `panelLabel`; each panel inside it is a region named by its heading.",
-    "From 1024px the inspector scrolls on its own beside the canvas; below, it follows a 400px canvas and the page scrolls.",
-  ],
 };
 
 export const examples = [

@@ -19,7 +19,10 @@ const edges: [string, string][] = [
 export const meta = {
   title: "Flow",
   description: "A node-and-connector diagram for the route: app → Kaeso → provider and model.",
-  group: "Requests and routes",
+  moved: {
+    to: "flow-canvas",
+    says: "Flow is deprecated: the next minor release removes it. FlowCanvas draws a route in a page too, when it is read only.",
+  },
   entry: "flow",
   import: "Flow",
 };

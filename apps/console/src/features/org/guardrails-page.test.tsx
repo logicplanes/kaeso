@@ -112,7 +112,7 @@ describe("guardrails", () => {
     await retype(user, within(dialog).getByLabelText("Timeout"), "500");
     await user.click(within(dialog).getByRole("radio", { name: /Let it through/ }));
     await user.click(within(dialog).getByRole("button", { name: "Add guardrail" }));
-    expect(await screen.findByRole("textbox", { name: "Key for PII check" })).toHaveTextContent("whsec_abc123");
+    expect(await screen.findByRole("textbox", { name: "Secret for PII check" })).toHaveTextContent("whsec_abc123");
     expect(requests("POST", LIST).map((r) => r.body)).toEqual([
       {
         kind: "http",
@@ -202,8 +202,8 @@ describe("guardrails", () => {
     await menuOf(user, "PII check");
     await user.click(await screen.findByRole("menuitem", { name: "New secret" }));
     const dialog = await screen.findByRole("dialog", { name: "New signing secret" });
-    expect(within(dialog).getByRole("textbox", { name: "Key for PII check" })).toHaveTextContent("whsec_new");
-    await user.click(within(dialog).getByRole("button", { name: "Copy key" }));
+    expect(within(dialog).getByRole("textbox", { name: "Secret for PII check" })).toHaveTextContent("whsec_new");
+    await user.click(within(dialog).getByRole("button", { name: "Copy secret" }));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "New signing secret" })).not.toBeInTheDocument();
   });

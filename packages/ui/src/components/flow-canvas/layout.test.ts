@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NODE_H, NODE_W, SLOT, STUB, layoutFlow, type FlowCanvasEdge, type FlowCanvasNode, type Placed } from "./layout.js";
+import { NODE_H, NODE_W, SLOT_H, SLOT_W, STUB, layoutFlow, type FlowCanvasEdge, type FlowCanvasNode, type Placed } from "./layout.js";
 
 const model = (id: string, children: FlowCanvasEdge[] = []): FlowCanvasNode => ({ id, kind: "Model", title: id, terminal: true, children });
 const fallback = (node?: FlowCanvasNode): FlowCanvasEdge => ({
@@ -53,7 +53,7 @@ function invariants(root: FlowCanvasNode) {
   for (const p of all) {
     if (!p.parent) continue;
     const parent = l.items.get(p.parent)!;
-    const under = p.kind === "slot" && parent.node?.terminal ? NODE_H + STUB : NODE_H + 96 + (p.kind === "slot" ? (NODE_H - SLOT) / 2 : 0);
+    const under = p.kind === "slot" && parent.node?.terminal ? NODE_H + STUB : NODE_H + 64 + (p.kind === "slot" ? (NODE_H - SLOT_H) / 2 : 0);
     expect(p.y, `${p.key} sits under ${parent.key}`).toBe(parent.y + under);
   }
   return l;
@@ -63,19 +63,19 @@ describe("layoutFlow", () => {
   it("puts a single model under the start and ends there", () => {
     const l = invariants(start(model("gpt-5")));
     expect(item(l, "start")).toMatchObject({ x: 0, y: 0, w: NODE_W, h: NODE_H, level: 0 });
-    expect(item(l, "gpt-5")).toMatchObject({ x: 0, y: 176, level: 1, parent: "start" });
-    expect(l.wires.map((w) => [w.from, w.to, w.d])).toEqual([["start", "gpt-5", "M0 80V176"]]);
-    expect(l.wires[0]!.insertAt).toEqual({ x: 0, y: 128 });
-    expect(l.bounds).toEqual({ minX: -120, maxX: 120, minY: 0, maxY: 256 });
+    expect(item(l, "gpt-5")).toMatchObject({ x: 0, y: 120, level: 1, parent: "start" });
+    expect(l.wires.map((w) => [w.from, w.to, w.d])).toEqual([["start", "gpt-5", "M0 56V120"]]);
+    expect(l.wires[0]!.at).toEqual({ x: 0, y: 88 });
+    expect(l.bounds).toEqual({ minX: -104, maxX: 104, minY: 0, maxY: 176 });
   });
 
   it("places an open fallback slot just under its model, joined by a short dashed line", () => {
     const l = invariants(start(model("gpt-5", [fallback()])));
     const slot = item(l, "gpt-5::fb-open");
-    expect(slot).toMatchObject({ kind: "slot", x: 0, w: SLOT, level: 2 });
-    expect(slot.y).toBe(176 + NODE_H + STUB);
+    expect(slot).toMatchObject({ kind: "slot", x: 0, w: SLOT_W, h: SLOT_H, level: 2 });
+    expect(slot.y).toBe(120 + NODE_H + STUB);
     const wire = l.wires.find((w) => w.to === slot.key)!;
-    expect(wire).toMatchObject({ d: "M0 256V288", variant: "fallback", labelAt: null, insertAt: null });
+    expect(wire).toMatchObject({ d: "M0 176V196", variant: "fallback", at: null });
   });
 
   it("continues a fallback chain down from its model, in the order the models are tried", () => {
@@ -84,26 +84,26 @@ describe("layoutFlow", () => {
     const b = item(l, "claude-sonnet-4-5");
     const c = item(l, "llama-3-3-70b");
     expect([a.x, b.x, c.x]).toEqual([0, 0, 0]);
-    expect([a.y, b.y, c.y]).toEqual([176, 352, 528]);
+    expect([a.y, b.y, c.y]).toEqual([120, 240, 360]);
     expect([a.level, b.level, c.level]).toEqual([1, 2, 3]);
     const wire = l.wires.find((w) => w.to === b.key)!;
-    expect(wire).toMatchObject({ d: "M0 256V352", variant: "fallback", labelAt: { x: 0, y: 278 }, insertAt: { x: 0, y: 332 } });
-    expect(l.bounds).toEqual({ minX: -NODE_W / 2, maxX: NODE_W / 2, minY: 0, maxY: 608 });
+    expect(wire).toMatchObject({ d: "M0 176V240", variant: "fallback", at: { x: 0, y: 208 } });
+    expect(l.bounds).toEqual({ minX: -NODE_W / 2, maxX: NODE_W / 2, minY: 0, maxY: 416 });
   });
 
   it("keeps the branches of a fallback under it", () => {
     const l = invariants(start(model("gpt-5", [fallback(condition("images", model("claude-sonnet-4-5"), split("ab", [model("a"), model("b"), model("c")])))])));
     const first = item(l, "gpt-5");
     const branching = item(l, "images");
-    expect(branching).toMatchObject({ x: first.x, y: first.y + NODE_H + 96 });
-    for (const key of ["claude-sonnet-4-5", "ab"]) expect(item(l, key).y).toBe(branching.y + NODE_H + 96);
+    expect(branching).toMatchObject({ x: first.x, y: first.y + NODE_H + 64 });
+    for (const key of ["claude-sonnet-4-5", "ab"]) expect(item(l, key).y).toBe(branching.y + NODE_H + 64);
   });
 
   it("keeps a route with fallbacks in every branch as narrow as its widest row of steps", () => {
     const l = invariants(
       start(condition("plan", model("sonnet", [fallback(model("gpt-6"))]), split("ab", [model("haiku", [fallback(model("mini"))]), model("mini-2")]))),
     );
-    expect(l.bounds.maxX - l.bounds.minX).toBe(3 * NODE_W + 2 * 40);
+    expect(l.bounds.maxX - l.bounds.minX).toBe(3 * NODE_W + 2 * 24);
   });
 
   it("centres a condition's branches under it with Then on the left", () => {
@@ -111,20 +111,19 @@ describe("layoutFlow", () => {
     const then = item(l, "gpt-5");
     const otherwise = item(l, "gpt-5-mini");
     expect(then.x).toBe(-otherwise.x);
-    expect(otherwise.x - then.x).toBe(NODE_W + 40);
+    expect(otherwise.x - then.x).toBe(NODE_W + 24);
     const wire = l.wires.find((w) => w.to === "gpt-5")!;
-    expect(wire.d).toBe("M0 256V268Q0 280 -12 280H-128Q-140 280 -140 292V352");
-    expect(wire.labelAt).toEqual({ x: -140, y: 302 });
-    expect(wire.insertAt).toEqual({ x: -140, y: 332 });
+    expect(wire.d).toBe("M0 176V182Q0 194 -12 194H-104Q-116 194 -116 206V240");
+    expect(wire.at).toEqual({ x: -116, y: 216 });
   });
 
-  it("lines up the labels of a fan of three, the straight middle wire's too", () => {
+  it("lines up the words of a fan of three, the straight middle wire's too", () => {
     const l = invariants(start(split("ab", [model("a"), model("b"), model("c")])));
     const middle = item(l, "b");
     expect(middle.x).toBe(item(l, "ab").x);
-    const ys = ["a", "b", "c"].map((key) => l.wires.find((w) => w.to === key)!.labelAt?.y);
+    const ys = ["a", "b", "c"].map((key) => l.wires.find((w) => w.to === key)!.at?.y);
     expect(new Set(ys).size).toBe(1);
-    expect(ys[0]).toBe(302);
+    expect(ys[0]).toBe(216);
   });
 
   it("spreads a split's branches and keeps every route clear of every step", () => {
@@ -162,6 +161,6 @@ describe("layoutFlow", () => {
   it("shows an empty route as the start with an open slot under it", () => {
     const l = layoutFlow({ id: "start", kind: "Start", title: "fast", children: [{ id: "root", addLabel: "Add the first step" }] });
     expect(item(l, "start::root")).toMatchObject({ kind: "slot", x: 0, level: 1 });
-    expect(l.wires.map((w) => w.d)).toEqual(["M0 80V204"]);
+    expect(l.wires.map((w) => w.d)).toEqual(["M0 56V136"]);
   });
 });

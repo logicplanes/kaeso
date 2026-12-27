@@ -227,6 +227,7 @@ describe("PlaygroundPage", () => {
     const select = await screen.findByRole("button", { description: "Model" });
     expect(select).toHaveTextContent("Choose a model");
     expect(screen.getByRole("textbox", { name: "Prompt" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveAttribute("placeholder", "Choose a model");
   });
 
   it("sends the parameters from the link and keeps them in step with it", async () => {
