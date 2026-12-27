@@ -1029,6 +1029,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if case .install(let id) = local { id } else { currentPage?.instance.id }
     }
 
+    var haltedInstall: UUID? {
+        if case .install(let id) = local, currentPage == nil { id } else { nil }
+    }
+
     private var isFrontmost: Bool {
         guard isShowingInstance, let window else { return false }
         return isInFront(window) || window.attachedSheet != nil

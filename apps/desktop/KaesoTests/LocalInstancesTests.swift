@@ -80,6 +80,35 @@ final class LocalInstancesTests: XCTestCase {
         XCTAssertEqual(locals.place(for: id, starting: true), .console(id, nil))
     }
 
+    func testOneStartedInTheTerminalOpensWhereItSaidThatItIsStopped() async {
+        var halted: UUID?
+        locals.halted = { halted }
+        await found(("local", "stopped", 8080, nil), ("work", "stopped", 8081, nil))
+        halted = store.instances[0].id
+        await found(("local", "stopped", 8080, nil), ("work", "running", 8081, nil))
+        XCTAssertEqual(places, [])
+        await found(("local", "running", 8080, nil), ("work", "running", 8081, nil))
+        XCTAssertEqual(places, [.console(store.instances[0].id, nil)])
+    }
+
+    func testItsPageNeverSaysStoppedWhileTheConsoleLoads() async {
+        await found(("local", "stopped", 8080, nil))
+        let stage = { [unowned self] in InstallPage.Stage(of: .usual, in: locals.host) }
+        XCTAssertEqual(stage(), .stopped)
+        locals.host.start(.usual)
+        XCTAssertEqual(stage(), .working)
+        await asked(.up(.usual, port: nil))
+        directed.installs = [("local", "running", 8080, nil)]
+        directed.say("second-start")
+        await until("the start ends") { locals.host.works.isEmpty }
+        XCTAssertEqual(stage(), .opening)
+        locals.host.stop(.usual)
+        await asked(.down(.usual))
+        directed.say("did-not-start")
+        await until("the stop fails") { locals.host.works.isEmpty }
+        XCTAssertEqual(stage(), .failed)
+    }
+
     func testOneThatFinishesElsewhereDoesNotTakeTheWindow() async {
         await found(("local", "stopped", 8080, nil))
         shown = store.add(url: URL(string: "https://kaeso.example.com")!).id

@@ -108,7 +108,6 @@ case ("restart", _):
 case ("update", _):
     play("update", for: install) { change(name) { $0.running = true } }
 case ("logs", _):
-    listen()
     for number in 1...200 {
         print(#"{"service":"\#(["gateway", "postgres", "clickhouse"][number % 3])","line":"2026-12-27T18:00:00.000000000Z line \#(number)"}"#)
     }

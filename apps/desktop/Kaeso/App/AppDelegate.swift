@@ -83,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         locals.show = { [weak self] place in self?.show(place) }
         locals.shown = { [weak self] in self?.main?.shownInstance }
         locals.showsSetup = { [weak self] in self?.main?.local == .setUp }
+        locals.halted = { [weak self] in self?.main?.haltedInstall }
         locals.showLogs = { [weak self] instance in
             if let name = instance.install { self?.showLogs(of: name, called: instance.name) }
         }

@@ -62,6 +62,20 @@ final class HelperTests: XCTestCase {
         XCTAssertTrue(taken.withLock { $0 })
     }
 
+    // Closing the window or quitting has to end them at once: the helper goes with the app, and Docker would follow them forever.
+    func testLogsEndAtOnce() async throws {
+        let run = Helper().start(.logs(try XCTUnwrap(InstallName("apptest-logs"))))
+        var asked: ContinuousClock.Instant?
+        for try await piece in run.output {
+            if asked == nil {
+                asked = .now
+                run.cancel()
+            }
+            piece.used()
+        }
+        XCTAssertLessThan(try XCTUnwrap(asked).duration(to: .now), .seconds(4))
+    }
+
     func testCancellingEndsTheCommandWithItsLastWord() async throws {
         let name = try XCTUnwrap(InstallName("apptest-cancel"))
         let run = Helper().start(.up(name, port: nil))

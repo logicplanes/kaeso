@@ -27,7 +27,8 @@ final class Desk: NSObject, HelperService, Sendable {
         if case .reveal(let name) = call.request {
             return reply(Installs.reveal(name) ? 0 : HelperEnd.notStarted)
         }
-        guard let arguments = Arguments.of(call.request), let command = Command(arguments: arguments, language: call.language) else {
+        let isLogs = if case .logs = call.request { true } else { false }
+        guard let arguments = Arguments.of(call.request), let command = Command(arguments: arguments, language: call.language, endsAtInterrupt: isLogs) else {
             return reply(HelperEnd.notStarted)
         }
         let cancelled = state.withLock { state in

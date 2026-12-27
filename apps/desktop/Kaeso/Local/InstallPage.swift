@@ -17,7 +17,15 @@ struct InstallPage: View {
         var openURL: (URL) -> Void
     }
 
-    private enum Stage: Equatable { case working, failed, stopped }
+    // It is `opening` once it runs, for the moment until its console shows.
+    enum Stage: Equatable {
+        case working, failed, opening, stopped
+
+        @MainActor
+        init(of name: InstallName, in host: LocalHost) {
+            self = if host.works[name] != nil { .working } else if host.troubles[name] != nil { .failed } else if host[name]?.state.answers == true { .opening } else { .stopped }
+        }
+    }
 
     var body: some View {
         LocalColumn {
@@ -28,10 +36,7 @@ struct InstallPage: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: stage)
     }
 
-    private var stage: Stage {
-        if host.works[name] != nil { return .working }
-        return host.troubles[name] == nil ? .stopped : .failed
-    }
+    private var stage: Stage { Stage(of: name, in: host) }
 
     @ViewBuilder
     private var content: some View {
@@ -49,6 +54,8 @@ struct InstallPage: View {
             } else {
                 FailureBody(words: words(for: trouble.failure), act: perform)
             }
+        } else if stage == .opening {
+            LocalHead(picture: .working, title: String(localized: "Opening “\(title)”"), text: String(localized: "“\(title)” is running on this Mac."))
         } else {
             Stopped(title: title, dockerIsOff: host.check?.docker.state == .stopped, engine: host.check?.engine, start: { host.start(name) }, switchInstance: act.switchInstance)
         }

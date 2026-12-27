@@ -9,6 +9,7 @@ final class Command: Sendable {
     private let ending: Task<Int32, Never>
     private let signal: @Sendable (Int32) -> Void
     private let cancelled = OSAllocatedUnfairLock(initialState: false)
+    private let endsAtInterrupt: Bool
 
     // The command ends within a few seconds of losing its input; one that doesn't is asked, then made to.
     static let patience: Duration = .seconds(8)
@@ -22,7 +23,8 @@ final class Command: Sendable {
         return URL.applicationSupportDirectory.appending(path: "Kaeso")
     }
 
-    init?(arguments: [String], language: HelperCall.Language, program: URL = Command.bundled) {
+    // `endsAtInterrupt` is for a command that doesn't look at its input. Any other signal leaves its Docker processes behind.
+    init?(arguments: [String], language: HelperCall.Language, program: URL = Command.bundled, endsAtInterrupt: Bool = false) {
         let process = Process()
         let input = Pipe()
         let output = Pipe()
@@ -41,6 +43,7 @@ final class Command: Sendable {
         do { try process.run() } catch { return nil }
         let pid = process.processIdentifier
         self.input = input.fileHandleForWriting
+        self.endsAtInterrupt = endsAtInterrupt
         ending = Task {
             for await status in ended { return status }
             return HelperEnd.notStarted
@@ -68,6 +71,7 @@ final class Command: Sendable {
         }
         guard first else { return }
         try? input.close()
+        if endsAtInterrupt { signal(SIGINT) }
         Task { [signal] in
             try? await Task.sleep(for: Self.patience)
             signal(SIGTERM)

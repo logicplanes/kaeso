@@ -53,6 +53,8 @@ final class LocalInstances {
     // The instance the window shows, and whether it shows the page that sets one up.
     var shown: () -> UUID? = { nil }
     var showsSetup: () -> Bool = { false }
+    // The install whose own page stands in the window, with no console on its way.
+    var halted: () -> UUID? = { nil }
     var forget: (Instance) -> Void = { _ in }
     var showLogs: (Instance) -> Void = { _ in }
     var confirmDelete: (Instance, @escaping @MainActor () -> Void) -> Void = { _, _ in }
@@ -83,6 +85,10 @@ final class LocalInstances {
         let names = Set(installs.map(\.name))
         for instance in store.instances {
             if let name = instance.install, !names.contains(name), host.works[name] == nil { store.leave(instance.id) }
+        }
+        // Someone started it elsewhere, such as in a terminal.
+        if let id = halted(), let name = store[id]?.install, host.works[name] == nil, host.troubles[name] == nil, installs.contains(where: { $0.name == name && $0.state.answers }) {
+            show(.console(id, nil))
         }
     }
 
