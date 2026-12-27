@@ -195,7 +195,7 @@ export function NewEvalDialog({
           error={err("dataset_id")}
         />
         <div className="mt-8 flex flex-col gap-16">
-          <Text variant="caption" tone="tertiary">
+          <Text as="h3" variant="body-lg" weight="semibold">
             {t("project.evals.candidates", "Candidates")}
           </Text>
           {candidates.map((c, i) => {
@@ -274,7 +274,7 @@ export function NewEvalDialog({
           {err("candidates") && <Text tone="danger">{err("candidates")}</Text>}
         </div>
         <div className="mt-8 flex flex-col gap-16">
-          <Text variant="caption" tone="tertiary">
+          <Text as="h3" variant="body-lg" weight="semibold">
             {t("project.evals.scorers", "Scorers")}
           </Text>
           {scorers.map((s, i) => (

@@ -146,7 +146,7 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
       </div>
       {used.length > 0 && (
         <div className="flex flex-col gap-16">
-          <Text variant="caption" tone="tertiary">
+          <Text as="h3" variant="body-lg" weight="semibold">
             {t("project.prompts.variables", "Variables")}
           </Text>
           {used.map((name, i) => (

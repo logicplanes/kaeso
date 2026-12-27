@@ -162,11 +162,9 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           (s: McpServerView) => s,
           (s: McpServerView) =>
             s.projects.length ? (
-              <Tooltip content={projectNames(s, all)}>
-                <Text variant="small" tone="secondary" truncate>
-                  {projectNames(s, all)}
-                </Text>
-              </Tooltip>
+              <Text variant="small" tone="secondary" truncate>
+                {projectNames(s, all)}
+              </Text>
             ) : (
               <Text variant="small" tone="tertiary">
                 {t("orgHome.noProject", "No project")}

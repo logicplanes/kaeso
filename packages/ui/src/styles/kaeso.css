@@ -578,15 +578,23 @@
 }
 
 @utility markdown-text-inset {
-  & > :not(.rounded-group, :has(> table), :has(> button)) {
+  /* A table's rules run the column's full width; its cells hang 12px in, on the text's edge. */
+  & > :not([data-wide]),
+  & > [data-wide] :is(th, td) {
     padding-inline: 12px;
   }
-  /* A table's rules run the column's full width; its first and last cells hang 12px in, on the text's edge. */
-  & > :has(> table) :is(th, td):first-child {
-    padding-inline-start: 12px;
+}
+
+/* One right edge for text, code and tables; only what needs more room runs on to the column's end. */
+@utility markdown-blocks {
+  & > * {
+    max-width: var(--container-prose);
+    outline: none;
   }
-  & > :has(> table) :is(th, td):last-child {
-    padding-inline-end: 12px;
+  & > [data-wide] {
+    width: fit-content;
+    min-width: min(100%, var(--container-prose));
+    max-width: 100%;
   }
 }
 
@@ -1285,6 +1293,11 @@
 }
 
 @utility cell-fit {
+  /* Room for the ring of what stands in the cell, which truncate's "hidden" cuts off. */
+  &.truncate {
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
   & > * {
     max-width: 100%;
   }

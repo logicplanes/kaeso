@@ -147,7 +147,7 @@ function details(news: WhatsNewView | undefined, installedWith: UpdatesView["ins
 function SectionHead({ id, title, action }: { id: string; title: string; action?: ReactNode }) {
   return (
     <div data-line-end="" className="flex items-center justify-between gap-16">
-      <Text as="h2" id={id} variant="caption" tone="tertiary">
+      <Text as="h2" id={id} variant="body-lg" weight="semibold">
         {title}
       </Text>
       {action}
@@ -279,13 +279,13 @@ function Colophon() {
         ))}
       </Text>
       <div className="flex flex-col items-center gap-4">
-        <Text as="p" variant="small" tone="tertiary" className="text-balance">
+        <Text as="p" variant="small" tone="secondary" className="text-balance">
           {t("account.about.licensed", "Kaeso is open-source software under the MIT License.")}
         </Text>
-        <Text as="p" variant="small" tone="tertiary" className="text-balance">
+        <Text as="p" variant="small" tone="secondary" className="text-balance">
           {t("account.about.typeset", "Set in Inter and Geist Mono, with icons drawn for Kaeso.")}
         </Text>
-        <Text as="p" variant="small" tone="tertiary">
+        <Text as="p" variant="small" tone="secondary">
           {COPYRIGHT}
         </Text>
       </div>

@@ -56,7 +56,7 @@ export function UsageCost({ row, money }: { row: UsageRow; money: Money }) {
     <span className="flex min-w-0 max-w-full flex-col items-end">
       <Text tabular>{money.period(row.converted_cost)}</Text>
       <Tooltip content={t("kaeso.usage.unpricedHint", "{requests}; the amount leaves them out.", { requests: full })}>
-        <Text variant="caption" tone="tertiary" tabular truncate tabIndex={0} aria-label={full} className="max-w-full focus-ring">
+        <Text variant="small" tone="secondary" tabular truncate tabIndex={0} aria-label={full} className="max-w-full focus-ring">
           {t("kaeso.usage.unpricedShort", "+{count} unknown", { count: formatNumber(row.unpriced) })}
         </Text>
       </Tooltip>

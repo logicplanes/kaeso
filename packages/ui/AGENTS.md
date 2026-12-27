@@ -105,6 +105,7 @@ A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower tha
 | A dialog that opens fresh every time     | `DialogScope` around the component that keeps its state                                                                                                                                  |
 | Feedback after an action                 | `toast()`, with Undo for reversible actions                                                                                                                                              |
 | A secret shown once                      | `SecretReveal`                                                                                                                                                                           |
+| A word, a sentence, a figure             | `Text`: `body` for names and values, `small` with `tone="secondary"` for the line under them, `truncate` for one line; a heading is `as="h2"` with a title size, never `Heading`         |
 | Numbers at a glance                      | `StatGroup` with `Stat variant="tile"`; over time: `TimeseriesChart`                                                                                                                     |
 | Nothing to show yet                      | `Empty` with one action; as `List`/`DataTable` `empty` where the list would be                                                                                                           |
 

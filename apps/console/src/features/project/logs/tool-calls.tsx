@@ -400,7 +400,7 @@ function phoneToolColumns({
       (_v, r) => (
         <span className="flex min-w-0 flex-col items-end gap-2">
           <Status tone={statusOf(r.status).tone}>{statusOf(r.status).label}</Status>
-          <Text variant="small" tone="tertiary" tabular>
+          <Text variant="small" tone="secondary" tabular>
             {timeTaken(r.duration_ms)}
           </Text>
         </span>

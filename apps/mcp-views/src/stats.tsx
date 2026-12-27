@@ -15,7 +15,6 @@ import {
   formatUSD,
   setFormatTimeZone,
 } from "@logicplanes/kaeso-ui/format";
-import { Heading } from "@logicplanes/kaeso-ui/heading";
 import { LocaleProvider, loadUiMessages, type UiMessages } from "@logicplanes/kaeso-ui/i18n";
 import { icons } from "@logicplanes/kaeso-ui/icon";
 import { Logo } from "@logicplanes/kaeso-ui/logo";
@@ -145,7 +144,7 @@ function Totals({ stats }: { stats: Stats | null }) {
           <Text variant="title" weight="semibold" tabular truncate>
             {loading ? <Skeleton shape="line" className="w-64" /> : item.value}
           </Text>
-          <Text variant="small" tone="tertiary" truncate>
+          <Text variant="small" tone="secondary" truncate>
             {item.detail ?? "\u00a0"}
           </Text>
         </div>
@@ -252,9 +251,9 @@ function Title({ stats, range }: { stats: Stats | null; range: Range }) {
   const period = stats ? `${rangeWords(range)} · ${formatDateRange(stats.from, stats.to)}` : rangeWords(range);
   return (
     <div className="mx-24 flex min-w-0 flex-col gap-4">
-      <Heading level={1} size="title">
+      <Text as="h1" variant="title">
         {t("stats.title", "Usage")}
-      </Heading>
+      </Text>
       <Text variant="small" tone="secondary" truncate>
         {scope ? `${scope} · ${period}` : period}
       </Text>

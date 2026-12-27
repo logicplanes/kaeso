@@ -348,7 +348,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
       <DialogScope open={archiving}>
         <ArchiveDialog org={org} project={project} source={s} open={archiving} onOpenChange={setArchiving} onArchived={onClose} />
       </DialogScope>
-      <Text variant="small" tone="tertiary">
+      <Text variant="small" tone="secondary">
         {t("project.sources.kindFooter", "Reports from {kind}; Kaeso is never in its requests' path, so limits alert but can't stop them.", {
           kind: kindName(s.kind),
         })}

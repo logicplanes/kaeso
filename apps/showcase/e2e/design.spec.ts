@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { open, statesPages, tokens } from "./support";
 
 const SIZES = [...new Set(Object.values(tokens.type).map((s) => `${s.size}px`))];
-const LEADING = [...new Set([...Object.values(tokens.type).map((s) => `${s.lineHeight}px`), "20px", "normal"])];
+// Text read by the paragraph: `readingLeading`, 8px more than its size.
+const READ = (["small", "body", "body-lg"] as const).map((name) => `${tokens.type[name]!.size + 8}px`);
+const LEADING = [...new Set([...Object.values(tokens.type).map((s) => `${s.lineHeight}px`), ...READ, "20px", "normal"])];
 const WEIGHTS = ["400", "500", "600", "480", "580"];
 const DURATIONS = [0, ...Object.values(tokens.motion.duration), tokens.motion.skeleton.duration, tokens.motion.spinner.turn];
 

@@ -68,7 +68,7 @@ describe("a shared link's page", () => {
     expect(screen.getByText("openai/gpt-5.4-mini")).toBeInTheDocument();
     expect(screen.getByText("A read-only view shared from Kaeso, until 13 Nov 2026.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Made with Kaeso/ })).toHaveAttribute("href", "https://kaeso.app");
-    expect(screen.getByRole("link", { name: /^Made with Kaeso/ }).parentElement).toHaveClass("text-caption");
+    expect(screen.getByRole("link", { name: /^Made with Kaeso/ }).parentElement).toHaveClass("text-small");
     expect(screen.getByRole("link", { name: /^Made with Kaeso/ })).toHaveClass("tap-target");
     expect(screen.getByText("Live").parentElement).toBe(screen.getByRole("heading", { level: 1 }).parentElement);
     expect(screen.getByText("Live").parentElement).not.toHaveClass("flex-wrap");

@@ -100,6 +100,8 @@ function compactAccountId(v: string): string {
   return /^[0-9a-f]{32}$/.test(v) ? `${v.slice(0, 8)}…${v.slice(-4)}` : v;
 }
 
+const allNames = (k: CredentialView) => (k.projects.length > 2 ? joined(k.projects.map((p) => p.name)) : undefined);
+
 function assignment(k: CredentialView): string {
   const names = k.projects.map((p) => p.name);
   if (names.length > 0)
@@ -107,11 +109,15 @@ function assignment(k: CredentialView): string {
   return k.is_default ? t("orgHome.everyUnassignedProject", "Every unassigned project") : t("orgHome.noProject", "No project");
 }
 
+/** Every project of a key by name, where its line has room for two and counts the rest. */
 function withProjectNames(k: CredentialView, text: ReactElement) {
-  return k.projects.length > 0 ? <Tooltip content={joined(k.projects.map((p) => p.name))}>{text}</Tooltip> : text;
+  const names = allNames(k);
+  return names ? <Tooltip content={names}>{text}</Tooltip> : text;
 }
 
-type Part = { id: string; label: string | null; value: ReactNode; whole?: string };
+type Part = { id: string; label: string | null; value: ReactNode; whole?: string | undefined };
+
+const folded = (label: string) => t("orgHome.foldedLabel", "{label}:", { label });
 
 /** What a key is, in one line: a screen reader hears what each part means, which a sighted reader sees from its words. */
 function Parts({ parts }: { parts: readonly Part[] }) {
@@ -121,17 +127,33 @@ function Parts({ parts }: { parts: readonly Part[] }) {
         <span key={part.id}>
           {/* Where the line breaks, the dot stays at the end of the first part. */}
           {i > 0 && t("orgHome.partSeparator", " · ").replace(/^ /, "\u00a0")}
-          {part.label && <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: part.label })} </VisuallyHidden>}
-          {part.whole ? (
-            <Tooltip content={part.whole}>
-              <span>{part.value}</span>
-            </Tooltip>
-          ) : (
-            part.value
-          )}
+          {part.label && <VisuallyHidden>{folded(part.label)} </VisuallyHidden>}
+          {part.value}
         </span>
       ))}
     </>
+  );
+}
+
+/** The parts under a key's name. Cut off, the line says all of itself; what a part shortens it says in any case. */
+function PartsLine({ parts }: { parts: readonly Part[] }) {
+  const shortened = parts.some((part) => part.whole);
+  const line = (
+    // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
+    <Text variant="small" tone="secondary" truncate className="relative focus-ring" {...(shortened ? { tabIndex: 0 } : {})}>
+      <Parts parts={parts} />
+    </Text>
+  );
+  if (!shortened) return line;
+  // A part that is no text, such as a link, is no part of what the line says.
+  const whole = parts.flatMap((part) => {
+    const says = part.whole ?? part.value;
+    return typeof says === "string" ? [[part.label && folded(part.label), says].filter(Boolean).join(" ")] : [];
+  });
+  return (
+    <Tooltip content={whole.join(t("orgHome.partSeparator", " · "))} shape="multiline">
+      {line}
+    </Tooltip>
   );
 }
 
@@ -397,7 +419,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             {r.first ? <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="xl" /> : <span aria-hidden className="w-40 shrink-0" />}
             <Text
               weight={r.first ? "medium" : undefined}
-              tone={r.first ? "default" : "tertiary"}
+              tone={r.first ? "default" : "secondary"}
               className="line-clamp-2 min-w-0 wrap-break-word whitespace-normal"
             >
               {providers.name(r.provider)}
@@ -421,7 +443,14 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             ...refusal,
             r.key.is_default && hidden.includes("projects") ? { id: "default", label: null, value: t("orgHome.default", "Default") } : null,
             ...accountParts(r.key),
-            hidden.includes("projects") ? { id: "projects", label: t("common.projects", "Projects"), value: assignment(r.key) } : null,
+            hidden.includes("projects")
+              ? {
+                  id: "projects",
+                  label: t("common.projects", "Projects"),
+                  value: assignment(r.key),
+                  whole: allNames(r.key),
+                }
+              : null,
             costs && hidden.includes("cost") && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
             costs && hidden.includes("cost") ? unpriced(r.key) : null,
             hidden.includes("used") ? { id: "used", label: t("common.lastUsed", "Last used"), value: lastUsed(r.key) } : null,
@@ -461,14 +490,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                   </Tooltip>
                 )}
               </span>
-              {under.length > 0 &&
-                withProjectNames(
-                  r.key,
-                  // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
-                  <Text variant="small" tone="secondary" truncate className="relative">
-                    <Parts parts={under} />
-                  </Text>,
-                )}
+              {under.length > 0 && <PartsLine parts={under} />}
             </span>
           );
         },
@@ -486,7 +508,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
               </Text>,
             )}
             {k.is_default && (
-              <Text variant="small" tone="tertiary">
+              <Text variant="small" tone="secondary">
                 {t("orgHome.default", "Default")}
               </Text>
             )}
@@ -937,7 +959,7 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
       }
     >
       {projects.isPending ? (
-        <Text tone="tertiary">{t("orgHome.loadingProjects", "Loading projects…")}</Text>
+        <Text tone="secondary">{t("orgHome.loadingProjects", "Loading projects…")}</Text>
       ) : (
         <CheckboxGroup aria-label={t("common.projects", "Projects")} value={chosen} onValueChange={setChosen}>
           {options.map((p) => {

@@ -94,7 +94,7 @@ function Blocks({ blocks }: { blocks: LogBlock[] }) {
                     })}
                   </span>
                   {b.id && (
-                    <Text as="span" variant="small" mono tone="tertiary">
+                    <Text as="span" variant="small" mono tone="secondary">
                       {b.id}
                     </Text>
                   )}
@@ -110,7 +110,7 @@ function Blocks({ blocks }: { blocks: LogBlock[] }) {
                   <Text variant="small" weight="medium" tone="secondary" className="flex flex-wrap items-center gap-x-8">
                     {t("logs.conversation.result", "Result")}
                     {b.tool_call_id && (
-                      <Text as="span" variant="small" mono tone="tertiary">
+                      <Text as="span" variant="small" mono tone="secondary">
                         {b.tool_call_id}
                       </Text>
                     )}

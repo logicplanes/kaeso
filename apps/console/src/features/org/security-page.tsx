@@ -313,7 +313,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
                   title={t("org.sso.keyId", "Key id")}
                   description={t("org.sso.keyIdHint", "The master key that encrypts the client secret.")}
                   control={
-                    <Text mono variant="caption" weight="regular" tone="secondary">
+                    <Text mono tone="secondary">
                       {sso.key_id}
                     </Text>
                   }

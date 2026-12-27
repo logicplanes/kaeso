@@ -178,7 +178,7 @@ export function startedColumn<T extends { started_at: string }>(spansDays: boole
       stacked ? (
         <time dateTime={v} className="flex flex-col">
           <Text tabular>{format(v, { hour: "2-digit", minute: "2-digit" })}</Text>
-          <Text variant="caption" tone="tertiary">
+          <Text variant="small" tone="secondary">
             {format(v, { day: "numeric", month: "short" })}
           </Text>
         </time>
@@ -425,12 +425,12 @@ function PhoneRequest({
           </span>
         )}
         {shown.includes("time") && (
-          <Text variant="small" tone={row.error_kind ? "tertiary" : "secondary"} tabular className="shrink-0">
+          <Text variant="small" tone="secondary" tabular className="shrink-0">
             <time dateTime={row.started_at}>{started}</time>
           </Text>
         )}
         {!row.error_kind && shown.includes("duration") && (
-          <Text variant="small" tone="tertiary" tabular className={shown.includes("time") ? "shrink-0 max-[374px]:hidden" : "shrink-0"}>
+          <Text variant="small" tone="secondary" tabular className={shown.includes("time") ? "shrink-0 max-[374px]:hidden" : "shrink-0"}>
             {row.running ? <RunningDuration running={row.running} bare /> : took === null ? "—" : timeTaken(took)}
           </Text>
         )}
@@ -445,7 +445,7 @@ function PhoneFigures({ row, shown, output }: { row: LiveRow; shown: readonly Co
     <span className="flex min-w-0 flex-col items-end gap-2">
       {shown.includes("cost") && <Cost row={row} />}
       {shown.includes("tokens") && (
-        <Text variant="small" tone="tertiary" tabular truncate className="max-w-full">
+        <Text variant="small" tone="secondary" tabular truncate className="max-w-full">
           {row.running && output ? (
             <RunningTokens row={row} output={output} />
           ) : row.media && totalTokens(u) === 0 ? (
@@ -571,7 +571,7 @@ function TokensCell({ row }: { row: LogView }) {
     <span className="inline-flex items-baseline gap-6">
       <Text tabular>{text}</Text>
       {share !== null && (
-        <Text variant="small" tone={unmarked ? "warning" : "tertiary"} tabular className="inline-flex items-center gap-4">
+        <Text variant="small" tone={unmarked ? "warning" : "secondary"} tabular className="inline-flex items-center gap-4">
           {"· "}
           {unmarked && <Icon icon={icons.warning} size="xs" label={t("logs.inspector.noBreakpoint", "No cache breakpoint")} />}
           {formatPercent(share, 0)}

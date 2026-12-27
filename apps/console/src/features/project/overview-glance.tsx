@@ -302,7 +302,7 @@ function LiveCell({ org, project, home, latest, className }: CellProps) {
         <StatusCode code={l.status} />
         {modelOf(l.provider, l.model, l.requested_model)}
         {!phone && (
-          <Text variant="small" tone="tertiary" truncate>
+          <Text variant="small" tone="secondary" truncate>
             {sentWith(l)}
           </Text>
         )}

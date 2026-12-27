@@ -301,7 +301,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         spacing="none"
         actions={manage(t("orgHome.mcp.chooseProjects", "Choose projects"), () => setAssigning(true))}
       >
-        <Text variant="small" tone={names.length ? "secondary" : "tertiary"}>
+        <Text variant="small" tone="secondary">
           {names.length ? names.join(t("orgHome.listSeparator", ", ")) : t("orgHome.mcp.noProjects", "No project uses this server.")}
         </Text>
       </Section>

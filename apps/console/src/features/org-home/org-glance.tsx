@@ -230,7 +230,7 @@ function ProvidersCell({ org, className }: CellProps) {
                 <span className="min-w-0 truncate">{providers.name(k.provider)}</span>
                 {k.name && (
                   // From no width at all, the key's name gives way before the provider's.
-                  <Text variant="small" tone="tertiary" truncate className="flex-1">
+                  <Text variant="small" tone="secondary" truncate className="flex-1">
                     {k.name}
                   </Text>
                 )}

@@ -28,11 +28,10 @@ describe("Markdown", () => {
     expect(outer?.querySelector("li ul li")).toHaveTextContent("nested");
     expect(outer?.querySelector("li ul li ol li")).toHaveTextContent("deep");
     const ordered = [...c.querySelectorAll("ol")].at(-1);
-    expect(ordered?.textContent).toContain("3.three");
-    expect(ordered?.textContent).toContain("4.four");
+    expect(ordered?.textContent).toContain("3. three");
+    expect(ordered?.textContent).toContain("4. four");
     expect(screen.getByRole("img", { name: "Done" }).closest("li")).toHaveTextContent("shipped");
     expect(screen.getByRole("img", { name: "Not done" }).closest("li")).toHaveTextContent("next");
-    expect(c.textContent).not.toContain("[x]");
     expect(c.querySelector("input")).toBeNull();
   });
 
@@ -96,16 +95,45 @@ describe("Markdown", () => {
     expect(screen.getByRole("cell", { name: "12" })).toBeInTheDocument();
   });
 
-  it("gives a heading more room above than below and hangs bullets from a short rule centred on the first line", () => {
-    const c = md("# Routes\n\nText.\n\n## Limits\n\n- one\n- two", { size: "lg" });
-    expect(screen.getByRole("heading", { name: "Routes" })).toHaveClass("hairline-b-strong", "first:mt-0");
-    expect(screen.getByRole("heading", { name: "Limits" })).toHaveClass("mt-16");
-    expect(screen.getByRole("heading", { name: "Limits" })).not.toHaveClass("hairline-b-strong");
-    const markers = c.querySelectorAll("li > [data-marker]");
-    expect(markers).toHaveLength(2);
-    expect(markers[0]).toHaveClass("h-22");
-    expect(c.querySelector("ul")).toHaveClass("gap-8");
-    expect(c.textContent).not.toContain("•");
+  it("gives a heading more room above than below, and no line", () => {
+    md("# Routes\n\nText.\n\n## Limits\n\nText.", { size: "lg" });
+    for (const name of ["Routes", "Limits"]) expect(screen.getByRole("heading", { name })).toHaveClass("mt-16", "-mb-4", "first:mt-0");
+    expect(screen.getByRole("heading", { name: "Routes" }).className).not.toContain("hairline");
+  });
+
+  it("is a list to a screen reader that reads its numbers, and stays one when it is marked and pasted", () => {
+    const c = md("Three things:\n\n3. Raise the limit\n4. Wait\n   - a second\n\nThen:\n\n- [x] shipped\n- [ ] next");
+    expect(c.querySelector("ol")).toHaveAttribute("role", "list");
+    expect(c.querySelector("ol > li > span")).not.toHaveAttribute("aria-hidden");
+    expect(c.querySelector("ol > li")?.textContent).toBe("3. Raise the limit");
+    expect(c.querySelector("ol ul > li")?.textContent).toBe("- a second");
+    expect(c.querySelector("ol ul [data-marker]")).toHaveAttribute("aria-hidden", "true");
+    expect([...c.querySelectorAll("div > ol ~ ul > li")].map((li) => li.textContent)).toEqual(["[x] shipped", "[ ] next"]);
+  });
+
+  it("keeps an item's first words in the line of its mark, and what follows under them", () => {
+    const c = md("- First.\n\n  Second.\n\n- ```sh\n  kaeso logs\n  ```", { trailing: <span data-testid="caret" /> });
+    const [words, code] = [...c.querySelectorAll("li")];
+    expect(words?.childNodes[1]?.textContent).toBe("First.");
+    expect(words?.querySelector("div > p")).toHaveTextContent("Second.");
+    expect(code?.querySelector("[role=group]")).toHaveTextContent("kaeso logs");
+    expect(screen.queryByTestId("caret")).toBeNull();
+  });
+
+  it("breaks a line in a table's cell where the text says so, and nowhere else", () => {
+    const c = md("| a |\n|---|\n| one<br>two<br/>**three<BR />four** |\n\nfive<br>six");
+    expect(c.querySelectorAll("td br")).toHaveLength(3);
+    expect(c.querySelector("td")).toHaveTextContent("onetwothreefour");
+    expect(c.querySelector("p br")).toBeNull();
+    expect(c.querySelector("p")).toHaveTextContent("five<br>six");
+  });
+
+  it("goes on where the text stopped once all of it shows", async () => {
+    const para = "A paragraph of the system prompt that goes on.\n\n";
+    const c = md(para.repeat(60), { collapseAfter: 2_000 });
+    const shown = c.querySelectorAll("p").length;
+    await userEvent.click(screen.getByRole("button", { name: /^Show all/ }));
+    expect(c.querySelectorAll("p")[shown - 1]).toHaveFocus();
   });
 
   it("shows the start of a long text until Show all", async () => {
@@ -170,7 +198,7 @@ describe("Markdown blocks", () => {
     expect(c.textContent).toContain("kaeso.example.com {");
   });
 
-  it("gives each heading level its own step, numbers from the widest number, and lets inline code break with the sentence", () => {
+  it("gives each heading level its own step, a list room for its widest number, and lets inline code break with the sentence", () => {
     const c = md(
       "# One\n\n## Two\n\n### Three\n\n#### Four\n\n" +
         Array.from({ length: 10 }, (_, i) => `${i + 1}. item`).join("\n") +
@@ -181,8 +209,7 @@ describe("Markdown blocks", () => {
     );
     expect(new Set(sizes.slice(0, 3)).size).toBe(3);
     expect(sizes[3]).toContain("font-medium");
-    const numbers = [...c.querySelectorAll("ol > li > span")] as HTMLElement[];
-    expect(numbers.map((n) => n.style.minWidth)).toEqual(Array(10).fill("2.5ch"));
+    expect(c.querySelector("ol > li")).toHaveClass("ps-32");
     expect(screen.getByText("docker compose exec gateway kaeso-instance openapi")).toHaveClass("inline", "box-decoration-clone");
   });
 });

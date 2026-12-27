@@ -318,6 +318,9 @@ export const type = {
   metric: { size: 28, lineHeight: 32, weight: 500, tracking: -0.04 },
 } as const;
 
+/** The line height of text one reads by the paragraph, at any size: 21 at 13, 22 at 14, 23 at 15. A line of a row or a form keeps its style's own. */
+export const readingLeading = "calc(1em + 8px)";
+
 export const weight = {
   regular: mode("400", "400"),
   medium: mode("500", "480"),

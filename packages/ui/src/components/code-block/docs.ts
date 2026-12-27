@@ -37,10 +37,10 @@ export const docs = {
   },
   JsonView: {
     description:
-      "A folding JSON tree: copy any path, highlight a search. For request and response bodies. It is one tab stop: the arrow keys move between rows and open and close them, and ⌘C or Ctrl C copies the row's path.",
+      "A folding JSON tree for request and response bodies, drawn like facts: names in grey, what they say in ink. What is folded says what it begins with, a text of more than 24 lines or 2,000 characters starts folded, and a line break inside a text is written and made. A row copies its value or its path, the first one the whole JSON. It is one tab stop: the arrow keys move between rows and open and close them, ⌘C or Ctrl C copies the row's value, with Alt its path.",
     props: {
       defaultDepth: "Levels open at first (2 by default).",
-      query: "Highlights keys and values that contain this text.",
+      query: "Marks this text in keys and values, and opens what has it.",
       surface: "On a flat plate (`well`) or on the panel itself (`plain`).",
       value: "The data to show as formatted JSON.",
     },

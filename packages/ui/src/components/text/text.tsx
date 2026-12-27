@@ -1,30 +1,32 @@
-import { forwardRef, type ElementType, type HTMLAttributes, type ReactNode, type Ref } from "react";
+import { forwardRef, type ElementType, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { useCutOff } from "../../hooks/use-cut-off.js";
+import { useFullText } from "../../hooks/use-full-text.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 
 export const KAESO_TEXT_VARIANTS = {
   variant: {
-    micro: { classes: "text-micro font-medium", description: "11/14 500: keyboard keys and chart ticks only" },
-    caption: { classes: "text-caption font-medium", description: "12/16 500: group labels, badges, table headers" },
-    small: { classes: "text-small", description: "13/18: descriptions, secondary cells, hints" },
-    body: { classes: "text-body", description: "14/20: the default" },
-    "body-lg": { classes: "text-body-lg font-medium", description: "15/22 500: lead sentences, dialog body" },
-    "title-sm": { classes: "text-title-sm font-semibold", description: "17/24 600: section and dialog titles" },
-    title: { classes: "text-title font-semibold", description: "20/26 600, -0.022em: empty-state and compact page titles" },
-    "title-lg": { classes: "text-title-lg font-semibold", description: "28/32 600, -0.032em: settings page titles, auth screens" },
-    display: { classes: "text-display font-semibold", description: "40/42 600, -0.042em: showcase headings, the setup screen" },
-    metric: { classes: "text-metric font-medium tabular", description: "28/32 500 tabular, -0.04em: big numbers, set like kaeso.app's figures" },
+    /** @deprecated The next minor release removes it; `caption`, nothing one reads is smaller. */
+    micro: { classes: "text-micro font-medium", description: "Deprecated: goes with the next minor release. Too small to read" },
+    caption: { classes: "text-caption font-medium", description: "The label over a column or beside a chart" },
+    small: { classes: "text-small", description: "The second line: who, when, how many, and what explains the line above" },
+    body: { classes: "text-body", description: "Names, values, sentences (default)" },
+    "body-lg": { classes: "text-body-lg font-medium", description: "The sentence that leads a page; with `semibold` the heading of a section" },
+    "title-sm": { classes: "text-title-sm font-semibold", description: "The title of a window, or of a page with a bar" },
+    title: { classes: "text-title font-semibold", description: "The title of a page with nothing on it yet" },
+    "title-lg": { classes: "text-title-lg font-semibold", description: "The title of a settings page, or of a page that stands alone, such as sign-in" },
+    display: { classes: "text-display font-semibold", description: "The title of a site's page" },
+    /** @deprecated The next minor release removes it; `Stat` for a figure at a glance. */
+    metric: { classes: "text-metric font-medium tabular", description: "Deprecated: goes with the next minor release. A big figure, which is `Stat`" },
   },
   tone: {
-    default: { classes: "text-fg", description: "Primary text" },
-    secondary: { classes: "text-fg-secondary", description: "Descriptions and metadata" },
-    tertiary: { classes: "text-fg-tertiary", description: "Placeholders and redundant hints; never the only carrier of meaning" },
-    danger: { classes: "text-danger-text", description: "Errors, next to an icon or a word" },
-    success: { classes: "text-success-text", description: "Confirmation, next to an icon or a word" },
-    warning: { classes: "text-warning-text", description: "Warnings, next to an icon or a word" },
-    info: { classes: "text-info-text", description: "Information in progress (syncing, queued), next to an icon or a word" },
-    inherit: { classes: "text-inherit", description: "Inherit from the parent" },
+    default: { classes: "text-fg", description: "What one reads first (default)" },
+    secondary: { classes: "text-fg-secondary", description: "What one reads second: the lightest grey for words that say something" },
+    tertiary: { classes: "text-fg-tertiary", description: "What says nothing by itself: a dash, never, none, the number of a line" },
+    danger: { classes: "text-danger-text", description: "It failed or is lost, and the words say so" },
+    success: { classes: "text-success-text", description: "It worked, and the words say so" },
+    warning: { classes: "text-warning-text", description: "Look at it soon, and the words say why" },
+    info: { classes: "text-info-text", description: "News, or something on its way, and the words say what" },
+    inherit: { classes: "text-inherit", description: "The color of the text around it" },
   },
   weight: {
     regular: { classes: "font-regular", description: "400" },
@@ -50,18 +52,9 @@ export interface TextProps extends HTMLAttributes<HTMLElement> {
   children?: ReactNode | undefined;
 }
 
-function mergeRefs<T>(...refs: (Ref<T> | undefined)[]) {
-  return (value: T | null) => {
-    for (const r of refs) {
-      if (typeof r === "function") r(value);
-      else if (r && typeof r === "object") (r as { current: T | null }).current = value;
-    }
-  };
-}
-
 // Two lines of each type style, from its line height: the room `lines` keeps below 1024px.
 const TWO_LINES: Partial<Record<TextVariant, string>> = {
-  micro: "min-h-28",
+  micro: "min-h-32",
   caption: "min-h-32",
   small: "min-h-36",
   body: "min-h-40",
@@ -77,11 +70,13 @@ export const Text = forwardRef<HTMLElement, TextProps>(function Text(
   ref,
 ) {
   const Comp = (as ?? "span") as ElementType;
-  const [isTruncated, watch] = useCutOff(!!truncate);
-  const tip = !!truncate && isTruncated && typeof children === "string";
+  // Where a tooltip already stands around it, that one explains the text.
+  const explained = "data-base-ui-tooltip-trigger" in props;
+  const { full, stop, ref: watched } = useFullText(children, (!!truncate || lines === 2) && !explained, ref);
+  const title = variant === "display" || variant.startsWith("title");
   const el = (
     <Comp
-      ref={mergeRefs(ref, watch)}
+      ref={watched}
       className={cn(
         KAESO_TEXT_VARIANTS.variant[variant].classes,
         KAESO_TEXT_VARIANTS.tone[tone].classes,
@@ -89,24 +84,23 @@ export const Text = forwardRef<HTMLElement, TextProps>(function Text(
         mono && "mono",
         mono && variant === "body" && "text-small",
         tabular && "tabular",
-        truncate && "block min-w-0 truncate",
+        // Balancing lets a line wrap again, so never with truncate.
+        truncate ? "block min-w-0 truncate" : title && "text-balance",
         lines === 2 && cn("block min-w-0 line-clamp-2 lg:line-clamp-1 lg:min-h-0", TWO_LINES[variant]),
-        tip && "rounded-code focus-ring",
+        stop && "rounded-code focus-ring",
         className,
       )}
-      {...(tip ? { tabIndex: 0 } : {})}
+      {...(stop ? { tabIndex: 0 } : {})}
       {...props}
     >
       {children}
     </Comp>
   );
-  if (tip) {
-    return (
-      <Tooltip content={children} shape="multiline">
-        {el}
-      </Tooltip>
-    );
-  }
-  return el;
+  if (!full) return el;
+  return (
+    <Tooltip content={full} shape="multiline">
+      {el}
+    </Tooltip>
+  );
 });
 Text.displayName = "Text";

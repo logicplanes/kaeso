@@ -91,7 +91,7 @@ export function HintAndReason({ hint, reason }: { hint: ReactNode; reason: strin
 export function CopyValue({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex min-w-0 items-center gap-4">
-      <Text mono variant="caption" weight="regular" tone="secondary" className="min-w-0 wrap-anywhere">
+      <Text mono tone="secondary" className="min-w-0 wrap-anywhere">
         {value}
       </Text>
       <CopyButton value={value} label={label} size="xs" variant="quiet" className="-mr-4" />
@@ -107,7 +107,7 @@ export function CopyRow({ title, hint, value, label, children }: { title: ReactN
       description={
         <>
           {hint && <span className="block">{hint}</span>}
-          <Text mono variant="caption" weight="regular" tone="secondary" className="wrap-anywhere">
+          <Text mono tone="secondary" className="wrap-anywhere">
             {value}
           </Text>
         </>

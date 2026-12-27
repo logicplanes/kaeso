@@ -4,7 +4,10 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Heading",
   description: "Headings on the title tokens, balanced across lines.",
-  group: "Text and code",
+  moved: {
+    to: "text",
+    says: 'Heading is deprecated: the next minor release removes it. Text is a heading with as="h2" and one of its title sizes.',
+  },
   entry: "heading",
   import: "Heading",
   a11y: ["The document level follows from the size; set level when the outline needs another one."],

@@ -24,7 +24,7 @@ Two tint-free ramps. Components use the role names, never a step, so both themes
 | `line-strong`    | Hovered rings, fields in a bar or a settings row, table header rules.                     |
 | `text`           | Titles, labels, values.                                                                   |
 | `text-secondary` | Descriptions, metadata, icons at rest.                                                    |
-| `text-tertiary`  | Placeholders, counts, axis labels.                                                        |
+| `text-tertiary`  | Placeholders, and what says nothing by itself: a dash, never, none.                       |
 | `text-disabled`  | Disabled labels.                                                                          |
 | `ink`            | The primary button and selected marks.                                                    |
 | `ink-hover`      | The primary button under the pointer.                                                     |
@@ -37,7 +37,7 @@ Success, warning, danger and info are marks, never surfaces: a colored word, a b
 
 ## Code
 
-Highlighted code has its own palette, used only inside `CodeBlock`, `DiffView`, `JsonView` and the code blocks of `Markdown`: calm, deep colours in light mode and soft ones in dark, each at least 4.5:1 on the code well, on a highlighted line and on a diff line. Components never colour interface text with it.
+Highlighted code has its own palette, used only inside `CodeBlock`, `DiffView` and the code blocks of `Markdown`: calm, deep colours in light mode and soft ones in dark, each at least 4.5:1 on the code well, on a highlighted line and on a diff line. Components never colour interface text with it. `JsonView` shows data one reads, not code: names grey and what they say in ink, as in `KeyValue`; it takes only `constant` for numbers, `true`, `false` and `null`, and `punctuation`.
 
 | Role          | Colours                                                                     |
 | ------------- | --------------------------------------------------------------------------- |

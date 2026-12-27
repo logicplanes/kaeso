@@ -48,7 +48,7 @@ export function StarCount({ stars }: { stars: number | null }) {
   return (
     stars !== null &&
     stars >= STARS_SHOWN_FROM && (
-      <Text variant="caption" tone="tertiary" tabular>
+      <Text variant="caption" tone="secondary" tabular>
         {formatNumber(stars, { notation: "compact", maximumFractionDigits: 1 })}
       </Text>
     )

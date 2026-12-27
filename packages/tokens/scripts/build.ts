@@ -185,6 +185,7 @@ theme.push(
   "  --leading-none: 1;",
   "  --leading-code: 20px;",
   `  --leading-body: ${t.type.body.lineHeight}px;`,
+  `  --leading-read: ${t.readingLeading};`,
 );
 theme.push("  --radius-*: initial;");
 for (const [name, v] of Object.entries(t.radius)) theme.push(`  --radius-${name}: ${v};`);

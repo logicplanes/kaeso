@@ -291,7 +291,7 @@ function RouteLabel({ route, providerName }: { route: string; providerName: (id:
         <span className="flex min-w-0 flex-col">
           <Text truncate>{shortDialectLabel(ingress)}</Text>
           {egress && (
-            <Text variant="caption" tone="tertiary" truncate>
+            <Text variant="small" tone="secondary" truncate>
               {`→ ${shortDialectLabel(egress)}`}
             </Text>
           )}

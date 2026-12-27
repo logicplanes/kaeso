@@ -7,7 +7,6 @@ import {
   CellInset,
   Dashboard,
   DashboardCell,
-  Heading,
   Legend,
   Link,
   Meter,
@@ -153,9 +152,9 @@ function SharedBody({ v }: { v: SharedView }) {
     <Frame>
       <header className="flex flex-col gap-8">
         <div className="flex items-baseline gap-8">
-          <Heading level={1} className="min-w-0">
+          <Text as="h1" variant="title-sm" className="min-w-0">
             {v.title}
-          </Heading>
+          </Text>
           <Badge tone="outline" className="shrink-0">
             {v.live ? t("kaeso.share.liveBadge", "Live") : t("kaeso.share.snapshotBadge", "Snapshot")}
           </Badge>
@@ -164,13 +163,13 @@ function SharedBody({ v }: { v: SharedView }) {
       </header>
       {v.kind === "budget" ? <Budgets v={v} /> : <Usage v={v} />}
       <footer className="flex flex-wrap items-baseline justify-between gap-x-16 gap-y-8">
-        <Text variant="caption" tone="tertiary">
+        <Text variant="small" tone="secondary">
           {v.expires_at
             ? t("kaeso.share.readOnlyUntil", "A read-only view shared from Kaeso, until {date}.", { date: formatDate(v.expires_at) })
             : t("kaeso.share.readOnly", "A read-only view shared from Kaeso.")}
         </Text>
         {v.made_with_kaeso && (
-          <Text variant="caption" tone="secondary">
+          <Text variant="small" tone="secondary">
             <Link href="https://kaeso.app" variant="action" target="_blank" rel="noopener noreferrer">
               {t("kaeso.share.madeWith", "Made with Kaeso")}
             </Link>

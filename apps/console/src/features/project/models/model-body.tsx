@@ -256,7 +256,7 @@ export function ModelBody({
                         : show(prices, row.kind, row.key, value)}
                     </Text>
                   )}
-                  <Text variant="caption" tone="tertiary">
+                  <Text variant="caption" tone="secondary">
                     {own && !isEmpty(value) ? t("models.source.project", "project price") : sourceOf(m, overridden, row.key, value)}
                   </Text>
                 </span>

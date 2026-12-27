@@ -389,7 +389,7 @@ function dayGroups(rows: AuditEventView[], item: (r: AuditEventView) => ListItem
     let group = groups.get(day);
     if (!group) {
       const zone = groups.size === 0 && (
-        <Text variant="small" tone="tertiary">
+        <Text variant="small" tone="secondary">
           {zoneName(new Date(r.at))}
         </Text>
       );

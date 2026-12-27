@@ -55,7 +55,7 @@ function ChartCell({ o, metric, lead }: { o: Overview; metric: MetricId; lead: R
           )}
         </div>
         {/* Its line stays, loading or with nothing to say, so what follows never moves. */}
-        <Text variant="small" tone="tertiary" lines={2} className="mt-8">
+        <Text variant="small" tone="secondary" lines={2} className="mt-8">
           {note ?? (!context && o.pointsLoading ? <Skeleton shape="word" className="w-240" /> : "\u00a0")}
         </Text>
       </CellInset>

@@ -94,7 +94,7 @@ function RankCell({
       />
       {note && (
         <CellInset>
-          <Text as="p" variant="caption" tone="tertiary" className="mt-12">
+          <Text as="p" variant="small" tone="secondary" className="mt-12">
             {note}
           </Text>
         </CellInset>

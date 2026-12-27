@@ -119,7 +119,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 {who.waits ? (
                   <NameOnItsWay />
                 ) : (
-                  <Text variant="small" tone="tertiary" truncate>
+                  <Text variant="small" tone="secondary" truncate>
                     {who.name}
                   </Text>
                 )}

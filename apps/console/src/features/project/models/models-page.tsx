@@ -207,7 +207,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
         ...(phone && ownName(m)
           ? {
               subtitle: (
-                <Text mono variant="caption" tone="secondary" truncate>
+                <Text mono tone="secondary" truncate>
                   {m.model_id}
                 </Text>
               ),

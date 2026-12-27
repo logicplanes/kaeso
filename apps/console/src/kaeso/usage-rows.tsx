@@ -152,7 +152,7 @@ export function UsageTable({
               return typeof c === "object" ? (
                 <Delta {...c} />
               ) : (
-                <Text variant="small" tone="tertiary">
+                <Text variant="small" tone={c ? "secondary" : "tertiary"}>
                   {c ?? "—"}
                 </Text>
               );

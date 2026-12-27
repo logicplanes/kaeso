@@ -22,7 +22,7 @@ export function SummaryFacts({ "aria-label": label, items, loading }: { "aria-la
                 {f.value}
               </Text>
               {f.detail && (
-                <Text variant="small" tone="tertiary">
+                <Text variant="small" tone="secondary">
                   {f.detail}
                 </Text>
               )}

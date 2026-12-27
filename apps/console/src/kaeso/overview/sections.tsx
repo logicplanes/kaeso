@@ -343,7 +343,7 @@ function CostSplitCell({ o }: { o: Overview }) {
       />
       {o.now.unpriced > 0 && (
         <CellInset>
-          <Text as="p" variant="caption" tone="tertiary" className="mt-12">
+          <Text as="p" variant="small" tone="secondary" className="mt-12">
             {t(
               "kaeso.analytics.costShareUnpriced",
               "{count, plural, one {# request without a price isn't included.} other {# requests without a price aren't included.}}",

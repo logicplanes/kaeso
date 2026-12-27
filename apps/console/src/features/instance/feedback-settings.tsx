@@ -102,7 +102,7 @@ function FeedbackRows({ f }: { f: InstanceFeedbackView }) {
         description={t("instance.feedback.keyHint", "Made at the first feedback; it signs what people send.")}
         control={
           f.key ? (
-            <Text mono variant="caption" weight="regular" tone="secondary">
+            <Text mono tone="secondary">
               {f.key.fingerprint}
             </Text>
           ) : (

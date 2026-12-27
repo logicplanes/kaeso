@@ -386,7 +386,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
             selectionBar={false}
             selected={selected}
             onSelectedChange={setChosen}
-            empty={<Text tone="tertiary">{t("orgHome.mcp.noToolsListed", "The server lists no tools.")}</Text>}
+            empty={<Text tone="secondary">{t("orgHome.mcp.noToolsListed", "The server lists no tools.")}</Text>}
             items={choices.map((c) => ({
               id: c.name,
               textValue: c.name,

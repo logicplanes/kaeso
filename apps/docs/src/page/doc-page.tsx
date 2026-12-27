@@ -85,7 +85,7 @@ function PageFooter({
 function Step({ to, label, name, end = false }: { to: PageLink; label: string; name: string; end?: boolean }) {
   return (
     <Link href={to.path} variant="card" aria-label={name} className={`w-full min-w-0 ${end ? "items-end text-right" : "items-start"}`}>
-      <Text variant="small" tone="tertiary">
+      <Text variant="small" tone="secondary">
         {label}
       </Text>
       {/* The flex gap is no space in the link's text, which label-in-name (WCAG 2.5.3) would read as "NextGet started". */}{" "}
