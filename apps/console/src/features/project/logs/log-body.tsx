@@ -136,7 +136,11 @@ export function LogBody({
         size="md"
         icon={icons.requestLog}
         title={t("logs.inspector.notFound", "This request doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("logs.inspector.back", "Back to requests")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("logs.inspector.back", "Back to requests")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={entry} title={t("logs.inspector.loadFailed", "Couldn't load this request.")} />
@@ -172,7 +176,14 @@ export function LogBody({
 
 function NoRight({ org, project }: { org: string; project: string }) {
   const needs = useNeedsRight(org, project);
-  return <Empty size="sm" title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />;
+  return (
+    <Empty
+      size="compact"
+      className="mt-16"
+      title={t("logs.inspector.noContentRight", "You can't see request content")}
+      description={needs("logs.content.view")}
+    />
+  );
 }
 
 const known = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n);
@@ -380,7 +391,7 @@ function Overview({
   return (
     <div className="mt-24 flex flex-col gap-32">
       {e.source === "observed" && (
-        <Banner tone="info" title={t("logs.inspector.observed", "Observed, not routed")}>
+        <Banner title={t("logs.inspector.observed", "Observed, not routed")}>
           {t(
             "logs.inspector.observedHint",
             "{source} reported this request; it went straight to the provider, so Kaeso logged and counted it but couldn't route, limit or stop it.",
@@ -925,7 +936,7 @@ function RequestTab({ e, Conversation, Decision }: { e: LogEntryView; Conversati
   const readable = useMemo(() => forReading(body), [body]);
   const modelApi = useModelApiOrigin();
   const curl = useMemo(() => curlCommand(e, modelApi), [e, modelApi]);
-  if (!e.content) return <NotLogged observed={e.source === "observed"} />;
+  if (!e.content) return <NotLogged observed={e.source === "observed"} className="mt-16" />;
   const embeddings = embeddingsView(e.ingress_dialect, body);
   const decision = decisionView(e.ingress_dialect, body);
   const mapped = !!(view || embeddings || decision);
@@ -1056,31 +1067,29 @@ function ReplyTab({ e, Conversation, Answers }: { e: LogEntryView; Conversation:
   const view = useMemo(() => replyView(reply), [reply]);
   const media = useMemo(() => collectMedia(reply), [reply]);
   const readable = useMemo(() => forReading(reply), [reply]);
-  if (!e.content) return <NotLogged observed={e.source === "observed"} />;
+  if (!e.content) return <NotLogged observed={e.source === "observed"} className="mt-16" />;
   if (isEmbedding(e)) {
     return (
-      <div className="mt-24">
-        <Empty
-          size="sm"
-          title={t("logs.inspector.noVectors", "Vectors aren't kept")}
-          description={t("logs.inspector.noVectorsHint", "Embedding replies are numbers only; the log keeps their usage, not the vectors.")}
-        />
-      </div>
+      <Empty
+        size="compact"
+        className="mt-16"
+        title={t("logs.inspector.noVectors", "Vectors aren't kept")}
+        description={t("logs.inspector.noVectorsHint", "Embedding replies are numbers only; the log keeps their usage, not the vectors.")}
+      />
     );
   }
   if (reply === null || reply === undefined) {
     return (
-      <div className="mt-24">
-        <Empty
-          size="sm"
-          title={t("logs.inspector.noReply", "No reply")}
-          description={
-            e.error_kind
-              ? t("logs.inspector.failedBeforeReply", "The request failed before a reply arrived.")
-              : t("logs.inspector.noReplyStored", "No reply was stored for this request.")
-          }
-        />
-      </div>
+      <Empty
+        size="compact"
+        className="mt-16"
+        title={t("logs.inspector.noReply", "No reply")}
+        description={
+          e.error_kind
+            ? t("logs.inspector.failedBeforeReply", "The request failed before a reply arrived.")
+            : t("logs.inspector.noReplyStored", "No reply was stored for this request.")
+        }
+      />
     );
   }
   const decided = decisionAnswers(reply);

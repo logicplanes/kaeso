@@ -86,7 +86,11 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
         size="md"
         icon={icons.success}
         title={t("project.evals.notFound", "This eval doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.evals.back", "Back to evals")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.evals.back", "Back to evals")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={run} title={t("project.evals.loadFailed", "Couldn't load this eval.")} />
@@ -205,7 +209,7 @@ function Results({ org, project, run, onOpen }: { org: string; project: string; 
       {results.isPending ? (
         <Skeleton announce shape="fields" />
       ) : results.isError ? (
-        <LoadFailed size="sm" query={results} title={t("project.evals.resultsFailed", "The results couldn't load")} />
+        <LoadFailed size="compact" query={results} title={t("project.evals.resultsFailed", "The results couldn't load")} />
       ) : (
         <List
           aria-label={t("project.evals.items", "Items")}

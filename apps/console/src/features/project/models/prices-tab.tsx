@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
   Badge,
+  Banner,
   Button,
   DatePicker,
   Dialog,
@@ -278,7 +279,7 @@ export function PricesTab({
               actions={
                 <>
                   {canManage && (
-                    <Button variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
+                    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
                       {t("models.prices.set", "Set price")}
                     </Button>
                   )}
@@ -423,7 +424,7 @@ function PriceBody({
         description={t("models.prices.versionsHint", "Each from its start until the next; past ones stay as history.")}
       >
         {history.isError ? (
-          <LoadFailed query={history} title={t("models.prices.historyFailed", "The history couldn't load")} />
+          <LoadFailed size="compact" query={history} title={t("models.prices.historyFailed", "The history couldn't load")} />
         ) : (
           <List
             aria-label={t("models.prices.versions", "Versions")}
@@ -787,7 +788,7 @@ function PriceDialog({
           error={err("note")}
         />
         {save.error && !["provider", "model_id", "percent", "currency", "note", ...CSV_PRICES].some((n) => err(n)) && (
-          <Text tone="danger">{save.error.message}</Text>
+          <Banner tone="danger">{save.error.message}</Banner>
         )}
       </div>
     </Dialog>
@@ -851,7 +852,7 @@ function RemoveDialog({ org, project, row, onClose }: { org: string; project: st
     >
       <div className="flex flex-col gap-16">
         <StartsField value={starts} onChange={setStarts} day={day} onDayChange={setDay} />
-        {remove.error && <Text tone="danger">{remove.error.message}</Text>}
+        {remove.error && <Banner tone="danger">{remove.error.message}</Banner>}
       </div>
     </Dialog>
   );
@@ -936,9 +937,9 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
           {file && <Text tone="secondary">{file.name}</Text>}
         </div>
         {parsed?.problem && (
-          <Text tone="danger">
+          <Banner tone="danger">
             <CodeText text={t("models.prices.lineProblem", "Line {line}: {message}", { line: parsed.problem.line, message: parsed.problem.message })} />
-          </Text>
+          </Banner>
         )}
         {parsed && !parsed.problem && (
           <Text tone="secondary">
@@ -948,9 +949,9 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
           </Text>
         )}
         {upload.error && (
-          <Text tone="danger">
+          <Banner tone="danger">
             {failed ? t("models.prices.lineProblem", "Line {line}: {message}", { line: failed, message: upload.error.message }) : upload.error.message}
-          </Text>
+          </Banner>
         )}
       </div>
     </Dialog>

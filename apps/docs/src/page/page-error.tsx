@@ -28,7 +28,11 @@ function PageErrorContent({ reset, centered = false }: { reset: () => void; cent
         size="lg"
         title={t("pageError.heading")}
         description={t("pageError.description")}
-        actions={<Button onClick={retry}>{t("pageError.retry")}</Button>}
+        actions={
+          <Button size="sm" onClick={retry}>
+            {t("pageError.retry")}
+          </Button>
+        }
         className={centered ? "flex-1 justify-center" : "flex-1"}
       />
       <LegalLinks className="mx-16 mb-24 justify-center sm:mx-24" />

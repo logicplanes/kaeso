@@ -71,7 +71,7 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
               actions={
                 <>
                   {canManage && (
-                    <Button variant="primary" leadingIcon={icons.add} onClick={create}>
+                    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={create}>
                       {t("models.createAlias", "Create alias")}
                     </Button>
                   )}

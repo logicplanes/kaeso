@@ -336,7 +336,11 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                 <Empty
                   title={t("limits.noneForProvider", "No limits count {provider}", { provider: providers.name(search.provider) })}
                   description={t("limits.noneForProviderHint", "A limit counts a provider when it names the provider or one of its models.")}
-                  actions={<Button onClick={() => go({ level: search.level, sort: search.sort })}>{t("limits.clearFilters", "Clear filters")}</Button>}
+                  actions={
+                    <Button size="sm" onClick={() => go({ level: search.level, sort: search.sort })}>
+                      {t("limits.clearFilters", "Clear filters")}
+                    </Button>
+                  }
                 />
               ) : level ? (
                 <Empty title={level.none} description={level.empty} />
@@ -347,7 +351,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                   actions={
                     <>
                       {canManage && (
-                        <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                        <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
                           {t("limits.add", "Add limit")}
                         </Button>
                       )}

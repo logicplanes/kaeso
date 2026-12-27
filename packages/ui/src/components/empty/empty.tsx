@@ -1,6 +1,6 @@
 import { createContext, forwardRef, useContext, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { useGutterPadded, useInset } from "../../utils/inset.js";
+import { useGutterPadded, useInset, useRaised } from "../../utils/inset.js";
 import { Icon, type IconData } from "../icon/icon.js";
 
 export const KAESO_EMPTY_VARIANTS = {
@@ -9,9 +9,9 @@ export const KAESO_EMPTY_VARIANTS = {
       classes: "min-h-full py-32",
       description: "A page with nothing in it: centred, two fifths of the way down the page under its header (default)",
     },
-    md: { classes: "min-h-full py-24", description: "A section, a sheet or a dialog step: centred, two fifths of the way down a sheet" },
-    sm: { classes: "py-16", description: "A card, a dashboard cell or a sheet's tab: centred in it" },
-    compact: { classes: "py-32", description: "Inside tables and lists: one short statement, centred in the row" },
+    md: { classes: "min-h-full py-24", description: "A whole sheet or a dialog step: centred, two fifths of the way down" },
+    sm: { classes: "py-16", description: "Where a chart or another picture would be: centred in its room" },
+    compact: { classes: "py-8", description: "A section, a card or a cell: one quiet line where its rows would be, with what is about the line at its end" },
   },
   tone: {
     neutral: { classes: "", description: "Something is absent: nothing yet, nothing matches, nothing to see (default)" },
@@ -21,13 +21,13 @@ export const KAESO_EMPTY_VARIANTS = {
 export const KAESO_EMPTY_DEFAULT_VARIANTS = { size: "lg", tone: "neutral" } as const;
 
 type Size = keyof typeof KAESO_EMPTY_VARIANTS.size;
-const GAP: Record<Size, string> = { lg: "gap-20", md: "gap-16", sm: "gap-12", compact: "gap-8" };
-const TITLE: Record<Size, string> = { lg: "text-title", md: "text-title-sm", sm: "text-body font-medium", compact: "text-body font-medium" };
-const TEXT: Record<Size, string> = { lg: "gap-8", md: "gap-6", sm: "gap-2", compact: "gap-2" };
-const DESCRIPTION: Record<Size, string> = { lg: "text-body", md: "text-body", sm: "text-small", compact: "text-small" };
+type Centred = Exclude<Size, "compact">;
+const GAP: Record<Centred, string> = { lg: "gap-20", md: "gap-16", sm: "gap-12" };
+const TITLE: Record<Centred, string> = { lg: "text-title font-semibold", md: "text-title-sm font-semibold", sm: "text-body font-medium" };
+const TEXT: Record<Centred, string> = { lg: "gap-8", md: "gap-6", sm: "gap-2" };
 
-/** Inside a list or table's faint rows (`Ghost`): the message keeps a section's size and no icon. */
-export const InGhost = createContext(false);
+/** What the list or table around the message makes of it: words between a page's faint rows (`ghost`), or a card's one row (`row`). */
+export const EmptyPlace = createContext<"ghost" | "row" | undefined>(undefined);
 
 export interface EmptyProps {
   title: ReactNode;
@@ -45,32 +45,59 @@ export const Empty = forwardRef<HTMLDivElement, EmptyProps>(function Empty(
   ref,
 ) {
   const inset = useInset();
+  const raised = useRaised();
   const padded = useGutterPadded();
-  const ghost = useContext(InGhost);
-  const size = ghost ? "md" : asked;
+  const place = useContext(EmptyPlace);
+  const size = place === "ghost" ? "md" : place === "row" ? "compact" : asked;
   const error = tone === "error";
+  const alert = error ? { role: "alert" } : {};
+  if (size === "compact")
+    return (
+      <div
+        ref={ref}
+        {...alert}
+        className={cn(
+          "flex flex-wrap items-center gap-x-16 gap-y-8",
+          inset ? "min-h-48 px-20 py-10" : KAESO_EMPTY_VARIANTS.size.compact.classes,
+          inset && !place && !raised && "rounded-group bg-raised shadow-xs",
+          !inset && !padded && !raised && "px-gutter",
+          className,
+        )}
+      >
+        <div className="min-w-0 flex-1 basis-160 wrap-anywhere">
+          <p className={cn("text-body text-pretty", description || error ? "text-fg" : "text-fg-secondary")}>{title}</p>
+          {description && <p className="text-small text-pretty text-fg-secondary">{description}</p>}
+        </div>
+        {actions && (
+          <div data-line-end="" className="flex flex-wrap items-center gap-8">
+            {actions}
+          </div>
+        )}
+        {children && <div className="basis-full">{children}</div>}
+      </div>
+    );
   return (
     <div
       ref={ref}
-      {...(error ? { role: "alert" } : {})}
+      {...alert}
       className={cn(
         "flex flex-col items-center text-center optical-centre",
-        ghost ? "py-24" : KAESO_EMPTY_VARIANTS.size[size].classes,
+        place ? "py-24" : KAESO_EMPTY_VARIANTS.size[size].classes,
         inset ? "px-20" : !padded && "px-gutter",
         className,
       )}
     >
-      <div className={cn("flex flex-col items-center", GAP[size])}>
-        {icon && !ghost && (size === "lg" || size === "md") && (
+      <div className={cn("flex max-w-full flex-col items-center", GAP[size])}>
+        {icon && !place && size !== "sm" && (
           <span aria-hidden className={cn("flex", error ? "text-danger-text" : "text-fg-tertiary")}>
             <Icon icon={icon} size={size === "lg" ? "xl" : "lg"} />
           </span>
         )}
-        <div className={cn("flex flex-col items-center", TEXT[size])}>
-          <h2 className={cn("font-semibold text-balance text-fg", TITLE[size])}>{title}</h2>
-          {description && <p className={cn("max-w-400 text-pretty text-fg-secondary", DESCRIPTION[size])}>{description}</p>}
+        <div className={cn("flex max-w-400 flex-col items-center text-balance wrap-anywhere", TEXT[size])}>
+          <h2 className={cn("text-fg", TITLE[size])}>{title}</h2>
+          {description && <p className={cn("text-fg-secondary", size === "sm" ? "text-small" : "text-body")}>{description}</p>}
         </div>
-        {actions && <div className={cn("flex flex-wrap items-center justify-center", size === "compact" ? "gap-8" : "gap-x-16 gap-y-8")}>{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center justify-center gap-x-16 gap-y-8">{actions}</div>}
         {children}
       </div>
     </div>

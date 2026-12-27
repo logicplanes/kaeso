@@ -33,7 +33,7 @@ Two tint-free ramps. Components use the role names, never a step, so both themes
 
 ## Status
 
-Success, warning, danger and info are marks, never surfaces: a colored word, a badge's tint, the icon before a banner's words, the destructive button. A banner itself is a flat plate in every tone. Each has a solid, a `-text` and a `-tint` variable. A status is always readable without its color. The danger fill is `#dc2626` in both themes, so white text on it passes AA.
+Success, warning, danger and info are marks, never surfaces: a colored word, a badge's tint, the icon before a banner's words, the destructive button. Amber means look soon, red that something failed or will be lost, green that it works now, blue that there is news; how something simply is stays grey. A banner itself is a flat plate in every tone. Each has a solid, a `-text` and a `-tint` variable. A status is always readable without its color. The danger fill is `#dc2626` in both themes, so white text on it passes AA.
 
 ## Code
 

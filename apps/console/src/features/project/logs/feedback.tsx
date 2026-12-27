@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogScope, Field, Input, KeyValue, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, DialogScope, Empty, Field, Input, KeyValue, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { FeedbackView, LogEntryView } from "~/api/generated/types";
@@ -56,7 +56,7 @@ export function FeedbackSection({ org, project, e, keyName }: { org: string; pro
       }
     >
       {e.feedback.length === 0 ? (
-        <Text tone="secondary">{t("logs.feedback.none", "No scores yet")}</Text>
+        <Empty size="compact" title={t("logs.feedback.none", "No scores yet")} />
       ) : (
         <KeyValue
           items={e.feedback.map((f) => ({

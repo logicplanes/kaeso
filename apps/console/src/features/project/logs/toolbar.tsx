@@ -250,7 +250,7 @@ function PhoneAddFilter({ filters, set, onAdd }: { filters: FilterDef[]; set: nu
               if (picked) onAdd(picked);
             }}
             ghost={false}
-            empty={<Empty size="sm" title={t("logs.noSuchFilter", "No filter by that name")} />}
+            empty={<Empty size="compact" title={t("logs.noSuchFilter", "No filter by that name")} />}
           />
         </div>
       </Popover.Content>

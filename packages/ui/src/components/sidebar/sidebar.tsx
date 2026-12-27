@@ -461,8 +461,8 @@ const Loading = forwardRef<HTMLDivElement, { rows?: number | undefined }>(functi
     <div ref={ref} role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy className="flex flex-col gap-1">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex h-32 items-center gap-10 px-16 coarse:h-36">
-          <Skeleton className="size-16 rounded-pill" />
-          <Skeleton className="h-12 rounded-pill" style={{ width: `${48 + ((i * 37) % 40)}%` }} />
+          <Skeleton className="size-16" />
+          <Skeleton shape="line" style={{ width: `${48 + ((i * 37) % 40)}%` }} />
         </div>
       ))}
     </div>

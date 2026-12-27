@@ -290,7 +290,7 @@ describe("DataTable on the gutter", () => {
     rerender(<DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} error="Requests couldn't load" />);
     expect(screen.getByRole("heading", { name: "Requests couldn't load" }).parentElement?.parentElement).not.toHaveClass("px-gutter");
   });
-  it("keeps its head over an empty table and draws four faint rows in its own columns around the message, three in a card, none in a sheet", () => {
+  it("keeps its head over an empty table and draws four faint rows in its own columns around the message, none in a card, whose one row it is, and none in a sheet", () => {
     const faint = () => [...document.querySelectorAll<HTMLElement>("[role=rowgroup] [aria-hidden].grid")];
     const { rerender } = render(<DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} empty={<Empty title="No costs yet" />} />);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Key", "Cost"]);
@@ -306,15 +306,23 @@ describe("DataTable on the gutter", () => {
         <DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} />
       </InsetContent>,
     );
-    expect(faint()).toHaveLength(3);
-    expect(screen.getByRole("heading", { name: "No rows" })).toBeInTheDocument();
+    expect(faint()).toHaveLength(0);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Key", "Cost"]);
+    expect(screen.getByText("No rows").parentElement?.parentElement).toHaveClass("min-h-48", "px-20");
+    rerender(
+      <InsetContent>
+        <DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} error="The costs couldn't load" onRetry={() => {}} />
+      </InsetContent>,
+    );
+    expect(screen.getByRole("alert")).toHaveClass("min-h-48", "px-20");
+    expect(screen.getByRole("alert")).not.toHaveClass("shadow-xs");
     rerender(
       <GutterContent>
         <DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} />
       </GutterContent>,
     );
     expect(faint()).toHaveLength(0);
-    expect(screen.getByRole("heading", { name: "No rows" })).toBeInTheDocument();
+    expect(screen.getByText("No rows")).toBeInTheDocument();
   });
   it("fits columns to the width inside the gutter without reserving it twice", () => {
     const c = (id: string, size: number, priority: number) => ({ id, size, priority, grow: false, minWidth: undefined });

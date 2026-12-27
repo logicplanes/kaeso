@@ -115,3 +115,15 @@ test("a phone's soft fill wins over the quiet ring on one element, and a light r
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await read()).bar).toBe("none");
 });
+
+test("an empty state's words break inside their room, and a list in a card says it in one row", async ({ page }) => {
+  await open(page, "/components/empty/states");
+  const light = page.getByRole("region", { name: "Light" });
+  const long = light.getByRole("heading", { name: /europe-west/ });
+  const [words, room] = await Promise.all([long.boundingBox(), long.locator("xpath=ancestor::*[contains(@class, 'w-320')]").boundingBox()]);
+  expect(words!.x).toBeGreaterThanOrEqual(room!.x);
+  expect(words!.x + words!.width).toBeLessThanOrEqual(room!.x + room!.width);
+  const card = light.getByRole("grid", { name: "Webhooks" });
+  expect((await card.boundingBox())!.height).toBeLessThan(72);
+  await expect(card).toContainText("No webhooks yet");
+});

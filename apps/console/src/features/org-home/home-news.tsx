@@ -65,7 +65,7 @@ export function NewModels({ org, project, className }: { org: string; project: s
       }
     >
       {newest.data && models.length === 0 ? (
-        <CellEmpty text={t("kaeso.home.noNewModels", "The model catalogue is empty")} />
+        <CellEmpty>{t("kaeso.home.noNewModels", "The model catalogue is empty")}</CellEmpty>
       ) : (
         <RankList
           aria-label={t("kaeso.home.newModels", "New models")}

@@ -29,7 +29,7 @@ import { useSendsEmail } from "~/auth/sends-email";
 import { useSession } from "~/auth/session";
 import { userStateLabel } from "~/format/labels";
 import { grantLabel } from "~/kaeso/grant";
-import { CopyValue, EmptyRow } from "~/kaeso/setting-controls";
+import { CopyValue } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
 import { InstancePage } from "./instance-page";
 import { DeleteNowDialog, useRestoreOrg } from "./org-deletion";
@@ -57,7 +57,11 @@ export function InstanceOrgPage({ org }: { org: string }) {
               ? t("instance.orgGone", "This organization doesn't exist or was removed.")
               : t("instance.orgUnavailable", "This organization can't be shown right now.")
           }
-          actions={<Button href="/settings/instance/orgs">{t("instance.backToOrgs", "Back to organizations")}</Button>}
+          actions={
+            <Button size="sm" href="/settings/instance/orgs">
+              {t("instance.backToOrgs", "Back to organizations")}
+            </Button>
+          }
         />
       </InstancePage>
     );
@@ -203,7 +207,7 @@ function Members({ org, count }: { org: string; count: number }) {
   return (
     <Section spacing="settings" title={t("common.members", "Members")} {...(description ? { description } : {})}>
       {!members.isPending && list.length === 0 ? (
-        <EmptyRow>{t("instance.noMembers", "No members.")}</EmptyRow>
+        <Empty size="compact" title={t("instance.noMembers", "No members.")} />
       ) : (
         <List
           aria-label={t("common.members", "Members")}
@@ -242,7 +246,7 @@ function Projects({ org, count }: { org: string; count: number }) {
   return (
     <Section spacing="settings" title={t("common.projects", "Projects")} {...(description ? { description } : {})}>
       {!projects.isPending && list.length === 0 ? (
-        <EmptyRow>{t("instance.noProjects", "No projects.")}</EmptyRow>
+        <Empty size="compact" title={t("instance.noProjects", "No projects.")} />
       ) : (
         <List
           aria-label={t("common.projects", "Projects")}

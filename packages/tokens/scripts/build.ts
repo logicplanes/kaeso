@@ -73,6 +73,8 @@ fixed.push(
   `  --k-skeleton-duration: ${t.motion.skeleton.duration}ms;`,
   `  --k-skeleton-low: ${t.motion.skeleton.low};`,
   `  --k-skeleton-delay: ${t.motion.skeleton.delay}ms;`,
+  `  --k-skeleton-line: ${t.motion.skeleton.line};`,
+  `  --k-skeleton-plate: ${t.motion.skeleton.plate};`,
   `  --k-spinner-turn: ${t.motion.spinner.turn}ms;`,
   `  --k-spinner-delay: ${t.motion.spinner.delay}ms;`,
 );

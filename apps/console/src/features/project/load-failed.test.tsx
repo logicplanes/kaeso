@@ -52,8 +52,8 @@ describe("a project page whose list couldn't load", () => {
     on("GET", "orgs/:org/projects/:project/logs", refused);
     on("GET", "orgs/:org/projects/:project/keys", listed([]));
     await renderApp(projectPath());
-    expect(await screen.findByRole("heading", { name: "The limits couldn't load" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "The latest requests couldn't load" })).toBeInTheDocument();
+    expect(await screen.findByText("The limits couldn't load")).toBeInTheDocument();
+    expect(await screen.findByText("The latest requests couldn't load")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Try again" }).length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("No project limits. Keys and members can still have their own.")).not.toBeInTheDocument();
     expect(screen.queryByText("No requests yet; they show here as they arrive")).not.toBeInTheDocument();
@@ -67,7 +67,7 @@ describe("a project page whose list couldn't load", () => {
     on("GET", "orgs/:org/projects/:project/keys", listed([]));
     await renderApp(projectPath());
     expect(await screen.findByText("Request logs are unavailable right now; try again shortly.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "The latest requests couldn't load" })).toBeInTheDocument();
+    expect(screen.getByText("The latest requests couldn't load")).toBeInTheDocument();
     expect(screen.getByText("No project limits. Keys and members can still have their own.")).toBeInTheDocument();
     expect(notifications().queryByText("Request logs are unavailable right now; try again shortly.")).not.toBeInTheDocument();
   });

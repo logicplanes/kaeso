@@ -477,7 +477,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                         title={t("models.noMatches", "No models match these filters")}
                         description={t("models.noMatchesHint", "Clear the filters to see the whole catalogue.")}
                         actions={
-                          <Button onClick={() => setSearch({ provider: undefined, cap: undefined, status: undefined, overridden: undefined })}>
+                          <Button size="sm" onClick={() => setSearch({ provider: undefined, cap: undefined, status: undefined, overridden: undefined })}>
                             {t("models.clearFilters", "Clear filters")}
                           </Button>
                         }
@@ -490,7 +490,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                           <>
                             {canManage && (
                               <Reach opens={[AddModelsDialog]}>
-                                <Button variant="primary" leadingIcon={icons.add} loading={opening} onClick={create.run}>
+                                <Button size="sm" variant="primary" leadingIcon={icons.add} loading={opening} onClick={create.run}>
                                   {create.label}
                                 </Button>
                               </Reach>

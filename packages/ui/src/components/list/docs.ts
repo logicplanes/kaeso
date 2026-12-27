@@ -10,7 +10,7 @@ export const docs = {
       density:
         "How much room each row gets. `comfortable` is for people, servers and events: 64px rows with the subtitle under the title and room for a 32px avatar.",
       empty:
-        "Shown when there are no rows and the list isn't loading, usually an `Empty` with the page's sentence. On a page and in a card the list draws faint, still rows of its own shape around it (four on a page, three in a card), so the place reads as itself and the first real row lands where the first faint one was; in a sheet or a dialog it stands alone.",
+        "Shown when there are no rows and the list isn't loading, usually an `Empty` with the page's sentence. On a page the list draws four faint, still rows of its own shape around it, so the place reads as itself and the first real row lands where the first faint one was; in a card it is the card's one row, a quiet line; in a sheet or a dialog it stands alone.",
       ghost:
         "The shape of the faint rows behind `empty`, like the real rows: a second line of text (`subtitle`, on by default), how many badges (`meta`), a date (on by default) and a picture before the title (`leading`). `false` leaves them out. The rows drawn while the list loads have the same shape.",
       groups: "…rows under group headers, each with the number of its rows; `count: false` leaves the number out where the title says it.",

@@ -79,20 +79,23 @@ function ModelsCell({ org, project, home, className }: CellProps) {
       title={models.data?.length === 0 ? t("common.models", "Models") : rankedBy("model", home.metric)}
       href={home.link({ view: "models", metric: home.metric })}
       actions={
-        models.data?.length !== 0 && (
+        models.data?.length !== 0 ? (
           <Button size="sm" variant="quiet" href={`${base}/models`}>
             {t("project.home.manage", "Manage")}
           </Button>
+        ) : (
+          rights.has("models.manage") && (
+            <Button size="sm" variant="quiet" href={`${base}/models?add=true`}>
+              {t("project.home.addModelsAction", "Add models")}
+            </Button>
+          )
         )
       }
     >
       {/* Ranked by the period's usage, the rows wait for those too: drawn with the catalogue alone they came in its
           order and slid into place when the usage landed. */}
       {models.data?.length === 0 ? (
-        <CellEmpty
-          text={t("project.home.noModelsHint", "No models yet; apps may call only the ones listed here")}
-          action={rights.has("models.manage") && { label: t("project.home.addModelsAction", "Add models"), href: `${base}/models?add=true` }}
-        />
+        <CellEmpty>{t("project.home.noModelsHint", "No models yet; apps may call only the ones listed here")}</CellEmpty>
       ) : (
         <RankList
           aria-label={t("common.models", "Models")}
@@ -143,25 +146,23 @@ function KeysCell({ org, project, home, className }: CellProps) {
       }
       href={home.link({ view: "keys", metric: home.metric })}
       actions={
-        !none && (
+        !none ? (
           <Button size="sm" variant="quiet" href={`${base}/keys`}>
             {t("project.home.manage", "Manage")}
           </Button>
+        ) : (
+          (rights.has("keys.own.create") || rights.has("keys.all.create")) && (
+            <Button size="sm" variant="quiet" href={`${base}/keys?create=true`}>
+              {t("project.home.createKeyAction", "Create key")}
+            </Button>
+          )
         )
       }
     >
       {none ? (
-        <CellEmpty
-          text={t("project.home.noKeysHint", "No API key yet; apps send one with every request")}
-          action={
-            (rights.has("keys.own.create") || rights.has("keys.all.create")) && {
-              label: t("project.home.createKeyAction", "Create key"),
-              href: `${base}/keys?create=true`,
-            }
-          }
-        />
+        <CellEmpty>{t("project.home.noKeysHint", "No API key yet; apps send one with every request")}</CellEmpty>
       ) : keys.data && !list.length ? (
-        <CellEmpty text={t("project.home.noActiveKeys", "No active API key")} />
+        <CellEmpty>{t("project.home.noActiveKeys", "No active API key")}</CellEmpty>
       ) : (
         <RankList
           aria-label={t("shell.page.apiKeys", "API keys")}
@@ -234,7 +235,11 @@ function LimitsCell({ org, project, className }: CellProps) {
       className={className}
       title={t("project.overview.limits", "Limits")}
       actions={
-        !(none && rights.has("limits.manage")) && (
+        none && rights.has("limits.manage") ? (
+          <Button size="sm" variant="quiet" href={`${base}/limits?add=true`}>
+            {t("project.home.addLimit", "Add limit")}
+          </Button>
+        ) : (
           <Button size="sm" variant="quiet" href={`${base}/limits`}>
             {t("project.home.manage", "Manage")}
           </Button>
@@ -244,18 +249,15 @@ function LimitsCell({ org, project, className }: CellProps) {
       {limits.isPending ? (
         <RankList aria-label={t("project.overview.limits", "Limits")} items={[]} loading rows={2} />
       ) : none ? (
-        <CellEmpty
-          text={
-            above
-              ? t("project.overview.noOtherLimits", "No other project limits. Keys and members can still have their own.")
-              : t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")
-          }
-          action={rights.has("limits.manage") && { label: t("project.home.addLimit", "Add limit"), href: `${base}/limits?add=true` }}
-        />
+        <CellEmpty>
+          {above
+            ? t("project.overview.noOtherLimits", "No other project limits. Keys and members can still have their own.")
+            : t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")}
+        </CellEmpty>
       ) : (
         <CellInset>
           {limits.isError ? (
-            <LoadFailed size="sm" query={limits} title={t("project.overview.limitsFailed", "The limits couldn't load")} />
+            <LoadFailed size="compact" query={limits} title={t("project.overview.limitsFailed", "The limits couldn't load")} />
           ) : (
             <div className="flex flex-col gap-20">
               {list.map((l) => (
@@ -323,16 +325,14 @@ function LiveCell({ org, project, home, latest, className }: CellProps) {
     >
       {logs.isError ? (
         <CellInset>
-          <LoadFailed size="sm" query={logs} title={t("project.home.latestFailed", "The latest requests couldn't load")} />
+          <LoadFailed size="compact" query={logs} title={t("project.home.latestFailed", "The latest requests couldn't load")} />
         </CellInset>
       ) : logs.data && rows.length === 0 ? (
-        <CellEmpty
-          text={
-            home.never
-              ? t("project.home.noRequests", "No requests yet; they show here as they arrive")
-              : t("project.home.noneLately", "No requests in the last 30 days")
-          }
-        />
+        <CellEmpty>
+          {home.never
+            ? t("project.home.noRequests", "No requests yet; they show here as they arrive")
+            : t("project.home.noneLately", "No requests in the last 30 days")}
+        </CellEmpty>
       ) : (
         <RankList
           fill

@@ -358,7 +358,7 @@ export function CustomProvidersTab({ org, adding, onAddingChange }: { org: strin
             actions={
               <>
                 {canManage && (
-                  <Button variant="primary" leadingIcon={icons.add} onClick={() => onAddingChange(true)}>
+                  <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => onAddingChange(true)}>
                     {t("orgHome.custom.add", "Add custom provider")}
                   </Button>
                 )}

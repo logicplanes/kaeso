@@ -124,7 +124,11 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
         size="md"
         icon={icons.serviceAccount}
         title={t("project.serviceAccounts.notFound", "This service account doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.serviceAccounts.back", "Back to service accounts")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.serviceAccounts.back", "Back to service accounts")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={account} title={t("project.serviceAccounts.loadFailed", "Couldn't load this service account.")} />

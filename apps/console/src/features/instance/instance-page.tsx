@@ -18,7 +18,7 @@ export function InstanceGate() {
           title={t("instance.signInAnotherWay", "Sign in another way to manage the instance")}
           description={t("instance.signInAnotherWayHint", "Your SSO sign-in can't manage the instance; confirm it's you another way.")}
           actions={
-            <Button variant="primary" onClick={() => void signInAnotherWay(queryClient)}>
+            <Button size="sm" variant="primary" onClick={() => void signInAnotherWay(queryClient)}>
               {t("auth.otherSignIn.action", "Sign in another way")}
             </Button>
           }

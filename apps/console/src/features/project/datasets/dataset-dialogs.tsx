@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { AlertDialog, Button, CodeBlock, Collapsible, Dialog, Input, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, CodeBlock, Collapsible, Dialog, Input, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { DatasetItemView, DatasetView } from "~/api/generated/types";
@@ -522,9 +522,9 @@ export function UploadDialog({
           </Button>
           {file && <Text tone="secondary">{file.name}</Text>}
         </div>
-        {tooLarge && <Text tone="danger">{t("errors.dataset.uploadTooLarge", "An upload holds at most 32 MiB; split the file.")}</Text>}
+        {tooLarge && <Banner tone="danger">{t("errors.dataset.uploadTooLarge", "An upload holds at most 32 MiB; split the file.")}</Banner>}
         {error && (
-          <Text tone="danger">{line ? t("project.datasets.lineError", "Line {line}: {message}", { line, message: error.message }) : error.message}</Text>
+          <Banner tone="danger">{line ? t("project.datasets.lineError", "Line {line}: {message}", { line, message: error.message }) : error.message}</Banner>
         )}
       </div>
     </Dialog>

@@ -74,7 +74,7 @@ describe("instance updates page", () => {
     expect(await screen.findByText("Up to date")).toBeInTheDocument();
     expect(screen.getByText("Kaeso 40.4.2")).toBeInTheDocument();
     expect(screen.queryByText(/Checked|twice a day|Not checked/)).not.toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "No updates yet" })).toHaveClass("text-title-sm");
+    expect(await screen.findByText("No updates yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Check now" }));
     expect(await notifications().findByText("Kaeso is up to date")).toBeInTheDocument();

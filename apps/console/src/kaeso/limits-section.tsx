@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, Dialog, DialogScope, Icon, LimitMeter, Section, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Empty, Icon, LimitMeter, Section, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data, ifMatch } from "~/api/client";
@@ -104,9 +104,9 @@ export function LimitsSection({
         {limits.isPending ? (
           <Skeleton announce lines={2} />
         ) : limits.isError ? (
-          <LoadFailed size="sm" query={limits} title={t("kaeso.limits.loadFailed", "The limits couldn't load")} />
+          <LoadFailed size="compact" query={limits} title={t("kaeso.limits.loadFailed", "The limits couldn't load")} />
         ) : (
-          limits.data.length === 0 && !draft && <Text tone="secondary">{empty}</Text>
+          limits.data.length === 0 && !draft && <Empty size="compact" title={empty} />
         )}
         {(limits.data ?? []).map((l) => (
           <LimitRow key={l.id} org={org} project={project} limit={l} canEdit={canEdit} />

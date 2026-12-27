@@ -218,7 +218,7 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
       {failed ? (
         <div className="flex flex-col justify-center" style={{ height }}>
           <Empty
-            size="compact"
+            size="sm"
             tone="error"
             title={typeof state.error === "string" ? state.error : t("chartFrame.loadFailed", "Couldn't load this chart")}
             {...(state.onRetry ? {} : { description: t("chartFrame.reload", "Reload the page to try again.") })}

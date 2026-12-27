@@ -152,7 +152,7 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
       {!projects.isPending && !projects.isError && total === 0 ? (
         <CellInset>
           <Empty
-            size="sm"
+            size="compact"
             title={rights.has("projects.view.all") ? t("orgHome.noProjectsYet", "No projects yet") : t("orgHome.noProjects", "No projects you can see")}
             description={
               rights.has("projects.view.all")
@@ -202,20 +202,21 @@ function ProvidersCell({ org, className }: CellProps) {
           : t("orgHome.home.providerKeysTitle", "Provider keys")
       }
       actions={
-        !none && (
+        !none ? (
           <Button size="sm" variant="quiet" href={`${orgPath(org)}/providers`}>
             {t("project.home.manage", "Manage")}
           </Button>
+        ) : (
+          rights.has("provider_credentials.create") && (
+            <Button size="sm" variant="quiet" href={`${orgPath(org)}/providers?add=true`}>
+              {t("orgHome.addProviderKey", "Add provider key")}
+            </Button>
+          )
         )
       }
     >
       {none ? (
-        <CellEmpty
-          text={t("orgHome.home.noProviderKeys", "No provider key yet; Kaeso needs one to call models")}
-          action={
-            rights.has("provider_credentials.create") && { label: t("orgHome.addProviderKey", "Add provider key"), href: `${orgPath(org)}/providers?add=true` }
-          }
-        />
+        <CellEmpty>{t("orgHome.home.noProviderKeys", "No provider key yet; Kaeso needs one to call models")}</CellEmpty>
       ) : (
         <RankList
           aria-label={t("shell.page.providers", "Providers")}
@@ -267,18 +268,21 @@ function McpCell({ org, className }: CellProps) {
           : t("shell.page.mcpServers", "MCP servers")
       }
       actions={
-        !none && (
+        !none ? (
           <Button size="sm" variant="quiet" href={`${orgPath(org)}/mcp-servers`}>
             {t("project.home.manage", "Manage")}
           </Button>
+        ) : (
+          rights.has("mcp_servers.manage") && (
+            <Button size="sm" variant="quiet" href={`${orgPath(org)}/mcp-servers?add=true`}>
+              {t("orgHome.home.addMcp", "Add MCP server")}
+            </Button>
+          )
         )
       }
     >
       {none ? (
-        <CellEmpty
-          text={t("orgHome.home.noMcp", "No MCP server yet; one gives your apps tools to call")}
-          action={rights.has("mcp_servers.manage") && { label: t("orgHome.home.addMcp", "Add MCP server"), href: `${orgPath(org)}/mcp-servers?add=true` }}
-        />
+        <CellEmpty>{t("orgHome.home.noMcp", "No MCP server yet; one gives your apps tools to call")}</CellEmpty>
       ) : (
         <RankList
           aria-label={t("shell.page.mcpServers", "MCP servers")}

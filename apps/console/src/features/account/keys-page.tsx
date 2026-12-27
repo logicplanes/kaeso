@@ -147,7 +147,11 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
             <Empty
               title={t("keys.noneForSearch", "No keys match “{query}”", { query: query.trim() })}
               description={t("keys.noneForSearchHint", "Search by another name or the start of a key.")}
-              actions={<Button onClick={() => setQuery("")}>{t("keys.clearSearch", "Clear search")}</Button>}
+              actions={
+                <Button size="sm" onClick={() => setQuery("")}>
+                  {t("keys.clearSearch", "Clear search")}
+                </Button>
+              }
             />
           ) : (
             <Empty

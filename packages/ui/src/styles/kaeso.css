@@ -1009,19 +1009,31 @@
 @utility animate-pulse-quiet {
   animation: k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) infinite;
 }
-/* Holds its place unseen for the delay, so a load faster than that shows nothing; reduced motion shortens durations, not delays. */
+/* Holds its place unseen for the delay, so a load faster than that shows nothing, then comes gently, so one that ends right
+   after doesn't flash; reduced motion shortens durations, not delays. */
 @utility animate-skeleton {
   animation:
-    k-hidden 1ms var(--k-skeleton-delay) backwards,
-    k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) var(--k-skeleton-delay) infinite;
+    k-hidden var(--k-duration-sheet) var(--k-ease-pulse) var(--k-skeleton-delay) backwards,
+    k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) calc(var(--k-skeleton-delay) + var(--k-duration-sheet)) infinite;
 }
-/* The bars of a text that is known already: its attribute gives them its length and its lines. */
+/* A share of the colour the words will have, so a title leads its sentence and every ground shows it, in both themes. */
+@utility skeleton-tone {
+  background-color: color-mix(in srgb, currentColor var(--k-skeleton-line), transparent);
+}
+@utility skeleton-plate {
+  --k-skeleton-line: var(--k-skeleton-plate);
+}
+/* The bars of a text that is known already: its attribute gives them its length and its lines. A bar is as tall as its own
+   font, here five sevenths of the text's, so two lines never touch; the line keeps the height the text around it gives. */
 @utility skeleton-text {
-  color: transparent;
+  font-size: calc(1em * 5 / 7);
+  line-height: 0;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   &::before {
     content: attr(data-text);
+    font-size: 1.4em;
+    visibility: hidden;
   }
 }
 @utility animate-caret {
@@ -1051,16 +1063,11 @@
     animation: k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) infinite !important;
   }
 }
-@utility reduced-pulse {
-  @media (prefers-reduced-motion: reduce) {
-    animation: k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) infinite !important;
-  }
-}
 
 @keyframes k-hidden {
-  from,
-  to {
+  from {
     visibility: hidden;
+    opacity: 0;
   }
 }
 @utility show-after-delay {

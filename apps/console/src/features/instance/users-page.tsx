@@ -177,6 +177,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
                   description={t("instance.searchAnotherNameOrEmail", "Search by another name or email address.")}
                   actions={
                     <Button
+                      size="sm"
                       onClick={() => {
                         setQ("");
                         setSearch({ q: undefined });
@@ -360,7 +361,11 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
         size="md"
         {...(gone ? { icon: icons.members } : { icon: icons.warning, tone: "error" as const })}
         title={gone ? t("instance.userGone", "This user doesn't exist.") : t("instance.userUnavailable", "This user can't be shown right now.")}
-        actions={<Button onClick={onClose}>{t("instance.backToUsers", "Back to users")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("instance.backToUsers", "Back to users")}
+          </Button>
+        }
       />
     );
   }

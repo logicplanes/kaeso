@@ -19,7 +19,7 @@ import { Icon } from "../icon/icon.js";
 import { CheckboxBox } from "../checkbox/checkbox.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Empty } from "../empty/empty.js";
-import { ghostAround, ghostCount, ghostOpacity } from "../empty/ghost.js";
+import { GHOSTS, cardRow, ghostAround, ghostOpacity } from "../empty/ghost.js";
 import { Button } from "../button/button.js";
 import { MoreRows } from "./more-rows.js";
 import { rowTone } from "./row-tone.js";
@@ -715,7 +715,7 @@ function DataTableInner<T>(
         key={r}
         {...(ghost ? { "aria-hidden": true } : { role: "row" })}
         className={cn("grid", rule(r === count - 1), KAESO_DATA_TABLE_VARIANTS.density[density].classes)}
-        style={{ ...gridStyle, ...(ghost ? { opacity: ghostOpacity(r, count) } : {}) }}
+        style={{ ...gridStyle, ...(ghost ? { opacity: ghostOpacity(r) } : {}) }}
       >
         {cols.map((c, i) => (
           <div key={c.id} role={ghost ? undefined : cellRole} className={cn(cellPad(i), c.columnDef.meta?.align === "end" && "justify-end")}>
@@ -729,6 +729,22 @@ function DataTableInner<T>(
       </div>
     ));
 
+  const failed = !!error && (
+    <Empty
+      size={padded ? "compact" : "md"}
+      tone="error"
+      icon={icons.warning}
+      title={typeof error === "string" ? error : t("dataTable.loadFailed", "Couldn't load these rows")}
+      {...(onRetry ? {} : { description: t("dataTable.reloadToRetry", "Reload the page to try again.") })}
+      actions={
+        onRetry && (
+          <Button size="sm" leadingIcon={icons.retry} onClick={onRetry}>
+            {t("dataTable.tryAgain", "Try again")}
+          </Button>
+        )
+      }
+    />
+  );
   return (
     <div
       ref={(e) => {
@@ -781,23 +797,7 @@ function DataTableInner<T>(
           {error ? (
             <div role="row">
               <div role={cellRole} aria-colspan={cols.length} className="block">
-                <div className={cn(!inset && "max-sm:px-16")}>
-                  <GutterContent>
-                    <Empty
-                      size="compact"
-                      tone="error"
-                      title={typeof error === "string" ? error : t("dataTable.loadFailed", "Couldn't load these rows")}
-                      {...(onRetry ? {} : { description: t("dataTable.reloadToRetry", "Reload the page to try again.") })}
-                      actions={
-                        onRetry && (
-                          <Button size="sm" leadingIcon={icons.retry} onClick={onRetry}>
-                            {t("dataTable.tryAgain", "Try again")}
-                          </Button>
-                        )
-                      }
-                    />
-                  </GutterContent>
-                </div>
+                <GutterContent>{inset ? cardRow(failed) : <div className="max-sm:px-16">{failed}</div>}</GutterContent>
               </div>
             </div>
           ) : loading && rows.length === 0 ? (
@@ -806,12 +806,13 @@ function DataTableInner<T>(
             <div role="row">
               <div role={cellRole} aria-colspan={cols.length} className="block">
                 <GutterContent>
-                  {inset || !padded
-                    ? ghostAround(
-                        shapes(ghostCount(inset), true),
-                        <div className={cn(!inset && "max-sm:px-16")}>{empty ?? <Empty title={t("dataTable.noRows", "No rows")} />}</div>,
-                      )
-                    : (empty ?? <Empty size="compact" title={t("dataTable.noRows", "No rows")} />)}
+                  {inset ? (
+                    cardRow(empty ?? <Empty title={t("dataTable.noRows", "No rows")} />)
+                  ) : padded ? (
+                    <div className="max-sm:px-16">{empty ?? <Empty size="compact" title={t("dataTable.noRows", "No rows")} />}</div>
+                  ) : (
+                    ghostAround(shapes(GHOSTS.length, true), <div className="max-sm:px-16">{empty ?? <Empty title={t("dataTable.noRows", "No rows")} />}</div>)
+                  )}
                 </GutterContent>
               </div>
             </div>

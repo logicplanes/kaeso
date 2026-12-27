@@ -534,7 +534,7 @@ const Title = forwardRef<HTMLDivElement, AppSidebarTitleProps>(function AppSideb
             <Icon icon={icons.unfold} size="xs" className="shrink-0 text-fg-tertiary transition-control group-hover/title:text-fg-secondary" />
           </button>
         ) : (
-          <span className={row}>{children === undefined ? <Skeleton className="h-12 w-120 rounded-pill" /> : text}</span>
+          <span className={row}>{children === undefined ? <Skeleton shape="line" className="w-120" /> : text}</span>
         )}
       </span>
       {action && <span className="flex shrink-0 items-center">{action}</span>}
@@ -794,7 +794,7 @@ const Loading = forwardRef<HTMLLIElement, { rows?: number | undefined }>(functio
         {Array.from({ length: rows }, (_, i) => (
           <span key={i} className="flex h-30 items-center gap-8 px-8 coarse:h-44">
             <Skeleton className="size-16 rounded-avatar" />
-            <Skeleton className="h-12 rounded-pill" style={{ width: `${40 + ((i * 37) % 40)}%` }} />
+            <Skeleton shape="line" style={{ width: `${40 + ((i * 37) % 40)}%` }} />
           </span>
         ))}
       </div>

@@ -17,7 +17,7 @@ export function NotFound() {
           title={t("shell.notFound.title", "This page doesn't exist")}
           description={t("shell.notFound.description", "The link may be old, or the page moved.")}
           actions={
-            <Button variant="primary" href={last ? placePath(last) : "/"}>
+            <Button size="sm" variant="primary" href={last ? placePath(last) : "/"}>
               {t("shell.goToOverview", "Go to the overview")}
             </Button>
           }

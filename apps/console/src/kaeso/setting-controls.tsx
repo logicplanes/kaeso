@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Button, CopyButton, Field, SettingsGroup, SettingsRow, Text } from "@logicplanes/kaeso-ui";
+import { Button, CopyButton, Field, SettingsRow, Text } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { common } from "~/i18n/common";
 import { CodeText } from "./code-text";
@@ -119,21 +119,5 @@ export function CopyRow({ title, hint, value, label, children }: { title: ReactN
         </div>
       }
     />
-  );
-}
-
-/** Nothing here yet: one muted line where the rows would be, with what adds the first. */
-export function EmptyRow({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <SettingsGroup>
-      <SettingsRow
-        title={
-          <Text tone="secondary" weight="regular">
-            {children}
-          </Text>
-        }
-        control={action}
-      />
-    </SettingsGroup>
   );
 }

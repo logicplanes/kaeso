@@ -601,6 +601,7 @@ function History() {
         onLoadMore={() => void jobs.fetchNextPage()}
         empty={
           <Empty
+            size="compact"
             title={t("instance.updates.noHistory", "No updates yet")}
             description={t("instance.updates.noHistoryHint", "Each update the updater installs shows up here, with how it ended.")}
           />

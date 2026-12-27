@@ -313,13 +313,21 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                   <Empty
                     title={t("keys.noneForFilters", "No keys match these filters")}
                     description={t("keys.noneForFiltersHint", "Remove a filter or clear the search to see more keys.")}
-                    actions={<Button onClick={clearFilters}>{t("keys.clearFilters", "Clear filters")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={clearFilters}>
+                        {t("keys.clearFilters", "Clear filters")}
+                      </Button>
+                    }
                   />
                 ) : query.trim() ? (
                   <Empty
                     title={t("keys.noneForSearch", "No keys match “{query}”", { query: query.trim() })}
                     description={t("keys.noneForSearchHint", "Search by another name or the start of a key.")}
-                    actions={<Button onClick={clearFilters}>{t("keys.clearSearch", "Clear search")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={clearFilters}>
+                        {t("keys.clearSearch", "Clear search")}
+                      </Button>
+                    }
                   />
                 ) : scope === "archived" ? (
                   <Empty
@@ -330,7 +338,11 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                   <Empty
                     title={t("keys.noneActive", "No active keys")}
                     description={t("keys.noneActiveHint", "Disabled and expired keys are under All.")}
-                    actions={<Button onClick={() => setSearch({ scope: "all" })}>{t("keys.showAll", "Show all keys")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={() => setSearch({ scope: "all" })}>
+                        {t("keys.showAll", "Show all keys")}
+                      </Button>
+                    }
                   />
                 ) : (
                   <Empty
@@ -339,12 +351,14 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                     actions={
                       <>
                         {canCreate && (
-                          <Button variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+                          <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
                             {t("keys.create", "Create key")}
                           </Button>
                         )}
                         {rights.has("keys.own.create") && (
-                          <Button onClick={() => setConnecting(true)}>{t("keys.connectTools", "Connect a coding tool")}</Button>
+                          <Button size="sm" onClick={() => setConnecting(true)}>
+                            {t("keys.connectTools", "Connect a coding tool")}
+                          </Button>
                         )}
                         <Link variant="action" href={docsPage("/console/api-keys")} external>
                           {t("keys.readAbout", "Read about keys")}

@@ -70,7 +70,11 @@ export function MemberBody({ org, project, userId, onClose }: { org: string; pro
         size="md"
         icon={icons.members}
         title={t("project.members.notFound", "This member doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.members.back", "Back to members")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.members.back", "Back to members")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={member} title={t("project.members.loadFailed", "Couldn't load this member.")} />

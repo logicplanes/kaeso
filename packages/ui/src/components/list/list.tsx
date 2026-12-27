@@ -21,7 +21,7 @@ import { Button } from "../button/button.js";
 import { Text } from "../text/text.js";
 import { TruncatedText } from "../text/truncated.js";
 import { Skeleton } from "../skeleton/skeleton.js";
-import { ghostAround, ghostCount, ghostOpacity } from "../empty/ghost.js";
+import { GHOSTS, cardRow, ghostAround, ghostOpacity } from "../empty/ghost.js";
 import { scrollParent } from "../../hooks/scroll-parent.js";
 import { useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
@@ -220,8 +220,8 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const dated = flat.some((f) => f.kind === "row" && f.item.date !== undefined);
   const acted = !narrow && flat.some((f) => f.kind === "row" && !!f.item.actions);
   const none = groups ? groups.every((g) => g.items.length === 0) : (items ?? []).length === 0;
-  // An empty list on a page or in a card draws faint rows behind its message; in a sheet or a dialog the message stands alone.
-  const ghosted = none && !!empty && !loading && !!ghost && (inset || !padded);
+  // An empty list on a page draws faint rows around its message; in a card it is the card's one row, and in a sheet or a dialog it stands alone.
+  const ghosted = none && !!empty && !loading && !!ghost && !inset && !padded;
   const headable = !!headings && (!narrow || (phone && !!headings.phone));
   const headed = headable && (!none || ghosted);
   const shape: RowShape = { ...(ghost || undefined), density, card: inset, narrow, two: density === "comfortable" || inset || narrow };
@@ -495,7 +495,11 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
           ) : none && empty ? (
             <div role="row">
               <div role="gridcell">
-                {ghosted ? ghostAround(shapedRows(shape, ghostCount(inset), padded, true), <div className={cn(!inset && "max-sm:px-16")}>{empty}</div>) : empty}
+                {ghosted
+                  ? ghostAround(shapedRows(shape, GHOSTS.length, padded, true), <div className="max-sm:px-16">{empty}</div>)
+                  : inset
+                    ? cardRow(empty)
+                    : empty}
               </div>
             </div>
           ) : null}
@@ -656,12 +660,7 @@ function shapedRows({ density, card, narrow, two, ...shape }: RowShape, count: n
   return Array.from({ length: count }, (_, i) => {
     const line = LINES[i % LINES.length]!;
     return (
-      <div
-        key={i}
-        aria-hidden
-        className={card ? cn(i > 0 && "hairline-t") : pageRow(padded)}
-        {...(ghost ? { style: { opacity: ghostOpacity(i, count) } } : {})}
-      >
+      <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : pageRow(padded)} {...(ghost ? { style: { opacity: ghostOpacity(i) } } : {})}>
         <div
           className={cn(
             "flex items-center gap-12",

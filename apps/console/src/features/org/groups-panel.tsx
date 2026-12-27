@@ -97,7 +97,11 @@ export function GroupsPanel({
               <Empty
                 title={t("org.groups.noneMatch", "No groups match “{query}”", { query: query.trim() })}
                 description={t("org.groups.searchAnother", "Search by another name or identity provider id.")}
-                actions={<Button onClick={() => setQuery("")}>{t("org.groups.clearSearch", "Clear search")}</Button>}
+                actions={
+                  <Button size="sm" onClick={() => setQuery("")}>
+                    {t("org.groups.clearSearch", "Clear search")}
+                  </Button>
+                }
               />
             ) : (
               <Empty

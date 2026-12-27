@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { List, Section, Text } from "@logicplanes/kaeso-ui";
+import { Empty, List, Section } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { newestLogsQuery } from "~/api/queries/logs";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
@@ -28,7 +28,7 @@ export function MemberTokenRequests({ org, project, user }: { org: string; proje
   return (
     <Section title={title} spacing="none">
       {logs.isError ? (
-        <LoadFailed size="sm" query={logs} title={t("project.members.tokenRequestsFailed", "The token requests couldn't load")} />
+        <LoadFailed size="compact" query={logs} title={t("project.members.tokenRequestsFailed", "The token requests couldn't load")} />
       ) : (
         <List
           aria-label={title}
@@ -47,7 +47,7 @@ export function MemberTokenRequests({ org, project, user }: { org: string; proje
               search: { member, ...(key ? { key } : {}), log: id },
             });
           }}
-          empty={<Text tone="secondary">{t("project.members.noTokenRequests", "No token requests in the past 24 hours.")}</Text>}
+          empty={<Empty size="compact" title={t("project.members.noTokenRequests", "No token requests in the past 24 hours.")} />}
         />
       )}
     </Section>

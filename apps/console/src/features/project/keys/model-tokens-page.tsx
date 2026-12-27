@@ -96,12 +96,11 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
   const add = t("keys.addToken", "Add token entry");
   usePageCreateAction(canManage ? { label: add, run: () => setCreating(true), disabledReason: reason } : null);
 
-  const addButton = (size: "sm" | "md") =>
-    canManage && (
-      <Button size={size} variant="primary" leadingIcon={icons.add} disabled={!!reason} disabledReason={reason} onClick={() => setCreating(true)}>
-        {add}
-      </Button>
-    );
+  const addButton = canManage && (
+    <Button size="sm" variant="primary" leadingIcon={icons.add} disabled={!!reason} disabledReason={reason} onClick={() => setCreating(true)}>
+      {add}
+    </Button>
+  );
   return (
     <>
       <ProjectHeader
@@ -110,7 +109,7 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
         page={t("keys.identityProviderTokens", "Identity provider tokens")}
         path="keys"
         start={<AppFrame.BackButton label={t("keys.title", "API keys")} href={`/orgs/${org}/projects/${project}/keys`} />}
-        actions={items.length > 0 && addButton("sm")}
+        actions={items.length > 0 && addButton}
       />
       <AppFrame.Body padding="list">
         {query.isError ? (
@@ -143,7 +142,7 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
                   description={t("keys.noTokensHint", "Let apps like Open WebUI send each member's sign-in token.")}
                   actions={
                     <>
-                      {addButton("md")}
+                      {addButton}
                       <Link href={help()} variant="action" external>
                         {t("keys.tokenSetup", "Setup guide")}
                       </Link>
@@ -156,7 +155,9 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
                   description={t("keys.tokensNeedsOidcHint", "Token entries use your organization's OpenID Connect provider.")}
                   actions={
                     orgRights.has("security.sso.manage") ? (
-                      <Button href={`/settings/orgs/${org}/security`}>{t("keys.openOrgSecurity", "Open organization security")}</Button>
+                      <Button size="sm" href={`/settings/orgs/${org}/security`}>
+                        {t("keys.openOrgSecurity", "Open organization security")}
+                      </Button>
                     ) : (
                       <Link href={help()} variant="action" external>
                         {t("keys.tokenSetup", "Setup guide")}

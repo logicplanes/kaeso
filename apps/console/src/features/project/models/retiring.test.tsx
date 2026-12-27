@@ -77,7 +77,7 @@ describe("retiring models", () => {
     on("GET", RETIRING, () => new Promise(() => {}));
     await renderApp(projectPath("models"));
     const checking = await screen.findByText("Checking which models shut down soon", {}, { timeout: 10_000 });
-    expect(checking.closest(".mx-16")).not.toBeNull();
+    expect(checking.closest("[data-k-banner=list]")).not.toBeNull();
   });
 
   it("are counted in the tabs and warned about from the page's first frame, when their list arrives shortly after", async () => {

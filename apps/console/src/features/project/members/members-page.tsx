@@ -136,13 +136,21 @@ export function MembersPage({ org, project, search }: { org: string; project: st
                   <Empty
                     title={t("project.members.noneMatch", "No members match these filters")}
                     description={t("project.members.noneMatchHint", "Choose another role or clear the search to see more members.")}
-                    actions={<Button onClick={clearFilters}>{t("project.members.clearFilters", "Clear filters")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={clearFilters}>
+                        {t("project.members.clearFilters", "Clear filters")}
+                      </Button>
+                    }
                   />
                 ) : (
                   <Empty
                     title={t("project.members.noneForSearch", "No members match “{query}”", { query: query.trim() })}
                     description={t("project.members.noneForSearchHint", "Search by another name or email address.")}
-                    actions={<Button onClick={clearFilters}>{t("project.members.clearSearch", "Clear search")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={clearFilters}>
+                        {t("project.members.clearSearch", "Clear search")}
+                      </Button>
+                    }
                   />
                 )
               }

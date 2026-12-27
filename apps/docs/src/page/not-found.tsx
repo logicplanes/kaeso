@@ -19,7 +19,7 @@ export function NotFound() {
         title={t("notFound.heading")}
         description={t("notFound.description")}
         actions={
-          <Button variant="primary" href={homePath(locale)}>
+          <Button size="sm" variant="primary" href={homePath(locale)}>
             {t("notFound.action")}
           </Button>
         }

@@ -50,8 +50,8 @@ const CONTROLS = {
   select: "h-32 w-240",
   button: "h-32 w-64",
   switch: "h-20 w-36",
-  value: "h-20 w-64",
-  id: "h-24 w-240",
+  value: "w-64",
+  id: "w-240",
 } as const;
 
 /** A row still loading, with the texts it will have, so it breaks into as many lines as they do in every language and at every width. */
@@ -70,7 +70,7 @@ interface LoadingShape {
 type LoadingSection = LoadingShape & { title?: ReactNode; description?: string };
 
 /** The heading of a section whose name comes with its settings. */
-export const headingLoading = <Skeleton shape="line" className="w-96" />;
+export const headingLoading = <Skeleton shape="word" className="w-96" />;
 
 /** Rows that take the place of a section's own while they load. */
 export function RowsLoading({ rows, lines = 2, announce = true }: LoadingShape & { announce?: boolean }) {
@@ -87,7 +87,7 @@ export function RowsLoading({ rows, lines = 2, announce = true }: LoadingShape &
             </>
           }
           description={hint ? <Skeleton text={hint} /> : lines === 2 && !title ? <Skeleton shape="word" className="w-240 max-w-full" /> : undefined}
-          control={control && <Skeleton shape="control" className={CONTROLS[control]} />}
+          control={control && <Skeleton shape={control === "value" || control === "id" ? "line" : "control"} className={CONTROLS[control]} />}
         />
       ))}
     </SettingsGroup>

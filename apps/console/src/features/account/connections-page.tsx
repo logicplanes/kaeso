@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Button, Dialog, DialogScope, Section, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Empty, Section, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { PersonConnectionView } from "~/api/generated/types";
@@ -11,7 +11,6 @@ import { useSession } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { signInToast, type SignInResult } from "~/features/org-home/mcp-servers-page";
 import { t } from "~/i18n";
-import { EmptyRow } from "~/kaeso/setting-controls";
 import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
 import { signInPage } from "~/kaeso/mcp-sign-in";
@@ -71,7 +70,7 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
         <SettingsLoading rows={2} />
       ) : list.length === 0 ? (
         <Section spacing="settings">
-          <EmptyRow>{t("account.connections.empty", "None yet; MCP servers where you sign in with your own account appear here.")}</EmptyRow>
+          <Empty size="compact" title={t("account.connections.empty", "None yet; MCP servers where you sign in with your own account appear here.")} />
         </Section>
       ) : (
         <Section spacing="settings">

@@ -42,7 +42,7 @@ function site(host: string, path: string): string {
   return `https://${host}${current === "en" ? "" : `/${current}`}${path}`;
 }
 
-function Failed({ title, query, size }: { title: string; query: UseQueryResult<unknown>; size?: "sm" }) {
+function Failed({ title, query, size }: { title: string; query: UseQueryResult<unknown>; size?: "compact" }) {
   return (
     <Empty
       size={size ?? "lg"}
@@ -249,7 +249,9 @@ function Updates({ query }: { query: UseQueryResult<UpdatesView> }) {
         }
       />
       {!u ? (
-        <Failed size="sm" query={query} title={t("instance.updates.failed", "The update status couldn't load")} />
+        <div className="mt-8">
+          <Failed size="compact" query={query} title={t("instance.updates.failed", "The update status couldn't load")} />
+        </div>
       ) : (
         <KeyValue className="mt-8" items={updateItems(u)} />
       )}

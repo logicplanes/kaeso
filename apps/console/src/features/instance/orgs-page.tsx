@@ -197,6 +197,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
               description={t("instance.noOrgsMatchHint", "Search by another name or show every kind of sign-in.")}
               actions={
                 <Button
+                  size="sm"
                   onClick={() => {
                     setQ("");
                     show({ q: undefined, sso: undefined });

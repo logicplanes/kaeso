@@ -344,7 +344,11 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
                 <Empty
                   title={t("logs.tools.noMatch", "No tool calls match these filters")}
                   description={t("logs.noMatchHint", "Remove a filter or widen the time range.")}
-                  actions={<Button onClick={clearFilters}>{t("logs.clearFilters", "Clear filters")}</Button>}
+                  actions={
+                    <Button size="sm" onClick={clearFilters}>
+                      {t("logs.clearFilters", "Clear filters")}
+                    </Button>
+                  }
                 />
               ) : (
                 <Empty
@@ -438,7 +442,7 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
   return (
     <div className="flex flex-col gap-32">
       {c.source_id && (
-        <Banner tone="info" title={t("logs.tools.observed", "Reported by a source")}>
+        <Banner title={t("logs.tools.observed", "Reported by a source")}>
           {t("logs.tools.observedHint", "{source} reported this call; the client called the server itself, so Kaeso only logged it.", {
             source: sources.name(c.source_id),
           })}
@@ -469,7 +473,7 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
         />
       </Section>
       {!rights.has("logs.content.view") ? (
-        <Empty size="sm" title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />
+        <Empty size="compact" title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />
       ) : c.content ? (
         <>
           <Section title={t("logs.tools.arguments", "Arguments")} spacing="none">

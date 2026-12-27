@@ -46,7 +46,11 @@ export function RoleSheet({
             size="md"
             icon={icons.members}
             title={t("org.role.gone", "This role doesn't exist or was deleted.")}
-            actions={<Button onClick={onClose}>{t("org.role.back", "Back to roles")}</Button>}
+            actions={
+              <Button size="sm" onClick={onClose}>
+                {t("org.role.back", "Back to roles")}
+              </Button>
+            }
           />
         ) : (
           <RoleBody key={roleKey} org={org} role={role} footer={footer} onClose={onClose} onDuplicate={onDuplicate} />

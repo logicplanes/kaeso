@@ -43,7 +43,7 @@ import { afterUtcToday, pickedDay, UTC_DAY_PRESETS } from "~/format/picked-day";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { EmptyRow, HintAndReason, SavedField, refusal } from "~/kaeso/setting-controls";
+import { HintAndReason, SavedField, refusal } from "~/kaeso/setting-controls";
 import { OrgResponseCacheRow } from "./response-cache-row";
 import { OrgStoredResponsesRow } from "./stored-responses-row";
 import type { LoggingTab } from "~/api/queries/settings-prefetch";
@@ -405,8 +405,7 @@ function Storage({ org }: { org: string }) {
         <>
           {s.projects.length === 0 ? (
             <Empty
-              size="md"
-              icon={icons.requestLog}
+              size="compact"
               title={t("org.logging.noLogs", "No request logs yet")}
               description={t("org.logging.noLogsHint", "Storage shows here once a project has logged a request.")}
             />
@@ -501,11 +500,11 @@ function Deletions({ org }: { org: string }) {
       )}
       <Section spacing="settings">
         {jobs.isError ? (
-          <LoadFailed query={jobs} title={t("org.logging.deletionsFailed", "The deletions couldn't load")} size="md" />
+          <LoadFailed query={jobs} title={t("org.logging.deletionsFailed", "The deletions couldn't load")} size="compact" />
         ) : jobs.isPending ? (
           <Skeleton announce lines={4} />
         ) : list.length === 0 ? (
-          <EmptyRow>{t("org.logging.noDeletions", "No deletions yet.")}</EmptyRow>
+          <Empty size="compact" title={t("org.logging.noDeletions", "No deletions yet.")} />
         ) : (
           <Table aria-label={t("org.logging.deletionsTable", "Log deletions")}>
             <Table.Head>

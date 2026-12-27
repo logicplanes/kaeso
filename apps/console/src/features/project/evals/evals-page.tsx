@@ -55,23 +55,15 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
       date: formatRelative(e.created_at),
     };
   });
-  const addButton = (size?: "sm") =>
-    canRun ? (
-      <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-        {t("project.evals.create", "Create eval")}
-      </Button>
-    ) : null;
+  const addButton = canRun ? (
+    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+      {t("project.evals.create", "Create eval")}
+    </Button>
+  ) : null;
   const bare = evals.isSuccess && items.length === 0;
   return (
     <>
-      <ProjectHeader
-        org={org}
-        project={project}
-        page={t("project.evals.title", "Evals")}
-        path="evals"
-        tabs={tabs}
-        actions={bare ? undefined : addButton("sm")}
-      />
+      <ProjectHeader org={org} project={project} page={t("project.evals.title", "Evals")} path="evals" tabs={tabs} actions={bare ? undefined : addButton} />
       <AppFrame.Body padding="list">
         {evals.isError ? (
           <LoadFailed query={evals} title={t("project.evals.listFailed", "The evals couldn't load")} size="md" />
@@ -89,7 +81,7 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
                 description={t("project.evals.noneHint", "Send a dataset to models and prompt versions, and compare how their replies score.")}
                 actions={
                   <>
-                    {addButton()}
+                    {addButton}
                     <Link variant="action" href={docsPage("/console/evals")} external>
                       {t("project.evals.readAbout", "Read about evals")}
                     </Link>

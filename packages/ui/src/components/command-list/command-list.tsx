@@ -546,7 +546,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     >
       {loading && (
         <span aria-hidden className="absolute inset-x-0 top-0 h-2 overflow-hidden">
-          <span className="block h-full w-1/3 animate-indeterminate bg-fg-tertiary reduced:w-full reduced-pulse" />
+          <span className="block h-full w-1/3 animate-indeterminate bg-fg-tertiary" />
         </span>
       )}
       <div

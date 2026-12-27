@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { createRef } from "react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Skeleton } from "./skeleton.js";
@@ -18,9 +19,64 @@ describe("Skeleton", () => {
     expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("keeps a trend line's 48px while its numbers load, so the cell doesn't grow when the line draws", () => {
-    const { container } = render(<Skeleton shape="trend" />);
-    expect(container.firstElementChild).toHaveClass("h-48", "rounded-well");
+  it("goes on where the one before it was, in the same breath, instead of leaving the place empty for its delay again", () => {
+    vi.useFakeTimers();
+    try {
+      const delay = (el: Element | null) => (el as HTMLElement).style.getPropertyValue("--k-skeleton-delay");
+      const { container, rerender } = render(<Skeleton key="page" />);
+      expect(delay(container.firstElementChild)).toBe("");
+      act(() => vi.advanceTimersByTime(150));
+      fireEvent.animationStart(container.firstElementChild!);
+      act(() => vi.advanceTimersByTime(400));
+      rerender(<Skeleton key="sheet" shape="fields" />);
+      expect(delay(container.firstElementChild)).toBe("-400ms");
+      act(() => vi.advanceTimersByTime(100));
+      rerender(<Skeleton key="body" lines={2} />);
+      expect(delay(container.firstElementChild), "a third one still counts from the first").toBe("-500ms");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("waits its delay after one nobody saw, and after one that is long gone", () => {
+    vi.useFakeTimers();
+    try {
+      const delay = (el: Element | null) => (el as HTMLElement).style.getPropertyValue("--k-skeleton-delay");
+      act(() => vi.advanceTimersByTime(1000));
+      const { container, rerender } = render(<Skeleton key="unseen" />);
+      rerender(<Skeleton key="next" />);
+      expect(delay(container.firstElementChild)).toBe("");
+      fireEvent.animationStart(container.firstElementChild!);
+      rerender(<p>Loaded</p>);
+      act(() => vi.advanceTimersByTime(1000));
+      rerender(<Skeleton key="later" />);
+      expect(delay(container.firstElementChild)).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands its element to a ref all the same", () => {
+    const ref = createRef<HTMLDivElement>();
+    const { container, unmount } = render(<Skeleton ref={ref} shape="line" />);
+    expect(ref.current).toBe(container.firstElementChild);
+    unmount();
+    expect(ref.current).toBeNull();
+  });
+
+  it("takes a share of the words' own colour, more for a line than for a plate", () => {
+    const { container } = render(
+      <>
+        <Skeleton shape="line" />
+        <Skeleton shape="word" />
+        <Skeleton text="Name" />
+        <Skeleton />
+        <Skeleton shape="control" />
+        <Skeleton shape="circle" />
+      </>,
+    );
+    for (const shape of container.children) expect(shape).toHaveClass("skeleton-tone");
+    expect([...container.children].map((e) => e.classList.contains("skeleton-plate"))).toEqual([false, false, false, true, true, true]);
   });
 
   it("stands inside a line of text as an inline span, so a heading or a paragraph keeps its height and stays valid HTML", () => {
@@ -106,14 +162,14 @@ describe("Skeleton", () => {
 
 describe("the skeleton's styles", () => {
   const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
-  it("draw a known text unseen from its attribute, with a whole bar on each of its lines", () => {
+  it("draw a known text unseen from its attribute, with a whole bar on each of its lines, lower than the line and none the higher", () => {
     expect(css).toMatch(
-      /@utility skeleton-text \{\s*color: transparent;\s*-webkit-box-decoration-break: clone;\s*box-decoration-break: clone;\s*&::before \{\s*content: attr\(data-text\);/,
+      /@utility skeleton-text \{\s*font-size: calc\(1em \* 5 \/ 7\);\s*line-height: 0;\s*-webkit-box-decoration-break: clone;\s*box-decoration-break: clone;\s*&::before \{\s*content: attr\(data-text\);\s*font-size: 1\.4em;\s*visibility: hidden;/,
     );
   });
-  it("keeps the shape's place unseen for the skeleton delay, then breathes, so a load faster than that shows nothing", () => {
+  it("keeps the shape's place unseen for the skeleton delay, then comes gently and breathes, so a load faster than that shows nothing", () => {
     expect(css).toMatch(
-      /@utility animate-skeleton \{\s*animation:\s*k-hidden 1ms var\(--k-skeleton-delay\) backwards,\s*k-pulse var\(--k-skeleton-duration\) var\(--k-ease-pulse\) var\(--k-skeleton-delay\) infinite;/,
+      /@utility animate-skeleton \{\s*animation:\s*k-hidden var\(--k-duration-sheet\) var\(--k-ease-pulse\) var\(--k-skeleton-delay\) backwards,\s*k-pulse var\(--k-skeleton-duration\) var\(--k-ease-pulse\) calc\(var\(--k-skeleton-delay\) \+ var\(--k-duration-sheet\)\) infinite;/,
     );
   });
 });

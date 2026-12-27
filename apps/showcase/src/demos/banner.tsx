@@ -1,44 +1,133 @@
-import { Banner, Button, PageHeader, icons } from "@logicplanes/kaeso-ui";
+import { Banner, Button, InsetContent, List, PageHeader, SettingsGroup, SettingsRow, Switch, icons } from "@logicplanes/kaeso-ui";
+import { keys } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "Banner",
-  description: "A standing notice about a state: a flat plate, an icon in its tone's color, the text and actions; errors are toasts.",
+  description: "Says what holds for a page right now, and stays until that changes.",
   group: "Messages",
   entry: "banner",
   import: "Banner",
   a11y: ["Danger banners are alerts; others are status regions.", "Only informational banners can be dismissed."],
+  instead: [
+    { when: "The answer to what somebody just did", use: "toast" },
+    { when: "One field is wrong", use: "field" },
+    { when: "There is nothing to show", use: "empty" },
+    { when: "Somebody has to decide before going on", use: "alert-dialog" },
+  ],
 };
 export const examples = [
-  { id: "tones", title: "Tones", fn: "Tones" },
-  {
-    id: "full",
-    title: "Full width",
-    description:
-      "Across the top of the panel, its sides on the page's 24px inset: the action ends where the page header's actions end. On a phone it goes under the text.",
-    fn: "Full",
-  },
+  { id: "list", title: "Above a list", fn: "OverList", minHeight: 360 },
+  { id: "settings", title: "Among settings", fn: "AmongSettings" },
 ];
+export const kinds = [
+  { name: "A fact", says: "with nothing to do about it", fn: "Fact" },
+  { name: "News", says: "that can be put away once read", fn: "News" },
+  { name: "A warning", says: "to look at soon, with the way to do it", fn: "Warning" },
+  { name: "A danger", says: "when something has stopped or will be lost", fn: "Danger" },
+  { name: "A success", says: "that is worth keeping in view", fn: "Success" },
+  { name: "Across the top", says: "for what holds on every page", fn: "Full", wide: true },
+];
+export const conditions = [
+  { name: "Waiting", fn: "Waiting" },
+  { name: "Action at work", fn: "Restoring" },
+  { name: "Little room", fn: "Narrow" },
+];
+export function OverList() {
+  return (
+    <div className="w-full">
+      <Banner layout="list" tone="warning" title="2 keys expire this week" actions={<Button size="sm">Show them</Button>}>
+        Apps that use them get no answers after that.
+      </Banner>
+      <List aria-label="Keys" items={keys.slice(0, 4).map(({ id, name }) => ({ id, title: name }))} />
+    </div>
+  );
+}
+export function AmongSettings() {
+  return (
+    <div className="flex w-560 max-w-full flex-col gap-24">
+      <Banner title="This install doesn't send email">None of these reach you; ask an instance admin to set up SMTP.</Banner>
+      <InsetContent>
+        <SettingsGroup>
+          <SettingsRow
+            title="Budget alerts"
+            description="When a budget reaches one of its alerts."
+            control={<Switch aria-label="Budget alerts" defaultChecked />}
+          />
+          <SettingsRow title="Provider keys" description="When a provider refuses a key." control={<Switch aria-label="Provider keys" defaultChecked />} />
+        </SettingsGroup>
+      </InsetContent>
+    </div>
+  );
+}
+export function Fact() {
+  return <Banner>Content logging is off for this project.</Banner>;
+}
+export function News() {
+  return (
+    <Banner tone="info" title="New models are available" actions={<Button size="sm">Review</Button>} onDismiss={() => undefined}>
+      KPMR added 4 models since the last sync.
+    </Banner>
+  );
+}
+export function Warning() {
+  return (
+    <Banner tone="warning" actions={<Button size="sm">Extend</Button>}>
+      This key expires in 5 days.
+    </Banner>
+  );
+}
+export function Danger() {
+  return (
+    <Banner tone="danger" title="The provider refuses this key">
+      Requests to its models fail until someone replaces it.
+    </Banner>
+  );
+}
+export function Success() {
+  return <Banner tone="success">Single sign-on is on for northwind.example.</Banner>;
+}
+export function Waiting() {
+  return <Banner loading>Waiting for the first event; use the client once.</Banner>;
+}
+export function Restoring() {
+  return (
+    <Banner
+      tone="danger"
+      title="Scheduled for deletion"
+      actions={
+        <Button size="sm" loading>
+          Restore
+        </Button>
+      }
+    >
+      Its keys stopped working.
+    </Banner>
+  );
+}
+export function Narrow() {
+  return (
+    <div className="w-320 max-w-full">
+      <Deletion layout="inline" />
+    </div>
+  );
+}
 export function Tones() {
   return (
     <div className="flex w-560 max-w-full flex-col gap-12">
-      <Banner tone="info" title="New models are available" actions={<Button size="sm">Review</Button>} onDismiss={() => undefined}>
-        KPMR added 4 models since the last sync.
-      </Banner>
-      <Banner tone="warning">This key expires in 5 days.</Banner>
-      <Banner tone="danger" title="This organization is scheduled for deletion" actions={<Button size="sm">Restore organization</Button>}>
-        Its keys stopped working; on 20 Oct 2026 it is deleted for good.
-      </Banner>
-      <Banner tone="success">Single sign-on is on for northwind.example.</Banner>
-      <Banner>Content logging is off for this project.</Banner>
+      <News />
+      <Warning />
+      <Danger />
+      <Success />
+      <Fact />
     </div>
   );
 }
 
-function Deletion({ loading = false }: { loading?: boolean }) {
+function Deletion({ loading = false, layout = "full" }: { loading?: boolean; layout?: "full" | "inline" }) {
   return (
     <Banner
-      layout="full"
+      layout={layout}
       tone="danger"
       title="This organization is scheduled for deletion"
       actions={
@@ -103,6 +192,20 @@ export function States() {
           </Banner>
         </div>
       </StateSection>
+      <StateSection title="Above a list, among settings">
+        <div className="flex flex-col gap-24">
+          <OverList />
+          <AmongSettings />
+        </div>
+      </StateSection>
+      <StateSection title="Waiting, a word too long">
+        <div className="flex w-400 max-w-full flex-col gap-12">
+          <Waiting />
+          <Banner tone="danger" title={`Couldn't reach https://${"checkout-production-".repeat(4)}example.com`}>
+            {`${"req_01masy42f6e3hsvexc5gmd4mqe".repeat(3)}`}
+          </Banner>
+        </div>
+      </StateSection>
       <StateSection title="Neutral with dismiss, one line with and without an action, a custom icon">
         <div className="flex w-560 flex-col gap-12">
           <Banner onDismiss={() => undefined}>Maintenance is planned for Sunday from 02:00 to 03:00 UTC.</Banner>
@@ -130,10 +233,13 @@ export function States() {
             <Panel />
           </div>
           <div className="w-360">
-            <Banner tone="info" title="New models are available" actions={<Button size="sm">Review</Button>} onDismiss={() => undefined}>
-              KPMR added 4 models since the last sync.
-            </Banner>
+            <News />
           </div>
+          {["2 models shut down soon", "2 Modelle werden bald abgeschaltet"].map((title) => (
+            <div key={title} className="w-360">
+              <Banner tone="warning" title={title} actions={<Button size="sm">Show</Button>} />
+            </div>
+          ))}
         </div>
       </StateSection>
     </>

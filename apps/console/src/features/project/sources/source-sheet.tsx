@@ -107,7 +107,11 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
         size="md"
         icon={icons.source}
         title={t("project.sources.notFound", "This source doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.sources.back", "Back to sources")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.sources.back", "Back to sources")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={source} title={t("project.sources.loadFailed", "Couldn't load this source.")} />

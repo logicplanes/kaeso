@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Banner, Button, DialogScope, Empty, KeyValue, List, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { Banner, Button, DialogScope, Empty, KeyValue, List, Section, Sheet, Skeleton, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { saveExport } from "~/api/download";
 import { isApiError } from "~/api/errors";
@@ -39,7 +39,11 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
         size="md"
         icon={icons.success}
         title={t("project.datasets.notFound", "This dataset doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.datasets.back", "Back to datasets")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.datasets.back", "Back to datasets")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={dataset} title={t("project.datasets.loadFailed", "Couldn't load this dataset.")} />
@@ -175,9 +179,9 @@ function Items({
       {items.isPending ? (
         <Skeleton announce shape="fields" />
       ) : items.isError ? (
-        <LoadFailed size="sm" query={items} title={t("project.datasets.itemsFailed", "The items couldn't load")} />
+        <LoadFailed size="compact" query={items} title={t("project.datasets.itemsFailed", "The items couldn't load")} />
       ) : rows.length === 0 ? (
-        <Text tone="secondary">{t("project.datasets.noItems", "No items yet; add them here or from the request log.")}</Text>
+        <Empty size="compact" title={t("project.datasets.noItems", "No items yet; add them here or from the request log.")} />
       ) : (
         <List
           aria-label={t("project.datasets.itemsTitle", "Items")}

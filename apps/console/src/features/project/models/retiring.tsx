@@ -44,31 +44,20 @@ export function shutdownLabel(m: Pick<RetiringModelView, "lifecycle" | "days_lef
 
 function SoonBanner({ count, onShow }: { count: number; onShow: () => void }) {
   const phone = usePhone();
-  // One line on a phone: the tab it opens says the rest.
-  if (phone)
-    return (
-      <Banner
-        tone="warning"
-        className="mx-16 mb-8 w-auto"
-        title={t("models.retiring.bannerTitle", "{count, plural, one {# model shuts down soon} other {# models shut down soon}}", { count })}
-        actions={
-          <Button size="sm" variant="ghost" onClick={onShow}>
-            {t("models.retiring.showShort", "Show")}
-          </Button>
-        }
-      />
-    );
   return (
     <Banner
+      layout="list"
       tone="warning"
       title={t("models.retiring.bannerTitle", "{count, plural, one {# model shuts down soon} other {# models shut down soon}}", { count })}
       actions={
         <Button size="sm" onClick={onShow}>
-          {t("models.retiring.show", "Show retiring models")}
+          {phone ? t("models.retiring.showShort", "Show") : t("models.retiring.show", "Show retiring models")}
         </Button>
       }
     >
-      {t("models.retiring.bannerHint", "Their providers retire them within {days} days; move apps and aliases to the replacements.", { days: SOON_DAYS })}
+      {/* One line on a phone: the tab it opens says the rest. */}
+      {!phone &&
+        t("models.retiring.bannerHint", "Their providers retire them within {days} days; move apps and aliases to the replacements.", { days: SOON_DAYS })}
     </Banner>
   );
 }
@@ -78,7 +67,6 @@ export function RetiringBanner({ org, project, onShow }: { org: string; project:
   const retiring = useQuery(retiringQuery(org, project));
   const [held] = useState(retiring.isPending);
   const soon = retiring.data?.soon ?? 0;
-  const phone = usePhone();
   if (!held) return soon > 0 ? <SoonBanner count={soon} onShow={onShow} /> : null;
   return (
     <div className="grid *:col-start-1 *:row-start-1">
@@ -89,7 +77,8 @@ export function RetiringBanner({ org, project, onShow }: { org: string; project:
         <SoonBanner count={soon} onShow={onShow} />
       ) : (
         <Banner
-          {...(phone ? { className: "mx-16 mb-8 w-auto" } : {})}
+          layout="list"
+          loading={retiring.isPending}
           title={
             retiring.isPending
               ? t("models.retiring.checking", "Checking which models shut down soon")
@@ -301,7 +290,7 @@ function RetiringBody({
         }
       >
         {m.aliases.length === 0 ? (
-          <Text tone="secondary">{t("models.retiring.noAliases", "No alias calls it; apps that name it directly still do.")}</Text>
+          <Empty size="compact" title={t("models.retiring.noAliases", "No alias calls it; apps that name it directly still do.")} />
         ) : (
           <ul className="flex flex-col gap-4">
             {m.aliases.map((a) => (
@@ -324,7 +313,7 @@ function RetiringBody({
               <Sparkline values={usage.daily.map((d) => d.requests)} fluid aria-label={t("models.retiring.chart", "Requests per day since the announcement")} />
             )}
             {usage.requests === 0 ? (
-              <Text tone="secondary">{t("models.retiring.noCalls", "No requests in the last 30 days.")}</Text>
+              <Empty size="compact" title={t("models.retiring.noCalls", "No requests in the last 30 days.")} />
             ) : (
               <>
                 <Callers title={t("models.retiring.keys", "Keys")} list={usage.keys} name={keyName} href={(id) => logsOf({ key: id })} />

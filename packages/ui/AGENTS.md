@@ -80,7 +80,7 @@ A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower tha
 3. **Only token values exist.** `bg-panel`, `text-fg-secondary`, `h-36`, `rounded-pill`. There is no `bg-blue-500`, no `p-7`, no arbitrary values, no `dark:`.
 4. **Wrap inputs in `Field`** (or give them `label`) for the label, hint and error. A bare input without a label or an `aria-label` is a bug.
 5. **One primary button per view.** Everything else is secondary or ghost.
-6. **No decorative cards and no decorative icons.** Content sits on the panel; empty states and dialogs carry words. An empty page, sheet or section may show its place's own icon above them, small (`Empty icon`), never another; an empty list or table draws faint rows of its own shape instead (`List`/`DataTable` with `empty`).
+6. **No decorative cards and no decorative icons.** Content sits on the panel; empty states and dialogs carry words. An empty page or sheet may show its place's own icon above them, small (`Empty icon`), never another; a page's empty list or table draws faint rows of its own shape instead (`List`/`DataTable` with `empty`), and a section or a card says it in one quiet line (`Empty size="compact"`).
 7. **Color only for data and status**, and a status always has a word.
 8. **Use the formatters** for money, tokens, durations and dates: `useFormatters()` in components, so they follow the nearest `LocaleProvider` on the server too; `@logicplanes/kaeso-ui/format` outside React. Money stays an exact decimal string.
 9. **Use the icon vocabulary**: `icons.key`, `icons.model`, never an icon picked by look.
@@ -107,7 +107,8 @@ A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower tha
 | A secret shown once                      | `SecretReveal`                                                                                                                                                                           |
 | A word, a sentence, a figure             | `Text`: `body` for names and values, `small` with `tone="secondary"` for the line under them, `truncate` for one line; a heading is `as="h2"` with a title size, never `Heading`         |
 | Numbers at a glance                      | `StatGroup` with `Stat variant="tile"`; over time: `TimeseriesChart`                                                                                                                     |
-| Nothing to show yet                      | `Empty` with one action; as `List`/`DataTable` `empty` where the list would be                                                                                                           |
+| Content still loading                    | `Skeleton` in the shape of what comes, its `text` where the words are known; `List`, `DataTable` and the charts draw their own with `loading`                                            |
+| Nothing to show yet                      | `Empty` with one action; as `List`/`DataTable` `empty` where the list would be; in a section or a card one line, `size="compact"`, the action on the heading's line                      |
 
 ## A screen
 

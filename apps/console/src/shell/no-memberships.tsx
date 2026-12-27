@@ -17,7 +17,7 @@ export function NoMemberships() {
             title={t("shell.welcome.noOrg", "You're not in an organization yet")}
             description={t("shell.welcome.createOrAsk", "Create one to start, or ask an owner or admin to invite you to theirs.")}
             actions={
-              <Button variant="primary" onClick={openCreateOrg}>
+              <Button size="sm" variant="primary" onClick={openCreateOrg}>
                 {t("shell.createOrg", "Create organization")}
               </Button>
             }

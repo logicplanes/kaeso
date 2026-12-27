@@ -206,7 +206,7 @@ describe("List", () => {
     expect(screen.getByRole("grid", { name: "Invitations" })).toHaveClass("rounded-group");
     expect(within(screen.getByRole("grid", { name: "Invitations" })).getByText("No invitations yet")).toBeInTheDocument();
   });
-  it("draws four faint, still rows of its own shape around an empty list's message on a page, three in a card, none in a sheet", () => {
+  it("draws four faint, still rows of its own shape around an empty list's message on a page, none in a card, whose one row it is, and none in a sheet", () => {
     const faint = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>("[role=gridcell] > [aria-hidden]")];
     const empty = <Empty title="No keys yet" description="Apps send a key with every request." />;
     const { container, rerender } = render(<List aria-label="Keys" items={[]} empty={empty} />);
@@ -223,10 +223,9 @@ describe("List", () => {
         <List aria-label="Keys" items={[]} empty={empty} />
       </InsetContent>,
     );
-    expect(faint(container)).toHaveLength(3);
-    // A card's rows have their second line under the title.
-    expect(faint(container)[0]!.firstElementChild).toHaveClass("h-56", "px-20");
-    expect(faint(container)[1]).toHaveClass("hairline-t");
+    expect(faint(container)).toHaveLength(0);
+    expect(screen.queryByRole("heading", { name: "No keys yet" })).toBeNull();
+    expect(screen.getByText("No keys yet").parentElement?.parentElement).toHaveClass("min-h-48", "px-20");
     rerender(
       <GutterContent>
         <List aria-label="Keys" items={[]} empty={empty} />

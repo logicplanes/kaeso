@@ -12,7 +12,7 @@ export function PagePending({ early = false }: { early?: boolean }) {
   const settings = useRouterState({ select: (s) => s.location.pathname.startsWith("/settings/") });
   if (settings)
     return (
-      <AppFrame.Settings title={name ?? <Skeleton shape="line" className="my-8 w-240" />}>
+      <AppFrame.Settings title={name ?? <Skeleton shape="word" className="w-240 max-w-full" />}>
         <div className="contents" {...bars}>
           <SettingsLoading />
         </div>

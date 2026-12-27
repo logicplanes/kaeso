@@ -182,7 +182,11 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
                 <Empty
                   title={t("orgHome.noProjectsMatch", "No projects match “{query}”", { query: query.trim() })}
                   description={t("orgHome.searchAnotherProject", "Search by another project name.")}
-                  actions={<Button onClick={() => setQuery("")}>{t("orgHome.clearSearch", "Clear search")}</Button>}
+                  actions={
+                    <Button size="sm" onClick={() => setQuery("")}>
+                      {t("orgHome.clearSearch", "Clear search")}
+                    </Button>
+                  }
                 />
               ) : scope === "archived" ? (
                 <Empty
@@ -199,7 +203,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
                   }
                   actions={
                     canCreate ? (
-                      <Button variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+                      <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
                         {t("orgHome.createProject", "Create project")}
                       </Button>
                     ) : null

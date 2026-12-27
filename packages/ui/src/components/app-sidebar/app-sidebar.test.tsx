@@ -736,7 +736,7 @@ describe("AppSidebar's title", () => {
   it("holds the name's room while it loads, and says so in the list while its places do", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<AppSidebar.Title>{undefined}</AppSidebar.Title>);
-    expect(document.querySelector(".rounded-pill")).not.toBeNull();
+    expect(document.querySelector(".animate-skeleton")).not.toBeNull();
     rerender(<Project picked={() => undefined} />);
     await user.click(screen.getByRole("button", { name: "Checkout assistant" }));
     expect(await screen.findByRole("listbox", { name: "Switch project" })).toHaveAttribute("aria-busy", "true");

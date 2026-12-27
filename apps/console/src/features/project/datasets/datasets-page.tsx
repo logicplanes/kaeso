@@ -55,12 +55,11 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
   }));
 
   const bare = datasets.isSuccess && list.length === 0 && scope !== "archived";
-  const addButton = (size?: "sm") =>
-    canAdd ? (
-      <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-        {t("project.datasets.create", "Create dataset")}
-      </Button>
-    ) : null;
+  const addButton = canAdd ? (
+    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+      {t("project.datasets.create", "Create dataset")}
+    </Button>
+  ) : null;
   return (
     <>
       <ProjectHeader
@@ -69,7 +68,7 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
         page={tabs ? t("project.evals.title", "Evals") : t("project.datasets.title", "Datasets")}
         path="evals"
         tabs={tabs}
-        actions={bare ? undefined : addButton("sm")}
+        actions={bare ? undefined : addButton}
       />
       <AppFrame.Body
         padding="list"
@@ -109,7 +108,7 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
                   description={t("project.datasets.noneHint", "Collect test requests with what a good reply holds, then run evals on them.")}
                   actions={
                     <>
-                      {addButton()}
+                      {addButton}
                       <Link variant="action" href={docsPage("/console/datasets")} external>
                         {t("project.datasets.readAbout", "Read about datasets")}
                       </Link>

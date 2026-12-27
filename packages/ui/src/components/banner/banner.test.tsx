@@ -30,17 +30,16 @@ describe("Banner", () => {
     rerender(<Banner tone="warning">This key expires in 5 days.</Banner>);
     expect(screen.getByRole("status")).toHaveTextContent("This key expires in 5 days.");
   });
-  it("is its own size container: the actions go beside the text only from the banner width", () => {
+  it("puts the actions beside the words where a sentence keeps its room, else under them where the words begin", () => {
     render(<Deletion />);
-    const banner = screen.getByRole("alert");
-    expect(banner).toHaveClass("@container", "w-full");
+    expect(screen.getByRole("alert")).toHaveClass("@container", "w-full");
     const actions = screen.getByRole("button", { name: "Restore organization" }).parentElement!;
-    const main = actions.parentElement!;
-    expect(main).toHaveClass("flex-col", "@banner:flex-row", "@banner:items-center");
-    expect(actions).toHaveClass("ml-24", "@banner:ml-0", "shrink-0");
+    expect(actions).toHaveClass("ms-24");
+    expect(actions.parentElement).toHaveClass("flex-wrap", "items-center");
     const text = screen.getByText("This organization is scheduled for deletion").parentElement!;
     expect(text).toHaveTextContent("Its keys stopped working");
     expect(text).not.toContainElement(actions);
+    expect(text.parentElement).toHaveClass("basis-320");
     expect(text.parentElement!.firstElementChild!.tagName.toLowerCase()).toBe("svg");
   });
   it("uses no negative margins to place the actions", () => {
@@ -90,29 +89,37 @@ describe("Banner, details", () => {
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
     warn.mockRestore();
   });
-  it("tells the tones apart by their mark, on one plate: only information carries the info icon", () => {
+  it("tells the tones apart by their mark, on one plate; a fact has a grey one, so every banner's words begin at one edge", () => {
     const { container, rerender } = render(<Banner>Maintenance is planned for Sunday.</Banner>);
-    expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelector("svg")).toHaveClass("text-fg-secondary");
     rerender(<Banner tone="info">New models are available.</Banner>);
-    expect(container.querySelector("svg")).not.toBeNull();
+    expect(container.querySelector("svg")).toHaveClass("text-info-text");
     rerender(<Banner tone="danger">The provider key was revoked.</Banner>);
     expect(screen.getByRole("alert")).toHaveClass("bg-fill-1");
     expect(container.querySelector(".text-danger-text svg, svg.text-danger-text")).not.toBeNull();
   });
-  it("keeps an action on the line of a title that says it all, and under a title that explains itself", () => {
-    const show = <button type="button">Show</button>;
-    const row = () => screen.getByRole("button", { name: "Show" }).parentElement?.parentElement;
-    const { rerender } = render(<Banner tone="warning" title="2 models shut down soon" actions={show} />);
-    // Both on one line while they fit; a title too long for that takes the line above.
-    expect(row()).toHaveClass("flex-wrap");
-    expect(row()).not.toHaveClass("flex-col");
-    expect(screen.getByText("2 models shut down soon").parentElement?.parentElement).toHaveClass("flex-auto");
-    rerender(
-      <Banner tone="warning" title="2 models shut down soon" actions={show}>
-        Their providers retire them.
-      </Banner>,
-    );
-    expect(row()).toHaveClass("flex-col");
+  it("asks no more room for a title alone than its one line, so a short action stays beside it on a phone", () => {
+    render(<Banner tone="warning" title="2 models shut down soon" actions={<button type="button">Show</button>} />);
+    expect(screen.getByText("2 models shut down soon").parentElement?.parentElement).not.toHaveClass("basis-320");
+  });
+  it("above a list keeps to the page's gutter and stands apart from the first row", () => {
+    render(<Banner layout="list">2 tools wait for review.</Banner>);
+    expect(screen.getByRole("status")).toHaveClass("mx-gutter", "mb-8", "px-12");
+    expect(screen.getByRole("status")).not.toHaveClass("w-full");
+  });
+  it("shows a spinner in the mark's place while it waits, and says its words as before", () => {
+    const { container, rerender } = render(<Banner loading>Waiting for the first event.</Banner>);
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(container.querySelector("svg")).toHaveClass("k-spinner");
+    // A busy live region is not read out until it is done, so the banner doesn't claim to be one.
+    expect(screen.getByRole("status")).not.toHaveAttribute("aria-busy");
+    rerender(<Banner tone="success">Connected.</Banner>);
+    expect(screen.getByRole("status")).toHaveTextContent("Connected.");
+    expect(container.querySelector(".k-spinner")).toBeNull();
+  });
+  it("breaks a word that is longer than the banner", () => {
+    render(<Banner tone="danger">{"https://example.com/".repeat(20)}</Banner>);
+    expect(screen.getByText(/example\.com/).parentElement).toHaveClass("wrap-anywhere");
   });
   it("keeps one height whether or not it has an action, and an outline in forced colours", () => {
     render(<Banner>Maintenance is planned for Sunday.</Banner>);

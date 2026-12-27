@@ -49,7 +49,8 @@ Loading keeps one beat of 600ms on the pulse easing. The spinner is three routes
 
 - A busy control says so at once (`aria-busy`, clicks ignored); its spinner waits out the 300ms delay, then stays at least 400ms so it never flickers. `useDelayedLoading` times any other indicator the same way.
 - A page's own indicator that goes away with the page can wait out the delay in CSS alone: `show-after-delay`.
-- A skeleton is the shape of the page, not an indicator: it takes its place at once but stays unseen for 150ms (`--k-skeleton-delay`), so a load faster than that shows nothing and nothing moves when it lands.
+- A skeleton is the shape of the page, not an indicator: it takes its place at once but stays unseen for 150ms (`--k-skeleton-delay`), so a load faster than that shows nothing and nothing moves when it lands. Then it comes in `--k-duration-sheet`, so one that ends right after doesn't flash. A skeleton that takes over from another, a sheet's content from the sheet or a page's parts from the page, goes on in the same breath instead of hiding again; `Skeleton` sees to that by itself.
+- Its bars are a share of the color of the words they stand for, more for a line than for a plate, so a title leads its sentence before either is there. Set the text's tone on the parent, never a fill on the skeleton.
 - With reduced motion the ring holds still and the light passes from route to route by opacity alone; skeletons hold still.
 
 ## Rules

@@ -19,7 +19,7 @@ function Message() {
       title={t("This page doesn't exist.")}
       description={t("The link may be old, or the page moved.")}
       actions={
-        <Button variant="primary" href={localizedPath(lang, "/")}>
+        <Button size="sm" variant="primary" href={localizedPath(lang, "/")}>
           {t("Go to the overview")}
         </Button>
       }

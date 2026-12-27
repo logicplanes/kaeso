@@ -224,13 +224,21 @@ function MembersPanel({
               <Empty
                 title={t("org.members.noneMatch", "No members match “{query}”", { query: query.trim() })}
                 description={t("org.members.searchAnother", "Search by another name or email address.")}
-                actions={<Button onClick={() => setQuery("")}>{t("org.members.clearSearch", "Clear search")}</Button>}
+                actions={
+                  <Button size="sm" onClick={() => setQuery("")}>
+                    {t("org.members.clearSearch", "Clear search")}
+                  </Button>
+                }
               />
             ) : role ? (
               <Empty
                 title={t("org.members.noneWithRole", "No members with the {role} role", { role: roles.find((r) => r.id === role)?.name ?? role })}
                 description={t("org.members.noneWithRoleHint", "Choose another role, or every role, to see the others.")}
-                actions={<Button onClick={() => onRole(undefined)}>{t("org.members.clearFilters", "Clear filters")}</Button>}
+                actions={
+                  <Button size="sm" onClick={() => onRole(undefined)}>
+                    {t("org.members.clearFilters", "Clear filters")}
+                  </Button>
+                }
               />
             ) : (
               <Empty title={t("org.members.none", "No members")} />

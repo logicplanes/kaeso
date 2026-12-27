@@ -386,7 +386,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
             description={t("playground.emptyHint", "Models in this project's catalogue that you may call appear here.")}
             actions={
               rights.has("models.manage") ? (
-                <Button variant="primary" leadingIcon={icons.add} href={`/orgs/${org}/projects/${project}/models?add=true`}>
+                <Button size="sm" variant="primary" leadingIcon={icons.add} href={`/orgs/${org}/projects/${project}/models?add=true`}>
                   {t("playground.addModels", "Add models")}
                 </Button>
               ) : undefined

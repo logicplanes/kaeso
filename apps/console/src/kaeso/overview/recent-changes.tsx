@@ -36,7 +36,7 @@ export function RecentChanges({
       secondary: formatRelative(e.at),
     };
   });
-  if (log.data && events.length === 0) return <CellEmpty text={t("kaeso.home.noChanges", "No changes yet")} />;
+  if (log.data && events.length === 0) return <CellEmpty>{t("kaeso.home.noChanges", "No changes yet")}</CellEmpty>;
   return (
     <RankList
       aria-label={t("kaeso.home.recentChanges", "Recent changes")}

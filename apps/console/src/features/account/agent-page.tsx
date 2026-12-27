@@ -15,7 +15,7 @@ import { t } from "~/i18n";
 import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
-import { EmptyRow, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
+import { SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
@@ -41,7 +41,11 @@ export function AgentPage({ agent, search }: { agent: string; search: AgentSearc
           <Empty
             icon={icons.agent}
             title={t("account.agentGone", "This agent was revoked or doesn't exist.")}
-            actions={<Button href="/settings/account/agents">{t("account.backToAgents", "Back to agents")}</Button>}
+            actions={
+              <Button size="sm" href="/settings/account/agents">
+                {t("account.backToAgents", "Back to agents")}
+              </Button>
+            }
           />
         ) : (
           <LoadFailed query={view} title={t("account.agentFailed", "This agent couldn't load")} />
@@ -268,9 +272,9 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
       description={t("account.agentActivityHint", "This list shows MCP tool calls from the last 90 days and excludes CLI commands.")}
     >
       {activity.isError ? (
-        <LoadFailed query={activity} title={t("account.agentActivityFailed", "The activity couldn't load")} />
+        <LoadFailed size="compact" query={activity} title={t("account.agentActivityFailed", "The activity couldn't load")} />
       ) : activity.isSuccess && calls.length === 0 ? (
-        <EmptyRow>{t("account.agentNoActivity", "No tool calls yet")}</EmptyRow>
+        <Empty size="compact" title={t("account.agentNoActivity", "No tool calls yet")} />
       ) : (
         <List
           density="comfortable"

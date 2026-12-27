@@ -124,7 +124,11 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         size="md"
         icon={icons.instance}
         title={t("orgHome.mcp.notFound", "This server doesn't exist or was deleted.")}
-        actions={<Button onClick={onClose}>{t("orgHome.mcp.backToServers", "Back to servers")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("orgHome.mcp.backToServers", "Back to servers")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={server} title={t("orgHome.mcp.oneLoadFailed", "Couldn't load this server.")} />

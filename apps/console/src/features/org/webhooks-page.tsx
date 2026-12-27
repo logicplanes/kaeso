@@ -265,7 +265,7 @@ function Deliveries({ org, webhook }: { org: string; webhook: string }) {
         }))}
         empty={
           list.isError ? (
-            <LoadFailed query={list} title={t("org.webhooks.deliveriesFailed", "The deliveries couldn't load")} size="md" />
+            <LoadFailed query={list} title={t("org.webhooks.deliveriesFailed", "The deliveries couldn't load")} size="compact" />
           ) : (
             <Empty size="compact" title={t("org.webhooks.noDeliveries", "No deliveries in the last 7 days")} />
           )

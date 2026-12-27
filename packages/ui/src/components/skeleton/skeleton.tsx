@@ -1,12 +1,16 @@
-import { forwardRef, type HTMLAttributes, type Ref } from "react";
+import { forwardRef, useMemo, type HTMLAttributes, type Ref } from "react";
 import { cn } from "../../utils/cn.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
 import { useUiText } from "../../i18n/context.js";
 import { useDelayedLoading } from "../../hooks/use-delayed-loading.js";
 
 export const KAESO_SKELETON_VARIANTS = {
   shape: {
-    block: { classes: "rounded-well", description: "A cut plate for charts and wells (default)" },
-    line: { classes: "h-12 rounded-bar", description: "A bar for a line of text, cut like a plate" },
+    block: {
+      classes: "skeleton-plate rounded-well",
+      description: "A plate for any area without a shape of its own here, as high and wide as you make it (default)",
+    },
+    line: { classes: "h-12 rounded-bar", description: "A bar for a line of text of its own, as wide as you make it" },
     word: {
       classes: "inline-block h-12 rounded-bar align-middle",
       description: "A bar inside a line of text, such as a title or a note still loading: it sits on the text's line, so the line keeps its height",
@@ -15,11 +19,11 @@ export const KAESO_SKELETON_VARIANTS = {
       classes: "rounded-bar skeleton-text",
       description: "A bar on each line of a text known before the rest, given as `text`: it breaks where the text will, so nothing moves when it comes",
     },
-    circle: { classes: "rounded-pill", description: "Avatars and icons" },
-    control: { classes: "h-36 rounded-pill", description: "The shape of a 36px control" },
-    field: { classes: "h-32 rounded-pill", description: "The shape of a 32px control, such as a settings row's small field or button" },
-    trend: { classes: "h-48 rounded-well", description: "The plate of a 48px trend line, such as a dashboard cell's fluid Sparkline" },
-    chart: { classes: "h-220 rounded-well", description: "The plate of a dashboard's lead chart while its code loads" },
+    circle: { classes: "skeleton-plate rounded-pill", description: "A person's picture" },
+    control: { classes: "skeleton-plate h-36 rounded-pill", description: "A field, a button or a switch, 36px high as in a form" },
+    field: { classes: "skeleton-plate h-32 rounded-pill", description: "A field, a button or a select on a page, 32px high" },
+    trend: { classes: "skeleton-plate h-48 rounded-well", description: "A trend line under a figure, 48px high" },
+    chart: { classes: "skeleton-plate h-220 rounded-well", description: "A page's lead chart, 220px high" },
     fields: {
       classes: "-my-6 grid grid-cols-kv content-start gap-x-16",
       description: "Label and value pairs in KeyValue's columns, for a sheet or a details panel still loading; `lines` sets how many (5 by default)",
@@ -35,12 +39,13 @@ export interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
   announce?: boolean | string | undefined;
 }
 
-const BASE = "bg-fill-2 animate-skeleton forced-colors:outline forced-colors:-outline-offset-1";
+const BASE = "skeleton-tone animate-skeleton forced-colors:outline forced-colors:-outline-offset-1";
 const FIELD_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-1/3", "w-2/3"];
 
 export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skeleton({ shape = "block", lines, text, announce, className, ...props }, ref) {
   const t = useUiText();
-  const shapes = skeletonShapes(text === undefined ? shape : "text", lines, className, text === undefined ? props : { ...props, "data-text": text }, ref);
+  const refs = useMemo(() => mergeRefs(goesOn, ref), [ref]);
+  const shapes = skeletonShapes(text === undefined ? shape : "text", lines, className, text === undefined ? props : { ...props, "data-text": text }, refs);
   if (!announce) return shapes;
   return (
     <>
@@ -50,6 +55,25 @@ export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skele
   );
 });
 Skeleton.displayName = "Skeleton";
+
+// When the last skeleton people could see went away, and since when it, or the one it took over from, had been in view.
+let last = { gone: -Infinity, since: 0 };
+const SAME_MOMENT = 100;
+
+// A skeleton often gives way to another: a page's to those of its parts, a sheet's to its content's. The next one goes on in
+// the same breath; were it to wait unseen again, the page would blink.
+function goesOn(shape: HTMLElement | null) {
+  if (!shape) return;
+  const now = performance.now();
+  let since = now - last.gone < SAME_MOMENT ? last.since : undefined;
+  if (since !== undefined) shape.style.setProperty("--k-skeleton-delay", `${Math.round(since - now)}ms`);
+  const seen = () => (since ??= performance.now());
+  shape.addEventListener("animationstart", seen, { once: true });
+  return () => {
+    shape.removeEventListener("animationstart", seen);
+    if (since !== undefined) last = { gone: performance.now(), since };
+  };
+}
 
 // The shapes are always hidden from screen readers: a region around them sets aria-busy, or `announce` speaks for them.
 function skeletonShapes(

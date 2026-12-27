@@ -46,7 +46,7 @@ describe("show-after-delay", () => {
   const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
   it("hides by visibility for the spinner's delay, also with reduced motion (which shortens durations, not delays)", () => {
     expect(css).toMatch(/@utility show-after-delay \{\s*animation: k-hidden 1ms var\(--k-spinner-delay\) backwards;/);
-    expect(css).toMatch(/@keyframes k-hidden \{\s*from,\s*to \{\s*visibility: hidden;/);
+    expect(css).toMatch(/@keyframes k-hidden \{\s*from \{\s*visibility: hidden;/);
   });
 });
 

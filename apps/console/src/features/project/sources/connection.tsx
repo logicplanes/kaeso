@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banner, Spinner } from "@logicplanes/kaeso-ui";
+import { Banner } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { ExternalSourceView } from "~/api/generated/types";
 import { sourceQuery, sourcesQuery } from "~/api/queries/sources";
@@ -44,12 +44,5 @@ export function Connection({ org, project, source }: { org: string; project: str
         {refusalText(s.last_error)}
       </Banner>
     );
-  return (
-    <Banner tone="info">
-      <span className="flex items-center gap-8">
-        <Spinner size="sm" />
-        {t("project.sources.waitingFirst", "Waiting for the first event; use the client once.")}
-      </span>
-    </Banner>
-  );
+  return <Banner loading>{t("project.sources.waitingFirst", "Waiting for the first event; use the client once.")}</Banner>;
 }

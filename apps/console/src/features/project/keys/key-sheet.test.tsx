@@ -208,14 +208,14 @@ describe("KeySheet", () => {
     const { user } = await renderApp(projectPath("keys?key=key_web"));
 
     const dialog = await sheet();
-    const failed = await within(dialog).findByRole("heading", { name: "The limits couldn't load" });
+    const failed = await within(dialog).findByText("The limits couldn't load");
     const alert = failed.closest("[role=alert]") as HTMLElement;
     expect(alert).toHaveTextContent("Kaeso can't reach its database right now; try again shortly.");
     expect(dialog).not.toHaveTextContent("No limits on this key");
     failing = false;
     await user.click(within(alert).getByRole("button", { name: "Try again" }));
     expect(await within(dialog).findByText("No limits on this key; its owner's and the project's limits apply.")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("heading", { name: "The limits couldn't load" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("The limits couldn't load")).not.toBeInTheDocument();
   });
 
   it("names a party of a kind it doesn't know by its id", async () => {

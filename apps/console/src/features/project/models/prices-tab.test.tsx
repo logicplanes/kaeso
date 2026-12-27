@@ -667,7 +667,7 @@ describe("PricesTab, edges", () => {
     const picker = dialog.querySelector('input[type="file"]') as HTMLInputElement;
     await user.upload(picker, new File(["provider,percent\nanthropic,80\n"], "prices.csv", { type: "text/csv" }));
     await user.click(await within(dialog).findByRole("button", { name: "Import" }));
-    expect(await within(dialog).findByText("Something is off.")).toBeInTheDocument();
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/^Something is off\.$/);
   });
 });
 

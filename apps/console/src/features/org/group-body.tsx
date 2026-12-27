@@ -65,7 +65,11 @@ export function GroupBody({ org, groupId, onClose }: { org: string; groupId: str
         size="md"
         icon={icons.members}
         title={gone ? t("org.group.gone", "This group doesn't exist or was deleted.") : t("org.group.unavailable", "This group can't be shown right now.")}
-        actions={<Button onClick={onClose}>{t("org.group.back", "Back to groups")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("org.group.back", "Back to groups")}
+          </Button>
+        }
       />
     );
   }

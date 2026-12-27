@@ -292,7 +292,11 @@ export function ToolsTab({
         }
       >
         {held > 0 && (
-          <Banner tone="warning" title={t("project.tools.heldTitle", "{count, plural, one {# tool waits} other {# tools wait}} for review", { count: held })}>
+          <Banner
+            layout="list"
+            tone="warning"
+            title={t("project.tools.heldTitle", "{count, plural, one {# tool waits} other {# tools wait}} for review", { count: held })}
+          >
             {t("project.tools.heldHint", "The portal offers a changed tool again once an admin approves the change.")}
           </Banner>
         )}
@@ -314,6 +318,7 @@ export function ToolsTab({
                   description={t("project.tools.noMatchesHint", "Clear the search and filters to see every tool.")}
                   actions={
                     <Button
+                      size="sm"
                       onClick={() => {
                         setQuery("");
                         setSearch({ server: undefined, state: undefined, hint: undefined });
@@ -329,7 +334,9 @@ export function ToolsTab({
                   description={t("project.tools.emptyHint", "Use one of your organization's MCP servers to offer its tools here.")}
                   actions={
                     <>
-                      <Button onClick={() => setSearch({ tab: "servers" })}>{t("project.tools.useServer", "Use a server")}</Button>
+                      <Button size="sm" onClick={() => setSearch({ tab: "servers" })}>
+                        {t("project.tools.useServer", "Use a server")}
+                      </Button>
                       <Link variant="action" href={docsPage("/console/tools")} external>
                         {t("project.tools.readAbout", "Read about tools")}
                       </Link>

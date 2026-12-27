@@ -161,7 +161,7 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
                   actions={
                     <>
                       {canAdd && (
-                        <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                        <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
                           {t("project.sources.add", "Add source")}
                         </Button>
                       )}

@@ -53,7 +53,11 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
         size="md"
         icon={icons.pdf}
         title={t("project.prompts.notFound", "This prompt doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.prompts.back", "Back to prompts")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.prompts.back", "Back to prompts")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={prompt} title={t("project.prompts.loadFailed", "Couldn't load this prompt.")} />
@@ -115,11 +119,11 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
         }
       >
         {p.latest_version === 0 ? (
-          <Text tone="secondary">{t("project.prompts.noVersionsYet", "No versions yet; add the first one.")}</Text>
+          <Empty size="compact" title={t("project.prompts.noVersionsYet", "No versions yet; add the first one.")} />
         ) : versions.isPending ? (
           <Skeleton announce shape="fields" />
         ) : versions.isError ? (
-          <LoadFailed size="sm" query={versions} title={t("project.prompts.versionsFailed", "The versions couldn't load")} />
+          <LoadFailed size="compact" query={versions} title={t("project.prompts.versionsFailed", "The versions couldn't load")} />
         ) : (
           <div className="flex flex-col gap-16">
             <Select
@@ -290,9 +294,9 @@ function Usage({ org, project, prompt }: { org: string; project: string; prompt:
       {usage.isPending ? (
         <Skeleton announce shape="fields" />
       ) : usage.isError ? (
-        <LoadFailed size="sm" query={usage} title={t("project.prompts.usageFailed", "The usage couldn't load")} />
+        <LoadFailed size="compact" query={usage} title={t("project.prompts.usageFailed", "The usage couldn't load")} />
       ) : usage.data.versions.length === 0 ? (
-        <Text tone="secondary">{t("project.prompts.unused", "No request used it in the last 30 days.")}</Text>
+        <Empty size="compact" title={t("project.prompts.unused", "No request used it in the last 30 days.")} />
       ) : (
         <KeyValue
           items={usage.data.versions.map((v) => {

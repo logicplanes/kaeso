@@ -204,6 +204,7 @@ export function AuditLog({
       description={t("kaeso.audit.noMatchHint", "Remove a filter or widen the days.")}
       actions={
         <Button
+          size="sm"
           onClick={() => {
             setTarget("");
             set({
@@ -540,7 +541,11 @@ function AuditEventSheet({
               ? t("kaeso.audit.eventMissing", "This event doesn't exist")
               : t("kaeso.audit.eventUnavailable", "This event can't be shown right now")
           }
-          actions={<Button onClick={onClose}>{t("kaeso.audit.back", "Back to the audit log")}</Button>}
+          actions={
+            <Button size="sm" onClick={onClose}>
+              {t("kaeso.audit.back", "Back to the audit log")}
+            </Button>
+          }
         />
       ) : (
         <div className="flex flex-col gap-32">
@@ -596,7 +601,7 @@ function AuditEventSheet({
                 collapseAfter={0}
               />
             ) : (
-              <Text tone="secondary">{t("kaeso.audit.noValues", "No before or after values are kept for this kind of change.")}</Text>
+              <Empty size="compact" title={t("kaeso.audit.noValues", "No before or after values are kept for this kind of change.")} />
             )}
           </Section>
         </div>

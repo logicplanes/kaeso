@@ -592,7 +592,11 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
       <Empty
         title={t("orgHome.noProviderKeysMatch", "No provider keys match “{query}”", { query: query.trim() })}
         description={t("orgHome.searchAnotherProvider", "Search by another provider, key or project name.")}
-        actions={<Button onClick={() => setQuery("")}>{t("orgHome.clearSearch", "Clear search")}</Button>}
+        actions={
+          <Button size="sm" onClick={() => setQuery("")}>
+            {t("orgHome.clearSearch", "Clear search")}
+          </Button>
+        }
       />
     ) : (
       <Empty
@@ -601,7 +605,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         actions={
           <>
             {canAdd && (
-              <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+              <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
                 {addLabel}
               </Button>
             )}

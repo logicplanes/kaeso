@@ -96,7 +96,11 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
         size="md"
         icon={icons.key}
         title={t("keys.notFound", "This key doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("keys.backToKeys", "Back to keys")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("keys.backToKeys", "Back to keys")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={key} title={t("keys.loadFailed", "Couldn't load this key.")} />

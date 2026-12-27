@@ -62,12 +62,11 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
   }));
 
   const bare = prompts.isSuccess && list.length === 0 && scope !== "archived";
-  const addButton = (size?: "sm") =>
-    canAdd ? (
-      <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-        {t("project.prompts.create", "Create prompt")}
-      </Button>
-    ) : null;
+  const addButton = canAdd ? (
+    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+      {t("project.prompts.create", "Create prompt")}
+    </Button>
+  ) : null;
   return (
     <>
       <ProjectHeader
@@ -76,7 +75,7 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
         page={t("project.prompts.title", "Prompts")}
         path="prompts"
         tabs={<ScopeTabs label={t("project.prompts.title", "Prompts")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
-        actions={bare ? undefined : addButton("sm")}
+        actions={bare ? undefined : addButton}
       />
       <AppFrame.Body padding="list">
         {prompts.isError ? (
@@ -101,7 +100,7 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
                   description={t("project.prompts.noneHint", "Keep your prompts here, versioned, and let apps name them instead of sending the text.")}
                   actions={
                     <>
-                      {addButton()}
+                      {addButton}
                       <Link variant="action" href={docsPage("/console/prompts")} external>
                         {t("project.prompts.readAbout", "Read about prompts")}
                       </Link>

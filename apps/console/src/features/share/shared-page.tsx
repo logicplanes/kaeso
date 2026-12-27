@@ -96,7 +96,7 @@ export function SharedPage({ token }: { token: string }) {
   if (view.isPending) {
     return (
       <Frame>
-        <Skeleton className="w-320" />
+        <Skeleton shape="line" className="my-10 w-320 max-w-full" />
         <Skeleton announce lines={4} />
       </Frame>
     );

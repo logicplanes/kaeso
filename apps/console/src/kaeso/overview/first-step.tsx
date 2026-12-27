@@ -30,7 +30,7 @@ function Step({ title, hint, action, href }: { title: string; hint: string; acti
         title={title}
         description={hint}
         actions={
-          <Button variant="primary" href={href}>
+          <Button size="sm" variant="primary" href={href}>
             {action}
           </Button>
         }

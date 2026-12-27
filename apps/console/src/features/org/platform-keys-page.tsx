@@ -389,7 +389,11 @@ function PlatformKeySheet({
             size="md"
             icon={icons.key}
             title={t("org.platformKeys.notFound", "This platform key doesn't exist or was removed.")}
-            actions={<Button onClick={onClose}>{t("org.platformKeys.back", "Back to platform keys")}</Button>}
+            actions={
+              <Button size="sm" onClick={onClose}>
+                {t("org.platformKeys.back", "Back to platform keys")}
+              </Button>
+            }
           />
         ) : (
           <LoadFailed size="md" query={key} title={t("org.platformKeys.loadOneFailed", "Couldn't load this platform key.")} />

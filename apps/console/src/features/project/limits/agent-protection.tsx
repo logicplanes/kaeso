@@ -80,7 +80,7 @@ export function AgentProtectionDialog({ org, project, canManage, onClose }: { or
     return (
       <Dialog open onOpenChange={(o) => !o && onClose()} size="md" title={t("limits.protection.title", "Agent protection")}>
         {query.isError ? (
-          <LoadFailed query={query} title={t("limits.protection.loadFailed", "Agent protection couldn't load")} size="sm" />
+          <LoadFailed query={query} title={t("limits.protection.loadFailed", "Agent protection couldn't load")} size="compact" />
         ) : (
           <Skeleton shape="line" lines={6} announce={t("limits.protection.loading", "Loading agent protection")} />
         )}

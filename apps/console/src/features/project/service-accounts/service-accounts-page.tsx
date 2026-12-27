@@ -130,7 +130,7 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
                   actions={
                     <>
                       {canCreate && (
-                        <Button variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+                        <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
                           {t("project.serviceAccounts.create", "Create service account")}
                         </Button>
                       )}

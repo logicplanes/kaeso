@@ -754,7 +754,11 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             <Empty
               title={t("logs.noMatch", "No requests match these filters")}
               description={t("logs.noMatchHint", "Remove a filter or widen the time range.")}
-              actions={<Button onClick={clearFilters}>{t("logs.clearFilters", "Clear filters")}</Button>}
+              actions={
+                <Button size="sm" onClick={clearFilters}>
+                  {t("logs.clearFilters", "Clear filters")}
+                </Button>
+              }
             />
           ) : (
             <Empty

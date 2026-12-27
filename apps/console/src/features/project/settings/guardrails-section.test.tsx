@@ -71,7 +71,7 @@ describe("project guardrails", () => {
     setUp([]);
     on("GET", USED, apiError(500, "internal_error", "Down."));
     await renderApp(projectPath("settings"));
-    expect(await screen.findByRole("heading", { name: "The guardrails couldn't load" })).toBeInTheDocument();
+    expect(await screen.findByText("The guardrails couldn't load")).toBeInTheDocument();
     expect(screen.queryByText("No guardrails; requests go to models unchecked.")).not.toBeInTheDocument();
   });
 

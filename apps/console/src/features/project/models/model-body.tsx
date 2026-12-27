@@ -87,7 +87,11 @@ export function ModelBody({
         size="md"
         icon={icons.model}
         title={t("models.notFound", "This model doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("models.backToModels", "Back to models")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("models.backToModels", "Back to models")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={model} title={t("models.loadFailed", "Couldn't load this model.")} />
