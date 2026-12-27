@@ -2,7 +2,7 @@ import Foundation
 
 // Plays the part of the `kaeso` command in Debug builds: the same calls answered from the recordings of the real one, with the
 // name and port asked for, and no Docker. Which installs there are lies in one file in the settings folder.
-// scripts/package.sh puts the real command in its place.
+// scripts/embed-command.sh puts the real command in its place.
 
 setvbuf(stdout, nil, _IOLBF, 0)
 

@@ -62,6 +62,16 @@ test("a release with the secrets builds the app for Mac and is published with it
   );
 });
 
+test("the app for Mac brings along the command the release publishes", () => {
+  const downloads = (id) => jobs[id].steps.filter((step) => step.with?.["artifact-ids"]?.includes("needs.cli.outputs.downloads-artifact-id"));
+  assert.ok(needsOf("app-for-mac").includes("cli"));
+  const [published] = downloads("github-release");
+  const [bundled] = downloads("app-for-mac");
+  assert.equal(bundled.with["artifact-ids"], published.with["artifact-ids"]);
+  const build = jobs["app-for-mac"].steps.find((step) => step.run?.includes("scripts/package.sh"));
+  assert.equal(build.env.KAESO_CLI, bundled.with.path);
+});
+
 test("the GitHub release names every job it needs, since a skipped one doesn't stop it by itself", () => {
   const named = [...jobs["github-release"].if.matchAll(/needs\.([\w-]+)\.result == 'success'/g)].map(([, id]) => id);
   assert.deepEqual(named, needsOf("github-release"));

@@ -231,6 +231,8 @@ jobs:
             # running for a change to any.
             desktop:
               - apps/desktop/**
+              # What the kaeso command says, which the app's tests play to it.
+              - crates/kaeso-cli/tests/fixtures/**
               - LICENSE
               - NOTICE.md
               - .github/workflows/app-for-mac.yml

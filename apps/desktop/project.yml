@@ -86,14 +86,21 @@ targets:
         copy:
           destination: wrapper
           subpath: Contents/Helpers
+    postBuildScripts:
+      - name: The kaeso command
+        script: |
+          "$SRCROOT/scripts/embed-command.sh"
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_NAME: KaesoHelper
         PRODUCT_BUNDLE_IDENTIFIER: $(KAESO_BUNDLE_ID).helper
         INFOPLIST_FILE: KaesoHelper/Info.plist
         SKIP_INSTALL: YES
+        # The phase signs the command, which the sandbox for scripts doesn't allow.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
       configs:
-        # scripts/package.sh puts the real command there.
+        # scripts/embed-command.sh puts the real command there.
         Release:
           EXCLUDED_SOURCE_FILE_NAMES: kaeso fixtures
   StandIn:

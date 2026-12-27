@@ -3,12 +3,16 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Builds Kaeso.app for release, signs it with the hardened runtime and packs it into Kaeso-<version>.dmg.
+Builds Kaeso.app for release, puts the kaeso command into it, signs it with the hardened runtime and packs it into
+Kaeso-<version>.dmg.
 
   apps/desktop/scripts/package.sh
 
 KAESO_VERSION             The version, read from the root package.json when unset
 KAESO_BUILD               The build number Sparkle compares, taken from the version when unset (build-number.sh)
+KAESO_CLI                 The folder with this version's archives of the kaeso command for both kinds of Mac, as a release
+                          holds them; built from source with cargo when unset, for this Mac's processor alone in an
+                          app signed ad hoc
 KAESO_SPARKLE_PUBLIC_KEY  The updater's public key; without it the app never checks for updates
 KAESO_SPARKLE_FEED_URL    Another feed for a test build signed ad hoc, such as http://127.0.0.1:8000/appcast.xml
 SIGN_IDENTITY             The Developer ID Application identity, by name or SHA-1 hash, or - (the default) to sign ad hoc
@@ -84,11 +88,19 @@ derived="$out/derived"
 rm -rf "$work" "$dmg"
 mkdir -p "$work/stage"
 
+if [[ "$identity" == "-" ]]; then
+  "$desktop/scripts/command.sh" --this-mac "$version" "$work/kaeso"
+else
+  "$desktop/scripts/command.sh" "$version" "$work/kaeso"
+fi
+
 echo "Building Kaeso $version ($build)"
 (cd "$desktop" && "${XCODEGEN:-xcodegen}" generate --quiet)
 overrides=()
 if [[ -n "${BUNDLE_ID:-}" ]]; then overrides+=("KAESO_BUNDLE_ID=$BUNDLE_ID"); fi
 if [[ -n "$feed" ]]; then overrides+=("KAESO_SPARKLE_FEED_URL=$feed"); fi
+# An ad hoc signature names no team for the helper to know the app by, so it is built to let in the one app it lies in.
+if [[ "$identity" == "-" ]]; then overrides+=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=AD_HOC_SIGNED"); fi
 # Xcode signs ad hoc here and the steps below sign everything again, inside out, as Sparkle's helpers need. Packages
 # resolve without the keychain, whose lookup for github.com can wait on a password prompt that nobody answers.
 xcodebuild build \
@@ -99,6 +111,7 @@ xcodebuild build \
   -derivedDataPath "$derived" \
   -packageAuthorizationProvider netrc \
   -quiet \
+  KAESO_COMMAND="$work/kaeso" \
   KAESO_VERSION="$version" \
   KAESO_BUILD="$build" \
   KAESO_SPARKLE_PUBLIC_KEY="$public_key" \
@@ -116,6 +129,17 @@ bundle_id="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$info")"
 [[ "$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$info")" == "$public_key" ]] || fail "The app doesn't hold the updater's public key it was given."
 [[ -z "$feed" || "$(/usr/libexec/PlistBuddy -c "Print :SUFeedURL" "$info")" == "$feed" ]] || fail "The app doesn't read the feed it was given."
 
+helper="$app/Contents/XPCServices/KaesoHelper.xpc"
+helper_program="$helper/Contents/MacOS/KaesoHelper"
+[[ -x "$helper_program" ]] || fail "The app lacks its helper."
+[[ ! -e "$helper/Contents/Resources/fixtures" && "$("$helper/Contents/Helpers/kaeso" --version)" == "$("$work/kaeso" --version)" ]] || fail "The app doesn't hold the kaeso command it was given."
+# Read only where AD_HOC_SIGNED compiles the rule for apps without a team, so its name in the program tells which one it holds.
+if grep -qaF KaesoConfigDirectory "$helper_program"; then
+  [[ "$identity" == "-" ]] || fail "The app's helper holds the rule for apps signed ad hoc, which goes by no team."
+else
+  [[ "$identity" != "-" ]] || fail "The app's helper lacks the rule for apps signed ad hoc and would turn this one away."
+fi
+
 echo "Signing with ${identity/#-/an ad hoc signature}"
 sign_flags=()
 if [[ "$identity" == "-" ]]; then sign_flags+=(--timestamp=none); else sign_flags+=(--timestamp); fi
@@ -128,6 +152,9 @@ sign --preserve-metadata=entitlements "$sparkle/Versions/B/XPCServices/Downloade
 sign "$sparkle/Versions/B/Autoupdate"
 sign "$sparkle/Versions/B/Updater.app"
 sign "$sparkle"
+# The helper and the command stay outside the sandbox, which couldn't reach Docker, and carry no entitlement at all.
+sign --identifier "$bundle_id.command" "$helper/Contents/Helpers/kaeso"
+sign "$helper"
 codesign --display --entitlements "$work/entitlements.plist" --xml "$app" 2>/dev/null
 if [[ "$identity" == "-" ]]; then
   # An ad hoc signature names no team, so library validation would refuse the ad hoc Sparkle.framework and the app
@@ -142,6 +169,17 @@ entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/signed.plist" 2>/d
 [[ "$(entitlement com.apple.security.app-sandbox)" == true ]] || fail "The app isn't sandboxed."
 [[ -z "$(entitlement com.apple.security.get-task-allow)" ]] || fail "The app allows debuggers to attach, which notarization refuses."
 [[ "$identity" == "-" || -z "$(entitlement com.apple.security.cs.disable-library-validation)" ]] || fail "The app signed with a Developer ID turns library validation off."
+for part in "$helper" "$helper/Contents/Helpers/kaeso"; do
+  [[ -z "$(codesign --display --entitlements - --xml "$part" 2>/dev/null)" ]] || fail "$(basename "$part") carries entitlements."
+  [[ "$(codesign --display --verbose=2 "$part" 2>&1)" == *"flags="*"runtime"* ]] || fail "$(basename "$part") lacks the hardened runtime, which notarization requires."
+done
+[[ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$helper/Contents/Info.plist")" == "$bundle_id.helper" ]] || fail "The helper isn't named after $bundle_id, so it would turn the app away."
+if [[ "$identity" != "-" ]]; then
+  for program in "$app/Contents/MacOS/Kaeso" "$helper_program" "$helper/Contents/Helpers/kaeso"; do
+    archs=" $(lipo -archs "$program") "
+    [[ "$archs" == *" arm64 "* && "$archs" == *" x86_64 "* ]] || fail "$(basename "$program") runs on$archs only, not on both kinds of Mac."
+  done
+fi
 lookups="$(entitlement com.apple.security.temporary-exception.mach-lookup.global-name)"
 [[ "$lookups" == *"$bundle_id-spks"* && "$lookups" == *"$bundle_id-spki"* ]] || fail "The app can't reach Sparkle's installer: its mach-lookup entitlement doesn't name $bundle_id."
 

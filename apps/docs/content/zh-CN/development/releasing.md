@@ -200,7 +200,7 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 
 ## Mac 版应用
 
-Release 工作流的 **App for Mac** 任务在 macOS 运行器上用 `apps/desktop/scripts/package.sh` 从标签构建 [Mac 版 Kaeso 应用](../console/desktop-app.md)。它用 Developer ID 和强化运行时为应用签名，交由 Apple 公证，并把公证票据附加到应用和 `Kaeso-X.Y.Z.dmg` 上。对于稳定版本，`apps/desktop/scripts/appcast.sh` 随后为 Sparkle（应用的更新器）签名磁盘映像，并写出附带 GitHub 发布说明的 `appcast.xml`；对于选择在安装更新前先被询问的用户，应用会显示这些说明。**Attest the app for Mac** 为磁盘映像记录构建来源证明，**GitHub release** 会等待这两个任务，再把磁盘映像和 `appcast.xml` 与其他文件一起放进发布页：已发布的版本不再接受新文件。
+Release 工作流的 **App for Mac** 任务在 macOS 运行器上用 `apps/desktop/scripts/package.sh` 从标签构建 [Mac 版 Kaeso 应用](../console/desktop-app.md)。应用自带 [`kaeso` 命令](#kaeso-命令)，因此该任务会等待 **CLI** 任务，并把它们的两个 macOS 归档合并为一个适用于两种处理器的文件放入应用（`apps/desktop/scripts/command.sh`）。它用 Developer ID 和强化运行时为应用签名，交由 Apple 公证，并把公证票据附加到应用和 `Kaeso-X.Y.Z.dmg` 上。对于稳定版本，`apps/desktop/scripts/appcast.sh` 随后为 Sparkle（应用的更新器）签名磁盘映像，并写出附带 GitHub 发布说明的 `appcast.xml`；对于选择在安装更新前先被询问的用户，应用会显示这些说明。**Attest the app for Mac** 为磁盘映像记录构建来源证明，**GitHub release** 会等待这两个任务，再把磁盘映像和 `appcast.xml` 与其他文件一起放进发布页：已发布的版本不再接受新文件。
 
 已安装的应用从最新版本读取 `appcast.xml`，而最新版本从来不是预发布版本。预发布版本只有磁盘映像，没有 `appcast.xml`，因此不会有应用把它作为更新提供。不带应用发布的稳定版本会保留上一个版本的 `appcast.xml`，因此已安装的应用总能找到更新源。
 
@@ -271,7 +271,7 @@ spctl -a -vv /Volumes/Kaeso/Kaeso.app
 xcrun stapler validate /Volumes/Kaeso/Kaeso.app
 ```
 
-不带任何设置运行 `apps/desktop/scripts/package.sh`，会在您的 Mac 上构建同样的磁盘映像，采用临时签名且不经公证；`--help` 会列出它的设置。
+不带任何设置运行 `apps/desktop/scripts/package.sh`，会在您的 Mac 上构建同样的磁盘映像，采用临时签名且不经公证。它从检出的代码构建 `kaeso` 命令，且只适用于这台 Mac 的处理器；`KAESO_CLI` 可指定一个存有某个版本归档的文件夹来代替。`--help` 会列出它的设置。
 
 ## Windows 和 Linux 版应用
 
