@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { usePortalContainer } from "../../utils/portal-context.js";
 import { SidebarFloatingContext, SidebarSheetContext } from "../sidebar/sidebar-context.js";
@@ -52,32 +52,25 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
       }),
     [ref],
   );
-  // Swiped away it stays where the finger left it, outside the screen; it opens from there, not to there.
+  // Swiped away it stays outside the screen, where the finger sent it; it opens where it belongs.
   useLayoutEffect(() => {
     if (!open || !popup.current) return;
     popup.current.style.transform = "";
     popup.current.removeAttribute("data-entering");
   }, [open]);
-  // What lies behind comes back with the finger.
-  const behind = useCallback((out: number | null) => {
-    const frame = document.querySelector<HTMLElement>("[data-app-frame]:is([data-nav-open], [data-nav-dragged])");
-    frame?.toggleAttribute("data-nav-dragged", out !== null);
-    if (out === null) frame?.style.removeProperty("--k-nav-out");
-    else frame?.style.setProperty("--k-nav-out", String(out));
-  }, []);
-  useSwipeDismiss(swiped, "left", sheet.close, open && !peek, undefined, screen ? behind : undefined);
+  useSwipeDismiss(swiped, "left", sheet.close, open && !peek);
   const place = contained ? "absolute" : "fixed";
   return (
     <Dialog.Root open={open} onOpenChange={(o: boolean) => onOpenChange(o)} modal={screen ? "trap-focus" : !peek}>
-      {/* A phone's menu is built before it is asked for, so a slow phone moves it with the tap instead of after it. */}
+      {/* A phone's menu is built before it is asked for, so a slow phone shows it with the tap instead of after it. */}
       <Dialog.Portal container={usePortalContainer()} keepMounted={screen && built}>
-        {!peek && <Dialog.Backdrop data-backdrop="" className={cn(place, "inset-0 z-40 bg-overlay backdrop-motion away")} />}
+        {!peek && <Dialog.Backdrop data-backdrop="" className={cn(place, "inset-0 z-40", !screen && "bg-overlay backdrop-motion away")} />}
         <Dialog.Popup
           ref={refs}
           aria-label={t("appFrame.navigation", "Navigation")}
           data-side="left"
           data-nav-sheet=""
-          {...(screen ? { render: waiting, ...(built ? { "data-built": "" } : {}) } : {})}
+          {...(screen ? { render: waiting } : {})}
           {...(peek ? {} : { "data-phone-layer": "" })}
           initialFocus={
             peek
@@ -90,9 +83,9 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
           {...(returnFocus ? { finalFocus: returnFocus } : {})}
           className={cn(
             place,
-            "z-40 flex touch-pan-y touch-pinch-zoom overflow-hidden shadow-dialog outline-none",
+            "z-40 flex touch-pan-y touch-pinch-zoom overflow-hidden outline-none",
             "top-0 bottom-0 left-0 bg-panel",
-            screen ? "phone-screen" : "safe-area-sheet sheet-motion away",
+            screen ? "phone-screen" : "safe-area-sheet sheet-motion shadow-dialog away",
           )}
           onClick={(e) => {
             if ((e.target as HTMLElement).closest(LEAVES_NAVIGATION)) onOpenChange(false);

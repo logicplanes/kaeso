@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { useSwipeDismiss } from "./swipe-dismiss.js";
 
-function Sheet({ onDismiss, open = true, onDrag }: { onDismiss: () => void; open?: boolean; onDrag?: (out: number | null) => void }) {
+function Sheet({ onDismiss, open = true }: { onDismiss: () => void; open?: boolean }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
-  useSwipeDismiss(el, "left", onDismiss, open, undefined, onDrag);
+  useSwipeDismiss(el, "left", onDismiss, open);
   return (
     <div ref={setEl} data-testid="sheet">
       Navigation
@@ -49,18 +49,16 @@ function swipe(el: HTMLElement, xs: number[], step: number, extra: Partial<Point
 
 describe("useSwipeDismiss", () => {
   it("lets go of a sheet that is closed in the middle of a drag, by Escape or going back", () => {
-    const onDrag = vi.fn();
     const onDismiss = vi.fn();
-    const { rerender } = render(<Sheet onDismiss={onDismiss} onDrag={onDrag} />);
+    const { rerender } = render(<Sheet onDismiss={onDismiss} />);
     const sheet = screen.getByTestId("sheet");
     Object.defineProperty(sheet, "offsetWidth", { configurable: true, value: 320 });
     send(sheet, "pointerdown", { x: 300, at: 0 });
     send(sheet, "pointermove", { x: 200, at: 100 });
     expect(sheet).toHaveStyle({ transform: "translateX(-100px)" });
-    rerender(<Sheet onDismiss={onDismiss} onDrag={onDrag} open={false} />);
+    rerender(<Sheet onDismiss={onDismiss} open={false} />);
     expect(sheet.style.transform).toBe("");
     expect(sheet).not.toHaveAttribute("data-swiping");
-    expect(onDrag).toHaveBeenLastCalledWith(null);
   });
 
   it("follows a finger toward the edge and lets a quick flick close the sheet, however short", () => {

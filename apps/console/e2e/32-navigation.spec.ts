@@ -1,5 +1,5 @@
-import type { Locator, Page } from "@playwright/test";
-import { stands } from "../../../packages/ui/test/stands";
+import type { Locator, Page, Route } from "@playwright/test";
+import { atRest, stands } from "../../../packages/ui/test/stands";
 import { expect, test, FIRST_PROJECT, OWNER, signInAsOwner } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -579,6 +579,72 @@ test("on a phone, the page's own button opens a menu that fills the screen, and 
   await phone.goBack();
   await expect(menu).toBeHidden();
   await expect(phone, "Back closes the menu and stays on the page").toHaveURL(new RegExp(`/settings/orgs/${org}/webhooks$`));
+  await phone.context().close();
+});
+
+// From a press on, at each frame: where the menu and the page behind it stand, and what still moves in one of them. The
+// pressed control gives way under the finger by itself, and a shape's bars wait for their turn.
+const FRAMES = `(() => {
+  const seen = (window.menuFrames = []);
+  addEventListener("click", ({ target }) => {
+    const pressed = target.closest("a, button");
+    const look = () => {
+      const menu = document.querySelector("[data-nav-sheet]");
+      const at = menu.getBoundingClientRect();
+      const page = document.querySelector("[data-app-frame] > main");
+      seen.push({
+        menu: at.right <= 0 ? "gone" : at.left === 0 && at.width === innerWidth && getComputedStyle(menu).opacity === "1" ? "whole" : "on its way",
+        behind: page.getBoundingClientRect().left,
+        moving: document.getAnimations().filter((a) => {
+          const el = a.effect.target;
+          return a.playState === "running" && !pressed.contains(el) && !el.closest(".animate-skeleton") && (menu.contains(el) || page.contains(el));
+        }).length,
+        name: document.querySelector("main h1")?.textContent,
+      });
+      if (seen.length < 30) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, { capture: true, once: true });
+})()`;
+type MenuFrame = { menu: string; behind: number; moving: number; name: string };
+
+test("on a phone, the menu is whole in the frame after the tap and gone in the one after a press, and nothing moves in it or behind it", async ({ page }) => {
+  await signIn(page);
+  const org = orgOf(page);
+  const phone = await onPhone(page);
+  await phone.emulateMedia({ reducedMotion: "no-preference" });
+  await phone.goto(`/orgs/${org}/projects`);
+  const toggle = phone.getByRole("main").getByRole("button", { name: "Open navigation" });
+  const menu = phoneMenu(phone);
+  const framesOf = async (press: () => Promise<void>): Promise<MenuFrame[]> => {
+    await phone.evaluate(FRAMES);
+    await press();
+    await expect.poll(() => phone.evaluate("window.menuFrames.length")).toBe(30);
+    return (await phone.evaluate("window.menuFrames")) as MenuFrame[];
+  };
+  const still = (menuIs: string) => ({ menu: menuIs, behind: 0, moving: 0 });
+  // Built before it is asked for, as it is wherever a page stands for a moment.
+  await phone.locator("[data-nav-sheet][data-waiting]").waitFor({ state: "attached" });
+  await phone.waitForLoadState("networkidle");
+  await atRest(phone);
+
+  for (const frame of await framesOf(() => toggle.tap())) expect(frame).toMatchObject(still("whole"));
+  for (const frame of await framesOf(() => menu.getByRole("button", { name: "Settings" }).tap())) expect(frame).toMatchObject(still("whole"));
+  for (const frame of await framesOf(() => menu.getByRole("button", { name: "Close navigation" }).tap())) expect(frame).toMatchObject(still("gone"));
+
+  await toggle.tap();
+  await menu.getByRole("button", { name: "Settings" }).tap();
+  const held: Route[] = [];
+  let released = false;
+  await phone.route(/\?tsr-split=|\/webhooks/, async (route) => {
+    if (released) await route.continue();
+    else held.push(route);
+  });
+  await atRest(phone);
+  for (const frame of await framesOf(() => menu.getByRole("link", { name: "Webhooks" }).tap())) expect(frame).toMatchObject({ ...still("gone"), name: "Webhooks" });
+  released = true;
+  await Promise.all(held.map((route) => route.continue()));
+  await expect(phone.getByRole("main").getByRole("button", { name: /webhook/i }).first()).toBeVisible();
   await phone.context().close();
 });
 

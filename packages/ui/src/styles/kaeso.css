@@ -2860,17 +2860,15 @@
   @media (420px < width < 40rem) {
     max-width: none;
   }
-  box-shadow: 1px 0 0 var(--k-line);
+  /* In a wider window it dims the page beside it by itself, so that both are there in one frame. */
+  box-shadow:
+    var(--k-shadow-dialog),
+    0 0 0 100vmax var(--k-overlay);
+  /* It comes and goes in one frame. Waiting beside the screen it is painted already, so a slow phone shows it at once too. */
   will-change: transform;
-  @apply phone-screen-motion;
   &[data-waiting]:not([data-entering]),
-  /* Built before, it moves from where it waits, a frame sooner than from a starting style. */
-  &[data-starting-style]:not([data-built]),
   &[data-ending-style] {
     transform: translateX(-100%);
-  }
-  /* Waiting beside the screen it is already painted; only its edge would still show. */
-  &[data-waiting]:not([data-entering]) {
     box-shadow: none;
   }
   /* The keyboard leaves it the part of the screen above, and the search's results need all of that. */
@@ -2881,44 +2879,6 @@
     padding-bottom: 0;
     & [data-phone-nav-areas] {
       display: none;
-    }
-  }
-}
-@utility phone-screen-motion {
-  transition-property: transform;
-  transition-duration: var(--k-duration-screen);
-  transition-timing-function: var(--k-ease-drawer);
-  &[data-ending-style] {
-    transition-duration: var(--k-duration-close-screen);
-    pointer-events: none;
-  }
-  :root:not([data-k-pointer]) &,
-  &[data-swiping] {
-    transition-duration: 0ms;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    transition-duration: 0ms;
-  }
-}
-/* The page behind moves a little along with it. */
-[data-frame-nav="phone"] {
-  & > :is([data-phone-bar], [data-sidebar-follows]) {
-    transition: transform var(--k-duration-close-screen) var(--k-ease-drawer);
-  }
-  &[data-nav-open] > :is([data-phone-bar], [data-sidebar-follows]) {
-    transform: translateX(calc(56px * (1 - var(--k-nav-out, 0))));
-    transition-duration: var(--k-duration-screen);
-  }
-  &[data-nav-dragged] > :is([data-phone-bar], [data-sidebar-follows]) {
-    transition: none;
-  }
-  :root:not([data-k-pointer]) & > :is([data-phone-bar], [data-sidebar-follows]) {
-    transition-duration: 0ms;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    & > :is([data-phone-bar], [data-sidebar-follows]) {
-      transform: none !important;
-      transition: none;
     }
   }
 }
@@ -3033,19 +2993,6 @@
 @keyframes k-area-over {
   from {
     opacity: 0;
-  }
-}
-/* Another area's pages arrive in a phone's menu, which stands still. */
-@utility area-motion {
-  animation: k-area-in var(--k-duration-fast) var(--k-ease-standard);
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-@keyframes k-area-in {
-  from {
-    opacity: 0;
-    transform: translateX(-4px);
   }
 }
 @utility press-tile {

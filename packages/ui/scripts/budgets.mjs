@@ -9,7 +9,7 @@ const dist = join(packageRoot, "dist");
 const budgets = { "components/button.js": 4, "components/menu.js": 9, "components/data-table.js": 22 };
 // Room for the held-back marks' colours to come back with their owners' permission: each is a light and dark token with its
 // own text-mark utility (about 25 B each).
-const cssBudget = 32;
+const cssBudget = 31.8;
 
 function closure(file, seen = new Set()) {
   if (seen.has(file)) return seen;

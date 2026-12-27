@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { setViewAs } from "~/auth/view-as";
 import { ALL_PROJECT_RIGHTS, ORG, OTHER_PROJECT, PROJECT, membership, myMembership, project, signedIn, user as person, whoAmI } from "~/test/fixtures";
 import { key } from "~/test/fixtures/instance-account";
-import { limit } from "~/test/fixtures/project";
+import { security, sso } from "~/test/fixtures/org";
+import { apiKey, limit, projectData } from "~/test/fixtures/project";
 import { apiError, noContent, on, page, requests, type ApiRequest } from "~/test/network";
 import { defined } from "~/test/defined";
 import { asPhone, builtMenu } from "~/test/phone";
@@ -71,6 +72,63 @@ describe("the console's menu on a phone", () => {
     await act(() => router.navigate({ href: LIMITS }));
     await user.click(await button());
     await waitFor(() => expect(menu().getByRole("button", { name: "Project" })).toHaveAttribute("aria-pressed", "true"));
+  });
+
+  it("leaves the next page's name and shape where it was, and never the last page, while that page still loads", async () => {
+    signedIn();
+    projectData();
+    let arrive: () => void = () => undefined;
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    on("GET", "orgs/:org/projects/:project/keys", async () => {
+      await arrived;
+      return page([apiKey()]);
+    });
+    const { user } = await open();
+    await waitFor(() => expect(list().getByRole("link", { name: "API keys" })).toBeInTheDocument());
+    const last = within(screen.getByRole("main", { hidden: true })).getByRole("button", { name: "Add limit", hidden: true });
+    await user.click(list().getByRole("link", { name: "API keys" }));
+    expect(document.querySelector("[data-nav-sheet][data-open]")).toBeNull();
+    expect(last).not.toBeInTheDocument();
+    const name = within(screen.getByRole("main")).getByRole("heading", { level: 1 });
+    expect(name).toHaveTextContent("API keys");
+    // Longer than the router waits before it shows a shape of its own, in whose place this one stays.
+    await act(() => new Promise((r) => setTimeout(r, 350)));
+    expect(name).toBeInTheDocument();
+    arrive();
+    expect(await within(screen.getByRole("main")).findByText("checkout-web")).toBeInTheDocument();
+  });
+
+  it("keeps the last page on every other way, also after a press in the menu that led nowhere", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/keys", () => new Promise(() => undefined));
+    const { router, user } = await open();
+    const last = within(screen.getByRole("main", { hidden: true })).getByRole("button", { name: "Add limit", hidden: true });
+    await waitFor(() => expect(list().getByRole("link", { name: "Limits" })).toBeInTheDocument());
+    await user.click(list().getByRole("link", { name: "Limits" }));
+    expect(last).toBeInTheDocument();
+    await act(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    void act(() => void router.navigate({ href: LIMITS.replace("limits", "keys") }));
+    await act(() => new Promise((r) => setTimeout(r, 40)));
+    expect(last).toBeInTheDocument();
+  });
+
+  it("asks before it takes the person from a page they entered something on, and leaves that page as it is", async () => {
+    signedIn();
+    on("GET", "orgs/:org/security", security({ sso: sso() }));
+    on("GET", "orgs/:org/security/sso/groups", { claim: "groups", scopes: [], mode: "add", rules: [], claim_missing_at: null, your_last_groups: null });
+    const { user } = await renderApp(`/settings/orgs/${ORG}/security`);
+    const claim = await screen.findByRole("textbox", { name: "Groups claim" });
+    await user.clear(claim);
+    await user.type(claim, "roles");
+    await user.click(await button());
+    await waitFor(() => expect(list().getByRole("link", { name: "Webhooks" })).toBeInTheDocument());
+    await user.click(list().getByRole("link", { name: "Webhooks" }));
+    const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("textbox", { name: "Groups claim" })).toBe(claim);
+    expect(claim).toHaveValue("roles");
   });
 
   it("closes with the button in the place of the one that opened it, and with Escape, and gives the focus back", async () => {
