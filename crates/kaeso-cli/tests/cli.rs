@@ -305,6 +305,34 @@ async fn device_login(dir: &Path, origin: &str) -> Ran {
 }
 
 #[tokio::test]
+async fn an_instance_added_beside_the_current_one_is_current_only_in_an_empty_list() {
+    let dir = temp("no-use");
+    let add = async |name: &str| {
+        let (origin, _) = start().await;
+        let args = [
+            "instance", "add", &origin, "--name", name, "--no-use", "--json",
+        ];
+        let added = run(&dir, &args).await;
+        assert_eq!(added.code, 0, "{}", added.err);
+        added.json()["current"].clone()
+    };
+    assert_eq!(add("First").await, true);
+    assert_eq!(add("Second").await, false);
+    let current = run(&dir, &["instance", "current", "--json"]).await;
+    assert_eq!(current.json()["name"], "First");
+
+    let removed = run(&dir, &["instance", "remove", "First", "--yes"]).await;
+    assert_eq!(removed.code, 0, "{}", removed.err);
+    assert_eq!(add("Third").await, false);
+    let none = run(&dir, &["instance", "current"]).await;
+    assert_eq!(
+        none.code, 3,
+        "nobody is moved to another instance: {}",
+        none.out
+    );
+}
+
+#[tokio::test]
 async fn the_instance_list_is_added_to_switched_renamed_and_emptied() {
     let (origin, _) = start().await;
     let (other, _) = start().await;

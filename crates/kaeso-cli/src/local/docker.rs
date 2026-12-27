@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::Path;
@@ -101,7 +102,15 @@ struct Runs(Option<u32>);
 
 impl Runs {
     fn now(child: &tokio::process::Child) -> Runs {
-        let id = child.id().filter(|_| CANCELS_THEM.load(Ordering::Relaxed));
+        if CANCELS_THEM.load(Ordering::Relaxed) {
+            Runs::of(child)
+        } else {
+            Runs(None)
+        }
+    }
+
+    fn of(child: &tokio::process::Child) -> Runs {
+        let id = child.id();
         if let Some(id) = id {
             RUNNING
                 .lock()
@@ -406,18 +415,97 @@ where
     Ok(status.code())
 }
 
-pub(super) fn piped<I, S>(dir: &Path, args: I) -> Outcome<tokio::process::Child>
+// A Docker command that goes on for as long as somebody reads it.
+pub(super) struct Shown {
+    child: tokio::process::Child,
+    _runs: Runs,
+}
+
+pub(super) fn piped<I, S>(dir: &Path, args: I) -> Outcome<Shown>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    command(Some(dir))
-        .args(args)
+    let mut command = command(Some(dir));
+    command.args(args).stdout(Stdio::piped());
+    show(command, true)
+}
+
+// On a terminal it stays among what Ctrl+C there reaches.
+pub(super) fn shown<I, S>(dir: &Path, args: I, terminal: bool) -> Outcome<Shown>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let mut command = command(Some(dir));
+    command.args(args);
+    show(command, !terminal)
+}
+
+fn show(mut command: Command, apart: bool) -> Outcome<Shown> {
+    if apart {
+        in_a_group(&mut command);
+    }
+    let child = command
         .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
         .spawn()
-        .map_err(|e| spawn_failure(&e))
+        .map_err(|e| spawn_failure(&e))?;
+    let runs = if apart { Runs::of(&child) } else { Runs(None) };
+    Ok(Shown { child, _runs: runs })
+}
+
+const READ_AGAIN: Duration = Duration::from_millis(250);
+
+impl Shown {
+    pub(super) fn stdout(&mut self) -> Option<tokio::process::ChildStdout> {
+        self.child.stdout.take()
+    }
+
+    // `None` when nobody reads what kaeso prints any more, and Docker's command was ended for that.
+    pub(super) async fn until_read(
+        &mut self,
+        unread: &Cell<bool>,
+    ) -> Outcome<Option<std::process::ExitStatus>> {
+        let nobody_reads = async {
+            while !(unread.get() || nobody_reads()) {
+                tokio::time::sleep(READ_AGAIN).await;
+            }
+        };
+        tokio::select! {
+            status = self.child.wait() => return status.map(Some).map_err(|e| spawn_failure(&e)),
+            () = nobody_reads => {}
+        }
+        interrupt();
+        if tokio::time::timeout(QUIET_WITHIN, self.child.wait())
+            .await
+            .is_err()
+        {
+            let _ = self.child.start_kill();
+        }
+        Ok(None)
+    }
+}
+
+// Asked without writing: a log can be silent for hours.
+#[cfg(unix)]
+fn nobody_reads() -> bool {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    let stdout = std::io::stdout();
+    // macOS tells of a closed pipe only to somebody who asks whether it takes more.
+    let mut asked = [PollFd::new(&stdout, PollFlags::OUT)];
+    let at_once = Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    poll(&mut asked, Some(&at_once)).is_ok()
+        && asked
+            .iter()
+            .any(|fd| fd.revents().intersects(PollFlags::ERR | PollFlags::HUP))
+}
+
+#[cfg(not(unix))]
+fn nobody_reads() -> bool {
+    false
 }
 
 // The last thing Docker said, which names the cause more often than not.

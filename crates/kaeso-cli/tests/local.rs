@@ -162,6 +162,7 @@ case "$*" in
   "compose logs --no-log-prefix --tail 15 gateway")
     [ "$(migrated)" = 20260101000000 ] || echo "Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration $(migrated) is unknown to this version); run that version or newer" ;;
   "compose logs "*)
+    at logs
     echo 'gateway-1  | {"level":"INFO","message":"listening"}'
     echo 'caddy-1    | serving'
     [ ! -f "$state/interrupted" ] || exit "$(cat "$state/interrupted")" ;;
@@ -678,6 +679,25 @@ async fn several_installs_run_side_by_side_under_their_names_and_ports() {
         status["services"][2],
         json!({ "name": "gateway", "state": "running", "health": "healthy", "exit_code": null })
     );
+}
+
+#[tokio::test]
+async fn an_install_beside_the_current_instance_is_current_only_in_an_empty_list() {
+    let machine = Machine::new("no-use").await;
+    let up = async |name: &str| {
+        let up = machine.run(&["up", name, "--no-use", "--json"]).await;
+        assert_eq!(up.code, 0, "{}", up.err);
+        up.json()["instance"]["current"].clone()
+    };
+    assert_eq!(up("first").await, true);
+    assert_eq!(up("second").await, false);
+    let list = machine.list();
+    assert_eq!(list["current"], list["instances"][0]["id"]);
+
+    let removed = machine.run(&["local", "remove", "first", "--yes"]).await;
+    assert_eq!(removed.code, 0, "{}", removed.err);
+    assert_eq!(up("third").await, false);
+    assert_eq!(machine.list()["current"], Value::Null);
 }
 
 #[tokio::test]
@@ -1466,6 +1486,8 @@ async fn an_engine_that_opens_local_ports_to_the_network_is_named_at_install() {
     assert!(!again.err.contains("Docker 27.5.1"));
 }
 
+#[path = "local/apps.rs"]
+mod apps;
 #[path = "local/events.rs"]
 mod events;
 #[path = "local/looking.rs"]

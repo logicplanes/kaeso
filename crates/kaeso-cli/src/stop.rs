@@ -138,7 +138,7 @@ impl Stop {
     }
 }
 
-/// What ends a command: Ctrl+C, and for a command that must not be cut off also the signals that
+/// What ends a command: Ctrl+C, and for a command that must not be cut off or leave Docker at work also the signals that
 /// `kill`, a time limit or a terminal that closes send.
 /// For a program that watches the command, also the end of its standard input.
 pub struct Ends {

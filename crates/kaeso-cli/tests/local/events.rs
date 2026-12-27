@@ -243,7 +243,7 @@ fn matches_its_recording(name: &str, machine: &Machine, port: u16, watched: &Wat
     read(&events);
 }
 
-fn events(machine: &Machine, args: &[&str]) -> Command {
+pub(super) fn events(machine: &Machine, args: &[&str]) -> Command {
     let mut all = vec!["--json", "--events"];
     all.extend(args);
     machine.command(&all)
@@ -449,7 +449,7 @@ async fn stopping_and_deleting_are_a_step_each() {
 }
 
 // Each script waits where the step does its work, and says which process that is.
-const WAITS: &str = "echo $$ >\"$state/waits\"\nsleep 600\n";
+pub(super) const WAITS: &str = "echo $$ >\"$state/waits\"\nsleep 600\n";
 
 #[tokio::test]
 async fn cancelling_works_at_every_step_and_leaves_no_half_install() {
@@ -542,7 +542,7 @@ async fn a_master_key_that_was_cut_off_is_made_again() {
     assert!(machine.install("local").join("master-keys").exists());
 }
 
-fn runs(process: &str) -> bool {
+pub(super) fn runs(process: &str) -> bool {
     std::process::Command::new("kill")
         .args(["-0", process])
         .stderr(Stdio::null())

@@ -17,7 +17,7 @@ use super::manage::{self, State};
 use super::progress::{Database, Download, Progress};
 use super::pull::{self, Pull};
 use super::steps::Step;
-use super::{chosen, enlist, forward, home, named, release, root, string, updater};
+use super::{Names, chosen, enlist, forward, home, named, release, root, string, updater};
 
 const CADDY: [&str; 2] = ["caddy", "caddy-init"];
 // With Caddy, the services of Kaeso's own in the edge network.
@@ -810,7 +810,7 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                 .ok_or(name)
         }
         None if ctx.chosen.is_some() || !installs.is_empty() => Ok(match &ctx.chosen {
-            Some(wanted) => named(ctx, &installs, wanted)?,
+            Some(wanted) => named(ctx, &installs, wanted, Names::of(ctx))?,
             None => chosen(ctx)?,
         }),
         None => Err(install::DEFAULT_NAME.to_owned()),

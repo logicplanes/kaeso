@@ -44,7 +44,7 @@ Options: `--name`, `--no-use`
 
 Checks that Kaeso answers at the address and adds it to your list. An address without a scheme uses HTTPS; addresses on this machine or the local network use HTTP.
 
-`--name` sets the name, by default one from the address. Two instances can't share a name. The new instance becomes the current one unless you pass `--no-use`. Adding an address that is already listed changes nothing.
+`--name` sets the name, by default one from the address. Two instances can't share a name. The new instance becomes the current one unless you pass `--no-use`. The first instance of an empty list always does. Adding an address that is already listed changes nothing.
 
 #### `kaeso instance list`
 
@@ -435,7 +435,7 @@ These commands need Docker ([run Kaeso on your machine](local.md)). All but `kae
 
 Options: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
 
-Starts the install with that name, by default `local`, and Docker first when it isn't running. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. When an update broke off after a newer release than `compose.yaml` names had changed the databases, it goes on with that release, since an older one can't run on them. When you put an older `compose.yaml` back while a newer release runs, it starts the older one, unless a migration lies between the two. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
+Starts the install with that name, by default `local`, and Docker first when it isn't running. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. When an update broke off after a newer release than `compose.yaml` names had changed the databases, it goes on with that release, since an older one can't run on them. When you put an older `compose.yaml` back while a newer release runs, it starts the older one, unless a migration lies between the two. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance unless your list was empty, and `--no-updater` leaves the updater out.
 
 #### `kaeso down`
 
@@ -481,7 +481,7 @@ Shows which Docker is on this machine, whether Kaeso can run in it, and the firs
 
 Alias: `rm` · option: `--yes`, `-y`
 
-Deletes an install with all of its data and takes it off your list. On a terminal, the command asks you to type the install's name; `--yes` skips the question. Without a terminal, or with `--json`, it deletes only with `--yes`.
+Deletes an install with all of its data and takes it off your list. On a terminal, the command asks you to type the install's name; `--yes` skips the question. Without a terminal, or with `--json`, it deletes only with `--yes`. With `--yes`, the name must be the install's own; the name of an instance in your list doesn't count.
 
 ## The command itself
 
@@ -594,7 +594,7 @@ kaeso --json --events up
 - **`note`** says something worth knowing that doesn't stop the command.
 - **`done`** or **`failed`** comes last. `data` is what `--json` prints without `--events`, and `error` the object above with `reason` and `details`.
 
-Ignore events, steps, reasons and fields you don't know; later versions add some. Only `data` holds the setup link, and no line a password or key. `kaeso up` gives a new link at every start until the first user exists.
+Ignore events, steps, reasons and fields you don't know; later versions add some. Name an install by its own name: with `--events`, the name of an instance in your list doesn't count. Only `data` holds the setup link, and no line a password or key. `kaeso up` gives a new link at every start until the first user exists.
 
 The steps are `docker`, `release`, `images`, `settings`, `databases`, `gateway` and `answer`, in this order. `kaeso down` has `stop`, and `kaeso local remove` has `delete`.
 
