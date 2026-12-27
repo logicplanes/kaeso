@@ -12,7 +12,7 @@ async function cutSides(page: Page, element: Locator, color: string) {
   const box = await element.boundingBox();
   if (!box) throw new Error("the element isn't on the page");
   const clip = { x: Math.floor(box.x) - ROOM, y: Math.floor(box.y) - ROOM, width: Math.ceil(box.width) + 2 * ROOM, height: Math.ceil(box.height) + 2 * ROOM };
-  const { data, width, height } = PNG.sync.read(await page.screenshot({ clip }));
+  const { data, width, height } = PNG.sync.read(await page.screenshot({ clip, scale: "css" }));
   const wanted = color.match(/\d+/g)!.slice(0, 3).map(Number);
   const drawn = (x: number, y: number) => wanted.every((part, i) => Math.abs(data[(y * width + x) * 4 + i]! - part) < 24);
   const [midX, midY] = [Math.floor(width / 2), Math.floor(height / 2)];

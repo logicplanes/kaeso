@@ -77,23 +77,27 @@ export function keepReadingPlace() {
     if (e.state) back();
     else remember();
   });
-  // Pressed before the sidebar's code is there, a row is a plain link: the island would come to life on another page's markup.
-  document.addEventListener("astro:before-preparation", (e) => {
-    if (document.querySelector("astro-island[ssr] [data-docs-list]")) e.preventDefault();
-  });
-  document.addEventListener("astro:before-swap", (e) => (traversing = e.navigationType === "traverse"));
-  document.addEventListener("astro:after-swap", () => {
-    shown = location.pathname;
-    if (traversing) back();
-    else remember();
-  });
-  window.addEventListener("pagehide", () => {
+  const keep = () => {
     const list = document.querySelector("[data-docs-list]");
     if (list?.clientHeight) listPlaces.beside = list.scrollTop;
     try {
       sessionStorage.setItem(LIST_PLACES, JSON.stringify(listPlaces));
       sessionStorage.setItem(READING_PLACES, JSON.stringify(Object.fromEntries([...reading].slice(-REMEMBERED))));
     } catch {}
+  };
+  window.addEventListener("pagehide", keep);
+  // Pressed before the sidebar's code is there, a row is a plain link: the island would come to life on another page's markup.
+  document.addEventListener("astro:before-preparation", (e) => {
+    if (!document.querySelector("astro-island[ssr] [data-docs-list]")) return;
+    e.preventDefault();
+    // Safari doesn't tell a page that it goes when it hadn't loaded whole.
+    keep();
+  });
+  document.addEventListener("astro:before-swap", (e) => (traversing = e.navigationType === "traverse"));
+  document.addEventListener("astro:after-swap", () => {
+    shown = location.pathname;
+    if (traversing) back();
+    else remember();
   });
 }
 

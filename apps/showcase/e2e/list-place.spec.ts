@@ -100,6 +100,7 @@ test("a row cut by the list's edge stays cut when it is pressed", async ({ page 
 test("a row pressed with the keyboard keeps the focus and its place", async ({ page }) => {
   await open(page, "/components/button");
   await row(page, "Status").focus();
+  await settle(page);
   const seen = await follow(page, "Status");
   const before = await seen();
   await page.keyboard.press("Enter");
