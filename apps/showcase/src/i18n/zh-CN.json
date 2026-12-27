@@ -866,8 +866,6 @@
   "Work is underway: the button is busy and ignores clicks at once, and after a moment shows a spinner in place of its icon, before the word of a full-width button, or else in the word's place. The width never changes (`useDelayedLoading`).": "工作正在进行：按钮立即进入忙碌状态并忽略点击，片刻后显示加载指示：代替图标、位于全宽按钮的文字之前，否则代替文字。宽度从不改变（`useDelayedLoading`）。",
   "Makes it a toggle button that is on or off (`aria-pressed`): `selector` shows a box that is ticked, `ghost` and `quiet` are filled while it is on.": "使其成为可开可关的切换按钮（`aria-pressed`）：`selector` 显示可勾选的方框，`ghost` 和 `quiet` 在开启时带填充。",
   "A shortcut hint: after the label, or in the tooltip of an icon-only button.": "快捷键提示：位于标签之后，或在仅图标按钮的工具提示中。",
-  "The height: `sm` on a page, in bars and rows, `md` in forms and dialogs, `xl` on a page of its own such as sign-in, `xs` inside a row. `lg` is deprecated: the next minor release removes it.": "高度：`sm` 用于页面、工具栏和行，`md` 用于表单和对话框，`xl` 用于登录等独立页面，`xs` 用于行内。`lg` 已弃用：下一个次要版本将移除它。",
-  "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for bars and rows, `selector` for a filter that is on or off, `danger-secondary` for what opens the question before something is lost and `danger` for its answer, `link` inside a sentence. At the end of a section's heading or a settings row, a ghost or quiet button ends on the edge with its word or icon. `soft` is deprecated: the next minor release removes it.": "`primary` 用于视图的唯一主要操作，`secondary` 用于其他操作，`ghost` 和 `quiet` 用于工具栏和行，`selector` 用于可开可关的筛选，`danger-secondary` 用于打开丢失数据前的确认，`danger` 用于确认本身，`link` 用于句子中。在分区标题或设置行的末尾，ghost 或 quiet 按钮以其文字或图标对齐边缘。`soft` 已弃用：下一个次要版本将移除它。",
   "Going to another page from a sentence or a list": "从句子或列表前往另一页面",
   "One of a few choices that are all worth seeing": "少数几个都值得显示的选项之一",
   "A setting that is on or off": "可开可关的设置",
@@ -1588,7 +1586,6 @@
   "Marks this text in keys and values, and opens what has it.": "在键和值中标记此文本，并展开包含它的部分。",
   "The element it is: `p` for a paragraph, `h2` for a heading, whose size `variant` gives. A `span` otherwise.": "所用的元素：段落用 `p`，标题用 `h2`，字号由 `variant` 决定。否则为 `span`。",
   "The color: `secondary` for what one reads second, `tertiary` only for what says nothing by itself, such as a dash or never, a status tone only where the words say the same.": "颜色：`secondary` 用于第二眼才读的内容，`tertiary` 只用于本身不说明什么的内容，例如短横线或“从未”，状态色调只用在文字已说明同一含义之处。",
-  "The size and what it is for. A title that wraps has lines of about one length. `micro` and `metric` are deprecated: the next minor release removes them.": "字号及其用途。换行的标题各行长度大致相同。`micro` 和 `metric` 已弃用：下一个次要版本会移除它们。",
   "One line with an ellipsis. Once it is cut, a tooltip shows all of it, under the pointer and by keyboard; inside a button or a link it is no stop of its own.": "单行显示并以省略号结尾。被截断时，提示会显示全文，指针悬停和键盘聚焦都可以；在按钮或链接内，它不会单独获得焦点。",
   "Says what holds for a page right now, and stays until that changes.": "说明页面当前的状况，并一直显示到状况改变为止。",
   "One field is wrong": "某个字段填写有误",
@@ -2399,5 +2396,8 @@
   "The id of the row whose detail is open, in a sheet beside the list: it keeps the selected fill and is marked aria-current.": "其详情在列表旁的面板中打开的那一行的 ID：该行保持选中填充，并标记为 aria-current。",
   "The response's accessible name (\"GPT-5 response\" in a comparison). Defaults to \"Response\" in the provider's language.": "回复的无障碍名称（对比时如“GPT-5 回复”）。默认为 LocaleProvider 语言中的“回复”。",
   "What the button says while nothing is chosen and that means none, such as \"No model\": `allLabel` isn't ticked then, so everything takes a press of its own.": "未选择任何项且其含义为“无”时按钮显示的文字，例如“没有模型”：此时 `allLabel` 不会被勾选，因此选择全部需要单独点击。",
-  "What one point or comma alone before three digits is, where the language would guess wrong: `decimal` in a price, a factor or a share, so 1.125 pasted from another language's page stays 1.125, `thousands` in a count of tokens. Without it the language decides.": "当语言会猜错时，说明三位数字前单独的一个点或逗号的含义：价格、系数或占比用 `decimal`，这样从其他语言页面粘贴的 1.125 仍为 1.125；Token 数量用 `thousands`。不设置时由语言决定。"
+  "What one point or comma alone before three digits is, where the language would guess wrong: `decimal` in a price, a factor or a share, so 1.125 pasted from another language's page stays 1.125, `thousands` in a count of tokens. Without it the language decides.": "当语言会猜错时，说明三位数字前单独的一个点或逗号的含义：价格、系数或占比用 `decimal`，这样从其他语言页面粘贴的 1.125 仍为 1.125；Token 数量用 `thousands`。不设置时由语言决定。",
+  "The height: `sm` on a page, in bars and rows, `md` in forms and dialogs, `xl` on a page of its own such as sign-in, `xs` inside a row.": "高度：`sm` 用于页面、工具栏和行，`md` 用于表单和对话框，`xl` 用于登录等独立页面，`xs` 用于行内。",
+  "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for bars and rows, `selector` for a filter that is on or off, `danger-secondary` for what opens the question before something is lost and `danger` for its answer, `link` inside a sentence. At the end of a section's heading or a settings row, a ghost or quiet button ends on the edge with its word or icon.": "`primary` 用于视图的唯一主要操作，`secondary` 用于其他操作，`ghost` 和 `quiet` 用于工具栏和行，`selector` 用于可开可关的筛选，`danger-secondary` 用于打开丢失数据前的确认，`danger` 用于确认本身，`link` 用于句子中。在分区标题或设置行的末尾，ghost 或 quiet 按钮以其文字或图标对齐边缘。",
+  "The size and what it is for. A title that wraps has lines of about one length.": "字号及其用途。换行的标题各行长度大致相同。"
 }

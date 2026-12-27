@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Label } from "./label/label.js";
-import { Heading } from "./heading/heading.js";
 import { Timeline } from "./timeline/timeline.js";
 import { ScrollArea } from "./scroll-area/scroll-area.js";
 import { Skeleton } from "./skeleton/skeleton.js";
@@ -11,16 +10,12 @@ import { resolveVariant } from "../utils/variants.js";
 afterEach(() => vi.restoreAllMocks());
 
 describe("small parts", () => {
-  it("label, heading, timeline, scroll area and skeletons", () => {
+  it("label, timeline, scroll area and skeletons", () => {
     render(
       <>
         <Label htmlFor="x" optional>
           Name
         </Label>
-        <Heading size="display" level={1} balance>
-          Kaeso
-        </Heading>
-        <Heading>Default level</Heading>
         <Timeline
           events={[
             { id: "a", title: "Key created", time: "09:00", datetime: "2026-10-15T09:00:00Z", tone: "success", description: "By Ada" },
@@ -39,8 +34,6 @@ describe("small parts", () => {
       </>,
     );
     expect(screen.getByText("Name").closest("label")).toHaveTextContent("Optional");
-    expect(screen.getByRole("heading", { level: 1, name: "Kaeso" })).toHaveClass("text-balance");
-    expect(screen.getByRole("heading", { name: "Default level" }).tagName).toMatch(/^H\d$/);
     expect(screen.getByText("09:00")).toHaveAttribute("dateTime", "2026-10-15T09:00:00Z");
     expect(screen.getByText("R")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Logs" })).toHaveTextContent("Lines");

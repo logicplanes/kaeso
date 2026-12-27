@@ -57,7 +57,6 @@ const TWO_LINES: Partial<Record<TextVariant, string>> = {
   "title-sm": "min-h-48",
   title: "min-h-52",
   "title-lg": "min-h-64",
-  metric: "min-h-64",
 };
 
 export const Text = forwardRef<HTMLElement, TextProps>(function Text(
