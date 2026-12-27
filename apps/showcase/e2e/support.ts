@@ -17,7 +17,7 @@ const withPage = (name: string) =>
     .sort()
     .map((d) => `/components/${d}/${name}`);
 
-export const overviewPages = ["/", "/installation", "/theming", "/for-agents"];
+export const overviewPages = ["/", "/installation", "/theming", "/icons", "/for-agents"];
 /** An old address that leads to another page is no page of its own. */
 const moves = (slug: string) => readFileSync(`${components}/${slug}.html`, "utf8").includes('http-equiv="refresh"');
 export const componentPages = slugs.filter((s) => !moves(s)).map((s) => `/components/${s}`);

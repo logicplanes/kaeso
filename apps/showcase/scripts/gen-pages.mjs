@@ -6,6 +6,7 @@ import ts from "typescript";
 import { translationProblem } from "./translation-problems.mjs";
 import { commitOf } from "./source-ref.mjs";
 import { exampleReader, importLines, namedInGuide } from "./example-code.mjs";
+import { readIcons } from "./icon-list.mjs";
 import { interfaceTexts } from "./interface-texts.mjs";
 import { sourcePathOf, missingSources } from "./source-path.mjs";
 import { buildSearchIndex, HIDDEN_PROPS } from "./search-index.mjs";
@@ -184,6 +185,16 @@ if (unindexed.length) {
   process.exit(1);
 }
 writeFileSync(join(genDir, "search.json"), `${JSON.stringify(search)}\n`);
+
+const { icons: iconList, missing: unexplained } = readIcons(root);
+if (unexplained.length) {
+  writeSync(
+    2,
+    `docs: ${unexplained.length} icons without a word on what they mean; say it in packages/ui/src/icons/meanings.ts:\n  ${unexplained.join("\n  ")}\n`,
+  );
+  process.exit(1);
+}
+writeFileSync(join(genDir, "icons.json"), `${JSON.stringify(iconList)}\n`);
 
 const withoutVariants = pagesWithoutVariants(
   Object.values(out).map((page) => ({
@@ -397,6 +408,7 @@ for (const page of Object.values(out)) {
   }
   for (const p of docPages[page.slug].props) shown.add(p.description);
 }
+for (const icon of iconList) for (const text of [icon.group, icon.says, icon.where]) if (text) shown.add(text);
 const untranslated = [];
 for (const lang of ["de", "zh-CN"]) {
   const dict = JSON.parse(readFileSync(join(root, `src/i18n/${lang}.json`), "utf8"));
