@@ -4,6 +4,60 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.11.9] - 2026-12-27
+
+Kaeso 0.11.9 stops a gateway's memory from growing when nothing reads `/metrics`, shows a refused provider key in its row, and no longer reads OpenAI's missing-permission answer as a wrong key. Two metrics now label an organization's own provider as `custom`, which matters to charts or alerts that named its id. The console, the app for Mac and the UI library get visual and first-setup refinements. Nothing in this release is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.11.8...v0.11.9](https://github.com/logicplanes/kaeso/compare/v0.11.8...v0.11.9)
+
+### Added
+
+- A provider key that its provider calls wrong or revoked shows Refused in its row, in the Provider keys card on the overview and in the mark on Providers in the sidebar. People who may replace provider keys also see Replace it and since when; the others see the word. It goes when the key is replaced or passes Test key, otherwise with the first request that succeeds, a minute after the refusal at the earliest; a failed Test key sets it. A missing right, a used-up balance, a rate limit or a proxy's 403 doesn't count. A provider key has the new API field `refused_at`, `null` while the provider takes the key. The migration adds one nullable column, `provider_credentials.refused_at`, and the release before runs on the same database. ([#2331](https://github.com/logicplanes/kaeso/pull/2331))
+
+### Changed
+
+- Bars over a list, section headings, cards and empty lists follow one set of rules in the console, the documentation and the UI library. Filters, search fields and sort controls carry a button's thin ring, while form fields keep their strong one; a section heading is 15px without a line under it; an empty page shows four faint rows instead of ten. In `@logicplanes/kaeso-ui` no class, property or token is gone, `Section` no longer draws a line by default and `rule` still draws one, and `styles.css` is 1.3 kB smaller. ([#2317](https://github.com/logicplanes/kaeso/pull/2317))
+- A new project's overview shows its first request as a command to copy, with the install's address and the project's first model that answers in text; the playground stays as the second way. "Add the first models" stays until a request went through, and a project that only counts requests from a source keeps its chart. A refused provider key shows Provider key: Replace it in the request log, which opens the key the request was sent with, and the playground links to the provider keys; only people who may replace provider keys see either. A key typed for another provider is noticed while it is typed but is still taken. `/orgs/<org>/providers?replace=<key>` opens the replacement of one key, and `StepDialog` has `counted`. ([#2322](https://github.com/logicplanes/kaeso/pull/2322))
+- Account › Appearance › Sidebar in the app for Mac offers Translucent and Solid; Liquid Glass is gone. Whoever had chosen Liquid Glass gets Translucent with the same transparency the next time the app starts. In an app from before this change, the console no longer offers the look either and asks the app once per page load to use Translucent. Translucent and Solid look as before, Reduce Transparency still draws both solid, and the find bar and instance selector keep the system's Liquid Glass on macOS 26 and later. ([#2324](https://github.com/logicplanes/kaeso/pull/2324))
+- A new install asks about the usage report only after its first request went through, and only when an instance admin next opens or reloads the console; closing it still sends nothing and asks again another time. "Running now" shows on the overview only after an update, while "New release" stays as it is. The open invitations have their number on the tab in an organization's members and the instance's users. On a phone, notices wait while a menu, select or popover is open. `GET /platform/v1/me/whats-new` has a new field `updated`: `true` when the install was updated to the running version, `false` when it was set up with it, `null` while the gateway doesn't know the release. `usage_report_notice` in `GET /platform/v1/auth/session` stays `false` until a first request went through. ([#2326](https://github.com/logicplanes/kaeso/pull/2326))
+- In the sidebar's rail, Search stands right under the organization's picture, above Home, as in 0.11.8. A move under Home that no release contained is reverted, so nothing changes compared with 0.11.8. ([#2334](https://github.com/logicplanes/kaeso/pull/2334))
+
+#### KPP
+
+- The gateway reads embeddings replies from providers with OpenAI's format once instead of twice; reading a reply of 100 embeddings takes 4.7 ms instead of 10.8 ms. What an app gets is the same, byte for byte, and a reply with anything unusual in it, such as a repeated key, a number out of range or a list that isn't numbers, is still read embedding by embedding with the same error messages. ([#2319](https://github.com/logicplanes/kaeso/pull/2319))
+
+#### UI library
+
+- The UI library's site lists components in 13 families, such as Fields, Layers and Messages, and component pages follow one form; Segmented is the first page with all of it and the others follow. 25 pages about parts nobody has to choose have left the menu; their addresses still work, each saying in one sentence what became of it, and the search finds the old name where it leads. On a phone, the menu and the search open also when tapped while the page is still loading its code. `ShareBar` has a page of its own, and the theming guide shows how to build the theme switch from `Segmented`. ([#2318](https://github.com/logicplanes/kaeso/pull/2318))
+
+#### Documentation
+
+- The release benchmark times new streams while all are open: single short streams open beside them, one every 20 ms, and the report compares their median as Added time to first byte p50, all open. A regression is marked only when the medians are more than 10 % worse in every run and lie further apart than either release's own runs; the table shows the lowest and highest run. Published reports stay as they are, and the new way applies after 0.11.8. Nothing changes in Kaeso itself. ([#2330](https://github.com/logicplanes/kaeso/pull/2330))
+
+### Fixed
+
+- OpenAI answers a restricted API key that lacks a permission with 401, as it does a wrong key, and Kaeso read both as a refused key. It now tells them apart by the code `missing_scope` or `insufficient_permissions` and, only where a 401 comes without a code, by OpenAI's fixed opening of the message. Apps get 502 saying the provider doesn't allow this request with the project's key, as for a provider's 403; the request log and metrics show `permission_denied` without Replace it; the playground says an org admin can check the key, now for every provider's 403 too. The next key or alias target is still tried. Test key and Check availability still say refused for a key that may not list models, because some providers answer a wrong key with 403. ([#2328](https://github.com/logicplanes/kaeso/pull/2328))
+- 17 logos stand as their owners made them: Kaeso's tile cut their corners or drew a thin line over them, and two discs stood small inside a tile. An icon with its own background now stands alone, whole and as large as a tile. OpenAI, ChatGPT and PixVerse show their free symbol, OpenAI's black in light and white in dark, and SpaceX shows the symbol of its own download. ChatGPT's logo in a round button is as large as the others, and there is a little more space beside a provider's logo in the list of provider keys. Taking a logo out with `scripts/brand-assets.mjs --take-out` no longer ends with an error when older local builds are there; it names the builds to make again. ([#2329](https://github.com/logicplanes/kaeso/pull/2329))
+- `kaeso_alias_fallbacks_total` and `kaeso_upstream_retries_total` no longer name an organization's own provider by its id; both say `custom`, as every other metric does. A query for an own provider's id in these two finds nothing new after the update; `provider="custom"` counts all own providers of the install together. Built-in providers keep their ids, and in the fallbacks, skipped steps now stand in one series with the failed ones already counted under `custom`. ([#2333](https://github.com/logicplanes/kaeso/pull/2333))
+
+#### Gateway
+
+- A gateway whose metrics nothing reads keeps the memory it needs instead of growing with every request until it is restarted. It kept every request duration in memory until something read `/metrics`; now it counts them into the histograms and lets them go every 5 seconds, and `/metrics` shows the same as before. This affects installs where nothing reads the metrics, such as Compose installs without monitoring of their own, since Compose doesn't publish the metrics' port. ([#2332](https://github.com/logicplanes/kaeso/pull/2332))
+
+#### Console
+
+- On a phone, the menu's search works again once a lost connection is back. In 0.11.8, in Chrome and other browsers built on Chromium, when the connection was lost in the first seconds of a page, before the search's code was in, the first letter showed a notice and the next one took down the whole console with "Kaeso isn't answering" until it was loaded anew. Versions before 0.11.8 don't have this fault. ([#2316](https://github.com/logicplanes/kaeso/pull/2316))
+
+#### Desktop
+
+- The chosen tab on the title bar of the app for Mac, such as Overview on the Analytics page, has its fine edge and shadow all the way round instead of being cut off at the top and the bottom. The tabs, the title, the actions and the line stay where they were. On screens with one pixel to a point the edge is one whole pixel instead of half a one, in the light theme, and the chosen area in the sidebar's rail has the same edge; on Retina screens the edge is as fine as before, and the dark theme doesn't change. ([#2325](https://github.com/logicplanes/kaeso/pull/2325))
+
+#### UI library
+
+- After a click, moving on with Option+Tab shows the focus ring again, as Safari reaches buttons and links unless its settings say otherwise, in the console, the documentation, the UI library's site and apps built with `@logicplanes/kaeso-ui`. Shortcuts still leave the ring away: a letter with Alt, Ctrl or Cmd, and Ctrl+Tab. ([#2321](https://github.com/logicplanes/kaeso/pull/2321))
+
 ## [0.11.8] - 2026-12-26
 
 Kaeso 0.11.8 lets a project use its keys of one provider in a fixed order, adds an optional edge Service to the Helm chart, and makes a stopping gateway answer the requests that already reached it. Installs without a mail server now say that no email goes out and can print invitation and password links on the server, and updates that change `compose.yaml` keep the running Caddy answering. The console gets a new search window, centered dialogs, redesigned collapsible parts and owners' own logos. Nothing in this release is labelled breaking.
@@ -3108,7 +3162,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.8...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.9...HEAD
+[0.11.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.9
 [0.11.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.8
 [0.11.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.7
 [0.11.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.6
