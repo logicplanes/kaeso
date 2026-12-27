@@ -4,8 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { CapabilityIcons, KAESO_PROVIDER_BADGE_VARIANTS, KeyDisplay, ModelLabel, ProviderBadge, StatusCode, providerName } from "./identity.js";
 import { providerMark } from "@logicplanes/kaeso-tokens";
 import { OWN_ICONS } from "./own-drawings.js";
-import { MarkGlyph } from "./mark-glyph.js";
-import { PROVIDER_MARKS } from "./provider-marks.js";
 import { Slider } from "../slider/slider.js";
 import { icons } from "../../icons/vocabulary.js";
 import { LocaleProvider, loadUiMessages } from "../../i18n/index.js";
@@ -463,24 +461,5 @@ describe("Kaeso's own icons for providers", () => {
     expect(screen.getByText("Together AI")).toBeVisible();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(container.querySelector("[aria-hidden='true'] svg path")).not.toBeNull();
-  });
-});
-
-describe("the drawings that go with the next minor release", () => {
-  it("still draw every one of PROVIDER_MARKS, each gradient under an id of its own", () => {
-    const { container } = render(
-      <>
-        {Object.entries(PROVIDER_MARKS).map(([id, mark]) => (
-          <MarkGlyph key={id} mark={mark} className="size-12" />
-        ))}
-        <MarkGlyph mark={PROVIDER_MARKS.xinference!} className="size-24" />
-        <MarkGlyph mark={{ image: "/picture.png" }} className="size-24" />
-      </>,
-    );
-    expect(container.querySelectorAll("svg")).toHaveLength(Object.keys(PROVIDER_MARKS).length + 2);
-    for (const svg of container.querySelectorAll("svg")) expect(svg.querySelector("path, image")).not.toBeNull();
-    const ids = [...container.querySelectorAll("linearGradient")].map((gradient) => gradient.id);
-    expect(ids).toHaveLength(6);
-    expect(new Set(ids).size).toBe(6);
   });
 });

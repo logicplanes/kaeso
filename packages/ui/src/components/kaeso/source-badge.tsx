@@ -3,9 +3,6 @@ import { icons } from "../../icons/vocabulary.js";
 import type { IconData } from "../icon/icon.js";
 import { fitting, hasBrandMark, useBrandMark } from "./brand-mark.js";
 import { MARK_TILE, MarkTile } from "./mark-tile.js";
-import { SOURCE_MARK_LOOKS, SOURCE_MARKS } from "./source-marks.js";
-
-export { SOURCE_MARK_LOOKS, SOURCE_MARKS };
 
 /** The tile is a provider tile, in the same four sizes. */
 export const KAESO_SOURCE_BADGE_VARIANTS = {

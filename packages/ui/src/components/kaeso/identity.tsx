@@ -15,8 +15,6 @@ import { useProviderMarkOf } from "../../utils/provider-marks.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 
-export { MarkGlyph } from "./mark-glyph.js";
-
 export const KAESO_PROVIDER_BADGE_VARIANTS = {
   size: {
     sm: { classes: MARK_TILE.sm.classes, description: "16px, inside table cells" },

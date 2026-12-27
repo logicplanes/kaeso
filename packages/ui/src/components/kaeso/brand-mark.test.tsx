@@ -6,8 +6,7 @@ import { TooltipProvider } from "../tooltip/tooltip-provider.js";
 import { ClientLogo } from "./client-logo.js";
 import { useHasClientLogo, type ClientMark } from "./client-marks.js";
 import { KAESO_PROVIDER_BADGE_VARIANTS, ProviderBadge } from "./identity.js";
-import { SOURCE_MARK_LOOKS, SourceBadge } from "./source-badge.js";
-import { VENDOR_MARKS } from "./vendor-marks.js";
+import { SourceBadge } from "./source-badge.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 
@@ -298,10 +297,6 @@ describe("an owner's mark on a source and a client", () => {
     render(<SourceBadge kind="own-icon" size="md" />);
     await loaded();
     expect(pictures(screen.getByRole("img", { name: "own-icon" }))[0]).toHaveAttribute("src", "/favicon.png");
-  });
-
-  it("keeps the deprecated tables of drawings, empty, until the next minor release", () => {
-    expect([SOURCE_MARK_LOOKS, VENDOR_MARKS]).toEqual([{}, {}]);
   });
 
   it("draws a client's logo alone in a round button, which its label and tooltip name", async () => {
