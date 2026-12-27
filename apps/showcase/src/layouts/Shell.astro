@@ -6,6 +6,7 @@ import { sections } from "~/lib/nav";
 import { Icon, icons, Logo } from "@logicplanes/kaeso-ui";
 import { docsText } from "~/lib/locale";
 import { docsLangOf, localizedPath } from "~/lib/languages";
+import { listPlaceScript, readingPlaceScript } from "~/lib/places";
 interface Props {
   title: string;
   description?: string;
@@ -17,12 +18,14 @@ const { title, description, path, notFound = false, movedTo } = Astro.props;
 const NavWordmark = Logo.Wordmark;
 const lang = docsLangOf(Astro.params.lang);
 const t = (s: string) => docsText(lang, s);
+const nav = sections(lang);
 const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(lang, path);
 ---
 
 <Base title={title} description={description} path={path} notFound={notFound} movedTo={movedTo}>
   <div class="isolate flex h-dvh w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row">
-    <DocsSidebar client:load transition:persist="docs-sidebar" sections={sections(lang)} path={here} />
+    <DocsSidebar client:load transition:persist="docs-sidebar" sections={nav} path={here} />
+    <script is:inline set:html={listPlaceScript(nav.map((s) => s.title))} />
     <header class="shrink-0 bg-panel safe-area-bar lg:hidden">
       <div class="mt-8 flex h-52 items-center justify-between pr-20 pl-28">
         <a href={localizedPath(lang, "/")} aria-label={t("Kaeso UI home")} class="-mx-4 flex h-32 items-center rounded-code px-4 text-fg focus-ring">
@@ -61,9 +64,14 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
         </div>
       </div>
     </main>
+    <script is:inline set:html={readingPlaceScript} />
   </div>
 </Base>
 <script>
+  import { keepReadingPlace } from "~/lib/places";
+
+  keepReadingPlace();
+
   // The sidebar's island answers with preventDefault. A tap that comes before it listens is kept for it.
   function ask(name: string) {
     if (window.dispatchEvent(new Event(name, { cancelable: true }))) document.documentElement.dataset.asked = name;

@@ -1,6 +1,7 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { DocsApp } from "./app";
 import { restoreStyles } from "./page/prerender-style";
+import { keepEntries } from "./places";
 import { createDocsRouter } from "./router";
 import { listenForSearchKey, searchFromAddress } from "./shell/search-store";
 import "./styles.css";
@@ -9,6 +10,7 @@ const address = (path: string) => path.replace(/\/+$/, "") || "/";
 
 // Not a top-level await: the bundler would then split the frame into many chunks to keep the lazy parts from waiting on it.
 async function start(root: HTMLElement, stopListening: () => void) {
+  keepEntries();
   const router = createDocsRouter();
   await router.load();
   const app = <DocsApp router={router} />;

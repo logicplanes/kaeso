@@ -79,13 +79,13 @@ On an English address, `head.js` follows the remembered language, or else the br
 
 ## Navigation
 
-The sidebar opens the group that holds the page you're on and keeps the others as the reader left them, closed at first. A page's sub-pages fold under it, with a chevron beside it, unless you're on it or one of them. **On this page** stands beside the text from 1280 pixels wide and scrolls by itself when it is taller than the window. Narrower, it folds under the page's description.
+The sidebar opens the group that holds the page you're on and keeps the others as the reader left them, closed at first. A page's sub-pages fold under it, with a chevron beside it, unless you're on it or one of them. A page chosen in the sidebar moves nothing in it: the group you leave stays open until you come to a page from elsewhere, which then stands in sight. Going back leads to where you had been reading (`src/places.ts`). **On this page** stands beside the text from 1280 pixels wide and scrolls by itself when it is taller than the window. Narrower, it folds under the page's description.
 
 ## Rendered pages
 
 The build renders every page into its HTML, so readers, search engines and link previews get the page's text, headings, links and tables without running a script. `vite build` builds the app twice: for the browser, and `src/entry-server.tsx` for Node. `prerender.ts` renders each page with a memory history and React's `prerender`, the three not-found pages included, and writes it into the page's HTML file.
 
-- The browser takes the markup over with `hydrateRoot`, so its first render must match it. Anything read from `localStorage` or the window, such as a code group's tab or the sidebar's groups, starts at its default and changes after that, so a reader who collapsed the sidebar or chose another tab sees it change once. `head.js` sets the theme before the first paint.
+- The browser takes the markup over with `hydrateRoot`, so its first render must match it. Anything read from `localStorage` or the window, such as a code group's tab or the sidebar's groups, starts at its default and changes after that, so a reader who collapsed the sidebar or chose another tab sees it change once. `head.js` sets the theme before the first paint and scrolls the sidebar and the page to their places in the first frame that has them.
 - The content security policy allows no style attribute, and the library sets a few, such as the sidebar's width. The build moves each into a `data-prerender-style` attribute that a generated stylesheet matches, and the browser makes them inline styles again before it hydrates.
 - A not-found page answers every unknown address, so the browser draws it anew. A page whose code can't load, such as a cached page from an older release, stays the page the build wrote.
 - Every page's head holds JSON-LD: a language's home page a `WebSite`, every other page a `TechArticle` and a `BreadcrumbList`.

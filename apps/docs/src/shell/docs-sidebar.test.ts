@@ -14,7 +14,7 @@ const items = [
   item("/dev/kpp/anthropic", 1),
   item("/dev/testing"),
 ];
-const shown = (path: string) => foldNav(items, path).map(({ item, folded }) => `${item.path}${folded ? " ›" : ""}`);
+const shown = (path: string) => foldNav(items, [path]).map(({ item, folded }) => `${item.path}${folded ? " ›" : ""}`);
 
 describe("the sidebar's sub-pages", () => {
   it("fold under their page, which a chevron marks, away from the page you're on", () => {
