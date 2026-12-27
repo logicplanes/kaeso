@@ -49,16 +49,19 @@ export const fitting = (mark: BrandMark | undefined, tile: number): BrandMark | 
   mark?.from === undefined || (mark.from > 0 && tile >= mark.from) ? mark : mark.small;
 
 /** Whether the picture may cover the tile's edge, which is then drawn over it in place of the tile's own ring. */
-export const coversEdge = (mark: BrandMark | undefined) => !!mark?.fill || !!mark?.on;
+export const coversEdge = (mark: BrandMark | undefined) => !mark?.alone && (!!mark?.fill || !!mark?.on);
 
-// In forced colors and in print a tile keeps the background its mark is drawn for; without it a dark mark vanishes on black.
+// In forced colors and in print a tile keeps the background its mark is drawn for, and a mark that stands alone gets it there only; without it a dark mark vanishes on black.
 const KEEPS_COLORS = { forcedColorAdjust: "none", printColorAdjust: "exact" } as const;
 
-/** What a mark needs of its tile: a theme of its own where only that background shows it, and the tile's corners where it fills it. */
+// Contained, because the clear space in a file reaches past the tile and would move the line it stands in and a scroll area's end.
+const ALONE = "contain-layout forced-colors:bg-raised print:bg-raised";
+
+/** What a mark needs of its tile: a theme of its own where only that background shows it, the tile's corners where it fills it, and no tile where it stands alone. */
 export const tileFor = (mark: BrandMark | undefined) => ({
   ...(mark?.on ? { "data-theme": mark.on } : {}),
   ...(mark ? { style: KEEPS_COLORS } : {}),
-  className: coversEdge(mark) && "relative overflow-hidden",
+  className: coversEdge(mark) ? "relative overflow-hidden bg-raised" : mark?.alone ? ALONE : "bg-raised shadow-ring",
 });
 
 // Whole pixels on both sides of the middle, so an edge falls on the screen's grid.

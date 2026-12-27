@@ -614,7 +614,6 @@
         "light": {
           "file": "brands/cloudflare/light.svg",
           "sha256": "2639930b7fc04e73ffad469884b77dd63fd484c35bb496e1ffdc9e0a7881d8e4",
-          "behind": "#ff500a",
           "from": {
             "url": "https://www.cloudflare.com/favicon.svg",
             "page": "https://www.cloudflare.com/",
@@ -624,6 +623,8 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://www.cloudflare.com/trademark/",
       "conditions": [
@@ -1083,7 +1084,6 @@
         "light": {
           "file": "brands/fireworks-ai/light.svg",
           "sha256": "d88cab178a47518c6739e33b68bc4ab3670533268e64906aafa6f2c252b1ce03",
-          "behind": "#f9f7f5",
           "from": {
             "url": "https://fireworks.ai/icon.svg",
             "page": "https://fireworks.ai/",
@@ -1093,9 +1093,12 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "conditions": [
-        "identify or refer to us or to the Service in a manner that could reasonably imply a relationship that involves endorsement, affiliation, or sponsorship between you (or a third party) and us without our prior express written consent."
+        "identify or refer to us or to the Service in a manner that could reasonably imply a relationship that involves endorsement, affiliation, or sponsorship between you (or a third party) and us without our prior express written consent.",
+        "copy, rent, lease, sell, loan, transfer, assign, license or purport to sublicense, resell, distribute, modify, alter, or create derivative works of any part of the Service or any of our Intellectual Property (as defined below)"
       ],
       "terms": {
         "url": "https://fireworks.ai/terms-of-service",
@@ -1212,6 +1215,8 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/",
       "conditions": [
@@ -2001,7 +2006,6 @@
         "light": {
           "file": "brands/lm-studio/light.svg",
           "sha256": "18950f44a1ba87eb6de782ed6c7691de21c1bfebf0000c7c896240aed104ffef",
-          "behind": "#6654df",
           "from": {
             "url": "https://lmstudio.ai/assets/marketing/brand/download/logos/lm-studio-icon-color.svg",
             "page": "https://lmstudio.ai/brand",
@@ -2011,6 +2015,8 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://lmstudio.ai/brand",
       "conditions": [
@@ -2079,6 +2085,8 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://github.com/mudler/LocalAI/blob/master/BRAND-USAGE.md",
       "conditions": [
@@ -2457,6 +2465,7 @@
         "light": {
           "file": "brands/morph/light.png",
           "sha256": "c54c127927f6d9c6d9d727f0c5925d85c65dc9f17e902f2e8f5460461679f667",
+          "size": [95, 95],
           "from": {
             "url": "https://www.morphllm.com/apple-touch-icon-256.png",
             "page": "https://www.morphllm.com",
@@ -2466,10 +2475,12 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "With the owner's permission, beside its name.",
       "permitted": "2026-12-10",
       "guidelines": "https://www.morphllm.com/brand",
-      "conditions": []
+      "conditions": ["Please don't stretch, recolor, or add effects to the logo."]
     },
     {
       "id": "motif-technologies",
@@ -2507,7 +2518,6 @@
         "light": {
           "file": "brands/nace-ai/light.svg",
           "sha256": "397d06ed0614e8b15154c6ee635f4d809f7296d284f3959e3b316d43a62036bf",
-          "behind": "#171717",
           "from": {
             "url": "https://www.nace.ai/press/nace-logo-suite.zip",
             "page": "https://www.nace.ai/press",
@@ -2517,6 +2527,8 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://www.nace.ai/press",
       "conditions": [
@@ -2536,6 +2548,7 @@
         "light": {
           "file": "brands/nebius/light.svg",
           "sha256": "144418f7c37358467dcb1ccc0760b895850774194a45cbde9ddb675183df205a",
+          "size": [95, 95],
           "from": {
             "url": "https://nebius.com/favicon/favicon.svg",
             "page": "https://nebius.com/",
@@ -2545,6 +2558,8 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://nebius.com/brand-assets/trademark-usage-guidelines",
       "conditions": [
@@ -2730,17 +2745,31 @@
       },
       "files": {
         "light": {
-          "file": "brands/openai/light.png",
-          "sha256": "20e104394082ee2d501a2bd118ec36b8ae8bcf75c8ab5dee51c3a361e34f6837",
+          "file": "brands/openai/light.svg",
+          "sha256": "75c1e9fffa5e8c437bec1d67197a73992bca45d166c6ff23215185dea8fae92a",
+          "size": [147.3, 147.3],
           "from": {
-            "url": "https://openai.com/apple-icon.png",
-            "page": "https://openai.com/",
+            "url": "https://assets.ctfassets.net/kftzwdyauwt9/1HZOG40P2AQ264b9J2jklX/c16adce3ceff2f2c98669a1c5e100dd9/OpenAI-logos.zip",
+            "page": "https://openai.com/brand/",
             "retrieved": "2026-12-26",
-            "sha256": "20e104394082ee2d501a2bd118ec36b8ae8bcf75c8ab5dee51c3a361e34f6837"
+            "sha256": "75c1e9fffa5e8c437bec1d67197a73992bca45d166c6ff23215185dea8fae92a"
+          }
+        },
+        "dark": {
+          "file": "brands/openai/dark.svg",
+          "sha256": "01d158767c4eec0e47bd617e67759c33da0accd1438be1a8d29dfdb99ce87285",
+          "size": [147.3, 147.3],
+          "from": {
+            "url": "https://assets.ctfassets.net/kftzwdyauwt9/1HZOG40P2AQ264b9J2jklX/c16adce3ceff2f2c98669a1c5e100dd9/OpenAI-logos.zip",
+            "page": "https://openai.com/brand/",
+            "retrieved": "2026-12-26",
+            "sha256": "01d158767c4eec0e47bd617e67759c33da0accd1438be1a8d29dfdb99ce87285"
           }
         }
       },
-      "fit": "tile",
+      "fit": "mark",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://openai.com/brand/",
       "conditions": [
@@ -2755,7 +2784,9 @@
         "Don’t use the logo without permission or outside OpenAI’s terms.",
         "Don’t misrepresent your relationship with OpenAI, imply endorsement, or confuse users about sponsorship.",
         "Don’t use the logo more prominently than your own or in unrelated contexts.",
-        "Don’t incorporate the logo into your own branding, trademark, or design a similar logo."
+        "Don’t incorporate the logo into your own branding, trademark, or design a similar logo.",
+        "Don’t place the logo on tangible merchandise, promotional items, or modify it in any way.",
+        "You may not alter the OpenAI trademarks in any manner, including, but not limited to, changing the proportion, color or shape of the OpenAI trademarks, or adding or removing any elements from the OpenAI trademarks."
       ],
       "terms": {
         "url": "https://openai.com/policies/services-agreement/",
@@ -3061,31 +3092,29 @@
       "files": {
         "light": {
           "file": "brands/pixverse/light.svg",
-          "sha256": "3e8159272e262449f00fb0340dfdc072afdc0e23631478b3d91315c7195f386b",
+          "sha256": "0edf42c08a33be270870384bd9f7702fab18376a8c7a8e134836ce53fb5d30a5",
+          "size": [50.2, 80],
           "from": {
-            "url": "https://media.pixverse.ai/asset/media/pixverse-icon-light.svg",
+            "url": "https://media.pixverse.ai/asset/media/pixverse-logo-symbol-color-20261216.svg",
             "page": "https://pixverse.ai/en/brand",
             "retrieved": "2026-12-26",
-            "sha256": "3e8159272e262449f00fb0340dfdc072afdc0e23631478b3d91315c7195f386b"
-          }
-        },
-        "dark": {
-          "file": "brands/pixverse/dark.svg",
-          "sha256": "3cbec82ca2ed9820f991e99fde0375a1470aefb297b9c0f8e41c1c9b79883254",
-          "from": {
-            "url": "https://media.pixverse.ai/asset/media/pixverse-icon-dark.svg",
-            "page": "https://pixverse.ai/en/brand",
-            "retrieved": "2026-12-26",
-            "sha256": "3cbec82ca2ed9820f991e99fde0375a1470aefb297b9c0f8e41c1c9b79883254"
+            "sha256": "0edf42c08a33be270870384bd9f7702fab18376a8c7a8e134836ce53fb5d30a5"
           }
         }
       },
-      "fit": "tile",
+      "fit": "mark",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://pixverse.ai/en/brand",
       "conditions": [
         "Use the symbol on its own when space is limited or the brand is already clear: social avatars, app icon displays, video watermarks, page badges, product entry points and other small placements.",
-        "Always start from the files on this page. Don't take the logo from screenshots, social posts or low-resolution images."
+        "Always start from the files on this page. Don't take the logo from screenshots, social posts or low-resolution images.",
+        "Leave clear space on every side of at least a quarter of the symbol height.",
+        "Use the logo exactly as supplied.",
+        "Don't add strokes, shadows, glows or metallic effects",
+        "Don't crop any part of the logo",
+        "Don't place the PixVerse logo inside another brand's shape or container."
       ]
     },
     {
@@ -3236,19 +3265,21 @@
       },
       "files": {
         "light": {
-          "file": "brands/qwencloud/light.png",
-          "sha256": "62e243a18625234e123cedb321562554de2948e6034a23303087139097c4580d",
+          "file": "brands/qwencloud/light.svg",
+          "sha256": "201a7e833a51691005963e67803c95afb19628202f20aadde6daf87a6a7fd772",
           "from": {
-            "url": "https://github.com/QwenCloud.png?size=460",
-            "page": "https://github.com/QwenCloud",
+            "url": "https://img.alicdn.com/imgextra/i2/O1CN01wHlGmF1rS8bDEWSXV_!!6000000005629-55-tps-28-28.svg",
+            "page": "https://home.qwencloud.com/",
             "retrieved": "2026-12-26",
-            "sha256": "62e243a18625234e123cedb321562554de2948e6034a23303087139097c4580d"
+            "sha256": "201a7e833a51691005963e67803c95afb19628202f20aadde6daf87a6a7fd772"
           }
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
-      "conditions": [],
+      "conditions": ["The unauthorized copying, modification, use or publication of these marks is strictly prohibited."],
       "terms": {
         "url": "https://www.qwencloud.com/legal/terms-of-service",
         "clause": "QwenCloud's terms §7.1 strictly prohibit the unauthorised copying, modification, use or publication of the QWENCLOUD, QWEN and ALIBABA marks and logos."
@@ -3710,17 +3741,30 @@
       },
       "files": {
         "light": {
-          "file": "brands/spacex/light.png",
-          "sha256": "7312bb15119adbe2bbd41f180381984ed588eeea538a8f9820213793bd28ac32",
+          "file": "brands/spacex/light.svg",
+          "sha256": "d9e1339d67d2e685a29b98a09a667c3668b0c254e8f5973b8242434ec5f74b68",
+          "size": [128, 57.9, -22, 5.6],
           "from": {
-            "url": "https://spacexsi.com/icon.png",
-            "page": "https://spacexsi.com/",
+            "url": "https://spacexsi.com/images/brand/spacex-logos-svg.zip",
+            "page": "https://spacexsi.com/legal/brand-guidelines",
             "retrieved": "2026-12-26",
-            "sha256": "7312bb15119adbe2bbd41f180381984ed588eeea538a8f9820213793bd28ac32"
+            "sha256": "d9e1339d67d2e685a29b98a09a667c3668b0c254e8f5973b8242434ec5f74b68"
+          }
+        },
+        "dark": {
+          "file": "brands/spacex/dark.svg",
+          "sha256": "3067edfa5f0143c908d219c8132661f4d44f6e57978de679fd133d564e013b7e",
+          "size": [128, 57.9, -22, 5.6],
+          "from": {
+            "url": "https://spacexsi.com/images/brand/spacex-logos-svg.zip",
+            "page": "https://spacexsi.com/legal/brand-guidelines",
+            "retrieved": "2026-12-26",
+            "sha256": "3067edfa5f0143c908d219c8132661f4d44f6e57978de679fd133d564e013b7e"
           }
         }
       },
-      "fit": "tile",
+      "fit": "mark",
+      "asIs": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://spacexsi.com/legal/brand-guidelines",
       "conditions": [
@@ -3749,7 +3793,6 @@
         "light": {
           "file": "brands/stability-ai/light.svg",
           "sha256": "86a16075b90e35783ec83aad2fdb49d19f2778c5a1c3c0aea6b7b9c18a1c3451",
-          "size": [65.3, 65.3],
           "from": {
             "url": "https://drive.google.com/file/d/1FrObe6Pk5hIss-8WaVrS75SVj_NB81sS",
             "page": "https://stability.ai/press",
@@ -3760,7 +3803,6 @@
         "dark": {
           "file": "brands/stability-ai/dark.svg",
           "sha256": "d3752d5573746875b2da35b0cbaf83431c9189e145f287d14e6a687b1ec44133",
-          "size": [65.3, 65.3],
           "from": {
             "url": "https://drive.google.com/file/d/166STMFEA79psJwU7M6x-QUW28x1QoN_K",
             "page": "https://stability.ai/press",
@@ -3769,7 +3811,9 @@
           }
         }
       },
-      "fit": "mark",
+      "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://stability.ai/press",
       "conditions": [
@@ -4197,8 +4241,12 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
-      "conditions": [],
+      "conditions": [
+        "You may not copy, modify, distribute, transmit, publicly display, publicly perform, create derivative works of, or otherwise exploit any Vidu Content without our prior written consent."
+      ],
       "terms": {
         "url": "https://www.vidu.com/terms",
         "clause": "The owner's terms reserve its trademarks and logos and grant no right to them."
@@ -4278,7 +4326,6 @@
         "light": {
           "file": "brands/voyage-ai/light.svg",
           "sha256": "dd27eee6d8329528f1fba7b86e0b4bf57389d081ce53a4e1d76bef036d1499ff",
-          "behind": "#ffffff",
           "from": {
             "url": "https://www.voyageai.com/icon.svg",
             "page": "https://www.voyageai.com/",
@@ -4288,14 +4335,18 @@
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "conditions": [
-        "Except as expressly provided in these Terms of Use, no part of the Site and no Content or Marks may be copied, reproduced, aggregated, republished, uploaded, posted, publicly displayed, encoded, translated, transmitted, distributed, sold, licensed, or otherwise exploited for any commercial purpose whatsoever, without our express prior written permission."
+        "Except as expressly provided in these Terms of Use, no part of the Site and no Content or Marks may be copied, reproduced, aggregated, republished, uploaded, posted, publicly displayed, encoded, translated, transmitted, distributed, sold, licensed, or otherwise exploited for any commercial purpose whatsoever, without our express prior written permission.",
+        "You also may not edit, change, distort, recolor, or reconfigure our marks (including our leaf logo) – we like them how they are!"
       ],
       "terms": {
         "url": "https://www.voyageai.com/tos",
         "clause": "The owner's terms §21 ask for prior written permission for any commercial use of its marks and logos."
-      }
+      },
+      "guidelines": "https://www.mongodb.com/legal/trademark-usage-guidelines"
     },
     {
       "id": "writer",
@@ -4309,7 +4360,6 @@
         "light": {
           "file": "brands/writer/light.svg",
           "sha256": "fec6ca76d243b3fe12889aaf16bee37a4a79eb6fc93d8d4e929773cff6e35bdb",
-          "size": [65.3, 66],
           "from": {
             "url": "https://writer.com/wp-content/uploads/2026/10/Writer_icon_dark.svg",
             "page": "https://writer.com/newsroom/",
@@ -4320,7 +4370,6 @@
         "dark": {
           "file": "brands/writer/dark.svg",
           "sha256": "3e885a13e21e2636ed1f330b6c1b8f2897c42c4d0601dc58322d0eea45b4c098",
-          "size": [65.3, 66],
           "from": {
             "url": "https://writer.com/wp-content/uploads/2026/10/Writer_icon_light.svg",
             "page": "https://writer.com/newsroom/",
@@ -4329,7 +4378,9 @@
           }
         }
       },
-      "fit": "mark",
+      "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://writer.com/newsroom/#brand-assets",
       "conditions": [
@@ -4421,11 +4472,25 @@
             "retrieved": "2026-12-26",
             "sha256": "8007cd9e09717e42283db3591f82ed970a3200a0892ae91e1af9f2ef12e85642"
           }
+        },
+        "dark": {
+          "file": "brands/z-ai/dark.svg",
+          "sha256": "7cd55190ba09ac2d83beef15a9454f55e2df416fb3e6ea02a5f5416df0a39c12",
+          "from": {
+            "url": "https://mintcdn.com/zhipu-32152247/B_E8wI-eiNa1QlPV/logo/light.svg",
+            "page": "https://docs.z.ai/",
+            "retrieved": "2026-12-26",
+            "sha256": "7cd55190ba09ac2d83beef15a9454f55e2df416fb3e6ea02a5f5416df0a39c12"
+          }
         }
       },
       "fit": "tile",
+      "asIs": true,
+      "alone": true,
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
-      "conditions": [],
+      "conditions": [
+        "Additionally, you may not delete, obscure, or alter domain names, platform-specific identifiers, trademarks, or other proprietary notices in any manner."
+      ],
       "terms": {
         "url": "https://docs.z.ai/legal-agreement/terms-of-use",
         "clause": "Z.ai's Terms of Use, part V item 2, ask for its prior written consent to use, copy or display its trademarks, names and logos."

@@ -8,7 +8,7 @@ import { CopyButton } from "../copy-button/copy-button.js";
 import { OWN_ICONS } from "./own-drawings.js";
 import type { ProviderMark } from "./provider-marks.js";
 import { modelMaker } from "./model-makers.js";
-import { BrandPicture, coversEdge, fitting, hasBrandMark, tileFor, useBrandMark, type FoundBrandMark } from "./brand-mark.js";
+import { BrandPicture, fitting, hasBrandMark, tileFor, useBrandMark, type FoundBrandMark } from "./brand-mark.js";
 import { useProviderMarkOf } from "../../utils/provider-marks.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
@@ -106,7 +106,7 @@ export const ProviderBadge = forwardRef<
   // A mark its owner wants larger than this tile, or with more room around it, isn't shrunk to fit.
   const mark = room ? picture : fitting(picture, TILE[size]);
   const space = size === "page" ? (room?.tile ?? asked) : undefined;
-  const { className: corners, style, ...theme } = tileFor(mark);
+  const { className: ground, style, ...theme } = tileFor(mark);
   const label = providerName(provider, name);
   const tile = (
     <span
@@ -115,9 +115,8 @@ export const ProviderBadge = forwardRef<
       {...theme}
       className={cn(
         "inline-flex shrink-0 items-center justify-center",
-        !coversEdge(mark) && "shadow-ring",
         drawing ? drawing.color : "text-fg-secondary",
-        space ? cn("rounded-textarea", room?.ground ?? "bg-raised") : cn("bg-raised", KAESO_IDENTITY_VARIANTS.provider[size].classes, corners),
+        space ? cn("rounded-textarea shadow-ring", room?.ground ?? "bg-raised") : cn(KAESO_IDENTITY_VARIANTS.provider[size].classes, ground),
       )}
       style={{ ...style, ...space }}
     >
@@ -139,7 +138,10 @@ export const ProviderBadge = forwardRef<
       </span>
     );
   return (
-    <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center gap-8 text-body text-fg", className)}>
+    <span
+      ref={ref}
+      className={cn("inline-flex max-w-full min-w-0 items-center text-body text-fg", size === "xl" || size === "page" ? "gap-12" : "gap-8", className)}
+    >
       {tile}
       <span className="min-w-0 truncate">{label}</span>
     </span>

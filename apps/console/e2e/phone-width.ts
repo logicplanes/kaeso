@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { devices, type Browser, type Cookie, type Page } from "@playwright/test";
 import { LONGEST, LONGEST_PAGES } from "./longest-rows";
+import { CLEAR_SPACE } from "../../../packages/ui/test/clear-space";
 import { OVERLAPS } from "./overlaps";
 import { expect, test, firstProjectOf, NEW_PASSWORD, OWNER } from "./support";
 
@@ -191,7 +192,7 @@ async function atOtherWidths(page: Page): Promise<string[]> {
   for (const [width, height] of WIDTHS) {
     await page.setViewportSize({ width, height });
     await page.evaluate(TWO_FRAMES);
-    for (const look of [SIDEWAYS_SCROLLERS_AND_WHAT_STICKS_OUT, OVERLAPS])
+    for (const look of [SIDEWAYS_SCROLLERS_AND_WHAT_STICKS_OUT, OVERLAPS, CLEAR_SPACE])
       for (const problem of await page.evaluate<string[]>(look)) problems.push(`${width}px: ${problem}`);
   }
   await page.setViewportSize(PHONE.viewport);
@@ -226,6 +227,7 @@ async function check(page: Page, url: string, signedIn: boolean): Promise<void> 
     // Soft, so one run names every kind of problem a page has, not only the first.
     expect.soft(await page.evaluate<string[]>(SIDEWAYS_SCROLLERS_AND_WHAT_STICKS_OUT), url).toEqual([]);
     expect.soft(await page.evaluate<string[]>(OVERLAPS), `${url}: text that stands on its neighbour`).toEqual([]);
+    expect.soft(await page.evaluate<string[]>(CLEAR_SPACE), `${url}: what stands in a mark's clear space`).toEqual([]);
     expect.soft(await page.evaluate<string[]>(SMALL_TOUCH_TARGETS), `${url}: controls smaller than a finger`).toEqual([]);
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect

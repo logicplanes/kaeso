@@ -24,6 +24,8 @@ export const IDENTIFIES = "Identifies the owner's own service beside its name. T
 export const KINDS = ["deploy-button", "icon", "font", "recording", "kaeso-drawing"];
 // The tiles a mark is drawn on, in px; `page` is the room an owner asks for on its own page.
 const TILES = [16, 20, 28, 40];
+// The smallest an icon that stands alone may be, in percent of a tile: a square one has the area of a round-cornered tile at about 95.
+const LEAST = 92;
 
 const SHA256 = /^[0-9a-f]{64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -145,7 +147,10 @@ export function validate(registry) {
       if (!SHA256.test(file.sha256 ?? "") || !SHA256.test(file.from?.sha256 ?? ""))
         fail(id, `files.${theme} needs the sha256 of the owner's file and of the one that ships`);
       if (!/^https:\/\//.test(file.from?.url ?? "")) fail(id, `files.${theme}.from.url must be the address the owner publishes the file at`);
-      if ((theme === "small" ? file.size !== undefined : mark.fit === "mark") && !(list(file.size).length >= 2 && file.size.every(Number.isFinite)))
+      if (
+        (theme === "small" || mark.alone ? file.size !== undefined || (theme !== "small" && mark.fit === "mark") : mark.fit === "mark") &&
+        !(list(file.size).length >= 2 && file.size.every(Number.isFinite))
+      )
         fail(id, `files.${theme}.size must be its width and height in percent of the tile`);
       if (file.behind !== undefined && !(mark.fit === "tile" && theme !== "small" && /^#[0-9a-f]{6}$/.test(file.behind)))
         fail(id, `files.${theme}.behind is the background color of an app icon that fills the tile, as #rrggbb`);
@@ -154,6 +159,19 @@ export function validate(registry) {
         fail(id, `files.${theme} comes from a collection that redraws marks: name it in from.redraw`);
     }
     if (!["mark", "tile"].includes(mark.fit)) fail(id, "fit must be mark or tile");
+    for (const field of ["asIs", "alone"]) if (mark[field] !== undefined && mark[field] !== true) fail(id, `${field} is true or left out`);
+    if (mark.asIs) {
+      if (mark.fit === "tile" && !mark.alone)
+        fail(id, "its owner forbids changes, so an icon with its own background stands alone: a tile would cut its corners");
+      if (themes(mark).some(([, file]) => file.behind)) fail(id, "its owner forbids changes, so no color of Kaeso's goes behind it");
+      if (!list(mark.conditions).length) fail(id, "asIs needs the owner's sentence in conditions");
+    }
+    if (mark.alone && (!mark.asIs || mark.ground)) fail(id, "a mark that stands alone is one its owner forbids changes to (asIs), on no ground of Kaeso's");
+    if (
+      mark.fit === "tile" &&
+      themes(mark).some(([theme, { size }]) => theme !== "small" && size && !(mark.alone && size[0] === size[1] && size[0] >= LEAST && size[0] < 100))
+    )
+      fail(id, `an icon with its own background has a size only where it stands alone, up to ${100 - LEAST} % smaller than a tile`);
     if (mark.ground !== undefined && (!["light", "dark"].includes(mark.ground) || mark.files?.dark))
       fail(id, "ground is light or dark, for a mark with one version only");
     if (!Array.isArray(mark.conditions)) fail(id, "conditions must list the owner's published conditions word for word, or be empty");
@@ -334,7 +352,8 @@ export function tables(registry) {
     const fields = [
       `image: ${address(mark.files.light)}`,
       mark.files.dark && `dark: ${address(mark.files.dark)}`,
-      mark.fit === "tile" ? "fill: true" : `size: [${mark.files.light.size.join(", ")}]`,
+      mark.fit === "tile" && !mark.files.light.size ? "fill: true" : `size: [${mark.files.light.size.join(", ")}]`,
+      mark.alone && "alone: true",
       mark.files.light.behind && `behind: "${mark.files.light.behind}"`,
       mark.files.dark?.behind && `darkBehind: "${mark.files.dark.behind}"`,
       mark.files.dark?.size && String(mark.files.dark.size) !== String(mark.files.light.size) && `darkSize: [${mark.files.dark.size.join(", ")}]`,
@@ -532,6 +551,7 @@ export function entryOf(id, source) {
       file: `brands/${id}/${theme}${extname(file.name)}`,
       sha256: file.shipped,
       ...((theme === "small" ? file.fit : source.fit) === "mark" ? { size: sizeOf(file.drawn, theme === "small" ? undefined : minimum) } : {}),
+      ...(theme !== "small" && source.fit === "tile" && source.size ? { size: [source.size, source.size] } : {}),
       // An owner's smallest size is the drawing's, not that of the empty canvas around it.
       ...(theme === "light" && source.fit === "mark" && minimum && (file.drawn.width < 1 || file.drawn.height < 1)
         ? { drawn: [file.drawn.width, file.drawn.height] }
@@ -548,6 +568,8 @@ export function entryOf(id, source) {
     shownFor: Object.fromEntries(kinds),
     files: Object.fromEntries(files),
     fit: source.fit,
+    asIs: source.asIs,
+    alone: source.alone,
     ground: source.ground,
     minimum,
     room: source.room,
@@ -664,10 +686,14 @@ function change(command, args) {
   write(registry);
 }
 
+/** The builds that are there. After a change they are from before it, so they say nothing about it until they are made again. */
+export const builds = (command, base = root) => (command ? [] : BUILDS.filter((dir) => existsSync(join(base, dir))));
+
 function main([command, ...args]) {
   if (command) change(command, args);
   const registry = loadRegistry();
-  const built = BUILDS.flatMap((dir) => walk(join(root, dir)));
+  const checked = builds(command);
+  const built = checked.flatMap((dir) => walk(join(root, dir)));
   const problems = [
     ...validate(registry),
     ...checkFiles(registry),
@@ -677,11 +703,12 @@ function main([command, ...args]) {
   ];
   for (const problem of problems) console.error(`brand assets: ${problem}`);
   if (problems.length) process.exit(1);
-  const builds = BUILDS.filter((dir) => existsSync(join(root, dir)));
   const owners = new Set(registry.marks.map((mark) => mark.owner)).size;
   console.log(
-    `brand assets: ${registry.marks.length} marks of ${owners} owners, each its file on record; none that Kaeso doesn't show in the source${builds.length ? ` or in ${builds.join(", ")}` : ""}`,
+    `brand assets: ${registry.marks.length} marks of ${owners} owners, each its file on record; none that Kaeso doesn't show in the source${checked.length ? ` or in ${checked.join(", ")}` : ""}`,
   );
+  const before = command ? builds() : [];
+  if (before.length) console.log(`brand assets: ${before.join(", ")} ${before.length === 1 ? "is" : "are"} from before this change; build again`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

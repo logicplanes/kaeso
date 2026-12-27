@@ -49,6 +49,8 @@ interface ProviderPicture {
   darkSize?: ProviderPictureSize | undefined;
   /** An app icon with its own background: it fills the tile. */
   fill?: true | undefined;
+  /** Its owner's rules want nothing around it: no tile of Kaeso's, no line over it, no corner cut. */
+  alone?: true | undefined;
   /** The app icon's own background color, which carries on to the tile's edge where the icon has corners or room of its own. */
   behind?: string | undefined;
   /** The same for the dark version. */
