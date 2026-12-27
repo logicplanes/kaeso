@@ -2,6 +2,7 @@ mod check;
 mod docker;
 mod engine;
 mod forward;
+mod home;
 mod install;
 mod latest;
 mod manage;
@@ -28,7 +29,7 @@ use crate::{address, instances};
 
 use install::Install;
 
-pub use docker::interrupt as interrupt_docker;
+pub use docker::{cancel as cancel_docker, quiet as docker_is_quiet};
 pub use steps::Steps;
 
 const COMMANDS: [&str; 8] = [

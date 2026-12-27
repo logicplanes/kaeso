@@ -7,7 +7,7 @@ use crate::error::{Failure, Outcome, Reason};
 use crate::i18n::tr;
 use crate::output::Reply;
 
-use super::docker::{self, Concern, Info};
+use super::docker::{self, Concern, Info, Unasked};
 use super::engine::{self, Kind};
 use super::pull::megabytes;
 use super::{install, root};
@@ -53,14 +53,22 @@ struct Checked {
     problems: Vec<Problem>,
 }
 
-fn state(info: &Outcome<Info>) -> &'static str {
+// The tests give a slow machine more.
+fn within() -> Duration {
+    let given = std::env::var("KAESO_DOCKER_CHECK_MS").ok();
+    let given = given.and_then(|ms| ms.parse().ok());
+    given.map_or(WITHIN, Duration::from_millis)
+}
+
+fn state(info: &Result<Info, Unasked>) -> &'static str {
     match info {
         Ok(_) => "running",
-        Err(failure) => match failure.reason {
+        Err(Unasked::Fails(failure)) => match failure.reason {
             Some(Reason::DockerMissing) => "missing",
             Some(Reason::DockerNotAllowed) => "not_allowed",
             _ => "stopped",
         },
+        Err(_) => "stopped",
     }
 }
 
@@ -72,17 +80,22 @@ async fn free(info: Option<&Info>) -> Option<u64> {
 }
 
 async fn checked() -> Checked {
-    let (info, compose, context) = tokio::join!(
-        docker::asked(WITHIN),
-        docker::run_within(WITHIN, ["compose", "version", "--short"]),
-        engine::context(WITHIN),
+    let within = within();
+    let (whole, short, compose, context) = tokio::join!(
+        docker::asked(within),
+        docker::asked_quickly(within),
+        docker::run_within(within, ["compose", "version", "--short"]),
+        engine::context(within),
     );
+    let info = whole.or_else(|unasked| short.map_err(|_| unasked));
     let state = state(&info);
     let mut problems = Vec::new();
     let info = match info {
         Ok(info) => Some(info),
-        Err(failure) => {
-            let starts = engine::can_start(&context).filter(|_| state == "stopped");
+        Err(unasked) => {
+            let starts =
+                engine::can_start(&context).filter(|_| matches!(unasked, Unasked::Stopped));
+            let failure = unasked.failure();
             problems.push(Problem::from(match starts.map(Kind::title) {
                 Some(title) => failure.hint(tr!(
                     "`kaeso up` starts {title} by itself.",
@@ -117,7 +130,8 @@ async fn checked() -> Checked {
     }
     Checked {
         state,
-        kind: (state != "missing").then(|| engine::kind(&context, info.as_ref())),
+        kind: (state != "missing")
+            .then(|| engine::kind(&context, info.as_ref().map(|info| &info.engine))),
         info,
         compose,
         free,
@@ -133,7 +147,7 @@ impl Checked {
             "engine": self.kind.map(Kind::name),
             "version": info.map(|info| &info.engine.version),
             "compose": self.compose,
-            "memory": info.map(|info| info.memory),
+            "memory": info.map(|info| info.memory).filter(|memory| *memory > 0),
             "free": self.free,
         })
     }

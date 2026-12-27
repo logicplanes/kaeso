@@ -443,7 +443,7 @@ Stops the install and keeps its data.
 
 #### `kaeso restart [service…]`
 
-Restarts the install, or only the services you name, such as `gateway`. When the install goes on with a newer release as `kaeso up` does, every service moves to that release.
+Restarts the install, or only the services you name, such as `gateway`, and starts Docker first when it isn't running. When the install goes on with a newer release as `kaeso up` does, every service moves to that release.
 
 #### `kaeso status`
 
@@ -459,7 +459,7 @@ Prints what the services logged, by default the last 100 lines of each. `--follo
 
 Options: `--version` · `--yes`, `-y`
 
-Updates the install to the newest stable release, or to the one `--version` names. It never moves to an earlier release. `--yes` agrees to a release whose notes list steps by hand; without it, and without a terminal or with `--json`, such an update ends with exit code 11.
+Updates the install to the newest stable release, or to the one `--version` names, and starts Docker first when it isn't running. It never moves to an earlier release. `--yes` agrees to a release whose notes list steps by hand; without it, and without a terminal or with `--json`, such an update ends with exit code 11.
 
 #### `kaeso admin <command…>`
 
@@ -471,7 +471,7 @@ Alias: `ls`
 
 Lists the installs on this machine with their state, address and version. `*` marks the current instance's install.
 
-With `--json`, `update` names the newest stable release when it is newer than the installed one. The command looks it up on GitHub at most every six hours and never waits longer than two seconds for it.
+With `--json`, `update` names the newest stable release when it is newer than the installed one. The command looks it up on GitHub every six hours at most, or again after five minutes when GitHub didn't answer. It never waits longer than two seconds for it.
 
 #### `kaeso local check`
 
@@ -571,7 +571,7 @@ A command that fails prints nothing on standard output and this object on standa
 }
 ```
 
-`request_id` is the instance's request id when the instance refused the request. `kaeso setup` and `kaeso setup --undo` set up or undo each tool on its own: when some tools fail, standard output still has every tool's outcome, and standard error the failure that sets the exit code ([when a tool's settings can't be changed](setup.md#when-a-tools-settings-cant-be-changed)). While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way. A command that waits for the install's updater prints `waiting_for_updater` with `version` and `step` at each step, `removing_left_over` with `containers` before it removes what an update left behind, and `update_set_aside` when it drops an update that nothing works on any more ([update a local install](local.md#update-it)). Any command prints `{"event":"waiting_for_credential_store"}` when the system's credential store takes more than two seconds to answer ([where sign-ins are kept](instance-list.md#where-sign-ins-are-kept)).
+`request_id` is the instance's request id when the instance refused the request. `kaeso setup` and `kaeso setup --undo` set up or undo each tool on its own: when some tools fail, standard output still has every tool's outcome, and standard error the failure that sets the exit code ([when a tool's settings can't be changed](setup.md#when-a-tools-settings-cant-be-changed)). While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way, and `starting_docker` with `engine` before they start Docker. A command that waits for the install's updater prints `waiting_for_updater` with `version` and `step` at each step, `removing_left_over` with `containers` before it removes what an update left behind, and `update_set_aside` when it drops an update that nothing works on any more ([update a local install](local.md#update-it)). Any command prints `{"event":"waiting_for_credential_store"}` when the system's credential store takes more than two seconds to answer ([where sign-ins are kept](instance-list.md#where-sign-ins-are-kept)).
 
 ### Events
 
@@ -599,21 +599,24 @@ Ignore events, steps, reasons and fields you don't know; later versions add some
 The steps are `docker`, `release`, `images`, `settings`, `databases`, `gateway` and `answer`, in this order. `kaeso down` has `stop`, and `kaeso local remove` has `delete`.
 
 > [!IMPORTANT]
-> Keep the command's standard input open while it runs. Closing it cancels the command, as Ctrl+C and SIGTERM do. The install stays whole, and `kaeso up` goes on from there.
+> Keep the command's standard input open while it runs. Closing it cancels the command, as Ctrl+C and SIGTERM do. The install stays whole. A cancelled `kaeso up` goes on from there, and an update cancelled before the new release starts changes nothing.
 
 `reason` is a stable name, or `null` when only the message tells what happened. These are about Docker:
 
 | `reason` | Meaning | `details` |
 | --- | --- | --- |
 | `docker_missing` | Docker isn't installed | |
-| `docker_stopped` | Docker isn't running or doesn't answer | `engine` |
+| `docker_stopped` | Docker isn't running or doesn't answer | `engine`, when the command started one |
 | `docker_not_allowed` | Your account may not use Docker | |
 | `docker_old` | Docker Engine is older than 28 | `version` |
+| `other_docker` | The install's data is in another Docker | `answers`, `holds` |
 | `compose_missing` | Docker Compose isn't installed | |
 | `compose_old` | Docker Compose is older than 2.24 | `version` |
 | `architecture` | Kaeso has no images for this machine | |
 | `memory_low` | Docker has less than 4 GB of memory | `memory` |
 | `disk_full` | Docker's disk has too little space | `needed`, `free` |
+
+For `other_docker`, `answers` is the Docker that answers now and `holds` the one with the data, each with `engine` and `context`. `holds` is `null` when it isn't known.
 
 These are about the install:
 

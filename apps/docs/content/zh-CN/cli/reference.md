@@ -443,7 +443,7 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 #### `kaeso restart [服务…]`
 
-重启安装，或只重启指定的服务，例如 `gateway`。如果安装像 `kaeso up` 那样继续使用更新的版本，则所有服务都会切换到该版本。
+重启安装，或只重启指定的服务，例如 `gateway`；如果 Docker 未运行，会先启动 Docker。如果安装像 `kaeso up` 那样继续使用更新的版本，则所有服务都会切换到该版本。
 
 #### `kaeso status`
 
@@ -459,7 +459,7 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 选项：`--version` · `--yes`、`-y`
 
-把安装更新到最新稳定版，或 `--version` 指定的版本。该命令从不切换到更早的版本。`--yes` 同意安装说明中列有手动步骤的版本；不加该选项且没有终端或使用 `--json` 时，这类更新以退出码 11 结束。
+把安装更新到最新稳定版，或 `--version` 指定的版本；如果 Docker 未运行，会先启动 Docker。该命令从不切换到更早的版本。`--yes` 同意安装说明中列有手动步骤的版本；不加该选项且没有终端或使用 `--json` 时，这类更新以退出码 11 结束。
 
 #### `kaeso admin <命令…>`
 
@@ -471,7 +471,7 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 列出本机的安装及其状态、地址和版本。`*` 标记当前实例对应的安装。
 
-使用 `--json` 时，如果最新稳定版比已安装的版本新，`update` 会给出该版本。命令最多每六小时在 GitHub 上查询一次，且等待时间不超过两秒。
+使用 `--json` 时，如果最新稳定版比已安装的版本新，`update` 会给出该版本。命令最多每六小时在 GitHub 上查询一次；如果 GitHub 没有响应，则在五分钟后再次查询。等待时间不超过两秒。
 
 #### `kaeso local check`
 
@@ -571,7 +571,7 @@ Kaeso 发布版本的一份副本，`kaeso upgrade` 和安装程序从这里下�
 }
 ```
 
-当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso setup` 和 `kaeso setup --undo` 会逐个设置或撤销每个工具：部分工具失败时，标准输出仍包含每个工具的结果，标准错误则包含决定退出码的错误（[工具设置无法修改时](setup.md#工具设置无法修改时)）。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。等待安装的更新器时，命令会在每一步输出 `waiting_for_updater`，包含 `version` 和 `step`；删除更新留下的容器之前输出 `removing_left_over`，包含 `containers`；放弃已无人处理的更新时输出 `update_set_aside`（[更新本地安装](local.md#更新)）。系统的凭据存储超过两秒未响应时，任何命令都会输出 `{"event":"waiting_for_credential_store"}`（[登录信息保存在哪里](instance-list.md#登录信息保存在哪里)）。
+当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso setup` 和 `kaeso setup --undo` 会逐个设置或撤销每个工具：部分工具失败时，标准输出仍包含每个工具的结果，标准错误则包含决定退出码的错误（[工具设置无法修改时](setup.md#工具设置无法修改时)）。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`，并在启动 Docker 之前输出 `starting_docker`（包含 `engine`）。等待安装的更新器时，命令会在每一步输出 `waiting_for_updater`，包含 `version` 和 `step`；删除更新留下的容器之前输出 `removing_left_over`，包含 `containers`；放弃已无人处理的更新时输出 `update_set_aside`（[更新本地安装](local.md#更新)）。系统的凭据存储超过两秒未响应时，任何命令都会输出 `{"event":"waiting_for_credential_store"}`（[登录信息保存在哪里](instance-list.md#登录信息保存在哪里)）。
 
 ### 事件
 
@@ -599,21 +599,24 @@ kaeso --json --events up
 步骤依次为 `docker`、`release`、`images`、`settings`、`databases`、`gateway` 和 `answer`。`kaeso down` 有 `stop`，`kaeso local remove` 有 `delete`。
 
 > [!IMPORTANT]
-> 命令运行期间，请保持其标准输入打开。关闭标准输入会取消命令，与 Ctrl+C 和 SIGTERM 相同。安装保持完整，`kaeso up` 会从中断处继续。
+> 命令运行期间，请保持其标准输入打开。关闭标准输入会取消命令，与 Ctrl+C 和 SIGTERM 相同。安装保持完整。取消的 `kaeso up` 会从中断处继续；在新版本启动之前取消的更新不会更改任何内容。
 
 `reason` 是固定的名称；如果只有消息说明了情况，则为 `null`。以下与 Docker 有关：
 
 | `reason` | 含义 | `details` |
 | --- | --- | --- |
 | `docker_missing` | 未安装 Docker | |
-| `docker_stopped` | Docker 未运行或没有响应 | `engine` |
+| `docker_stopped` | Docker 未运行或没有响应 | `engine`（命令启动了某个引擎时） |
 | `docker_not_allowed` | 您的账户无权使用 Docker | |
 | `docker_old` | Docker Engine 低于 28 版 | `version` |
+| `other_docker` | 安装的数据在另一个 Docker 中 | `answers`、`holds` |
 | `compose_missing` | 未安装 Docker Compose | |
 | `compose_old` | Docker Compose 低于 2.24 版 | `version` |
 | `architecture` | Kaeso 没有适用于本机的镜像 | |
 | `memory_low` | Docker 的内存不足 4 GB | `memory` |
 | `disk_full` | Docker 的磁盘空间不足 | `needed`、`free` |
+
+对于 `other_docker`，`answers` 是当前响应的 Docker，`holds` 是存放数据的 Docker，两者都包含 `engine` 和 `context`。未知时 `holds` 为 `null`。
 
 以下与安装有关：
 

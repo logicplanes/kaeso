@@ -98,8 +98,8 @@ impl Install {
         gateway_version(&std::fs::read_to_string(self.dir.join(COMPOSE_FILE)).ok()?)
     }
 
-    pub(super) fn lock(&self) -> Outcome<files::Locked> {
-        files::lock(&self.dir, INSTALL_LOCK)
+    pub(super) async fn lock(&self) -> Outcome<files::Locked> {
+        files::lock_beside(&self.dir, INSTALL_LOCK).await
     }
 }
 

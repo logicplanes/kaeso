@@ -17,7 +17,7 @@ use super::manage::{self, State};
 use super::progress::{Database, Download, Progress};
 use super::pull::{self, Pull};
 use super::steps::Step;
-use super::{chosen, enlist, forward, named, release, root, string, updater};
+use super::{chosen, enlist, forward, home, named, release, root, string, updater};
 
 const CADDY: [&str; 2] = ["caddy", "caddy-init"];
 // With Caddy, the services of Kaeso's own in the edge network.
@@ -643,14 +643,15 @@ async fn create(ctx: &Ctx, name: &str, matches: &ArgMatches, engine: &Engine) ->
     let root = root(ctx);
     let config = root.parent().unwrap_or(&root).to_path_buf();
     let wanted = release::wanted(string(matches, "version"))?;
-    let _locked = files::lock(&config, install::LOCK)?;
+    let _locked = files::lock_beside(&config, install::LOCK).await?;
     left_behind(name).await?;
     if let Some(free) = docker::free_bytes(engine).await
         && free < docker::NEEDED
     {
         return Err(docker::disk_full(Some(free)));
     }
-    let installs = install::all(&root)?;
+    let mut installs = install::all(&root)?;
+    installs.retain(|other| other.name != name);
     let port = install::choose_port(
         matches.get_one::<u16>("port").copied(),
         &install::reserved(&installs),
@@ -668,7 +669,7 @@ async fn create(ctx: &Ctx, name: &str, matches: &ArgMatches, engine: &Engine) ->
     let release = release::fetch(wanted.as_ref()).await?;
     ctx.steps.end(&ctx.out);
     let dir = root.join(name);
-    let _install_locked = files::lock(&dir, install::INSTALL_LOCK)?;
+    let _install_locked = files::lock_beside(&dir, install::INSTALL_LOCK).await?;
     let with_updater = !matches.get_flag("no-updater")
         && cfg!(target_os = "linux")
         && !engine.desktop
@@ -755,7 +756,7 @@ async fn setup_link(install: &Install) -> Outcome<Option<String>> {
     )))
 }
 
-fn fixed_at_creation(install: &Install, matches: &ArgMatches) -> Outcome<()> {
+fn fixed_at_creation(install: &Install, matches: &ArgMatches, unfinished: bool) -> Outcome<()> {
     let name = &install.name;
     if let Some(port) = matches.get_one::<u16>("port").copied()
         && let Some(own) = install.port()
@@ -775,7 +776,11 @@ fn fixed_at_creation(install: &Install, matches: &ArgMatches) -> Outcome<()> {
             "省略 --port 即可启动它；如需在端口 {port} 上安装第二个 Kaeso，请使用其他名称。"
         )));
     }
-    if string(matches, "version").is_some() {
+    // The same command again goes on with a download that was cancelled.
+    let same = unfinished
+        && release::wanted(string(matches, "version"))?.map(|version| version.to_string())
+            == install.version();
+    if string(matches, "version").is_some() && !same {
         return Err(Failure::new(
             Code::Conflict,
             tr!(
@@ -814,17 +819,36 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let unfinished = existing
         .as_ref()
         .is_ok_and(|install| !install.dir.join(install::MASTER_KEYS_FILE).is_file());
+    let fixed = existing.as_ref().map_or(Ok(()), |install| {
+        fixed_at_creation(install, matches, unfinished)
+    });
+    // Nothing of it ran yet, so another port or release is chosen as for a new install.
+    let anew = unfinished && fixed.is_err();
     match &existing {
-        Err(_) => ctx.steps.expect(&ctx.out, &Step::INSTALL),
-        Ok(_) if unfinished => ctx.steps.expect(&ctx.out, &Step::GO_ON),
-        Ok(_) => ctx.steps.expect(&ctx.out, &Step::START),
+        Ok(_) if !unfinished => ctx.steps.expect(&ctx.out, &Step::START),
+        Ok(_) if !anew => ctx.steps.expect(&ctx.out, &Step::GO_ON),
+        _ => ctx.steps.expect(&ctx.out, &Step::INSTALL),
     }
-    if let Ok(install) = &existing {
-        fixed_at_creation(install, matches)?;
+    if !anew {
+        fixed.clone()?;
     }
     let engine = docker::ready(ctx, Stopped::Starts).await?;
+    let existing = match existing {
+        Ok(install) if anew => {
+            if home::has_data(&install).await {
+                fixed?;
+            }
+            Err(install.name)
+        }
+        existing => existing,
+    };
     let (install, created) = match existing {
-        Ok(install) => (install, false),
+        Ok(install) => {
+            if !unfinished {
+                home::checked(&install, &engine).await?;
+            }
+            (install, false)
+        }
         Err(name) => {
             if let Some(concern) = docker::opens_local_ports(&engine) {
                 concern.say(&ctx.out);
@@ -832,7 +856,10 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             (create(ctx, &name, matches, &engine).await?, true)
         }
     };
-    let _locked = install.lock()?;
+    let _locked = install.lock().await?;
+    if created || unfinished {
+        home::remember(&install, &engine).await?;
+    }
     let name = install.name.clone();
     let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
     let job = held.job();
@@ -1092,8 +1119,9 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let install = chosen(ctx)?;
     let wanted = release::wanted(string(matches, "version"))?;
     ctx.steps.expect(&ctx.out, &Step::UPDATE);
-    let _locked = install.lock()?;
+    let _locked = install.lock().await?;
     let engine = docker::ready(ctx, Stopped::Starts).await?;
+    home::checked(&install, &engine).await?;
     let name = install.name.clone();
     ctx.steps.enter(&ctx.out, Step::Release);
     ctx.out.progress(&if wanted.is_some() {
@@ -1269,6 +1297,9 @@ async fn switch(
         ],
     )
     .await?;
+    if ctx.stop.is_asked() {
+        return Err(stopped());
+    }
     // 2 is a check the release doesn't know; Compose answers its own errors with 1, which
     // starting explains better.
     if !matches!(checked.code, Some(0 | 2)) && checked.all().contains("Error: configuration: ") {

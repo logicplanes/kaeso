@@ -383,6 +383,28 @@ async fn a_taken_port_a_full_disk_and_a_gateway_that_breaks_each_give_their_reas
 }
 
 #[tokio::test]
+async fn an_install_whose_data_is_in_another_docker_names_both() {
+    let machine = Machine::new("events-other").await;
+    let port = free_port();
+    machine.set(
+        "context",
+        "orbstack\tunix:///Users/owner/.orbstack/run/docker.sock\n",
+    );
+    let up = machine
+        .run(&["up", "--port", &port.to_string(), "--no-updater"])
+        .await;
+    assert_eq!(up.code, 0, "{}", up.err);
+    machine.set("id", "engine-2\n");
+    machine.set(
+        "context",
+        "colima\tunix:///Users/owner/.colima/default/docker.sock\n",
+    );
+    let watched = watch(&machine, events(&machine, &["up"]), Until::End).await;
+    assert_eq!(watched.code, 7);
+    matches_its_recording("other-docker", &machine, port, &watched);
+}
+
+#[tokio::test]
 async fn a_cancelled_download_goes_on_with_the_next_start() {
     let machine = Machine::new("events-cancelled").await;
     let port = free_port();
@@ -511,7 +533,10 @@ async fn a_master_key_that_was_cut_off_is_made_again() {
     drop(child.stdin.take());
     assert_eq!(child.wait().await.unwrap().code(), Some(11));
     assert!(!machine.install("local").join("master-keys").exists());
-    assert!(machine.install("local").join(".env").exists());
+    std::fs::remove_file(machine.fake.join("at-own")).unwrap();
+    let again = machine.run(&["up"]).await;
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert!(machine.install("local").join("master-keys").exists());
 }
 
 fn runs(process: &str) -> bool {
@@ -716,4 +741,128 @@ async fn only_the_result_holds_the_setup_link_and_nothing_a_password() {
         assert!(!all.contains(secret), "{line}");
     }
     assert!(!all.contains("c29tZSBrZXkgbWF0ZXJpYWw"));
+}
+
+// With the updater held, the command has time to end what it does. It must not begin the next step.
+#[tokio::test]
+async fn a_cancelled_update_beside_the_updater_installs_nothing() {
+    for (hook, step) in [("at-pull", "images"), ("at-settings", "settings")] {
+        let machine = Machine::new(&format!("cancel-held-{step}")).await;
+        let port = free_port().to_string();
+        machine.set("updates-itself", "");
+        let up = machine
+            .run(&["up", "--port", &port, "--version", "1.3.0"])
+            .await;
+        assert_eq!(up.code, 0, "{}", up.err);
+        machine.set(hook, "sleep 600\n");
+        machine.forget_calls();
+        let watched = watch(&machine, events(&machine, &["update"]), Until::Step(step)).await;
+        let end = read(&watched.events).end.unwrap();
+        assert_eq!(
+            (watched.code, &end["reason"]),
+            (11, &json!("cancelled")),
+            "{end}"
+        );
+        assert!(
+            machine
+                .file("local", "compose.yaml")
+                .contains("kaeso-gateway:1.3.0")
+        );
+        let calls = machine.calls();
+        assert!(
+            !calls.iter().any(|call| call.starts_with("compose up")),
+            "{calls:?}"
+        );
+        let updater = std::fs::read_to_string(machine.fake.join("updater")).unwrap();
+        assert_eq!(updater.trim(), "running", "it is back");
+    }
+}
+
+#[tokio::test]
+async fn cancelling_works_while_another_command_holds_the_install() {
+    let (machine, _) = installed("cancel-lock", "1.4.0").await;
+    let lock = std::fs::File::create(machine.install("local").join("install.lock")).unwrap();
+    lock.lock().unwrap();
+    let mut command = events(&machine, &["down"]);
+    let mut child = command.stdin(Stdio::piped()).spawn().unwrap();
+    drop(child.stdin.take());
+    let ended = child.wait_with_output().await.unwrap();
+    assert_eq!(ended.status.code(), Some(11));
+    assert!(
+        String::from_utf8(ended.stdout)
+            .unwrap()
+            .contains("\"cancelled\"")
+    );
+}
+
+#[tokio::test]
+async fn a_step_never_comes_back_and_only_images_are_counted() {
+    let (machine, _) = installed("events-order", "1.4.0").await;
+    machine.set(
+        "at-up",
+        "printf ' postgres Pulling \n' >&2; sleep 0.6; printf ' postgres Pulled \n Container kaeso-local-postgres-1  Creating \n console Pulling \n' >&2; sleep 0.6; printf ' console Pulled \n' >&2\n",
+    );
+    for args in [&["restart"][..], &["up"]] {
+        let watched = watch(&machine, events(&machine, args), Until::End).await;
+        assert_eq!(watched.code, 0);
+        read(&watched.events);
+        for number in watched.events.iter().filter(|event| is_a_number(event)) {
+            assert_eq!(number["step"], "images");
+        }
+    }
+}
+
+#[tokio::test]
+async fn numbers_come_at_most_four_times_a_second() {
+    let machine = Machine::new("events-rate").await;
+    registry_answers(&machine);
+    std::fs::remove_file(machine.fake.join("at-manifest")).unwrap();
+    machine.set(
+        "at-pull",
+        &format!("echo ' gateway Pulling ' >&2; n=0; while [ $n -lt 150 ]; do n=$((n+1)); echo \" bbbbbbbbbbbb Downloading [=> ]  ${{n}}MB/419.4MB\" >&2; sleep 0.01; done\n{PULLED}"),
+    );
+    let port = free_port().to_string();
+    let begun = std::time::Instant::now();
+    let up = events(&machine, &["up", "--port", &port, "--no-updater"]);
+    let watched = watch(&machine, up, Until::End).await;
+    let most = begun.elapsed().as_millis() / 250 + 1;
+    assert_eq!(watched.code, 0);
+    let numbers = watched
+        .events
+        .iter()
+        .filter(|event| is_a_number(event))
+        .count();
+    assert!(
+        numbers > 1 && numbers as u128 <= most,
+        "{numbers} of at most {most}"
+    );
+}
+
+#[tokio::test]
+async fn the_same_command_goes_on_after_a_cancelled_download_and_another_choice_counts() {
+    let machine = Machine::new("events-same").await;
+    let port = free_port().to_string();
+    let first = ["up", "--port", &port, "--version", "1.3.0", "--no-updater"];
+    machine.set("at-pull", "sleep 600\n");
+    let cancelled = watch(&machine, events(&machine, &first), Until::Step("images")).await;
+    assert_eq!(cancelled.code, 11);
+    std::fs::remove_file(machine.fake.join("at-pull")).unwrap();
+
+    let other = free_port().to_string();
+    machine.set("pull-fails", "connection reset\n");
+    let changed = machine
+        .run(&["up", "--port", &other, "--version", "1.4.0", "--no-updater"])
+        .await;
+    assert_eq!(changed.code, 9, "{}", changed.err);
+    assert!(
+        machine
+            .file("local", ".env")
+            .contains(&format!("localhost:{other}"))
+    );
+    std::fs::remove_file(machine.fake.join("pull-fails")).unwrap();
+    let again = machine
+        .run(&["up", "--port", &other, "--version", "1.4.0", "--no-updater"])
+        .await;
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert!(again.out.contains("/setup#token="));
 }

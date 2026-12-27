@@ -110,6 +110,7 @@ On a terminal the command asks you to type the install's name. With `--json` or 
 | --- | --- |
 | Docker isn't installed | Install Docker Desktop or Docker Engine |
 | Docker isn't running | Start Docker Desktop, or the Docker service. `kaeso up` couldn't do it |
+| The data is in another Docker | Start the Docker the install was made in, or choose it with `docker context use` |
 | Docker was started and didn't answer | Look whether Docker Desktop asks for something, such as accepting its terms |
 | The port is taken | Pass another `--port`, or stop the other program |
 | Docker's disk is full | Free space with `docker system prune`, or enlarge Docker Desktop's disk |

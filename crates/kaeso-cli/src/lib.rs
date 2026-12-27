@@ -60,10 +60,19 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
         return Ok(output::Reply::nothing());
     }
     let ends_by_itself = ctx.stop.ask();
-    if out.events {
-        local::interrupt_docker();
+    let on_an_install = local::changes_an_install(matches);
+    if on_an_install {
+        ctx.steps.cut();
+        local::cancel_docker();
     }
     if !ends_by_itself {
+        // An app may start the next command at once, which would meet what this one began.
+        if out.events {
+            tokio::select! {
+                _ = &mut command => {}
+                () = local::docker_is_quiet() => {}
+            }
+        }
         return Err(stop::stopped());
     }
     // The command finishes or takes back the step it is in; a second Ctrl+C doesn't wait.
@@ -73,7 +82,14 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
     // Not on another of the other signals: a terminal that closes sends SIGHUP twice, once from
     // the shell and once from the system.
     tokio::select! {
-        reply = &mut command => reply,
+        // What broke because it was cut short isn't why the command ended.
+        reply = &mut command => reply.map_err(|failure| {
+            if on_an_install && failure.code != Code::Cancelled {
+                stop::stopped()
+            } else {
+                failure
+            }
+        }),
         _ = tokio::signal::ctrl_c() => Err(ctx.stop.cut_off()),
     }
 }

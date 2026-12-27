@@ -57,6 +57,14 @@ impl For {
     }
 }
 
+struct Cleared<'a>(&'a Out);
+
+impl Drop for Cleared<'_> {
+    fn drop(&mut self) {
+        self.0.passing("");
+    }
+}
+
 // Follows a download and says how far it is, whenever that changed.
 pub(super) struct Download<'a> {
     out: &'a Out,
@@ -87,12 +95,12 @@ impl<'a> Download<'a> {
 
     // Runs beside the work and ends with it.
     pub(super) async fn during<T>(&self, work: impl Future<Output = T>) -> T {
-        let done = tokio::select! {
+        // Also when the command is cancelled here.
+        let _cleared = Cleared(self.out);
+        tokio::select! {
             done = work => done,
             never = self.watch() => match never {},
-        };
-        self.out.passing("");
-        done
+        }
     }
 
     async fn watch(&self) -> Infallible {

@@ -15,6 +15,7 @@ use crate::error::{Code, Failure, Outcome, Reason};
 use crate::i18n::tr;
 use crate::output::Out;
 use crate::programs;
+use crate::stop::stopped;
 
 use super::engine;
 use super::pull::Line;
@@ -57,6 +58,11 @@ pub(super) struct Engine {
     pub(super) desktop: bool,
     pub(super) root: String,
     pub(super) rootless: bool,
+    // Of the folder it keeps images and volumes in.
+    pub(super) id: String,
+    // What tells one Docker from another.
+    pub(super) system: String,
+    pub(super) host: String,
 }
 
 // An install is configured by its .env alone: a COMPOSE_ or KAESO_ variable left in the shell
@@ -117,8 +123,36 @@ impl Drop for Runs {
     }
 }
 
+// Once the command is cancelled, it begins nothing new in Docker.
+static CUT: AtomicBool = AtomicBool::new(false);
+const QUIET_WITHIN: Duration = Duration::from_secs(3);
+
+pub fn cancel() {
+    CUT.store(true, Ordering::SeqCst);
+    interrupt();
+}
+
+// For what puts the updater back after that.
+pub(super) fn go_on() {
+    CUT.store(false, Ordering::SeqCst);
+}
+
+// Every Docker command that was interrupted has ended, or won't.
+pub async fn quiet() {
+    let ended = async {
+        while !RUNNING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty()
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let _ = tokio::time::timeout(QUIET_WITHIN, ended).await;
+}
+
 // What Ctrl+C on a terminal does to them.
-pub fn interrupt() {
+fn interrupt() {
     let running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
     for id in running.iter() {
         #[cfg(unix)]
@@ -278,7 +312,11 @@ where
 {
     let mut command = command(None);
     in_a_group(&mut command);
-    output(command, args, false).await
+    command
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    ran(started(command)?).await
 }
 
 fn in_a_group(command: &mut Command) {
@@ -288,15 +326,22 @@ fn in_a_group(command: &mut Command) {
     let _ = command;
 }
 
+fn started(mut command: Command) -> Outcome<tokio::process::Child> {
+    programs::unseen(command.as_std_mut());
+    command
+        .stdin(Stdio::null())
+        .spawn()
+        .map_err(|e| spawn_failure(&e))
+}
+
 fn spawned(mut command: Command, cancels: bool) -> Outcome<(tokio::process::Child, Runs)> {
+    if CUT.load(Ordering::SeqCst) {
+        return Err(stopped());
+    }
     if cancels {
         in_a_group(&mut command);
     }
-    programs::unseen(command.as_std_mut());
-    let child = command
-        .stdin(Stdio::null())
-        .spawn()
-        .map_err(|e| spawn_failure(&e))?;
+    let child = started(command)?;
     let runs = if cancels {
         Runs::now(&child)
     } else {
@@ -305,7 +350,7 @@ fn spawned(mut command: Command, cancels: bool) -> Outcome<(tokio::process::Chil
     Ok((child, runs))
 }
 
-pub(super) async fn output<I, S>(mut command: Command, args: I, cancels: bool) -> Outcome<Ran>
+async fn output<I, S>(mut command: Command, args: I, cancels: bool) -> Outcome<Ran>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
@@ -315,6 +360,21 @@ where
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let (child, _runs) = spawned(command, cancels)?;
+    ran(child).await
+}
+
+// Only whether it did what it should: a program that stays in the background may keep what it
+// prints to open for ever.
+#[cfg(not(windows))]
+pub(super) async fn succeeds(mut command: Command) -> bool {
+    command.stdout(Stdio::null()).stderr(Stdio::null());
+    let Ok((mut child, _runs)) = spawned(command, CANCELS_THEM.load(Ordering::Relaxed)) else {
+        return false;
+    };
+    child.wait().await.is_ok_and(|status| status.success())
+}
+
+async fn ran(child: tokio::process::Child) -> Outcome<Ran> {
     let output = child
         .wait_with_output()
         .await
@@ -426,6 +486,18 @@ pub(super) fn not_running() -> Failure {
     .because(Reason::DockerStopped)
 }
 
+// Docker's own command can't say, such as with a context that is gone. Starting one won't help.
+fn unusable(said: &str) -> Failure {
+    with_what_docker_said(
+        Failure::failed(tr!(
+            "Docker can't be used here.",
+            "Docker lässt sich hier nicht verwenden.",
+            "此处无法使用 Docker。"
+        )),
+        said,
+    )
+}
+
 fn no_answer() -> Failure {
     Failure::failed(tr!(
         "Docker runs but doesn't answer.",
@@ -473,12 +545,9 @@ pub(super) fn at_least(version: &str, major: u64, minor: u64) -> bool {
 pub(super) struct Info {
     pub(super) engine: Engine,
     pub(super) memory: u64,
-    // What tells one Docker from another.
-    pub(super) system: String,
-    pub(super) host: String,
 }
 
-pub(super) fn info(ran: &Ran) -> Outcome<Info> {
+pub(super) fn info(ran: &Ran) -> Result<Info, Unasked> {
     let json: Value = serde_json::from_str(ran.out.trim()).unwrap_or(Value::Null);
     let text = |key: &str| {
         json.get(key)
@@ -500,10 +569,7 @@ pub(super) fn info(ran: &Ran) -> Outcome<Info> {
     let version = text("ServerVersion");
     if !ran.ok() || version.is_empty() {
         let said = format!("{errors}\n{}", ran.err).to_lowercase();
-        if said.contains("permission denied") {
-            return Err(not_allowed());
-        }
-        return Err(not_running());
+        return Err(Unasked::of(&said));
     }
     let options = json
         .get("SecurityOptions")
@@ -525,10 +591,11 @@ pub(super) fn info(ran: &Ran) -> Outcome<Info> {
             root: text("DockerRootDir"),
             rootless: options.contains("rootless"),
             architecture: text("Architecture"),
+            id: text("ID"),
+            system: text("OperatingSystem"),
+            host: text("Name"),
         },
         memory: json.get("MemTotal").and_then(Value::as_u64).unwrap_or(0),
-        system: text("OperatingSystem"),
-        host: text("Name"),
     })
 }
 
@@ -638,11 +705,88 @@ impl Concern {
     }
 }
 
-pub(super) async fn asked(limit: Duration) -> Outcome<Info> {
-    match run_within(limit, ["info", "--format", "{{json .}}"]).await? {
-        Some(ran) => info(&ran),
-        None => Err(no_answer()),
+// Why Docker didn't say what it is.
+#[derive(Clone, Debug)]
+pub(super) enum Unasked {
+    // Nothing listens, so starting it may help.
+    Stopped,
+    // It listens and says nothing. Starting it does nothing for one that runs.
+    Hangs,
+    Fails(Failure),
+}
+
+// What the versions of Docker's command say when nothing listens, or only what forwards to a
+// machine that is off.
+const NOBODY_LISTENS: [&str; 9] = [
+    "cannot connect",
+    "failed to connect",
+    "error during connect",
+    "is the docker daemon running",
+    "connection refused",
+    "cannot find the file",
+    "internal server error",
+    "request returned",
+    "eof",
+];
+
+impl Unasked {
+    fn of(said: &str) -> Unasked {
+        let lower = said.to_lowercase();
+        if lower.contains("permission denied") {
+            Unasked::Fails(not_allowed())
+        } else if said.trim().is_empty() || NOBODY_LISTENS.iter().any(|sign| lower.contains(sign)) {
+            Unasked::Stopped
+        } else {
+            Unasked::Fails(unusable(said))
+        }
     }
+
+    pub(super) fn failure(self) -> Failure {
+        match self {
+            Unasked::Stopped => not_running(),
+            Unasked::Hangs => no_answer(),
+            Unasked::Fails(failure) => failure,
+        }
+    }
+}
+
+pub(super) async fn asked(limit: Duration) -> Result<Info, Unasked> {
+    match run_within(limit, ["info", "--format", "{{json .}}"]).await {
+        Ok(Some(ran)) => info(&ran),
+        Ok(None) => Err(Unasked::Hangs),
+        Err(failure) => Err(Unasked::Fails(failure)),
+    }
+}
+
+// Less than `docker info` says, but at once: that also asks each of Docker's plugins what it is.
+pub(super) async fn asked_quickly(limit: Duration) -> Result<Info, Unasked> {
+    let ran = match run_within(limit, ["version", "--format", "{{json .}}"]).await {
+        Ok(Some(ran)) => ran,
+        Ok(None) => return Err(Unasked::Hangs),
+        Err(failure) => return Err(Unasked::Fails(failure)),
+    };
+    let json: Value = serde_json::from_str(ran.out.trim()).unwrap_or(Value::Null);
+    let text = |pointer: &str| {
+        let value = json.pointer(pointer).and_then(Value::as_str);
+        value.unwrap_or_default().to_owned()
+    };
+    let version = text("/Server/Version");
+    if !ran.ok() || version.is_empty() {
+        return Err(Unasked::of(&ran.err));
+    }
+    let system = text("/Server/Platform/Name");
+    Ok(Info {
+        engine: Engine {
+            version,
+            desktop: system.contains("Docker Desktop")
+                || cfg!(target_os = "macos")
+                || cfg!(windows),
+            architecture: text("/Server/Arch"),
+            system,
+            ..Engine::default()
+        },
+        memory: 0,
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -656,12 +800,9 @@ pub(super) enum Stopped {
 pub(super) async fn ready(ctx: &Ctx, stopped: Stopped) -> Outcome<Engine> {
     ctx.steps.enter(&ctx.out, Step::Docker);
     let info = match asked(ANSWERS_WITHIN).await {
-        Err(failure)
-            if failure.reason == Some(Reason::DockerStopped) && stopped == Stopped::Starts =>
-        {
-            engine::start(&ctx.out, failure).await?
-        }
-        asked => asked?,
+        Err(Unasked::Stopped) if stopped == Stopped::Starts => engine::start(&ctx.out).await?,
+        Err(Unasked::Hangs) if stopped == Stopped::Starts => engine::wait(&ctx.out).await?,
+        asked => asked.map_err(Unasked::failure)?,
     };
     compose_checked(&run(None, ["compose", "version", "--short"]).await?)?;
     architecture_checked(&info.engine.architecture)?;
@@ -769,7 +910,10 @@ mod tests {
             r#"{"ServerErrors":["Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"]}"#,
             "",
         );
-        let failure = info(&stopped).err().map(|f| (f.code, f.message));
+        let failure = info(&stopped)
+            .err()
+            .map(|e| e.failure())
+            .map(|f| (f.code, f.message));
         assert_eq!(
             failure,
             Some((Code::Failed, "Docker isn't running.".to_owned()))
@@ -779,7 +923,10 @@ mod tests {
             "",
             "permission denied while trying to connect to the Docker daemon socket",
         );
-        let failure = info(&refused).err().map(|f| (f.code, f.message));
+        let failure = info(&refused)
+            .err()
+            .map(|e| e.failure())
+            .map(|f| (f.code, f.message));
         assert_eq!(
             failure,
             Some((
@@ -787,6 +934,23 @@ mod tests {
                 "Your account may not use Docker.".to_owned()
             ))
         );
+    }
+
+    #[test]
+    fn only_a_docker_nobody_answers_for_is_a_stopped_one() {
+        for said in [
+            "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+            "failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct",
+            "error during connect: open //./pipe/docker_engine: The system cannot find the file specified.",
+            "request returned 500 Internal Server Error for API route and version",
+        ] {
+            assert!(matches!(Unasked::of(said), Unasked::Stopped), "{said}");
+        }
+        let gone =
+            Unasked::of("Failed to initialize: context \"nope\": context not found").failure();
+        assert_eq!(gone.message, "Docker can't be used here.");
+        assert_eq!(gone.reason, None);
+        assert!(gone.hint.unwrap_or_default().contains("context not found"));
     }
 
     #[test]

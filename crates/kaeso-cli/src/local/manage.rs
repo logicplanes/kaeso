@@ -16,7 +16,7 @@ use super::docker::Stopped;
 use super::install::{self, Install};
 use super::progress::Database;
 use super::steps::Step;
-use super::{chosen, docker, latest, many, named, of_instance, root, string, updater};
+use super::{chosen, docker, home, latest, many, named, of_instance, root, string, updater};
 
 pub(super) const GATEWAY: &str = "gateway";
 const PROJECT_LABEL: &str = "com.docker.compose.project";
@@ -431,7 +431,7 @@ fn services_json(services: &[Service]) -> Value {
 pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
     let install = chosen(ctx)?;
     ctx.steps.expect(&ctx.out, &Step::STOP);
-    let _locked = install.lock()?;
+    let _locked = install.lock().await?;
     docker::ready(ctx, Stopped::Says).await?;
     let name = &install.name;
     let held = updater::hold(ctx, &install, updater::Then::Ends).await?;
@@ -541,8 +541,9 @@ pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let install = chosen(ctx)?;
     let wanted = many(matches, "services");
     ctx.steps.expect(&ctx.out, &Step::START);
-    let _locked = install.lock()?;
+    let _locked = install.lock().await?;
     let engine = docker::ready(ctx, Stopped::Starts).await?;
+    home::checked(&install, &engine).await?;
     services_checked(&install, &wanted).await?;
     let name = &install.name.clone();
     let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
@@ -1103,7 +1104,7 @@ pub(super) async fn remove(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             )));
         }
     }
-    let _locked = install.lock()?;
+    let _locked = install.lock().await?;
     docker::ready(ctx, Stopped::Says).await?;
     let held = updater::hold(ctx, &install, updater::Then::Ends).await?;
     ctx.out.progress(&tr!(

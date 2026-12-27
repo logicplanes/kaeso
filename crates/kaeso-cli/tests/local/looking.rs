@@ -103,9 +103,17 @@ async fn a_docker_that_hangs_is_not_waited_for() {
         .await;
     assert_eq!(up.code, 0, "{}", up.err);
     machine.set("at-info", "sleep 600\n");
+    machine.set("at-version", "sleep 600\n");
     machine.set("at-ps", "sleep 600\n");
+    let mut command = machine.command(&["--json", "local", "check"]);
+    command.env_remove("KAESO_DOCKER_CHECK_MS");
     let begun = Instant::now();
-    let check = machine.run(&["--json", "local", "check"]).await.json();
+    let check = Ran::of(command.output().await.unwrap()).json();
+    let took = begun.elapsed();
+    assert!(
+        took < Duration::from_secs(4),
+        "two seconds and a slow machine: {took:?}"
+    );
     assert_eq!(check["docker"]["state"], "stopped");
     assert_eq!(
         check["problems"][0]["message"],
@@ -113,11 +121,15 @@ async fn a_docker_that_hangs_is_not_waited_for() {
     );
     let list = machine.run(&["--json", "local", "list"]).await.json();
     assert_eq!(list["installs"][0]["state"], "unknown");
-    assert!(
-        begun.elapsed() < Duration::from_secs(60),
-        "{:?}",
-        begun.elapsed()
-    );
+
+    // `docker info` also asks every plugin, which can take long in a Docker that is fine.
+    std::fs::remove_file(machine.fake.join("at-version")).unwrap();
+    let mut command = machine.command(&["--json", "local", "check"]);
+    command.env("KAESO_DOCKER_CHECK_MS", "3000");
+    let check = Ran::of(command.output().await.unwrap()).json();
+    assert_eq!(check["docker"]["state"], "running");
+    assert_eq!(check["docker"]["version"], "29.1.0");
+    assert_eq!(check["docker"]["memory"], Value::Null);
 }
 
 #[tokio::test]
@@ -194,5 +206,111 @@ async fn docker_is_found_without_the_path_of_a_terminal() {
     assert!(
         !machine.fake.join("of-the-app").exists(),
         "Docker gets nothing of the app that started kaeso"
+    );
+}
+
+#[tokio::test]
+async fn a_docker_that_cannot_be_asked_is_not_started() {
+    let machine = Machine::new("no-context").await;
+    machine.set(
+        "at-info",
+        "echo 'Failed to initialize: unable to resolve docker endpoint: context \"nope\": context not found' >&2; exit 1\n",
+    );
+    let up = machine
+        .run(&["up", "--port", &free_port().to_string()])
+        .await;
+    assert_eq!(up.code, 1);
+    assert!(
+        up.err.starts_with("Error: Docker can't be used here.\n"),
+        "{}",
+        up.err
+    );
+    assert!(up.err.contains("context \"nope\": context not found"));
+    assert_eq!(machine.programs(), Vec::<String>::new());
+}
+
+// OrbStack beside Colima, or Docker Desktop beside Docker Engine: each has volumes of its own.
+#[tokio::test]
+async fn an_install_is_not_started_as_an_empty_one_in_another_docker() {
+    let machine = Machine::new("other-docker").await;
+    let up = machine
+        .run(&["up", "--port", &free_port().to_string(), "--no-updater"])
+        .await;
+    assert_eq!(up.code, 0, "{}", up.err);
+    machine.set("id", "engine-2\n");
+    for args in [&["up"][..], &["restart"], &["update"], &["up"]] {
+        machine.forget_calls();
+        let refused = machine.run(args).await;
+        assert_eq!(refused.code, 7, "{args:?}");
+        assert!(
+            refused.err.contains("is in another Docker"),
+            "{}",
+            refused.err
+        );
+        assert!(
+            !machine
+                .calls()
+                .iter()
+                .any(|call| call.starts_with("compose up"))
+        );
+    }
+    // Its volumes were moved there.
+    machine.set("volumes", "kaeso-local_postgres\n");
+    assert_eq!(machine.run(&["up"]).await.code, 0);
+    std::fs::remove_file(machine.fake.join("volumes")).unwrap();
+    assert_eq!(machine.run(&["up"]).await.code, 0, "that is its Docker now");
+}
+
+#[tokio::test]
+async fn an_install_from_before_its_docker_was_written_down_goes_on() {
+    let machine = Machine::new("older-install").await;
+    let up = machine
+        .run(&["up", "--port", &free_port().to_string(), "--no-updater"])
+        .await;
+    assert_eq!(up.code, 0, "{}", up.err);
+    let file = machine.install("local").join("docker.json");
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(machine.run(&["up"]).await.code, 0);
+    assert!(!file.exists(), "nothing shows that this one has its data");
+    machine.set("volumes", "kaeso-local_postgres\n");
+    for args in [&["restart"][..], &["up"], &["update"]] {
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(machine.run(args).await.code, 0, "{args:?}");
+        assert!(file.exists(), "{args:?}");
+    }
+
+    // In a Docker that kaeso itself just chose, and that has nothing of it.
+    std::fs::remove_file(&file).unwrap();
+    std::fs::remove_file(machine.fake.join("volumes")).unwrap();
+    machine.set("stopped", "");
+    machine.set(
+        "context",
+        "colima\tunix:///home/owner/.colima/default/docker.sock\n",
+    );
+    program(&machine.fake, "colima", "rm -f \"$state/stopped\"\n");
+    for _ in 0..2 {
+        assert_eq!(machine.run(&["up"]).await.code, 7);
+    }
+    machine.set("volumes", "kaeso-local_postgres\n");
+    assert_eq!(machine.run(&["up"]).await.code, 0);
+}
+
+#[tokio::test]
+async fn scripts_are_told_that_docker_is_being_started() {
+    let machine = Machine::new("starting").await;
+    machine.set("stopped", "");
+    machine.set(
+        "context",
+        "colima\tunix:///home/owner/.colima/default/docker.sock\n",
+    );
+    program(&machine.fake, "colima", "rm -f \"$state/stopped\"\n");
+    let up = machine
+        .run(&["up", "--port", &free_port().to_string(), "--json"])
+        .await;
+    assert_eq!(up.code, 0, "{}", up.err);
+    let first: Value = serde_json::from_str(up.err.lines().next().unwrap()).unwrap();
+    assert_eq!(
+        first,
+        json!({ "event": "starting_docker", "engine": "colima" })
     );
 }

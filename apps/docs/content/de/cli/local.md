@@ -110,6 +110,7 @@ In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben. 
 | --- | --- |
 | Docker ist nicht installiert | Docker Desktop oder Docker Engine installieren |
 | Docker läuft nicht | Docker Desktop oder den Docker-Dienst starten. `kaeso up` konnte es nicht |
+| Die Daten liegen in einem anderen Docker | Das Docker starten, in dem die Installation entstanden ist, oder es mit `docker context use` wählen |
 | Docker wurde gestartet und hat nicht geantwortet | Nachsehen, ob Docker Desktop etwas verlangt, etwa die Zustimmung zu seinen Bedingungen |
 | Der Port ist belegt | Einen anderen `--port` angeben oder das andere Programm beenden |
 | Dockers Speicherplatz ist voll | Mit `docker system prune` Platz schaffen oder Docker Desktops Datenträger vergrößern |

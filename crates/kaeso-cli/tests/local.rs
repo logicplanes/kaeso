@@ -57,7 +57,11 @@ case "$*" in
       echo '{"ServerErrors":["Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"]}'
       exit 1
     fi
-    echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":'"$(cat "$state/memory" 2>/dev/null || echo 8000000000)"',"SecurityOptions":["name=seccomp"]}' ;;
+    echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":'"$(cat "$state/memory" 2>/dev/null || echo 8000000000)"',"SecurityOptions":["name=seccomp"],"ID":"'"$(cat "$state/id" 2>/dev/null || echo engine-1)"'"}' ;;
+  "version --format "*)
+    at version
+    if [ -f "$state/stopped" ]; then echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' >&2; exit 1; fi
+    echo '{"Client":{},"Server":{"Platform":{"Name":"Docker Engine - Community"},"Version":"29.1.0","Arch":"amd64"}}' ;;
   "context inspect --format "*) cat "$state/context" 2>/dev/null || printf 'default\tunix:///var/run/docker.sock\n' ;;
   "buildx imagetools inspect --raw "*)
     at manifest
@@ -66,7 +70,7 @@ case "$*" in
   "compose version --short") cat "$state/compose-version" 2>/dev/null || echo 2.40.0 ;;
   "network ls -q") [ ! -f "$state/networks" ] || echo abc ;;
   "network inspect "*) cat "$state/networks" ;;
-  "volume ls "*) cat "$state/volumes" 2>/dev/null ;;
+  "volume ls "*) [ ! -f "$state/volumes" ] || cat "$state/volumes" ;;
   "ps --all --filter label=app.kaeso.updater.runner="*)
     [ ! -f "$state/ps-fails" ] || { cat "$state/ps-fails" >&2; exit 1; }
     [ ! -f "$state/runner" ] || echo "runner1 $(cat "$state/runner")" ;;
@@ -405,6 +409,7 @@ impl Machine {
             .env("FAKE_DOCKER", &self.fake)
             .env("PATH", format!("{}:/usr/bin:/bin", self.fake.display()))
             .env("KAESO_DOCKER_FOLDERS", "")
+            .env("KAESO_DOCKER_CHECK_MS", "20000")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

@@ -110,6 +110,7 @@ kaeso local remove work
 | --- | --- |
 | 未安装 Docker | 安装 Docker Desktop 或 Docker Engine |
 | Docker 未运行 | 启动 Docker Desktop 或 Docker 服务。`kaeso up` 未能启动它 |
+| 数据在另一个 Docker 中 | 启动当初安装它的 Docker，或用 `docker context use` 选择它 |
 | Docker 已启动但没有响应 | 查看 Docker Desktop 是否需要您操作，例如接受其条款 |
 | 端口被占用 | 用 `--port` 指定其他端口，或停止占用它的程序 |
 | Docker 的磁盘已满 | 用 `docker system prune` 释放空间，或扩大 Docker Desktop 的磁盘 |

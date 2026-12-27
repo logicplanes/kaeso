@@ -72,10 +72,16 @@ pub fn of_the_system(command: &mut Command) {
     }
 }
 
-/// For a program whose output kaeso reads: on Windows it gets no console window of its own.
+/// For a program whose output kaeso reads: on Windows it gets no console window of its own. On a
+/// terminal it shares that one, whose Ctrl+C has to reach it.
 pub fn unseen(command: &mut Command) {
     #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
+    {
+        use std::io::IsTerminal;
+        if !(std::io::stdin().is_terminal() || std::io::stderr().is_terminal()) {
+            std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
+        }
+    }
     #[cfg(not(windows))]
     let _ = command;
 }

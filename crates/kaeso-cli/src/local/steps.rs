@@ -70,6 +70,8 @@ impl Step {
 #[derive(Default)]
 pub struct Steps {
     now: Cell<Option<Step>>,
+    furthest: Cell<Option<Step>>,
+    cut: Cell<bool>,
 }
 
 impl Steps {
@@ -78,33 +80,44 @@ impl Steps {
         out.greet(&names);
     }
 
+    // What is cut short after a cancel must not look like it was done.
+    pub fn cut(&self) {
+        self.cut.set(true);
+    }
+
     pub(super) fn enter(&self, out: &Out, step: Step) {
-        if self.now.get() == Some(step) {
+        // Never back, as when Compose downloads an image again that a start needs later.
+        if self.cut.get() || self.furthest.get() >= Some(step) {
             return;
         }
         self.end(out);
         self.now.set(Some(step));
+        self.furthest.set(Some(step));
         out.tell(&json!({ "event": "step", "step": step.name(), "state": "running" }));
     }
 
     pub(super) fn end(&self, out: &Out) {
+        if self.cut.get() {
+            return;
+        }
         if let Some(step) = self.now.take() {
             out.tell(&json!({ "event": "step", "step": step.name(), "state": "done" }));
         }
     }
 
-    // A start goes through its last steps in order, and never back: what is up may restart
-    // while it waits for the next.
+    // A start goes through its last steps in order.
     pub(super) fn reach(&self, out: &Out, step: Step) {
         for next in [Step::Databases, Step::Gateway, Step::Answer] {
-            if next <= step && self.now.get().is_none_or(|now| now < next) {
+            if next <= step {
                 self.enter(out, next);
             }
         }
     }
 
     pub(super) fn amount(&self, out: &Out, amount: &Amount) {
-        if let Some(step) = self.now.get() {
+        if let Some(step @ Step::Images) = self.now.get()
+            && !self.cut.get()
+        {
             out.tell(&json!({
                 "event": "step",
                 "step": step.name(),

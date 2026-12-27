@@ -730,6 +730,7 @@ impl<'a> Held<'a> {
     }
 
     async fn put_back(&mut self) {
+        docker::go_on();
         if let Some(id) = self.stopped.take() {
             // Docker finishes a stop Ctrl+C cut short here, and a start before that does nothing.
             let _ = docker::run_apart(["stop", &id]).await;

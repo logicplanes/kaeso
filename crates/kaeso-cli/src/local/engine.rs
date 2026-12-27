@@ -2,22 +2,26 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::error::{Failure, Outcome, Reason};
 use crate::i18n::tr;
 use crate::output::Out;
 use crate::programs;
 
-use super::docker::{self, Info};
+use super::docker::{self, Engine, Info, Unasked};
 
 // Where to look for `docker` after PATH instead of the usual folders; the tests keep the Docker of
 // the machine they run on out with it.
 const FOLDERS_VAR: &str = "KAESO_DOCKER_FOLDERS";
 const ASKED_AGAIN: Duration = Duration::from_secs(2);
 const ONE_ANSWER: Duration = Duration::from_secs(10);
+// The first start of Colima downloads the machine it runs.
+#[cfg(not(windows))]
+const BEGINS_WITHIN: Duration = Duration::from_secs(900);
 // A virtual machine that starts. Docker Desktop also shows its terms and may ask for more.
 const STARTS_WITHIN: Duration = Duration::from_secs(180);
 const DESKTOP_STARTS_WITHIN: Duration = Duration::from_secs(600);
@@ -46,6 +50,19 @@ impl Kind {
             Kind::Podman => "podman",
             Kind::Unknown => "unknown",
         }
+    }
+
+    pub(super) fn named(name: &str) -> Option<Kind> {
+        [
+            Kind::DockerDesktop,
+            Kind::OrbStack,
+            Kind::Colima,
+            Kind::Engine,
+            Kind::Podman,
+            Kind::Unknown,
+        ]
+        .into_iter()
+        .find(|kind| kind.name() == name)
     }
 
     pub(super) fn title(self) -> &'static str {
@@ -208,8 +225,10 @@ fn of_context(context: &Context) -> Option<Kind> {
     }
 }
 
-pub(super) fn kind(context: &Context, info: Option<&Info>) -> Kind {
-    let (system, host) = info.map_or(("", ""), |info| (info.system.as_str(), info.host.as_str()));
+pub(super) fn kind(context: &Context, engine: Option<&Engine>) -> Kind {
+    let (system, host) = engine.map_or(("", ""), |engine| {
+        (engine.system.as_str(), engine.host.as_str())
+    });
     if system.contains("Docker Desktop") {
         Kind::DockerDesktop
     } else if system.contains("OrbStack") {
@@ -377,13 +396,16 @@ async fn begin(out: &Out, way: &Way) -> bool {
         let asked = command.args(&way.args).stdin(Stdio::inherit()).status();
         return matches!(tokio::time::timeout(ALLOWED_WITHIN, asked).await, Ok(Ok(status)) if status.success());
     }
+    command.args(&way.args);
     let limit = if way.asks {
         ALLOWED_WITHIN
     } else {
-        STARTS_WITHIN
+        BEGINS_WITHIN
     };
-    let ran = docker::output(command, &way.args, out.events);
-    matches!(tokio::time::timeout(limit, ran).await, Ok(Ok(ran)) if ran.ok())
+    matches!(
+        tokio::time::timeout(limit, docker::succeeds(command)).await,
+        Ok(true)
+    )
 }
 
 fn said_nothing(kind: Kind, waited: Duration) -> Failure {
@@ -404,7 +426,7 @@ fn said_nothing(kind: Kind, waited: Duration) -> Failure {
 }
 
 // Starts the Docker this machine has and waits until it answers. It never installs one.
-pub(super) async fn start(out: &Out, stopped: Failure) -> Outcome<Info> {
+pub(super) async fn start(out: &Out) -> Outcome<Info> {
     let context = context(ONE_ANSWER).await;
     for way in ways(&context, &machine()) {
         let (kind, title) = (way.kind, way.kind.title());
@@ -413,6 +435,7 @@ pub(super) async fn start(out: &Out, stopped: Failure) -> Outcome<Info> {
             "Das System fragt möglicherweise nach Ihrem Passwort.",
             "系统可能会要求输入密码。"
         );
+        out.event(&json!({ "event": "starting_docker", "engine": kind.name() }));
         out.note(
             Some(Reason::DockerStopped),
             &tr!(
@@ -424,27 +447,58 @@ pub(super) async fn start(out: &Out, stopped: Failure) -> Outcome<Info> {
             &json!({ "engine": kind.name() }),
         );
         if begin(out, &way).await {
-            return answered(out, kind).await;
+            let limit = if kind == Kind::DockerDesktop {
+                DESKTOP_STARTS_WITHIN
+            } else {
+                STARTS_WITHIN
+            };
+            return match answered(out, kind, limit).await {
+                Ok(info) => {
+                    STARTED.store(true, Ordering::Relaxed);
+                    Ok(info)
+                }
+                Err(Unasked::Fails(failure)) => Err(failure),
+                Err(_) => Err(said_nothing(kind, limit)),
+            };
         }
     }
-    Err(stopped)
+    Err(docker::not_running())
 }
 
-async fn answered(out: &Out, kind: Kind) -> Outcome<Info> {
+// Docker listens and says nothing, as it does for a while after the computer started.
+pub(super) async fn wait(out: &Out) -> Outcome<Info> {
+    out.note(
+        Some(Reason::DockerStopped),
+        &tr!(
+            "Docker doesn't answer yet; waiting for it…",
+            "Docker antwortet noch nicht; es wird darauf gewartet …",
+            "Docker 尚未响应；正在等待…"
+        ),
+        None,
+        &Value::Null,
+    );
+    answered(out, Kind::Unknown, STARTS_WITHIN)
+        .await
+        .map_err(Unasked::failure)
+}
+
+static STARTED: AtomicBool = AtomicBool::new(false);
+
+// Whether this command started the Docker that answers now.
+pub(super) fn was_started() -> bool {
+    STARTED.load(Ordering::Relaxed)
+}
+
+async fn answered(out: &Out, kind: Kind, limit: Duration) -> Result<Info, Unasked> {
     let begun = Instant::now();
-    let limit = if kind == Kind::DockerDesktop {
-        DESKTOP_STARTS_WITHIN
-    } else {
-        STARTS_WITHIN
-    };
     let mut told = false;
     loop {
-        match docker::asked(ONE_ANSWER).await {
-            Err(failure) if failure.reason == Some(Reason::DockerStopped) => {}
+        let silent = match docker::asked(ONE_ANSWER).await {
+            Err(silent @ (Unasked::Stopped | Unasked::Hangs)) => silent,
             asked => return asked,
-        }
+        };
         if begun.elapsed() >= limit {
-            return Err(said_nothing(kind, limit));
+            return Err(silent);
         }
         if kind == Kind::DockerDesktop && !told && begun.elapsed() >= SLOW {
             told = true;
@@ -658,11 +712,10 @@ mod tests {
 
     #[test]
     fn a_docker_is_told_by_its_context_and_by_what_it_says_of_itself() {
-        let says = |system: &str, host: &str| Info {
-            engine: docker::Engine::default(),
-            memory: 0,
+        let says = |system: &str, host: &str| Engine {
             system: system.to_owned(),
             host: host.to_owned(),
+            ..Engine::default()
         };
         let default = context("default", SOCKET);
         for (system, host, expected) in [
@@ -698,6 +751,11 @@ mod tests {
         let names: std::collections::BTreeSet<&str> = kinds.iter().map(|k| k.name()).collect();
         assert_eq!(names.len(), kinds.len());
         assert!(kinds.iter().all(|kind| !kind.title().is_empty()));
+        assert!(
+            kinds
+                .iter()
+                .all(|kind| Kind::named(kind.name()) == Some(*kind))
+        );
     }
 
     #[cfg(unix)]
