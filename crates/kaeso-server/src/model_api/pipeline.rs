@@ -2503,7 +2503,7 @@ async fn tries(
         })
         .await;
         sent = sent.saturating_add(keys);
-        let provider = entry.provider.to_string();
+        let provider = crate::metrics::provider_label(&entry.provider);
         let failure = match tried {
             Ok(done) => {
                 if round > 1 {
@@ -4792,7 +4792,7 @@ async fn route(
             && reaches_ready(&plan, to, sh, &access, &held_steps, caller.project_id, now)
         {
             tracing::debug!(alias = %alias.name, %model, reason = held.reason.as_str(), "an alias step failed moments ago; skipping it");
-            metrics::counter!(crate::metrics::ALIAS_FALLBACKS, "provider" => provider_id.clone(), "reason" => held.reason.as_str())
+            metrics::counter!(crate::metrics::ALIAS_FALLBACKS, "provider" => crate::metrics::provider_label(&entry.provider), "reason" => held.reason.as_str())
                 .increment(1);
             walked.push(Walked {
                 path: planned.path.clone(),

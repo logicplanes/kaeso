@@ -64,7 +64,7 @@ services:
 
 Each metric, and what to watch for in it:
 
-- `kaeso_requests_total{surface, route, status, provider, model}`: A rise in `status=~"5.."` on `surface="model_api"`. `model` is `custom` for models KPMR doesn't list.
+- `kaeso_requests_total{surface, route, status, provider, model}`: A rise in `status=~"5.."` on `surface="model_api"`. `provider` is `custom` for an organization's own providers, here and in every metric below, and `model` for models KPMR doesn't list.
 - `kaeso_request_duration_seconds{surface, route}`, `kaeso_time_to_first_byte_seconds{provider}`: Changes in the 99th percentile per route and per provider.
 - `kaeso_gateway_overhead_seconds{provider}`: Kaeso's own time before it calls the provider, without the request upload and the time an alias's failed steps waited for their providers: checking the key, translating and checking limits. Its buckets start at 0.1 ms. A rise that `kaeso_time_to_first_byte_seconds` doesn't show is Kaeso's, not the provider's.
 - `kaeso_request_upload_seconds{provider}`: The time apps take to send their request bodies. It grows with the size of the prompt and the app's connection; a rise here is the apps' or the network's, not Kaeso's.
