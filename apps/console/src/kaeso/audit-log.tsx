@@ -224,7 +224,7 @@ export function AuditLog({
   );
 
   const targetField = !about && (
-    <div className="min-w-0 flex-1 basis-140 sm:w-128 sm:flex-none sm:basis-auto">
+    <div className="min-w-0 flex-1 basis-140 sm:w-140 sm:flex-none sm:basis-auto">
       <Input
         type="search"
         aria-label={t("kaeso.audit.targetId", "Target id")}

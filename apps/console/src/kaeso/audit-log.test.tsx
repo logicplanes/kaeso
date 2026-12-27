@@ -393,7 +393,7 @@ describe("AuditLog", () => {
     expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
   });
 
-  it("keeps the filters 160px wide beside each other, sharing a row where there is less room", async () => {
+  it("keeps the filters narrow enough for one line on a tablet, sharing a row where there is less room", async () => {
     orgLog();
     await renderApp(PATH);
     await table();
@@ -402,7 +402,7 @@ describe("AuditLog", () => {
       const field = within(filters)
         .getByRole(name === "Target id" ? "searchbox" : "combobox", { name })
         .closest("div.flex-1");
-      expect(field).toHaveClass("basis-140", "min-w-0", "sm:w-160", "sm:flex-none");
+      expect(field).toHaveClass("basis-140", "min-w-0", name === "Target id" ? "sm:w-140" : "sm:w-160", "sm:flex-none");
     }
   });
 
