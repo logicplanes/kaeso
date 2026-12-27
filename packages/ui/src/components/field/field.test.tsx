@@ -4,7 +4,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Combobox } from "../combobox/combobox.js";
 import { DatePicker } from "../date-picker/date-picker.js";
-import { TimeInput } from "../date-picker/time-input.js";
 import { Dialog } from "../dialog/dialog.js";
 import { Input } from "../input/input.js";
 import { NumberInput } from "../input/number-input.js";
@@ -153,7 +152,6 @@ describe("a field that is off", () => {
         <Combobox aria-label="Search" options={[]} />
         <TagInput aria-label="Tags" />
         <OTPInput aria-label="Code" />
-        <TimeInput aria-label="Time" />
         <DatePicker aria-label="Day" />
         <Input aria-label="Still on" disabled={false} />
       </Field>,

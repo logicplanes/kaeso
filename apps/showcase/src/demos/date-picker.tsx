@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Calendar, DEFAULT_RANGE_PRESETS, DatePicker, DateRangePicker, Input, List, Select, TimeInput, Toolbar, type DateRange } from "@logicplanes/kaeso-ui";
+import { Calendar, DatePicker, DateRangePicker, Input, List, Select, Toolbar, type DateRange } from "@logicplanes/kaeso-ui";
 import { Matrix, StateSection } from "~/lib/states";
 
 export const meta = {
   title: "DatePicker",
-  description: "A day, a period or a time of day: when a key expires, which days a chart shows, when a report is sent.",
+  description: "A day or a period: when a key expires, which days a chart shows.",
   group: "Fields",
   entry: "date-picker",
-  import: "DatePicker, DateRangePicker, Calendar, TimeInput",
+  import: "DatePicker, DateRangePicker, Calendar",
   keyboard: [
     ["Arrows", "Move between days"],
     ["Page Up Page Down", "Previous and next month"],
@@ -25,6 +25,7 @@ export const meta = {
     { when: "A few periods that are all worth seeing", use: "segmented" },
     { when: "Answers such as “In 30 days” or “Never”", use: "select" },
     { when: "A number of days", use: "number-input" },
+    { when: "A time of day, for what happens daily", use: "input" },
   ],
 };
 export const examples = [
@@ -79,7 +80,6 @@ export function InAForm() {
 }
 export const kinds = [
   { name: "A period", says: "with the usual ones a press away", fn: "Period" },
-  { name: "A time of day", says: "for what happens daily", fn: "Time" },
   { name: "Emptied again", says: "with a cross, where nothing chosen means everything", fn: "Emptied" },
   { name: "The calendar alone", says: "on a page that has room for it", fn: "Alone", wide: true },
 ];
@@ -89,9 +89,14 @@ export const conditions = [
   { name: "Off, with the reason", fn: "Off" },
   { name: "Read only", fn: "ReadOnly" },
 ];
+const lastThirtyDays = (): DateRange => {
+  const [from, to] = [new Date(), new Date()];
+  from.setDate(to.getDate() - 29);
+  return { from, to };
+};
 export function Period() {
   const [preset, setPreset] = useState<string | null>("Last 30 days");
-  const [value, setValue] = useState<DateRange | null>(() => DEFAULT_RANGE_PRESETS.find((p) => p.id === "Last 30 days")?.range() ?? null);
+  const [value, setValue] = useState<DateRange | null>(lastThirtyDays);
   return (
     <DateRangePicker
       aria-label="Period"
@@ -103,9 +108,6 @@ export function Period() {
       }}
     />
   );
-}
-export function Time() {
-  return <TimeInput label="Daily report at" defaultValue="09:30" utc />;
 }
 export function Emptied() {
   return <DatePicker label="Ends" optional defaultValue={new Date(2027, 0, 14)} />;
@@ -199,15 +201,6 @@ export function States() {
         <div className="flex flex-wrap gap-32">
           <Calendar month={new Date(2026, 9, 1)} selected={new Date(2026, 9, 14)} disabled={(d) => d > new Date(2026, 9, 24)} />
           <Calendar mode="range" month={new Date(2026, 9, 1)} selected={{ from: new Date(2026, 9, 4), to: new Date(2026, 9, 12) }} />
-        </div>
-      </StateSection>
-      <StateSection title="Time">
-        <div className="flex flex-col items-start gap-12">
-          <TimeInput aria-label="Time" defaultValue="09:30" />
-          <TimeInput aria-label="Focus" defaultValue="23:05" data-force="focus" utc />
-          <TimeInput aria-label="Disabled" defaultValue="09:30" disabled />
-          <TimeInput aria-label="Read only" defaultValue="09:30" readOnly />
-          <TimeInput label="Send at" defaultValue="07:45" error="Choose a time inside the maintenance window." />
         </div>
       </StateSection>
     </>
