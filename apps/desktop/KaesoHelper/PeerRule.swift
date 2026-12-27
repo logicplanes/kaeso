@@ -10,7 +10,7 @@ enum PeerRule {
         let app = String(own.identifier.dropLast(suffix.count))
         #if AD_HOC_SIGNED
         // An ad hoc signature names no team, so the exact app around this helper is the only one let in. Only Debug builds
-        // compile this rule.
+        // and scripts/package.sh without an identity compile this rule.
         return Signature(at: enclosingApp).flatMap { adHoc(app: app, hash: $0.hash) }
         #else
         return own.team.flatMap { sameTeam(app: app, team: $0) }
@@ -22,10 +22,12 @@ enum PeerRule {
         return "anchor apple generic and identifier \"\(app)\" and certificate leaf[subject.OU] = \"\(team)\""
     }
 
+    #if AD_HOC_SIGNED
     static func adHoc(app: String, hash: Data) -> String? {
         guard isPlain(app), !hash.isEmpty else { return nil }
         return "identifier \"\(app)\" and cdhash H\"\(hash.map { String(format: "%02x", $0) }.joined())\""
     }
+    #endif
 
     // Kaeso.app/Contents/XPCServices/KaesoHelper.xpc
     private static var enclosingApp: URL {

@@ -16,6 +16,14 @@ final class HelperTests: XCTestCase {
         XCTAssertNotNil(ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"])
     }
 
+    // Docker keeps its sign-ins for registries in the keychain, which a session of the helper's own can't open: every download
+    // failed there.
+    func testTheHelperSharesTheSessionOfTheApp() throws {
+        let helper = try XCTUnwrap(Bundle(url: Bundle.main.bundleURL.appending(path: "Contents/XPCServices/KaesoHelper.xpc")))
+        let service = try XCTUnwrap(helper.object(forInfoDictionaryKey: "XPCService") as? [String: Any])
+        XCTAssertEqual(service["JoinExistingSession"] as? Bool, true)
+    }
+
     func testTheHelperRunsTheCommandAndTheAppHearsItsAnswer() async throws {
         let answer = try await text(Helper().start(.check))
         let check = try JSONDecoder().decode(DockerCheck.self, from: Data(answer.utf8))

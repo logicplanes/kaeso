@@ -68,6 +68,8 @@ final class InstancePage: NSView {
     private let methodsReader: AuthMethodsReader
     private var methods: Task<AuthMethods?, Never>?
     private let defaults: UserDefaults
+    private let hasSetupLink: Bool
+    private var isNew = false
     var announce: (String) -> Void = { text in
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: text,
@@ -87,6 +89,7 @@ final class InstancePage: NSView {
         self.instance = instance
         methodsReader = methods
         self.defaults = defaults
+        hasSetupLink = start.flatMap { SetupLink($0.absoluteString, of: instance.url) } != nil
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: instance.id)
         configuration.applicationNameForUserAgent = UserAgent.applicationName
@@ -156,6 +159,13 @@ final class InstancePage: NSView {
         if !revealed { return .loading }
         if isForeign { return .foreign }
         return hasFrame ? .console : .publicPage
+    }
+
+    // Only the link makes the first account. The console sends everyone to its setup page until then; before 0.11.8 it showed
+    // its sign-in page, where nobody could sign in yet.
+    var needsSetupLink: Bool {
+        guard !hasSetupLink, let url = webView.url, instance.owns(url) else { return false }
+        return url.path() == "/setup" || isNew && url.path() == "/sign-in"
     }
 
     private var isForeign: Bool {
@@ -259,7 +269,16 @@ final class InstancePage: NSView {
         methods?.cancel()
         let reader = methodsReader
         let origin = instance.url
-        methods = Task { await reader.read(origin) }
+        methods = Task { [weak self] in
+            let read = await reader.read(origin)
+            guard !Task.isCancelled, let self else { return read }
+            let isNew = read?.isNew ?? false
+            if isNew != self.isNew {
+                self.isNew = isNew
+                changed()
+            }
+            return read
+        }
     }
 
     private func appHandoff() async -> Bool {

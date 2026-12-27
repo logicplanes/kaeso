@@ -69,6 +69,12 @@ struct FailureWords: Equatable {
         case .dockerOld:
             title = String(localized: "Docker is too old for Kaeso")
             text = String(localized: "Update \(place.engine?.name ?? "Docker"), then try again.")
+        case .otherDocker(let holds?, let answers?) where holds != answers:
+            title = String(localized: "“\(place.name)” is in \(holds.name)")
+            text = String(localized: "This Mac uses \(answers.name) now, so nothing was started.\nStart \(holds.name), or restart it if it’s running, then try again.")
+        case .otherDocker:
+            title = String(localized: "“\(place.name)” is in another Docker")
+            text = String(localized: "The Docker in use doesn’t have its data, so nothing was started.\nStart the Docker it was set up in, then try again.")
         case .composeMissing:
             title = String(localized: "Docker Compose is missing")
             text = String(localized: "Kaeso starts its parts with it. Docker Desktop and OrbStack bring it along; with Homebrew, install docker-compose.")

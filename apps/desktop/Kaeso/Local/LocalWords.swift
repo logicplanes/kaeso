@@ -83,6 +83,15 @@ extension LocalWork {
         return Double(amount.done) / Double(amount.total)
     }
 
+    // For the Dock: the download, the one part with a size, empty before it and full after it. In whole percent, so the icon
+    // isn't drawn anew for every line of the command.
+    var dock: DockTile.Load? {
+        guard isWaitedFor else { return nil }
+        let images = lines.first { $0.step == .images }?.state ?? .waiting
+        let fraction = images == .waiting ? 0 : images == .done || amount?.isWhole == true ? 1 : bar ?? 0
+        return DockTile.Load(fraction: (fraction * 100).rounded(.down) / 100)
+    }
+
     // Once everything is here Docker still unpacks it, which can take as long; the numbers would stand still.
     var detail: String? {
         if cancelling { return String(localized: "Stopping…") }

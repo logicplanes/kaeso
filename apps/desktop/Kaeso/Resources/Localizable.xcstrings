@@ -1050,6 +1050,23 @@
         }
       }
     },
+    "Create your account to get started." : {
+      "comment" : "Text of the notification “Kaeso is ready”.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legen Sie Ihr Konto an, um loszulegen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建账户即可开始使用。"
+          }
+        }
+      }
+    },
     "Current" : {
       "comment" : "Marks the instance the window shows.",
       "localizations" : {
@@ -1832,6 +1849,23 @@
         }
       }
     },
+    "Install Updates Automatically" : {
+      "comment" : "Switch in the menu of a local install, off at first.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates automatisch installieren"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动安装更新"
+          }
+        }
+      }
+    },
     "Installation Guide" : {
       "comment" : "Link to the documentation.",
       "localizations" : {
@@ -2104,6 +2138,23 @@
         }
       }
     },
+    "Kaeso is up to date" : {
+      "comment" : "Title of a notification.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaeso ist auf dem neuesten Stand"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaeso 已是最新版本"
+          }
+        }
+      }
+    },
     "Kaeso needs %@, and %@ are free.\nMake room for %@ more, then try again." : {
       "comment" : "On two lines; three sizes, such as 5 GB, 1.8 GB and 3.2 GB.",
       "localizations" : {
@@ -2185,6 +2236,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaeso 提示："
+          }
+        }
+      }
+    },
+    "Kaeso restarts for this, and running requests end." : {
+      "comment" : "Under “Install Updates Automatically” in the menu.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaeso startet dafür neu und laufende Anfragen brechen ab."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaeso 会为此重新启动，正在处理的请求将会中断。"
           }
         }
       }
@@ -2750,6 +2818,23 @@
         }
       }
     },
+    "Opening “%@”" : {
+      "comment" : "Heading; %@ is the instance's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ wird geöffnet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在打开“%@”"
+          }
+        }
+      }
+    },
     "Opens its website in your browser" : {
       "comment" : "VoiceOver hint.",
       "localizations" : {
@@ -2937,6 +3022,23 @@
         }
       }
     },
+    "Quit" : {
+      "comment" : "Button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出"
+          }
+        }
+      }
+    },
     "Quit Kaeso" : {
       "comment" : "App menu item.",
       "localizations" : {
@@ -2950,6 +3052,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出 Kaeso"
+          }
+        }
+      }
+    },
+    "Quit and stop setting up Kaeso?" : {
+      "comment" : "Alert title when the app quits during a set-up.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden und das Einrichten von Kaeso abbrechen?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要退出并停止设置 Kaeso 吗？"
+          }
+        }
+      }
+    },
+    "Quit and stop starting “%@”?" : {
+      "comment" : "Alert title when the app quits during a start that downloads; %@ is the instance's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden und den Start von „%@“ abbrechen?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要退出并停止启动“%@”吗？"
+          }
+        }
+      }
+    },
+    "Quit and stop updating “%@”?" : {
+      "comment" : "Alert title when the app quits during an update; %@ is the instance's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden und die Aktualisierung von „%@“ abbrechen?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要退出并停止更新“%@”吗？"
           }
         }
       }
@@ -4195,6 +4348,23 @@
         }
       }
     },
+    "The Docker in use doesn’t have its data, so nothing was started.\nStart the Docker it was set up in, then try again." : {
+      "comment" : "Under that heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dem jetzigen Docker fehlen seine Daten, daher wurde nichts gestartet.\nStarten Sie das, in dem es eingerichtet wurde, und versuchen Sie es erneut."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前的 Docker 中没有它的数据，因此未启动任何内容。\n请启动当初设置它时使用的 Docker，然后重试。"
+          }
+        }
+      }
+    },
     "The app signs you out of this instance and forgets its address. The install itself doesn’t change." : {
       "comment" : "Message of the remove alert.",
       "localizations" : {
@@ -4446,6 +4616,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Kaeso 位于您的 Mac 上，目前已停止。\n其数据会保留。"
+          }
+        }
+      }
+    },
+    "This Mac uses %@ now, so nothing was started.\nStart %@, or restart it if it’s running, then try again." : {
+      "comment" : "Under that heading; the first %@ is the Docker that answers, the second the one with the data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac nutzt jetzt %@, daher wurde nichts gestartet.\nStarten Sie %@ (neu, falls es schon läuft) und versuchen Sie es erneut."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Mac 现在使用 %@，因此未启动任何内容。\n请启动 %@（若已在运行，请重新启动），然后重试。"
           }
         }
       }
@@ -4892,6 +5079,57 @@
         }
       }
     },
+    "What was downloaded stays, and setting up goes on from there next time." : {
+      "comment" : "Alert text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was geladen ist, bleibt, und das Einrichten macht beim nächsten Mal dort weiter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已下载的内容会保留，下次设置时会从该处继续。"
+          }
+        }
+      }
+    },
+    "What was downloaded stays, and the start goes on from there next time." : {
+      "comment" : "Alert text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was geladen ist, bleibt, und der Start macht beim nächsten Mal dort weiter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已下载的内容会保留，下次启动时会从该处继续。"
+          }
+        }
+      }
+    },
+    "What was downloaded stays, and the update goes on from there next time." : {
+      "comment" : "Alert text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was geladen ist, bleibt, und die Aktualisierung macht beim nächsten Mal dort weiter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已下载的内容会保留，下次更新时会从该处继续。"
+          }
+        }
+      }
+    },
     "What’s New in %@" : {
       "comment" : "Opens a release's notes in the browser; %@ is the version.",
       "localizations" : {
@@ -5109,6 +5347,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Mac 上已有“%@”。"
+          }
+        }
+      }
+    },
+    "“%@” is in %@" : {
+      "comment" : "Heading; an install's data is in another Docker than the one that answers. %@ are the instance's name and Docker Desktop, OrbStack or Colima.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ liegt in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”在 %@ 中"
+          }
+        }
+      }
+    },
+    "“%@” is in another Docker" : {
+      "comment" : "Heading; an install's data is in another Docker than the one that answers. %@ is the instance's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ liegt in einem anderen Docker"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”在另一个 Docker 中"
+          }
+        }
+      }
+    },
+    "“%@” is running on this Mac." : {
+      "comment" : "Text of the notifications “Kaeso is ready” and “Kaeso is up to date”; %@ is the instance's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ läuft auf diesem Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”正在此 Mac 上运行。"
           }
         }
       }

@@ -20,6 +20,7 @@ final class LocalHost: ObservableObject {
     var began: (LocalWork) -> Void = { _ in }
     var finished: (LocalWork, LocalResult) -> Void = { _, _ in }
     var stopped: (LocalWork) -> Void = { _ in }
+    var failed: (LocalWork, LocalFailure) -> Void = { _, _ in }
     private let commands: any LocalCommands
     private let pause: @Sendable () async throws -> Void
     private let now: () -> ContinuousClock.Instant
@@ -75,9 +76,12 @@ final class LocalHost: ObservableObject {
 
     func setUp(_ name: InstallName, port: InstallPort?) { begin(.setUp, name, .up(name, port: port)) }
     func start(_ name: InstallName) { begin(.start, name, .up(name, port: nil)) }
+    func open(_ name: InstallName) { begin(.open, name, .up(name, port: nil)) }
     func stop(_ name: InstallName) { begin(.stop, name, .down(name)) }
     func restart(_ name: InstallName) { begin(.restart, name, .restart(name)) }
-    func update(_ name: InstallName, stepsByHandDone: Bool = false) { begin(.update, name, .update(name, stepsByHandDone: stepsByHandDone)) }
+    func update(_ name: InstallName, stepsByHandDone: Bool = false, automatic: Bool = false) {
+        begin(.update, name, .update(name, stepsByHandDone: stepsByHandDone), automatic: automatic)
+    }
     func remove(_ name: InstallName) { begin(.remove, name, .remove(name)) }
 
     func again(_ name: InstallName) {
@@ -86,7 +90,7 @@ final class LocalHost: ObservableObject {
         case .restart: restart(name)
         case .update: update(name)
         case .remove: remove(name)
-        case .setUp, .start, nil: start(name)
+        case .setUp, .start, .open, nil: start(name)
         }
     }
 
@@ -103,16 +107,28 @@ final class LocalHost: ObservableObject {
         run.cancel()
     }
 
+    // Ends what is under way, before the app quits; what ends takes a few seconds and leaves every install whole.
+    func stopAll(patience: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(10)) }) async {
+        runs.keys.forEach(cancel)
+        let limit = Task {
+            await patience()
+            works = [:]
+        }
+        for await left in $works.values where left.isEmpty { break }
+        limit.cancel()
+    }
+
     func forgetTrouble(of name: InstallName) { troubles[name] = nil }
 
     func report(on name: InstallName) -> String? {
         troubles[name].map { LocalReport.text($0, check: check, version: self[name]?.version) }
     }
 
-    private func begin(_ kind: LocalWork.Kind, _ name: InstallName, _ request: HelperRequest) {
+    private func begin(_ kind: LocalWork.Kind, _ name: InstallName, _ request: HelperRequest, automatic: Bool = false) {
         guard works[name] == nil else { return }
         troubles[name] = nil
-        let work = LocalWork(kind, name)
+        var work = LocalWork(kind, name)
+        work.isAutomatic = automatic
         works[name] = work
         let run = commands.start(request)
         runs[name] = run
@@ -140,9 +156,14 @@ final class LocalHost: ObservableObject {
         switch last {
         case .done(let result): finished(work, result)
         case .failed(let failure) where failure.reason == .cancelled: stopped(work)
-        case .failed(let failure): troubles[name] = LocalTrouble(kind: work.kind, failure: failure, step: work.step)
-        default: troubles[name] = LocalTrouble(kind: work.kind, failure: LocalFailure(.commandLost), step: work.step)
+        case .failed(let failure): fail(work, failure)
+        default: fail(work, LocalFailure(.commandLost))
         }
+    }
+
+    private func fail(_ work: LocalWork, _ failure: LocalFailure) {
+        troubles[work.name] = LocalTrouble(kind: work.kind, failure: failure, step: work.step)
+        failed(work, failure)
     }
 
     private func answer<Answer: Decodable & Sendable>(to request: HelperRequest) async -> Answer? {

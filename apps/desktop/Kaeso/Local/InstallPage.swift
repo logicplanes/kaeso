@@ -105,7 +105,7 @@ private struct ShortWork: View {
         LocalHead(picture: .working, title: heading, text: work.line)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.updatesFrequently)
-        if work.kind == .start || work.kind == .restart {
+        if [.start, .open, .restart].contains(work.kind) {
             Button(String(localized: "Cancel"), action: cancel)
                 .buttonStyle(QuietButtonStyle())
                 .disabled(work.cancelling)
@@ -118,6 +118,7 @@ private struct ShortWork: View {
         case .stop: String(localized: "Stopping “\(title)”")
         case .restart: String(localized: "Restarting “\(title)”")
         case .remove: String(localized: "Deleting “\(title)”")
+        case .open: String(localized: "Opening “\(title)”")
         case .setUp, .start, .update: String(localized: "Starting “\(title)”")
         }
     }

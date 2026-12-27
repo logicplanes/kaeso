@@ -44,6 +44,8 @@ struct LocalInstall: Equatable, Sendable, Decodable {
     var url: URL
     var version: String?
     var update: String?
+    // Its own updater, which its console is in charge of.
+    var updater: Bool?
 }
 
 struct LocalList: Equatable, Sendable, Decodable {

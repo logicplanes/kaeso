@@ -6,6 +6,7 @@ enum LocalCommand: Hashable {
     case start, stop, restart
     case update(String)
     case whatsNew(String)
+    case updateAutomatically
     case showLogs, copyAPIAddress, showInFinder, delete
 
     var title: String {
@@ -15,11 +16,17 @@ enum LocalCommand: Hashable {
         case .restart: String(localized: "Restart")
         case .update(let version): String(localized: "Update to \(version)")
         case .whatsNew(let version): String(localized: "What’s New in \(version)")
+        case .updateAutomatically: String(localized: "Install Updates Automatically")
         case .showLogs: String(localized: "Show Logs")
         case .copyAPIAddress: String(localized: "Copy API Address")
         case .showInFinder: String(localized: "Show in Finder")
         case .delete: String(localized: "Delete…")
         }
+    }
+
+    // What a person has to know before they choose it.
+    var remark: String? {
+        self == .updateAutomatically ? String(localized: "Kaeso restarts for this, and running requests end.") : nil
     }
 }
 
@@ -41,6 +48,7 @@ final class LocalInstances {
 
     let host: LocalHost
     let setup: SetupModel
+    var notices: LocalNotices?
     var show: (Place) -> Void = { _ in }
     // The instance the window shows, and whether it shows the page that sets one up.
     var shown: () -> UUID? = { nil }
@@ -51,8 +59,8 @@ final class LocalInstances {
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     var pasteboard = NSPasteboard.general
     private let store: InstanceStore
-    // Until the new install's page opens; nothing else keeps them.
-    private var links: [InstallName: SetupLink] = [:]
+    // The installs the command had no setup link for, so a page that needs one doesn't ask forever.
+    private var linkless: Set<InstallName> = []
     private var subscription: AnyCancellable?
 
     init(store: InstanceStore, host: LocalHost) {
@@ -62,6 +70,7 @@ final class LocalInstances {
         host.began = { [weak self] work in self?.began(work) }
         host.finished = { [weak self] work, result in self?.finished(work, result) }
         host.stopped = { [weak self] work in self?.stopped(work) }
+        host.failed = { [weak self] work, failure in self?.failed(work, failure) }
         subscription = host.$installs.dropFirst().sink { [weak self] installs in self?.join(installs) }
     }
 
@@ -78,7 +87,7 @@ final class LocalInstances {
     func place(for id: UUID, starting: Bool) -> Place {
         guard let name = store[id]?.install else { return .console(id, nil) }
         if host.works[name] != nil || host.troubles[name] != nil { return .install(id) }
-        guard let install = host[name], !install.state.answers else { return .console(id, links.removeValue(forKey: name)) }
+        guard let install = host[name], !install.state.answers else { return .console(id, nil) }
         if starting { host.start(name) }
         return .install(id)
     }
@@ -92,6 +101,13 @@ final class LocalInstances {
         if case .install = place { show(place) }
     }
 
+    // Nobody has an account on it yet, and its page asks for the link that makes the first one. The app keeps no link: the
+    // command gives a new one with every start, and an install that runs already is started at once.
+    func needsSetupLink(_ id: UUID) {
+        guard let name = store[id]?.install, host[name]?.state.answers == true, host.works[name] == nil, linkless.insert(name).inserted else { return }
+        host.open(name)
+    }
+
     private func began(_ work: LocalWork) {
         guard work.kind != .setUp, let instance = store.instance(of: work.name), shown() == instance.id else { return }
         show(.install(instance.id))
@@ -100,19 +116,31 @@ final class LocalInstances {
     private func finished(_ work: LocalWork, _ result: LocalResult) {
         if work.kind == .setUp, let url = result.url { store.join(work.name, at: url) }
         guard let instance = store.instance(of: work.name) else { return }
-        links[work.name] = result.setup
+        if result.setup != nil { linkless.remove(work.name) }
+        open(instance, after: work, result.setup)
+        notices?.finished(work, called: instance.name, hasAccount: result.setup == nil)
+    }
+
+    private func open(_ instance: Instance, after work: LocalWork, _ link: SetupLink?) {
         switch work.kind {
         case .setUp:
-            guard showsSetup(), setup.current == work.name else { return }
-            setup.finish()
-            show(.console(instance.id, links.removeValue(forKey: work.name)))
+            if showsSetup(), setup.current == work.name { setup.finish() } else if shown() != instance.id { return }
+            show(.console(instance.id, link))
         case .remove:
             forget(instance)
         case .stop:
             if shown() == instance.id { show(.install(instance.id)) }
-        case .start, .restart, .update:
-            if shown() == instance.id { show(.console(instance.id, links.removeValue(forKey: work.name))) }
+        case .start, .open, .restart, .update:
+            if shown() == instance.id { show(.console(instance.id, link)) }
         }
+    }
+
+    private func failed(_ work: LocalWork, _ failure: LocalFailure) {
+        // An update that began by itself and changed nothing asks nobody anything; the list still says that there is one.
+        if work.isAutomatic, !failure.reason.leavesAnInstallChanged { return host.forgetTrouble(of: work.name) }
+        let instance = store.instance(of: work.name)
+        let place = FailureWords.Place(name: instance?.name ?? work.name.title, isNew: work.kind == .setUp, address: instance?.host ?? "localhost", engine: host.check?.engine)
+        notices?.failed(work, FailureWords(failure, at: place))
     }
 
     // Someone cancelled it: the window goes back to what is there now.
@@ -126,7 +154,7 @@ final class LocalInstances {
         if let work = host.works[name] {
             let text = switch work.kind {
             case .setUp: String(localized: "Setting up…")
-            case .start: String(localized: "Starting…")
+            case .start, .open: String(localized: "Starting…")
             case .stop: String(localized: "Stopping…")
             case .restart: String(localized: "Restarting…")
             case .update: String(localized: "Updating…")
@@ -149,9 +177,14 @@ final class LocalInstances {
         guard let name = instance.install, let install = host[name] else { return [] }
         let looks: [LocalCommand] = [.showLogs, .copyAPIAddress, .showInFinder]
         guard host.works[name] == nil else { return [looks] }
-        var runs: [LocalCommand] = install.state.answers || install.state == .starting ? [.stop, .restart] : [.start]
-        if let version = install.update { runs += [.update(version), .whatsNew(version)] }
-        return [runs, looks, [.delete]]
+        let runs: [LocalCommand] = install.state.answers || install.state == .starting ? [.stop, .restart] : [.start]
+        let updates = (install.update.map { [LocalCommand.update($0), .whatsNew($0)] } ?? []) + (install.updater == true ? [] : [.updateAutomatically])
+        return [runs, updates, looks, [.delete]].filter { !$0.isEmpty }
+    }
+
+    // Nil for what is no switch.
+    func isOn(_ command: LocalCommand, for instance: Instance) -> Bool? {
+        command == .updateAutomatically ? instance.updatesItself == true : nil
     }
 
     func perform(_ command: LocalCommand, on instance: Instance) {
@@ -162,6 +195,7 @@ final class LocalInstances {
         case .restart: host.restart(name)
         case .update: host.update(name)
         case .whatsNew(let version): openURL(Self.notes(of: version))
+        case .updateAutomatically: store.setUpdatesItself(instance.id, instance.updatesItself != true)
         case .showLogs: showLogs(instance)
         case .copyAPIAddress: copy(instance.url.appending(path: "v1").absoluteString)
         case .showInFinder: host.reveal(name)

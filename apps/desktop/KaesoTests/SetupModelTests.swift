@@ -116,13 +116,14 @@ final class SetupModelTests: XCTestCase {
         await until("it stops") { model.stopped }
         XCTAssertEqual(left, 0)
         guard case .ready = model.stage else { return XCTFail("\(model.stage)") }
+        XCTAssertNil(model.nameProblem, "its own name doesn't turn the button off")
         model.setUp()
         await until("it goes on") { directed.requests.last == .up(.usual, port: nil) }
     }
 
     func testEveryFailureHasANextStep() {
         let reasons: [LocalFailure.Reason] = [
-            .dockerMissing, .dockerStopped, .dockerNotAllowed, .dockerOld, .composeMissing, .composeOld, .architecture, .diskFull(needed: 5_000_000_000, free: 1_800_000_000),
+            .dockerMissing, .dockerStopped, .dockerNotAllowed, .dockerOld, .otherDocker(holds: .orbstack, answers: .colima), .otherDocker(holds: nil, answers: .colima), .composeMissing, .composeOld, .architecture, .diskFull(needed: 5_000_000_000, free: 1_800_000_000),
             .diskFull(needed: nil, free: nil), .portTaken(8080), .portTaken(nil), .releaseUnreachable, .imageUnreachable, .didNotStart(service: "gateway"), .didNotStart(service: nil), .noAnswer,
             .stepsByHand(version: "2.0.0", notes: nil), .updateRunning, .commandLost, .other,
         ]
@@ -137,6 +138,20 @@ final class SetupModelTests: XCTestCase {
                 XCTAssertFalse(words.text.contains(failure.message), "\(reason): \(words.text)")
                 XCTAssertEqual(words.others.last, isNew ? .giveUp : .notNow, "\(reason)")
             }
+        }
+    }
+
+    func testAnInstallInAnotherDockerNamesBoth() {
+        guard case .failed(let failure)? = DirectedCommands.events("other-docker").last.flatMap({ LocalEvent(line: Data($0.utf8)) }) else { return XCTFail("not a failure") }
+        XCTAssertEqual(failure.reason, .otherDocker(holds: .orbstack, answers: .colima))
+        XCTAssertFalse(failure.reason.leavesAnInstallChanged)
+        let place = FailureWords.Place(name: "Local", isNew: false, address: "localhost:8080")
+        let words = FailureWords(failure, at: place)
+        XCTAssertEqual(words.title, "“Local” is in OrbStack")
+        XCTAssertEqual(words.text, "This Mac uses Colima now, so nothing was started.\nStart OrbStack, or restart it if it’s running, then try again.")
+        XCTAssertNil(words.quote)
+        for (holds, answers) in [(nil, DockerEngine.colima), (.colima, .colima)] as [(DockerEngine?, DockerEngine?)] {
+            XCTAssertEqual(FailureWords(LocalFailure(.otherDocker(holds: holds, answers: answers)), at: place).title, "“Local” is in another Docker")
         }
     }
 

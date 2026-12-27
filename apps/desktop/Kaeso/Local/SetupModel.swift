@@ -72,7 +72,7 @@ final class SetupModel: ObservableObject {
 
     var nameProblem: String? {
         guard let name = InstallName(name) else { return String(localized: "Use 1 to 32 lowercase letters, digits and hyphens.") }
-        return host[name] == nil ? nil : String(localized: "“\(name.text)” is already on this Mac.")
+        return host[name] == nil || name == current ? nil : String(localized: "“\(name.text)” is already on this Mac.")
     }
 
     var portProblem: String? {

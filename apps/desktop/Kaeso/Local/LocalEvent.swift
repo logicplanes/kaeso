@@ -129,6 +129,8 @@ struct LocalFailure: Error, Equatable, Sendable {
         case dockerStopped
         case dockerNotAllowed
         case dockerOld
+        // The install's data is in another Docker than the one that answers.
+        case otherDocker(holds: DockerEngine?, answers: DockerEngine?)
         case composeMissing
         case composeOld
         case architecture
@@ -146,6 +148,14 @@ struct LocalFailure: Error, Equatable, Sendable {
         case cancelled
         case commandLost
         case other
+
+        // Everything else is found out before anything is stopped.
+        var leavesAnInstallChanged: Bool {
+            switch self {
+            case .didNotStart, .noAnswer, .neverBack, .commandLost, .other: true
+            default: false
+            }
+        }
     }
 
     var reason: Reason
@@ -176,6 +186,7 @@ struct LocalFailure: Error, Equatable, Sendable {
         case "docker_stopped": .dockerStopped
         case "docker_not_allowed": .dockerNotAllowed
         case "docker_old": .dockerOld
+        case "other_docker": .otherDocker(holds: Self.engine(details["holds"]), answers: Self.engine(details["answers"]))
         case "compose_missing": .composeMissing
         case "compose_old": .composeOld
         case "architecture": .architecture
@@ -193,6 +204,10 @@ struct LocalFailure: Error, Equatable, Sendable {
         case "cancelled": .cancelled
         default: .other
         }
+    }
+
+    private static func engine(_ docker: Any?) -> DockerEngine? {
+        ((docker as? [String: Any])?["engine"] as? String).flatMap(DockerEngine.init)
     }
 
     // The button opens it in the browser, so it only ever leads to a web page.

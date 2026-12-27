@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
@@ -7,6 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let updates = Updates()
     private lazy var locals = LocalInstances(store: store, host: LocalHost(commands: Helper()))
     private lazy var selectorModel = SelectorModel(store: store, locals: locals)
+    private lazy var localUpdates = LocalUpdates(store: store, host: locals.host)
+    private let notifications = NotificationCentre()
+    private var dock: AnyCancellable?
     private var logs: [InstallName: LogsWindowController] = [:]
     private var beforeSetup: UUID?
     private var looking: Task<Void, Never>?
@@ -30,7 +34,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         instanceMenu.current = { [weak self] in self?.currentInstance }
         instanceMenu.open = { [weak self] id in self?.open(id) }
         NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu, updater: updates.controller)
-        updates.quiet.isBusy = { [weak self] in await self?.main?.isBusy() ?? false }
+        updates.quiet.isBusy = { [weak self] in
+            guard let self, locals.host.works.isEmpty else { return true }
+            return await main.isBusy()
+        }
+        localUpdates.quiet.isBusy = { await main.isBusy() }
         updates.quiet.prepare = { [weak self] in self?.prepareForRelaunch() }
         main.onSwitchInstance = { [weak self] in self?.showSelector() }
         main.onOpenInstance = { [weak self] id in self?.open(id) }
@@ -77,6 +85,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         locals.showLogs = { [weak self] instance in
             if let name = instance.install { self?.showLogs(of: name, called: instance.name) }
         }
+        let notices = LocalNotices(board: notifications)
+        notices.isSeen = { [weak self] name in self?.isSeen(name) ?? false }
+        locals.notices = notices
+        notifications.open = { [weak self] name in self?.openInstall(name) }
+        notifications.attend()
+        dock = locals.host.$works.sink { DockTile.shared.show($0.values.lazy.compactMap(\.dock).first, from: .locals) }
         locals.confirmDelete = { [weak self] instance in self?.confirmDelete(instance) }
         locals.forget = { [weak self] instance in self?.forget(instance) }
         locals.setup.leave = { [weak self] in self?.leaveSetup() }
@@ -110,6 +124,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         main.showWindow(nil)
         main.window?.makeKeyAndOrderFront(nil)
         Task { await locals.setup.prepare() }
+    }
+
+    private func isSeen(_ name: InstallName) -> Bool {
+        guard NSApp.isActive, let main, let window = main.window, window.isVisible, !window.isMiniaturized, window.isMainWindow else { return false }
+        return main.local == .setUp ? locals.setup.current == name : main.shownInstance.flatMap { store[$0]?.install } == name
+    }
+
+    private func openInstall(_ name: InstallName) {
+        NSApp.activate()
+        if let instance = store.instance(of: name) { return open(instance.id, starting: false) }
+        guard locals.setup.current == name else { return showSelector() }
+        show(.setUp)
+        selector?.hide()
+        main?.showWindow(nil)
+        main?.window?.makeKeyAndOrderFront(nil)
     }
 
     private func leaveSetup() {
@@ -181,6 +210,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    // Without the app nothing goes on: its helper ends with it, and the command with the helper.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let works = locals.host.works.values
+        guard !works.isEmpty else { return .terminateNow }
+        if let work = works.first(where: { $0.isWaitedFor && !$0.isAutomatic }) {
+            let alert = QuitQuestion.alert(for: work, called: store.instance(of: work.name)?.name ?? work.name.title)
+            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+        }
+        Task {
+            await locals.host.stopAll()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 

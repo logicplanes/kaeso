@@ -57,6 +57,24 @@ final class LocalEventTests: XCTestCase {
         XCTAssertNil(SetupLink("http://localhost:8080/other#token=secret", of: install))
     }
 
+    func testTheDockShowsTheDownloadAndNothingForAShortStart() {
+        let events = events("first-install")
+        func dock(_ kind: LocalWork.Kind, after count: Int) -> DockTile.Load? {
+            var work = LocalWork(kind, .usual)
+            for event in events.prefix(count) { work.take(event, at: .now) }
+            return work.dock
+        }
+        XCTAssertEqual(dock(.setUp, after: 0), DockTile.Load(fraction: 0))
+        XCTAssertEqual(dock(.setUp, after: 5), DockTile.Load(fraction: 0))
+        XCTAssertEqual(dock(.setUp, after: 9), DockTile.Load(fraction: 0.35))
+        XCTAssertEqual(dock(.setUp, after: 11), DockTile.Load(fraction: 1))
+        XCTAssertEqual(dock(.setUp, after: 15), DockTile.Load(fraction: 1))
+        var start = LocalWork(.start, .usual)
+        for event in self.events("second-start") { start.take(event, at: .now) }
+        XCTAssertNil(start.dock)
+        XCTAssertEqual(dock(.update, after: 9), DockTile.Load(fraction: 0.35))
+    }
+
     func testFailuresBringTheirReasonAndDetails() {
         func reason(_ name: String) -> LocalFailure.Reason? {
             if case .failed(let failure) = events(name).last { failure.reason } else { nil }

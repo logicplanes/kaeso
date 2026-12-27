@@ -45,9 +45,15 @@ struct LogLine: Equatable, Sendable {
         guard let message = (object["message"] ?? object["msg"]) as? String else { return nil }
         let level = (object["level"] as? String ?? "").uppercased()
         let known: Set = ["message", "msg", "level", "timestamp", "ts", "time", "target", "logger"]
-        let rest = object.filter { !known.contains($0.key) }.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+        let rest = object.filter { !known.contains($0.key) }.sorted { $0.key < $1.key }.map { "\($0.key)=\(written($0.value))" }
         let shown = level.isEmpty || level == "INFO" ? [message] : [level, message]
         return ((shown + rest).joined(separator: "  "), self.level(in: level))
+    }
+
+    // A list or an object as JSON on the same line; what JSONSerialization makes of them prints itself over several.
+    private static func written(_ value: Any) -> String {
+        guard value is [Any] || value is [String: Any], let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes]) else { return "\(value)" }
+        return String(decoding: data, as: UTF8.self)
     }
 
     private static func level(in text: String) -> Level {

@@ -16,6 +16,11 @@ final class LogLineTests: XCTestCase {
         XCTAssertTrue(read.raw.contains(#""seconds":14"#))
     }
 
+    func testAListStaysOnItsLine() throws {
+        let read = try line(#"2026-12-27T17:09:02.1Z {"level":"info","msg":"server running","name":"srv0","protocols":["h1","h2"],"tls":{"on":false}}"#, service: "caddy")
+        XCTAssertEqual(read.text, #"server running  name=srv0  protocols=["h1","h2"]  tls={"on":false}"#)
+    }
+
     func testPlainTextStaysAsItIs() throws {
         let read = try line("2026-12-27T23:30:00.5Z \u{1B}[31mFATAL\u{1B}[0m:  the role doesn't exist", service: "postgres")
         XCTAssertEqual(read.time, "00:30:00")

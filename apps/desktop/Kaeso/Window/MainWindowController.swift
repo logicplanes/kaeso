@@ -827,6 +827,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             recountMatches()
             watchForFind(in: page, again: true)
         }
+        if page.needsSetupLink { locals?.needsSetupLink(page.instance.id) }
+        guard page === currentPage else { return }
         if local != nil { uncover(for: page) }
         refresh()
         loadingChanged()

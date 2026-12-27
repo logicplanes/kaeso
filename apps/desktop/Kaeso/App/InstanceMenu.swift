@@ -44,7 +44,11 @@ final class InstanceMenu: NSObject, NSMenuDelegate {
         if let instance = instances.first(where: { $0.id == current }) {
             for group in locals.commands(for: instance) {
                 menu.addItem(.separator())
-                for command in group { menu.addItem(LocalCommandItem(command) { [weak self] in self?.locals.perform(command, on: instance) }) }
+                for command in group {
+                    let item = LocalCommandItem(command) { [weak self] in self?.locals.perform(command, on: instance) }
+                    item.state = locals.isOn(command, for: instance) == true ? .on : .off
+                    menu.addItem(item)
+                }
             }
         }
         menu.addItem(.separator())
@@ -64,6 +68,7 @@ private final class LocalCommandItem: NSMenuItem {
         self.perform = perform
         super.init(title: command.title, action: #selector(run), keyEquivalent: "")
         target = self
+        if #available(macOS 14.4, *) { subtitle = command.remark } else { toolTip = command.remark }
     }
 
     @available(*, unavailable)

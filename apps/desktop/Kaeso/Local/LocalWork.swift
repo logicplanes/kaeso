@@ -2,7 +2,8 @@ import Foundation
 
 // What the app is doing with one install, as far as the command has told.
 struct LocalWork: Equatable, Sendable {
-    enum Kind: Equatable, Sendable { case setUp, start, stop, restart, update, remove }
+    // `open` starts one that runs already, for its setup link.
+    enum Kind: Equatable, Sendable { case setUp, start, open, stop, restart, update, remove }
     enum StepState: Equatable, Sendable { case waiting, running, done }
 
     struct Line: Equatable, Sendable {
@@ -12,6 +13,8 @@ struct LocalWork: Equatable, Sendable {
 
     let kind: Kind
     let name: InstallName
+    // The app began it by itself, so nobody waits for it.
+    var isAutomatic = false
     private(set) var lines: [Line] = []
     private(set) var amount: LocalAmount?
     private(set) var remaining = RemainingTime()
@@ -28,6 +31,9 @@ struct LocalWork: Equatable, Sendable {
 
     // Something is downloaded, so it takes minutes and shows its steps.
     var isLong: Bool { lines.contains { $0.step == .images } }
+
+    // What a person waits minutes for: a set-up from its first moment, anything else once it downloads.
+    var isWaitedFor: Bool { kind == .setUp || isLong }
 
     var isStartingDocker: Bool { engine != nil && step == .docker }
 

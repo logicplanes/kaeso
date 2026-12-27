@@ -80,6 +80,13 @@ final class InstanceStore: ObservableObject {
     func leave(_ id: UUID) {
         guard let index = instances.firstIndex(where: { $0.id == id }), instances[index].install != nil else { return }
         instances[index].install = nil
+        instances[index].updatesItself = nil
+        save()
+    }
+
+    func setUpdatesItself(_ id: UUID, _ automatic: Bool) {
+        guard let index = instances.firstIndex(where: { $0.id == id }) else { return }
+        instances[index].updatesItself = automatic
         save()
     }
 

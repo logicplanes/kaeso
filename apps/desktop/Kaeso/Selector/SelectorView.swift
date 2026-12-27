@@ -393,7 +393,14 @@ private struct SelectorRow: View {
             Divider()
             ForEach(model.locals.commands(for: instance), id: \.self) { group in
                 ForEach(group, id: \.self) { command in
-                    Button(command.title, role: command == .delete ? .destructive : nil) { model.locals.perform(command, on: instance) }
+                    if let isOn = model.locals.isOn(command, for: instance) {
+                        Toggle(isOn: Binding(get: { isOn }, set: { _ in model.locals.perform(command, on: instance) })) {
+                            Text(command.title)
+                            if let remark = command.remark { Text(remark) }
+                        }
+                    } else {
+                        Button(command.title, role: command == .delete ? .destructive : nil) { model.locals.perform(command, on: instance) }
+                    }
                 }
                 if !group.contains(.delete) { Divider() }
             }

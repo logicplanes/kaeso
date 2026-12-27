@@ -91,6 +91,18 @@ final class LocalInstancesTests: XCTestCase {
         XCTAssertEqual(places, [])
     }
 
+    func testASetupTriedAgainOpensWhereItIsWatched() async throws {
+        await found(("local", "stopped", 8080, nil))
+        let id = store.instances[0].id
+        shown = id
+        locals.host.setUp(.usual, port: nil)
+        await asked(.up(.usual, port: nil))
+        directed.installs = [("local", "running", 8080, nil)]
+        directed.say("start-without-account")
+        await until("the console opens") { !places.isEmpty }
+        guard case .console(id, .some) = places.last else { return XCTFail("\(places)") }
+    }
+
     func testANewOneOpensItsSetupLinkOnce() async throws {
         await locals.setup.prepare()
         showsSetup = true
@@ -107,7 +119,7 @@ final class LocalInstancesTests: XCTestCase {
         XCTAssertEqual(locals.place(for: id, starting: true), .console(id, nil))
     }
 
-    func testAnUnseenSetupKeepsItsLinkUntilItIsOpened() async throws {
+    func testTheAppKeepsNoSetupLinkAndAsksAgainWhereAPageNeedsOne() async throws {
         await locals.setup.prepare()
         locals.setup.setUp()
         await asked(.up(.usual, port: .first))
@@ -116,8 +128,24 @@ final class LocalInstancesTests: XCTestCase {
         await until("the setup ends") { !store.instances.isEmpty && locals.host.works.isEmpty }
         XCTAssertEqual(places, [])
         let id = store.instances[0].id
-        guard case .console(id, .some) = locals.place(for: id, starting: true) else { return XCTFail("the link is gone") }
         XCTAssertEqual(locals.place(for: id, starting: true), .console(id, nil))
+
+        shown = id
+        locals.needsSetupLink(id)
+        await asked(.up(.usual, port: nil))
+        XCTAssertEqual(places, [.install(id)])
+        directed.say("start-without-account")
+        await until("the console opens") { places.count == 2 }
+        guard case .console(id, .some) = places[1] else { return XCTFail("\(places)") }
+
+        locals.needsSetupLink(id)
+        await until("it asks again") { directed.requests.count { $0 == .up(.usual, port: nil) } == 2 }
+        directed.say("second-start")
+        await until("it opens without one") { places.last == .console(id, nil) }
+        let asked = directed.requests.count
+        locals.needsSetupLink(id)
+        XCTAssertTrue(locals.host.works.isEmpty)
+        XCTAssertEqual(directed.requests.count, asked)
         for (key, value) in suite.defaults.dictionaryRepresentation() {
             let kept = (value as? Data).map { String(decoding: $0, as: UTF8.self) } ?? "\(value)"
             XCTAssertFalse(kept.contains("token="), key)
@@ -142,8 +170,12 @@ final class LocalInstancesTests: XCTestCase {
     func testTheMenuOffersOnlyWhatWorksNow() async {
         await found(("local", "running", 8080, "1.4.0"), ("work", "stopped", 8081, nil))
         let looks: [LocalCommand] = [.showLogs, .copyAPIAddress, .showInFinder]
-        XCTAssertEqual(locals.commands(for: store.instances[0]), [[.stop, .restart, .update("1.4.0"), .whatsNew("1.4.0")], looks, [.delete]])
-        XCTAssertEqual(locals.commands(for: store.instances[1]), [[.start], looks, [.delete]])
+        XCTAssertEqual(locals.commands(for: store.instances[0]), [[.stop, .restart], [.update("1.4.0"), .whatsNew("1.4.0"), .updateAutomatically], looks, [.delete]])
+        XCTAssertEqual(locals.commands(for: store.instances[1]), [[.start], [.updateAutomatically], looks, [.delete]])
+        XCTAssertEqual(looks.map { locals.isOn($0, for: store.instances[0]) }, [nil, nil, nil])
+        XCTAssertEqual(locals.isOn(.updateAutomatically, for: store.instances[0]), false)
+        locals.perform(.updateAutomatically, on: store.instances[0])
+        XCTAssertEqual(store.instances.map { locals.isOn(.updateAutomatically, for: $0) }, [true, false])
         locals.host.stop(.usual)
         XCTAssertEqual(locals.commands(for: store.instances[0]), [looks])
         XCTAssertEqual(locals.commands(for: store.add(url: URL(string: "https://kaeso.example.com")!)), [])

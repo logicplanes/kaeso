@@ -8,6 +8,8 @@ struct Instance: Codable, Identifiable, Hashable, Sendable {
     var lastOpenedAt: Date?
     // The name `kaeso` knows it by when it runs on this Mac and the app can start and stop it.
     var install: InstallName?
+    // Whether the app installs new releases on it by itself; only someone's choice turns that on.
+    var updatesItself: Bool?
 
     var host: String { InstanceAddress.label(for: url) }
 

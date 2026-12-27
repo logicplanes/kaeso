@@ -28,6 +28,12 @@ final class AuthMethodsTests: XCTestCase {
         XCTAssertEqual(AuthMethods.decode(Data(#"{"app_handoff":false}"#.utf8), response: response(200)), AuthMethods(appHandoff: false))
     }
 
+    func testOnlyAnInstallThatSaysSoHasNoAccountYet() {
+        XCTAssertEqual(AuthMethods.decode(Data(#"{"set_up":false}"#.utf8), response: response(200))?.isNew, true)
+        XCTAssertEqual(AuthMethods.decode(current, response: response(200))?.isNew, false)
+        XCTAssertEqual(AuthMethods.decode(Data("{}".utf8), response: response(200))?.isNew, false)
+    }
+
     func testAnythingElseIsNoAnswer() {
         XCTAssertNil(AuthMethods.decode(current, response: response(503)))
         XCTAssertNil(AuthMethods.decode(Data("<html></html>".utf8), response: response(200)))
