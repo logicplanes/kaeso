@@ -81,8 +81,9 @@ function streamsMetrics(size) {
   const scenario = `${per(size)} streams`;
   return [
     { scenario, name: "Overhead p50", path: [...at, "overhead_ms", "p50"], unit: "ms", better: "lower" },
-    { scenario, name: "Added time to first byte p50", path: [...at, "added_ttfb_ms", "p50"], unit: "ms", better: "lower" },
-    { scenario, name: "Added time to first byte p99", path: [...at, "added_ttfb_ms", "p99"], unit: "ms", better: "lower" },
+    // Of single new streams while all of them are open. The streams' own time while they open at once is in each run's
+    // report, not here: it differs by a quarter from run to run of one release.
+    { scenario, name: "Added time to first byte p50, all open", path: [...at, "new_stream_added_ttfb_ms", "p50"], unit: "ms", better: "lower" },
     { scenario, name: "Memory per open stream", path: [...at, "memory", "per_open_stream_bytes"], unit: "bytes", better: "lower" },
     { scenario, name: "Peak memory", path: [...at, "memory", "peak_bytes"], unit: "bytes", better: "lower" },
   ];
@@ -141,7 +142,10 @@ export function median(values) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-// Worse by more than the threshold, and every run of the new release worse than every run of the one before.
+const spread = (runs) => Math.max(...runs) - Math.min(...runs);
+
+// Worse by more than the threshold and by more than either release's runs differ among themselves, and every run of the
+// new release worse than every run of the one before.
 export function judge(metric, base, next, threshold = THRESHOLD) {
   const b = median(base);
   const n = median(next);
@@ -149,7 +153,8 @@ export function judge(metric, base, next, threshold = THRESHOLD) {
   const change = b === 0 ? null : (n - b) / Math.abs(b);
   const worse = metric.better === "lower" ? (x, y) => x > y : (x, y) => x < y;
   const apart = metric.better === "lower" ? Math.min(...next) > Math.max(...base) : Math.max(...next) < Math.min(...base);
-  const regression = change !== null && worse(n, b) && Math.abs(change) > threshold && apart;
+  const beyondNoise = Math.abs(n - b) > Math.max(spread(base), spread(next));
+  const regression = change !== null && worse(n, b) && Math.abs(change) > threshold && apart && beyondNoise;
   return { baseline: b, version: n, change, regression };
 }
 
@@ -268,6 +273,12 @@ export function format(value, unit) {
   return value >= 100 ? per(Math.round(value)) : value.toFixed(1);
 }
 
+function withRange(row, side) {
+  const runs = row.runs[side];
+  const middle = format(row[side], row.unit);
+  return runs.length > 1 ? `${middle} (${format(Math.min(...runs), row.unit)} to ${format(Math.max(...runs), row.unit)})` : middle;
+}
+
 function formatChange(change) {
   if (change === null) return "n/a";
   const pct = change * 100;
@@ -280,7 +291,7 @@ export function markdown(b) {
   const lines = [
     `## Kaeso ${b.version} against ${b.baseline}`,
     "",
-    `${b.images ? "The published gateway images of both releases" : "Both releases"} ran on one droplet in one run, ${rounds} times each in turn (${b.order.map((side) => b[side]).join(", ")}), each run on fresh databases. The table shows the median of each release's runs; a change is a regression when it is more than ${Math.round(b.threshold * 100)} % worse and every run of ${b.version} is worse than every run of ${b.baseline}.`,
+    `${b.images ? "The published gateway images of both releases" : "Both releases"} ran on one droplet in one run, ${rounds} times each in turn (${b.order.map((side) => b[side]).join(", ")}), each run on fresh databases. The table shows the median of each release's runs and, in brackets, the lowest and the highest. A change is a regression when it is more than ${Math.round(b.threshold * 100)} % worse, larger than either release's runs differ among themselves, and every run of ${b.version} is worse than every run of ${b.baseline}.`,
     "",
     "| | |",
     "| --- | --- |",
@@ -299,7 +310,7 @@ export function markdown(b) {
     "| --- | --- | --- | --- | --- | --- |",
     ...b.metrics.map(
       (row) =>
-        `| ${row.scenario} | ${row.name} | ${format(row.baseline, row.unit)} | ${format(row.version, row.unit)} | ${formatChange(row.change)} | ${row.regression ? "regression" : ""} |`,
+        `| ${row.scenario} | ${row.name} | ${withRange(row, "baseline")} | ${withRange(row, "version")} | ${formatChange(row.change)} | ${row.regression ? "regression" : ""} |`,
     ),
     "",
   ];

@@ -77,7 +77,7 @@ cargo run --release -p kaeso-bench --no-default-features -- \
 Each scenario starts with a fresh gateway:
 
 - **Baseline.** The clients send non-streamed requests as fast as the gateway answers them, then the same requests to the mock provider alone.
-- **Concurrent streams.** The clients open each stream count, read every chunk, and close. The same streams also run against the mock provider alone, without Kaeso.
+- **Concurrent streams.** The clients open each stream count, read every chunk, and close. From the moment all of them are open until the first one ends, single short streams open beside them, one every 20 ms. The same streams also run against the mock provider alone, without Kaeso.
 - **Cancellation.** A share of the streams disconnects at a point between a fifth and four fifths of the stream. Their mock streams never end on their own, so each disconnect has a provider request to close. The others read to the end.
 - **Slow clients.** A share of the clients reads the first chunk and then stops, on a small receive buffer, while the mock writes a 4 KiB text delta every millisecond without end. They use a second project that logs no content, so the gateway's memory shows what it buffers for them, not the reply it keeps for the log. The others read normally.
 - **Mixed.** Streams, disconnects and slow clients at once, beside non-streamed requests as fast as the gateway answers them.
@@ -96,7 +96,7 @@ Every time comes as percentiles over all requests or chunks of a run:
 | Added latency | A percentile of the client's time for a non-streamed request through Kaeso, minus the same percentile for the same requests over as many connections to the mock alone. It is what calling a provider through Kaeso adds, the extra connection included |
 | Latency | The client's time for a whole non-streamed request |
 | Gateway CPU per request | The CPU time, user and system, the gateway process used during the baseline divided by its requests, its background work included. It is what each request costs the machine that runs Kaeso, without the clients and the mock |
-| Added time to first byte | The client's time to the first chunk minus the provider's time to answer, the `upstream` entry of `server-timing`. It holds the overhead, Kaeso's work on the first chunk and the extra connection |
+| Added time to first byte | The client's time to the first chunk minus the provider's time to answer, the `upstream` entry of `server-timing`. It holds the overhead, Kaeso's work on the first chunk and the extra connection. **All open** is for the single streams that open while all the others are open: what a new stream waits on a gateway that serves so many. **Opening** is for the streams themselves, which open at once: they mostly wait for each other, the clients and the mock on a machine that is busy for a moment, so it differs widely from run to run |
 | Added chunk gap | A percentile of the gaps between the client's reads through Kaeso, minus the same percentile with the mock alone. Values around zero mean Kaeso adds no delay between chunks |
 | Gateway memory | The gateway process's resident memory, read from the operating system: after the warm-up, at the peak, and when the most streams were open |
 | Per open stream | The memory with the most streams open, minus the memory after the warm-up, divided by the streams open then |
@@ -116,7 +116,7 @@ The report also names the Kaeso version, the commit and the build, the machine's
 
 A run fails, and the command exits with an error, when a check fails. The checks are about correctness, never about time:
 
-- Every request and stream completed, except the ones that disconnected or stopped reading.
+- Every request and stream completed, the single new streams included, except the ones that disconnected or stopped reading.
 - Every disconnect reached the mock provider as a closed stream.
 - Every stalled stream ended, and Kaeso logged each as `client_stalled`.
 - The gateway's memory grew by less than 1 MiB per stream while some clients stopped reading.
@@ -177,11 +177,19 @@ It writes `benchmark.json`, `benchmark.md`, the plan, the machine and every run'
 
 ### Read the report
 
-The report's table shows, for each scenario, the median of each release's three runs and the change. A change is a regression when it is more than 10 % worse and every run of the new release is worse than every run of the release before. The report names each regression.
+The report's table shows, for each scenario, the median of each release's three runs, the lowest and the highest of them in brackets, and the change. A change is a regression when it meets all three conditions:
+
+- It is more than 10 % worse.
+- Every run of the new release is worse than every run of the release before.
+- The medians lie further apart than the runs of either release do among themselves.
+
+The report names each regression.
 
 Absolute numbers depend on the host a droplet lands on. Compare the two releases within one report: they ran on the same machine, in the same hour, in turns. The report names the CPU model, the kernel, the Docker version, the droplet's size, region and image, and both commits.
 
 **Reports from 0.10.7 on measure the published images.** Earlier reports measured a gateway that was built into `kaeso-bench` from each tag, with other compiler settings than the image, and scanned the built-in rules' text without the gateway. Compare the two releases within a report, and don't read the step from an earlier report to a later one as a change in Kaeso. The report names both images and the commit of `kaeso-bench`.
+
+**Reports after 0.11.8 time new streams while all are open.** Up to 0.11.8, **Added time to first byte** was that of the streams while they all opened at once. It differed by about a quarter from run to run of the same release, and a regression didn't have to exceed such a difference. Don't compare the old number with **Added time to first byte p50, all open**.
 
 A run whose gateway names another version than its release doesn't count. A run that fails a check keeps its numbers, and the report lists the check under **Runs with problems**.
 

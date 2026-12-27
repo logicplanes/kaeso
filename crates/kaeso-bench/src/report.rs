@@ -286,7 +286,8 @@ pub(crate) fn table(r: &Report<'_>) -> String {
             &[
                 "Streams",
                 "Overhead p50 / p99",
-                "Added time to first byte p50 / p99",
+                "Added time to first byte p50 / p99, opening",
+                "Added time to first byte p50, all open",
                 "Added chunk gap p50 / p99",
                 "Gateway memory before",
                 "With most open",
@@ -301,6 +302,7 @@ pub(crate) fn table(r: &Report<'_>) -> String {
                     s.streams.to_string(),
                     percentiles(&s.overhead_ms),
                     percentiles(&s.added_ttfb_ms),
+                    ms(s.new_stream_added_ttfb_ms.p50),
                     pair(&s.added_chunk_gap_ms),
                     bytes(int(s.memory.before_bytes)),
                     format!(

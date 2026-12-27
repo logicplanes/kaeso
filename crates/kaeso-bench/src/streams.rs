@@ -25,6 +25,7 @@ pub(crate) const SLOW_TEXT_CHUNKS: u64 = 16;
 // of thousands, and that work starved CI's runners past the idle timeout.
 pub(crate) const SLOW_GAP: Duration = Duration::from_millis(1);
 const SLOW_DELTA_CHARS: usize = 4 * 1024;
+const NEW_STREAM_EVERY: Duration = Duration::from_millis(20);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Role {
@@ -273,7 +274,54 @@ pub(crate) async fn run_all(
     specs: Vec<Spec>,
     gateway_pid: Option<u32>,
 ) -> (Vec<Run>, Memory) {
+    run_with(target, specs, gateway_pid, Arc::new(Load::default())).await
+}
+
+/// As [`run_all`], and the streams opened one by one while all of `specs` were open.
+pub(crate) async fn run_beside_new_ones(
+    target: &Target,
+    specs: Vec<Spec>,
+    gateway_pid: Option<u32>,
+) -> (Vec<Run>, Memory, Vec<Run>) {
     let load = Arc::new(Load::default());
+    let new = new_streams(target, &load, specs.len());
+    let ((runs, memory), new) =
+        tokio::join!(run_with(target, specs, gateway_pid, load.clone()), new);
+    (runs, memory, new)
+}
+
+// Opening every stream at once keeps the whole machine busy for a moment, and a stream's first
+// byte then mostly waits for the clients and the mock. One at a time, at a pace that doesn't
+// follow the answers, each meets the gateway as it is with `all` streams open.
+async fn new_streams(target: &Target, load: &Load, all: usize) -> Vec<Run> {
+    let over = || load.finished.load(Ordering::SeqCst) > 0;
+    while load.opened.load(Ordering::SeqCst) < all && !over() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    // Counted apart, so the memory per open stream stays that of the streams it is about.
+    let apart = Arc::new(Load::default());
+    let mut pace = tokio::time::interval(NEW_STREAM_EVERY);
+    pace.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut tasks = JoinSet::new();
+    while !over() {
+        pace.tick().await;
+        let spec = Spec {
+            tag: format!("new-{all}-{}", tasks.len()),
+            chunks: 1,
+            gap: NEW_STREAM_EVERY,
+            role: Role::Healthy,
+        };
+        tasks.spawn(run_one(target.clone(), spec, apart.clone()));
+    }
+    tasks.join_all().await
+}
+
+async fn run_with(
+    target: &Target,
+    specs: Vec<Spec>,
+    gateway_pid: Option<u32>,
+    load: Arc<Load>,
+) -> (Vec<Run>, Memory) {
     let before = gateway_pid.and_then(crate::machine::rss_bytes);
     let (stop, stopped) = watch::channel(false);
     let sampler = tokio::spawn(sample(gateway_pid, load.clone(), stopped));

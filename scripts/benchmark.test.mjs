@@ -35,8 +35,8 @@ function report({ version, commit, rps, overhead, ttfb = 1, checks = [] }) {
     results: {
       baseline: { requests_per_second: rps, overhead_ms: { p50: overhead, p99: overhead * 3 }, gateway_cpu_us_per_request: 120 },
       streams: [
-        { streams: 100, added_ttfb_ms: { p50: ttfb, p99: ttfb * 2 }, memory: { per_open_stream_bytes: 30000, peak_bytes: 60 * 1024 ** 2 } },
-        { streams: 5000, added_ttfb_ms: { p50: ttfb * 4, p99: ttfb * 8 }, memory: { per_open_stream_bytes: 31000, peak_bytes: 200 * 1024 ** 2 } },
+        { streams: 100, new_stream_added_ttfb_ms: { p50: ttfb }, memory: { per_open_stream_bytes: 30000, peak_bytes: 60 * 1024 ** 2 } },
+        { streams: 5000, new_stream_added_ttfb_ms: { p50: ttfb * 4 }, memory: { per_open_stream_bytes: 31000, peak_bytes: 200 * 1024 ** 2 } },
       ],
       masking: { megabytes_per_second: 180 },
       checks: [{ scenario: "baseline", name: "every request completed", passed: true, detail: "" }, ...checks],
@@ -105,8 +105,8 @@ test("the built tag must be the one its release names", () => {
 test("numbers are found by path, streams by their count", () => {
   const r = report({ version: "3.4.6", commit: NEW, rps: 5000, overhead: 0.05 }).results;
   assert.equal(valueAt(r, ["baseline", "requests_per_second"]), 5000);
-  assert.equal(valueAt(r, ["streams", { streams: 5000 }, "added_ttfb_ms", "p99"]), 8);
-  assert.equal(valueAt(r, ["streams", { streams: 1000 }, "added_ttfb_ms", "p99"]), null);
+  assert.equal(valueAt(r, ["streams", { streams: 5000 }, "new_stream_added_ttfb_ms", "p50"]), 4);
+  assert.equal(valueAt(r, ["streams", { streams: 1000 }, "new_stream_added_ttfb_ms", "p50"]), null);
   assert.equal(valueAt(r, ["portal", "requests_per_second"]), null);
   assert.equal(valueAt({ baseline: { requests_per_second: "fast" } }, ["baseline", "requests_per_second"]), null);
   assert.equal(median([3, 1, 2]), 2);
@@ -124,6 +124,11 @@ test("a regression is worse past the threshold with the runs apart", () => {
   assert.equal(judge(higher, [100, 101, 99], [120, 121, 119]).regression, false, "faster is no regression");
   assert.equal(judge(lower, [1, 1.1, 0.9], [1.5, 1.4, 1.6]).regression, true);
   assert.equal(judge(lower, [1, 1.1, 0.9], [0.5, 0.4, 0.6]).regression, false);
+  // Real runs of a figure that moves by a quarter between two runs of one release, marked before the ranges counted.
+  const noise = judge(lower, [5.093, 5.824, 5.724], [6.887, 7.261, 8.46]);
+  assert.equal(noise.regression, false, "the medians lie closer together than one release's own runs");
+  assert.ok(noise.change > 0.26);
+  assert.equal(judge(lower, [5.093, 5.824, 5.724], [7.587, 7.961, 9.16]).regression, true, "further apart than that, it is one");
   assert.deepEqual(judge(lower, [], [1]), { baseline: null, version: 1, change: null, regression: false });
   assert.equal(judge(lower, [0, 0, 0], [1, 1, 1]).change, null);
 });
@@ -136,7 +141,7 @@ test("the comparison takes the medians of both releases' runs in their order", (
   assert.equal(rps.baseline, 5000);
   assert.deepEqual(rps.runs.version, [5200, 5300, 5100]);
   assert.equal(rps.regression, false);
-  assert.ok(b.metrics.some((m) => m.scenario === "5,000 streams" && m.name === "Added time to first byte p99" && m.version === 8));
+  assert.ok(b.metrics.some((m) => m.scenario === "5,000 streams" && m.name === "Added time to first byte p50, all open" && m.version === 4));
   assert.ok(!b.metrics.some((m) => m.scenario === "MCP portal"), "a scenario neither release ran has no rows");
   assert.deepEqual(b.regressions, []);
   assert.deepEqual(b.commits, { version: NEW, baseline: OLD });
@@ -151,7 +156,7 @@ test("a slower release is named as a regression", () => {
   const b = compare({ plan, machine, runs: runs([4000, 4100, 3900], [5000, 5050, 4950]) });
   assert.deepEqual(b.regressions, ["Baseline: Requests/s"]);
   const md = markdown(b);
-  assert.match(md, /\| Baseline \| Requests\/s \| 5,000 \| 4,000 \| −20\.0 % \| regression \|/);
+  assert.match(md, /\| Baseline \| Requests\/s \| 5,000 \(4,950 to 5,050\) \| 4,000 \(3,900 to 4,100\) \| −20\.0 % \| regression \|/);
   assert.match(md, /\*\*1 regression past 10 %:\*\* Baseline: Requests\/s\./);
 });
 
