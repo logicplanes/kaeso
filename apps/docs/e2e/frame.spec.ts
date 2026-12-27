@@ -60,14 +60,14 @@ test("the button that brings the navigation back stays while the page scrolls", 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("the navigation opens with its first line on the bar's, wide enough for a finger, and a cross closes it", async ({ page }) => {
+  test("the navigation fills the screen with its first line on the bar's, and a cross closes it", async ({ page }) => {
     await page.goto(PAGE);
     const home = page.getByRole("banner").getByRole("link", { name: "Kaeso documentation home" });
     const [bar, title] = [await box(home), await box(page.getByRole("heading", { level: 1 }))];
     expect(title.x, "the page's text stands on the gutter of the bar").toBe(16);
     await page.getByRole("button", { name: "Open navigation" }).tap();
     const sheet = page.getByRole("dialog", { name: "Navigation" });
-    await expect.poll(() => sheet.boundingBox()).toMatchObject({ x: 0, width: 320 });
+    await expect.poll(() => sheet.boundingBox()).toMatchObject({ x: 0, width: 390 });
     expect(await sheet.getByRole("link", { name: "Kaeso documentation home" }).boundingBox()).toEqual(bar);
     await sheet.getByRole("button", { name: "Close navigation" }).tap();
     await expect(sheet).toBeHidden();

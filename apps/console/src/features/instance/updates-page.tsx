@@ -38,6 +38,7 @@ import { checkErrorText, jobResult, REPOSITORY, starsText, UPDATER_DOCS } from "
 import { installsByItself, manual, manualText, outcomeShown, skipped, updaterInstalls, waitsForAdmin, windowText } from "./update-status";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
+import { usePhone } from "~/shell/use-phone";
 import { showWhatsNew } from "~/shell/whats-new-request";
 import { SavedSelect } from "~/kaeso/saved-select";
 
@@ -541,9 +542,12 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
 function History() {
   const jobs = useInfiniteQuery(updateJobsQuery);
   const rows = useMemo(() => jobs.data?.pages.flatMap((p) => p.data) ?? [], [jobs.data]);
+  const phone = usePhone();
+  const startedBy = (j: UpdateJobView) =>
+    j.automatic ? t("instance.updates.automatically", "Automatically") : (j.started_by?.name ?? t("instance.updates.deletedUser", "Deleted user"));
   // Sized for the longest of en, de and zh-CN with padding ("2026年11月24日 01:05", "Gelöschter Benutzer"); 648px in all,
   // so Started by still fits beside the others in the settings column.
-  const columns = [
+  const all = [
     col.custom(
       { id: "when", header: t("instance.updates.when", "When"), size: 192, priority: 1 },
       (j: UpdateJobView) => j.started_at,
@@ -552,7 +556,20 @@ function History() {
     col.custom(
       { id: "versions", header: t("instance.updates.versions", "Versions"), size: 136, priority: 1, grow: true },
       (j: UpdateJobView) => j,
-      (j: UpdateJobView) => <Text truncate>{t("instance.updates.fromTo", "{from} to {to}", { from: j.from, to: j.to })}</Text>,
+      (j: UpdateJobView) => {
+        const versions = t("instance.updates.fromTo", "{from} to {to}", { from: j.from, to: j.to });
+        if (!phone) return <Text truncate>{versions}</Text>;
+        return (
+          <span className="flex min-w-0 flex-col gap-2">
+            <Text weight="medium" truncate>
+              {versions}
+            </Text>
+            <Text variant="small" tone="secondary" tabular truncate>
+              {formatDate(j.started_at, { time: true })} · {startedBy(j)}
+            </Text>
+          </span>
+        );
+      },
     ),
     col.custom(
       { id: "result", header: t("instance.updates.result", "Result"), size: 152, priority: 1 },
@@ -566,13 +583,10 @@ function History() {
         );
       },
     ),
-    col.custom(
-      { id: "by", header: t("instance.updates.by", "Started by"), size: 168, priority: 2 },
-      (j: UpdateJobView) =>
-        j.automatic ? t("instance.updates.automatically", "Automatically") : (j.started_by?.name ?? t("instance.updates.deletedUser", "Deleted user")),
-      (name: string) => <Text truncate>{name}</Text>,
-    ),
+    col.custom({ id: "by", header: t("instance.updates.by", "Started by"), size: 168, priority: 2 }, startedBy, (name: string) => <Text truncate>{name}</Text>),
   ].map((c) => ({ ...c, enableSorting: false }));
+  // A phone's row says when and by whom under the versions, the result stands at its end.
+  const columns = phone ? all.filter((c) => c.id === "versions" || c.id === "result") : all;
   return (
     <Section
       spacing="settings"
@@ -583,6 +597,7 @@ function History() {
         aria-label={t("instance.updates.history", "History")}
         data={rows}
         columns={columns}
+        listOnPhone
         getRowId={(r) => r.id}
         density="comfortable"
         loading={jobs.isPending}

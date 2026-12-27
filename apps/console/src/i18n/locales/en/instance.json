@@ -251,6 +251,7 @@
   "instance.perDay": "{count} per day",
   "instance.perRequest": "{value} per request",
   "instance.postgresHint": "Users, organizations, keys, settings and usage.",
+  "instance.projectCount": "{count, plural, =0 {No projects} one {# project} other {# projects}}",
   "instance.ratesFailed": "The last fetch failed: {error}",
   "instance.ratesOff": "Kaeso no longer fetches exchange rates",
   "instance.ratesOn": "Kaeso fetches the exchange rates daily",

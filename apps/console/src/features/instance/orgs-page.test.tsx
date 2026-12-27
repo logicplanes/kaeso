@@ -61,14 +61,14 @@ describe("instance organizations list", () => {
     expect(orgQueries()[0]).toEqual({ limit: "100" });
   });
 
-  it("on a phone, says an organization in two lines: its name over how people sign in, and what is wrong over its members", async () => {
+  it("on a phone, says an organization in two lines: its name over its projects, or over what its sign-in requires, and what is wrong over its members", async () => {
     asPhone();
     signedIn();
     orgs([{ ...NORTHWIND, avatar_url: "/avatars/northwind.webp" }, CONTOSO, FABRIKAM, ORPHAN]);
     await renderApp(PATH);
     const row = async (name: RegExp) => await screen.findByRole("row", { name });
     const [contoso, end] = within(await row(/Contoso/)).getAllByRole("gridcell");
-    expect(contoso).toHaveTextContent(/ContosoNone$/);
+    expect(contoso).toHaveTextContent(/Contoso3 projects$/);
     expect(end).toHaveTextContent(/12 members$/);
     expect(end).toHaveTextContent(/delet/i);
     expect(await row(/Orphanage/)).toHaveTextContent("No owner");

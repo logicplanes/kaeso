@@ -239,7 +239,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
   );
 }
 
-/** A phone's row: the organization over how one signs in, and at its end what is not as usual over its members. */
+/** A phone's row: the organization over what its sign-in requires, else its projects; at its end what is not as usual over its members. */
 function phoneColumns() {
   return [
     col.custom(
@@ -253,7 +253,9 @@ function phoneColumns() {
               {o.name}
             </Text>
             <Text variant="small" tone="secondary" truncate>
-              {orgSignIn(o)}
+              {o.require_sso || o.require_2fa
+                ? orgSignIn(o)
+                : t("instance.projectCount", "{count, plural, =0 {No projects} one {# project} other {# projects}}", { count: o.projects })}
             </Text>
           </span>
         </span>
