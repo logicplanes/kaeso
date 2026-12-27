@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { LocaleContext } from "../../i18n/context.js";
 import de from "../../i18n/locales/de.js";
 import zhCN from "../../i18n/locales/zh-CN.js";
-import { AGENT_MODELS, Avatar, agentModel, modelName, useModelName } from "./index.js";
+import { Avatar, agentModel, modelName, useModelName } from "./index.js";
+import { AGENT_MODELS } from "./models.js";
 
 const glyphOf = (el: HTMLElement) => el.querySelector("svg")?.innerHTML;
 

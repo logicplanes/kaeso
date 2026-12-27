@@ -9,10 +9,9 @@ import { BRAND_KEYS } from "./brand-keys.js";
 import type { BrandKind } from "./brand-mark.js";
 import { brandMarks } from "./brands.js";
 import { ProviderBadge } from "./identity.js";
-import { MODEL_MAKERS } from "./model-makers.js";
+import { MAKERS } from "./model-makers.js";
 import { OWN_ICONS } from "./own-drawings.js";
 import { SOURCE_NAMES } from "./source-badge.js";
-import { VENDOR_MARK_KEYS } from "./vendor-mark-keys.js";
 
 type ShownFor = Partial<Record<BrandKind, string[]>>;
 interface Registry {
@@ -66,13 +65,9 @@ describe("brand assets", () => {
 
   it("keeps the name of every maker and source with a mark, or named in words", () => {
     const all = [...registry.marks, ...registry.named];
-    const makers = new Set(Object.values(MODEL_MAKERS).map((maker) => maker.mark));
+    const makers = new Set(Object.values(MAKERS).map((maker) => maker.mark));
     expect(keysOf(all, "maker").filter((key) => !makers.has(key))).toEqual([]);
     expect(keysOf(all, "source").filter((key) => !SOURCE_NAMES[key])).toEqual([]);
-  });
-
-  it("lists the keys of the marks that load by need", () => {
-    expect([...VENDOR_MARK_KEYS].sort()).toEqual([...new Set([...known("provider"), ...known("maker")])].sort());
   });
 
   it("shows an icon and the name of a provider it names in words", async () => {

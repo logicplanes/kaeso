@@ -2,12 +2,12 @@ import { forwardRef, useLayoutEffect, useRef, useState, type ReactNode } from "r
 import { arc as d3arc, pie as d3pie } from "d3-shape";
 import { cn } from "../../utils/cn.js";
 import { useLayoutWidth } from "../../hooks/use-layout-width.js";
-import { englishText, useUiText, type UiText } from "../../i18n/context.js";
+import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import { ChartFrame, Swatch, seriesColors, useTweened, type ChartState } from "./core.js";
 import { Text } from "../text/text.js";
 import type { Slice } from "./share-bar.js";
-import { wholeShares } from "./shares.js";
+import { groupSmall, wholeShares } from "./shares.js";
 
 export type { Slice };
 
@@ -19,23 +19,6 @@ export const KAESO_DONUT_VARIANTS = {
   },
 } as const;
 export const KAESO_DONUT_DEFAULT_VARIANTS = { size: "md" } as const;
-
-export function groupSmall(slices: Slice[], min = 0.02, t: UiText = englishText): Slice[] {
-  const total = slices.reduce((a, s) => a + s.value, 0) || 1;
-  const small = slices.filter((s) => s.value > 0 && s.value / total < min);
-  const big = slices.filter((s) => s.value / total >= min);
-  if (small.length < 2) return [...big, ...small].sort((a, b) => slices.indexOf(a) - slices.indexOf(b));
-  const rest = small.reduce((a, s) => a + s.value, 0);
-  return [
-    ...big,
-    {
-      id: "__other",
-      label: t("donut.other", "Other"),
-      value: rest,
-      color: "var(--k-text-tertiary)",
-    },
-  ];
-}
 
 function useOtherData(identity: string): boolean {
   const [seen, setSeen] = useState(identity);

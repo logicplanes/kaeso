@@ -1,4 +1,6 @@
 import { plainFormatters, type Formatters } from "../../format/index.js";
+import { englishText, type UiText } from "../../i18n/context.js";
+import type { Slice } from "./share-bar.js";
 
 const written = (percent: number, share: number, { formatPercent }: Formatters): string => {
   if (percent === 0 && share > 0) return `<${formatPercent(0.01, 0)}`;
@@ -20,4 +22,21 @@ export function wholeShares(values: number[], f: Formatters = plainFormatters())
     left--;
   }
   return floors.map((percent, i) => written(percent, (values[i] ?? 0) / sum, f));
+}
+
+export function groupSmall(slices: Slice[], min = 0.02, t: UiText = englishText): Slice[] {
+  const total = slices.reduce((a, s) => a + s.value, 0) || 1;
+  const small = slices.filter((s) => s.value > 0 && s.value / total < min);
+  const big = slices.filter((s) => s.value / total >= min);
+  if (small.length < 2) return [...big, ...small].sort((a, b) => slices.indexOf(a) - slices.indexOf(b));
+  const rest = small.reduce((a, s) => a + s.value, 0);
+  return [
+    ...big,
+    {
+      id: "__other",
+      label: t("donut.other", "Other"),
+      value: rest,
+      color: "var(--k-text-tertiary)",
+    },
+  ];
 }

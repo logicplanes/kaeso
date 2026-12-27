@@ -14,7 +14,6 @@ import {
 
 export {
   RELEASE_ART_FLAT_STYLES,
-  RELEASE_ART_STYLES,
   isReleaseArtSpec,
   nextReleaseArt,
   releaseArtGlowName,

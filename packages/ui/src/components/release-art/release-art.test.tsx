@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { art } from "@logicplanes/kaeso-tokens";
 import { ReleaseArt, releaseArtSvg } from "./release-art.js";
 import {
+  RELEASE_ART_STYLES,
   GLOW_LEAST,
   drawReleaseArt,
   isReleaseArtSpec,
@@ -13,7 +14,6 @@ import {
   releaseArtHue,
   serializeArt,
   RELEASE_ART_FLAT_STYLES,
-  RELEASE_ART_STYLES,
   type ArtNode,
   type ReleaseArtSpec,
 } from "./drawing.js";

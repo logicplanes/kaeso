@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { MODEL_MAKERS, modelMaker } from "./model-makers.js";
+import { MAKERS, modelMaker } from "./model-makers.js";
 import { OWN_ICONS } from "./own-drawings.js";
-import { VENDOR_MARK_KEYS } from "./vendor-mark-keys.js";
+import { BRAND_KEYS } from "./brand-keys.js";
 
 const repo = join(__dirname, "../../../../..");
 interface CatalogueModel {
@@ -74,7 +74,8 @@ const registry = JSON.parse(readFileSync(join(repo, "packages/ui/brand-assets.js
   named: { shownFor: { provider?: string[]; maker?: string[] } }[];
 };
 const NAMED_IN_WORDS = new Set(registry.named.flatMap(({ shownFor }) => [...(shownFor.provider ?? []), ...(shownFor.maker ?? [])]));
-const listed = (mark: string) => !!OWN_ICONS[mark] || VENDOR_MARK_KEYS.has(mark) || NAMED_IN_WORDS.has(mark);
+const OWNERS_MARKS = new Set(`${BRAND_KEYS.provider}${BRAND_KEYS.maker}`.match(/\S+/g));
+const listed = (mark: string) => !!OWN_ICONS[mark] || OWNERS_MARKS.has(mark) || NAMED_IN_WORDS.has(mark);
 
 // Namespaces that are part of how a host writes ids, not a maker.
 const HOST_SEGMENTS = new Set(["cf", "accounts", "models", "routers", "fal-ai", "decision-models"]);
@@ -220,9 +221,9 @@ describe("model makers", () => {
   });
 
   it("shows every maker's mark or names it in words, as the registry says, and lists no mark nobody uses", () => {
-    expect(Object.values(MODEL_MAKERS).filter((maker) => !listed(maker.mark))).toEqual([]);
-    const used = new Set([...Object.values(MODEL_MAKERS).map((maker) => maker.mark), ...providers, ...servers]);
-    expect([...VENDOR_MARK_KEYS].filter((mark) => !used.has(mark))).toEqual([]);
+    expect(Object.values(MAKERS).filter((maker) => !listed(maker.mark))).toEqual([]);
+    const used = new Set([...Object.values(MAKERS).map((maker) => maker.mark), ...providers, ...servers]);
+    expect([...OWNERS_MARKS].filter((mark) => !used.has(mark))).toEqual([]);
   });
 
   it("knows a mark or the words for every provider in the shipped catalogue and every inference server a custom provider can run", () => {
@@ -242,7 +243,7 @@ describe("model makers", () => {
   });
 
   it("names a maker for every model of the shipped catalogue whose family names one, and the same one", () => {
-    const makerMark = (name: string | undefined) => Object.values(MODEL_MAKERS).find((maker) => maker.name === name)?.mark;
+    const makerMark = (name: string | undefined) => Object.values(MAKERS).find((maker) => maker.name === name)?.mark;
     // A provider's own model whose id names no maker shows the provider's mark, which is its maker's.
     const ownModel = (m: (typeof models)[number]) => !modelMaker(m.id) && makerMark(familyMaker(m.family)) === m.provider;
     const wrong = models
