@@ -5,7 +5,6 @@ export * from "./components/icon/index.js";
 export * from "./components/kbd/index.js";
 export * from "./components/tooltip/index.js";
 export * from "./components/text/index.js";
-export * from "./components/heading/index.js";
 export * from "./components/link/index.js";
 export * from "./components/code/index.js";
 export * from "./components/logo/index.js";
