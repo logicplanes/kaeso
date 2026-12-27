@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { AppFrame, Link, Separator, TableOfContents, Text } from "@logicplanes/kaeso-ui";
 import { useText } from "~/i18n/text";
 import type { PageLink, PageMeta } from "~/markdown/ast";
@@ -8,21 +8,20 @@ import { usePageTitle } from "~/shell/title";
 import { useInstallAddress, usesAddress, withAddress } from "./install-address";
 import type { LoadedPage } from "./load";
 import { PageActions } from "./page-actions";
+import { useReadingPlace } from "./reading-place";
 
 // Below 1280px, where the list beside the text doesn't fit, a page of three headings or more folds it under its title.
 const FOLDED_CONTENTS = 2;
 
 export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage) {
   usePageTitle(meta.title);
-  useEffect(() => {
-    const id = decodeURIComponent(location.hash.slice(1));
-    if (id) document.getElementById(id)?.scrollIntoView();
-  }, [meta.path]);
+  const body = useRef<HTMLDivElement>(null);
+  useReadingPlace(body, meta.path);
   const address = useInstallAddress();
   const examples = useMemo(() => usesAddress(content.blocks), [content.blocks]);
   const blocks = useMemo(() => (address && examples ? withAddress(content.blocks, address) : content.blocks), [content.blocks, address, examples]);
   return (
-    <AppFrame.Body className="relative">
+    <AppFrame.Body ref={body} className="relative">
       <AppFrame.MenuButton className="absolute top-10 left-12 z-10" />
       <div className="mx-24 mt-24 mb-96 flex justify-center gap-64 md:mx-40 lg:mt-64">
         <article className="max-w-640 min-w-0 flex-1">
