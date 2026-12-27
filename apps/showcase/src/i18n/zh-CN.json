@@ -711,7 +711,6 @@
   "Long lines wrap instead of scrolling sideways: code in a narrow column (a model's response). They break at spaces, never inside a flag or a name unless it is wider than the line. `phone` wraps them only below 640px, with wrapped parts indented, and scrolls from there up.": "长行换行显示，而不是横向滚动：用于窄栏中的代码（模型的回复）。只在空格处换行，不会在参数或名称中间断开，除非它比整行还宽。`phone` 只在 640px 以下换行，续行缩进，更宽时仍横向滚动。",
   "What's new": "新功能",
   "A mark before the word in the same color, e.g. `icons.success` for “Up to date”.": "文字前同色的标记，例如“已是最新”使用 `icons.success`。",
-  "Leave it out: every dialog stands in the middle of the window. The next minor release removes it.": "无需设置：所有对话框都位于窗口正中。下一个次要版本会移除它。",
   "The error message, shown under the control in the danger color; it marks the control invalid and is read out with its description.": "错误消息，以危险色显示在控件下方；它将控件标记为无效，并与其描述一起朗读。",
   "Milliseconds of quiet typing before `onInputValueChange` is called, so a server search runs once per pause, not per keystroke.": "停止输入多少毫秒后才调用 `onInputValueChange`，让服务器搜索每次停顿只运行一次，而不是每次按键都运行。",
   "Choices for the value menu: past 8 it gets a search field, past 50 it opens a fast searchable list grouped by each choice's `group`, such as models by provider.": "值菜单的选项：超过 8 个时带搜索框，超过 50 个时打开快速可搜索的列表，并按每个选项的 `group` 分组，例如按服务商分组的模型。",

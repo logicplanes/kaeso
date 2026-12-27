@@ -1402,23 +1402,16 @@ describe("StepDialog", () => {
   });
 });
 
-describe("Dialog anchor", () => {
-  it("stands in the middle of the window, and with anchor top on a line of its own", () => {
-    const { rerender } = render(
+describe("a dialog's place", () => {
+  it("is the middle of the window", () => {
+    render(
       <Dialog open title="Rename key">
         <p>Body</p>
       </Dialog>,
     );
-    expect(screen.getByRole("dialog").parentElement).not.toHaveClass("dialog-line");
-    rerender(
-      <Dialog open anchor="top" title="Rename key">
-        <p>Body</p>
-      </Dialog>,
-    );
-    expect(screen.getByRole("dialog").parentElement).toHaveClass("dialog-line");
-    expect(screen.getByRole("dialog").parentElement!.style.getPropertyValue("--k-head")).toBe("");
+    expect(screen.getByRole("dialog").parentElement).toHaveClass("dialog-middle");
   });
-  it("is in the middle for a question too", () => {
+  it("is the middle for a question too", () => {
     render(<AlertDialog open title="Delete this key?" description="Apps that use it stop working." confirmLabel="Delete key" onConfirm={() => undefined} />);
     expect(screen.getByRole("alertdialog").parentElement).toHaveClass("dialog-middle");
   });

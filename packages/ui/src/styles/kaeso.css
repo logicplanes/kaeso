@@ -2642,10 +2642,6 @@
     flex: var(--k-head, 1);
   }
 }
-/* The room over one that has its head a sixth down the window whatever its height. */
-@utility dialog-line {
-  --k-head: 0 1 calc(16vh - 24px);
-}
 
 @utility sheet-limits-x {
   max-width: min(var(--k-sheet-most, 100vw), 100vw - var(--k-sheet-start, 8px) - 8px);

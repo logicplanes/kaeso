@@ -25,7 +25,6 @@ export const docs = {
     description:
       "A window over the page that asks for one thing or shows one: its title, one sentence, the content, and at its foot Cancel and the button that does it. With `submitLabel` it draws that foot itself: the button works while `busy`, is off while there is a `blockedReason`, and Enter in a single-line field, or ⌘/Ctrl+Enter anywhere, does the same; pressed too early, the reason stands beside the buttons and is read out. One that only shows something needs no foot, since the close circle closes it. It stands in the middle of the window, also while its content loads; once somebody has used it, its head holds still and it grows and shrinks downwards. While somebody searches in a list in it (a search field) it keeps its height. With another title it shows another page, which stands in the middle again. The body scrolls between the head and the foot when it is taller than the window, with a line where it goes on. The focus goes to the first field, also to one that loads after the dialog has opened, and back to what opened it. Its content unmounts once it has closed; state kept beside it, like a field, a step or a secret, goes in a component inside a DialogScope. On a phone it rises from the foot of the screen.",
     props: {
-      anchor: "Leave it out: every dialog stands in the middle of the window. The next minor release removes it.",
       blockedReason:
         'What is missing before the dialog can be sent: "Give the project a name". While there is one, the button of `submitLabel` is off and says it, and Enter shows it at the foot instead of calling `onSubmit`. Null or undefined once nothing is missing.',
       busy: "Keeps the dialog open while work it started is underway: Escape, a press outside, the close circle, Dialog.Close, Enter and ⌘Enter do nothing, so a request is never abandoned or sent twice.",
@@ -67,7 +66,6 @@ export const docs = {
     description:
       "Deprecated: the next minor release removes it. A StepDialog whose steps aren't counted does the same, with `step` for the layer shown. A stacked dialog: a second layer slides over the first (add model → review values); Back returns, and Escape closes the dialog from any layer. The layers below stay as they were. Back, the title and the close circle stand on one line, with Back from the second layer on. Moving to a layer puts the focus on its first field, or its primary action; Back returns it to the control that opened the layer, scrolled where it was. Enter in a single-line field and ⌘/Ctrl+Enter call onSubmit on every layer.",
     props: {
-      anchor: "Leave it out: every dialog stands in the middle of the window. The next minor release removes it.",
       busy: "Keeps the dialog open while work it started is underway: Escape, a press outside, the close circle, Dialog.Close, Enter and ⌘Enter do nothing, so a request is never abandoned or sent twice.",
       defaultOpen: "Whether it starts open, when the component keeps its own state.",
       hideClose: "Hide the close circle (rare).",
