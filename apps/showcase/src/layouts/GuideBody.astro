@@ -1,38 +1,37 @@
 ---
-import { docsText } from "~/lib/locale";
-import { docsLangOf } from "~/lib/languages";
+import Contents from "~/components/Contents";
+import Steps from "./Steps.astro";
 interface Props {
+  path: string;
   title: string;
   description?: string | undefined;
   toc: [string, string][];
   wide?: boolean | undefined;
 }
-const { title, description, toc, wide = false } = Astro.props;
-const lang = docsLangOf(Astro.params.lang);
+const { path, title, description, toc, wide = false } = Astro.props;
 ---
 
-<div class="mx-auto flex w-full max-w-docs gap-48 px-gutter pt-40 pb-96 md:px-40">
+<div class="mx-auto flex w-full max-w-960 gap-48 px-gutter pt-40 pb-40 md:px-40">
   <article class="min-w-0 flex-1">
     <header class="flex flex-col gap-12">
       <h1 class="text-title-lg font-semibold text-fg text-balance">{title}</h1>
       {description && <p class="max-w-prose text-body-lg font-regular text-fg-secondary text-pretty">{description}</p>}
     </header>
+    {toc.length > 1 && (
+      <div class="mt-20 xl:hidden">
+        <Contents client:idle items={toc.map(([id, label]) => ({ id, label }))} folded />
+      </div>
+    )}
     <div class:list={["mt-32", wide ? "k-guide-wide" : "prose-k"]}>
       <slot />
     </div>
+    <Steps path={path} />
   </article>
   {toc.length > 1 && (
-    <aside class="hidden w-200 shrink-0 xl:block" aria-labelledby="toc">
-      <nav class="sticky top-40 flex flex-col gap-2">
-        <span id="toc" class="mb-8 text-caption font-medium text-fg-secondary">
-          {docsText(lang, "On this page")}
-        </span>
-        {toc.map(([id, label]) => (
-          <a href={`#${id}`} class="relative rounded-code py-4 pl-12 text-small text-fg-secondary transition-control hover:text-fg focus-ring">
-            {label}
-          </a>
-        ))}
-      </nav>
-    </aside>
+    <div class="hidden w-200 shrink-0 xl:block">
+      <div class="sticky top-40">
+        <Contents client:idle items={toc.map(([id, label]) => ({ id, label }))} />
+      </div>
+    </div>
   )}
 </div>

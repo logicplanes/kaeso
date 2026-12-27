@@ -1,0 +1,28 @@
+---
+import { Link } from "@logicplanes/kaeso-ui";
+import { docsText } from "~/lib/locale";
+import { docsLangOf, localizedPath } from "~/lib/languages";
+import { steps } from "~/lib/nav";
+interface Props {
+  /** The page's address without its language. */
+  path: string;
+}
+const lang = docsLangOf(Astro.params.lang);
+const t = (s: string) => docsText(lang, s);
+const { before, after } = steps(lang, localizedPath(lang, Astro.props.path));
+---
+
+{(before || after) && (
+  <nav aria-label={t("Previous and next page")} class="mt-80 grid grid-cols-2 gap-12">
+    {[before, after].map((page, i) => (
+      <div class="flex min-w-0">
+        {page && (
+          <Link href={page.href} variant="card" rel={i ? "next" : "prev"} className={`w-full min-w-0 ${i ? "items-end text-right" : "items-start"}`}>
+            <span class="text-small font-regular text-fg-secondary">{i ? t("Next") : t("Previous")}</span>{" "}
+            <span class="max-w-full wrap-break-word">{page.title}</span>
+          </Link>
+        )}
+      </div>
+    ))}
+  </nav>
+)}

@@ -4,6 +4,9 @@ description: Das Paket installieren, das Stylesheet einmal importieren und die T
 ---
 
 import CodeView from "~/components/CodeView.astro";
+import InstallCommand from "~/components/InstallCommand";
+import { FirstScreen } from "~/guides/code/first-screen";
+import firstScreen from "~/guides/code/first-screen.tsx?raw";
 import providers from "~/guides/code/providers.tsx?raw";
 import themeInVite from "~/guides/code/theme-in-vite.ts.txt?raw";
 import clientComponent from "~/guides/code/client-component.tsx?raw";
@@ -15,13 +18,15 @@ import routerLink from "~/guides/code/router-link.tsx.txt?raw";
 
 `@logicplanes/kaeso-ui` bringt `@logicplanes/kaeso-tokens` mit; beide erscheinen gemeinsam und immer mit derselben Version. React 19 ist eine Peer-Abhängigkeit.
 
-<CodeView lang="bash" code={`pnpm add @logicplanes/kaeso-ui react react-dom`} />
+<InstallCommand client:idle packages="@logicplanes/kaeso-ui react react-dom" />
 
 ## Styles
 
-Mit Tailwind CSS v4 den Tailwind-Einstieg der Bibliothek nach Tailwind selbst importieren. Er bringt die Tokens, das Theme, in dem nur Token-Werte existieren, die Schriften und die Komponentenstile mit und lässt Tailwind die Bibliothek durchsuchen. Bis Inter da ist, steht Text in Arial, Liberation Sans oder Roboto, skaliert auf die Breiten von Inter (`Inter Fallback`, `Inter Fallback Roboto`); so verschiebt sich dann nichts, und es wird nichts zusätzlich geladen.
+Mit Tailwind CSS v4 den Tailwind-Einstieg der Bibliothek nach Tailwind selbst importieren. Er bringt die Tokens, das Theme, in dem nur Token-Werte existieren, die Schriften und die Komponentenstile mit und lässt Tailwind die Bibliothek durchsuchen.
 
 <CodeView lang="css" code={`@import "tailwindcss";\n@import "@logicplanes/kaeso-ui/tailwind.css";`} />
+
+Bis Inter geladen ist, steht Text in einer Schrift des Systems, skaliert auf die Breiten von Inter; so verschiebt sich nichts, wenn sie kommt.
 
 Ohne Tailwind stattdessen das vorgefertigte Stylesheet importieren. Es enthält die Klassen, die die Bibliothek selbst nutzt; die Layout-Klassen der Beispiele wie `h-480` oder `max-w-640` brauchen Tailwind oder eigene Styles.
 
@@ -36,6 +41,16 @@ Das Theme-Skript in den Kopf des Dokuments setzen, damit schon das erste Bild da
 In einer Vite-App ist `index.html` das Dokument. Ein Plugin aus einer Zeile schreibt das Skript hinein; die Provider umschließen Ihre App:
 
 <CodeView code={themeInVite} />
+
+## Ein erster Bildschirm
+
+Ein Feld, ein Button und eine Meldung. Sehen sie so aus, ist alles an seinem Platz:
+
+<div class="mt-12 overflow-hidden rounded-group shadow-frame k-frame">
+  <FirstScreen client:visible />
+</div>
+
+<CodeView code={firstScreen} />
 
 ## Server-Komponenten
 

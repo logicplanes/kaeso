@@ -1,6 +1,7 @@
 import { demos } from "./demos";
 import families from "./families.json";
 import { localizedPath, type DocsLang } from "./languages";
+import { docsText } from "./locale";
 
 export interface NavItem {
   title: string;
@@ -33,6 +34,16 @@ const byFamily: NavSection[] = families.map((family) => ({ title: family, items:
 export function sections(lang: DocsLang): NavSection[] {
   const local = (items: NavItem[]) => items.map((it) => ({ ...it, href: it.external ? kaesoApp(lang, it.href) : localizedPath(lang, it.href) }));
   return [{ title: "Overview", items: local(overview) }, ...byFamily.map((s) => ({ ...s, items: local(s.items) }))];
+}
+
+/** The page before this one and the one after it, in the menu's order, named in the page's language. */
+export function steps(lang: DocsLang, here: string): { before?: NavItem | undefined; after?: NavItem | undefined } {
+  const [start, ...families] = sections(lang);
+  const pages = [...(start?.items ?? []).map((it) => ({ ...it, title: docsText(lang, it.title) })), ...families.flatMap((s) => s.items)].filter(
+    (it) => !it.external,
+  );
+  const at = pages.findIndex((it) => it.href === here);
+  return at < 0 ? {} : { before: pages[at - 1], after: pages[at + 1] };
 }
 
 export const GITHUB = "https://github.com/logicplanes/kaeso";

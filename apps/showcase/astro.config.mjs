@@ -1,9 +1,10 @@
 import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
 import mdx from "@astrojs/mdx";
-import { unified } from "@astrojs/markdown-remark";
+import { rehypeHeadingIds, unified } from "@astrojs/markdown-remark";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
+import { headingLinks } from "./scripts/heading-links.mjs";
 import { localizedHeadingIds } from "./scripts/localized-heading-ids.mjs";
 import { folderIndexes } from "./scripts/folder-indexes.mjs";
 import { sitemap } from "./scripts/sitemap.mjs";
@@ -23,7 +24,7 @@ export default defineConfig({
   integrations: [react(), mdx(), folderIndexes(), sitemap(), contentSecurityPolicy()],
   markdown: {
     syntaxHighlight: false,
-    processor: unified({ rehypePlugins: [localizedHeadingIds] }),
+    processor: unified({ rehypePlugins: [localizedHeadingIds, rehypeHeadingIds, headingLinks] }),
   },
   devToolbar: { enabled: false },
   prefetch: { prefetchAll: true, defaultStrategy: "hover" },

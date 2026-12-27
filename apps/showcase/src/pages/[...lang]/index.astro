@@ -1,7 +1,10 @@
 ---
-import { Icon, icons } from "@logicplanes/kaeso-ui";
+import { Icon, icons, type IconName } from "@logicplanes/kaeso-ui";
 import Shell from "~/layouts/Shell.astro";
 import ComponentGrid from "~/components/ComponentGrid";
+import HomeScene from "~/components/HomeScene";
+import InstallLine from "~/components/InstallLine";
+import iconList from "~/generated/icons.json";
 import { GITHUB, components, kaesoApp } from "~/lib/nav";
 import ui from "../../../../../packages/ui/package.json";
 import { docsText, prepareDocsPage } from "~/lib/locale";
@@ -10,38 +13,73 @@ import { languagePaths, localizedPath } from "~/lib/languages";
 export const getStaticPaths = languagePaths;
 const lang = await prepareDocsPage(Astro.params.lang);
 const t = (s: string) => docsText(lang, s);
-const count = components.length;
+const claim = "The React components Kaeso is made of: white or black, calm, for tools people work in all day.";
+// One row of the icons people meet most; a name that leaves the library leaves the row.
+const row =
+  "key model usage limit project members agent route tools playground guardrail requestLog add edit copy delete search filter download settings".split(" ");
+const shownIcons = iconList.filter((icon) => row.includes(icon.name)).sort((a, b) => row.indexOf(a.name) - row.indexOf(b.name));
+const quiet = "relative rounded-code text-body font-medium text-fg-secondary transition-control tap-target hover:text-fg focus-ring";
 ---
 
-<Shell title="Kaeso UI" description="Kaeso's UI library: pure white and pure black, pill controls, a monochrome interface." path="/">
-  <header class="sticky top-0 z-10 flex h-52 items-center justify-between gap-16 bg-panel pr-16 pl-24 hairline-b-strong k-bar">
-    <h1 class="flex min-w-0 items-baseline gap-8 text-body font-medium text-fg">
-      <span>{t("Components")}</span>
-      <span class="text-caption font-regular text-fg-tertiary tabular">{count}</span>
-    </h1>
-    <div class="flex items-center gap-4">
-      <a
-        href={kaesoApp(lang, `/changelog/${ui.version}`)}
-        class="hidden h-32 items-center rounded-pill px-10 mono text-small text-fg-secondary transition-control hover:text-fg focus-ring sm:inline-flex md:hidden lg:inline-flex"
-      >
-        @logicplanes/kaeso-ui v{ui.version}
-      </a>
-      <a
-        href={localizedPath(lang, "/installation")}
-        class="inline-flex h-32 items-center rounded-pill px-12 text-body font-medium material-ghost transition-control focus-ring"
-      >
-        {t("Get started")}
-      </a>
-      <a
-        href={GITHUB}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex h-32 items-center gap-6 rounded-pill px-12 text-body font-medium material-ghost transition-control focus-ring"
-      >
-        GitHub
-        <Icon icon={icons.externalLink} size="xs" />
-      </a>
+<Shell title="Kaeso UI" description={claim} path="/">
+  <div class="mx-auto w-full max-w-docs px-gutter pt-48 md:px-40 lg:pt-64">
+    <header class="flex flex-col items-start">
+      <h1 class="text-display font-semibold text-fg">Kaeso UI</h1>
+      <p class="mt-12 max-w-560 text-body-lg font-regular text-fg-secondary text-pretty">{t(claim)}</p>
+      <div class="mt-24 flex max-w-full flex-wrap items-center gap-12">
+        <a
+          href={localizedPath(lang, "/installation")}
+          class="inline-flex h-36 items-center rounded-pill px-16 text-body font-medium material-primary transition-control focus-ring"
+        >
+          {t("Get started")}
+        </a>
+        <InstallLine client:idle />
+      </div>
+      <p class="mt-20 flex flex-wrap gap-x-20 gap-y-12">
+        <a href={kaesoApp(lang, `/changelog/${ui.version}`)} class={quiet}>
+          {t("Version {version}").replace("{version}", ui.version)}
+        </a>
+        <a href={GITHUB} target="_blank" rel="noopener noreferrer" class={`inline-flex items-center gap-4 ${quiet}`}>
+          GitHub
+          <Icon icon={icons.externalLink} size="xs" />
+        </a>
+        <a href={localizedPath(lang, "/for-agents")} class={quiet}>
+          {t("For agents")}
+        </a>
+      </p>
+    </header>
+    <section aria-label={t("An example: a view built with it")} class="mt-40">
+      <HomeScene client:load />
+    </section>
+    <section aria-labelledby="icons" class="mt-56">
+      <div class="flex items-baseline justify-between gap-16">
+        <h2 id="icons" class="text-title-sm font-semibold text-fg">
+          {t("Icons")}
+        </h2>
+        <a href={localizedPath(lang, "/icons")} class={quiet}>
+          {t("All {count}").replace("{count}", String(iconList.length))}
+        </a>
+      </div>
+      <ul class="k-icon-row mt-12">
+        {shownIcons.map((icon) => (
+          <li>
+            <a
+              href={`${localizedPath(lang, "/icons")}#${icon.name}`}
+              aria-label={`${icon.name}: ${t(icon.says)}`}
+              class="flex size-44 items-center justify-center rounded-group text-fg transition-control hover:bg-fill-1 active:bg-fill-2 focus-ring-inset"
+            >
+              <Icon icon={icons[icon.name as IconName]} size="lg" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+    <h2 class="mt-56 mb-20 flex items-baseline gap-8 text-title-sm font-semibold text-fg">
+      {t("Components")}
+      <span class="text-body font-regular text-fg-secondary tabular">{components.length}</span>
+    </h2>
+    <div class="-mx-16 bg-line py-1 sm:-mx-24">
+      <ComponentGrid client:visible />
     </div>
-  </header>
-  <ComponentGrid client:load />
+  </div>
 </Shell>

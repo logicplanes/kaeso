@@ -1,5 +1,6 @@
 ---
 import Shell from "~/layouts/Shell.astro";
+import Steps from "~/layouts/Steps.astro";
 import IconBrowser from "~/components/IconBrowser";
 import list from "~/generated/icons.json";
 import de from "~/i18n/de.json";
@@ -24,11 +25,12 @@ const description = "Kaeso's own icons: one for each thing, action and state, an
 ---
 
 <Shell title="Icons" description={description} path="/icons">
-  <article class="mx-auto w-full max-w-docs px-gutter pt-40 pb-96 md:px-40">
+  <article class="mx-auto w-full max-w-docs px-gutter pt-40 pb-40 md:px-40">
     <header class="mb-20 flex flex-col gap-12">
       <h1 class="text-title-lg font-semibold text-fg text-balance">{t("Icons")}</h1>
       <p class="max-w-prose text-body-lg font-regular text-fg-secondary text-pretty">{t(description)}</p>
     </header>
     <IconBrowser client:load groups={groups} />
+    <Steps path="/icons" />
   </article>
 </Shell>

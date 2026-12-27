@@ -267,7 +267,7 @@ test("a page opened after going back starts at its top, and stays there on the w
 test("going back from a heading of the page leads to where one had been reading", async ({ page }) => {
   const panel = page.locator("#k-panel");
   await open(page, "/theming");
-  const headings = page.locator("aside").getByRole("link");
+  const headings = page.getByRole("navigation", { name: "On this page" }).filter({ visible: true }).getByRole("link");
   await headings.nth(2).click();
   await expect.poll(() => scrolled(panel)).toBeGreaterThan(0);
   await settle(page);

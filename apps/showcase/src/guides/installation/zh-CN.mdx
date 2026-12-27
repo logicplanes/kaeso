@@ -4,6 +4,9 @@ description: 安装软件包，导入一次样式表，并在根部挂载主题�
 ---
 
 import CodeView from "~/components/CodeView.astro";
+import InstallCommand from "~/components/InstallCommand";
+import { FirstScreen } from "~/guides/code/first-screen";
+import firstScreen from "~/guides/code/first-screen.tsx?raw";
 import providers from "~/guides/code/providers.tsx?raw";
 import themeInVite from "~/guides/code/theme-in-vite.ts.txt?raw";
 import clientComponent from "~/guides/code/client-component.tsx?raw";
@@ -15,13 +18,15 @@ import routerLink from "~/guides/code/router-link.tsx.txt?raw";
 
 `@logicplanes/kaeso-ui` 会一并带上 `@logicplanes/kaeso-tokens`；两者同时发布，版本始终一致。React 19 是对等依赖。
 
-<CodeView lang="bash" code={`pnpm add @logicplanes/kaeso-ui react react-dom`} />
+<InstallCommand client:idle packages="@logicplanes/kaeso-ui react react-dom" />
 
 ## 样式
 
-使用 Tailwind CSS v4 时，在 Tailwind 本身之后导入组件库的 Tailwind 入口。它包含令牌、只存在令牌值的主题、字体和组件样式，并让 Tailwind 扫描组件库。在 Inter 加载完成之前，文字以按 Inter 字宽缩放的 Arial、Liberation Sans 或 Roboto 显示（`Inter Fallback`、`Inter Fallback Roboto`），因此加载后内容不会移动，也无需额外下载。
+使用 Tailwind CSS v4 时，在 Tailwind 本身之后导入组件库的 Tailwind 入口。它包含令牌、只存在令牌值的主题、字体和组件样式，并让 Tailwind 扫描组件库。
 
 <CodeView lang="css" code={`@import "tailwindcss";\n@import "@logicplanes/kaeso-ui/tailwind.css";`} />
+
+在 Inter 加载完成之前，文字以系统字体显示，并按 Inter 的字宽缩放，因此加载后内容不会移动。
 
 不使用 Tailwind 时，改为导入预构建的样式表。它只包含库自身使用的类；示例中的 `h-480`、`max-w-640` 等布局类需要 Tailwind 或您自己的样式。
 
@@ -36,6 +41,16 @@ import routerLink from "~/guides/code/router-link.tsx.txt?raw";
 在 Vite 应用中，文档就是 `index.html`。用一行插件把脚本写入其中，再用各个 Provider 包住您的应用：
 
 <CodeView code={themeInVite} />
+
+## 第一个界面
+
+一个输入框、一个按钮和一条消息。如果它们看起来像这样，就说明一切就绪：
+
+<div class="mt-12 overflow-hidden rounded-group shadow-frame k-frame">
+  <FirstScreen client:visible />
+</div>
+
+<CodeView code={firstScreen} />
 
 ## 服务器组件
 
