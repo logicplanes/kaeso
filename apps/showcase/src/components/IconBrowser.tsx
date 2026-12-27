@@ -164,7 +164,7 @@ function Browser({ groups }: { groups: IconGroup[] }) {
                       if (!matchMedia(BESIDE).matches) setSheet(true);
                     }}
                     className={cn(
-                      "flex h-96 min-w-0 scroll-my-64 cursor-pointer flex-col items-center gap-12 rounded-group px-4 pt-24 text-fg transition-control focus-ring-inset",
+                      "flex h-96 k-icon min-w-0 cursor-pointer flex-col items-center gap-12 rounded-group px-4 pt-24 text-fg transition-control focus-ring-inset",
                       icon === chosen && picked ? "bg-fill-2 hover:bg-fill-3" : "hover:bg-fill-1 active:bg-fill-2",
                       icon === chosen && "lg:bg-fill-2 lg:hover:bg-fill-3",
                     )}

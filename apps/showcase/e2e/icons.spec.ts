@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { readIcons } from "../scripts/icon-list.mjs";
 import { open } from "./support";
 
-const names = (JSON.parse(readFileSync(fileURLToPath(new URL("../src/generated/icons.json", import.meta.url)), "utf8")) as { name: string }[]).map(
-  (i) => i.name,
-);
+// Read from the sources: where these tests run, there is only the finished site, not what its build generated on the way.
+const names = readIcons(fileURLToPath(new URL("..", import.meta.url))).icons.map((icon: { name: string }) => icon.name);
 const icon = (page: Page, name: string) => page.locator(`[role=radio]#${name}`);
 const all = (page: Page) => page.locator("main section [role=radio]");
 const details = (page: Page) => page.getByRole("complementary", { name: "The chosen icon" });
