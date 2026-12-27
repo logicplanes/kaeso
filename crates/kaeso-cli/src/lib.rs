@@ -15,6 +15,7 @@ pub mod local;
 pub mod oauth;
 pub mod output;
 pub mod paths;
+pub mod programs;
 pub mod release;
 pub mod resources;
 pub mod setup;
@@ -47,8 +48,9 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
             .filter(|chosen| !chosen.trim().is_empty())
             .cloned(),
         stop: stop::Stop::default(),
+        steps: local::Steps::default(),
     };
-    let mut ends = stop::Ends::listen(local::changes_an_install(matches));
+    let mut ends = stop::Ends::listen(local::changes_an_install(matches), out.events);
     let mut command = std::pin::pin!(commands::run(&ctx, matches));
     tokio::select! {
         reply = &mut command => return reply,
@@ -57,7 +59,11 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
     if local::ends_with_interrupt(matches) {
         return Ok(output::Reply::nothing());
     }
-    if !ctx.stop.ask() {
+    let ends_by_itself = ctx.stop.ask();
+    if out.events {
+        local::interrupt_docker();
+    }
+    if !ends_by_itself {
         return Err(stop::stopped());
     }
     // The command finishes or takes back the step it is in; a second Ctrl+C doesn't wait.
@@ -89,12 +95,17 @@ pub fn main() -> ExitCode {
             return ExitCode::from(Code::Usage.exit());
         }
         Err(e) => {
-            let json = std::env::args().any(|arg| arg == "--json");
-            Out::detect(json).fail(&cli::refused(&e));
+            let args: Vec<String> = std::env::args().collect();
+            let json = args.iter().any(|arg| arg == "--json");
+            Out::detect(json, cli::asks_for_events(&args)).fail(&cli::refused(&e));
             return ExitCode::from(Code::Usage.exit());
         }
     };
-    let out = Out::detect(matches.get_flag(cli::JSON));
+    let out = Out::detect(matches.get_flag(cli::JSON), cli::wants_events(&matches));
+    if let Err(failure) = cli::events_fit(&matches) {
+        out.fail(&failure);
+        return ExitCode::from(failure.code.exit());
+    }
     output::watched(!out.json && std::io::stderr().is_terminal());
     status::remember_local_offset();
     let runtime = match tokio::runtime::Builder::new_current_thread()

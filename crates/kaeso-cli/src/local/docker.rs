@@ -1,19 +1,36 @@
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::Command;
 
-use crate::error::{Code, Failure, Outcome};
+use crate::commands::Ctx;
+use crate::error::{Code, Failure, Outcome, Reason};
 use crate::i18n::tr;
 use crate::output::Out;
+use crate::programs;
+
+use super::engine;
+use super::pull::Line;
+use super::steps::Step;
 
 const COMPOSE_MAJOR: u64 = 2;
 const COMPOSE_MINOR: u64 = 24;
 // The documented minimum is 4 GB; Docker reports a little less than the machine has.
 const LOW_MEMORY: u64 = 3_500_000_000;
+// The images take about 2 GB and the databases grow from there.
+pub(super) const NEEDED: u64 = 5_000_000_000;
+// Before 28.0.0 a port published on 127.0.0.1 took packets routed from a neighbour on the LAN:
+// https://docs.docker.com/engine/release-notes/28/#2800
+const LOOPBACK_ENGINE: u64 = 28;
+// Docker answers within a second, unless its machine is busy; one that hangs never does.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct Ran {
@@ -35,6 +52,8 @@ impl Ran {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Engine {
     pub(super) version: String,
+    // As images name it.
+    pub(super) architecture: String,
     pub(super) desktop: bool,
     pub(super) root: String,
     pub(super) rootless: bool,
@@ -62,8 +81,79 @@ fn from_the_shell(name: &OsStr) -> bool {
         || name == "DOCKER_SOCKET"
 }
 
+// A program that watches the command cancels it without a terminal, whose Ctrl+C would reach every
+// Docker command with its plugins. So each then runs in a process group of its own, and its number
+// is kept until it has ended.
+static CANCELS_THEM: AtomicBool = AtomicBool::new(false);
+static RUNNING: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
+
+pub(super) fn cancel_with_the_command(on: bool) {
+    CANCELS_THEM.store(on, Ordering::Relaxed);
+}
+
+struct Runs(Option<u32>);
+
+impl Runs {
+    fn now(child: &tokio::process::Child) -> Runs {
+        let id = child.id().filter(|_| CANCELS_THEM.load(Ordering::Relaxed));
+        if let Some(id) = id {
+            RUNNING
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(id);
+        }
+        Runs(id)
+    }
+}
+
+impl Drop for Runs {
+    fn drop(&mut self) {
+        if let Some(id) = self.0 {
+            RUNNING
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&id);
+        }
+    }
+}
+
+// What Ctrl+C on a terminal does to them.
+pub fn interrupt() {
+    let running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+    for id in running.iter() {
+        #[cfg(unix)]
+        if let Some(group) = i32::try_from(*id)
+            .ok()
+            .and_then(rustix::process::Pid::from_raw)
+        {
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::INT);
+        }
+        #[cfg(not(unix))]
+        {
+            let mut command = std::process::Command::new("taskkill");
+            programs::unseen(&mut command);
+            let _ = command
+                .args(["/T", "/F", "/PID", &id.to_string()])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+    }
+}
+
+pub(super) fn program(program: impl AsRef<OsStr>) -> Command {
+    let mut command = Command::new(program);
+    programs::of_the_system(command.as_std_mut());
+    if let Some(path) = &engine::place().path {
+        command.env("PATH", path);
+    }
+    command.kill_on_drop(true);
+    command
+}
+
 fn command(dir: Option<&Path>) -> Command {
-    let mut command = Command::new("docker");
+    let mut command = program(&engine::place().docker);
     for (name, _) in std::env::vars_os() {
         if from_the_shell(&name) {
             command.env_remove(name);
@@ -72,7 +162,6 @@ fn command(dir: Option<&Path>) -> Command {
     if let Some(dir) = dir {
         command.current_dir(dir);
     }
-    command.kill_on_drop(true);
     command
 }
 
@@ -96,6 +185,7 @@ pub(super) fn missing() -> Failure {
         "未安装 Docker，而本地 Kaeso 需要在其中运行。"
     ))
     .hint(hint)
+    .because(Reason::DockerMissing)
 }
 
 fn spawn_failure(e: &std::io::Error) -> Failure {
@@ -114,23 +204,36 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    output(command(dir), args).await
+    output(command(dir), args, CANCELS_THEM.load(Ordering::Relaxed)).await
 }
 
-// Compose says on standard error what it does, line by line.
-pub(super) async fn run_heard<I, S>(dir: &Path, args: I, hear: impl Fn(&str)) -> Outcome<Ran>
+// `None` when Docker didn't answer in time.
+pub(super) async fn run_within<I, S>(limit: Duration, args: I) -> Outcome<Option<Ran>>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    match tokio::time::timeout(limit, run(None, args)).await {
+        Ok(ran) => ran.map(Some),
+        Err(_) => Ok(None),
+    }
+}
+
+// Compose says on standard error what it does, line by line: as JSON where it reads
+// COMPOSE_PROGRESS, as text before that.
+pub(super) async fn run_heard<I, S>(dir: &Path, args: I, hear: impl Fn(&Line)) -> Outcome<Ran>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
     let failed = |e: std::io::Error| spawn_failure(&e);
-    let mut child = command(Some(dir))
+    let mut command = command(Some(dir));
+    command
         .args(args)
-        .stdin(Stdio::null())
+        .env("COMPOSE_PROGRESS", "json")
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(failed)?;
+        .stderr(Stdio::piped());
+    let (mut child, _runs) = spawned(command, CANCELS_THEM.load(Ordering::Relaxed))?;
     let (mut out, mut err) = (Vec::new(), String::new());
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
@@ -147,9 +250,12 @@ where
         let mut stderr = BufReader::new(stderr);
         let mut line = Vec::new();
         while stderr.read_until(b'\n', &mut line).await? > 0 {
-            let text = String::from_utf8_lossy(&line);
-            hear(&text);
-            err.push_str(&text);
+            let heard = Line::read(&String::from_utf8_lossy(&line));
+            hear(&heard);
+            if !heard.is_a_layer() {
+                err.push_str(&heard.text());
+                err.push('\n');
+            }
             line.clear();
         }
         Ok(())
@@ -170,25 +276,47 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let command = command(None);
-    #[cfg(unix)]
-    let command = {
-        let mut command = command;
-        command.process_group(0);
-        command
-    };
-    output(command, args).await
+    let mut command = command(None);
+    in_a_group(&mut command);
+    output(command, args, false).await
 }
 
-async fn output<I, S>(mut command: Command, args: I) -> Outcome<Ran>
+fn in_a_group(command: &mut Command) {
+    #[cfg(unix)]
+    command.process_group(0);
+    #[cfg(not(unix))]
+    let _ = command;
+}
+
+fn spawned(mut command: Command, cancels: bool) -> Outcome<(tokio::process::Child, Runs)> {
+    if cancels {
+        in_a_group(&mut command);
+    }
+    programs::unseen(command.as_std_mut());
+    let child = command
+        .stdin(Stdio::null())
+        .spawn()
+        .map_err(|e| spawn_failure(&e))?;
+    let runs = if cancels {
+        Runs::now(&child)
+    } else {
+        Runs(None)
+    };
+    Ok((child, runs))
+}
+
+pub(super) async fn output<I, S>(mut command: Command, args: I, cancels: bool) -> Outcome<Ran>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let output = command
+    command
         .args(args)
-        .stdin(Stdio::null())
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let (child, _runs) = spawned(command, cancels)?;
+    let output = child
+        .wait_with_output()
         .await
         .map_err(|e| spawn_failure(&e))?;
     Ok(Ran {
@@ -274,7 +402,7 @@ pub(super) fn unreadable(said: &str) -> Failure {
     )
 }
 
-fn not_running() -> Failure {
+pub(super) fn not_running() -> Failure {
     let hint = if cfg!(target_os = "linux") {
         tr!(
             "Start it with `sudo systemctl start docker`, or start Docker Desktop, then run this again.",
@@ -294,6 +422,21 @@ fn not_running() -> Failure {
         "Docker 未运行。"
     ))
     .hint(hint)
+    .because(Reason::DockerStopped)
+}
+
+fn no_answer() -> Failure {
+    Failure::failed(tr!(
+        "Docker runs but doesn't answer.",
+        "Docker läuft, antwortet aber nicht.",
+        "Docker 正在运行，但没有响应。"
+    ))
+    .hint(tr!(
+        "Restart Docker, then run this again.",
+        "Starten Sie Docker neu und führen Sie den Befehl erneut aus.",
+        "请重启 Docker，然后重新运行。"
+    ))
+    .because(Reason::DockerStopped)
 }
 
 fn not_allowed() -> Failure {
@@ -310,6 +453,7 @@ fn not_allowed() -> Failure {
         "Nehmen Sie es mit `sudo usermod -aG docker $USER` in die Gruppe docker auf, melden Sie sich neu an und führen Sie den Befehl erneut aus.",
         "请用 `sudo usermod -aG docker $USER` 将其加入 docker 组，重新登录后再运行。"
     ))
+    .because(Reason::DockerNotAllowed)
 }
 
 pub(super) fn at_least(version: &str, major: u64, minor: u64) -> bool {
@@ -325,13 +469,15 @@ pub(super) fn at_least(version: &str, major: u64, minor: u64) -> bool {
     }
 }
 
-struct Info {
-    engine: Engine,
-    architecture: String,
-    memory: u64,
+pub(super) struct Info {
+    pub(super) engine: Engine,
+    pub(super) memory: u64,
+    // What tells one Docker from another.
+    pub(super) system: String,
+    pub(super) host: String,
 }
 
-fn info(ran: &Ran) -> Outcome<Info> {
+pub(super) fn info(ran: &Ran) -> Outcome<Info> {
     let json: Value = serde_json::from_str(ran.out.trim()).unwrap_or(Value::Null);
     let text = |key: &str| {
         json.get(key)
@@ -377,13 +523,15 @@ fn info(ran: &Ran) -> Outcome<Info> {
                 || cfg!(windows),
             root: text("DockerRootDir"),
             rootless: options.contains("rootless"),
+            architecture: text("Architecture"),
         },
-        architecture: text("Architecture"),
         memory: json.get("MemTotal").and_then(Value::as_u64).unwrap_or(0),
+        system: text("OperatingSystem"),
+        host: text("Name"),
     })
 }
 
-fn compose_checked(ran: &Ran) -> Outcome<()> {
+pub(super) fn compose_checked(ran: &Ran) -> Outcome<()> {
     let version = ran.out.trim();
     if !ran.ok() || version.is_empty() {
         return Err(Failure::failed(tr!(
@@ -395,7 +543,8 @@ fn compose_checked(ran: &Ran) -> Outcome<()> {
             "Kaeso needs Compose {COMPOSE_MAJOR}.{COMPOSE_MINOR} or newer: https://docs.docker.com/compose/install/",
             "Kaeso braucht Compose {COMPOSE_MAJOR}.{COMPOSE_MINOR} oder neuer: https://docs.docker.com/compose/install/",
             "Kaeso 需要 Compose {COMPOSE_MAJOR}.{COMPOSE_MINOR} 或更高版本：https://docs.docker.com/compose/install/"
-        )));
+        ))
+        .because(Reason::ComposeMissing));
     }
     if !at_least(version, COMPOSE_MAJOR, COMPOSE_MINOR) {
         let version = version.trim_start_matches('v');
@@ -408,12 +557,14 @@ fn compose_checked(ran: &Ran) -> Outcome<()> {
             "Update Docker, then run this again.",
             "Aktualisieren Sie Docker und führen Sie den Befehl erneut aus.",
             "请更新 Docker，然后重新运行。"
-        )));
+        ))
+        .because(Reason::ComposeOld)
+        .details(json!({ "version": version })));
     }
     Ok(())
 }
 
-fn architecture_checked(architecture: &str) -> Outcome<()> {
+pub(super) fn architecture_checked(architecture: &str) -> Outcome<()> {
     if matches!(architecture, "x86_64" | "amd64" | "aarch64" | "arm64") {
         return Ok(());
     }
@@ -421,21 +572,102 @@ fn architecture_checked(architecture: &str) -> Outcome<()> {
         "Kaeso's images run on x86_64 and arm64, and this Docker runs on {architecture}.",
         "Kaesos Images laufen auf x86_64 und arm64, und dieses Docker läuft auf {architecture}.",
         "Kaeso 的镜像支持 x86_64 和 arm64，而此 Docker 运行在 {architecture} 上。"
-    )))
+    ))
+    .because(Reason::Architecture))
 }
 
-pub(super) async fn ready(out: &Out) -> Outcome<Engine> {
-    let info = info(&run(None, ["info", "--format", "{{json .}}"]).await?)?;
-    compose_checked(&run(None, ["compose", "version", "--short"]).await?)?;
-    architecture_checked(&info.architecture)?;
-    if info.memory > 0 && info.memory < LOW_MEMORY {
-        let megabytes = info.memory / 1_000_000;
-        out.progress(&tr!(
-            "Docker has {megabytes} MB of memory, and Kaeso needs 4 GB; give Docker more if a service runs out of memory.",
-            "Docker hat {megabytes} MB Arbeitsspeicher, und Kaeso braucht 4 GB; geben Sie Docker mehr, falls einem Dienst der Speicher ausgeht.",
-            "Docker 只有 {megabytes} MB 内存，而 Kaeso 需要 4 GB；如有服务内存不足，请为 Docker 分配更多内存。"
-        ));
+// Neither keeps Kaeso from running, so they are said and not refused.
+pub(super) struct Concern {
+    pub(super) reason: Reason,
+    pub(super) message: String,
+    pub(super) hint: String,
+    pub(super) details: Value,
+}
+
+pub(super) fn low_memory(info: &Info) -> Option<Concern> {
+    if info.memory == 0 || info.memory >= LOW_MEMORY {
+        return None;
     }
+    let megabytes = info.memory / 1_000_000;
+    Some(Concern {
+        reason: Reason::MemoryLow,
+        message: tr!(
+            "Docker has {megabytes} MB of memory, and Kaeso needs 4 GB.",
+            "Docker hat {megabytes} MB Arbeitsspeicher, und Kaeso braucht 4 GB.",
+            "Docker 只有 {megabytes} MB 内存，而 Kaeso 需要 4 GB。"
+        ),
+        hint: tr!(
+            "Give Docker more if a service runs out of memory.",
+            "Geben Sie Docker mehr, falls einem Dienst der Speicher ausgeht.",
+            "如有服务内存不足，请为 Docker 分配更多内存。"
+        ),
+        details: json!({ "memory": info.memory }),
+    })
+}
+
+pub(super) fn opens_local_ports(engine: &Engine) -> Option<Concern> {
+    if engine.desktop || at_least(&engine.version, LOOPBACK_ENGINE, 0) {
+        return None;
+    }
+    let version = &engine.version;
+    Some(Concern {
+        reason: Reason::DockerOld,
+        message: tr!(
+            "Docker {version} lets other machines on your network reach ports meant for this machine only.",
+            "Docker {version} lässt andere Rechner in Ihrem Netz auf Ports zugreifen, die nur für diesen Rechner gedacht sind.",
+            "Docker {version} 会让同一网络中的其他机器访问仅供本机使用的端口。"
+        ),
+        hint: tr!(
+            "Update Docker to 28 or newer.",
+            "Aktualisieren Sie Docker auf 28 oder neuer.",
+            "请将 Docker 更新到 28 或更高版本。"
+        ),
+        details: json!({ "version": version }),
+    })
+}
+
+impl Concern {
+    pub(super) fn say(&self, out: &Out) {
+        out.note(
+            Some(self.reason),
+            &self.message,
+            Some(&self.hint),
+            &self.details,
+        );
+    }
+}
+
+pub(super) async fn asked(limit: Duration) -> Outcome<Info> {
+    match run_within(limit, ["info", "--format", "{{json .}}"]).await? {
+        Some(ran) => info(&ran),
+        None => Err(no_answer()),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Stopped {
+    // The command brings the install up, and that needs Docker.
+    Starts,
+    // An install in a Docker that is stopped is stopped, too.
+    Says,
+}
+
+pub(super) async fn ready(ctx: &Ctx, stopped: Stopped) -> Outcome<Engine> {
+    ctx.steps.enter(&ctx.out, Step::Docker);
+    let info = match asked(ANSWERS_WITHIN).await {
+        Err(failure)
+            if failure.reason == Some(Reason::DockerStopped) && stopped == Stopped::Starts =>
+        {
+            engine::start(&ctx.out, failure).await?
+        }
+        asked => asked?,
+    };
+    compose_checked(&run(None, ["compose", "version", "--short"]).await?)?;
+    architecture_checked(&info.engine.architecture)?;
+    if let Some(concern) = low_memory(&info) {
+        concern.say(&ctx.out);
+    }
+    ctx.steps.end(&ctx.out);
     Ok(info.engine)
 }
 
@@ -445,7 +677,10 @@ pub(super) async fn free_bytes(engine: &Engine) -> Option<u64> {
     if engine.desktop || engine.root.is_empty() || !Path::new(&engine.root).is_absolute() {
         return None;
     }
-    let output = Command::new("df")
+    let mut df = Command::new("df");
+    programs::of_the_system(df.as_std_mut());
+    let output = df
+        .kill_on_drop(true)
         .args(["-Pk", &engine.root])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -488,7 +723,8 @@ pub(super) fn trouble(text: &str) -> Option<Trouble> {
     }
 }
 
-pub(super) fn disk_full(free: Option<u64>, needed_gb: u64) -> Failure {
+pub(super) fn disk_full(free: Option<u64>) -> Failure {
+    let needed_gb = NEEDED / 1_000_000_000;
     let message = match free {
         Some(free) => {
             let free = format!("{:.1}", free as f64 / 1e9);
@@ -509,6 +745,8 @@ pub(super) fn disk_full(free: Option<u64>, needed_gb: u64) -> Failure {
         "Schaffen Sie Platz, etwa mit `docker system prune`, oder geben Sie Docker Desktop in dessen Einstellungen einen größeren Datenträger und führen Sie den Befehl erneut aus.",
         "请释放空间（例如使用 `docker system prune`），或在 Docker Desktop 的设置中增大磁盘，然后重新运行。"
     ))
+    .because(Reason::DiskFull)
+    .details(json!({ "needed": NEEDED, "free": free }))
 }
 
 #[cfg(test)]
@@ -637,10 +875,10 @@ mod tests {
         assert_eq!(free_of(df), Some(2_048_000_000));
         assert_eq!(free_of("nothing"), None);
         assert_eq!(
-            disk_full(Some(2_048_000_000), 5).message,
+            disk_full(Some(2_048_000_000)).message,
             "Docker's disk has 2.0 GB free, and Kaeso needs about 5 GB."
         );
-        assert_eq!(disk_full(None, 5).message, "Docker's disk is full.");
+        assert_eq!(disk_full(None).message, "Docker's disk is full.");
     }
 
     #[test]

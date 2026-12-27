@@ -6,13 +6,14 @@ use kaeso_update::manifest::Migrations;
 
 use crate::api;
 use crate::commands::Ctx;
-use crate::error::{Code, Failure, Outcome};
+use crate::error::{Code, Failure, Outcome, Reason};
 use crate::i18n::tr;
 
 use super::docker;
 use super::install::Install;
 use super::manage;
 use super::release::{self, Release};
+use super::steps::Step;
 use super::updater::{self, Job};
 
 const POSTGRES: &str = "SELECT max(version) FROM _sqlx_migrations";
@@ -255,10 +256,12 @@ pub(super) async fn ahead(
         (true, went_on(name, &named, &to))
     };
     if !stays {
-        ctx.out.progress(&why);
+        ctx.out.note(None, &why, None, &serde_json::Value::Null);
         return Ok(None);
     }
+    ctx.steps.enter(&ctx.out, Step::Release);
     let release = release::fetch(Some(&to)).await.map_err(unsure)?;
+    ctx.steps.end(&ctx.out);
     if release.manifest.asks_for_steps_after(&named) {
         let notes = release::notes(&to);
         return Err(Failure::new(
@@ -273,9 +276,11 @@ pub(super) async fn ahead(
             "Read {notes}, do what it lists, then run `kaeso update -i {name} --version {to}`.",
             "Lesen Sie {notes}, erledigen Sie, was dort steht, und führen Sie `kaeso update -i {name} --version {to}` aus.",
             "请阅读 {notes} 并完成其中列出的步骤，然后运行 `kaeso update -i {name} --version {to}`。"
-        )));
+        ))
+        .because(Reason::StepsByHand)
+        .details(serde_json::json!({ "version": to.to_string(), "notes": notes })));
     }
-    ctx.out.progress(&why);
+    ctx.out.note(None, &why, None, &serde_json::Value::Null);
     Ok(Some(release))
 }
 
@@ -349,7 +354,9 @@ pub(super) async fn answers(install: &Install, tries: u32) -> Outcome<()> {
         "`kaeso logs -i {name} caddy gateway` shows why.",
         "`kaeso logs -i {name} caddy gateway` zeigt, warum.",
         "`kaeso logs -i {name} caddy gateway` 可查看原因。"
-    )))
+    ))
+    .because(Reason::NoAnswer)
+    .details(serde_json::json!({ "url": address })))
 }
 
 pub(super) async fn answers_after_start(install: &Install) -> Outcome<()> {

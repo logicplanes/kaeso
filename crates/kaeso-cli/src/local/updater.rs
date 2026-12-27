@@ -5,7 +5,7 @@ use kaeso_update::protocol::{RECORD_DIR, RECORD_FILE, RUNNER_LABEL};
 use serde_json::{Value, json};
 
 use crate::commands::Ctx;
-use crate::error::{Failure, Outcome};
+use crate::error::{Failure, Outcome, Reason};
 use crate::i18n::tr;
 use crate::stop::{Listening, Step, stopped};
 
@@ -396,6 +396,20 @@ impl Watch {
             "Updater: {doing} …",
             "更新器：{doing}…"
         ));
+        ctx.out.tell_note(
+            Some(Reason::UpdateRunning),
+            &tr!(
+                "The updater is installing Kaeso {to} right now; waiting until it is done…",
+                "Der Updater installiert gerade Kaeso {to}; es wird gewartet, bis er fertig ist …",
+                "更新器正在安装 Kaeso {to}；正在等待其完成…"
+            ),
+            Some(&tr!(
+                "Updater: {doing}…",
+                "Updater: {doing} …",
+                "更新器：{doing}…"
+            )),
+            &json!({ "version": to, "step": job.step() }),
+        );
         ctx.out.event(
             &json!({ "event": "waiting_for_updater", "version": job.to, "step": job.step() }),
         );
@@ -412,11 +426,11 @@ impl Watch {
         if job.is_some_and(|job| job.id == waited_for.id && job.state == "succeeded") {
             return Some(to);
         }
-        ctx.out.progress(&tr!(
+        ctx.out.note(None, &tr!(
             "The updater's update to Kaeso {to} didn't end well; Instance › Updates in the console says why. Going on…",
             "Das Update des Updaters auf Kaeso {to} ist nicht gut ausgegangen; Instanz › Updates in der Konsole nennt den Grund. Es geht weiter …",
             "更新器更新到 Kaeso {to} 时未能顺利完成；控制台的“实例 › 更新”中说明了原因。继续执行…"
-        ));
+        ), None, &Value::Null);
         None
     }
 }
@@ -667,11 +681,11 @@ impl<'a> Held<'a> {
             return Ok(());
         }
         let to = &job.to;
-        self.ctx.out.progress(&tr!(
+        self.ctx.out.note(None, &tr!(
             "The updater stopped while it installed Kaeso {to}; starting it again, so it finishes or undoes that…",
             "Der Updater ist stehen geblieben, während er Kaeso {to} installierte; er wird wieder gestartet und schließt das ab oder macht es rückgängig …",
             "更新器在安装 Kaeso {to} 时停止；正在重新启动它，以完成或撤销该次更新…"
-        ));
+        ), None, &Value::Null);
         // With what it reaches Docker through, but nothing made anew from a compose.yaml the
         // update may have written.
         let args = ["compose", "up", "--detach", "--no-recreate", UPDATER];
@@ -683,11 +697,11 @@ impl<'a> Held<'a> {
 
     async fn set_aside(&mut self, found: &Found, job: &Job) -> Outcome<()> {
         let to = &job.to;
-        self.ctx.out.progress(&tr!(
+        self.ctx.out.note(None, &tr!(
             "The updater never finished installing Kaeso {to}, so its update is set aside.",
             "Der Updater hat die Installation von Kaeso {to} nie abgeschlossen; sein Update wird daher verworfen.",
             "更新器未能完成 Kaeso {to} 的安装，因此放弃该次更新。"
-        ));
+        ), None, &Value::Null);
         self.ctx
             .out
             .event(&json!({ "event": "update_set_aside", "version": to }));
@@ -736,11 +750,16 @@ impl<'a> Held<'a> {
             && !started(&updater.id).await
         {
             let name = &self.install.name;
-            self.ctx.out.progress(&tr!(
-                "The updater couldn't be started again; `kaeso up {name}` starts it.",
-                "Der Updater ließ sich nicht wieder starten; `kaeso up {name}` startet ihn.",
-                "无法重新启动更新器；可用 `kaeso up {name}` 启动。"
-            ));
+            self.ctx.out.note(
+                None,
+                &tr!(
+                    "The updater couldn't be started again; `kaeso up {name}` starts it.",
+                    "Der Updater ließ sich nicht wieder starten; `kaeso up {name}` startet ihn.",
+                    "无法重新启动更新器；可用 `kaeso up {name}` 启动。"
+                ),
+                None,
+                &Value::Null,
+            );
         }
     }
 

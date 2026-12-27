@@ -2886,6 +2886,7 @@ dependencies = [
  "memchr",
  "reqwest",
  "rust_decimal",
+ "rustix",
  "secrecy",
  "semver",
  "serde",

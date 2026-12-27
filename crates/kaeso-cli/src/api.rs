@@ -525,10 +525,8 @@ impl Api {
             _ => None,
         };
         Failure {
-            code,
-            message,
             hint,
-            request_id: None,
+            ..Failure::new(code, message)
         }
     }
 

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
+use std::time::Duration;
 
 use clap::ArgMatches;
 use serde_json::{Value, json};
@@ -11,13 +12,17 @@ use crate::i18n::tr;
 use crate::instances::Instance;
 use crate::output::{Cut, Reply};
 
+use super::docker::Stopped;
 use super::install::{self, Install};
 use super::progress::Database;
-use super::{chosen, docker, many, named, of_instance, root, string, updater};
+use super::steps::Step;
+use super::{chosen, docker, latest, many, named, of_instance, root, string, updater};
 
 pub(super) const GATEWAY: &str = "gateway";
 const PROJECT_LABEL: &str = "com.docker.compose.project";
 const TAIL: u32 = 100;
+// Longer than a Docker that works needs, and short enough to list the installs beside one that hangs.
+const LISTED_WITHIN: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Service {
@@ -425,8 +430,9 @@ fn services_json(services: &[Service]) -> Value {
 
 pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
     let install = chosen(ctx)?;
+    ctx.steps.expect(&ctx.out, &Step::STOP);
     let _locked = install.lock()?;
-    docker::ready(&ctx.out).await?;
+    docker::ready(ctx, Stopped::Says).await?;
     let name = &install.name;
     let held = updater::hold(ctx, &install, updater::Then::Ends).await?;
     ctx.out.progress(&tr!(
@@ -434,6 +440,7 @@ pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
         "Kaeso „{name}“ wird angehalten …",
         "正在停止 Kaeso“{name}”…"
     ));
+    ctx.steps.enter(&ctx.out, Step::Stop);
     held.during(async {
         let ran = docker::run(Some(&install.dir), ["compose", "down"]).await?;
         if ran.ok() {
@@ -449,6 +456,7 @@ pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
         ))
     })
     .await?;
+    ctx.steps.end(&ctx.out);
     let text = ctx.out.done(&tr!(
         "Kaeso \"{name}\" is stopped. Its data is kept; start it again with `kaeso up {name}`.",
         "Kaeso „{name}“ ist angehalten. Die Daten bleiben erhalten; starten Sie es mit `kaeso up {name}` wieder.",
@@ -532,8 +540,9 @@ async fn restart_services(install: &Install, wanted: &[String]) -> Outcome<()> {
 pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let install = chosen(ctx)?;
     let wanted = many(matches, "services");
+    ctx.steps.expect(&ctx.out, &Step::START);
     let _locked = install.lock()?;
-    let engine = docker::ready(&ctx.out).await?;
+    let engine = docker::ready(ctx, Stopped::Starts).await?;
     services_checked(&install, &wanted).await?;
     let name = &install.name.clone();
     let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
@@ -548,6 +557,7 @@ pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             if let Some(install) = super::up::go_on(ctx, &install, &engine, job.as_ref()).await? {
                 return Ok(install);
             }
+            ctx.steps.enter(&ctx.out, Step::Databases);
             super::up::clear_away(ctx, &install).await?;
             restart_services(&install, &wanted).await?;
             super::up::start(ctx, install.clone(), &engine, Database::Kept).await
@@ -604,7 +614,7 @@ fn headline(install: &Install, state: State) -> String {
 
 pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
     let install = chosen(ctx)?;
-    docker::ready(&ctx.out).await?;
+    docker::ready(ctx, Stopped::Says).await?;
     let containers = services(&install).await?;
     let mut left: Vec<String> = left_over(&containers)
         .iter()
@@ -741,7 +751,7 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
 }
 
 // The table without its header line.
-fn plain_table(out: &crate::output::Out, rows: &[Vec<String>]) -> String {
+pub(super) fn plain_table(out: &crate::output::Out, rows: &[Vec<String>]) -> String {
     let table = out.table(&[String::new(), String::new()], rows, &[]);
     table.lines().skip(1).collect::<Vec<_>>().join("\n")
 }
@@ -749,10 +759,22 @@ fn plain_table(out: &crate::output::Out, rows: &[Vec<String>]) -> String {
 pub(super) async fn list(ctx: &Ctx) -> Outcome<Reply> {
     let installs = install::all(&root(ctx))?;
     // Without Docker the installs are still listed; only whether they run is unknown.
-    let containers = if installs.is_empty() {
-        Some(Vec::new())
+    let (containers, newest) = if installs.is_empty() {
+        (Some(Vec::new()), None)
     } else {
-        containers(None).await.ok()
+        let folder = root(ctx);
+        let newest = async {
+            if ctx.out.json {
+                latest::release(&folder).await
+            } else {
+                None
+            }
+        };
+        let (containers, newest) = tokio::join!(
+            tokio::time::timeout(LISTED_WITHIN, containers(None)),
+            newest
+        );
+        (containers.ok().and_then(Result::ok), newest)
     };
     let list = ctx.store.load()?;
     let mut rows = Vec::new();
@@ -779,7 +801,12 @@ pub(super) async fn list(ctx: &Ctx) -> Outcome<Reply> {
             install.address(),
             install.version().unwrap_or_default(),
         ]);
-        data.push(install_json(install, state, instance.as_ref()));
+        let mut item = install_json(install, state, instance.as_ref());
+        if let Some(object) = item.as_object_mut() {
+            let update = latest::newer(newest.as_ref(), install.version().as_deref());
+            object.insert("update".to_owned(), json!(update));
+        }
+        data.push(item);
     }
     let text = if installs.is_empty() {
         tr!(
@@ -861,7 +888,7 @@ fn interrupted(code: Option<i32>) -> bool {
 pub(super) async fn logs(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let install = chosen(ctx)?;
     let wanted = many(matches, "services");
-    docker::ready(&ctx.out).await?;
+    docker::ready(ctx, Stopped::Says).await?;
     services_checked(&install, &wanted).await?;
     // Docker keeps a log only as long as its container, and Compose prints nothing without one.
     let name = &install.name;
@@ -974,7 +1001,7 @@ pub(super) async fn admin(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         command = command.into_iter().skip(1).collect();
         command.push("--help".to_owned());
     }
-    docker::ready(&ctx.out).await?;
+    docker::ready(ctx, Stopped::Says).await?;
     let binary = binary(&install).await?;
     let mut args = vec!["compose".to_owned(), "exec".to_owned()];
     if !ctx.out.interactive {
@@ -1047,6 +1074,7 @@ pub(super) async fn remove(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         Some(name) => named(ctx, &install::all(&root(ctx))?, name)?,
         None => chosen(ctx)?,
     };
+    ctx.steps.expect(&ctx.out, &Step::DELETE);
     let name = install.name.clone();
     let dir = install.dir.display().to_string();
     if !matches.get_flag("yes") {
@@ -1076,13 +1104,14 @@ pub(super) async fn remove(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         }
     }
     let _locked = install.lock()?;
-    docker::ready(&ctx.out).await?;
+    docker::ready(ctx, Stopped::Says).await?;
     let held = updater::hold(ctx, &install, updater::Then::Ends).await?;
     ctx.out.progress(&tr!(
         "Deleting Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird gelöscht …",
         "正在删除 Kaeso“{name}”…"
     ));
+    ctx.steps.enter(&ctx.out, Step::Delete);
     held.during(async {
         let ran = docker::run(
             Some(&install.dir),
@@ -1123,6 +1152,7 @@ pub(super) async fn remove(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             Ok(())
         })?;
     }
+    ctx.steps.end(&ctx.out);
     let mut text = ctx.out.done(&tr!(
         "Deleted Kaeso \"{name}\" and its data.",
         "Kaeso „{name}“ und seine Daten gelöscht.",

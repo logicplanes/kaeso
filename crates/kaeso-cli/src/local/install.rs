@@ -2,9 +2,10 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use serde_json::json;
 use url::Url;
 
-use crate::error::{Code, Failure, Outcome};
+use crate::error::{Code, Failure, Outcome, Reason};
 use crate::files;
 use crate::i18n::tr;
 
@@ -128,7 +129,8 @@ pub(super) fn valid_name(raw: &str) -> Outcome<String> {
         "A local install's name has 1 to {MAX_NAME} lowercase letters, digits and hyphens, such as `work` or `test-2`.",
         "Der Name einer lokalen Installation hat 1 bis {MAX_NAME} Kleinbuchstaben, Ziffern und Bindestriche, etwa `work` oder `test-2`.",
         "本地安装的名称由 1 到 {MAX_NAME} 个小写字母、数字和连字符组成，例如 `work` 或 `test-2`。"
-    )))
+    ))
+    .because(Reason::NameInvalid))
 }
 
 pub(super) fn load(root: &Path, name: &str) -> Outcome<Option<Install>> {
@@ -274,6 +276,19 @@ pub(super) fn port_taken(port: u16) -> Failure {
             "本机的端口 {port} 已被其他程序占用。"
         ),
     )
+    .because(Reason::PortTaken)
+    .details(json!({ "port": port }))
+}
+
+pub(super) fn reserved(installs: &[Install]) -> Vec<(String, u16)> {
+    installs
+        .iter()
+        .filter_map(|install| Some((install.name.clone(), install.port()?)))
+        .collect()
+}
+
+pub(super) fn first_free_port(reserved: &[(String, u16)]) -> Option<u16> {
+    choose_port(None, reserved, port_free).ok()
 }
 
 pub(super) fn choose_port(
@@ -292,6 +307,8 @@ pub(super) fn choose_port(
                     "端口 {port} 属于本地安装“{name}”。"
                 ),
             )
+            .because(Reason::PortTaken)
+            .details(json!({ "port": port, "install": name }))
             .hint(tr!(
                 "Give another port with --port, or leave it out and kaeso takes a free one.",
                 "Geben Sie mit --port einen anderen Port an oder lassen Sie ihn weg, dann nimmt kaeso einen freien.",
@@ -319,6 +336,8 @@ pub(super) fn choose_port(
                     "本机从 {FIRST_PORT} 到 {last} 的端口均已被占用。"
                 ),
             )
+            .because(Reason::PortTaken)
+            .details(json!({ "port": FIRST_PORT }))
             .hint(tr!(
                 "Give a free port with --port.",
                 "Geben Sie mit --port einen freien Port an.",
