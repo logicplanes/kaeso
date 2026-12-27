@@ -55,7 +55,7 @@ export const docs = {
   },
   DialogScope: {
     description:
-      "Opens a dialog's flow fresh every time: its children mount anew when `open` turns true and unmount once the Dialog, StepDialog, LayerDialog, AlertDialog, Sheet or CommandPalette inside has finished closing. Fields, steps, errors, results and secrets shown once never come back on the next open, and nothing changes while the dialog animates out.",
+      "Opens a dialog's flow fresh every time: its children mount anew when `open` turns true and unmount once the Dialog, StepDialog, AlertDialog, Sheet or CommandPalette inside has finished closing. Fields, steps, errors, results and secrets shown once never come back on the next open, and nothing changes while the dialog animates out.",
     props: {
       children: "The component that keeps the flow's state and renders the dialog with the same `open`.",
       open: "Whether the dialog inside is open; pass the value its `open` gets.",

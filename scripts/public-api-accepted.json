@@ -176,21 +176,6 @@
   },
   {
     "package": "@logicplanes/kaeso-ui",
-    "what": "KAESO_LAYER_DIALOG_DEFAULT_VARIANTS.anchor removed",
-    "reason": "Every dialog stands in the middle of the window."
-  },
-  {
-    "package": "@logicplanes/kaeso-ui",
-    "what": "KAESO_LAYER_DIALOG_VARIANTS.anchor removed",
-    "reason": "Every dialog stands in the middle of the window."
-  },
-  {
-    "package": "@logicplanes/kaeso-ui",
-    "what": "LayerDialog: `anchor` removed",
-    "reason": "Every dialog stands in the middle of the window."
-  },
-  {
-    "package": "@logicplanes/kaeso-ui",
     "what": "initials from @logicplanes/kaeso-ui",
     "reason": "Only the library's own component needs it."
   },
@@ -532,16 +517,6 @@
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "KAESO_DIALOG_VARIANTS.anchor.top.classes removed",
-    "reason": "Every dialog stands in the middle of the window."
-  },
-  {
-    "package": "@logicplanes/kaeso-ui",
-    "what": "KAESO_LAYER_DIALOG_VARIANTS.anchor.center.classes removed",
-    "reason": "Every dialog stands in the middle of the window."
-  },
-  {
-    "package": "@logicplanes/kaeso-ui",
-    "what": "KAESO_LAYER_DIALOG_VARIANTS.anchor.top.classes removed",
     "reason": "Every dialog stands in the middle of the window."
   },
   {
@@ -1033,5 +1008,1540 @@
     "package": "@logicplanes/kaeso-ui",
     "what": "dist/components/window-tabs.js",
     "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "@logicplanes/kaeso-ui/filter-row",
+    "reason": "Toolbar takes the same tabs, filters and action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "@logicplanes/kaeso-ui/flow",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "@logicplanes/kaeso-ui/heading",
+    "reason": "A heading is <Text as=\"h2\" variant=\"title-sm\">."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "@logicplanes/kaeso-ui/pagination",
+    "reason": "DataTable and List show Load more under their rows with hasMore and onLoadMore."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.switcher removed",
+    "reason": "The same icon as icons.unfold."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.reveal removed",
+    "reason": "The same icon as icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "IconName takes less or something else",
+    "reason": "icons.switcher is icons.unfold and icons.reveal is icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_KBD_VARIANTS.tone.onInk removed",
+    "reason": "tone=\"inherit\" takes the color of the words beside it, on ink too."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Kbd: `tone` takes less or something else",
+    "reason": "tone=\"inherit\" takes the color of the words beside it, on ink too."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KbdProps: `tone` takes less or something else",
+    "reason": "tone=\"inherit\" takes the color of the words beside it, on ink too."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TOOLTIP_DEFAULT_VARIANTS.shape removed",
+    "reason": "Leave it out: a tooltip takes its shape from its text."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TOOLTIP_VARIANTS.shape removed",
+    "reason": "Leave it out: a tooltip takes its shape from its text."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Tooltip: `shape` removed",
+    "reason": "Leave it out: a tooltip takes its shape from its text."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TEXT_VARIANTS.variant.micro removed",
+    "reason": "caption is the smallest size; a figure is a Readout."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TEXT_VARIANTS.variant.metric removed",
+    "reason": "caption is the smallest size; a figure is a Readout."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Text: `variant` takes less or something else",
+    "reason": "caption is the smallest size; a figure is a Readout."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TextProps: `variant` takes less or something else",
+    "reason": "caption is the smallest size; a figure is a Readout."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TextVariant takes less or something else",
+    "reason": "caption is the smallest size; a figure is a Readout."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Heading from @logicplanes/kaeso-ui",
+    "reason": "A heading is <Text as=\"h2\" variant=\"title-sm\">."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_HEADING_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A heading is <Text as=\"h2\" variant=\"title-sm\">."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_HEADING_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A heading is <Text as=\"h2\" variant=\"title-sm\">."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "HeadingProps from @logicplanes/kaeso-ui",
+    "reason": "A heading is <Text as=\"h2\" variant=\"title-sm\">."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Code: `shape` removed",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Code: `flow` takes less or something else",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CODE_DEFAULT_VARIANTS.shape removed",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CODE_VARIANTS.shape removed",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CODE_VARIANTS.flow.box removed",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CodeProps: `shape` removed",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CodeProps: `flow` takes less or something else",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Button: `variant` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Button: `size` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BUTTON_VARIANTS.variant.soft removed",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BUTTON_VARIANTS.size.lg removed",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ButtonProps: `variant` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ButtonProps: `size` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ButtonSize takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ButtonVariant takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CircleButtonProps: `variant` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CircleButtonProps: `size` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PictureButtonProps: `variant` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PictureButtonProps: `size` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PillButtonProps: `variant` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PillButtonProps: `size` takes less or something else",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CopyButton: `size` takes less or something else",
+    "reason": "md in a form, xl on a page of its own."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_COPY_BUTTON_VARIANTS.size.lg removed",
+    "reason": "md in a form, xl on a page of its own."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CopyButtonProps: `size` takes less or something else",
+    "reason": "md in a form, xl on a page of its own."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "withField from @logicplanes/kaeso-ui",
+    "reason": "useFieldControl(props).wrap(control) does the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TAG_DEFAULT_VARIANTS.variant removed",
+    "reason": "Leave it out: a tag looks like what it does; pressed for what is on or off, Badge for a word."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TAG_VARIANTS.variant removed",
+    "reason": "Leave it out: a tag looks like what it does; pressed for what is on or off, Badge for a word."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Tag: `variant` removed",
+    "reason": "Leave it out: a tag looks like what it does; pressed for what is on or off, Badge for a word."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TagDot from @logicplanes/kaeso-ui",
+    "reason": "Leave it out: a tag looks like what it does; pressed for what is on or off, Badge for a word."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ContextMenu from @logicplanes/kaeso-ui",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONTEXT_MENU_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONTEXT_MENU_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_POPOVER_VARIANTS.padding.list removed",
+    "reason": "A list of rows is a Menu; other content takes form or none."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Popover.Content: `padding` takes less or something else",
+    "reason": "A list of rows is a Menu; other content takes form or none."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PopoverContentProps: `padding` takes less or something else",
+    "reason": "A list of rows is a Menu; other content takes form or none."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Autocomplete from @logicplanes/kaeso-ui",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_AUTOCOMPLETE_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_AUTOCOMPLETE_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AutocompleteProps from @logicplanes/kaeso-ui",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Sidebar.Header removed",
+    "reason": "Sidebar.Brand is the head of a sidebar, with what stands in the wordmark's place as lead."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Sidebar.Place removed",
+    "reason": "Sidebar.Switcher names the place and shows that it opens a list."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Sidebar.BackLink removed",
+    "reason": "A Sidebar.Item with icons.chevronLeft leads back."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Sidebar.Action removed",
+    "reason": "Sidebar.Search opens a search; any other action is a Button in Sidebar.Footer."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "SidebarActionProps from @logicplanes/kaeso-ui",
+    "reason": "Sidebar.Search opens a search; any other action is a Button in Sidebar.Footer."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "SidebarPlaceProps from @logicplanes/kaeso-ui",
+    "reason": "Sidebar.Switcher names the place and shows that it opens a list."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Dialog: `headerStart` removed",
+    "reason": "It held LayerDialog's way back; a StepDialog has it at its foot."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "LayerDialog from @logicplanes/kaeso-ui",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "DialogLayer from @logicplanes/kaeso-ui",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "LayerDialogProps from @logicplanes/kaeso-ui",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SHEET_DEFAULT_VARIANTS.side removed",
+    "reason": "Leave it out: every sheet comes from the right and fills a phone's screen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SHEET_VARIANTS.side removed",
+    "reason": "Leave it out: every sheet comes from the right and fills a phone's screen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Sheet: `side` removed",
+    "reason": "Leave it out: every sheet comes from the right and fills a phone's screen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_PAGINATION_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "DataTable and List show Load more under their rows with hasMore and onLoadMore."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_PAGINATION_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "DataTable and List show Load more under their rows with hasMore and onLoadMore."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Pagination from @logicplanes/kaeso-ui",
+    "reason": "DataTable and List show Load more under their rows with hasMore and onLoadMore."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PaginationProps from @logicplanes/kaeso-ui",
+    "reason": "DataTable and List show Load more under their rows with hasMore and onLoadMore."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TOOLBAR_DEFAULT_VARIANTS.overflow removed",
+    "reason": "Leave it out: controls that don't fit move to a second line."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TOOLBAR_VARIANTS.overflow removed",
+    "reason": "Leave it out: controls that don't fit move to a second line."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Toolbar: `overflow` removed",
+    "reason": "Leave it out: controls that don't fit move to a second line."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ToolbarProps: `overflow` removed",
+    "reason": "Leave it out: controls that don't fit move to a second line."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FilterRow from @logicplanes/kaeso-ui",
+    "reason": "Toolbar takes the same tabs, filters and action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FILTER_ROW_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "Toolbar takes the same tabs, filters and action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FILTER_ROW_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "Toolbar takes the same tabs, filters and action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FilterRowProps from @logicplanes/kaeso-ui",
+    "reason": "Toolbar takes the same tabs, filters and action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PageHeader: `icon` removed",
+    "reason": "The page's entry in the sidebar shows its icon."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_METER_DEFAULT_VARIANTS.shape removed",
+    "reason": "The bar says the same in less room."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_METER_VARIANTS.shape removed",
+    "reason": "The bar says the same in less room."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Meter: `shape` removed",
+    "reason": "The bar says the same in less room."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Badge: `tone` takes less or something else",
+    "reason": "neutral for a word, info for what is new, Text for a figure."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BADGE_VARIANTS.tone.outline removed",
+    "reason": "neutral for a word, info for what is new, Text for a figure."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BADGE_VARIANTS.tone.ink removed",
+    "reason": "neutral for a word, info for what is new, Text for a figure."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "BadgeProps: `tone` takes less or something else",
+    "reason": "neutral for a word, info for what is new, Text for a figure."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_GROUP_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_GROUP_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Stat from @logicplanes/kaeso-ui",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "StatGroup from @logicplanes/kaeso-ui",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "StatGroupProps from @logicplanes/kaeso-ui",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "StatProps from @logicplanes/kaeso-ui",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Flow from @logicplanes/kaeso-ui",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FLOW_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FLOW_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FlowNode from @logicplanes/kaeso-ui",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FlowProps from @logicplanes/kaeso-ui",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "MetricTabs: `orientation` removed",
+    "reason": "figures stands every total in a row."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "UsageBreakdown from @logicplanes/kaeso-ui",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SCOPE_PICKER_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SCOPE_PICKER_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePicker from @logicplanes/kaeso-ui",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePickerModel from @logicplanes/kaeso-ui",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePickerProps from @logicplanes/kaeso-ui",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePickerProvider from @logicplanes/kaeso-ui",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePickerValue from @logicplanes/kaeso-ui",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Autocomplete from @logicplanes/kaeso-ui/combobox",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_AUTOCOMPLETE_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/combobox",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_AUTOCOMPLETE_VARIANTS from @logicplanes/kaeso-ui/combobox",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AutocompleteProps from @logicplanes/kaeso-ui/combobox",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/dialog",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_VARIANTS from @logicplanes/kaeso-ui/dialog",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "LayerDialog from @logicplanes/kaeso-ui/dialog",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "DialogLayer from @logicplanes/kaeso-ui/dialog",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "LayerDialogProps from @logicplanes/kaeso-ui/dialog",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "withField from @logicplanes/kaeso-ui/field",
+    "reason": "useFieldControl(props).wrap(control) does the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FlowCanvas: `background` takes less or something else",
+    "reason": "The canvas has a quiet ground, side, and the page's own, plain; dots drew the same as side."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FLOW_CANVAS_VARIANTS.background.dots removed",
+    "reason": "The canvas has a quiet ground, side, and the page's own, plain; dots drew the same as side."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FlowCanvasProps: `background` takes less or something else",
+    "reason": "The canvas has a quiet ground, side, and the page's own, plain; dots drew the same as side."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FlowWorkspace from @logicplanes/kaeso-ui/flow-canvas",
+    "reason": "FlowCanvas takes the inspector itself, with a FlowCanvas.Panel in it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FLOW_WORKSPACE_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/flow-canvas",
+    "reason": "FlowCanvas takes the inspector itself, with a FlowCanvas.Panel in it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FLOW_WORKSPACE_VARIANTS from @logicplanes/kaeso-ui/flow-canvas",
+    "reason": "FlowCanvas takes the inspector itself, with a FlowCanvas.Panel in it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FlowWorkspacePanelProps from @logicplanes/kaeso-ui/flow-canvas",
+    "reason": "FlowCanvas takes the inspector itself, with a FlowCanvas.Panel in it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FlowWorkspaceProps from @logicplanes/kaeso-ui/flow-canvas",
+    "reason": "FlowCanvas takes the inspector itself, with a FlowCanvas.Panel in it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "UsageBreakdown from @logicplanes/kaeso-ui/kaeso",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SCOPE_PICKER_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SCOPE_PICKER_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePicker from @logicplanes/kaeso-ui/kaeso",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePickerModel from @logicplanes/kaeso-ui/kaeso",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePickerProps from @logicplanes/kaeso-ui/kaeso",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePickerProvider from @logicplanes/kaeso-ui/kaeso",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePickerValue from @logicplanes/kaeso-ui/kaeso",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ContextMenu from @logicplanes/kaeso-ui/menu",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONTEXT_MENU_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/menu",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONTEXT_MENU_VARIANTS from @logicplanes/kaeso-ui/menu",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Attachments from @logicplanes/kaeso-ui/playground",
+    "reason": "Composer and UserMessage draw the files given to them as attachments."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_ATTACHMENTS_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/playground",
+    "reason": "Composer and UserMessage draw the files given to them as attachments."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_ATTACHMENTS_VARIANTS from @logicplanes/kaeso-ui/playground",
+    "reason": "Composer and UserMessage draw the files given to them as attachments."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AttachmentsProps from @logicplanes/kaeso-ui/playground",
+    "reason": "Composer and UserMessage draw the files given to them as attachments."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_RESPONSE_METRICS_DEFAULT_VARIANTS.size removed",
+    "reason": "Leave it out: there is one size."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_RESPONSE_METRICS_VARIANTS.size removed",
+    "reason": "Leave it out: there is one size."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ResponseMetrics: `size` removed",
+    "reason": "Leave it out: there is one size."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "SidebarActionProps from @logicplanes/kaeso-ui/sidebar",
+    "reason": "Sidebar.Search opens a search; any other action is a Button in Sidebar.Footer."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "SidebarPlaceProps from @logicplanes/kaeso-ui/sidebar",
+    "reason": "Sidebar.Switcher names the place and shows that it opens a list."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/stat",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_GROUP_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/stat",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_GROUP_VARIANTS from @logicplanes/kaeso-ui/stat",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_VARIANTS from @logicplanes/kaeso-ui/stat",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Stat from @logicplanes/kaeso-ui/stat",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "StatGroup from @logicplanes/kaeso-ui/stat",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "StatGroupProps from @logicplanes/kaeso-ui/stat",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "StatProps from @logicplanes/kaeso-ui/stat",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TagDot from @logicplanes/kaeso-ui/tag",
+    "reason": "Leave it out: a tag looks like what it does; pressed for what is on or off, Badge for a word."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_VARIANTS from @logicplanes/kaeso-ui/kaeso/identity",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso/identity",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_VARIANTS from @logicplanes/kaeso-ui/kaeso/usage",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso/usage",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "UsageBreakdown from @logicplanes/kaeso-ui/kaeso/usage",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Badge from @logicplanes/kaeso-ui/drawings",
+    "reason": "ServiceAccount is the drawing of a service account."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SHARE_BAR_VARIANTS from @logicplanes/kaeso-ui/charts/donut",
+    "reason": "ShareBar has its own file: import it from the package's root or charts/share-bar."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SHARE_BAR_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/charts/donut",
+    "reason": "ShareBar has its own file: import it from the package's root or charts/share-bar."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ShareBar from @logicplanes/kaeso-ui/charts/donut",
+    "reason": "ShareBar has its own file: import it from the package's root or charts/share-bar."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Autocomplete from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ContextMenu from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FilterRow from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Toolbar takes the same tabs, filters and action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Flow from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Heading from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A heading is <Text as=\"h2\" variant=\"title-sm\">."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_AUTOCOMPLETE_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_AUTOCOMPLETE_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BADGE_VARIANTS.tone.outline.classes removed",
+    "reason": "neutral for a word, info for what is new, Text for a figure."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BADGE_VARIANTS.tone.ink.classes removed",
+    "reason": "neutral for a word, info for what is new, Text for a figure."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BUTTON_VARIANTS.variant.soft.classes removed",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BUTTON_VARIANTS.size.lg.classes removed",
+    "reason": "lg is md in a form and xl on a page of its own; soft is ghost with pressed for what is on, secondary for an action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CODE_VARIANTS.shape.auto.classes removed",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CODE_VARIANTS.shape.pill.classes removed",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CODE_VARIANTS.shape.rounded.classes removed",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CODE_VARIANTS.flow.box.classes removed",
+    "reason": "Leave it out: code in a sentence has one shape, and a name stays whole by itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONTEXT_MENU_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONTEXT_MENU_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_COPY_BUTTON_VARIANTS.size.lg.classes removed",
+    "reason": "md in a form, xl on a page of its own."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FILTER_ROW_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Toolbar takes the same tabs, filters and action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FILTER_ROW_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Toolbar takes the same tabs, filters and action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FLOW_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FLOW_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_HEADING_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A heading is <Text as=\"h2\" variant=\"title-sm\">."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_HEADING_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A heading is <Text as=\"h2\" variant=\"title-sm\">."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_KBD_VARIANTS.tone.onInk.classes removed",
+    "reason": "tone=\"inherit\" takes the color of the words beside it, on ink too."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_METER_VARIANTS.shape.bar.classes removed",
+    "reason": "The bar says the same in less room."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_METER_VARIANTS.shape.gauge.classes removed",
+    "reason": "The bar says the same in less room."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_PAGINATION_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "DataTable and List show Load more under their rows with hasMore and onLoadMore."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_PAGINATION_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "DataTable and List show Load more under their rows with hasMore and onLoadMore."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_POPOVER_VARIANTS.padding.list.classes removed",
+    "reason": "A list of rows is a Menu; other content takes form or none."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SCOPE_PICKER_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SCOPE_PICKER_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SHEET_VARIANTS.side.right.classes removed",
+    "reason": "Leave it out: every sheet comes from the right and fills a phone's screen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SHEET_VARIANTS.side.left.classes removed",
+    "reason": "Leave it out: every sheet comes from the right and fills a phone's screen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SHEET_VARIANTS.side.bottom.classes removed",
+    "reason": "Leave it out: every sheet comes from the right and fills a phone's screen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_GROUP_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_GROUP_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TAG_VARIANTS.variant.raised.classes removed",
+    "reason": "Leave it out: a tag looks like what it does; pressed for what is on or off, Badge for a word."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TAG_VARIANTS.variant.outline.classes removed",
+    "reason": "Leave it out: a tag looks like what it does; pressed for what is on or off, Badge for a word."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TAG_VARIANTS.variant.soft.classes removed",
+    "reason": "Leave it out: a tag looks like what it does; pressed for what is on or off, Badge for a word."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TEXT_VARIANTS.variant.micro.classes removed",
+    "reason": "caption is the smallest size; a figure is a Readout."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TEXT_VARIANTS.variant.metric.classes removed",
+    "reason": "caption is the smallest size; a figure is a Readout."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TOOLBAR_VARIANTS.overflow.wrap.classes removed",
+    "reason": "Leave it out: controls that don't fit move to a second line."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TOOLBAR_VARIANTS.overflow.scroll.classes removed",
+    "reason": "Leave it out: controls that don't fit move to a second line."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TOOLTIP_VARIANTS.shape.pill.classes removed",
+    "reason": "Leave it out: a tooltip takes its shape from its text."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TOOLTIP_VARIANTS.shape.multiline.classes removed",
+    "reason": "Leave it out: a tooltip takes its shape from its text."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "LayerDialog from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Pagination from @logicplanes/kaeso-ui, as it runs",
+    "reason": "DataTable and List show Load more under their rows with hasMore and onLoadMore."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePicker from @logicplanes/kaeso-ui, as it runs",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Stat from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "StatGroup from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "UsageBreakdown from @logicplanes/kaeso-ui, as it runs",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.x removed",
+    "reason": "The same name with a new drawing."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.y removed",
+    "reason": "The same name with a new drawing."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.width removed",
+    "reason": "The same name with a new drawing."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.height removed",
+    "reason": "The same name with a new drawing."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.rx removed",
+    "reason": "The same name with a new drawing."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.switcher.0.0 removed",
+    "reason": "The same icon as icons.unfold."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.switcher.0.1.d removed",
+    "reason": "The same icon as icons.unfold."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.reveal.0.0 removed",
+    "reason": "The same icon as icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.reveal.0.1.d removed",
+    "reason": "The same icon as icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.reveal.0.2 removed",
+    "reason": "The same icon as icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.reveal.1.0 removed",
+    "reason": "The same icon as icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.reveal.1.1.cx removed",
+    "reason": "The same icon as icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.reveal.1.1.cy removed",
+    "reason": "The same icon as icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.reveal.1.1.r removed",
+    "reason": "The same icon as icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.reveal.1.2 removed",
+    "reason": "The same icon as icons.show."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "withField from @logicplanes/kaeso-ui, as it runs",
+    "reason": "useFieldControl(props).wrap(control) does the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Autocomplete from @logicplanes/kaeso-ui/combobox, as it runs",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_AUTOCOMPLETE_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/combobox, as it runs",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_AUTOCOMPLETE_VARIANTS from @logicplanes/kaeso-ui/combobox, as it runs",
+    "reason": "<Combobox freeText options={…}> is the same field."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/dialog, as it runs",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_VARIANTS from @logicplanes/kaeso-ui/dialog, as it runs",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "LayerDialog from @logicplanes/kaeso-ui/dialog, as it runs",
+    "reason": "A StepDialog with step and counted={false} leads from a list to what was chosen."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "withField from @logicplanes/kaeso-ui/field, as it runs",
+    "reason": "useFieldControl(props).wrap(control) does the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "FlowWorkspace from @logicplanes/kaeso-ui/flow-canvas, as it runs",
+    "reason": "FlowCanvas takes the inspector itself, with a FlowCanvas.Panel in it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FLOW_WORKSPACE_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/flow-canvas, as it runs",
+    "reason": "FlowCanvas takes the inspector itself, with a FlowCanvas.Panel in it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_FLOW_WORKSPACE_VARIANTS from @logicplanes/kaeso-ui/flow-canvas, as it runs",
+    "reason": "FlowCanvas takes the inspector itself, with a FlowCanvas.Panel in it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SCOPE_PICKER_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SCOPE_PICKER_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ScopePicker from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "UsageBreakdown from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ContextMenu from @logicplanes/kaeso-ui/menu, as it runs",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONTEXT_MENU_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/menu, as it runs",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONTEXT_MENU_VARIANTS from @logicplanes/kaeso-ui/menu, as it runs",
+    "reason": "<Menu openOn=\"context\"> is the same menu."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Attachments from @logicplanes/kaeso-ui/playground, as it runs",
+    "reason": "Composer and UserMessage draw the files given to them as attachments."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_ATTACHMENTS_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/playground, as it runs",
+    "reason": "Composer and UserMessage draw the files given to them as attachments."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_ATTACHMENTS_VARIANTS from @logicplanes/kaeso-ui/playground, as it runs",
+    "reason": "Composer and UserMessage draw the files given to them as attachments."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/stat, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_GROUP_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/stat, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_GROUP_VARIANTS from @logicplanes/kaeso-ui/stat, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_STAT_VARIANTS from @logicplanes/kaeso-ui/stat, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Stat from @logicplanes/kaeso-ui/stat, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "StatGroup from @logicplanes/kaeso-ui/stat, as it runs",
+    "reason": "A Readout in a DashboardCell shows a figure with its change; MetricTabs several over their chart."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso/identity, as it runs",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_IDENTITY_VARIANTS from @logicplanes/kaeso-ui/kaeso/identity, as it runs",
+    "reason": "KAESO_PROVIDER_BADGE_VARIANTS and its defaults say the same by the prop's name."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso/usage, as it runs",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_USAGE_BREAKDOWN_VARIANTS from @logicplanes/kaeso-ui/kaeso/usage, as it runs",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "UsageBreakdown from @logicplanes/kaeso-ui/kaeso/usage, as it runs",
+    "reason": "ShareBar with tokens shows the same."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Badge from @logicplanes/kaeso-ui/drawings, as it runs",
+    "reason": "ServiceAccount is the drawing of a service account."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SHARE_BAR_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/charts/donut, as it runs",
+    "reason": "ShareBar has its own file: import it from the package's root or charts/share-bar."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_SHARE_BAR_VARIANTS from @logicplanes/kaeso-ui/charts/donut, as it runs",
+    "reason": "ShareBar has its own file: import it from the package's root or charts/share-bar."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ShareBar from @logicplanes/kaeso-ui/charts/donut, as it runs",
+    "reason": "ShareBar has its own file: import it from the package's root or charts/share-bar."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "motion.duration.close-screen removed",
+    "reason": "A phone's menu opens and closes at once."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "motion.duration.screen removed",
+    "reason": "A phone's menu opens and closes at once."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "--k-duration-close-screen gone from the stylesheet",
+    "reason": "A phone's menu opens and closes at once."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "--k-duration-screen gone from the stylesheet",
+    "reason": "A phone's menu opens and closes at once."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-duration-close-screen gone from the stylesheet",
+    "reason": "A phone's menu opens and closes at once."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-duration-screen gone from the stylesheet",
+    "reason": "A phone's menu opens and closes at once."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "dist/components/filter-row.js",
+    "reason": "Toolbar takes the same tabs, filters and action."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "dist/components/flow.js",
+    "reason": "<FlowCanvas readOnly background=\"plain\"> draws a route in a page."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "dist/components/heading.js",
+    "reason": "A heading is <Text as=\"h2\" variant=\"title-sm\">."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "dist/components/pagination.js",
+    "reason": "DataTable and List show Load more under their rows with hasMore and onLoadMore."
   }
 ]
