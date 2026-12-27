@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "ui",
-  "description": "What the app's own page, the instance selector and the problem screen, may ask of the app.",
+  "description": "What the app's own page may ask of the app.",
   "webviews": ["ui"],
   "permissions": [
     "core:event:allow-listen",
@@ -17,6 +17,25 @@
     "allow-show-selector",
     "allow-close-selector",
     "allow-open-in-browser",
-    "allow-copy-address"
+    "allow-copy-address",
+    "allow-local-state",
+    "allow-local-look",
+    "allow-local-set-up",
+    "allow-local-start",
+    "allow-local-stop",
+    "allow-local-restart",
+    "allow-local-update",
+    "allow-local-remove",
+    "allow-local-cancel",
+    "allow-local-try-now",
+    "allow-local-watch",
+    "allow-local-dismiss",
+    "allow-local-set-automatic",
+    "allow-local-show-log",
+    "allow-local-reveal",
+    "allow-local-copy-api-address",
+    "allow-local-copy-details",
+    "allow-local-open-guide",
+    "allow-local-open-notes"
   ]
 }

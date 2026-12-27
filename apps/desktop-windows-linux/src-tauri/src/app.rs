@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::ipc::CapabilityBuilder;
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::window::{Color, WindowBuilder};
 use tauri::{
@@ -32,15 +31,16 @@ use crate::settings::{Settings, WindowFrame, zoom_step};
 use crate::shell::{self, Platform, ShellMessage, ShellUpdates, Theme};
 use crate::sign_in::{Attempt, Outcome};
 use crate::text::Locale;
-use crate::{downloads, layout, updates};
+use crate::{downloads, layout, local, updates};
 
 const APP: &str = "Kaeso";
-const MAIN: &str = "main";
-const UI: &str = "ui";
+pub const MAIN: &str = "main";
+pub const UI: &str = "ui";
 const PAGE: &str = "instance-";
 const CHANGED: &str = "changed";
 // How soon a change the kaeso command or another app makes to the list shows here.
 const LOOK: Duration = Duration::from_millis(500);
+const TO_READ: Duration = Duration::from_millis(1500);
 const DOCUMENTATION: &str = "https://docs.kaeso.app/console/desktop-app-windows-linux";
 const REPOSITORY: &str = "https://github.com/logicplanes/kaeso";
 const SETTINGS: &str = "/settings/account/appearance";
@@ -84,6 +84,10 @@ pub struct Kaeso {
     themes: Mutex<HashMap<Uuid, Option<Theme>>>,
     // The instances whose page was reloaded while the install didn't answer, so it holds the web view's own error.
     failed: Mutex<HashSet<Uuid>>,
+    // The install that was just set up, until its page opens.
+    ready: Mutex<Option<Uuid>>,
+    // The instance whose page waits until the window is no longer minimized.
+    unseen: Mutex<Option<Uuid>>,
     attempt: Mutex<Option<Attempt>>,
     saving: Mutex<HashMap<String, PathBuf>>,
     popups: AtomicU32,
@@ -109,6 +113,48 @@ fn instance_of(label: &str) -> Option<Uuid> {
     label
         .strip_prefix(PAGE)
         .and_then(|id| Uuid::parse_str(id).ok())
+}
+
+pub fn front(app: &AppHandle) -> Front {
+    *lock(&state(app).front)
+}
+
+pub fn focused(app: &AppHandle) -> bool {
+    app.get_window(MAIN)
+        .is_some_and(|window| window.is_focused().unwrap_or(false))
+}
+
+// The app's own page is on screen and somebody is there to see it.
+pub fn looked_at(app: &AppHandle) -> bool {
+    front(app).page().is_none() && focused(app)
+}
+
+pub fn in_front(app: &AppHandle) -> Option<Instance> {
+    instance(app, front(app).instance()?)
+}
+
+pub fn selects(app: &AppHandle) {
+    show_ui(app, Front::Selector);
+}
+
+pub fn updates_local(app: &AppHandle, id: Uuid) -> bool {
+    lock(&state(app).settings).updates_local(id)
+}
+
+pub fn set_updates_local(app: &AppHandle, id: Uuid, automatic: bool) {
+    lock(&state(app).settings).set_updates_local(id, automatic);
+}
+
+// The console of an install that was updated is a newer one.
+pub fn reloads(app: &AppHandle, id: Uuid) {
+    lock(&state(app).failed).remove(&id);
+    if let Some(page) = app.get_webview(&label(id)) {
+        let _ = page.reload();
+    }
+}
+
+pub fn instance_at(app: &AppHandle, url: &Url) -> Option<Uuid> {
+    lock(&state(app).store).owner_of(url).map(|known| known.id)
 }
 
 fn instance(app: &AppHandle, id: Uuid) -> Option<Instance> {
@@ -158,6 +204,7 @@ pub struct Snapshot {
     locale: &'static str,
     platform: &'static str,
     front: Front,
+    ready: bool,
     current: Option<Uuid>,
     instances: Vec<Row>,
     trouble: Option<Trouble>,
@@ -195,10 +242,12 @@ fn showing(app: &AppHandle) -> Showing {
         page: front.page(),
         instance: front.instance(),
         updates: updates::Installed::current().has_menu_item(),
+        hosts: local::hosts(app),
+        local: local::in_front(app),
     }
 }
 
-fn refresh_menu(app: &AppHandle) {
+pub fn refresh_menu(app: &AppHandle) {
     let kaeso = state(app);
     let showing = showing(app);
     // Building a menu waits for the main thread, which may itself be waiting for the store.
@@ -279,15 +328,27 @@ fn show_page(app: &AppHandle, known: &Instance) {
     let Some(window) = app.get_window(MAIN) else {
         return;
     };
+    // Windows gives a minimized window no room, and a web view made in it stays black. A set-up ends while its window is
+    // minimized often enough.
+    if cfg!(windows)
+        && app.get_webview(&label(known.id)).is_none()
+        && window.is_minimized().unwrap_or(false)
+    {
+        *lock(&kaeso.unseen) = Some(known.id);
+        return;
+    }
     let failed = lock(&kaeso.failed).remove(&known.id);
+    let link = local::take_link(app, known);
     let webview = match app.get_webview(&label(known.id)) {
         Some(webview) => {
-            if failed {
+            if let Some(link) = link {
+                let _ = webview.navigate(link);
+            } else if failed {
                 let _ = webview.reload();
             }
             webview
         }
-        None => match create_page(app, &window, known) {
+        None => match create_page(app, &window, known, link) {
             Ok(webview) => webview,
             Err(_) => {
                 return show_ui(
@@ -311,6 +372,7 @@ fn show_page(app: &AppHandle, known: &Instance) {
     layout::bring_front(&webview, &others);
     *lock(&kaeso.front) = Front::Page { instance: known.id };
     *lock(&kaeso.current) = Some(known.id);
+    *lock(&kaeso.ready) = None;
     let _ = lock(&kaeso.store).opened(known.id, OffsetDateTime::now_utc());
     set_title(app, Some(&known.name));
     let theme = lock(&kaeso.themes).get(&known.id).copied().flatten();
@@ -318,19 +380,25 @@ fn show_page(app: &AppHandle, known: &Instance) {
     changed(app);
 }
 
-fn allow_bridge(app: &AppHandle, known: &Instance) {
-    let pattern = shell::bridge_pattern(&known.url);
-    // Tauri panics on a pattern it can't parse while it holds the lock every IPC call takes, which would end the whole
-    // app's bridge, its own page's included; such an instance goes without the bridge instead.
-    if pattern.parse::<tauri::utils::url::UrlPattern>().is_err() {
+fn seen_again(app: &AppHandle) {
+    let minimized = app
+        .get_window(MAIN)
+        .is_none_or(|window| window.is_minimized().unwrap_or(false));
+    if minimized {
         return;
     }
-    let capability = CapabilityBuilder::new(format!("bridge-{}", known.id))
-        .local(false)
-        .remote(pattern)
-        .webview(label(known.id))
-        .permission("allow-shell-post");
-    let _ = app.add_capability(capability);
+    let unseen = lock(&state(app).unseen).take();
+    if let Some(id) = unseen
+        && front(app).instance() == Some(id)
+    {
+        connects(app, id);
+    }
+}
+
+fn allow_bridge(app: &AppHandle, known: &Instance) {
+    if let Some(capability) = shell::bridge(known.id, &label(known.id), &known.url) {
+        let _ = app.add_capability(capability);
+    }
 }
 
 #[cfg(windows)]
@@ -409,7 +477,12 @@ fn listen_for_unlisted_keys(app: &AppHandle, window: &Window) {
 #[cfg(not(target_os = "linux"))]
 const fn listen_for_unlisted_keys(_: &AppHandle, _: &Window) {}
 
-fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Result<Webview> {
+fn create_page(
+    app: &AppHandle,
+    window: &Window,
+    known: &Instance,
+    link: Option<Url>,
+) -> tauri::Result<Webview> {
     let kaeso = state(app);
     let id = known.id;
     let origin = known.url.clone();
@@ -551,7 +624,7 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
         }
     };
 
-    let builder = WebviewBuilder::new(label(id), WebviewUrl::External(origin))
+    let builder = WebviewBuilder::new(label(id), WebviewUrl::External(link.unwrap_or(origin)))
         .data_directory(data_folder(app, id))
         .initialization_script(shell::script(
             kaeso.platform,
@@ -582,17 +655,73 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
     Ok(page)
 }
 
-fn open(app: &AppHandle, id: Uuid) {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Wants {
+    // Somebody chose the instance, so an install on this computer that is stopped starts.
+    Opened,
+    // A launch, a reload or a new try starts nothing on its own.
+    Shown,
+    // The command has just done what it can for the install.
+    AsItIs,
+}
+
+pub fn open(app: &AppHandle, id: Uuid) {
+    show(app, id, Wants::Opened);
+}
+
+// An install that somebody stopped, restarted or updated has another page than the web view still holds.
+pub fn loads_anew(app: &AppHandle, id: Uuid) {
+    if app.get_webview(&label(id)).is_some() {
+        lock(&state(app).failed).insert(id);
+    }
+}
+
+pub fn covers(app: &AppHandle, id: Uuid) {
+    show_ui(app, Front::Connecting { instance: id });
+}
+
+// "Kaeso is ready" stays long enough to be read before the console takes its place.
+pub async fn opens_when_read(app: &AppHandle, id: Uuid) {
+    let front = Front::Connecting { instance: id };
+    *lock(&state(app).ready) = Some(id);
+    show_ui(app, front);
+    tokio::time::sleep(TO_READ).await;
+    if self::front(app) == front {
+        connects(app, id);
+    }
+}
+
+// What failed shows in place of the page, until the person has read it.
+pub fn fails(app: &AppHandle, id: Uuid) {
+    let problem = Problem::Unreachable;
+    show_ui(
+        app,
+        Front::Problem {
+            instance: id,
+            problem,
+        },
+    );
+}
+
+pub fn connects(app: &AppHandle, id: Uuid) {
+    let Some(known) = instance(app, id) else {
+        return;
+    };
+    let (app, from) = (app.clone(), front(app));
+    tauri::async_runtime::spawn(async move { connect(&app, known, from, Wants::AsItIs).await });
+}
+
+fn show(app: &AppHandle, id: Uuid, wants: Wants) {
     let Some(known) = instance(app, id) else {
         return show_ui(app, Front::Selector);
     };
     let front = Front::Connecting { instance: id };
     show_ui(app, front);
     let app = app.clone();
-    tauri::async_runtime::spawn(async move { connect(&app, known, front).await });
+    tauri::async_runtime::spawn(async move { connect(&app, known, front, wants).await });
 }
 
-async fn connect(app: &AppHandle, known: Instance, from: Front) {
+async fn connect(app: &AppHandle, known: Instance, from: Front, wants: Wants) {
     let result = probe::check(&known.url).await;
     let kaeso = state(app);
     if *lock(&kaeso.front) != from {
@@ -601,15 +730,24 @@ async fn connect(app: &AppHandle, known: Instance, from: Front) {
     match result {
         Ok(methods) => {
             lock(&kaeso.handoff).insert(known.id, methods.app_handoff);
-            show_page(app, &known);
+            if methods.set_up || wants == Wants::AsItIs || !local::fetches_link(app, &known).await {
+                show_page(app, &known);
+            }
         }
         Err(problem) if problem.has_page() => show_page(app, &known),
         Err(problem) => {
+            if wants == Wants::Opened {
+                local::see(app).await;
+                // Looking takes a moment, in which the person may have gone elsewhere.
+                if front(app) != from || local::starts(app, &known) {
+                    return;
+                }
+            }
             let found = Front::Problem {
                 instance: known.id,
                 problem,
             };
-            if found != from {
+            if found != from && front(app) == from {
                 show_ui(app, found);
             }
         }
@@ -636,7 +774,13 @@ fn sign_in(app: &AppHandle, id: Uuid, recent: bool) {
     }
 }
 
-fn bring_forward(app: &AppHandle) {
+pub fn hide(app: &AppHandle) {
+    if let Some(window) = app.get_window(MAIN) {
+        let _ = window.hide();
+    }
+}
+
+pub fn bring_forward(app: &AppHandle) {
     if let Some(window) = app.get_window(MAIN) {
         let _ = window.unminimize();
         let _ = window.show();
@@ -803,13 +947,37 @@ fn check_reload(app: &AppHandle, known: Instance) {
     });
 }
 
+// The page takes a setup link's token out of its address, but only once it runs.
+fn without_token(mut url: Url) -> Url {
+    if url.fragment().is_some_and(|part| part.contains("token=")) {
+        url.set_fragment(None);
+    }
+    url
+}
+
+fn leave_once_asked(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if local::may_leave(&app, hide).await {
+            app.exit(0);
+        }
+    });
+}
+
 fn run(app: &AppHandle, command: Command) {
     let kaeso = state(app);
     match command {
-        Command::AddInstance | Command::SwitchInstance => show_ui(app, Front::Selector),
+        Command::AddInstance | Command::SwitchInstance => {
+            show_ui(app, Front::Selector);
+            local::to_list(app);
+        }
         Command::Quit => {
             remember_window(app);
-            app.exit(0);
+            if local::works(app) {
+                leave_once_asked(app);
+            } else {
+                app.exit(0);
+            }
         }
         Command::Reload => {
             let front = *lock(&kaeso.front);
@@ -817,7 +985,7 @@ fn run(app: &AppHandle, command: Command) {
                 let _ = webview.reload();
                 check_reload(app, known);
             } else if let Some(id) = front.instance() {
-                open(app, id);
+                show(app, id, Wants::Shown);
             }
         }
         Command::Print => {
@@ -857,12 +1025,12 @@ fn run(app: &AppHandle, command: Command) {
                 .and_then(|(_, webview)| webview.url().ok())
                 .filter(|url| matches!(url.scheme(), "http" | "https"))
             {
-                open_url(app, &url);
+                open_url(app, &without_token(url));
             }
         }
         Command::CopyAddress => {
             if let Some(url) = page(app).and_then(|(_, webview)| webview.url().ok()) {
-                let _ = app.clipboard().write_text(url.as_str());
+                let _ = app.clipboard().write_text(without_token(url).as_str());
             }
         }
         Command::Help => {
@@ -883,16 +1051,26 @@ fn run(app: &AppHandle, command: Command) {
             ));
         }
         Command::About => about(app),
+        Command::NewLocal
+        | Command::StartLocal
+        | Command::StopLocal
+        | Command::RestartLocal
+        | Command::LocalLog
+        | Command::CopyApiAddress
+        | Command::ShowFolder
+        | Command::DeleteLocal => local::run(app, command),
     }
 }
 
 #[tauri::command]
 fn snapshot(kaeso: State<'_, Kaeso>) -> Snapshot {
+    let front = *lock(&kaeso.front);
     let store = lock(&kaeso.store);
     Snapshot {
         locale: kaeso.locale.tag(),
         platform: kaeso.platform.name(),
-        front: *lock(&kaeso.front),
+        front,
+        ready: front.instance().is_some() && front.instance() == *lock(&kaeso.ready),
         current: *lock(&kaeso.current),
         trouble: store.trouble(),
         list: store.path().display().to_string(),
@@ -954,13 +1132,14 @@ async fn open_instance(app: AppHandle, id: Uuid) {
 
 // The problem stays on screen while the app asks again, so an install that is still down changes nothing.
 #[tauri::command]
-async fn retry_instance(app: AppHandle, id: Uuid) {
+async fn retry_instance(app: AppHandle, id: Uuid, starts: bool) {
     let front = *lock(&state(&app).front);
     if front.instance() != Some(id) || !matches!(front, Front::Problem { .. }) {
         return;
     }
     if let Some(known) = instance(&app, id) {
-        connect(&app, known, front).await;
+        let wants = if starts { Wants::Shown } else { Wants::AsItIs };
+        connect(&app, known, front, wants).await;
     }
 }
 
@@ -1077,13 +1256,15 @@ fn forget(app: &AppHandle, id: Uuid) {
     lock(&kaeso.handoff).remove(&id);
     lock(&kaeso.themes).remove(&id);
     lock(&kaeso.failed).remove(&id);
+    local::forget(app, id);
+    set_updates_local(app, id, false);
     let mut current = lock(&kaeso.current);
     if *current == Some(id) {
         *current = None;
     }
 }
 
-fn look(app: &AppHandle) {
+pub fn look(app: &AppHandle) {
     let kaeso = state(app);
     let Seen { changed: any, gone } = lock(&kaeso.store).refresh();
     if !any {
@@ -1165,6 +1346,8 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         page: None,
         instance: None,
         updates: updates::Installed::current().has_menu_item(),
+        hosts: false,
+        local: None,
     };
     let built = menu::build(app, locale, platform, store.all(), showing)?;
     app.manage(updates::Pending::default());
@@ -1179,11 +1362,15 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         handoff: Mutex::new(HashMap::new()),
         themes: Mutex::new(HashMap::new()),
         failed: Mutex::new(HashSet::new()),
+        ready: Mutex::new(None),
+        unseen: Mutex::new(None),
         attempt: Mutex::new(None),
         saving: Mutex::new(HashMap::new()),
         popups: AtomicU32::new(0),
         asking: Mutex::new(policy::Asking::default()),
     });
+
+    local::start(app, locale);
 
     let window = WindowBuilder::new(app, MAIN)
         .title(APP)
@@ -1204,7 +1391,18 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     {
         let app = app.clone();
         window.on_window_event(move |event| match event {
-            WindowEvent::CloseRequested { .. } => remember_window(&app),
+            WindowEvent::CloseRequested { api, .. } => {
+                remember_window(&app);
+                if local::works(&app) {
+                    api.prevent_close();
+                    leave_once_asked(&app);
+                }
+            }
+            WindowEvent::Focused(focused) => {
+                seen_again(&app);
+                local::focus(&app, MAIN, *focused);
+            }
+            WindowEvent::Resized(_) => seen_again(&app),
             WindowEvent::Destroyed => app.exit(0),
             // On Windows a menu bar keeps the light or dark look the window had when it was set.
             #[cfg(windows)]
@@ -1237,7 +1435,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     if let Some(id) = first {
-        open(app, id);
+        show(app, id, Wants::Shown);
     }
     {
         let app = app.clone();
@@ -1281,12 +1479,35 @@ pub fn run_app() {
             close_selector,
             open_in_browser,
             copy_address,
+            local::local_state,
+            local::local_look,
+            local::local_set_up,
+            local::local_start,
+            local::local_stop,
+            local::local_restart,
+            local::local_update,
+            local::local_remove,
+            local::local_cancel,
+            local::local_try_now,
+            local::local_watch,
+            local::local_dismiss,
+            local::local_set_automatic,
+            local::local_show_log,
+            local::local_follow_log,
+            local::local_log_read,
+            local::local_save_log,
+            local::local_reveal,
+            local::local_copy_api_address,
+            local::local_copy_details,
+            local::local_open_guide,
+            local::local_open_notes,
             shell_post
         ])
         .build(tauri::generate_context!());
     match built {
         Ok(app) => app.run(|app, event| {
             if let RunEvent::Exit = event {
+                local::shut_down(app);
                 updates::install_pending(app);
             }
         }),

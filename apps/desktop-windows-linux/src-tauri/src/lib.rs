@@ -1,10 +1,14 @@
 #[cfg(windows)]
 pub mod accelerators;
 pub mod app;
+pub mod commands;
 pub mod downloads;
+pub mod host;
 pub mod instances;
 pub mod layout;
+pub mod local;
 pub mod menu;
+pub mod notice;
 pub mod policy;
 pub mod probe;
 pub mod question;

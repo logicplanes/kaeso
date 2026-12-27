@@ -34,6 +34,8 @@ impl Problem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Methods {
     pub app_handoff: bool,
+    // Whether somebody has created the first account.
+    pub set_up: bool,
 }
 
 #[derive(Deserialize)]
@@ -45,6 +47,12 @@ struct Answer {
     // Installs from before the handoff don't send the field; they sign in inside the app as they always did.
     #[serde(default)]
     app_handoff: bool,
+    #[serde(default = "yes")]
+    set_up: bool,
+}
+
+const fn yes() -> bool {
+    true
 }
 
 pub fn endpoint(origin: &Url) -> Url {
@@ -63,6 +71,7 @@ pub fn read(status: u16, body: &[u8]) -> Result<Methods, Problem> {
     serde_json::from_slice::<Answer>(body)
         .map(|answer| Methods {
             app_handoff: answer.app_handoff,
+            set_up: answer.set_up,
         })
         .map_err(|_| Problem::NotKaeso)
 }
@@ -133,11 +142,25 @@ mod tests {
                 200,
                 br#"{"password":true,"magic_link":false,"app_handoff":true}"#
             ),
-            Ok(Methods { app_handoff: true })
+            Ok(Methods {
+                app_handoff: true,
+                set_up: true
+            })
         );
         assert_eq!(
             read(200, br#"{"password":true,"magic_link":false}"#),
-            Ok(Methods { app_handoff: false })
+            Ok(Methods {
+                app_handoff: false,
+                set_up: true
+            })
+        );
+        assert!(
+            !read(
+                200,
+                br#"{"password":true,"magic_link":false,"set_up":false}"#
+            )
+            .unwrap()
+            .set_up
         );
     }
 

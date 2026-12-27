@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -65,6 +65,9 @@ struct Stored {
     automatic_updates: Option<bool>,
     #[serde(default, deserialize_with = "or_none")]
     told_version: Option<String>,
+    // The installs on this computer that the app updates by itself. Nobody's, until somebody turns it on.
+    #[serde(default, deserialize_with = "or_none")]
+    local_updates: Option<BTreeSet<Uuid>>,
 }
 
 // One unreadable value costs only itself, not the window's size and every zoom beside it.
@@ -128,6 +131,23 @@ impl Settings {
     pub fn renumber(&mut self, from: Uuid, to: Uuid) {
         if let Some(zoom) = self.stored.zoom.remove(&from) {
             self.stored.zoom.entry(to).or_insert(zoom);
+            self.save();
+        }
+    }
+
+    pub fn updates_local(&self, instance: Uuid) -> bool {
+        let chosen = self.stored.local_updates.as_ref();
+        chosen.is_some_and(|chosen| chosen.contains(&instance))
+    }
+
+    pub fn set_updates_local(&mut self, instance: Uuid, automatic: bool) {
+        let chosen = self.stored.local_updates.get_or_insert_default();
+        let changed = if automatic {
+            chosen.insert(instance)
+        } else {
+            chosen.remove(&instance)
+        };
+        if changed {
             self.save();
         }
     }
@@ -240,5 +260,21 @@ mod tests {
         assert_eq!(reopened.told_version(), Some("1.4.2"));
         std::fs::write(&path, br#"{"automatic_updates":"no"}"#).unwrap();
         assert!(Settings::open(path).automatic_updates());
+    }
+
+    #[test]
+    fn a_local_install_updates_by_itself_only_once_somebody_asks_for_it() {
+        let (local, work) = (Uuid::new_v4(), Uuid::new_v4());
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("settings.json");
+        let mut settings = Settings::open(path.clone());
+        assert!(!settings.updates_local(local));
+        settings.set_updates_local(local, false);
+        assert!(!path.exists(), "nothing changed, so nothing is written");
+        settings.set_updates_local(local, true);
+        let mut again = Settings::open(path.clone());
+        assert!(again.updates_local(local) && !again.updates_local(work));
+        again.set_updates_local(local, false);
+        assert!(!Settings::open(path).updates_local(local));
     }
 }

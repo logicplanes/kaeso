@@ -241,6 +241,8 @@ jobs:
             desktop-windows-linux:
               - apps/desktop-windows-linux/**
               - crates/kaeso-instances/**
+              # Its tests read what the kaeso command it carries prints.
+              - crates/kaeso-cli/tests/fixtures/**
               - Cargo.toml
               - package.json
               - pnpm-lock.yaml
@@ -253,6 +255,8 @@ jobs:
               - LICENSE
               - NOTICE.md
               - crates/kaeso-notices/**
+              - scripts/cli-release.mjs
+              - scripts/desktop-command.mjs
               - scripts/desktop-update.mjs
               - scripts/notices.mjs
               - scripts/semver.mjs
@@ -1716,6 +1720,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+    env:
+      COMMAND_TARGET: x86_64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1731,7 +1737,9 @@ jobs:
       - run: cargo fmt --check --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
-          workspaces: apps/desktop-windows-linux/src-tauri
+          workspaces: |
+            apps/desktop-windows-linux/src-tauri
+            .
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
         with:
@@ -1742,6 +1750,14 @@ jobs:
         run: pnpm --filter kaeso-desktop build
       - run: cargo clippy --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
       - run: cargo test --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --locked
+      # Unoptimized, which takes a pull request minutes less; a release carries the command its CLI job built.
+      - name: The kaeso command the app carries
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          cargo build --locked --profile pr -p kaeso-cli
+          node scripts/cli-release.mjs package "target/pr/kaeso" "$version" "$COMMAND_TARGET" "$RUNNER_TEMP/cli"
+          node scripts/cli-release.mjs checksums "$RUNNER_TEMP/cli"
       # The release's own notices step and bundle settings, so a pull request builds the packages a release ships.
       - name: The deb, the rpm and the AppImage
         env:
@@ -1750,22 +1766,40 @@ jobs:
         run: |
           set -euo pipefail
           NOTICES="$(node scripts/notices.mjs app "$RUNNER_TEMP/notices")"
-          pnpm --filter kaeso-desktop app build --ci --bundles deb,rpm,appimage --config "$NOTICES"
+          COMMAND="$(node scripts/desktop-command.mjs "$RUNNER_TEMP/cli" "$(node -p 'require("./package.json").version')" "$COMMAND_TARGET" "$RUNNER_TEMP/command")"
+          pnpm --filter kaeso-desktop app build --ci --bundles deb,rpm,appimage --config "$NOTICES" --config "$COMMAND"
       - name: The deb carries Kaeso's notices and the third-party notices in its licenses folder
         run: |
           set -euo pipefail
           deb="$(ls apps/desktop-windows-linux/src-tauri/target/release/bundle/deb/*.deb)"
           listed="$(dpkg-deb -c "$deb")"
-          for name in NOTICE.md THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES-npm.txt; do
+          for name in NOTICE.md THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES-npm.txt THIRD-PARTY-NOTICES-command.txt; do
             grep -q "/licenses/$name\$" <<<"$listed" || { echo "::error::$deb lacks licenses/$name"; exit 1; }
           done
       - name: The packages carry the names a release publishes
         run: node scripts/desktop-update.mjs collect apps/desktop-windows-linux/src-tauri/target/release/bundle "$RUNNER_TEMP/packages" "$(node -p 'require("./package.json").version')" x86_64
-      - name: The installed deb starts and shows its window
+      - name: The packages carry the kaeso command as it was built, and the AppImage's app asks it
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          chmod +x "$RUNNER_TEMP"/packages/*.AppImage
+          node scripts/desktop-command.mjs check "$RUNNER_TEMP/packages" "$version" "$COMMAND_TARGET" "$RUNNER_TEMP/command"
+          appimage="$(ls "$RUNNER_TEMP"/packages/*.AppImage)"
+          (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract > /dev/null)
+          # The runner can't mount an AppImage, and the app takes only a folder of this name for one.
+          export APPDIR=/tmp/.mount_Kaeso
+          mv "$RUNNER_TEMP/squashfs-root" "$APPDIR"
+          command="$APPDIR/usr/share/Kaeso/command/kaeso"
+          [[ "$("$command" --version)" == "kaeso $version" ]]
+          xvfb-run -a apps/desktop-windows-linux/scripts/finds-command.sh "$APPDIR/AppRun" "$command"
+      - name: The installed deb starts, shows its window and asks its kaeso command
         run: |
           set -euo pipefail
           sudo apt-get install --no-install-recommends -y "$RUNNER_TEMP"/packages/*.deb
+          [[ "$(/usr/lib/Kaeso/command/kaeso --version)" == "kaeso $(node -p 'require("./package.json").version')" ]]
+          if command -v kaeso; then echo "::error::the app put its kaeso command on the PATH"; exit 1; fi
           xvfb-run -a apps/desktop-windows-linux/scripts/starts.sh kaeso-desktop
+          xvfb-run -a apps/desktop-windows-linux/scripts/finds-command.sh kaeso-desktop /usr/lib/Kaeso/command/kaeso
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: desktop-linux
@@ -1781,6 +1815,8 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    env:
+      COMMAND_TARGET: x86_64-pc-windows-msvc
     defaults:
       run:
         shell: bash
@@ -1799,25 +1835,51 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
-          workspaces: apps/desktop-windows-linux/src-tauri
+          workspaces: |
+            apps/desktop-windows-linux/src-tauri
+            .
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - name: The app's page is built before the Rust side embeds it
         run: pnpm --filter kaeso-desktop build
       - run: cargo clippy --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
       - run: cargo test --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --locked
+      # Unoptimized, which takes a pull request minutes less; a release carries the command its CLI job built.
+      - name: The kaeso command the app carries
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          cargo build --locked --profile pr -p kaeso-cli
+          node scripts/cli-release.mjs package "target/pr/kaeso.exe" "$version" "$COMMAND_TARGET" "$RUNNER_TEMP/cli"
+          node scripts/cli-release.mjs checksums "$RUNNER_TEMP/cli"
       - name: The installer
         run: |
           set -euo pipefail
           NOTICES="$(node scripts/notices.mjs app "$RUNNER_TEMP/notices")"
-          pnpm --filter kaeso-desktop app build --ci --bundles nsis --config "$NOTICES"
+          COMMAND="$(node scripts/desktop-command.mjs "$RUNNER_TEMP/cli" "$(node -p 'require("./package.json").version')" "$COMMAND_TARGET" "$RUNNER_TEMP/command")"
+          pnpm --filter kaeso-desktop app build --ci --bundles nsis --config "$NOTICES" --config "$COMMAND"
       - name: The installer's files carry Kaeso's notices and the third-party notices in its licenses folder
         run: |
           set -euo pipefail
-          for name in NOTICE.md THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES-npm.txt; do
+          for name in NOTICE.md THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES-npm.txt THIRD-PARTY-NOTICES-command.txt; do
             test -s "apps/desktop-windows-linux/src-tauri/target/release/licenses/$name" || { echo "::error::the installer lacks licenses/$name"; exit 1; }
           done
       - name: The installer carries the name a release publishes
         run: node scripts/desktop-update.mjs collect apps/desktop-windows-linux/src-tauri/target/release/bundle "$RUNNER_TEMP/packages" "$(node -p 'require("./package.json").version')" x86_64
+      - name: The installer carries the kaeso command as it was built
+        run: node scripts/desktop-command.mjs check "$RUNNER_TEMP/packages" "$(node -p 'require("./package.json").version')" "$COMMAND_TARGET" "$RUNNER_TEMP/command"
+      - name: The installed app sets Kaeso up, and an installer and an uninstaller come past a command that runs
+        run: |
+          set -euo pipefail
+          node apps/desktop-windows-linux/scripts/installed.mjs "$(ls "$RUNNER_TEMP"/packages/*-setup.exe)" \
+            apps/desktop-windows-linux/src-tauri/target/debug/examples/stand-in.exe \
+            "$(node -p 'require("./package.json").version')" "$RUNNER_TEMP/seen"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-windows-seen
+          path: ${{ runner.temp }}/seen
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: desktop-windows

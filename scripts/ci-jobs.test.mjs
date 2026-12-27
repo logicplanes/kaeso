@@ -37,7 +37,13 @@ test("every crate the kaeso command and the app for Windows and Linux are built 
 test("the scripts that pack them run their jobs too", () => {
   const imports = (file) => [file, ...[...read(file).matchAll(/from "\.\/([\w-]+\.mjs)"/g)].flatMap(([, name]) => imports(`scripts/${name}`))];
   for (const file of imports("scripts/cli-release.mjs")) assert.ok(covers("cli", file), file);
-  for (const file of ["scripts/notices.mjs", "scripts/desktop-update.mjs"]) assert.ok(covers("desktop-windows-linux", file), file);
+  for (const file of [
+    "scripts/notices.mjs",
+    "scripts/desktop-command.mjs",
+    "scripts/desktop-update.mjs",
+    "crates/kaeso-cli/tests/fixtures/events/update.jsonl",
+  ])
+    assert.ok(covers("desktop-windows-linux", file), file);
 });
 
 test("the published crates and what tests them run their jobs", () => {

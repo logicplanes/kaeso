@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "log",
+  "description": "What a window with the logs of one install on this computer may ask of the app.",
+  "webviews": ["log-*"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-snapshot",
+    "allow-local-follow-log",
+    "allow-local-log-read",
+    "allow-local-save-log"
+  ]
+}

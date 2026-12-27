@@ -1,6 +1,8 @@
 use serde::Serialize;
 use serde_json::Value;
+use tauri::ipc::CapabilityBuilder;
 use url::Url;
+use uuid::Uuid;
 
 pub const EVENT: &str = "kaeso:shell";
 
@@ -80,6 +82,21 @@ impl ShellMessage {
     pub const fn needs_instance_origin(&self) -> bool {
         !matches!(self, Self::Theme(_))
     }
+}
+
+// All an instance's web view may ever call, and only from its own origin.
+pub fn bridge(id: Uuid, webview: &str, instance: &Url) -> Option<CapabilityBuilder> {
+    let pattern = bridge_pattern(instance);
+    // Tauri panics on a pattern it can't parse while it holds the lock every IPC call takes, which would end the whole
+    // app's bridge, its own page's included; such an instance goes without the bridge instead.
+    pattern.parse::<tauri::utils::url::UrlPattern>().ok()?;
+    Some(
+        CapabilityBuilder::new(format!("bridge-{id}"))
+            .local(false)
+            .remote(pattern)
+            .webview(webview)
+            .permission("allow-shell-post"),
+    )
 }
 
 // The capability that lets the instance's pages use the bridge names them as a URL pattern, where an IPv6 host's colons

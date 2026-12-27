@@ -610,6 +610,7 @@ The steps are `docker`, `release`, `images`, `settings`, `databases`, `gateway` 
 | `docker_not_allowed` | Your account may not use Docker | |
 | `docker_old` | Docker Engine is older than 28 | `version` |
 | `other_docker` | The install's data is in another Docker | `answers`, `holds` |
+| `windows_containers` | Docker runs Windows containers instead of Linux containers | |
 | `compose_missing` | Docker Compose isn't installed | |
 | `compose_old` | Docker Compose is older than 2.24 | `version` |
 | `architecture` | Kaeso has no images for this machine | |
