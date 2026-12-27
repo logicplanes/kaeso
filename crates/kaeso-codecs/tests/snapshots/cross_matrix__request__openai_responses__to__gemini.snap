@@ -1010,6 +1010,326 @@ expression: outcomes
     },
     "path": "/v1beta/models/claude-sonnet-5-5:streamGenerateContent?alt=sse"
   },
+  "codex-goal": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "<codex_internal_context source=\"user_goal\">\nUser set the goal: \"Write the number of lines of notes.txt into count.txt\"\nUser set goal status: \"active\".\n</codex_internal_context>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "<skills_instructions>\n## Skills\nNo skills are installed.\n</skills_instructions>"
+            },
+            {
+              "text": "<environment_context>\n  <cwd>/home/user/project</cwd>\n  <shell>bash</shell>\n</environment_context>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "<external_goal_objective>Write the number of lines of notes.txt into count.txt</external_goal_objective>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "<codex_internal_context source=\"goal\">\nContinue working toward the active thread goal.\n\nUse the current goal_objective context as the task to pursue. If the objective is missing or truncated, retrieve the full objective with get_goal.\n</codex_internal_context>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "cmd": "wc -l notes.txt"
+                },
+                "id": "call_lines_1",
+                "name": "exec_command"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_lines_1",
+                "name": "exec_command",
+                "response": {
+                  "output": "3 notes.txt"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "notes.txt has 3 lines."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "<codex_internal_context source=\"goal\">\nContinue working toward the active thread goal.\n\nUse the current goal_objective context as the task to pursue. If the objective is missing or truncated, retrieve the full objective with get_goal.\n</codex_internal_context>"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingLevel": "LOW"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a coding agent running in the Codex CLI."
+          }
+        ]
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+              "name": "exec_command",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cmd": {
+                    "description": "Shell command to execute.",
+                    "type": "string"
+                  },
+                  "workdir": {
+                    "description": "Working directory for the command. Defaults to the turn cwd.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Tools in the goals namespace.\n\nGet the current goal for this thread, including status, budgets, token and elapsed-time usage, and remaining token budget.",
+              "name": "goals__get_goal",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Update the existing goal.",
+              "name": "goals__update_goal",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "complete",
+                      "blocked",
+                      "paused"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/grok-4.7:streamGenerateContent?alt=sse"
+  },
+  "codex-goal-between-results": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "<environment_context>\n  <cwd>/home/user/project</cwd>\n  <shell>bash</shell>\n</environment_context>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "cmd": "wc -l notes.txt"
+                },
+                "id": "call_a",
+                "name": "exec_command"
+              }
+            },
+            {
+              "functionCall": {
+                "args": {
+                  "cmd": "ls"
+                },
+                "id": "call_b",
+                "name": "exec_command"
+              }
+            },
+            {
+              "functionCall": {
+                "args": {
+                  "input": "*** Begin Patch\n*** Add File: count.txt\n+3\n*** End Patch\n"
+                },
+                "id": "call_c",
+                "name": "apply_patch"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_a",
+                "name": "exec_command",
+                "response": {
+                  "output": "3 notes.txt"
+                }
+              }
+            },
+            {
+              "functionResponse": {
+                "id": "call_b",
+                "name": "exec_command",
+                "response": {
+                  "output": "notes.txt"
+                }
+              }
+            },
+            {
+              "functionResponse": {
+                "id": "call_c",
+                "name": "apply_patch",
+                "response": {
+                  "output": "Success. Added count.txt"
+                }
+              }
+            },
+            {
+              "text": "<external_goal_objective>Write the number of lines of notes.txt into count.txt</external_goal_objective>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "<external_thread_hint>Agent name: /root</external_thread_hint>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "<codex_internal_context source=\"goal\">\nContinue working toward the active thread goal.\n\nUse the current goal_objective context as the task to pursue. If the objective is missing or truncated, retrieve the full objective with get_goal.\n</codex_internal_context>"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingLevel": "LOW"
+        }
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+              "name": "exec_command",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cmd": {
+                    "description": "Shell command to execute.",
+                    "type": "string"
+                  },
+                  "workdir": {
+                    "description": "Working directory for the command. Defaults to the turn cwd.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "The `apply_patch` tool can be used to edit files. This is a FREEFORM tool, so do not wrap the patch in JSON.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n",
+              "name": "apply_patch",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "description": "The tool's whole input text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "input"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/grok-4.7:streamGenerateContent?alt=sse"
+  },
+  "codex-hook-encrypted": {
+    "message": "This conversation holds an encrypted Codex hook output, which only OpenAI's Responses API can read. Continue it on an OpenAI model, or start a new one without that hook.",
+    "param": "input",
+    "unsupported": "encrypted tool output"
+  },
   "codex-model-switch": {
     "body": {
       "contents": [
@@ -1382,6 +1702,84 @@ expression: outcomes
       ]
     },
     "path": "/v1beta/models/claude-sonnet-5-5:streamGenerateContent?alt=sse"
+  },
+  "codex-tool-output-parts": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Another thread sends you its findings."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "<external_send_message_to_thread>The chart of the last run:"
+            },
+            {
+              "inlineData": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+                "mimeType": "image/png"
+              }
+            },
+            {
+              "text": "The second bar is wrong.</external_send_message_to_thread>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "Fix the bar the other thread names."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingLevel": "LOW"
+        }
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+              "name": "exec_command",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cmd": {
+                    "description": "Shell command to execute.",
+                    "type": "string"
+                  },
+                  "workdir": {
+                    "description": "Working directory for the command. Defaults to the turn cwd.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/grok-4.7:streamGenerateContent?alt=sse"
   },
   "codex-web-search-resume": {
     "body": {

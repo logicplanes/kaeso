@@ -1,16 +1,20 @@
+use std::collections::{HashMap, HashSet};
+
 use kaeso_kpp::{
-    Block, Extras, KppError, Message, RawItem, RawJson, Role, ToolCallBlock, ToolResultBlock,
+    Block, Extras, KppError, Message, Origin, RawItem, RawJson, Role, ToolCallBlock,
+    ToolResultBlock,
 };
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
 use super::DIALECT;
+use super::input::{EMPTY_AT, RAW_ITEM};
 use super::namespaces::flat_name;
 use super::overrides::{CANON, SET};
-use super::parts::decode_function_call_output;
+use super::parts::{TextKind, decode_function_call_output, decode_parts, is_content};
 use crate::adapt::Draft;
-use crate::wire::{entries_of, type_tag};
+use crate::wire::{StringOr, entries_of, field_of, type_tag};
 
 pub(crate) const LOCAL_SHELL: &str = "local_shell";
 
@@ -106,7 +110,7 @@ pub(crate) fn as_function_calls(d: &mut Draft<'_>) -> Result<(), KppError> {
             }
         }
         if *join {
-            m.extras.form.shift_remove(super::input::RAW_ITEM);
+            m.extras.form.shift_remove(RAW_ITEM);
         }
     }
     // The decoder gave each unknown item a message of its own; Chat Completions refuses tool
@@ -204,13 +208,13 @@ pub(crate) fn custom_calls_as_function_calls(d: &mut Draft<'_>) -> Result<(), Kp
             }
         }
         if changed {
-            m.extras.form.shift_remove(super::input::RAW_ITEM);
+            m.extras.form.shift_remove(RAW_ITEM);
         }
     }
     Ok(())
 }
 
-pub(crate) const AGENT_MESSAGE: &str = "agent_message";
+const AGENT_MESSAGE: &str = "agent_message";
 
 // Codex's subagents talk through `agent_message` input items: a task from the root agent to a
 // subagent, and each agent's messages to the others. Only OpenAI reads them.
@@ -295,16 +299,13 @@ fn agent_text(m: &AgentMessage, provider: &str) -> Result<String, KppError> {
     Ok(text)
 }
 
-/// Turns Codex's `agent_message` input items into messages for a provider that can't read
-/// them. A message this agent wrote becomes an assistant message, and one it received a user
-/// message. This agent is the recipient of the first agent message when nothing in the
-/// conversation answered before it (a subagent's task), and its author otherwise (the root
-/// agent writing to a subagent it started).
-pub(crate) fn agent_messages(d: &mut Draft<'_>, provider: &str) -> Result<(), KppError> {
-    let messages = &d.get().messages;
-    let Some(first) = messages.iter().position(|m| agent_message(m).is_some()) else {
-        return Ok(());
-    };
+type Converted = (usize, Message, String);
+
+// A message this agent wrote becomes an assistant message, and one it received a user message.
+// This agent is the recipient of the first agent message when nothing in the conversation
+// answered before it (a subagent's task), and its author otherwise (the root agent writing to a
+// subagent it started).
+fn agent_messages(messages: &[Message], provider: &str) -> Result<Vec<Converted>, KppError> {
     let parse = |item: &RawItem| -> Result<AgentMessage, KppError> {
         item.raw.parse::<AgentMessage>().map_err(|e| {
             KppError::invalid_request(format!(
@@ -313,8 +314,12 @@ pub(crate) fn agent_messages(d: &mut Draft<'_>, provider: &str) -> Result<(), Kp
             .with_param("input")
         })
     };
-    let Some(opening) = messages.iter().find_map(agent_message) else {
-        return Ok(());
+    let Some((first, opening)) = messages
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| Some((i, agent_message(m)?)))
+    else {
+        return Ok(Vec::new());
     };
     let opening = parse(opening)?;
     let answered_before = messages
@@ -341,14 +346,281 @@ pub(crate) fn agent_messages(d: &mut Draft<'_>, provider: &str) -> Result<(), Kp
         converted.push((
             i,
             Message::new(role, vec![Block::text(agent_text(&message, provider)?)]),
-            id,
+            format!("agent message {id}"),
         ));
     }
-    for (i, message, id) in converted {
-        if let Some(slot) = d.edit().messages.get_mut(i) {
-            *slot = message;
+    Ok(converted)
+}
+
+// Text from outside that Codex adds to a conversation, such as a thread's goal, an approved plan
+// or a hook's output: a `function_call_output` that answers no call, so it has no `call_id`.
+// OpenAI's Responses API takes it; the others want the id of a call.
+#[derive(Deserialize)]
+struct StandaloneOutput<'a> {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(borrow)]
+    output: StringOr<&'a RawValue>,
+}
+
+fn standalone_output(m: &Message) -> Option<&RawItem> {
+    let [Block::Unknown(item)] = m.blocks.as_slice() else {
+        return None;
+    };
+    let standalone = item_type(item).as_deref() == Some("function_call_output")
+        && field_of(item.raw.as_raw(), "call_id").is_none_or(|id| id.get() == "null");
+    standalone.then_some(item)
+}
+
+const MAX_TAG_CHARS: usize = 128;
+
+// A tag's name as Codex makes one, `untrusted_content` for a name without a character it takes.
+fn tag_name(name: &str) -> String {
+    let tag: String = name
+        .chars()
+        .map(|c| if c == ' ' { '_' } else { c })
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+        .take(MAX_TAG_CHARS)
+        .collect();
+    if tag.is_empty() {
+        "untrusted_content".to_owned()
+    } else {
+        tag
+    }
+}
+
+// The words Codex itself uses for a model that doesn't take these items, one user message
+// `<external_goal_objective>…</external_goal_objective>`:
+// https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/context/world_state/additional_context.rs
+fn outside_blocks(o: &StandaloneOutput<'_>, origin: &Origin) -> Result<Vec<Block>, KppError> {
+    let mut blocks = decode_parts(&o.output, TextKind::Input, origin);
+    if blocks.iter().any(|b| {
+        matches!(b, Block::Unknown(part) if item_type(part).as_deref() == Some("encrypted_content"))
+    }) {
+        return Err(KppError::unsupported(
+            "encrypted tool output",
+            "This conversation holds an encrypted Codex hook output, which only OpenAI's Responses API can read. Continue it on an OpenAI model, or start a new one without that hook.",
+        )
+        .with_param("input"));
+    }
+    let tag = tag_name(o.name.as_deref().unwrap_or_default());
+    let (open, close) = (format!("<external_{tag}>"), format!("</external_{tag}>"));
+    match blocks.first_mut() {
+        Some(Block::Text(t)) => t.text.insert_str(0, &open),
+        _ => blocks.insert(0, Block::text(open)),
+    }
+    match blocks.last_mut() {
+        Some(Block::Text(t)) => t.text.push_str(&close),
+        _ => blocks.push(Block::text(close)),
+    }
+    Ok(blocks)
+}
+
+fn standalone_outputs(messages: &[Message]) -> Result<Vec<Converted>, KppError> {
+    let mut converted = Vec::new();
+    for (i, m) in messages.iter().enumerate() {
+        let Some(item) = standalone_output(m) else {
+            continue;
+        };
+        let output: StandaloneOutput<'_> = serde_json::from_str(item.raw.get()).map_err(|e| {
+            KppError::invalid_request(format!(
+                "A `function_call_output` input item without a `call_id` can't be read: {e}."
+            ))
+            .with_param("input")
+        })?;
+        let blocks = outside_blocks(&output, &item.origin)?;
+        let id = output.id.unwrap_or_else(|| format!("at {i}"));
+        converted.push((
+            i,
+            Message::new(Role::User, blocks),
+            format!("tool output {id}"),
+        ));
+    }
+    Ok(converted)
+}
+
+enum Link {
+    Call(String),
+    Result(String),
+}
+
+#[derive(Deserialize)]
+struct ItemIds {
+    #[serde(default)]
+    call_id: Option<String>,
+    #[serde(default)]
+    id: Option<String>,
+}
+
+fn link(block: &Block) -> Option<Link> {
+    match block {
+        Block::ToolCall(c) => Some(Link::Call(c.id.clone())),
+        Block::ToolResult(r) => Some(Link::Result(r.call_id.clone())),
+        Block::Unknown(item) => {
+            let ty = item_type(item)?;
+            let ids = item.raw.parse::<ItemIds>().ok()?;
+            if ty.ends_with("_call") {
+                ids.call_id.map(Link::Call)
+            } else if ty.ends_with("_output") {
+                ids.call_id.or(ids.id).map(Link::Result)
+            } else {
+                None
+            }
         }
-        d.adapt(format!("agent message {id}"));
+        _ => None,
+    }
+}
+
+// Whether the decoder would have read `next` into the message before it, had no item stood
+// between them.
+fn continues(prev: &Message, next: &Message) -> bool {
+    let raw = |m: &Message| m.extras.form_flag(DIALECT, RAW_ITEM);
+    prev.role == next.role
+        && prev.role != Role::System
+        && !raw(prev)
+        && !raw(next)
+        && !next.extras.form.contains_key(EMPTY_AT)
+        && (next.extras.is_empty()
+            || (prev.extras.is_empty() && !prev.blocks.iter().any(is_content)))
+}
+
+// What stands in a user's message after its last result: what the user says next.
+fn after_results(m: &mut Message) -> Option<Message> {
+    let end = 1 + m
+        .blocks
+        .iter()
+        .rposition(|b| matches!(b, Block::ToolResult(_)))?;
+    if end == m.blocks.len() || m.extras.form.contains_key(EMPTY_AT) {
+        return None;
+    }
+    let mut rest = Message::new(m.role, m.blocks.split_off(end));
+    rest.extras = std::mem::take(&mut m.extras);
+    Some(rest)
+}
+
+#[derive(Default)]
+struct Placing {
+    out: Vec<Message>,
+    // The calls whose results are still to come, and where in `out` the first of them stands.
+    open: HashSet<String>,
+    first_open: usize,
+    held: Vec<Message>,
+    parted: bool,
+}
+
+impl Placing {
+    fn converted(&mut self, message: Message) {
+        if self.open.is_empty() {
+            self.out.push(message);
+        } else if message.role == Role::Assistant {
+            self.before_open_calls(message);
+            self.parted = true;
+        } else {
+            self.held.push(message);
+            self.parted = true;
+        }
+    }
+
+    // Behind the results, what an agent wrote itself could end the conversation, and a model that
+    // continues such an ending, or refuses one, would not answer the results.
+    fn before_open_calls(&mut self, message: Message) {
+        let call = self.out.get_mut(self.first_open).and_then(|m| {
+            let own =
+                !m.extras.form_flag(DIALECT, RAW_ITEM) && !m.extras.form.contains_key(EMPTY_AT);
+            let at = m
+                .blocks
+                .iter()
+                .position(|b| matches!(b, Block::ToolCall(_)))?;
+            own.then_some((m, at))
+        });
+        match call {
+            Some((m, at)) => {
+                m.blocks.splice(at..at, message.blocks);
+            }
+            None => {
+                self.out.insert(self.first_open, message);
+                self.first_open += 1;
+            }
+        }
+    }
+
+    fn sent(&mut self, mut m: Message, answered_later: impl Fn(&str) -> bool) {
+        let waiting = !self.open.is_empty();
+        for l in m.blocks.iter().filter_map(link) {
+            match l {
+                Link::Call(id) if answered_later(&id) => {
+                    self.open.insert(id);
+                }
+                Link::Call(_) => {}
+                Link::Result(id) => {
+                    self.open.remove(&id);
+                }
+            }
+        }
+        let next = (self.open.is_empty() && !self.held.is_empty())
+            .then(|| after_results(&mut m))
+            .flatten();
+        match self.out.last_mut() {
+            Some(prev) if self.parted && continues(prev, &m) => {
+                prev.blocks.extend(m.blocks);
+                if prev.extras.is_empty() {
+                    prev.extras = m.extras;
+                }
+            }
+            _ => self.out.push(m),
+        }
+        self.parted = false;
+        if !waiting {
+            self.first_open = self.out.len().saturating_sub(1);
+        }
+        if self.open.is_empty() {
+            self.out.append(&mut self.held);
+        }
+        self.out.extend(next);
+    }
+}
+
+// Puts each converted message where its item stood. Between a call and its result, where every
+// provider wants nothing else, one the agent received goes behind the results, and one it wrote
+// before the calls.
+fn place(messages: Vec<Message>, converted: Vec<Converted>) -> Vec<Message> {
+    let mut answered: HashMap<String, usize> = HashMap::new();
+    for (i, m) in messages.iter().enumerate() {
+        for l in m.blocks.iter().filter_map(link) {
+            if let Link::Result(id) = l {
+                answered.insert(id, i);
+            }
+        }
+    }
+    let mut converted = converted.into_iter().peekable();
+    let mut placing = Placing::default();
+    for (i, m) in messages.into_iter().enumerate() {
+        match converted.next_if(|(at, _, _)| *at == i) {
+            Some((_, message, _)) => placing.converted(message),
+            None => placing.sent(m, |id| answered.get(id).is_some_and(|at| *at > i)),
+        }
+    }
+    placing.out.append(&mut placing.held);
+    placing.out
+}
+
+/// Turns the input items only OpenAI reads, Codex's `agent_message` and a `function_call_output`
+/// that answers no call, into messages for every other provider.
+pub(crate) fn openai_items_as_messages(d: &mut Draft<'_>, provider: &str) -> Result<(), KppError> {
+    let messages = &d.get().messages;
+    let mut converted = agent_messages(messages, provider)?;
+    converted.extend(standalone_outputs(messages)?);
+    if converted.is_empty() {
+        return Ok(());
+    }
+    converted.sort_by_key(|(at, _, _)| *at);
+    let names: Vec<String> = converted.iter().map(|(_, _, name)| name.clone()).collect();
+    let r = d.edit();
+    r.messages = place(std::mem::take(&mut r.messages), converted);
+    for name in names {
+        d.adapt(name);
     }
     Ok(())
 }

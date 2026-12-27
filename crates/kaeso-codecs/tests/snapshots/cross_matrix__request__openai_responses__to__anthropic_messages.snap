@@ -1150,6 +1150,358 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "codex-goal": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<codex_internal_context source=\"user_goal\">\nUser set the goal: \"Write the number of lines of notes.txt into count.txt\"\nUser set goal status: \"active\".\n</codex_internal_context>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "<skills_instructions>\n## Skills\nNo skills are installed.\n</skills_instructions>",
+              "type": "text"
+            },
+            {
+              "text": "<environment_context>\n  <cwd>/home/user/project</cwd>\n  <shell>bash</shell>\n</environment_context>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "<external_goal_objective>Write the number of lines of notes.txt into count.txt</external_goal_objective>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "<codex_internal_context source=\"goal\">\nContinue working toward the active thread goal.\n\nUse the current goal_objective context as the task to pursue. If the objective is missing or truncated, retrieve the full objective with get_goal.\n</codex_internal_context>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_lines_1",
+              "input": {
+                "cmd": "wc -l notes.txt"
+              },
+              "name": "exec_command",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "3 notes.txt",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_lines_1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "notes.txt has 3 lines.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "<codex_internal_context source=\"goal\">\nContinue working toward the active thread goal.\n\nUse the current goal_objective context as the task to pursue. If the objective is missing or truncated, retrieve the full objective with get_goal.\n</codex_internal_context>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "grok-4.7",
+      "output_config": {
+        "effort": "low"
+      },
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a coding agent running in the Codex CLI.",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "display": "summarized",
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "description": "Shell command to execute.",
+                "type": "string"
+              },
+              "workdir": {
+                "description": "Working directory for the command. Defaults to the turn cwd.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        },
+        {
+          "description": "Tools in the goals namespace.\n\nGet the current goal for this thread, including status, budgets, token and elapsed-time usage, and remaining token budget.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "name": "goals__get_goal",
+          "strict": false
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Update the existing goal.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "complete",
+                  "blocked",
+                  "paused"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          "name": "goals__update_goal",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "codex-goal-between-results": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<environment_context>\n  <cwd>/home/user/project</cwd>\n  <shell>bash</shell>\n</environment_context>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_a",
+              "input": {
+                "cmd": "wc -l notes.txt"
+              },
+              "name": "exec_command",
+              "type": "tool_use"
+            },
+            {
+              "id": "call_b",
+              "input": {
+                "cmd": "ls"
+              },
+              "name": "exec_command",
+              "type": "tool_use"
+            },
+            {
+              "id": "call_c",
+              "input": {
+                "input": "*** Begin Patch\n*** Add File: count.txt\n+3\n*** End Patch\n"
+              },
+              "name": "apply_patch",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "3 notes.txt",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_a",
+              "type": "tool_result"
+            },
+            {
+              "content": [
+                {
+                  "text": "notes.txt",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_b",
+              "type": "tool_result"
+            },
+            {
+              "content": [
+                {
+                  "text": "Success. Added count.txt",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_c",
+              "type": "tool_result"
+            },
+            {
+              "text": "<external_goal_objective>Write the number of lines of notes.txt into count.txt</external_goal_objective>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "<external_thread_hint>Agent name: /root</external_thread_hint>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "<codex_internal_context source=\"goal\">\nContinue working toward the active thread goal.\n\nUse the current goal_objective context as the task to pursue. If the objective is missing or truncated, retrieve the full objective with get_goal.\n</codex_internal_context>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "grok-4.7",
+      "output_config": {
+        "effort": "low"
+      },
+      "stream": true,
+      "thinking": {
+        "display": "summarized",
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "description": "Shell command to execute.",
+                "type": "string"
+              },
+              "workdir": {
+                "description": "Working directory for the command. Defaults to the turn cwd.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "The `apply_patch` tool can be used to edit files. This is a FREEFORM tool, so do not wrap the patch in JSON.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "description": "The tool's whole input text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "input"
+            ],
+            "type": "object"
+          },
+          "name": "apply_patch"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "codex-hook-encrypted": {
+    "message": "This conversation holds an encrypted Codex hook output, which only OpenAI's Responses API can read. Continue it on an OpenAI model, or start a new one without that hook.",
+    "param": "input",
+    "unsupported": "encrypted tool output"
+  },
   "codex-model-switch": {
     "body": {
       "max_tokens": 4096,
@@ -1570,6 +1922,97 @@ expression: outcomes
         {
           "name": "web_search",
           "type": "web_search_20250305"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "codex-tool-output-parts": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Another thread sends you its findings.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "<external_send_message_to_thread>The chart of the last run:",
+              "type": "text"
+            },
+            {
+              "source": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+                "media_type": "image/png",
+                "type": "base64"
+              },
+              "type": "image"
+            },
+            {
+              "text": "The second bar is wrong.</external_send_message_to_thread>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Fix the bar the other thread names.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "grok-4.7",
+      "output_config": {
+        "effort": "low"
+      },
+      "stream": true,
+      "thinking": {
+        "display": "summarized",
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "description": "Shell command to execute.",
+                "type": "string"
+              },
+              "workdir": {
+                "description": "Working directory for the command. Defaults to the turn cwd.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
         }
       ]
     },
