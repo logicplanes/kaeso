@@ -4,7 +4,7 @@ import { ORG, PROJECT, exchangeRates, myMembership, signedIn, without } from "~/
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import errors from "~/i18n/locales/en/errors.json";
 import { apiError, on, page, requests } from "~/test/network";
-import { KEY_REFUSED } from "./responses";
+import { KEY_NOT_ALLOWED, KEY_REFUSED } from "./responses";
 import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { eventStream, playgroundModel, sse } from "~/test/fixtures/project-logs";
@@ -263,17 +263,20 @@ describe("PlaygroundPage", () => {
     expect(window.localStorage.getItem(`kaeso:playground-draft:${PROJECT}`)).toBe("Unsent question again");
   });
 
-  it("leads to the provider keys when the provider refused the project's", async () => {
-    // The gateway's tests hold its sentence to this catalogue, so the link can't miss it.
-    expect(errors["errors.providerKeyRefused"]).toBe(KEY_REFUSED);
+  it.each([
+    ["refused the project's", "errors.providerKeyRefused", KEY_REFUSED],
+    ["doesn't allow the request with the project's", "errors.providerKeyNotAllowed", KEY_NOT_ALLOWED],
+  ] as const)("leads to the provider keys when the provider %s", async (_, key, said) => {
+    // The gateway's tests hold its sentences to this catalogue, so the link can't miss them.
+    expect(errors[key]).toBe(said);
     signedIn();
     on("GET", MODELS, page([playgroundModel()]));
-    on("POST", RESPONSES, apiError(502, "provider_error", KEY_REFUSED));
+    on("POST", RESPONSES, apiError(502, "provider_error", said));
     const { user } = await renderApp(PLAYGROUND);
     await screen.findByText("gpt-5.4-mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("The provider refused the project's provider key");
+    expect(await screen.findByRole("alert")).toHaveTextContent(said);
     expect(screen.getByRole("link", { name: "Open provider keys" })).toHaveAttribute("href", `/orgs/${ORG}/providers`);
   });
 

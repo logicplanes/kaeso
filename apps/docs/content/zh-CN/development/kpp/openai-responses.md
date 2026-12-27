@@ -286,6 +286,7 @@ order: 7
 | `content_policy_violation`、`content_filter`、`image_content_policy_violation`、`bio_policy`、`cyber_policy`、`misalignment_policy_violation` | `ContentFiltered` |
 | `code` `400003`、`400004`、`451001`（Tencent TokenHub） | `ContextTooLong`、`NotFound`、`ContentFiltered` |
 | 400、409、422 | `InvalidRequest` |
+| `code` `missing_scope`, `insufficient_permissions`；401 且没有 `code`，消息以 `You have insufficient permissions for this operation. Missing scopes: ` 开头 | `PermissionDenied` |
 | 401 | `Authentication` |
 | 402 | `Billing` |
 | 403 | `PermissionDenied` |

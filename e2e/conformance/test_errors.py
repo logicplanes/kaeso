@@ -113,7 +113,12 @@ def test_openai_endpoints(base_url, scenario, endpoint):
             c.chat.completions.create(model=model, messages=MESSAGES)
         else:
             c.responses.create(model=model, input="hi")
-    assert info.value.status_code in OPENAI_STATUS[want["error_kind"]], want
+    allowed = set(OPENAI_STATUS[want["error_kind"]])
+    if scenario["source"] in ("openai_chat", "openai_responses"):
+        # An OpenAI error reaches an OpenAI app as sent, even when Kaeso reads its kind from the
+        # code or the message, as for the 401 OpenAI answers a key that lacks a right with.
+        allowed.add(want["status"])
+    assert info.value.status_code in allowed, want
     assert isinstance(info.value.body, dict) and "message" in info.value.body, info.value.body
     if want["status"] == 429 and want.get("retry_after"):
         assert info.value.response.headers.get("retry-after"), "retry-after lost"

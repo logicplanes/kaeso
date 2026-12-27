@@ -159,6 +159,31 @@ async fn a_refused_key_gives_way_but_a_failure_of_the_request_does_not() {
 }
 
 #[tokio::test]
+async fn a_key_that_lacks_a_right_gives_way_to_one_that_has_it_and_waits_like_a_refused_one() {
+    let (env, _, _) = pool().await;
+    ask(&env, "Hi").await;
+    let mine = used(&env);
+    for (failure, asked) in [
+        ("missing-scope-401", 2),
+        ("missing-scope-without-code-401", 1),
+    ] {
+        let before = env.mock.received().len();
+        let r = ask(&env, &format!("Hi [mock:key-fail={mine} {failure}]")).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        assert_ne!(used(&env), mine);
+        assert_eq!(
+            env.mock.received().len(),
+            before + asked,
+            "the other key answers, and the first one is held after its refusal"
+        );
+    }
+    env.app.clock.advance(time::Duration::minutes(5));
+    let r = ask(&env, "Hi").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(used(&env), mine);
+}
+
+#[tokio::test]
 async fn an_alias_step_says_how_many_keys_it_tried_and_falls_back_only_when_all_are_limited() {
     let (env, _, _) = pool().await;
     let base = format!("/orgs/{}/projects/{}", env.owner.org_id, env.project);

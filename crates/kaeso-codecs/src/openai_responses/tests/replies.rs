@@ -192,6 +192,9 @@ fn error_kinds_of_the_fixtures() {
         ErrorKind::Billing
     );
     assert_eq!(kind("invalid-api-key-401", 401), ErrorKind::Authentication);
+    for missing in ["missing-scope-401", "missing-scope-without-code-401"] {
+        assert_eq!(kind(missing, 401), ErrorKind::PermissionDenied, "{missing}");
+    }
     assert_eq!(kind("model-not-found-404", 404), ErrorKind::NotFound);
     assert_eq!(kind("overloaded-503", 503), ErrorKind::Overloaded);
     assert_eq!(kind("server-error-500", 500), ErrorKind::ProviderError);

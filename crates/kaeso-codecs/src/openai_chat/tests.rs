@@ -771,6 +771,8 @@ fn error_kinds_follow_the_error_codes_guide() {
         ("credit-balance-exhausted", ErrorKind::Billing),
         ("insufficient-quota", ErrorKind::Billing),
         ("invalid-api-key", ErrorKind::Authentication),
+        ("missing-scope", ErrorKind::PermissionDenied),
+        ("missing-scope-without-code", ErrorKind::PermissionDenied),
         ("invalid-service-tier", ErrorKind::InvalidRequest),
         ("invalid-type-param", ErrorKind::InvalidRequest),
         ("model-not-found", ErrorKind::NotFound),
