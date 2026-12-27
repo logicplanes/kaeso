@@ -47,7 +47,7 @@ export function Marks({ org, project, onMarks }: { org: string; project: string 
   const providers = useQuery({ ...orgCredentialsQuery(org), ...CALM, enabled: late && !project && orgRights.has("provider_credentials.view") }).data;
   const updates = useQuery({ ...updatesQuery, ...CALM, enabled: late && session.can_administer_instance }).data;
   const used = project && rights.has("limits.view") ? mostUsed(limits) : 0;
-  const failing = providers?.find((c) => c.auth_error)?.auth_error;
+  const failing = providers?.find((c) => c.auth_error)?.auth_error ?? (providers?.some((c) => c.refused_at) ? "refused" : undefined);
   const found: MarkedPages = {
     ...(used >= 1
       ? { limits: t("shell.mark.usedUp", "a budget is used up") }
@@ -62,7 +62,9 @@ export function Marks({ org, project, onMarks }: { org: string; project: string 
           providers:
             failing === "signed_out"
               ? t("shell.mark.providerSignedOut", "a provider account is signed out")
-              : t("shell.mark.providerNoAccess", "a provider account has no API access"),
+              : failing === "refused"
+                ? t("shell.mark.providerRefused", "a provider key is refused")
+                : t("shell.mark.providerNoAccess", "a provider account has no API access"),
         }
       : {}),
     ...(updates && waitsForAdmin(updates) ? { updates: t("shell.mark.update", "a new version is ready") } : {}),

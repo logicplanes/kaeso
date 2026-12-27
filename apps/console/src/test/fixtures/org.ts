@@ -91,6 +91,7 @@ export function credential(overrides: Partial<CredentialView> = {}): CredentialV
     auth_method: "api_key",
     account: null,
     auth_error: null,
+    refused_at: null,
     projects: [],
     created_at: NOW,
     updated_at: NOW,

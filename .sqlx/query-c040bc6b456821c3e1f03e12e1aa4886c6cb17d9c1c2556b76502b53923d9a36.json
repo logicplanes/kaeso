@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE provider_credentials SET account_id = $3, gateway_id = $4, refused_at = NULL, revision = revision + 1, updated_at = now() WHERE org_id = $1 AND id = $2 AND account_id IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c040bc6b456821c3e1f03e12e1aa4886c6cb17d9c1c2556b76502b53923d9a36"
+}

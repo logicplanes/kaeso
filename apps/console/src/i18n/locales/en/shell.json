@@ -78,6 +78,7 @@
   "shell.mark.keyExpires": "one of your keys expires within 7 days",
   "shell.mark.nearlyUsed": "a budget is over 90% used",
   "shell.mark.providerNoAccess": "a provider account has no API access",
+  "shell.mark.providerRefused": "a provider key is refused",
   "shell.mark.providerSignedOut": "a provider account is signed out",
   "shell.mark.update": "a new version is ready",
   "shell.mark.usedUp": "a budget is used up",

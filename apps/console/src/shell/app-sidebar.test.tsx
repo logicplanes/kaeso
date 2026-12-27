@@ -583,6 +583,15 @@ describe("what the sidebar says needs the person", () => {
     expect(await within(nav).findByRole("link", { name: "Organization settings: a new version is ready" }, { timeout: 4000 })).toBeInTheDocument();
     expect(await within(nav).findByRole("link", { name: "Providers: a provider account is signed out" })).toBeInTheDocument();
   });
+
+  it("marks the providers when one refuses a key, from the same answer", async () => {
+    signedIn();
+    on("GET", "orgs/:org/credentials", page([credential(), credential({ id: "cred_refused", refused_at: "2026-10-15T11:00:00Z" })]));
+    await renderApp(`/orgs/${ORG}/projects`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(await within(nav).findByRole("link", { name: "Providers: a provider key is refused" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/credentials")).toHaveLength(1);
+  });
 });
 
 describe("pinning in the sidebar", () => {

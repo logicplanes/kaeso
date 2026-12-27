@@ -53,6 +53,7 @@ mod jobs;
 mod kaeso_feedback;
 mod key_failures;
 mod key_pools;
+mod key_refusals;
 mod key_rotation;
 mod key_safeguards;
 mod keys;

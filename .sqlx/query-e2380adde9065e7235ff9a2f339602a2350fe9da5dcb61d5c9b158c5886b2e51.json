@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE provider_credentials SET location = $3, refused_at = NULL, revision = revision + 1, updated_at = now() WHERE org_id = $1 AND id = $2 AND (auth_method = 'google_service_account' OR (auth_method = 'api_key' AND location IS NOT NULL))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e2380adde9065e7235ff9a2f339602a2350fe9da5dcb61d5c9b158c5886b2e51"
+}
