@@ -255,11 +255,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
     },
     sdaia: { image: new URL("../../../brands/sdaia/light.png", import.meta.url).href, size: [68.8, 74.9] },
     siliconflow: { image: new URL("../../../brands/siliconflow/light.svg", import.meta.url).href, size: [108.4, 62.9] },
-    spacex: {
-      image: new URL("../../../brands/spacex/light.svg", import.meta.url).href,
-      dark: new URL("../../../brands/spacex/dark.svg", import.meta.url).href,
-      size: [128, 57.9, -22, 5.6],
-    },
+    spacex: { image: new URL("../../../brands/spacex/light.png", import.meta.url).href, fill: true },
     "stability-ai": {
       image: new URL("../../../brands/stability-ai/light.svg", import.meta.url).href,
       dark: new URL("../../../brands/stability-ai/dark.svg", import.meta.url).href,
