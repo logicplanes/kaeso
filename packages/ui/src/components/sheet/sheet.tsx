@@ -15,7 +15,6 @@ import { useScopedDialog } from "../../utils/dialog-scope.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
 import { useUiText } from "../../i18n/context.js";
-import { useResizeMotion } from "../../utils/resize-motion.js";
 import { usePhone } from "../../hooks/use-compact.js";
 import { useSidebar } from "../sidebar/sidebar-state.js";
 import { useScrolledUnder } from "../../hooks/use-scrolled-under.js";
@@ -49,8 +48,7 @@ const Slots = createContext<{ actions: HTMLElement | null; footer: HTMLElement |
 function Frame({ title, subtitle, actions, children, footer, inline, onOpenChange }: SheetProps) {
   const Title = inline ? "h2" : BaseDialog.Title;
   const t = useUiText();
-  const { ref, under, scrolled, check } = useScrolledUnder<HTMLDivElement>();
-  useResizeMotion(null, check);
+  const { ref, under, scrolled } = useScrolledUnder<HTMLDivElement>();
   const quiet = useNoKeyboardYet();
   const bodyRef = useMemo(() => mergeRefs(quiet.arrived, ref), [quiet.arrived, ref]);
   // Another row fills the sheet with content of another key: it is read from its beginning.

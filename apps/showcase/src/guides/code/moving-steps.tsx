@@ -6,18 +6,19 @@ const models = [
   { id: "claude-sonnet-5-5", title: "claude-sonnet-5-5" },
 ];
 
-export function AddModel({ onAdd }: { onAdd: (model: string) => void }) {
+export function AddModel({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange: (open: boolean) => void; onAdd: (model: string) => void }) {
   const [model, setModel] = useState("");
   const [step, setStep] = useState("list");
-  const open = (id: string) => {
+  const choose = (id: string) => {
     setModel(id);
     setStep("review");
   };
-  const list = { id: "list", content: <List aria-label="Models" items={models} onOpen={(item) => open(item.id)} /> };
+  const list = { id: "list", content: <List aria-label="Models" items={models} onOpen={(item) => choose(item.id)} /> };
   const review = { id: "review", title: `Review ${model}`, content: <Input label="Display name" defaultValue={model} /> };
   return (
     <StepDialog
-      open
+      open={open}
+      onOpenChange={onOpenChange}
       title="Add model"
       counted={false}
       steps={model ? [list, review] : [list]}

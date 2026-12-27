@@ -1579,12 +1579,6 @@
     }
   }
 }
-@utility rule-t {
-  box-shadow: inset 0 1px 0 var(--k-line-strong);
-  @media (forced-colors: active) {
-    border-block-start: 1px solid CanvasText;
-  }
-}
 /* A list or table row's hairline at its foot, from box edge to box edge, the same length as the head's rule above it.
    A background image, so it is drawn over the row's own hover and selected fill rather than under it, and a border
    would change the row's height. The row stays square: a radius would clip the line short at both ends. */
@@ -1738,15 +1732,6 @@
     row-gap: 4px;
   }
 }
-/* A flat plate that holds a figure, as kaeso.app sets its key figures: no ring, so forced colours draw its edge. */
-@utility figure-plate {
-  background-color: var(--k-fill-1);
-  @media (forced-colors: active) {
-    outline: 1px solid CanvasText;
-    outline-offset: -1px;
-  }
-}
-
 /* Pictures: 1px of pure black or white at 10% inside the edge, which deepens the picture's own edge where a
    grey line would sit on it; it takes the radius of the box that clips the picture. */
 @utility image-outline {

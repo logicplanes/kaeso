@@ -160,7 +160,6 @@
   "False when the model has no price for what it made: the cost reads \"Unknown\" (true by default).": "False, wenn das Modell keinen Preis für das hat, was es erstellt hat: Die Kosten lauten „Unbekannt“ (standardmäßig true).",
   "File with highlighted lines": "Datei mit hervorgehobenen Zeilen",
   "Files waiting to go with the prompt, drawn above the text box; with any, Send works without text.": "Dateien, die mit dem Prompt gesendet werden, über dem Textfeld; mit ihnen geht Senden auch ohne Text.",
-  "Fills the container's width at 32px high, without the last point's dot, as in a stat tile. Otherwise it is 80×24.": "Füllt die Breite des Containers bei 32px Höhe, ohne den Punkt am letzten Wert, wie in einer Kennzahlenkachel. Sonst ist sie 80×24.",
   "Fills the width of its container.": "Füllt die Breite seines Containers.",
   "Fills the width of its container; in a dialog or sheet on a phone it is 48px high, as the buttons at the foot are.": "Füllt die Breite seines Containers; in einem Dialog oder Blatt auf dem Telefon ist er 48px hoch, wie die Schaltflächen am Fuß.",
   "Filter": "Filtern",
@@ -551,7 +550,6 @@
   "The practical consequence.": "Was praktisch daraus folgt.",
   "The prompt is being sent: Send shows a spinner.": "Der Prompt wird gesendet: Senden zeigt einen Spinner.",
   "The query in the field, when you control it; keep it in sync through onQueryChange.": "Die Suchanfrage im Feld, bei gesteuertem Zustand; über onQueryChange synchron halten.",
-  "The quietest tone at 32px, after the delay.": "Der leiseste Ton bei 32px, nach der Verzögerung.",
   "The reasoning summary so far, as Markdown. A \"Thinking\" disclosure shows it, closed by default.": "Die bisherige Reasoning-Zusammenfassung als Markdown. Ein „Denkt nach“-Bereich zeigt sie, standardmäßig zugeklappt.",
   "The redacted key as the API returns it: sk-kso-AbC123…wxyz": "Der gekürzte Schlüssel, wie ihn die API liefert: sk-kso-AbC123…wxyz",
   "The response's accessible name (\"GPT-6.2 Sol response\" in a comparison). Defaults to \"Response\" in the provider's language.": "Der zugängliche Name der Antwort („GPT-6.2 Sol-Antwort“ in einem Vergleich). Standardmäßig „Antwort“ in der Sprache des LocaleProvider.",
@@ -2291,5 +2289,7 @@
   "What it says about the thing: `neutral` its kind, `info` news, `success` that it worked, `warning` to look soon, `danger` that it failed or is gone. The word says the same.": "Was es über die Sache sagt: `neutral` ihre Art, `info` Neuigkeiten, `success`, dass es geklappt hat, `warning`, dass man bald nachsehen sollte, `danger`, dass es fehlgeschlagen oder nicht mehr da ist. Das Wort sagt dasselbe.",
   "`cell` in a narrow table column, where only a short name stays whole.": "`cell` in einer schmalen Tabellenspalte, wo nur ein kurzer Name ganz bleibt.",
   "Where it stands: on a page or in a field (`default`), in a button or on ink, in the color of the words beside it (`inherit`), or without a cap beside a label, as in a menu or a tooltip (`plain`).": "Wo es steht: auf einer Seite oder in einem Feld (`default`), in einem Button oder auf Tinte, in der Farbe der Wörter daneben (`inherit`), oder ohne Kappe neben einer Beschriftung, wie in einem Menü oder einem Tooltip (`plain`).",
-  "A subtle line inside groups, a clearer one between regions, `marker` for a list item's short hairline, or `ink` in the text colour for a quotation's rule (2px wide when vertical). `strong` is deprecated: the next minor release removes it.": "Eine dezente Linie innerhalb von Gruppen, eine deutlichere zwischen Bereichen, `marker` für die kurze Haarlinie eines Listeneintrags, oder `ink` in Textfarbe für die Linie eines Zitats (senkrecht 2px breit). `strong` ist veraltet: Das nächste Minor-Release entfernt es."
+  "A subtle line inside groups, a clearer one between regions, `marker` for a list item's short hairline, or `ink` in the text colour for a quotation's rule (2px wide when vertical). `strong` is deprecated: the next minor release removes it.": "Eine dezente Linie innerhalb von Gruppen, eine deutlichere zwischen Bereichen, `marker` für die kurze Haarlinie eines Listeneintrags, oder `ink` in Textfarbe für die Linie eines Zitats (senkrecht 2px breit). `strong` ist veraltet: Das nächste Minor-Release entfernt es.",
+  "At 32px in the middle of the page, after the delay.": "Mit 32px in der Mitte der Seite, nach der Verzögerung.",
+  "Fills the container's width at 32px high, without the last point's dot, as in a dashboard's cell. Otherwise it is 80×24.": "Füllt die Breite des Containers bei 32px Höhe, ohne den Punkt am letzten Wert, wie in der Zelle eines Dashboards. Sonst ist sie 80×24."
 }

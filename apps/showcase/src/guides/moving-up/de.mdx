@@ -9,7 +9,7 @@ import stepsCode from "~/guides/code/moving-steps.tsx?raw";
 import routeCode from "~/guides/code/moving-route.tsx?raw";
 import logCode from "~/guides/code/moving-log.tsx?raw";
 
-Jeder Name in der linken Spalte war in 0.11 veraltet oder wurde von niemandem verwendet. TypeScript nennt jede Stelle Ihrer App, an der noch einer steht: Aktualisieren Sie das Paket, starten Sie die Typprüfung und schlagen Sie den Namen hier nach. Ohne Beispiel nimmt der rechte Name, was der linke nahm.
+0.12.0 entfernt jeden Namen in der linken Spalte. TypeScript nennt jede Stelle Ihrer App, an der noch einer steht: Aktualisieren Sie das Paket, starten Sie die Typprüfung und schlagen Sie den Namen hier nach. Ohne Beispiel nimmt der rechte Name, was der linke nahm.
 
 ## Komponenten
 
@@ -23,15 +23,15 @@ Jeder Name in der linken Spalte war in 0.11 veraltet oder wurde von niemandem ve
 | `ConversationView`                     | `ResponseView` für einen Verlauf; `Markdown` und `JsonView` für eine protokollierte Anfrage ([Beispiel](#de-eine-protokollierte-anfrage))                                                         |
 | `FilterRow`                            | `Toolbar`; `filtersLabel` ist dort `aria-label`                                                                                                                                                   |
 | `Flow`                                 | `<FlowCanvas readOnly background="plain" />` aus `flow-canvas` ([Beispiel](#de-eine-route))                                                                                                       |
-| `FlowWorkspace`, `FlowWorkspace.Panel` | `inspector` von `FlowCanvas` mit einem `FlowCanvas.Panel` darin                                                                                                                                   |
+| `FlowWorkspace`, `FlowWorkspace.Panel` | `inspector` von `FlowCanvas` mit einem `FlowCanvas.Panel` darin; `panelLabel` heißt `inspectorLabel`, `width` entfällt                                                                            |
 | `Heading`                              | `<Text as="h2" variant="title-sm">`                                                                                                                                                               |
 | `LayerDialog`                          | `StepDialog` mit `counted={false}` ([Beispiel](#de-zuerst-eine-liste))                                                                                                                            |
 | `ModelCard`                            | `ModelLabel` in einer `List` oder `DataTable`; `Announcement` bleibt                                                                                                                              |
 | `Pagination`                           | `hasMore` und `onLoadMore` von `DataTable` und `List`; nummerierte Seiten gibt es nicht                                                                                                           |
-| `ScopePicker`                          | `<ModelPicker multiple wholeProviders fullWidth appearance="default" />`; `models` heißt `options`, `everyLabel` heißt `allLabel`                                                                 |
+| `ScopePicker`                          | `<ModelPicker multiple wholeProviders fullWidth size="md" appearance="default" />`; `models` heißt `options`, `everyLabel` heißt `allLabel`                                                       |
 | `Sidebar.Action`, `Sidebar.Header`     | `Sidebar.Search` oder ein `Button` in `Sidebar.Footer`; `Sidebar.Brand` mit `lead` ist der Kopf                                                                                                   |
 | `Sidebar.BackLink`                     | `<Sidebar.Item icon={icons.chevronLeft} href="/">Back to app</Sidebar.Item>`                                                                                                                      |
-| `Sidebar.Place`                        | `Sidebar.Switcher`                                                                                                                                                                                |
+| `Sidebar.Place`                        | `<Sidebar.Switcher side="bottom">` mit den Zeilen des Menüs; `Sidebar.Item` mit `leading` für einen Ort, der ein Link ist                                                                         |
 | `Stat`, `StatGroup`                    | `Readout` in den `DashboardCell` eines `Dashboard` ([Beispiel](#de-zahlen-nebeneinander))                                                                                                         |
 | `ThemeMenu`                            | `Segmented` mit `useTheme` ([Beispiel](/de/theming#de-ein-theme-wählen))                                                                                                                          |
 | `TimeInput`                            | `<Input type="time" />`: Der Wert ist weiter `"14:45"`, aber der Browser schreibt ihn auf seine Weise, mit AM und PM, wo das üblich ist; `utc` ist `suffix="UTC"`, `onValueChange` ist `onChange` |
@@ -64,31 +64,32 @@ Jeder Name in der linken Spalte war in 0.11 veraltet oder wurde von niemandem ve
 
 ## Hilfsfunktionen und Konstanten
 
-| Entfernt                                                          | Stattdessen                                                                              |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `AGENT_MODELS`                                                    | `agentModel(model)`                                                                      |
-| `CLIENT_MARKS`, `CLIENT_MARK_COLORS`                              | `<ClientLogo client="claude" />`                                                         |
-| `DEFAULT_RANGE_PRESETS`                                           | `<DateRangePicker />` hat sie ohne `presets`                                             |
-| `Badge` · `drawings`                                              | `ServiceAccount`                                                                         |
-| `extendMarkdown`, `previewMarkdown`                               | `streaming` und `collapseAfter` von `Markdown`                                           |
-| `FlowNode`                                                        | `FlowCanvasNode`, mit `children` als Liste von Verbindungen ([Beispiel](#de-eine-route)) |
-| `formatLatency`                                                   | `useFormatters().formatDuration(ms, { precise: true })`                                  |
-| `groupSmall`                                                      | `Donut` fasst kleine Teile selbst zusammen                                               |
-| `icons.reveal`, `icons.switcher`                                  | `icons.show`, `icons.unfold`                                                             |
-| `initials`                                                        | `<Avatar name="Ada Okafor" />`                                                           |
-| `KAESO_IDENTITY_VARIANTS`, `KAESO_IDENTITY_DEFAULT_VARIANTS`      | `KAESO_PROVIDER_BADGE_VARIANTS`, `KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS`                 |
-| `keyLabel`                                                        | `<Kbd>mod</Kbd>`                                                                         |
-| `MarkGlyph`, `PROVIDER_MARKS`, `VENDOR_MARKS`, `VENDOR_MARK_KEYS` | `<ProviderBadge provider="openai" />` oder `useProviderTile`                             |
-| `MODEL_MAKERS`                                                    | `modelMaker("openai/gpt-5")`                                                             |
-| `parts`, `viewBox`, `wide` of `ProviderMark`                      | `image` für ein Bild oder `d` und `color` auf einem Raster von 24                        |
-| `randomReleaseArt`, `RELEASE_ART_STYLES`                          | `nextReleaseArt(previous)`, `[...RELEASE_ART_FLAT_STYLES, "glow"]`                       |
-| `ShareBar` · `charts/donut`                                       | `ShareBar` aus der Wurzel des Pakets oder `charts/share-bar`                             |
-| `ScopePickerModel`, `ScopePickerProvider`, `ScopePickerValue`     | `ModelPickerOption`, `ModelPickerProvider`, `ModelScope`                                 |
-| `shareLabel`, `wholeShares` · `charts/donut`                      | `wholeShares(values, formatters)` aus der Wurzel des Pakets                              |
-| `SOURCE_MARKS`, `SOURCE_MARK_LOOKS`                               | `<SourceBadge kind="codex" />`                                                           |
-| `TagDot`                                                          | nichts: Ein Tag hat keinen Punkt                                                         |
-| `waterfallGuides`, `waterfallStep`                                | `Waterfall` zeichnet sie selbst                                                          |
-| `withField`                                                       | `useFieldControl(props).wrap(control)`                                                   |
+| Entfernt                                                      | Stattdessen                                                                              |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `AGENT_MODELS`                                                | `agentModel(model)`                                                                      |
+| `CLIENT_MARKS`                                                | `<ClientLogo client="claude" />`                                                         |
+| `DEFAULT_RANGE_PRESETS`                                       | `<DateRangePicker />` hat sie ohne `presets`                                             |
+| `Badge` · `drawings`                                          | `ServiceAccount`                                                                         |
+| `DialogLayer`                                                 | `DialogStep`                                                                             |
+| `extendMarkdown`, `previewMarkdown`                           | `streaming` und `collapseAfter` von `Markdown`                                           |
+| `FlowNode`                                                    | `FlowCanvasNode`, mit `children` als Liste von Verbindungen ([Beispiel](#de-eine-route)) |
+| `formatLatency`                                               | `useFormatters().formatDuration(ms, { precise: true })`                                  |
+| `groupSmall`                                                  | `Donut` fasst kleine Teile selbst zusammen                                               |
+| `icons.reveal`, `icons.switcher`                              | `icons.show`, `icons.unfold`                                                             |
+| `initials`                                                    | `<Avatar name="Ada Okafor" />`                                                           |
+| `KAESO_IDENTITY_VARIANTS`, `KAESO_IDENTITY_DEFAULT_VARIANTS`  | `KAESO_PROVIDER_BADGE_VARIANTS`, `KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS`                 |
+| `keyLabel`                                                    | `<Kbd>mod</Kbd>`                                                                         |
+| `MarkGlyph`, `PROVIDER_MARKS`, `VENDOR_MARK_KEYS`             | `<ProviderBadge provider="openai" />` oder `useProviderTile`                             |
+| `MODEL_MAKERS`                                                | `modelMaker("openai/gpt-5")`                                                             |
+| `ProviderMark` · `parts`, `viewBox`, `wide`                   | `image` für ein Bild oder `d` und `color` auf einem Raster von 24                        |
+| `randomReleaseArt`, `RELEASE_ART_STYLES`                      | `nextReleaseArt(previous)`, `[...RELEASE_ART_FLAT_STYLES, "glow"]`                       |
+| `ShareBar` · `charts/donut`                                   | `ShareBar` aus der Wurzel des Pakets oder `charts/share-bar`                             |
+| `ScopePickerModel`, `ScopePickerProvider`, `ScopePickerValue` | `ModelPickerOption`, `ModelPickerProvider`, `ModelScope`                                 |
+| `shareLabel`, `wholeShares` · `charts/donut`                  | `wholeShares(values, formatters)` aus der Wurzel des Pakets                              |
+| `SOURCE_MARKS`                                                | `<SourceBadge kind="codex" />`                                                           |
+| `TagDot`                                                      | nichts: Ein Tag hat keinen Punkt                                                         |
+| `waterfallGuides`, `waterfallStep`                            | `Waterfall` zeichnet sie selbst                                                          |
+| `withField`                                                   | `useFieldControl(props).wrap(control)`                                                   |
 
 ## Tokens und Stile
 

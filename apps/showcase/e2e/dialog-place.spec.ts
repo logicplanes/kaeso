@@ -31,7 +31,6 @@ for (const [component, id] of [
   ["alert-dialog", "delete"],
   ["dialog", "form"],
   ["step-dialog", "list"],
-  ["layer-dialog", "wizard"],
 ] as const)
   test(`${component} (${id}) is in the middle of the window from its first frame on`, async ({ page }) => {
     const trigger = await example(page, component, id);
@@ -93,7 +92,7 @@ test("in a low window a tall dialog keeps 24px to both edges, and in the app for
   expect(await place(page)).toMatchObject({ top: 52, bottom: 52 });
 });
 
-const PAGES = ["alert-dialog", "dialog", "step-dialog", "dialog-scope", "layer-dialog", "command-palette"];
+const PAGES = ["alert-dialog", "dialog", "step-dialog", "dialog-scope", "command-palette"];
 
 for (const screen of [
   { name: "a computer", width: 1440, height: 900, touch: false },

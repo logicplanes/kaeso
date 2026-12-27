@@ -73,6 +73,74 @@ describe("StepDialog from a list to what was chosen", () => {
       expect(body().scrollTop).toBe(120);
     }
   });
+  it("returns to the list's first control when the control that led away is gone", async () => {
+    function Shrinking() {
+      const [view, setView] = useState("list");
+      const [used, setUsed] = useState(false);
+      const open = () => {
+        setUsed(true);
+        setView("custom");
+      };
+      const list = {
+        id: "list",
+        toolbar: <input type="search" aria-label="Search models" />,
+        content: used ? null : <Button onClick={open}>Add a custom model</Button>,
+      };
+      const custom = { id: "custom", title: "Add a custom model", content: <input aria-label="Model id" /> };
+      return (
+        <StepDialog
+          open
+          title="Add models"
+          counted={false}
+          steps={view === "custom" ? [list, custom] : [list]}
+          step={view}
+          onStepChange={setView}
+          submitLabel="Add"
+          onSubmit={() => undefined}
+        />
+      );
+    }
+    render(<Shrinking />);
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Add a custom model" }));
+    expect(screen.getByRole("textbox", { name: "Model id" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("searchbox", { name: "Search models" })).toHaveFocus();
+  });
+  it("closed from a later step, gives the focus back to its trigger", async () => {
+    function Closing() {
+      const [open, setOpen] = useState(false);
+      const [view, setView] = useState("list");
+      const list = { id: "list", content: <Button onClick={() => setView("custom")}>Add a custom model</Button> };
+      const custom = { id: "custom", title: "Add a custom model", content: <input aria-label="Model id" /> };
+      return (
+        <>
+          <Button onClick={() => setOpen(true)}>New models</Button>
+          <StepDialog
+            open={open}
+            onOpenChange={setOpen}
+            title="Add models"
+            counted={false}
+            steps={view === "custom" ? [list, custom] : [list]}
+            step={view}
+            onStepChange={setView}
+            submitLabel="Add"
+            onSubmit={() => undefined}
+          />
+        </>
+      );
+    }
+    render(<Closing />);
+    const trigger = screen.getByRole("button", { name: "New models" });
+    await userEvent.click(trigger);
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Add a custom model" }));
+    expect(screen.getByRole("textbox", { name: "Model id" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
   it("submits from the step shown", async () => {
     const onSubmit = vi.fn();
     render(<AddModels onSubmit={onSubmit} />);

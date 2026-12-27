@@ -9,7 +9,7 @@ import stepsCode from "~/guides/code/moving-steps.tsx?raw";
 import routeCode from "~/guides/code/moving-route.tsx?raw";
 import logCode from "~/guides/code/moving-log.tsx?raw";
 
-左列中的每个名称在 0.11 中已弃用，或者没有人使用。TypeScript 会指出应用中仍在使用它们的每个位置：更新软件包，运行类型检查，然后在这里查找名称。没有示例时，右侧的名称接受与左侧相同的内容。
+0.12.0 移除左列中的每个名称。TypeScript 会指出应用中仍在使用它们的每个位置：更新软件包，运行类型检查，然后在这里查找名称。没有示例时，右侧的名称接受与左侧相同的内容。
 
 ## 组件
 
@@ -23,15 +23,15 @@ import logCode from "~/guides/code/moving-log.tsx?raw";
 | `ConversationView`                     | 对话用 `ResponseView`；已记录的请求用 `Markdown` 和 `JsonView`（[示例](#zh-cn-已记录的请求)）                                                              |
 | `FilterRow`                            | `Toolbar`；`filtersLabel` 改为 `aria-label`                                                                                                                |
 | `Flow`                                 | `flow-canvas` 中的 `<FlowCanvas readOnly background="plain" />`（[示例](#zh-cn-路由)）                                                                     |
-| `FlowWorkspace`, `FlowWorkspace.Panel` | `FlowCanvas` 的 `inspector`，其中放 `FlowCanvas.Panel`                                                                                                     |
+| `FlowWorkspace`, `FlowWorkspace.Panel` | `FlowCanvas` 的 `inspector`，其中放 `FlowCanvas.Panel`；`panelLabel` 改为 `inspectorLabel`，不再有 `width`                                                 |
 | `Heading`                              | `<Text as="h2" variant="title-sm">`                                                                                                                        |
 | `LayerDialog`                          | 带 `counted={false}` 的 `StepDialog`（[示例](#zh-cn-先显示列表)）                                                                                          |
 | `ModelCard`                            | `List` 或 `DataTable` 中的 `ModelLabel`；`Announcement` 保留                                                                                               |
 | `Pagination`                           | `DataTable` 和 `List` 的 `hasMore` 与 `onLoadMore`；不再提供页码                                                                                           |
-| `ScopePicker`                          | `<ModelPicker multiple wholeProviders fullWidth appearance="default" />`；`models` 改为 `options`，`everyLabel` 改为 `allLabel`                            |
+| `ScopePicker`                          | `<ModelPicker multiple wholeProviders fullWidth size="md" appearance="default" />`；`models` 改为 `options`，`everyLabel` 改为 `allLabel`                  |
 | `Sidebar.Action`, `Sidebar.Header`     | `Sidebar.Search`，或 `Sidebar.Footer` 中的 `Button`；顶部用带 `lead` 的 `Sidebar.Brand`                                                                    |
 | `Sidebar.BackLink`                     | `<Sidebar.Item icon={icons.chevronLeft} href="/">Back to app</Sidebar.Item>`                                                                               |
-| `Sidebar.Place`                        | `Sidebar.Switcher`                                                                                                                                         |
+| `Sidebar.Place`                        | `<Sidebar.Switcher side="bottom">`，其中放菜单行；作为链接的位置用带 `leading` 的 `Sidebar.Item`                                                           |
 | `Stat`, `StatGroup`                    | `Dashboard` 的 `DashboardCell` 中的 `Readout`（[示例](#zh-cn-并排的数字)）                                                                                 |
 | `ThemeMenu`                            | `Segmented` 搭配 `useTheme`（[示例](/zh-CN/theming#zh-cn-选择主题)）                                                                                       |
 | `TimeInput`                            | `<Input type="time" />`：值仍为 `"14:45"`，但由浏览器按自己的方式显示，在习惯的地区带 AM 和 PM；`utc` 改为 `suffix="UTC"`，`onValueChange` 改为 `onChange` |
@@ -64,31 +64,32 @@ import logCode from "~/guides/code/moving-log.tsx?raw";
 
 ## 辅助函数和常量
 
-| 已移除                                                            | 替代写法                                                                 |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `AGENT_MODELS`                                                    | `agentModel(model)`                                                      |
-| `CLIENT_MARKS`, `CLIENT_MARK_COLORS`                              | `<ClientLogo client="claude" />`                                         |
-| `DEFAULT_RANGE_PRESETS`                                           | `<DateRangePicker />` 不设 `presets` 即自带                              |
-| `Badge` · `drawings`                                              | `ServiceAccount`                                                         |
-| `extendMarkdown`, `previewMarkdown`                               | `Markdown` 的 `streaming` 和 `collapseAfter`                             |
-| `FlowNode`                                                        | `FlowCanvasNode`，其 `children` 是连线列表（[示例](#zh-cn-路由)）        |
-| `formatLatency`                                                   | `useFormatters().formatDuration(ms, { precise: true })`                  |
-| `groupSmall`                                                      | `Donut` 会自行合并小份额                                                 |
-| `icons.reveal`, `icons.switcher`                                  | `icons.show`, `icons.unfold`                                             |
-| `initials`                                                        | `<Avatar name="Ada Okafor" />`                                           |
-| `KAESO_IDENTITY_VARIANTS`, `KAESO_IDENTITY_DEFAULT_VARIANTS`      | `KAESO_PROVIDER_BADGE_VARIANTS`, `KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS` |
-| `keyLabel`                                                        | `<Kbd>mod</Kbd>`                                                         |
-| `MarkGlyph`, `PROVIDER_MARKS`, `VENDOR_MARKS`, `VENDOR_MARK_KEYS` | `<ProviderBadge provider="openai" />` 或 `useProviderTile`               |
-| `MODEL_MAKERS`                                                    | `modelMaker("openai/gpt-5")`                                             |
-| `parts`, `viewBox`, `wide` of `ProviderMark`                      | 图片用 `image`，或使用 24 网格上的 `d` 和 `color`                        |
-| `randomReleaseArt`, `RELEASE_ART_STYLES`                          | `nextReleaseArt(previous)`, `[...RELEASE_ART_FLAT_STYLES, "glow"]`       |
-| `ShareBar` · `charts/donut`                                       | 从包的根入口或 `charts/share-bar` 导入 `ShareBar`                        |
-| `ScopePickerModel`, `ScopePickerProvider`, `ScopePickerValue`     | `ModelPickerOption`, `ModelPickerProvider`, `ModelScope`                 |
-| `shareLabel`, `wholeShares` · `charts/donut`                      | 从包的根入口导入 `wholeShares(values, formatters)`                       |
-| `SOURCE_MARKS`, `SOURCE_MARK_LOOKS`                               | `<SourceBadge kind="codex" />`                                           |
-| `TagDot`                                                          | 无：标签不再带圆点                                                       |
-| `waterfallGuides`, `waterfallStep`                                | `Waterfall` 会自行绘制                                                   |
-| `withField`                                                       | `useFieldControl(props).wrap(control)`                                   |
+| 已移除                                                        | 替代写法                                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `AGENT_MODELS`                                                | `agentModel(model)`                                                      |
+| `CLIENT_MARKS`                                                | `<ClientLogo client="claude" />`                                         |
+| `DEFAULT_RANGE_PRESETS`                                       | `<DateRangePicker />` 不设 `presets` 即自带                              |
+| `Badge` · `drawings`                                          | `ServiceAccount`                                                         |
+| `DialogLayer`                                                 | `DialogStep`                                                             |
+| `extendMarkdown`, `previewMarkdown`                           | `Markdown` 的 `streaming` 和 `collapseAfter`                             |
+| `FlowNode`                                                    | `FlowCanvasNode`，其 `children` 是连线列表（[示例](#zh-cn-路由)）        |
+| `formatLatency`                                               | `useFormatters().formatDuration(ms, { precise: true })`                  |
+| `groupSmall`                                                  | `Donut` 会自行合并小份额                                                 |
+| `icons.reveal`, `icons.switcher`                              | `icons.show`, `icons.unfold`                                             |
+| `initials`                                                    | `<Avatar name="Ada Okafor" />`                                           |
+| `KAESO_IDENTITY_VARIANTS`, `KAESO_IDENTITY_DEFAULT_VARIANTS`  | `KAESO_PROVIDER_BADGE_VARIANTS`, `KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS` |
+| `keyLabel`                                                    | `<Kbd>mod</Kbd>`                                                         |
+| `MarkGlyph`, `PROVIDER_MARKS`, `VENDOR_MARK_KEYS`             | `<ProviderBadge provider="openai" />` 或 `useProviderTile`               |
+| `MODEL_MAKERS`                                                | `modelMaker("openai/gpt-5")`                                             |
+| `ProviderMark` · `parts`, `viewBox`, `wide`                   | 图片用 `image`，或使用 24 网格上的 `d` 和 `color`                        |
+| `randomReleaseArt`, `RELEASE_ART_STYLES`                      | `nextReleaseArt(previous)`, `[...RELEASE_ART_FLAT_STYLES, "glow"]`       |
+| `ShareBar` · `charts/donut`                                   | 从包的根入口或 `charts/share-bar` 导入 `ShareBar`                        |
+| `ScopePickerModel`, `ScopePickerProvider`, `ScopePickerValue` | `ModelPickerOption`, `ModelPickerProvider`, `ModelScope`                 |
+| `shareLabel`, `wholeShares` · `charts/donut`                  | 从包的根入口导入 `wholeShares(values, formatters)`                       |
+| `SOURCE_MARKS`                                                | `<SourceBadge kind="codex" />`                                           |
+| `TagDot`                                                      | 无：标签不再带圆点                                                       |
+| `waterfallGuides`, `waterfallStep`                            | `Waterfall` 会自行绘制                                                   |
+| `withField`                                                   | `useFieldControl(props).wrap(control)`                                   |
 
 ## 令牌和样式
 

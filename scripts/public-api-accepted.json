@@ -1587,37 +1587,37 @@
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "KAESO_SCOPE_PICKER_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "KAESO_SCOPE_PICKER_VARIANTS from @logicplanes/kaeso-ui",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePicker from @logicplanes/kaeso-ui",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePickerModel from @logicplanes/kaeso-ui",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePickerProps from @logicplanes/kaeso-ui",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePickerProvider from @logicplanes/kaeso-ui",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePickerValue from @logicplanes/kaeso-ui",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
@@ -1737,37 +1737,37 @@
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "KAESO_SCOPE_PICKER_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "KAESO_SCOPE_PICKER_VARIANTS from @logicplanes/kaeso-ui/kaeso",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePicker from @logicplanes/kaeso-ui/kaeso",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePickerModel from @logicplanes/kaeso-ui/kaeso",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePickerProps from @logicplanes/kaeso-ui/kaeso",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePickerProvider from @logicplanes/kaeso-ui/kaeso",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePickerValue from @logicplanes/kaeso-ui/kaeso",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
@@ -2092,12 +2092,12 @@
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "KAESO_SCOPE_PICKER_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "KAESO_SCOPE_PICKER_VARIANTS from @logicplanes/kaeso-ui, as it runs",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
@@ -2202,7 +2202,7 @@
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePicker from @logicplanes/kaeso-ui, as it runs",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
@@ -2362,12 +2362,12 @@
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "KAESO_SCOPE_PICKER_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "KAESO_SCOPE_PICKER_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",
@@ -2382,7 +2382,7 @@
   {
     "package": "@logicplanes/kaeso-ui",
     "what": "ScopePicker from @logicplanes/kaeso-ui/kaeso, as it runs",
-    "reason": "<ModelPicker multiple wholeProviders fullWidth appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
+    "reason": "<ModelPicker multiple wholeProviders fullWidth size=\"md\" appearance=\"default\"> is the same field; its types are ModelPickerProvider, ModelPickerOption and ModelScope."
   },
   {
     "package": "@logicplanes/kaeso-ui",

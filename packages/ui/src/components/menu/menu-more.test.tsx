@@ -5,6 +5,34 @@ import userEvent from "@testing-library/user-event";
 import { Menu } from "./menu.js";
 
 describe("Menu parts", () => {
+  it("with closeOnClick, closes when a choice is made with Enter, and gives the focus back", async () => {
+    const onValueChange = vi.fn();
+    render(
+      <Menu>
+        <Menu.Trigger>
+          <button>Theme</button>
+        </Menu.Trigger>
+        <Menu.Content>
+          <Menu.RadioGroup value="light" onValueChange={onValueChange}>
+            <Menu.RadioItem value="light" closeOnClick>
+              Light
+            </Menu.RadioItem>
+            <Menu.RadioItem value="dark" closeOnClick>
+              Dark
+            </Menu.RadioItem>
+          </Menu.RadioGroup>
+        </Menu.Content>
+      </Menu>,
+    );
+    screen.getByRole("button", { name: "Theme" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("menuitemradio", { name: "Dark" });
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(onValueChange).toHaveBeenCalledWith("dark");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(screen.getByRole("button", { name: "Theme" })).toHaveFocus();
+  });
+
   it("checks items, chooses radios, opens a submenu and shows a header", async () => {
     const onChecked = vi.fn();
     const onRadio = vi.fn();

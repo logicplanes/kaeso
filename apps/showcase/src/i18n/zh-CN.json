@@ -160,7 +160,6 @@
   "False when the model has no price for what it made: the cost reads \"Unknown\" (true by default).": "当模型对其生成的内容没有价格时为 false：费用显示为“未知”（默认为 true）。",
   "File with highlighted lines": "带高亮行的文件",
   "Files waiting to go with the prompt, drawn above the text box; with any, Send works without text.": "等待随提示词发送的文件，显示在文本框上方；有文件时无需文字也可发送。",
-  "Fills the container's width at 32px high, without the last point's dot, as in a stat tile. Otherwise it is 80×24.": "以 32px 高度填满容器宽度，不显示最后一个点，例如在统计卡片中。否则尺寸为 80×24。",
   "Fills the width of its container.": "填满容器的宽度。",
   "Fills the width of its container; in a dialog or sheet on a phone it is 48px high, as the buttons at the foot are.": "填满容器的宽度；在手机的对话框或面板中高 48px，与底部的按钮一致。",
   "Filter": "筛选",
@@ -551,7 +550,6 @@
   "The practical consequence.": "实际产生的后果。",
   "The prompt is being sent: Send shows a spinner.": "提示词正在发送：发送按钮显示加载指示。",
   "The query in the field, when you control it; keep it in sync through onQueryChange.": "受控时输入框中的查询；通过 onQueryChange 保持同步。",
-  "The quietest tone at 32px, after the delay.": "最安静的色调，32px，延迟之后显示。",
   "The reasoning summary so far, as Markdown. A \"Thinking\" disclosure shows it, closed by default.": "目前为止的推理摘要，为 Markdown。由“思考中”折叠区显示，默认收起。",
   "The redacted key as the API returns it: sk-kso-AbC123…wxyz": "API 返回的脱敏密钥：sk-kso-AbC123…wxyz",
   "The response's accessible name (\"GPT-6.2 Sol response\" in a comparison). Defaults to \"Response\" in the provider's language.": "回复的无障碍名称（对比时如“GPT-6.2 Sol 回复”）。默认为 LocaleProvider 语言中的“回复”。",
@@ -2291,5 +2289,7 @@
   "What it says about the thing: `neutral` its kind, `info` news, `success` that it worked, `warning` to look soon, `danger` that it failed or is gone. The word says the same.": "它说明了什么：`neutral` 表示类别，`info` 表示消息，`success` 表示已成功，`warning` 表示应尽快查看，`danger` 表示已失败或已不存在。文字表达同样的意思。",
   "`cell` in a narrow table column, where only a short name stays whole.": "在较窄的表格列中使用 `cell`，只有短名称保持完整。",
   "Where it stands: on a page or in a field (`default`), in a button or on ink, in the color of the words beside it (`inherit`), or without a cap beside a label, as in a menu or a tooltip (`plain`).": "它所在的位置：页面上或输入框中（`default`）；按钮中或墨色表面上，使用旁边文字的颜色（`inherit`）；或不带键帽地放在标签旁，例如菜单或提示框中（`plain`）。",
-  "A subtle line inside groups, a clearer one between regions, `marker` for a list item's short hairline, or `ink` in the text colour for a quotation's rule (2px wide when vertical). `strong` is deprecated: the next minor release removes it.": "组内使用淡线，区域之间使用更清晰的线；`marker` 用于列表项的短细线；`ink` 使用文字颜色，用于引文的竖线（竖直时宽 2px）。`strong` 已弃用：下一个次要版本将移除它。"
+  "A subtle line inside groups, a clearer one between regions, `marker` for a list item's short hairline, or `ink` in the text colour for a quotation's rule (2px wide when vertical). `strong` is deprecated: the next minor release removes it.": "组内使用淡线，区域之间使用更清晰的线；`marker` 用于列表项的短细线；`ink` 使用文字颜色，用于引文的竖线（竖直时宽 2px）。`strong` 已弃用：下一个次要版本将移除它。",
+  "At 32px in the middle of the page, after the delay.": "以 32px 显示在页面中间，在延迟之后出现。",
+  "Fills the container's width at 32px high, without the last point's dot, as in a dashboard's cell. Otherwise it is 80×24.": "以 32px 高度填满容器宽度，不显示最后一个点，例如在仪表板的单元格中。否则尺寸为 80×24。"
 }
