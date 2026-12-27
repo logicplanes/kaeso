@@ -25,19 +25,72 @@ const links = [
 
 export const meta = {
   title: "Sankey",
-  description: "Requests from keys to models to providers; hover a node to follow its path.",
-  moved: {
-    to: "dashboard",
-    says: "Sankey is deprecated: the next minor release removes it. Where requests go is shown by one ranked list for keys, models and providers each, in a Dashboard.",
-  },
+  description: "Shows what goes where: which key's requests reach which model, and which provider answers them.",
+  group: "Charts and numbers",
   entry: "charts",
   import: "Sankey",
+  keyboard: [
+    ["Tab", "Moves to the diagram and brings out the first name's paths"],
+    ["← →", "Moves from name to name and brings out its paths"],
+    ["Home End", "Jumps to the first or last name"],
+    ["Escape", "Shows all paths again"],
+  ],
+  a11y: [
+    "A hidden data table carries every flow with its value; “View as table” shows it.",
+    "The diagram is one tab stop, and the name the arrow keys reach is announced politely with its value.",
+  ],
+  instead: [
+    { when: "Only how the requests divide among providers", use: "share-bar" },
+    { when: "A route with its conditions and fallbacks", use: "flow-canvas" },
+    { when: "What one request did, step by step", use: "waterfall" },
+  ],
 };
 export const examples = [{ id: "routes", title: "Routes", fn: "Routes", minHeight: 380 }];
 export function Routes() {
   return (
     <div className="w-full">
       <Sankey aria-label="Requests from keys to models to providers" nodes={nodes} links={links} />
+    </div>
+  );
+}
+
+export const kinds = [
+  { name: "Two sides", says: "for what uses what", fn: "TwoSides", wide: true },
+  { name: "In several steps", says: "for a way with something in between", fn: "Steps", wide: true },
+];
+export const conditions = [
+  { name: "Loading", fn: "Loading" },
+  { name: "Nothing in the period", fn: "Nothing" },
+  { name: "Couldn't load", fn: "Failed" },
+  { name: "Little room", fn: "LittleRoom", wide: true },
+];
+export function TwoSides() {
+  return (
+    <div className="w-full">
+      <Sankey aria-label="Requests from keys to models" nodes={nodes} links={links.slice(0, 5)} height={220} />
+    </div>
+  );
+}
+export function Steps() {
+  return (
+    <div className="w-full">
+      <Sankey aria-label="Requests from keys to models to providers" nodes={nodes} links={links} height={260} />
+    </div>
+  );
+}
+export function Loading() {
+  return <Sankey aria-label="Requests from keys to models" nodes={[]} links={[]} height={200} loading />;
+}
+export function Nothing() {
+  return <Sankey aria-label="Requests from keys to models" nodes={nodes} links={[]} height={200} emptyText="No requests in this period" />;
+}
+export function Failed() {
+  return <Sankey aria-label="Requests from keys to models" nodes={nodes} links={links} height={200} error onRetry={() => undefined} />;
+}
+export function LittleRoom() {
+  return (
+    <div className="w-280">
+      <Sankey aria-label="Requests from keys to models to providers" nodes={nodes} links={links} height={280} />
     </div>
   );
 }

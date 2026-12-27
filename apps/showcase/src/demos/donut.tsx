@@ -17,19 +17,44 @@ function useMoney() {
 
 export const meta = {
   title: "Donut",
-  description: "A ring with rounded caps and 2px gaps, the total in the center.",
-  moved: {
-    to: "share-bar",
-    says: "Donut is deprecated: the next minor release removes it. ShareBar shows the same split on one line, where shares are easier to compare.",
-  },
+  description: "Shows how a whole divides, with the total in the middle: which models the month's cost went to.",
+  group: "Charts and numbers",
   entry: "charts",
   import: "Donut",
+  a11y: [
+    "A hidden data table carries the value and share of every part the ring shows, small ones together as Other; “View as table” shows it.",
+    "The color never stands alone: the legend names each part, and pointing at one brings it out in the ring.",
+  ],
+  instead: [
+    { when: "Little room, or a row in a card: the same shares on one line", use: "share-bar" },
+    { when: "More parts than a ring can tell apart, or how they change from day to day", use: "bar-chart" },
+    { when: "How much of a budget or limit is used", use: "meter" },
+  ],
 };
 export const examples = [{ id: "donut", title: "Spend by model", fn: "DonutDemo", minHeight: 300 }];
 export function DonutDemo() {
   const money = useMoney();
   return <Donut aria-label="Spend by model" slices={slices} formatValue={money} totalLabel="Total spend" />;
 }
+
+export const kinds = [
+  { name: "Small", says: "in a card, beside other figures", fn: "Small" },
+  { name: "Large", says: "where the ring leads the page", fn: "Large" },
+  { name: "Another figure in the middle", says: "where the sum isn't what matters", fn: "OwnTotal", wide: true },
+];
+export const conditions = [
+  { name: "Loading", fn: "Loading" },
+  { name: "Nothing yet", fn: "Nothing" },
+  { name: "Couldn't load", fn: "Failed" },
+  { name: "One part", fn: "One" },
+  { name: "Many parts", fn: "Many" },
+  { name: "Too long", fn: "TooLong" },
+];
+const providers = [
+  { id: "openai", label: "OpenAI", value: 7420 },
+  { id: "anthropic", label: "Anthropic", value: 5060 },
+  { id: "google", label: "Google", value: 1310 },
+];
 const many = [
   ...slices,
   { id: "o3", label: "o3", value: 9.6 },
@@ -42,6 +67,36 @@ const long = [
   { id: "claude-sonnet-4-5-20250929", label: "claude-sonnet-4-5-20250929 (checkout-worker-production)", value: 1284.5 },
   { id: "gpt-5", label: "gpt-5", value: 938.25 },
 ];
+export function Small() {
+  return <Donut aria-label="Requests by provider" size="sm" slices={providers} totalLabel="Requests" />;
+}
+export function Large() {
+  return <Donut aria-label="Requests by provider" size="lg" slices={providers} totalLabel="Requests" />;
+}
+export function OwnTotal() {
+  return <Donut aria-label="Requests by provider" slices={providers} total="3" totalLabel="Providers" />;
+}
+export function Loading() {
+  return <Donut aria-label="Spend by model" size="sm" slices={[]} loading />;
+}
+export function Nothing() {
+  return <Donut aria-label="Spend by model" size="sm" slices={[]} emptyText="Nothing spent in this period" />;
+}
+export function Failed() {
+  return <Donut aria-label="Spend by model" size="sm" slices={[]} error onRetry={() => undefined} />;
+}
+export function One() {
+  const money = useMoney();
+  return <Donut aria-label="Spend by model" size="sm" slices={slices.slice(0, 1)} formatValue={money} />;
+}
+export function Many() {
+  const money = useMoney();
+  return <Donut aria-label="Spend by model" size="sm" slices={many} formatValue={money} />;
+}
+export function TooLong() {
+  const money = useMoney();
+  return <Donut aria-label="Spend by model" size="sm" slices={long} formatValue={money} />;
+}
 
 export function States() {
   const money = useMoney();

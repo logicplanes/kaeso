@@ -25,7 +25,6 @@ const CELL = 12;
 const GAP = 3;
 const HEAD = 16;
 
-/** @deprecated The next minor release removes it; `BarChart` over the hours or days. */
 export const Heatmap = forwardRef<
   HTMLDivElement,
   {
