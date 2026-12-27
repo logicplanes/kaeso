@@ -1,17 +1,18 @@
 use clap::builder::styling::{AnsiColor, Styles};
 use clap::error::{ContextKind, ContextValue, ErrorKind};
-use clap::{Arg, ArgAction, Command};
+use clap::{Arg, ArgAction, ArgMatches, Command};
 use clap_complete::Shell;
 
 use crate::api::TOKEN_VAR;
 use crate::credentials::STORE_VAR;
-use crate::error::Failure;
+use crate::error::{Failure, Outcome};
 use crate::i18n::{LANG_VAR, tr};
 use crate::instances::INSTANCE_VAR;
 use crate::paths::CONFIG_DIR_VAR;
 
 pub const INSTANCE: &str = "instance";
 pub const JSON: &str = "json";
+pub const EVENTS: &str = "events";
 
 fn styles() -> Styles {
     Styles::styled()
@@ -488,6 +489,7 @@ pub fn build() -> Command {
         .help_heading(everywhere())
         .global(true),
     )
+    .arg(events())
     .arg(
         Arg::new("version")
             .short('V')
@@ -497,6 +499,53 @@ pub fn build() -> Command {
             .help(tr!("Show the version", "Die Version anzeigen", "显示版本")),
     );
     templated(crate::examples::apply(root))
+}
+
+// Not on every command: `webhook create` has an --events of its own.
+pub(crate) fn events() -> Arg {
+    flag(
+        EVENTS,
+        tr!(
+            "With --json, print one line of JSON per step and the result last, for up, down, restart, update and local remove; closing standard input cancels",
+            "Mit --json eine Zeile JSON je Schritt und zuletzt das Ergebnis ausgeben, bei up, down, restart, update und local remove; das Schließen der Standardeingabe bricht ab",
+            "与 --json 一起使用，每一步输出一行 JSON，最后输出结果，适用于 up、down、restart、update 和 local remove；关闭标准输入即取消"
+        ),
+    )
+}
+
+pub fn wants_events(matches: &ArgMatches) -> bool {
+    matches.get_flag(EVENTS) || crate::local::wants_events(matches)
+}
+
+// For a command line that clap refuses.
+pub fn asks_for_events(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "--events") && !args.iter().any(|arg| arg.starts_with("webhook"))
+}
+
+pub fn events_fit(matches: &ArgMatches) -> Outcome<()> {
+    if !wants_events(matches) {
+        return Ok(());
+    }
+    if !matches.get_flag(JSON) {
+        return Err(Failure::usage(tr!(
+            "--events needs --json.",
+            "--events braucht --json.",
+            "--events 需要与 --json 一起使用。"
+        )));
+    }
+    if !crate::local::changes_an_install(matches) {
+        return Err(Failure::usage(tr!(
+            "--events works with up, down, restart, update and local remove.",
+            "--events funktioniert mit up, down, restart, update und local remove.",
+            "--events 适用于 up、down、restart、update 和 local remove。"
+        ))
+        .hint(tr!(
+            "Leave it out for this command.",
+            "Lassen Sie es bei diesem Befehl weg.",
+            "此命令请去掉该选项。"
+        )));
+    }
+    Ok(())
 }
 
 // The help flag goes in last, so a command's arguments stand above its options, and those above

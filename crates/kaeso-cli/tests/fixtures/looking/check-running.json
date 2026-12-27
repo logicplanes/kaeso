@@ -1,0 +1,13 @@
+{
+  "docker": {
+    "state": "running",
+    "engine": "engine",
+    "version": "29.1.0",
+    "compose": "2.40.0",
+    "memory": 8000000000,
+    "free": null
+  },
+  "found": [],
+  "problems": [],
+  "port": 8080
+}

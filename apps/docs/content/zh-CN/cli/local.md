@@ -16,12 +16,20 @@ kaeso up
 ## 开始之前
 
 - `kaeso` 命令（[安装命令](index.md#安装命令)）。
-- 已启动的 Docker，Compose 版本为 2.24 或更高：macOS 和 Windows 上用 Docker Desktop，Linux 上用 Docker Engine 28 或更高版本，或 Docker Desktop。更旧的 Docker Engine 会让同一网络中的其他机器访问该安装。
+- Docker，Compose 版本为 2.24 或更高：macOS 上用 Docker Desktop、OrbStack 或 Colima，Windows 上用 Docker Desktop，Linux 上用 Docker Engine 28 或更高版本，或 Docker Desktop。更旧的 Docker Engine 会让同一网络中的其他机器访问该安装。
 - 供 Docker 使用的 4 GB 内存和 5 GB 可用磁盘，64 位 Intel、AMD 或 Arm 机器。
+
+## 检查 Docker
+
+```bash
+kaeso local check
+```
+
+该命令说明本机有哪个 Docker、Kaeso 能否在其中运行，以及不能运行时该怎么做。它不会启动或更改任何内容。
 
 ## 启动 Kaeso
 
-1. 运行 `kaeso up`。首次运行会下载 Kaeso 的镜像，需要几分钟。如果启动耗时较长，命令会说明正在等待什么（例如数据库或网关）以及启动已用多长时间。
+1. 运行 `kaeso up`。如果 Docker 未运行，命令会启动它：优先启动 Docker 上下文所指的那个，否则启动找到的那个。在 Linux 上，系统可能会要求输入密码。首次运行随后会下载 Kaeso 的镜像，需要几分钟。在终端中可以看到下载了多少。如果启动耗时较长，命令会说明正在等待什么（例如数据库或网关）以及启动已用多长时间。
 2. 命令输出 `Kaeso“local”正在运行，地址为 http://localhost:8080。`，并在浏览器中打开设置链接。
 3. 在打开的页面上创建第一个用户。
 
@@ -101,7 +109,9 @@ kaeso local remove work
 | 命令提示 | 处理方法 |
 | --- | --- |
 | 未安装 Docker | 安装 Docker Desktop 或 Docker Engine |
-| Docker 未运行 | 启动 Docker Desktop 或 Docker 服务 |
+| Docker 未运行 | 启动 Docker Desktop 或 Docker 服务。`kaeso up` 未能启动它 |
+| 数据在另一个 Docker 中 | 启动当初安装它的 Docker，或用 `docker context use` 选择它 |
+| Docker 已启动但没有响应 | 查看 Docker Desktop 是否需要您操作，例如接受其条款 |
 | 端口被占用 | 用 `--port` 指定其他端口，或停止占用它的程序 |
 | Docker 的磁盘已满 | 用 `docker system prune` 释放空间，或扩大 Docker Desktop 的磁盘 |
 | 安装未能启动 | 查看 `kaeso logs`，排除原因后再次运行 `kaeso up` |

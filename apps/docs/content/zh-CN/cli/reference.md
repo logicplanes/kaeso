@@ -24,6 +24,12 @@ kaeso instance list --json
 
 在标准输出上以 JSON 输出结果，且从不提问（[JSON 输出](#json-输出)）。
 
+#### `--events`
+
+开关 · 需要 `--json` · 适用于 `up`、`down`、`restart`、`update` 和 `local remove`
+
+每发生一件事就输出一行 JSON，供显示进度的程序使用（[事件](#事件)）。
+
 #### `--help`, `-h`
 
 开关
@@ -429,7 +435,7 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 选项：`--port`、`--version`、`--no-open`、`--no-use`、`--no-updater`
 
-启动该名称的安装，默认为 `local`。命令也会启动缺少的服务，并先清理更新留下的容器：服务另有容器时将其删除，仅有这一个时恢复其名称。数据会保留。如果更新在比 `compose.yaml` 所写更新的版本迁移数据库之后中断，命令会继续使用该版本，因为旧版本无法在这些数据库上运行。如果您在较新版本运行时放回较旧的 `compose.yaml`，且两者之间没有迁移，命令会启动较旧的版本。首次运行时会先安装 Kaeso，把它加入列表，设为当前实例，并打开设置链接。`--port` 设置端口，默认为 8080 起第一个空闲端口；`--version` 设置版本，默认为最新稳定版。`--no-open` 只输出设置链接，`--no-use` 保持当前实例不变，`--no-updater` 不启用更新器。
+启动该名称的安装，默认为 `local`；如果 Docker 未运行，会先启动 Docker。命令也会启动缺少的服务，并先清理更新留下的容器：服务另有容器时将其删除，仅有这一个时恢复其名称。数据会保留。如果更新在比 `compose.yaml` 所写更新的版本迁移数据库之后中断，命令会继续使用该版本，因为旧版本无法在这些数据库上运行。如果您在较新版本运行时放回较旧的 `compose.yaml`，且两者之间没有迁移，命令会启动较旧的版本。首次运行时会先安装 Kaeso，把它加入列表，设为当前实例，并打开设置链接。`--port` 设置端口，默认为 8080 起第一个空闲端口；`--version` 设置版本，默认为最新稳定版。`--no-open` 只输出设置链接，`--no-use` 保持当前实例不变，`--no-updater` 不启用更新器。
 
 #### `kaeso down`
 
@@ -437,7 +443,7 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 #### `kaeso restart [服务…]`
 
-重启安装，或只重启指定的服务，例如 `gateway`。如果安装像 `kaeso up` 那样继续使用更新的版本，则所有服务都会切换到该版本。
+重启安装，或只重启指定的服务，例如 `gateway`；如果 Docker 未运行，会先启动 Docker。如果安装像 `kaeso up` 那样继续使用更新的版本，则所有服务都会切换到该版本。
 
 #### `kaeso status`
 
@@ -453,7 +459,7 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 选项：`--version` · `--yes`、`-y`
 
-把安装更新到最新稳定版，或 `--version` 指定的版本。该命令从不切换到更早的版本。`--yes` 同意安装说明中列有手动步骤的版本；不加该选项且没有终端或使用 `--json` 时，这类更新以退出码 11 结束。
+把安装更新到最新稳定版，或 `--version` 指定的版本；如果 Docker 未运行，会先启动 Docker。该命令从不切换到更早的版本。`--yes` 同意安装说明中列有手动步骤的版本；不加该选项且没有终端或使用 `--json` 时，这类更新以退出码 11 结束。
 
 #### `kaeso admin <命令…>`
 
@@ -464,6 +470,12 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 别名：`ls`
 
 列出本机的安装及其状态、地址和版本。`*` 标记当前实例对应的安装。
+
+使用 `--json` 时，如果最新稳定版比已安装的版本新，`update` 会给出该版本。命令最多每六小时在 GitHub 上查询一次；如果 GitHub 没有响应，则在五分钟后再次查询。等待时间不超过两秒。
+
+#### `kaeso local check`
+
+显示本机有哪个 Docker、Kaeso 能否在其中运行，以及从 8080 起第一个空闲的端口。它不启动任何内容，在两秒内给出结果，即使 Kaeso 无法运行也以 0 结束。使用 `--json` 时，`docker` 包含 `state`（`running`、`stopped`、`missing` 或 `not_allowed`）、`engine`、`version`、`compose`、`memory` 和 `free`。`found` 列出本机的 Docker 引擎，`problems` 为每个问题给出 [`reason`](#事件)、`message` 和 `hint`。
 
 #### `kaeso local remove [名称]`
 
@@ -559,7 +571,68 @@ Kaeso 发布版本的一份副本，`kaeso upgrade` 和安装程序从这里下�
 }
 ```
 
-当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso setup` 和 `kaeso setup --undo` 会逐个设置或撤销每个工具：部分工具失败时，标准输出仍包含每个工具的结果，标准错误则包含决定退出码的错误（[工具设置无法修改时](setup.md#工具设置无法修改时)）。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。等待安装的更新器时，命令会在每一步输出 `waiting_for_updater`，包含 `version` 和 `step`；删除更新留下的容器之前输出 `removing_left_over`，包含 `containers`；放弃已无人处理的更新时输出 `update_set_aside`（[更新本地安装](local.md#更新)）。系统的凭据存储超过两秒未响应时，任何命令都会输出 `{"event":"waiting_for_credential_store"}`（[登录信息保存在哪里](instance-list.md#登录信息保存在哪里)）。
+当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso setup` 和 `kaeso setup --undo` 会逐个设置或撤销每个工具：部分工具失败时，标准输出仍包含每个工具的结果，标准错误则包含决定退出码的错误（[工具设置无法修改时](setup.md#工具设置无法修改时)）。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`，并在启动 Docker 之前输出 `starting_docker`（包含 `engine`）。等待安装的更新器时，命令会在每一步输出 `waiting_for_updater`，包含 `version` 和 `step`；删除更新留下的容器之前输出 `removing_left_over`，包含 `containers`；放弃已无人处理的更新时输出 `update_set_aside`（[更新本地安装](local.md#更新)）。系统的凭据存储超过两秒未响应时，任何命令都会输出 `{"event":"waiting_for_credential_store"}`（[登录信息保存在哪里](instance-list.md#登录信息保存在哪里)）。
+
+### 事件
+
+`--events` 供需要显示 `kaeso up`、`down`、`restart`、`update` 或 `local remove` 进度的程序使用。使用后，所有内容都写到标准输出，每行一个 JSON 对象：
+
+```bash
+kaeso --json --events up
+```
+
+```json
+{"event":"hello","protocol":1,"version":"{{version}}","steps":["docker","release","images","databases","gateway","answer"]}
+{"event":"step","step":"images","state":"running","done":734003200,"total":1610612736,"unit":"bytes"}
+{"event":"step","step":"images","state":"done"}
+{"event":"note","reason":"memory_low","message":"…","hint":"…","details":{"memory":2000000000}}
+{"event":"done","data":{"name":"local","state":"running"}}
+```
+
+- **`hello`** 最先出现，并列出预计的步骤。未列出的步骤仍可能出现，不需要的步骤则不会出现。
+- **`step`** 说明某一步何时开始运行、何时完成。命令失败时，仍在运行的那一步就是失败的步骤。下载镜像时，如果 Docker 知道所有大小，`done` 和 `total` 以字节计，否则以镜像数计。
+- **`note`** 说明值得注意但不会中止命令的情况。
+- **`done`** 或 **`failed`** 最后出现。`data` 是不带 `--events` 时 `--json` 输出的内容，`error` 是上面的对象，并带有 `reason` 和 `details`。
+
+请忽略您不认识的事件、步骤、原因和字段；后续版本会增加新的内容。只有 `data` 包含设置链接，任何一行都不含密码或密钥。在创建第一个用户之前，`kaeso up` 每次启动都会给出新的链接。
+
+步骤依次为 `docker`、`release`、`images`、`settings`、`databases`、`gateway` 和 `answer`。`kaeso down` 有 `stop`，`kaeso local remove` 有 `delete`。
+
+> [!IMPORTANT]
+> 命令运行期间，请保持其标准输入打开。关闭标准输入会取消命令，与 Ctrl+C 和 SIGTERM 相同。安装保持完整。取消的 `kaeso up` 会从中断处继续；在新版本启动之前取消的更新不会更改任何内容。
+
+`reason` 是固定的名称；如果只有消息说明了情况，则为 `null`。以下与 Docker 有关：
+
+| `reason` | 含义 | `details` |
+| --- | --- | --- |
+| `docker_missing` | 未安装 Docker | |
+| `docker_stopped` | Docker 未运行或没有响应 | `engine`（命令启动了某个引擎时） |
+| `docker_not_allowed` | 您的账户无权使用 Docker | |
+| `docker_old` | Docker Engine 低于 28 版 | `version` |
+| `other_docker` | 安装的数据在另一个 Docker 中 | `answers`、`holds` |
+| `compose_missing` | 未安装 Docker Compose | |
+| `compose_old` | Docker Compose 低于 2.24 版 | `version` |
+| `architecture` | Kaeso 没有适用于本机的镜像 | |
+| `memory_low` | Docker 的内存不足 4 GB | `memory` |
+| `disk_full` | Docker 的磁盘空间不足 | `needed`、`free` |
+
+对于 `other_docker`，`answers` 是当前响应的 Docker，`holds` 是存放数据的 Docker，两者都包含 `engine` 和 `context`。未知时 `holds` 为 `null`。
+
+以下与安装有关：
+
+| `reason` | 含义 | `details` |
+| --- | --- | --- |
+| `name_invalid` | 安装不能使用此名称 | |
+| `port_taken` | 端口已被占用 | `port` |
+| `release_unreachable` | 无法下载该版本 | |
+| `release_unknown` | 没有此版本 | `version` |
+| `image_unreachable` | 无法下载镜像 | |
+| `did_not_start` | 某个服务未能进入健康状态 | `service` |
+| `no_answer` | 服务正在运行，但 Kaeso 没有响应 | `url` |
+| `steps_by_hand` | 该版本需要手动步骤 | `version`、`notes` |
+| `never_back` | 安装已是更新的版本 | `installed`、`version` |
+| `update_running` | 更新器正在安装版本 | `version`、`step` |
+| `cancelled` | 命令已取消 | |
 
 ## 退出码
 

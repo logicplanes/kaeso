@@ -1,9 +1,15 @@
+mod check;
 mod docker;
+mod engine;
 mod forward;
+mod home;
 mod install;
+mod latest;
 mod manage;
 mod progress;
+mod pull;
 mod release;
+mod steps;
 mod up;
 mod updater;
 
@@ -13,7 +19,7 @@ use clap::{Arg, ArgMatches, Command};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::cli::{command, flag, group, options, positional};
+use crate::cli::{EVENTS, command, events, flag, group, options, positional};
 use crate::commands::Ctx;
 use crate::error::{Code, Failure, Outcome};
 use crate::i18n::tr;
@@ -22,6 +28,9 @@ use crate::output::Reply;
 use crate::{address, instances};
 
 use install::Install;
+
+pub use docker::{cancel as cancel_docker, quiet as docker_is_quiet};
+pub use steps::Steps;
 
 const COMMANDS: [&str; 8] = [
     "up", "down", "restart", "status", "logs", "update", "admin", "local",
@@ -248,6 +257,14 @@ pub fn commands() -> Vec<Command> {
         ),
     )
     .visible_alias("ls");
+    let check = command(
+        "check",
+        tr!(
+            "Check whether Kaeso can run in the Docker on this machine",
+            "Prüfen, ob Kaeso im Docker dieses Rechners laufen kann",
+            "检查 Kaeso 能否在本机的 Docker 中运行"
+        ),
+    );
     let remove = command(
         "remove",
         tr!(
@@ -270,16 +287,19 @@ pub fn commands() -> Vec<Command> {
         "Don't ask before deleting; needed with --json and without a terminal",
         "Vor dem Löschen nicht nachfragen; nötig mit --json und ohne Terminal",
         "删除前不询问；使用 --json 或没有终端时必须指定"
-    )));
+    )))
+    .arg(events());
     let local = group(
         "local",
         tr!(
-            "List and delete the installs on this machine",
-            "Die Installationen auf diesem Rechner auflisten und löschen",
-            "列出和删除本机上的安装"
+            "List and delete the installs on this machine, and check its Docker",
+            "Die Installationen auf diesem Rechner auflisten und löschen sowie sein Docker prüfen",
+            "列出和删除本机上的安装，并检查本机的 Docker"
         ),
-        vec![list, remove],
+        vec![list, check, remove],
     );
+    let [up, down, restart, update] =
+        [up, down, restart, update].map(|command| command.arg(events()));
     vec![up, down, restart, status, logs, update, admin, local]
 }
 
@@ -288,6 +308,7 @@ pub fn handles(name: &str) -> bool {
 }
 
 pub async fn run(ctx: &Ctx, name: &str, matches: &ArgMatches) -> Outcome<Reply> {
+    docker::cancel_with_the_command(ctx.out.events);
     match name {
         "up" => up::up(ctx, matches).await,
         "down" => manage::down(ctx).await,
@@ -298,6 +319,7 @@ pub async fn run(ctx: &Ctx, name: &str, matches: &ArgMatches) -> Outcome<Reply> 
         "admin" => manage::admin(ctx, matches).await,
         _ => match matches.subcommand() {
             Some(("remove", m)) => manage::remove(ctx, m).await,
+            Some(("check", _)) => check::check(ctx).await,
             _ => manage::list(ctx).await,
         },
     }
@@ -463,13 +485,21 @@ pub fn ends_with_interrupt(matches: &ArgMatches) -> bool {
     })
 }
 
+fn changing(matches: &ArgMatches) -> Option<&ArgMatches> {
+    match matches.subcommand()? {
+        ("up" | "down" | "restart" | "update", sub) => Some(sub),
+        ("local", sub) => sub.subcommand_matches("remove"),
+        _ => None,
+    }
+}
+
 // The updater of the install must not stay stopped, however one of these commands ends.
 pub fn changes_an_install(matches: &ArgMatches) -> bool {
-    matches.subcommand().is_some_and(|(name, sub)| match name {
-        "up" | "down" | "restart" | "update" => true,
-        "local" => sub.subcommand_name() == Some("remove"),
-        _ => false,
-    })
+    changing(matches).is_some()
+}
+
+pub fn wants_events(matches: &ArgMatches) -> bool {
+    changing(matches).is_some_and(|sub| sub.get_flag(EVENTS))
 }
 
 pub(super) fn comma() -> String {

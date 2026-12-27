@@ -108,7 +108,7 @@ UTC 的 RFC 3339 时间，或 `null`
 
 ## 本地安装
 
-`kaeso up` 把每个安装保存在列表旁各自的文件夹 `local/<名称>` 中。文件夹里是[安装脚本](../self-hosting/installation.md)写入的内容：`compose.yaml`、包含该安装密码的 `.env`、`master-keys` 文件，以及记录端口的 `compose.override.yaml`。安装的数据保存在 Compose 项目 `kaeso-<名称>` 的 Docker 卷中。
+`kaeso up` 把每个安装保存在列表旁各自的文件夹 `local/<名称>` 中。文件夹里是[安装脚本](../self-hosting/installation.md)写入的内容：`compose.yaml`、包含该安装密码的 `.env`、`master-keys` 文件，以及记录端口的 `compose.override.yaml`。`docker.json` 记录存放其数据的 Docker。安装的数据保存在 Compose 项目 `kaeso-<名称>` 的 Docker 卷中。
 
 列表中 `url` 为 `http://localhost:<端口>` 的实例就是该安装，端口取自安装的 `.env`。列表没有为它单设字段。
 

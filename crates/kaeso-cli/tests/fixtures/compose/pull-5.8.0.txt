@@ -1,0 +1,54 @@
+{"id":"Image postgres:18.7-alpine","status":"Working","text":"Pulling"}
+{"id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Pulling"}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Waiting","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Pulling fs layer","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Downloading","details":"968.5kB","current":968454,"total":3873817,"percent":24}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Waiting","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Downloading","details":"1.937MB","current":1936908,"total":3873817,"percent":49}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Downloading","details":"968.5kB","current":968454,"total":3873817,"percent":24}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Downloading","details":"2.905MB","current":2905362,"total":3873817,"percent":74}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Downloading","details":"1.937MB","current":1936908,"total":3873817,"percent":49}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Verifying Checksum","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Downloading","details":"2.905MB","current":2905362,"total":3873817,"percent":74}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Verifying Checksum","details":"0B"}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Waiting","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Downloading","details":"4.264MB","current":4263911,"total":17055647,"percent":24}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Waiting","details":"0B"}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Downloading","details":"8.528MB","current":8527823,"total":17055647,"percent":49}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Downloading","details":"412.8kB","current":412770,"total":1651080,"percent":25}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Downloading","details":"12.79MB","current":12791735,"total":17055647,"percent":74}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Downloading","details":"825.5kB","current":825540,"total":1651080,"percent":50}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Verifying Checksum","details":"0B"}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Downloading","details":"1.238MB","current":1238310,"total":1651080,"percent":75}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Verifying Checksum","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Extracting","details":"1.937MB","current":1936908,"total":3873817,"percent":49}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Extracting","details":"3B","current":3}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Waiting","details":"0B"}
+{"id":"da0a1c98e295","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Downloading","details":"29.51MB","current":29513911,"total":118055647,"percent":24}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Extracting","details":"8.528MB","current":8527823,"total":17055647,"percent":49}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Downloading","details":"59.03MB","current":59027823,"total":118055647,"percent":49}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Working","text":"Extracting","details":"3B","current":3}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Downloading","details":"88.54MB","current":88541735,"total":118055647,"percent":74}
+{"id":"aa11bb22cc33","parent_id":"Image valkey/valkey:9.2.2-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Verifying Checksum","details":"0B"}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Done","text":"Download complete","details":"0B","percent":100}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Extracting","details":"1.937MB","current":1936908,"total":3873817,"percent":49}
+{"id":"Image valkey/valkey:9.2.2-alpine","status":"Done","text":"Pulled"}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Extracting","details":"3B","current":3}
+{"id":"da0a1c98e295","parent_id":"Image postgres:18.7-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Extracting","details":"825.5kB","current":825540,"total":1651080,"percent":50}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Extracting","details":"3B","current":3}
+{"id":"c680e1a233ab","parent_id":"Image postgres:18.7-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Extracting","details":"59.03MB","current":59027823,"total":118055647,"percent":49}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Working","text":"Extracting","details":"3B","current":3}
+{"id":"e46820fa2c6d","parent_id":"Image postgres:18.7-alpine","status":"Done","text":"Pull complete","details":"0B","percent":100}
+{"id":"Image postgres:18.7-alpine","status":"Done","text":"Pulled"}

@@ -1,5 +1,4 @@
-use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::cell::{Cell, RefCell};
 use std::convert::Infallible;
 use std::time::{Duration, Instant};
 
@@ -8,8 +7,12 @@ use crate::output::Out;
 
 use super::install::Install;
 use super::manage::{self, Service};
+use super::pull::{Amount, Line, Pull};
+use super::steps::{Step, Steps};
 
 const POLL: Duration = Duration::from_secs(1);
+// At most four times a second.
+const NUMBERS: Duration = Duration::from_millis(250);
 // Shorter waits need no words, nor a time.
 const WORTH_A_TIME: Duration = Duration::from_secs(10);
 const AGAIN: Duration = Duration::from_secs(60);
@@ -31,6 +34,90 @@ enum For {
     Restarting(String),
     Others(Vec<String>),
     Answer,
+}
+
+impl For {
+    fn step(&self) -> Step {
+        match self {
+            For::Images => Step::Images,
+            For::Databases(_) => Step::Databases,
+            For::Restarting(name) if DATABASES.contains(&name.as_str()) => Step::Databases,
+            For::Gateway | For::Restarting(_) | For::Others(_) => Step::Gateway,
+            For::Answer => Step::Answer,
+        }
+    }
+
+    fn service(&self) -> Option<&str> {
+        match self {
+            For::Databases(names) | For::Others(names) => names.first().map(String::as_str),
+            For::Restarting(name) => Some(name),
+            For::Gateway => Some(manage::GATEWAY),
+            For::Images | For::Answer => None,
+        }
+    }
+}
+
+struct Cleared<'a>(&'a Out);
+
+impl Drop for Cleared<'_> {
+    fn drop(&mut self) {
+        self.0.passing("");
+    }
+}
+
+// Follows a download and says how far it is, whenever that changed.
+pub(super) struct Download<'a> {
+    out: &'a Out,
+    steps: &'a Steps,
+    pull: RefCell<Pull>,
+}
+
+impl<'a> Download<'a> {
+    pub(super) fn new(out: &'a Out, steps: &'a Steps, pull: Pull) -> Download<'a> {
+        Download {
+            out,
+            steps,
+            pull: RefCell::new(pull),
+        }
+    }
+
+    pub(super) fn heard(&self, line: &Line) {
+        self.pull.borrow_mut().hear(line);
+    }
+
+    pub(super) fn sized(&self, image: &str, layers: Vec<(String, u64)>) {
+        self.pull.borrow_mut().sized(image, layers);
+    }
+
+    fn is_going_on(&self) -> bool {
+        self.pull.borrow().is_going_on()
+    }
+
+    // Runs beside the work and ends with it.
+    pub(super) async fn during<T>(&self, work: impl Future<Output = T>) -> T {
+        // Also when the command is cancelled here.
+        let _cleared = Cleared(self.out);
+        tokio::select! {
+            done = work => done,
+            never = self.watch() => match never {},
+        }
+    }
+
+    async fn watch(&self) -> Infallible {
+        let mut told: Option<Amount> = None;
+        loop {
+            tokio::time::sleep(NUMBERS).await;
+            if !self.is_going_on() {
+                continue;
+            }
+            let amount = self.pull.borrow().amount();
+            if let Some(amount) = amount.filter(|amount| told != Some(*amount)) {
+                self.steps.amount(self.out, &amount);
+                self.out.passing(&format!("  {}", amount.words()));
+                told = Some(amount);
+            }
+        }
+    }
 }
 
 // The first service that isn't up yet, in the order Compose starts them.
@@ -83,33 +170,48 @@ struct Told {
 // Says what a start waits for, each time that changes and once a minute.
 pub(super) struct Progress<'a> {
     out: &'a Out,
+    steps: &'a Steps,
     install: String,
     database: Database,
     begun: Instant,
     told: RefCell<Option<Told>>,
-    pulling: RefCell<BTreeSet<String>>,
+    // Images somebody deleted since, which Compose downloads before it starts anything.
+    download: Download<'a>,
+    past_the_images: Cell<bool>,
 }
 
 impl<'a> Progress<'a> {
-    pub(super) fn new(out: &'a Out, install: &str, database: Database) -> Progress<'a> {
+    pub(super) fn new(
+        out: &'a Out,
+        steps: &'a Steps,
+        install: &str,
+        database: Database,
+    ) -> Progress<'a> {
         Progress {
             out,
+            steps,
             install: install.to_owned(),
             database,
             begun: Instant::now(),
             told: RefCell::default(),
-            pulling: RefCell::default(),
+            download: Download::new(out, steps, Pull::default()),
+            past_the_images: Cell::new(false),
         }
     }
 
-    // Compose names each image it pulls when it begins and when it is done.
-    pub(super) fn heard(&self, line: &str) {
-        let line = line.trim();
-        if let Some(image) = line.strip_suffix(" Pulling") {
-            self.pulling.borrow_mut().insert(image.to_owned());
-        } else if let Some(image) = line.strip_suffix(" Pulled") {
-            self.pulling.borrow_mut().remove(image);
+    pub(super) fn heard(&self, line: &Line) {
+        self.download.heard(line);
+        if line.is_past_the_images() {
+            self.past_the_images.set(true);
+            self.steps.reach(self.out, Step::Databases);
+        } else if !self.past_the_images.get() && self.download.is_going_on() {
+            self.steps.enter(self.out, Step::Images);
         }
+    }
+
+    // Compose said that everything it was asked to start is up.
+    pub(super) fn is_up(&self) {
+        self.steps.reach(self.out, Step::Gateway);
     }
 
     fn words(&self, waits: &For) -> String {
@@ -188,18 +290,22 @@ impl<'a> Progress<'a> {
     }
 
     fn say(&self, waits: For) {
+        if self.past_the_images.get() && waits != For::Images {
+            self.steps.reach(self.out, waits.step());
+        }
         if let Some(line) = self.line(waits, Instant::now()) {
+            self.out.passing("");
             self.out.progress(&line);
         }
     }
 
     // Runs beside the work and ends with it.
     pub(super) async fn during<T>(&self, install: &Install, work: impl Future<Output = T>) -> T {
-        if self.out.json {
+        if self.out.json && !self.out.events {
             return work.await;
         }
         tokio::select! {
-            done = work => done,
+            done = self.download.during(work) => done,
             never = self.watch(install) => match never {},
         }
     }
@@ -208,14 +314,14 @@ impl<'a> Progress<'a> {
         loop {
             tokio::time::sleep(POLL).await;
             let services = manage::services(install).await.unwrap_or_default();
-            let pulling = !self.pulling.borrow().is_empty();
-            if let Some(waits) = next(&services, pulling) {
+            if let Some(waits) = next(&services, self.download.is_going_on()) {
                 self.say(waits);
             }
         }
     }
 
     pub(super) async fn until_it_answers<T>(&self, work: impl Future<Output = T>) -> T {
+        self.steps.reach(self.out, Step::Answer);
         let watch = async || -> Infallible {
             loop {
                 tokio::time::sleep(3 * POLL).await;
@@ -226,6 +332,21 @@ impl<'a> Progress<'a> {
             done = work => done,
             never = watch() => match never {},
         }
+    }
+
+    // How far it got before `service` broke.
+    pub(super) fn broke_at(&self, service: Option<&str>) {
+        let step = match service {
+            Some(name) if !DATABASES.contains(&name) => Step::Gateway,
+            _ => Step::Databases,
+        };
+        self.steps.reach(self.out, step);
+    }
+
+    // The service it waited for last.
+    pub(super) fn waited_for(&self) -> Option<String> {
+        let told = self.told.borrow();
+        told.as_ref()?.waits.service().map(str::to_owned)
     }
 
     // What it waited for last, and how long the start took until then.
@@ -306,8 +427,8 @@ mod tests {
 
     #[test]
     fn what_a_start_waits_for_is_said_when_it_changes_and_once_a_minute() {
-        let out = Out::plain();
-        let progress = Progress::new(&out, "work", Database::SetUp);
+        let (out, steps) = (Out::plain(), Steps::default());
+        let progress = Progress::new(&out, &steps, "work", Database::SetUp);
         let at = |seconds| progress.begun + Duration::from_secs(seconds);
         let postgres = || For::Databases(vec!["postgres".to_owned()]);
         let line = |waits, seconds| progress.line(waits, at(seconds));
@@ -336,20 +457,16 @@ mod tests {
 
     #[test]
     fn an_image_is_waited_for_from_its_pull_to_its_end() {
-        let out = Out::plain();
-        let progress = Progress::new(&out, "work", Database::Kept);
-        for line in [
-            " postgres Pulling ",
-            " 4f4fb700ef54 Pulling fs layer ",
-            " 4f4fb700ef54 Downloading [==>  ]  1.2MB/30MB",
-            " Image ghcr.io/logicplanes/kaeso-gateway:1.4.0 Pulling ",
-            " postgres Pulled ",
-        ] {
-            progress.heard(line);
-        }
-        assert_eq!(
-            progress.pulling.borrow().iter().collect::<Vec<_>>(),
-            ["Image ghcr.io/logicplanes/kaeso-gateway:1.4.0"]
-        );
+        let (out, steps) = (Out::plain(), Steps::default());
+        let progress = Progress::new(&out, &steps, "work", Database::Kept);
+        let hear = |line: &str| progress.heard(&Line::read(line));
+        hear(" postgres Pulling ");
+        hear(" 4f4fb700ef54 Pulling fs layer ");
+        hear(" 4f4fb700ef54 Downloading [==>  ]  1.2MB/30MB");
+        hear(" Image ghcr.io/logicplanes/kaeso-gateway:1.4.0 Pulling ");
+        hear(" postgres Pulled ");
+        assert!(progress.download.is_going_on());
+        hear(" Image ghcr.io/logicplanes/kaeso-gateway:1.4.0 Pulled ");
+        assert!(!progress.download.is_going_on());
     }
 }

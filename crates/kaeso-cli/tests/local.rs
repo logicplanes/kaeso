@@ -48,29 +48,41 @@ listing() {
 migrated() { cat "$state/migrated" 2>/dev/null || echo 20260101000000; }
 # What a test has happen at a call, such as the updater going on while kaeso waits.
 at() { [ ! -f "$state/at-$1" ] || . "$state/at-$1"; }
+[ "$1" != ps ] || at ps
 case "$*" in
   "info "*)
+    at info
+    case "$APPDIR$LD_LIBRARY_PATH$PATH" in *.mount_*) touch "$state/of-the-app" ;; esac
     if [ -f "$state/stopped" ]; then
       echo '{"ServerErrors":["Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"]}'
       exit 1
     fi
-    echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":8000000000,"SecurityOptions":["name=seccomp"]}' ;;
+    echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":'"$(cat "$state/memory" 2>/dev/null || echo 8000000000)"',"SecurityOptions":["name=seccomp"],"ID":"'"$(cat "$state/id" 2>/dev/null || echo engine-1)"'"}' ;;
+  "version --format "*)
+    at version
+    if [ -f "$state/stopped" ]; then echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' >&2; exit 1; fi
+    echo '{"Client":{},"Server":{"Platform":{"Name":"Docker Engine - Community"},"Version":"29.1.0","Arch":"amd64"}}' ;;
+  "context inspect --format "*) cat "$state/context" 2>/dev/null || printf 'default\tunix:///var/run/docker.sock\n' ;;
+  "buildx imagetools inspect --raw "*)
+    at manifest
+    cat "$state/manifest-$(echo "$5" | sed -e 's#.*/##' -e 's#[@:].*##')" 2>/dev/null || { echo 'no such manifest' >&2; exit 1; } ;;
   "inspect --format "*com.docker.compose.service*" tunnel1") echo tunnel ;;
   "compose version --short") cat "$state/compose-version" 2>/dev/null || echo 2.40.0 ;;
   "network ls -q") [ ! -f "$state/networks" ] || echo abc ;;
   "network inspect "*) cat "$state/networks" ;;
-  "volume ls "*) cat "$state/volumes" 2>/dev/null ;;
+  "volume ls "*) [ ! -f "$state/volumes" ] || cat "$state/volumes" ;;
   "ps --all --filter label=app.kaeso.updater.runner="*)
     [ ! -f "$state/ps-fails" ] || { cat "$state/ps-fails" >&2; exit 1; }
     [ ! -f "$state/runner" ] || echo "runner1 $(cat "$state/runner")" ;;
   "ps "*) if [ -f "$state/listing" ]; then cat "$state/listing"; else listing "$4"; fi ;;
   "run --rm --log-driver none "*) echo "1:c29tZSBrZXkgbWF0ZXJpYWw" ;;
-  "run --rm --user 0:0 "*) ;;
+  "run --rm --user 0:0 "*) at own ;;
   "compose config --images")
     echo "ghcr.io/logicplanes/kaeso-gateway:$(release)@sha256:abc"
     echo "ghcr.io/logicplanes/kaeso-console:$(release)@sha256:def" ;;
   "compose config --format json")
-    services='"caddy":{"restart":"unless-stopped"},"caddy-init":{"restart":"no"},"gateway":{"restart":"unless-stopped"},"postgres":{"restart":"unless-stopped"}'
+    console='"image":"ghcr.io/logicplanes/kaeso-console:1.4.0"'
+    services='"caddy":{'$console',"restart":"unless-stopped"},"caddy-init":{'$console',"restart":"no"},"gateway":{"image":"ghcr.io/logicplanes/kaeso-gateway:1.4.0","restart":"unless-stopped"},"postgres":{"image":"postgres:18@sha256:abc","restart":"unless-stopped"}'
     [ ! -f "$state/updates-itself" ] || services="$services"',"updater":{"restart":"unless-stopped"}'
     [ ! -s "$state/more" ] || services="$services"',"docker-filter":{"restart":"unless-stopped"},"docker-proxy":{"restart":"unless-stopped"}'
     echo "{\"services\":{$services}}" ;;
@@ -110,8 +122,10 @@ case "$*" in
     script="$(printf '%s' "$script" | sed -e "s#/state#$state#" -e "s#/maintenance/active#$state/flag#" -e "s#/kaeso/compose.yaml#$PWD/compose.yaml#")"
     sh -c "$script" ;;
   "compose pull"*)
+    at pull
     if [ -f "$state/pull-fails" ]; then cat "$state/pull-fails" >&2; exit 1; fi ;;
   "compose run "*)
+    at settings
     if [ -f "$state/refuses" ]; then echo "Error: configuration: smtp.port is not a port" >&2; exit 1; fi ;;
   "compose up "*)
     if [ -f "$state/up-fails" ]; then cat "$state/up-fails" >&2; rm -f "$state/up-fails"; exit 1; fi
@@ -139,6 +153,7 @@ case "$*" in
     case "$*" in *" 900 updater" | *" 900") [ ! -f "$state/updates-itself" ] || echo running >"$state/updater" ;; esac
     release >"$state/running-$(project)" ;;
   "compose down" | "compose --profile * down --volumes --remove-orphans")
+    at down
     if [ -f "$state/down-fails" ]; then cat "$state/down-fails" >&2; exit 1; fi
     rm -f "$state/running-$(project)" "$state/updater" ;;
   "compose restart"*) ;;
@@ -153,6 +168,7 @@ case "$*" in
   "compose exec -T gateway kaeso-instance --version")
     [ -f "$state/running-$(project)" ] || { echo 'service "gateway" is not running' >&2; exit 1; } ;;
   "compose exec -T gateway kaeso-instance setup-link")
+    [ ! -f "$state/no-link" ] || { echo 'the database is not answering' >&2; exit 1; }
     if [ ! -f "$state/set-up" ]; then printf '%s/setup#token=first-start\n\nThe link works once.\n' "$(address)"; fi ;;
   "compose exec -T gateway kaeso-instance user reset-2fa nobody@example.com")
     echo "No account matches." >&2
@@ -294,6 +310,16 @@ async fn serve(config: PathBuf, fake: PathBuf) {
     }
 }
 
+// One more program on the PATH, which writes down how it was called.
+fn program(folder: &Path, name: &str, script: &str) {
+    let path = folder.join(name);
+    let script = format!(
+        "#!/bin/sh\nstate=\"$FAKE_DOCKER\"\necho \"{name} $*\" >>\"$state/programs\"\n{script}"
+    );
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
 struct Machine {
     config: PathBuf,
     fake: PathBuf,
@@ -341,6 +367,10 @@ impl Machine {
         let docker = fake.join("docker");
         std::fs::write(&docker, DOCKER).unwrap();
         std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // The machine's own Docker is never started.
+        for name in ["systemctl", "open"] {
+            program(&fake, name, "exit 1\n");
+        }
         tokio::spawn(serve(config.clone(), fake.clone()));
         Machine {
             config,
@@ -378,6 +408,8 @@ impl Machine {
             .env("KAESO_RELEASES_URL", &self.releases)
             .env("FAKE_DOCKER", &self.fake)
             .env("PATH", format!("{}:/usr/bin:/bin", self.fake.display()))
+            .env("KAESO_DOCKER_FOLDERS", "")
+            .env("KAESO_DOCKER_CHECK_MS", "20000")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -398,6 +430,14 @@ impl Machine {
 
     fn calls(&self) -> Vec<String> {
         std::fs::read_to_string(self.fake.join("calls"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    fn programs(&self) -> Vec<String> {
+        std::fs::read_to_string(self.fake.join("programs"))
             .unwrap_or_default()
             .lines()
             .map(str::to_owned)
@@ -915,7 +955,7 @@ async fn update_moves_to_the_newest_release_and_keeps_the_one_before() {
     assert_eq!(updated.code, 0, "{}", updated.err);
     assert_eq!(
         updated.err,
-        "Looking for the release…\nUpdating Kaeso \"local\" from 1.3.0 to 1.4.0…\nDownloading Kaeso's images…\n"
+        "Finding the newest version…\nUpdating Kaeso \"local\" from 1.3.0 to 1.4.0…\nDownloading Kaeso's images…\n"
     );
     assert_eq!(
         updated.out,
@@ -931,8 +971,7 @@ async fn update_moves_to_the_newest_release_and_keeps_the_one_before() {
     let calls = machine.calls();
     let position = |call: &str| calls.iter().rposition(|c| c == call).unwrap();
     assert!(
-        position("compose pull --quiet")
-            < position("compose run --rm --no-deps -T gateway config check")
+        position("compose pull") < position("compose run --rm --no-deps -T gateway config check")
     );
     assert!(
         position("compose run --rm --no-deps -T gateway config check")
@@ -1046,7 +1085,13 @@ async fn docker_that_is_missing_stopped_or_too_old_is_said_before_anything_is_wr
     machine.set("stopped", "");
     let stopped = machine.run(&["up"]).await;
     assert_eq!(stopped.code, 1);
-    assert!(stopped.err.starts_with("Error: Docker isn't running.\n"));
+    assert!(stopped.err.contains("Error: Docker isn't running.\n"));
+    if cfg!(target_os = "linux") {
+        assert!(stopped.err.starts_with(
+            "Docker isn't running; starting Docker Engine, which can take a minute… The system may ask for your password.\n"
+        ));
+        assert_eq!(machine.programs(), ["systemctl start docker"], "never sudo");
+    }
     std::fs::remove_file(machine.fake.join("stopped")).unwrap();
 
     machine.set("compose-version", "2.20.1\n");
@@ -1414,12 +1459,17 @@ async fn an_engine_that_opens_local_ports_to_the_network_is_named_at_install() {
         .await;
     assert_eq!(ran.code, 0, "{}", ran.err);
     let warned = ran.err.contains(
-        "Docker 27.5.1 lets other machines on your network reach ports meant for this machine only; update Docker to 28 or newer.\n",
+        "Docker 27.5.1 lets other machines on your network reach ports meant for this machine only. Update Docker to 28 or newer.\n",
     );
     assert_eq!(warned, !cfg!(target_os = "macos"));
     let again = machine.run(&["up"]).await;
     assert!(!again.err.contains("Docker 27.5.1"));
 }
+
+#[path = "local/events.rs"]
+mod events;
+#[path = "local/looking.rs"]
+mod looking;
 
 mod beside_the_updater {
     use std::time::Duration;
@@ -1533,7 +1583,7 @@ mod beside_the_updater {
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert_eq!(
             ran.err,
-            "Looking for the release…\nThe updater is installing Kaeso 1.4.0 right now; waiting until it is done…\nUpdater: updating the database…\n"
+            "Finding the newest version…\nThe updater is installing Kaeso 1.4.0 right now; waiting until it is done…\nUpdater: updating the database…\n"
         );
         assert_eq!(
             ran.out,

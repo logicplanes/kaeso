@@ -65,12 +65,69 @@ impl Code {
     }
 }
 
+// Why something about a local install failed or needs attention, for a program that reads
+// `--events` or `kaeso local check`. The names are a contract with the apps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    DockerMissing,
+    DockerStopped,
+    DockerNotAllowed,
+    DockerOld,
+    OtherDocker,
+    ComposeMissing,
+    ComposeOld,
+    Architecture,
+    MemoryLow,
+    DiskFull,
+    PortTaken,
+    NameInvalid,
+    ReleaseUnreachable,
+    ReleaseUnknown,
+    ImageUnreachable,
+    DidNotStart,
+    NoAnswer,
+    StepsByHand,
+    NeverBack,
+    UpdateRunning,
+    Cancelled,
+}
+
+impl Reason {
+    pub fn name(self) -> &'static str {
+        match self {
+            Reason::DockerMissing => "docker_missing",
+            Reason::DockerStopped => "docker_stopped",
+            Reason::DockerNotAllowed => "docker_not_allowed",
+            Reason::DockerOld => "docker_old",
+            Reason::OtherDocker => "other_docker",
+            Reason::ComposeMissing => "compose_missing",
+            Reason::ComposeOld => "compose_old",
+            Reason::Architecture => "architecture",
+            Reason::MemoryLow => "memory_low",
+            Reason::DiskFull => "disk_full",
+            Reason::PortTaken => "port_taken",
+            Reason::NameInvalid => "name_invalid",
+            Reason::ReleaseUnreachable => "release_unreachable",
+            Reason::ReleaseUnknown => "release_unknown",
+            Reason::ImageUnreachable => "image_unreachable",
+            Reason::DidNotStart => "did_not_start",
+            Reason::NoAnswer => "no_answer",
+            Reason::StepsByHand => "steps_by_hand",
+            Reason::NeverBack => "never_back",
+            Reason::UpdateRunning => "update_running",
+            Reason::Cancelled => "cancelled",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Failure {
     pub code: Code,
     pub message: String,
     pub hint: Option<String>,
     pub request_id: Option<String>,
+    pub reason: Option<Reason>,
+    pub details: Value,
 }
 
 pub type Outcome<T> = Result<T, Failure>;
@@ -82,7 +139,19 @@ impl Failure {
             message: message.into(),
             hint: None,
             request_id: None,
+            reason: None,
+            details: Value::Null,
         }
+    }
+
+    pub fn because(mut self, reason: Reason) -> Failure {
+        self.reason = Some(reason);
+        self
+    }
+
+    pub fn details(mut self, details: Value) -> Failure {
+        self.details = details;
+        self
     }
 
     pub fn hint(mut self, hint: impl Into<String>) -> Failure {
@@ -135,6 +204,21 @@ impl Failure {
                 "message": self.message,
                 "hint": self.hint,
                 "request_id": self.request_id,
+            }
+        })
+    }
+
+    pub fn to_event(&self) -> Value {
+        json!({
+            "event": "failed",
+            "error": {
+                "code": self.code.name(),
+                "exit_code": self.code.exit(),
+                "message": self.message,
+                "hint": self.hint,
+                "request_id": self.request_id,
+                "reason": self.reason.map(Reason::name),
+                "details": self.details,
             }
         })
     }

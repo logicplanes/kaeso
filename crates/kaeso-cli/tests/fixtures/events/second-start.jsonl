@@ -1,0 +1,10 @@
+{"event":"hello","protocol":1,"version":"1.4.0","steps":["docker","databases","gateway","answer"]}
+{"event":"step","step":"docker","state":"running"}
+{"event":"step","step":"docker","state":"done"}
+{"event":"step","step":"databases","state":"running"}
+{"event":"step","step":"databases","state":"done"}
+{"event":"step","step":"gateway","state":"running"}
+{"event":"step","step":"gateway","state":"done"}
+{"event":"step","step":"answer","state":"running"}
+{"event":"step","step":"answer","state":"done"}
+{"event":"done","data":{"name":"local","state":"running","url":"http://localhost:8080","port":8080,"version":"1.4.0","directory":"/home/owner/.config/kaeso/local/local","project":"kaeso-local","updater":false,"instance":{"id":"01920000-0000-7000-8000-000000000001","name":"local","current":true},"created":false,"setup_url":null,"opened":false}}

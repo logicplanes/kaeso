@@ -6,7 +6,7 @@ use kaeso_update::{policy, signature};
 use reqwest::{StatusCode, Url};
 use sha2::{Digest, Sha256};
 
-use crate::error::{Code, Failure, Outcome};
+use crate::error::{Code, Failure, Outcome, Reason};
 use crate::i18n::tr;
 
 const RELEASES: &str = "https://github.com/logicplanes/kaeso/releases";
@@ -96,6 +96,7 @@ fn unreachable(url: &str) -> Failure {
         "Prüfen Sie die Verbindung und führen Sie den Befehl erneut aus.",
         "请检查网络连接，然后重新运行。"
     ))
+    .because(Reason::ReleaseUnreachable)
 }
 
 fn releases_url(given: Option<&str>) -> Outcome<String> {
@@ -160,8 +161,22 @@ async fn download(http: &reqwest::Client, url: &str, limit: usize) -> Outcome<Op
     Ok(Some(body))
 }
 
+pub(super) fn source() -> Outcome<String> {
+    releases_url(std::env::var(RELEASES_VAR).ok().as_deref())
+}
+
+// Only which one it is: `fetch` checks a release before anything uses it.
+pub(super) async fn newest(source: &str) -> Option<Version> {
+    let url = format!("{source}/latest/download/release.json");
+    let manifest = download(&client().ok()?, &url, manifest::MAX_BYTES)
+        .await
+        .ok()??;
+    let json: serde_json::Value = serde_json::from_slice(&manifest).ok()?;
+    policy::parse_tag(json.get("version")?.as_str()?)
+}
+
 pub(super) async fn fetch(wanted: Option<&Version>) -> Outcome<Release> {
-    let releases = releases_url(std::env::var(RELEASES_VAR).ok().as_deref())?;
+    let releases = source()?;
     let http = client()?;
     let from = match wanted {
         Some(version) => format!("{releases}/download/v{version}"),
@@ -180,7 +195,9 @@ pub(super) async fn fetch(wanted: Option<&Version>) -> Outcome<Release> {
             "The releases are listed at {RELEASES}.",
             "Die Releases stehen unter {RELEASES}.",
             "所有版本见 {RELEASES}。"
-        )),
+        ))
+        .because(Reason::ReleaseUnknown)
+        .details(serde_json::json!({ "version": version.to_string() })),
         None => unreachable(&from),
     };
     let manifest = download(&http, &format!("{from}/release.json"), manifest::MAX_BYTES)

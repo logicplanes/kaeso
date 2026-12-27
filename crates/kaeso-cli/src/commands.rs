@@ -21,6 +21,7 @@ pub struct Ctx {
     pub http: reqwest::Client,
     pub chosen: Option<String>,
     pub stop: crate::stop::Stop,
+    pub steps: crate::local::Steps,
 }
 
 fn no_instances() -> Failure {
