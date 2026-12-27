@@ -62,6 +62,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["json", "env-filter", "fmt"] }
 metrics = "0.25"
 metrics-exporter-prometheus = { version = "0.19", default-features = false }
+metrics-util = { version = "0.21", default-features = false, features = ["storage"] }
 
 utoipa = { version = "6", features = ["uuid", "time", "decimal"] }
 utoipa-axum = "0.3"

@@ -85,3 +85,4 @@ semver.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 proptest.workspace = true
 peak_alloc.workspace = true
+metrics-util.workspace = true

@@ -348,6 +348,8 @@ pub async fn run(
     crate::services::kpmr::spawn_reloader(&state);
     spawn_clickhouse_migrations(state.clone(), shutdown.clone());
     let beat = crate::jobs::spawn_all(&state, &shutdown);
+    let upkeep = metrics.clone();
+    crate::metrics::spawn_upkeep(move || upkeep.run_upkeep(), shutdown.clone());
     let flushing = CancellationToken::new();
     spawn_usage_flusher(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::limits::others::listen(&state);

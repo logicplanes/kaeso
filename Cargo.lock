@@ -3267,6 +3267,7 @@ dependencies = [
  "memchr",
  "metrics",
  "metrics-exporter-prometheus",
+ "metrics-util",
  "moka",
  "openidconnect",
  "peak_alloc",
