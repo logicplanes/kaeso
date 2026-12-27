@@ -160,7 +160,8 @@ export const examples = [
   {
     id: "site",
     title: "On a site with many pages",
-    description: "The families fold, with the one of the current page open, and the field finds a page by its name in place. This site and the documentation use it.",
+    description:
+      "The families fold, with the one of the current page open, and the field finds a page by its name in place. This site and the documentation use it.",
     fn: "Site",
     minHeight: 640,
   },
