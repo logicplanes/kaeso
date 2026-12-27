@@ -35,6 +35,30 @@ struct LocalWork: Equatable, Sendable {
     // What a person waits minutes for: a set-up from its first moment, anything else once it downloads.
     var isWaitedFor: Bool { kind == .setUp || isLong }
 
+    // Nothing of an install has changed yet: Docker starts, or the release is looked for and downloaded.
+    var isFetching: Bool {
+        !lines.contains { line in
+            switch line.step {
+            case .docker, .release: false
+            case .images: line.state == .done
+            default: line.state != .waiting
+            }
+        }
+    }
+
+    // Containers of it started, so its keys and its port are settled.
+    var hasRun: Bool { lines.contains { [.databases, .gateway, .answer].contains($0.step) && $0.state != .waiting } }
+
+    // Whether it can end at any moment and go on from there. A start that downloads nothing is over in seconds instead.
+    var goesOnLater: Bool {
+        switch kind {
+        case .setUp: true
+        case .update: isFetching
+        case .start, .open: isLong && isFetching
+        case .stop, .restart, .remove: false
+        }
+    }
+
     var isStartingDocker: Bool { engine != nil && step == .docker }
 
     mutating func take(_ event: LocalEvent, at now: ContinuousClock.Instant) {

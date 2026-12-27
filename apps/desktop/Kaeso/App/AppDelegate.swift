@@ -11,7 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private lazy var localUpdates = LocalUpdates(store: store, host: locals.host)
     private let notifications = NotificationCentre()
     private var dock: AnyCancellable?
-    private var logs: [InstallName: LogsWindowController] = [:]
+    private lazy var logs = LogWindows(host: locals.host)
+    private var isQuitting = false
     private var beforeSetup: UUID?
     private var looking: Task<Void, Never>?
     private var waitsForLocals = false
@@ -91,7 +92,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         notifications.open = { [weak self] name in self?.openInstall(name) }
         notifications.attend()
         dock = locals.host.$works.sink { DockTile.shared.show($0.values.lazy.compactMap(\.dock).first, from: .locals) }
-        locals.confirmDelete = { [weak self] instance in self?.confirmDelete(instance) }
+        locals.confirmDelete = { [weak self] instance, delete in self?.confirmDelete(instance, then: delete) }
+        locals.nothingDeleted = { [weak self] instance in
+            guard let window = self?.questionWindow else { return }
+            DeletePrompt.nothingDeleted(instance.name).beginSheetModal(for: window)
+        }
         locals.forget = { [weak self] instance in self?.forget(instance) }
         locals.setup.leave = { [weak self] in self?.leaveSetup() }
         locals.setup.connect = { [weak self] url in self?.selectorModel.add(url) }
@@ -148,23 +153,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func showLogs(of name: InstallName, called title: String) {
-        let window = logs[name] ?? LogsWindowController(of: title, install: name, run: locals.host.logs(of: name))
-        window.closed = { [weak self] in self?.logs[name] = nil }
-        logs[name] = window
+        let window = logs.window(of: name, called: title)
         window.showWindow(nil)
         window.window?.makeKeyAndOrderFront(nil)
     }
 
-    private func confirmDelete(_ instance: Instance) {
-        guard let name = instance.install, let window = selector?.isShown == true ? selector?.window : main?.window else { return }
-        DeletePrompt(instance.name, name: name).ask(over: window) { [weak self] in self?.locals.host.remove(name) }
+    private var questionWindow: NSWindow? { selector?.isShown == true ? selector?.window : main?.window }
+
+    private func confirmDelete(_ instance: Instance, then delete: @escaping @MainActor () -> Void) {
+        guard let name = instance.install, let window = questionWindow else { return }
+        DeletePrompt(instance.name, name: name).ask(over: window, then: delete)
     }
 
     private func forget(_ instance: Instance) {
         let shown = main?.shownInstance == instance.id
-        instance.install.map { logs[$0]?.close() }
+        instance.install.map(logs.close)
         selectorModel.remove(instance)
-        guard shown else { return }
+        guard shown, !isQuitting else { return }
         main?.window?.orderOut(nil)
         showSelector()
     }
@@ -215,16 +220,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let works = locals.host.works.values
         guard !works.isEmpty else { return .terminateNow }
-        if let work = works.first(where: { $0.isWaitedFor && !$0.isAutomatic }) {
-            let alert = QuitQuestion.alert(for: work, called: store.instance(of: work.name)?.name ?? work.name.title)
-            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+        if let work = works.first(where: { $0.goesOnLater && !$0.isAutomatic }) {
+            guard QuitQuestion.alert(for: work, called: title(of: work)).runModal() == .alertFirstButtonReturn else { return .terminateCancel }
         }
+        isQuitting = true
         Task {
-            await locals.host.stopAll()
-            sender.reply(toApplicationShouldTerminate: true)
+            isQuitting = await locals.host.windUp { QuitQuestion.alert(forLate: $0, called: title(of: $0)).runModal() == .alertFirstButtonReturn }
+            sender.reply(toApplicationShouldTerminate: isQuitting)
         }
         return .terminateLater
     }
+
+    private func title(of work: LocalWork) -> String { store.instance(of: work.name)?.name ?? work.name.title }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 

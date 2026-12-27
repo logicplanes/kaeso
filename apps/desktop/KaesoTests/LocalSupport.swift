@@ -1,4 +1,5 @@
 import Foundation
+import os
 @testable import Kaeso
 
 // The `kaeso` command as a test directs it: what it says comes from the real command's recordings, line by line.
@@ -6,12 +7,14 @@ import Foundation
 final class DirectedCommands {
     private(set) var requests: [HelperRequest] = []
     private(set) var cancelled = 0
+    // How many of the pieces it said the app has used.
+    let used = OSAllocatedUnfairLock(initialState: 0)
     // Docker takes the question and never answers.
     var hangs = false
     var check = "check-running"
     var freePort = 8080
     var installs: [(name: String, state: String, port: Int, update: String?)] = []
-    private var working: AsyncThrowingStream<Data, any Error>.Continuation?
+    private var working: AsyncThrowingStream<LocalPiece, any Error>.Continuation?
 
     var commands: any LocalCommands { Line(director: self) }
 
@@ -29,31 +32,33 @@ final class DirectedCommands {
         var lines = Self.events(name)[...]
         if let first, let index = lines.firstIndex(where: { $0.contains(first) }) { lines = lines[index...] }
         if let last, let index = lines.firstIndex(where: { $0.contains(last) }) { lines = lines[...index] }
-        working?.yield(Data(lines.joined(separator: "\n").utf8 + [0x0A]))
+        working?.yield(LocalPiece(lines: Data(lines.joined(separator: "\n").utf8 + [0x0A])))
         if last == nil { end() }
     }
 
-    func say(line: String) { working?.yield(Data(line.utf8 + [0x0A])) }
+    func say(line: String) {
+        working?.yield(LocalPiece(lines: Data(line.utf8 + [0x0A]), used: { [used] in used.withLock { $0 += 1 } }))
+    }
 
     func end() {
         working?.finish()
         working = nil
     }
 
-    fileprivate func take(_ request: HelperRequest, _ sink: AsyncThrowingStream<Data, any Error>.Continuation) {
+    fileprivate func take(_ request: HelperRequest, _ sink: AsyncThrowingStream<LocalPiece, any Error>.Continuation) {
         requests.append(request)
         switch request {
         case .check where hangs, .list where hangs: break
         case .check:
             let answer = String(decoding: Self.recording("looking/\(check).json"), as: UTF8.self)
-            sink.yield(Data(answer.replacing("8080", with: "\(freePort)").utf8))
+            sink.yield(LocalPiece(lines: Data(answer.replacing("8080", with: "\(freePort)").utf8)))
             sink.finish()
         case .list:
             let entries = installs.map { one in
                 let update = one.update.map { "\"\($0)\"" } ?? "null"
                 return #"{"name":"\#(one.name)","state":"\#(one.state)","url":"http://localhost:\#(one.port)","port":\#(one.port),"version":"1.3.0","update":\#(update)}"#
             }
-            sink.yield(Data("{\"installs\":[\(entries.joined(separator: ","))]}".utf8))
+            sink.yield(LocalPiece(lines: Data("{\"installs\":[\(entries.joined(separator: ","))]}".utf8)))
             sink.finish()
         case .reveal: sink.finish()
         case .up, .down, .restart, .update, .remove, .logs: working = sink
@@ -66,7 +71,7 @@ final class DirectedCommands {
         let director: DirectedCommands
 
         func start(_ request: HelperRequest) -> LocalRun {
-            let (output, sink) = AsyncThrowingStream.makeStream(of: Data.self)
+            let (output, sink) = AsyncThrowingStream.makeStream(of: LocalPiece.self)
             Task { @MainActor in director.take(request, sink) }
             return LocalRun(output: output, cancel: { Task { @MainActor in director.cancel() } })
         }

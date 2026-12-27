@@ -82,7 +82,7 @@ Control-click it in the selector, or open the **Instance** menu while you use it
 > [!WARNING]
 > **Delete…** removes this Kaeso's users, keys, settings and request logs for good. Nothing brings them back.
 
-When you quit the app while it sets up, starts or updates a Kaeso, it asks first. **Quit** ends that work cleanly, and it goes on from there next time.
+When you quit the app while it sets up a Kaeso or downloads a version, it asks first. **Quit** ends that work cleanly, and it goes on from there next time. The app finishes everything else before it quits, such as a stop, a restart or a deletion. If that takes more than a minute, it asks whether to quit anyway.
 
 ## Add an instance
 

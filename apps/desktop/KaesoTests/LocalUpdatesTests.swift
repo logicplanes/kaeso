@@ -1,4 +1,5 @@
 import AppKit
+import os
 import XCTest
 @testable import Kaeso
 
@@ -102,20 +103,100 @@ final class LocalUpdatesTests: XCTestCase {
         XCTAssertTrue(updates.quiet.paused)
     }
 
-    func testQuittingEndsTheCommandAndWaitsForItsLastWord() async {
-        locals.host.update(.usual)
-        await until("it updates") { asked.count == 1 }
-        var ended = false
-        Task { await locals.host.stopAll(patience: { try? await Task.sleep(for: .seconds(3600)) }); ended = true }
-        await until("it is cancelled") { directed.cancelled == 1 }
-        XCTAssertFalse(ended)
-        directed.say("cancelled")
-        await until("the app may quit") { ended }
+}
 
-        locals.host.update(.usual)
-        await until("it updates") { asked.count == 2 }
-        await locals.host.stopAll(patience: {})
-        XCTAssertTrue(locals.host.works.isEmpty, "a command that hangs doesn't hold the app")
+@MainActor
+final class QuittingTests: XCTestCase {
+    private let directed = DirectedCommands()
+    private let waits = OSAllocatedUnfairLock(initialState: [Duration]())
+    private var overdue = AsyncStream.makeStream(of: Void.self)
+    private var questions: [LocalWork.Kind] = []
+
+    private func until(_ what: String, _ condition: () -> Bool) async {
+        for _ in 0..<10_000 where !condition() { await Task.yield() }
+        XCTAssertTrue(condition(), what)
+    }
+
+    // Waits only end when the test says that they were long enough.
+    private func host(_ begin: (LocalHost) -> Void, through last: String?, of recording: String) async -> LocalHost {
+        overdue = AsyncStream.makeStream(of: Void.self)
+        let host = LocalHost(commands: directed.commands, pause: {}, patience: { [waits, stream = overdue.stream] time in
+            guard time > .seconds(2) else { return }
+            waits.withLock { $0.append(time) }
+            for await _ in stream { break }
+        })
+        let before = directed.requests.count
+        begin(host)
+        await until("it begins") { directed.requests.count > before }
+        if let last {
+            directed.say(recording, through: last)
+            await until("it is there") { host.works[.usual]?.lines.isEmpty == false }
+            for _ in 0..<20 { await Task.yield() }
+        }
+        return host
+    }
+
+    private func quit(_ host: LocalHost, anyway: Bool = false) -> () -> Bool? {
+        var answer: Bool?
+        Task { answer = await host.windUp { questions.append($0.kind); return anyway } }
+        return { answer }
+    }
+
+    func testWhatWouldLeaveAnInstallHalfwayEndsFirst() async {
+        let cases: [(LocalHost) -> Void] = [{ $0.remove(.usual) }, { $0.stop(.usual) }, { $0.restart(.usual) }, { $0.start(.usual) }]
+        for (begin, recording) in zip(cases, ["remove", "down", "second-start", "second-start"]) {
+            let host = await host(begin, through: #""docker","state":"done""#, of: recording)
+            let answer = quit(host)
+            for _ in 0..<100 { await Task.yield() }
+            XCTAssertEqual(directed.cancelled, 0, recording)
+            XCTAssertNil(answer(), recording)
+            directed.say(recording, from: #""docker","state":"done""#)
+            await until("the app may quit after \(recording)") { answer() == true }
+        }
+        XCTAssertEqual(questions, [])
+    }
+
+    func testAnUpdateIsCancelledOnlyBeforeItChangesAnything() async {
+        for last in [nil, #""release","state":"running""#, #""done":293601280"#] {
+            let before = directed.cancelled
+            let host = await host({ $0.update(.usual, automatic: true) }, through: last, of: "update")
+            let answer = quit(host)
+            await until("it is cancelled") { directed.cancelled == before + 1 }
+            XCTAssertNil(answer(), "its last word is waited for")
+            directed.say("cancelled")
+            await until("the app may quit") { answer() == true }
+        }
+        let before = directed.cancelled
+        for last in [#""images","state":"done""#, #""databases","state":"running""#] {
+            let host = await host({ $0.update(.usual, automatic: true) }, through: last, of: "update")
+            let answer = quit(host)
+            for _ in 0..<100 { await Task.yield() }
+            XCTAssertEqual(directed.cancelled, before, last)
+            directed.say("update", from: last)
+            await until("the app may quit") { answer() == true }
+        }
+    }
+
+    func testAfterAMinuteItAsks() async {
+        for anyway in [false, true] {
+            let host = await host({ $0.remove(.usual) }, through: #""delete","state":"running""#, of: "remove")
+            questions = []
+            let answer = quit(host, anyway: anyway)
+            await until("it waits") { waits.withLock { $0.last } == .seconds(60) }
+            XCTAssertEqual(questions, [])
+            overdue.continuation.yield()
+            await until("it asks") { questions == [.remove] }
+            if anyway {
+                await until("it is cancelled") { directed.cancelled == 1 && waits.withLock { $0.last } == .seconds(10) }
+                XCTAssertNil(answer())
+                // A command that hangs doesn't hold the app.
+                overdue.continuation.yield()
+            }
+            await until("it answers") { answer() == anyway }
+            XCTAssertEqual(directed.cancelled, anyway ? 1 : 0)
+            directed.end()
+            waits.withLock { $0 = [] }
+        }
     }
 }
 

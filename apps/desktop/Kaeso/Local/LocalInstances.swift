@@ -55,7 +55,9 @@ final class LocalInstances {
     var showsSetup: () -> Bool = { false }
     var forget: (Instance) -> Void = { _ in }
     var showLogs: (Instance) -> Void = { _ in }
-    var confirmDelete: (Instance) -> Void = { _ in }
+    var confirmDelete: (Instance, @escaping @MainActor () -> Void) -> Void = { _, _ in }
+    // The install someone agreed to delete isn't the one that is there now.
+    var nothingDeleted: (Instance) -> Void = { _ in }
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     var pasteboard = NSPasteboard.general
     private let store: InstanceStore
@@ -136,6 +138,8 @@ final class LocalInstances {
     }
 
     private func failed(_ work: LocalWork, _ failure: LocalFailure) {
+        linkless.remove(work.name)
+        if work.kind == .setUp { setup.ended(work) }
         // An update that began by itself and changed nothing asks nobody anything; the list still says that there is one.
         if work.isAutomatic, !failure.reason.leavesAnInstallChanged { return host.forgetTrouble(of: work.name) }
         let instance = store.instance(of: work.name)
@@ -145,7 +149,8 @@ final class LocalInstances {
 
     // Someone cancelled it: the window goes back to what is there now.
     private func stopped(_ work: LocalWork) {
-        if work.kind == .setUp { return setup.wasStopped() }
+        linkless.remove(work.name)
+        if work.kind == .setUp { return setup.wasStopped(work) }
         guard let instance = store.instance(of: work.name), shown() == instance.id else { return }
         show(place(for: instance.id, starting: false))
     }
@@ -199,8 +204,16 @@ final class LocalInstances {
         case .showLogs: showLogs(instance)
         case .copyAPIAddress: copy(instance.url.appending(path: "v1").absoluteString)
         case .showInFinder: host.reveal(name)
-        case .delete: confirmDelete(instance)
+        case .delete:
+            guard let install = host[name] else { return }
+            confirmDelete(instance) { [weak self] in Task { await self?.delete(install, of: instance) } }
         }
+    }
+
+    // The question can stand open for long, and by then its name can mean another install.
+    private func delete(_ install: LocalInstall, of instance: Instance) async {
+        guard await host.stillHas(install) else { return nothingDeleted(instance) }
+        host.remove(install.name)
     }
 
     func copy(_ text: String) {

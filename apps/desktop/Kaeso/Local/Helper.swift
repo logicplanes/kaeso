@@ -3,9 +3,15 @@ import os
 
 // One run of the `kaeso` command, as whole lines while it works. The output ends when the command has.
 struct LocalRun: Sendable {
-    let output: AsyncThrowingStream<Data, any Error>
+    let output: AsyncThrowingStream<LocalPiece, any Error>
     // Asks the command to stop; the output still brings what it says last.
     let cancel: @Sendable () -> Void
+}
+
+// The helper sends the next lines only after these were used, so a reader that is slow slows the command instead of the app.
+struct LocalPiece: Sendable {
+    let lines: Data
+    var used: @Sendable () -> Void = {}
 }
 
 protocol LocalCommands: Sendable {
@@ -24,7 +30,7 @@ struct Helper: LocalCommands {
     var language: @Sendable () -> HelperCall.Language = { .preferred }
 
     func start(_ request: HelperRequest) -> LocalRun {
-        let (output, sink) = AsyncThrowingStream.makeStream(of: Data.self)
+        let (output, sink) = AsyncThrowingStream.makeStream(of: LocalPiece.self)
         let connection = NSXPCConnection(serviceName: Self.name)
         connection.remoteObjectInterface = NSXPCInterface(with: HelperService.self)
         connection.exportedInterface = NSXPCInterface(with: HelperListening.self)
@@ -49,16 +55,15 @@ struct Helper: LocalCommands {
     }
 }
 
-private final class Ear: NSObject, HelperListening, Sendable {
-    private let sink: AsyncThrowingStream<Data, any Error>.Continuation
+final class Ear: NSObject, HelperListening, Sendable {
+    private let sink: AsyncThrowingStream<LocalPiece, any Error>.Continuation
 
-    init(sink: AsyncThrowingStream<Data, any Error>.Continuation) {
+    init(sink: AsyncThrowingStream<LocalPiece, any Error>.Continuation) {
         self.sink = sink
     }
 
     func received(_ lines: Data, taken: @escaping @Sendable () -> Void) {
-        sink.yield(lines)
-        taken()
+        sink.yield(LocalPiece(lines: lines, used: taken))
     }
 }
 

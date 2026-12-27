@@ -23,14 +23,14 @@ final class LocalHost: ObservableObject {
     var failed: (LocalWork, LocalFailure) -> Void = { _, _ in }
     private let commands: any LocalCommands
     private let pause: @Sendable () async throws -> Void
-    private let patience: @Sendable () async -> Void
+    private let patience: @Sendable (Duration) async -> Void
     private let now: () -> ContinuousClock.Instant
     private var runs: [InstallName: LocalRun] = [:]
 
     init(
         commands: any LocalCommands,
         pause: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(3)) },
-        patience: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(2)) },
+        patience: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
         now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
         self.commands = commands
@@ -67,6 +67,12 @@ final class LocalHost: ObservableObject {
         hasListed = true
     }
 
+    // Whether the command still knows this very install, by its name and its address.
+    func stillHas(_ install: LocalInstall) async -> Bool {
+        let list: LocalList? = await answer(to: .list)
+        return list?.installs.contains { $0.name == install.name && $0.url == install.url } == true
+    }
+
     // True once Docker is on this Mac; false when nobody waits for it anymore.
     func dockerArrives() async -> Bool {
         while !Task.isCancelled {
@@ -99,7 +105,7 @@ final class LocalHost: ObservableObject {
 
     func reveal(_ name: InstallName) {
         let run = commands.start(.reveal(name))
-        Task { do { for try await _ in run.output {} } catch {} }
+        Task { do { for try await piece in run.output { piece.used() } } catch {} }
     }
 
     func logs(of name: InstallName) -> LocalRun { commands.start(.logs(name)) }
@@ -110,14 +116,28 @@ final class LocalHost: ObservableObject {
         run.cancel()
     }
 
-    // Ends what is under way, before the app quits; what ends takes a few seconds and leaves every install whole.
-    func stopAll(patience: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(10)) }) async {
-        runs.keys.forEach(cancel)
-        let limit = Task {
-            await patience()
-            works = [:]
+    // Before the app quits, which ends its commands: what goes on next time from where it was is cancelled, and anything else
+    // would leave an install halfway, so it ends first. False when that takes long and nobody wants to quit anyway.
+    func windUp(anyway: (LocalWork) -> Bool) async -> Bool {
+        for (name, work) in works where work.goesOnLater { cancel(name) }
+        await wait(.seconds(60)) { $0.values.allSatisfy(\.cancelling) }
+        if let late = works.values.first(where: { !$0.cancelling }) {
+            guard anyway(late) else { return false }
+            runs.keys.forEach(cancel)
         }
-        for await left in $works.values where left.isEmpty { break }
+        await wait(.seconds(10)) { $0.isEmpty }
+        return true
+    }
+
+    private func wait(_ time: Duration, until isOver: @escaping ([InstallName: LocalWork]) -> Bool) async {
+        let (ended, end) = AsyncStream.makeStream(of: Void.self)
+        let limit = Task { [patience] in
+            await patience(time)
+            end.yield()
+        }
+        let watch = $works.sink { if isOver($0) { end.yield() } }
+        for await _ in ended { break }
+        watch.cancel()
         limit.cancel()
     }
 
@@ -142,8 +162,9 @@ final class LocalHost: ObservableObject {
     private func follow(_ run: LocalRun, _ name: InstallName) async {
         var last: LocalEvent?
         do {
-            for try await lines in run.output {
-                for line in lines.split(separator: 0x0A) {
+            for try await piece in run.output {
+                defer { piece.used() }
+                for line in piece.lines.split(separator: 0x0A) {
                     guard last == nil, let event = LocalEvent(line: Data(line)) else { continue }
                     works[name]?.take(event, at: now())
                     if event.isLast { last = event }
@@ -171,8 +192,8 @@ final class LocalHost: ObservableObject {
             await look()
             end.yield()
         }
-        let limit = Task {
-            await patience()
+        let limit = Task { [patience] in
+            await patience(.seconds(2))
             end.yield()
         }
         for await _ in ended { break }
@@ -187,7 +208,10 @@ final class LocalHost: ObservableObject {
     private func answer<Answer: Decodable & Sendable>(to request: HelperRequest) async -> Answer? {
         var all = Data()
         do {
-            for try await piece in commands.start(request).output { all.append(piece) }
+            for try await piece in commands.start(request).output {
+                all.append(piece.lines)
+                piece.used()
+            }
         } catch { return nil }
         return try? JSONDecoder().decode(Answer.self, from: all)
     }

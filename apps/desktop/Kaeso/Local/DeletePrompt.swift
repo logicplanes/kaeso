@@ -35,6 +35,14 @@ final class DeletePrompt: NSObject, NSTextFieldDelegate {
         alert.window.initialFirstResponder = field
     }
 
+    static func nothingDeleted(_ title: String) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "“\(title)” wasn’t deleted")
+        alert.informativeText = String(localized: "It changed while you were asked. Look at it again first.")
+        alert.addButton(withTitle: String(localized: "OK"))
+        return alert
+    }
+
     func controlTextDidChange(_ notification: Notification) {
         alert.buttons[0].isEnabled = isConfirmed
     }

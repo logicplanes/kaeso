@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import Kaeso
 
@@ -5,9 +6,10 @@ import XCTest
 final class HelperTests: XCTestCase {
     private func text(_ run: LocalRun, onLines: ((String) -> Void)? = nil) async throws -> String {
         var all = Data()
-        for try await lines in run.output {
-            all.append(lines)
-            onLines?(String(decoding: lines, as: UTF8.self))
+        for try await piece in run.output {
+            all.append(piece.lines)
+            onLines?(String(decoding: piece.lines, as: UTF8.self))
+            piece.used()
         }
         return String(decoding: all, as: UTF8.self)
     }
@@ -47,13 +49,27 @@ final class HelperTests: XCTestCase {
         _ = try await text(Helper().start(.remove(name)))
     }
 
+    // The helper reads on only then, so ten thousand lines of logs don't pile up in the app.
+    func testTheHelperHearsThatLinesWereTakenOnceTheyWereUsed() async throws {
+        let (output, sink) = AsyncThrowingStream.makeStream(of: LocalPiece.self)
+        let taken = OSAllocatedUnfairLock(initialState: false)
+        Ear(sink: sink).received(Data("a line".utf8)) { taken.withLock { $0 = true } }
+        sink.finish()
+        for try await piece in output {
+            XCTAssertFalse(taken.withLock { $0 })
+            piece.used()
+        }
+        XCTAssertTrue(taken.withLock { $0 })
+    }
+
     func testCancellingEndsTheCommandWithItsLastWord() async throws {
         let name = try XCTUnwrap(InstallName("apptest-cancel"))
         let run = Helper().start(.up(name, port: nil))
         var all = ""
-        for try await lines in run.output {
-            all += String(decoding: lines, as: UTF8.self)
+        for try await piece in run.output {
+            all += String(decoding: piece.lines, as: UTF8.self)
             if all.contains(#""step":"images""#) { run.cancel() }
+            piece.used()
         }
         XCTAssertTrue(all.contains(#""reason":"cancelled""#), all)
         XCTAssertFalse(all.contains(#""event":"done""#), all)

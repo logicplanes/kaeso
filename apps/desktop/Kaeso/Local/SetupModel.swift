@@ -22,6 +22,8 @@ final class SetupModel: ObservableObject {
     @Published private(set) var stopped = false
     @Published private(set) var current: InstallName?
     @Published private(set) var isFinished = false
+    // The port of a set-up that got as far as its databases: from then on the command keeps it.
+    @Published private(set) var keptPort: InstallPort?
 
     let host: LocalHost
     var leave: () -> Void = {}
@@ -59,9 +61,12 @@ final class SetupModel: ObservableObject {
         isFinished = false
         stopped = false
         onServer = false
+        keptPort = nil
+        // Docker can take a while to answer, and what someone typed meanwhile stays.
+        let (oldName, oldPort) = (name, port)
         await host.look()
-        name = freeName.text
-        if let port = host.check.flatMap({ InstallPort($0.port) }) { self.port = port.text }
+        if name == oldName { name = freeName.text }
+        if port == oldPort, let port = host.check.flatMap({ InstallPort($0.port) }) { self.port = port.text }
     }
 
     private var freeName: InstallName {
@@ -76,20 +81,22 @@ final class SetupModel: ObservableObject {
     }
 
     var portProblem: String? {
-        chosenPort == nil ? String(localized: "Use a number from 1024 to 65535.") : nil
+        if let keptPort, name == current?.text, chosenPort != keptPort { return String(localized: "“\(name)” has run already and keeps port \(keptPort.text).") }
+        return chosenPort == nil ? String(localized: "Use a number from 1024 to 65535.") : nil
     }
 
     private var chosenPort: InstallPort? { Int(port).flatMap(InstallPort.init) }
 
     // A name that is there already belongs to a setup that stopped halfway when it is this page's own; the command goes on from there.
     func setUp() {
-        guard let name = InstallName(name), let port = chosenPort, host[name] == nil || name == current else {
+        guard let name = InstallName(name), let port = chosenPort, host[name] == nil || name == current, portProblem == nil else {
             showsOptions = true
             return
         }
         stopped = false
+        if current != name { keptPort = nil }
         current = name
-        if host[name] == nil { host.setUp(name, port: port) } else { host.setUp(name, port: nil) }
+        host.setUp(name, port: port)
     }
 
     func cancel() {
@@ -97,7 +104,14 @@ final class SetupModel: ObservableObject {
         host.cancel(current)
     }
 
-    func wasStopped() { stopped = true }
+    func wasStopped(_ work: LocalWork) {
+        stopped = true
+        ended(work)
+    }
+
+    func ended(_ work: LocalWork) {
+        if work.name == current, work.hasRun { keptPort = chosenPort }
+    }
 
     // Goes on by itself once Docker is there, which the page has said before.
     func waitForDocker() async {
@@ -106,7 +120,7 @@ final class SetupModel: ObservableObject {
 
     func act(_ action: LocalAction) {
         switch action {
-        case .tryAgain, .updateNow, .notNow: setUp()
+        case .tryAgain, .updateNow: setUp()
         case .takePort(let port):
             self.port = port.text
             setUp()
@@ -115,7 +129,7 @@ final class SetupModel: ObservableObject {
             showsOptions = true
         case .setUpOnServer: onServer = true
         case .readSteps(let url): openURL(url)
-        case .giveUp: leave()
+        case .giveUp, .notNow: leave()
         case .showLogs: if let current { showLogs(current) }
         case .copyDetails: if let report = current.flatMap(host.report) { copy(report) }
         }

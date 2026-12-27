@@ -233,7 +233,7 @@ private struct Failed: View {
 
     var body: some View {
         let address = "localhost:\(model.port)"
-        let place = FailureWords.Place(name: model.name, isNew: true, hasLogs: model.current.flatMap { host[$0] } != nil, address: address, engine: host.check?.engine, freePort: host.check.flatMap { InstallPort($0.port) })
+        let place = FailureWords.Place(name: model.name, isNew: true, keepsPort: model.keptPort != nil, hasLogs: model.current.flatMap { host[$0] } != nil, address: address, engine: host.check?.engine, freePort: host.check.flatMap { InstallPort($0.port) })
         FailureBody(words: FailureWords(failure, at: place), act: model.act)
     }
 }

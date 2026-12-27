@@ -47,6 +47,7 @@ struct FailureWords: Equatable {
     struct Place {
         var name: String
         var isNew: Bool
+        var keepsPort = false
         // Whether the install is there already; a set-up can fail before it is.
         var hasLogs = true
         // Whether its console still answers, so there is a page to go back to.
@@ -98,7 +99,7 @@ struct FailureWords: Equatable {
         case .portTaken(let port):
             let taken = port.map { String($0) } ?? place.address
             title = String(localized: "Port \(taken) is taken")
-            if place.isNew {
+            if place.isNew, !place.keepsPort {
                 text = String(localized: "Another program on this Mac uses it.\nKaeso can use the next free one.")
                 action = place.freePort.flatMap { Int($0.number) == port ? nil : .takePort($0) } ?? .choosePort
                 if action != .choosePort { others = [.choosePort] }

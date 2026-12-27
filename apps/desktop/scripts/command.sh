@@ -56,5 +56,5 @@ done
 mkdir -p "$(dirname "$file")"
 lipo -create -output "$work/kaeso" "${slices[@]}"
 said="$("$work/kaeso" --version)" || fail "The kaeso command doesn't run on this Mac."
-[[ -z "$cli" || "$said" == "kaeso $version" ]] || fail "KAESO_CLI holds $said, not $version."
+[[ "$here" == true && -z "$cli" || "$said" == "kaeso $version" ]] || fail "The command says it is $said, not $version."
 install -m 755 "$work/kaeso" "$file"

@@ -217,6 +217,23 @@
         }
       }
     },
+    "A part of its data may stay on this Mac." : {
+      "comment" : "Under that heading, for a Kaeso that is being deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Teil seiner Daten bleibt dann vielleicht auf diesem Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的部分数据可能会留在此 Mac 上。"
+          }
+        }
+      }
+    },
     "A secure connection to the install couldn’t be made." : {
       "comment" : "Explains a failed TLS connection.",
       "localizations" : {
@@ -1917,6 +1934,23 @@
         }
       }
     },
+    "It changed while you were asked. Look at it again first." : {
+      "comment" : "Under that heading: the Kaeso with this name has another address now, or is gone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es hat sich inzwischen geändert. Sehen Sie es sich erst noch einmal an."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在询问期间它发生了变化。请先再查看一次。"
+          }
+        }
+      }
+    },
     "It has started, but nothing answers at %@.\nIt may need a little longer." : {
       "comment" : "On two lines; %@ is an address, such as localhost:8080.",
       "localizations" : {
@@ -1930,6 +1964,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它已启动，但 %@ 没有响应。\n可能还需要一点时间。"
+          }
+        }
+      }
+    },
+    "It may go on running." : {
+      "comment" : "Under that heading, for a Kaeso that is being stopped.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es läuft dann vielleicht weiter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它可能会继续运行。"
+          }
+        }
+      }
+    },
+    "It may stay stopped until you start it again." : {
+      "comment" : "Under that heading, for a Kaeso that is being started, restarted or updated.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es läuft dann vielleicht erst wieder, wenn Sie es starten."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它可能会保持停止状态，直到您再次启动。"
           }
         }
       }
@@ -3052,6 +3120,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出 Kaeso"
+          }
+        }
+      }
+    },
+    "Quit although “%@” isn’t done yet?" : {
+      "comment" : "Asked when stopping, starting or deleting a Kaeso holds the app for a minute after someone quit it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden, obwohl „%@“ noch nicht fertig ist?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”尚未完成，仍要退出吗？"
           }
         }
       }
@@ -5334,6 +5419,23 @@
         }
       }
     },
+    "“%@” has run already and keeps port %@." : {
+      "comment" : "Under the port of a set-up that stopped halfway.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ lief schon und behält Port %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已运行过，会保留端口 %@。"
+          }
+        }
+      }
+    },
     "“%@” is already on this Mac." : {
       "comment" : "Under the name's field; %@ is the name.",
       "localizations" : {
@@ -5415,6 +5517,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”未在运行"
+          }
+        }
+      }
+    },
+    "“%@” wasn’t deleted" : {
+      "comment" : "Heading of an alert.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ wurde nicht gelöscht"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”未被删除"
           }
         }
       }

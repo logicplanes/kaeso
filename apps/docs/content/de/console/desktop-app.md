@@ -82,7 +82,7 @@ Klicken Sie es in der Auswahl bei gedrückter Ctrl-Taste an, oder öffnen Sie da
 > [!WARNING]
 > **Löschen …** entfernt Benutzer, Schlüssel, Einstellungen und Anfrageprotokolle dieses Kaeso endgültig. Nichts stellt sie wieder her.
 
-Beenden Sie die App, während sie ein Kaeso einrichtet, startet oder aktualisiert, fragt sie zuerst nach. **Beenden** bricht die Arbeit sauber ab, und beim nächsten Mal geht sie dort weiter.
+Beenden Sie die App, während sie ein Kaeso einrichtet oder eine Version lädt, fragt sie zuerst nach. **Beenden** bricht die Arbeit sauber ab, und beim nächsten Mal geht sie dort weiter. Alles andere erledigt die App noch, bevor sie sich beendet, etwa das Anhalten, Neustarten oder Löschen. Dauert das länger als eine Minute, fragt sie, ob sie sich trotzdem beenden soll.
 
 ## Instanz hinzufügen
 

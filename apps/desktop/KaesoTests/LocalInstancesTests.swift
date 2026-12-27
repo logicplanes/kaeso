@@ -93,7 +93,7 @@ final class LocalInstancesTests: XCTestCase {
 
     func testAFailureIsShownAlthoughDockerHangs() async throws {
         let gate = AsyncStream.makeStream(of: Void.self)
-        let host = LocalHost(commands: directed.commands, patience: { for await _ in gate.stream { break } })
+        let host = LocalHost(commands: directed.commands, patience: { _ in for await _ in gate.stream { break } })
         host.start(.usual)
         await asked(.up(.usual, port: nil))
         directed.hangs = true
@@ -233,6 +233,42 @@ final class LocalInstancesTests: XCTestCase {
         Task { await host.look() }
         await host.firstList(patience: { try? await Task.sleep(for: .seconds(3600)) })
         XCTAssertEqual(host.installs.map(\.name), [.usual])
+    }
+
+    func testDeletingTakesOnlyTheInstallTheQuestionWasAbout() async throws {
+        var agree: (() -> Void)?
+        var refused: [String] = []
+        locals.confirmDelete = { agree = $1 }
+        locals.nothingDeleted = { refused.append($0.name) }
+        let removals = { [directed] in directed.requests.filter { $0 == .remove(.usual) }.count }
+        for now in [[], [(name: "local", state: "running", port: 9090, update: nil as String?)]] {
+            await found(("local", "running", 8080, nil))
+            locals.perform(.delete, on: store.instances[0])
+            directed.installs = now
+            refused = []
+            try XCTUnwrap(agree)()
+            await until("it says so") { refused == ["Local"] }
+            XCTAssertEqual(removals(), 0)
+        }
+        await found(("local", "running", 8080, nil))
+        locals.perform(.delete, on: store.instances[0])
+        try XCTUnwrap(agree)()
+        await until("it is deleted") { removals() == 1 }
+    }
+
+    func testAStartThatFailsMayBringTheSetupLinkNextTime() async {
+        await found(("local", "running", 8080, nil))
+        let id = store.instances[0].id
+        let starts = { [directed] in directed.requests.filter { $0 == .up(.usual, port: nil) }.count }
+        for (time, ending) in ["did-not-start", "cancelled", "second-start"].enumerated() {
+            locals.needsSetupLink(id)
+            await until("it asks") { starts() == time + 1 }
+            directed.say(ending)
+            await until("it ends") { locals.host.works.isEmpty }
+        }
+        locals.needsSetupLink(id)
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(starts(), 3, "a start that says there is no link isn't asked again")
     }
 
     func testDeletingNeedsTheInstallsName() {

@@ -4,7 +4,9 @@ import AppKit
 // new is added, and TextKit lays out only what shows.
 @MainActor
 final class LogsWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSSearchFieldDelegate {
-    private static let kept = 20_000
+    // Every service sends its last ten thousand lines at first. Above the most, the oldest go in one block, not with every piece.
+    private static let most = 20_000
+    private static let kept = 15_000
     private let install: InstallName
     private let name: String
     private let run: LocalRun
@@ -97,28 +99,25 @@ final class LogsWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private func read() async {
         do {
             for try await piece in run.output {
-                let new = await Task.detached { piece.split(separator: 0x0A).compactMap { LogLine(Data($0)) } }.value
+                let new = await Task.detached { piece.lines.split(separator: 0x0A).compactMap { LogLine(Data($0)) } }.value
                 guard !Task.isCancelled else { return }
                 add(new)
+                piece.used()
             }
         } catch {}
-        ended = true
+        hasEnded = true
         showCount()
     }
 
-    private var ended = false
+    private(set) var hasEnded = false
 
     func add(_ new: [LogLine]) {
         guard !new.isEmpty else { return }
         let known = Set(lines.lazy.map(\.service))
         lines += new
         if new.contains(where: { !known.contains($0.service) }) { fillServices() }
-        if lines.count > Self.kept {
-            lines.removeFirst(lines.count - Self.kept)
-            render()
-        } else {
-            append(new.filter(isShown))
-        }
+        append(new.filter(isShown))
+        if lines.count > Self.most { dropOldest(lines.count - Self.kept) }
         showCount()
     }
 
@@ -139,6 +138,12 @@ final class LogsWindowController: NSWindowController, NSWindowDelegate, NSToolba
         }
         services.selectItem(at: max(0, services.indexOfItem(withRepresentedObject: chosen ?? "")))
         services.sizeToFit()
+    }
+
+    private func dropOldest(_ count: Int) {
+        let length = lines.prefix(count).lazy.filter(isShown).reduce(0) { $0 + Self.words(of: $1).utf16.count }
+        text.textStorage?.deleteCharacters(in: NSRange(location: 0, length: length))
+        lines.removeFirst(count)
     }
 
     private func render() {
@@ -164,6 +169,8 @@ final class LogsWindowController: NSWindowController, NSWindowDelegate, NSToolba
         return style
     }()
 
+    private static func words(of line: LogLine) -> String { "\(line.time)\t\(line.service)\t\(line.text)\n" }
+
     private static func drawn(_ line: LogLine, marking query: String) -> NSAttributedString {
         let quiet: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: columns]
         var loud = quiet
@@ -187,9 +194,9 @@ final class LogsWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private func showCount() {
         let count = service == nil && query.isEmpty ? lines.count : lines.count(where: isShown)
         let words = String(localized: "\(count.formatted(.number.locale(.app))) lines")
-        window?.subtitle = ended ? String(localized: "\(words), ended") : words
+        window?.subtitle = hasEnded ? String(localized: "\(words), ended") : words
         note.isHidden = count > 0
-        note.stringValue = lines.isEmpty ? (ended ? String(localized: "No logs. Start Kaeso to see some.") : String(localized: "Waiting for the first line…")) : String(localized: "No matching lines")
+        note.stringValue = lines.isEmpty ? (hasEnded ? String(localized: "No logs. Start Kaeso to see some.") : String(localized: "Waiting for the first line…")) : String(localized: "No matching lines")
     }
 
     @objc private func filterChanged(_ sender: Any?) {
@@ -268,6 +275,32 @@ final class LogsWindowController: NSWindowController, NSWindowDelegate, NSToolba
         item.action = action
         return item
     }
+}
+
+// The windows with the logs of each install, one for each.
+@MainActor
+final class LogWindows {
+    private var open: [InstallName: LogsWindowController] = [:]
+    private let host: LocalHost
+
+    init(host: LocalHost) {
+        self.host = host
+    }
+
+    // Logs end when their install stops, and only a new run of the command shows what came after.
+    func window(of name: InstallName, called title: String) -> LogsWindowController {
+        let old = open[name]
+        if let old, !old.hasEnded { return old }
+        let frame = old?.window?.frame
+        old?.close()
+        let new = LogsWindowController(of: title, install: name, run: host.logs(of: name))
+        frame.map { new.window?.setFrame($0, display: false) }
+        new.closed = { [weak self] in self?.open[name] = nil }
+        open[name] = new
+        return new
+    }
+
+    func close(_ name: InstallName) { open[name]?.close() }
 }
 
 private extension NSToolbarItem.Identifier {

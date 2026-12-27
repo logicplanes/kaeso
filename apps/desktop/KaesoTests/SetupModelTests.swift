@@ -13,7 +13,8 @@ final class SetupModelTests: XCTestCase {
         host = LocalHost(commands: directed.commands, pause: {})
         model = SetupModel(host: host)
         model.leave = { [unowned self] in left += 1 }
-        host.stopped = { [unowned self] _ in model.wasStopped() }
+        host.stopped = { [unowned self] in model.wasStopped($0) }
+        host.failed = { [unowned self] work, _ in model.ended(work) }
     }
 
     private func until(_ what: String, _ condition: () -> Bool) async {
@@ -118,7 +119,56 @@ final class SetupModelTests: XCTestCase {
         guard case .ready = model.stage else { return XCTFail("\(model.stage)") }
         XCTAssertNil(model.nameProblem, "its own name doesn't turn the button off")
         model.setUp()
-        await until("it goes on") { directed.requests.last == .up(.usual, port: nil) }
+        await until("it goes on") { directed.requests.last == .up(.usual, port: .first) }
+    }
+
+    func testAHalfFinishedSetupTakesAnotherPort() async {
+        let next = InstallPort(8081)!
+        await fail("port-taken")
+        directed.installs = [("local", "stopped", 8080, nil)]
+        await host.look()
+        model.act(.takePort(next))
+        await until("it goes on there") { directed.requests.last == .up(.usual, port: next) }
+        directed.say("cancelled")
+        await until("it stops") { model.stopped }
+        model.port = "9090"
+        model.setUp()
+        await until("it takes the typed one") { directed.requests.last == .up(.usual, port: InstallPort(9090)) }
+    }
+
+    func testOneThatRanKeepsItsPort() async {
+        await fail("did-not-start")
+        model.act(.choosePort)
+        model.port = "8081"
+        XCTAssertEqual(model.portProblem, "“local” has run already and keeps port 8080.")
+        let asked = directed.requests.count
+        model.setUp()
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(directed.requests.count, asked)
+        model.port = "8080"
+        XCTAssertNil(model.portProblem)
+        model.name = "work"
+        model.port = "8081"
+        XCTAssertNil(model.portProblem, "another one chooses its own")
+        model.setUp()
+        XCTAssertNil(model.keptPort)
+        let words = FailureWords(LocalFailure(.portTaken(8080)), at: .init(name: "Local", isNew: true, keepsPort: true, address: "localhost:8080", freePort: InstallPort(8081)))
+        XCTAssertEqual([words.action], [.tryAgain], "no port is offered that it can't take")
+    }
+
+    func testWhatIsTypedWhileDockerIsLookedForStays() async {
+        directed.installs = [("local", "running", 8080, nil)]
+        directed.freePort = 8085
+        let looking = Task { await model.prepare() }
+        await until("it looks") { !directed.requests.isEmpty }
+        model.name = "work"
+        await looking.value
+        XCTAssertEqual([model.name, model.port], ["work", "8085"])
+        let again = Task { await model.prepare() }
+        await until("it looks again") { directed.requests.count > 2 }
+        model.port = "9090"
+        await again.value
+        XCTAssertEqual([model.name, model.port], ["local-2", "9090"])
     }
 
     func testEveryFailureHasANextStep() {
