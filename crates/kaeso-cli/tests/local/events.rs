@@ -146,10 +146,10 @@ async fn watch(machine: &Machine, mut command: Command, until: Until) -> Watched
     };
     tokio::time::timeout(Duration::from_secs(120), read)
         .await
-        .expect("the command ends");
+        .unwrap();
     let output = child.wait_with_output().await.unwrap();
     Watched {
-        code: output.status.code().expect("it ends by itself"),
+        code: output.status.code().unwrap(),
         events,
         err: String::from_utf8(output.stderr).unwrap(),
     }

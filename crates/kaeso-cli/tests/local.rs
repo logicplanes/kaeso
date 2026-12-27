@@ -59,9 +59,9 @@ case "$*" in
     fi
     echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":'"$(cat "$state/memory" 2>/dev/null || echo 8000000000)"',"SecurityOptions":["name=seccomp"]}' ;;
   "context inspect --format "*) cat "$state/context" 2>/dev/null || printf 'default\tunix:///var/run/docker.sock\n' ;;
-  "manifest inspect "*)
+  "buildx imagetools inspect --raw "*)
     at manifest
-    cat "$state/manifest-$(echo "$3" | sed -e 's#.*/##' -e 's#[@:].*##')" 2>/dev/null || { echo 'no such manifest' >&2; exit 1; } ;;
+    cat "$state/manifest-$(echo "$5" | sed -e 's#.*/##' -e 's#[@:].*##')" 2>/dev/null || { echo 'no such manifest' >&2; exit 1; } ;;
   "inspect --format "*com.docker.compose.service*" tunnel1") echo tunnel ;;
   "compose version --short") cat "$state/compose-version" 2>/dev/null || echo 2.40.0 ;;
   "network ls -q") [ ! -f "$state/networks" ] || echo abc ;;

@@ -5,40 +5,45 @@
  e46820fa2c6d Pulling fs layer 
  da0a1c98e295 Pulling fs layer 
  aa11bb22cc33 Pulling fs layer 
- da0a1c98e295 Already exists 
- aa11bb22cc33 Waiting 
  da0a1c98e295 Waiting 
  da0a1c98e295 Downloading [============>                                      ]  968.5kB/3.874MB
- aa11bb22cc33 Downloading [============>                                      ]  4.264MB/17.06MB
- aa11bb22cc33 Downloading [========================>                          ]  8.528MB/17.06MB
+ da0a1c98e295 Waiting 
+ da0a1c98e295 Downloading [========================>                          ]  1.937MB/3.874MB
+ da0a1c98e295 Downloading [============>                                      ]  968.5kB/3.874MB
  da0a1c98e295 Downloading [========================>                          ]  1.937MB/3.874MB
  da0a1c98e295 Downloading [=====================================>             ]  2.905MB/3.874MB
- aa11bb22cc33 Downloading [=====================================>             ]  12.79MB/17.06MB
- aa11bb22cc33 Verifying Checksum 
  da0a1c98e295 Verifying Checksum 
- aa11bb22cc33 Download complete 
+ da0a1c98e295 Downloading [=====================================>             ]  2.905MB/3.874MB
+ da0a1c98e295 Verifying Checksum 
  da0a1c98e295 Download complete 
- da0a1c98e295 Extracting [========================>                          ]  1.937MB/3.874MB
+ da0a1c98e295 Download complete 
+ aa11bb22cc33 Waiting 
  c680e1a233ab Waiting 
- da0a1c98e295 Extracting 3 s
+ aa11bb22cc33 Downloading [============>                                      ]  4.264MB/17.06MB
  c680e1a233ab Downloading [============>                                      ]  412.8kB/1.651MB
- da0a1c98e295 Pull complete 
+ aa11bb22cc33 Downloading [========================>                          ]  8.528MB/17.06MB
  c680e1a233ab Downloading [=========================>                         ]  825.5kB/1.651MB
- aa11bb22cc33 Extracting [========================>                          ]  8.528MB/17.06MB
+ aa11bb22cc33 Downloading [=====================================>             ]  12.79MB/17.06MB
  c680e1a233ab Downloading [=====================================>             ]  1.238MB/1.651MB
- aa11bb22cc33 Extracting 3 s
+ aa11bb22cc33 Verifying Checksum 
  c680e1a233ab Verifying Checksum 
- aa11bb22cc33 Pull complete 
+ aa11bb22cc33 Download complete 
  c680e1a233ab Download complete 
+ da0a1c98e295 Extracting [========================>                          ]  1.937MB/3.874MB
  e46820fa2c6d Waiting 
+ da0a1c98e295 Extracting 3 s
  e46820fa2c6d Downloading [============>                                      ]  29.51MB/118.1MB
- valkey Pulled 
+ da0a1c98e295 Pull complete 
  e46820fa2c6d Downloading [========================>                          ]  59.03MB/118.1MB
+ aa11bb22cc33 Extracting [========================>                          ]  8.528MB/17.06MB
  e46820fa2c6d Downloading [=====================================>             ]  88.54MB/118.1MB
+ aa11bb22cc33 Extracting 3 s
  e46820fa2c6d Verifying Checksum 
+ aa11bb22cc33 Pull complete 
  e46820fa2c6d Download complete 
  da0a1c98e295 Extracting [========================>                          ]  1.937MB/3.874MB
  da0a1c98e295 Extracting 3 s
+ valkey Pulled 
  da0a1c98e295 Pull complete 
  c680e1a233ab Extracting [=========================>                         ]  825.5kB/1.651MB
  c680e1a233ab Extracting 3 s

@@ -22,6 +22,7 @@ const STARTS_WITHIN: Duration = Duration::from_secs(180);
 const DESKTOP_STARTS_WITHIN: Duration = Duration::from_secs(600);
 const SLOW: Duration = Duration::from_secs(60);
 // For a password somebody has to look up first.
+#[cfg(not(windows))]
 const ALLOWED_WITHIN: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -543,4 +544,212 @@ fn pipe(name: &str) -> bool {
 #[cfg(not(windows))]
 fn pipe(_name: &str) -> bool {
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn context(name: &str, host: &str) -> Context {
+        Context {
+            name: name.to_owned(),
+            host: host.to_owned(),
+        }
+    }
+
+    // How the ways are called on a machine that has these programs.
+    fn called(context: &Context, programs: &[&str], desktop: bool, linux: bool) -> Vec<String> {
+        let machine = Machine {
+            program: &|name| {
+                programs
+                    .contains(&name)
+                    .then(|| PathBuf::from(format!("/bin/{name}")))
+            },
+            desktop: desktop.then(|| PathBuf::from("/Applications/Docker.app")),
+            linux,
+        };
+        ways(context, &machine)
+            .iter()
+            .map(|way| {
+                let program = way
+                    .program
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy();
+                format!("{program} {}", way.args.join(" "))
+            })
+            .collect()
+    }
+
+    const SOCKET: &str = "unix:///var/run/docker.sock";
+
+    #[cfg(unix)]
+    #[test]
+    fn on_a_mac_the_context_in_use_decides_what_is_started() {
+        let all = ["orb", "colima", "open"];
+        let mac = |name, host| called(&context(name, host), &all, true, false);
+        let desktop = "open -a /Applications/Docker.app";
+        assert_eq!(mac("orbstack", ""), ["orb start"]);
+        assert_eq!(mac("colima", ""), ["colima start"]);
+        assert_eq!(mac("colima-work", ""), ["colima start --profile work"]);
+        assert_eq!(mac("desktop-linux", ""), [desktop]);
+        let own = "unix:///Users/owner/.colima/work/docker.sock";
+        assert_eq!(mac("default", own), ["colima start --profile work"]);
+        let own = "unix:///Users/owner/.colima/default/docker.sock";
+        assert_eq!(mac("default", own), ["colima start"]);
+        // Then the one that is there.
+        assert_eq!(mac("default", SOCKET), ["orb start"]);
+        let default = context("default", SOCKET);
+        assert_eq!(
+            called(&default, &["colima", "open"], true, false),
+            ["colima start"]
+        );
+        assert_eq!(called(&default, &["open"], true, false), [desktop]);
+        assert!(called(&default, &["open"], false, false).is_empty());
+        let gone = context("orbstack", "");
+        assert!(
+            called(&gone, &["colima"], true, false).is_empty(),
+            "another has other installs"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn on_linux_the_user_s_own_docker_comes_first_and_nothing_asks_for_sudo() {
+        let linux =
+            |context: &Context, desktop| called(context, &["systemctl", "colima"], desktop, true);
+        let default = context("default", SOCKET);
+        assert_eq!(linux(&default, false), ["systemctl start docker"]);
+        assert_eq!(
+            linux(&default, true),
+            [
+                "systemctl --user start docker-desktop",
+                "systemctl start docker"
+            ]
+        );
+        let rootless = context("rootless", "unix:///run/user/1000/docker.sock");
+        assert_eq!(linux(&rootless, true), ["systemctl --user start docker"]);
+        let desktop = context(
+            "desktop-linux",
+            "unix:///home/owner/.docker/desktop/docker.sock",
+        );
+        assert_eq!(
+            linux(&desktop, true),
+            ["systemctl --user start docker-desktop"]
+        );
+        assert_eq!(linux(&context("colima", ""), true), ["colima start"]);
+        assert!(
+            called(&default, &[], false, true).is_empty(),
+            "no systemd here"
+        );
+    }
+
+    #[test]
+    fn a_docker_elsewhere_is_never_started() {
+        for host in ["ssh://owner@server.example.com", "tcp://192.0.2.10:2376"] {
+            let away = context("server", host);
+            assert!(called(&away, &["orb", "colima", "systemctl", "open"], true, false).is_empty());
+            assert!(called(&away, &["systemctl"], true, true).is_empty());
+        }
+        let podman = context("default", "unix:///run/user/1000/podman/podman.sock");
+        assert!(called(&podman, &["systemctl"], true, true).is_empty());
+    }
+
+    #[test]
+    fn a_docker_is_told_by_its_context_and_by_what_it_says_of_itself() {
+        let says = |system: &str, host: &str| Info {
+            engine: docker::Engine::default(),
+            memory: 0,
+            system: system.to_owned(),
+            host: host.to_owned(),
+        };
+        let default = context("default", SOCKET);
+        for (system, host, expected) in [
+            ("Docker Desktop", "docker-desktop", Kind::DockerDesktop),
+            ("OrbStack", "orbstack", Kind::OrbStack),
+            ("Ubuntu 24.04", "colima", Kind::Colima),
+        ] {
+            assert_eq!(kind(&default, Some(&says(system, host))), expected);
+        }
+        let podman = context("default", "unix:///run/user/1000/podman/podman.sock");
+        assert_eq!(kind(&podman, None), Kind::Podman);
+        assert_eq!(
+            kind(&context("server", "tcp://192.0.2.10:2376"), None),
+            Kind::Unknown
+        );
+        let engine = if cfg!(target_os = "linux") {
+            Kind::Engine
+        } else {
+            Kind::Unknown
+        };
+        assert_eq!(
+            kind(&default, Some(&says("Ubuntu 24.04", "server"))),
+            engine
+        );
+        let kinds = [
+            Kind::DockerDesktop,
+            Kind::OrbStack,
+            Kind::Colima,
+            Kind::Engine,
+            Kind::Podman,
+            Kind::Unknown,
+        ];
+        let names: std::collections::BTreeSet<&str> = kinds.iter().map(|k| k.name()).collect();
+        assert_eq!(names.len(), kinds.len());
+        assert!(kinds.iter().all(|kind| !kind.title().is_empty()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn docker_is_looked_for_on_the_path_first_and_then_in_the_usual_folders() {
+        let root = std::env::temp_dir().join(format!("kaeso-places-{}", uuid::Uuid::now_v7()));
+        let folder = |name: &str, mode: Option<u32>| -> PathBuf {
+            use std::os::unix::fs::PermissionsExt;
+            let folder = root.join(name);
+            std::fs::create_dir_all(&folder).ok();
+            if let Some(mode) = mode {
+                let docker = folder.join("docker");
+                std::fs::write(&docker, "").ok();
+                std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(mode)).ok();
+            }
+            folder
+        };
+        let (first, plain) = (folder("first", Some(0o755)), folder("plain", Some(0o644)));
+        let (usual, empty) = (folder("usual", Some(0o755)), folder("empty", None));
+        let gone = root.join("gone");
+        let at = |path: &[&PathBuf], usual: &[&PathBuf]| {
+            let path = std::env::join_paths(path).unwrap_or_default();
+            let usual = usual.iter().map(|folder| (*folder).clone()).collect();
+            placed(Some(&path), usual).0
+        };
+        assert_eq!(
+            at(&[&empty, &first], &[&usual]).docker,
+            first.join("docker")
+        );
+        let found = at(&[&plain], &[&gone, &usual]);
+        assert_eq!(
+            found.docker,
+            usual.join("docker"),
+            "a file nobody can run is none"
+        );
+        let path = found.path.unwrap_or_default();
+        assert_eq!(
+            std::env::split_paths(&path).collect::<Vec<_>>(),
+            [plain, usual],
+            "for docker-credential-desktop and the like"
+        );
+        assert_eq!(at(&[&empty], &[&gone]).docker, PathBuf::from("docker"));
+        assert_eq!(placed(None, Vec::new()).0.docker, PathBuf::from("docker"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn a_docker_that_was_started_and_says_nothing_may_ask_for_something() {
+        let failure = said_nothing(Kind::DockerDesktop, DESKTOP_STARTS_WITHIN);
+        assert_eq!(
+            failure.message,
+            "Docker Desktop was started and didn't answer within 10 minutes."
+        );
+        assert_eq!(failure.reason, Some(Reason::DockerStopped));
+    }
 }

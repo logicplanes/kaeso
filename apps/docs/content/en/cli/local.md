@@ -16,12 +16,20 @@ For a server that others reach under a domain, use [the installer](../self-hosti
 ## Before you begin
 
 - The `kaeso` command ([install the command](index.md#install-the-command)).
-- Docker with Compose 2.24 or newer, running: Docker Desktop on macOS and Windows, Docker Engine 28 or newer, or Docker Desktop, on Linux. An older Docker Engine lets other machines on your network reach the install.
+- Docker with Compose 2.24 or newer: Docker Desktop, OrbStack or Colima on macOS, Docker Desktop on Windows, and Docker Engine 28 or newer, or Docker Desktop, on Linux. An older Docker Engine lets other machines on your network reach the install.
 - 4 GB of memory and 5 GB of free disk for Docker, on a 64-bit Intel, AMD or Arm machine.
+
+## Check Docker
+
+```bash
+kaeso local check
+```
+
+The command says which Docker the machine has, whether Kaeso can run in it, and what to do when it can't. It starts and changes nothing.
 
 ## Start Kaeso
 
-1. Run `kaeso up`. The first run downloads Kaeso's images and takes a few minutes. When the start takes longer, the command says what it waits for, such as the databases or the gateway, and how long the start has taken so far.
+1. Run `kaeso up`. When Docker isn't running, the command starts it: the one your Docker context names, otherwise the one it finds. On Linux, the system may ask for your password. The first run then downloads Kaeso's images and takes a few minutes. On a terminal you see how much of the download is done. When the start takes longer, the command says what it waits for, such as the databases or the gateway, and how long the start has taken so far.
 2. The command prints `Kaeso "local" runs at http://localhost:8080.` and opens the setup link in your browser.
 3. Create the first user on the page that opens.
 
@@ -101,7 +109,8 @@ On a terminal the command asks you to type the install's name. With `--json` or 
 | The command says | Do this |
 | --- | --- |
 | Docker isn't installed | Install Docker Desktop or Docker Engine |
-| Docker isn't running | Start Docker Desktop, or the Docker service |
+| Docker isn't running | Start Docker Desktop, or the Docker service. `kaeso up` couldn't do it |
+| Docker was started and didn't answer | Look whether Docker Desktop asks for something, such as accepting its terms |
 | The port is taken | Pass another `--port`, or stop the other program |
 | Docker's disk is full | Free space with `docker system prune`, or enlarge Docker Desktop's disk |
 | The install didn't start | Read `kaeso logs`, fix the cause, run `kaeso up` again |

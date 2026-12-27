@@ -243,12 +243,12 @@ impl Pull {
         if is_layer(id) {
             let layer = self.layers.entry(id.clone()).or_default();
             match doing.as_str() {
+                // Two images that share a layer each report it, one a little behind the other.
                 "Downloading" => {
-                    *layer = Layer {
-                        got: bytes.map_or(layer.got, |(got, _)| got),
-                        ..Layer::default()
-                    };
+                    layer.got = bytes.map_or(layer.got, |(got, _)| got.max(layer.got));
+                    layer.had = false;
                 }
+                retry if retry.starts_with("Retrying in") => *layer = Layer::default(),
                 // The image beside it brought the layer.
                 "Already exists" => layer.had = !layer.whole && layer.got == 0,
                 "Verifying Checksum" | "Download complete" | "Extracting" | "Pull complete" => {
@@ -342,19 +342,11 @@ impl Pull {
 
 const REGISTRY_ANSWERS_WITHIN: Duration = Duration::from_secs(20);
 
-// `name:tag@digest` without its tag: Docker looks a tag up even beside a digest.
 fn repository(image: &str) -> &str {
     let named = image.split_once('@').map_or(image, |(named, _)| named);
     match named.rsplit_once(':') {
         Some((repository, tag)) if !tag.contains('/') => repository,
         _ => named,
-    }
-}
-
-fn exact(image: &str) -> String {
-    match image.split_once('@') {
-        Some((_, digest)) => format!("{}@{digest}", repository(image)),
-        None => image.to_owned(),
     }
 }
 
@@ -387,19 +379,219 @@ fn layers_of(manifest: &Value) -> Option<Vec<(String, u64)>> {
         .collect()
 }
 
-// What Docker reads of an image in its registry before it downloads any of it.
+// What Docker reads of an image in its registry before it downloads any of it. `docker manifest
+// inspect` would read it for every architecture, each of which counts toward a registry's limit.
 pub(super) async fn sizes(image: &str, architecture: &str) -> Option<Vec<(String, u64)>> {
     let inspect = async |image: &str| -> Option<Value> {
-        let args = ["manifest", "inspect", image];
+        let args = ["buildx", "imagetools", "inspect", "--raw", image];
         let ran = docker::run_within(REGISTRY_ANSWERS_WITHIN, args)
             .await
             .ok()??;
         serde_json::from_str(&ran.out).ok().filter(|_| ran.ok())
     };
-    let named = inspect(&exact(image)).await?;
+    let named = inspect(image).await?;
     if let Some(layers) = layers_of(&named) {
         return Some(layers);
     }
     let digest = of_platform(&named, architecture)?;
     layers_of(&inspect(&format!("{}@{digest}", repository(image))).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OLD: &str = include_str!("../../tests/fixtures/compose/pull-2.24.0.txt");
+    const NEW: [&str; 2] = [
+        include_str!("../../tests/fixtures/compose/pull-2.40.3.txt"),
+        include_str!("../../tests/fixtures/compose/pull-5.8.0.txt"),
+    ];
+    const CONFIG: &str = r#"{"services":{"postgres":{"image":"postgres:18.7-alpine"},"valkey":{"image":"valkey/valkey:9.2.2-alpine"}}}"#;
+    // What the pull was recorded with: `valkey` shares its first layer with `postgres`.
+    const POSTGRES: [(&str, u64); 3] = [
+        ("da0a1c98e295", 3_873_817),
+        ("c680e1a233ab", 1_651_080),
+        ("e46820fa2c6d", 118_055_647),
+    ];
+    const VALKEY: [(&str, u64); 2] = [("da0a1c98e295", 3_873_817), ("aa11bb22cc33", 17_055_647)];
+    const ALL: u64 = 3_873_817 + 1_651_080 + 118_055_647 + 17_055_647;
+
+    fn owned(layers: &[(&str, u64)]) -> Vec<(String, u64)> {
+        layers
+            .iter()
+            .map(|(id, size)| ((*id).to_owned(), *size))
+            .collect()
+    }
+
+    fn sized() -> Pull {
+        let mut pull = Pull::of(CONFIG);
+        pull.sized("postgres:18.7-alpine", owned(&POSTGRES));
+        pull.sized("valkey/valkey:9.2.2-alpine", owned(&VALKEY));
+        pull
+    }
+
+    fn amounts(mut pull: Pull, said: &str) -> Vec<Amount> {
+        let mut amounts = Vec::new();
+        for line in said.lines() {
+            pull.hear(&Line::read(line));
+            amounts.extend(pull.amount());
+        }
+        assert!(!pull.is_going_on(), "every image is there at the end");
+        amounts.dedup();
+        amounts
+    }
+
+    #[test]
+    fn every_compose_gives_the_bytes_of_the_download() {
+        for said in [OLD, NEW[0], NEW[1]] {
+            let amounts = amounts(sized(), said);
+            assert!(
+                amounts
+                    .iter()
+                    .all(|a| a.unit == Unit::Bytes && a.total == ALL)
+            );
+            assert!(amounts.is_sorted_by_key(|a| a.done), "{amounts:?}");
+            assert_eq!(amounts.first().map(|a| a.done), Some(0));
+            assert_eq!(amounts.last().map(|a| a.done), Some(ALL));
+            assert!(amounts.len() > 8, "{amounts:?}");
+        }
+        // Compose 2.24 gives four digits, the later ones every byte.
+        assert_eq!(
+            Line::read(" e46820fa2c6d Downloading [====>      ]  88.54MB/118.1MB"),
+            Line::Event {
+                id: "e46820fa2c6d".to_owned(),
+                doing: "Downloading".to_owned(),
+                detail: "[====>      ]  88.54MB/118.1MB".to_owned(),
+                bytes: Some((88_540_000, 118_100_000)),
+            }
+        );
+    }
+
+    #[test]
+    fn without_every_size_the_images_are_counted() {
+        for said in [OLD, NEW[0], NEW[1]] {
+            for pull in [Pull::of(CONFIG), Pull::default()] {
+                let amounts = amounts(pull, said);
+                assert!(amounts.iter().all(|a| a.unit == Unit::Images));
+                assert_eq!(amounts.last().map(|a| (a.done, a.total)), Some((2, 2)));
+            }
+        }
+        let mut other = Pull::of(CONFIG);
+        other.sized("postgres:18.7-alpine", vec![("000000000000".to_owned(), 5)]);
+        other.sized("valkey/valkey:9.2.2-alpine", owned(&VALKEY));
+        other.hear(&Line::read(" da0a1c98e295 Pulling fs layer "));
+        other.hear(&Line::read(" e46820fa2c6d Pulling fs layer "));
+        assert_eq!(
+            other.amount().map(|a| a.unit),
+            Some(Unit::Images),
+            "the layers of another architecture than the one the registry was asked about"
+        );
+    }
+
+    #[test]
+    fn what_docker_has_already_is_not_part_of_the_download() {
+        let mut pull = sized();
+        for line in [
+            " postgres Pulling ",
+            " valkey Pulling ",
+            " postgres Pulled ",
+            " da0a1c98e295 Already exists ",
+            " aa11bb22cc33 Downloading [=>  ]  1MB/17.06MB",
+        ] {
+            pull.hear(&Line::read(line));
+        }
+        let expected = Amount {
+            done: 1_000_000,
+            total: 17_055_647 + 1_651_080 + 118_055_647,
+            unit: Unit::Bytes,
+        };
+        assert_eq!(
+            pull.amount(),
+            Some(expected),
+            "a layer the two share came with postgres"
+        );
+
+        let mut same = Pull::of(CONFIG);
+        same.sized("postgres:18.7-alpine", owned(&POSTGRES[1..]));
+        same.sized("valkey/valkey:9.2.2-alpine", owned(&VALKEY[1..]));
+        same.hear(&Line::read(" postgres Pulled "));
+        same.hear(&Line::read(" valkey Pulling "));
+        assert_eq!(same.amount().map(|a| a.total), Some(17_055_647));
+    }
+
+    #[test]
+    fn a_layer_docker_starts_over_counts_from_the_beginning() {
+        let mut pull = sized();
+        let done = |pull: &Pull| pull.amount().map(|amount| amount.done);
+        pull.hear(&Line::read(" aa11bb22cc33 Downloading [=>  ]  9MB/17.06MB"));
+        assert_eq!(done(&pull), Some(9_000_000));
+        pull.hear(&Line::read(" aa11bb22cc33 Retrying in 5 seconds "));
+        assert_eq!(done(&pull), Some(0));
+    }
+
+    #[test]
+    fn a_failed_pull_says_why_in_the_words_of_docker() {
+        for said in [
+            include_str!("../../tests/fixtures/compose/pull-fails-2.40.3.txt"),
+            include_str!("../../tests/fixtures/compose/pull-fails-5.8.0.txt"),
+        ] {
+            let text: Vec<String> = said.lines().map(|line| Line::read(line).text()).collect();
+            assert_eq!(
+                docker::said(&text.join("\n")),
+                "failed to register layer: write /usr/bin/x: no space left on device"
+            );
+        }
+        let kept = r#"{"level":"warning","msg":"network kaeso-local_edge config has changed but it is still used by caddy","time":"2026-12-27T18:00:00Z"}"#;
+        assert!(
+            Line::read(kept)
+                .text()
+                .starts_with("network kaeso-local_edge config")
+        );
+        for odd in ["", "{", "{}", "[]", r#"{"text":"tail"}"#] {
+            let _ = Line::read(odd).text();
+        }
+    }
+
+    #[test]
+    fn a_download_is_told_in_megabytes_or_images() {
+        let amount = |done, total, unit| Amount { done, total, unit }.words();
+        assert_eq!(
+            amount(312_400_000, 512_900_000, Unit::Bytes),
+            "312 MB of 512 MB"
+        );
+        assert_eq!(
+            amount(999_999_999, 1_550_000_000, Unit::Bytes),
+            "999 MB of 1.5 GB"
+        );
+        assert_eq!(amount(2, 6, Unit::Images), "2 of 6 images");
+    }
+
+    #[test]
+    fn the_layers_are_those_of_docker_s_architecture() {
+        for (image, expected) in [
+            ("postgres:18@sha256:ab", "postgres"),
+            (
+                "ghcr.io/logicplanes/kaeso-gateway:1.4.0",
+                "ghcr.io/logicplanes/kaeso-gateway",
+            ),
+            (
+                "registry.example.com:5000/kaeso@sha256:ab",
+                "registry.example.com:5000/kaeso",
+            ),
+        ] {
+            assert_eq!(repository(image), expected);
+        }
+        let index = serde_json::json!({ "manifests": [
+            { "digest": "sha256:none", "platform": { "architecture": "unknown", "os": "unknown" } },
+            { "digest": "sha256:amd", "platform": { "architecture": "amd64", "os": "linux" } },
+            { "digest": "sha256:arm", "platform": { "architecture": "arm64", "os": "linux" } },
+        ]});
+        assert_eq!(of_platform(&index, "x86_64").as_deref(), Some("sha256:amd"));
+        assert_eq!(
+            of_platform(&index, "aarch64").as_deref(),
+            Some("sha256:arm")
+        );
+        assert_eq!(of_platform(&index, "riscv64"), None);
+        assert_eq!(layers_of(&index), None);
+    }
 }

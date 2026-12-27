@@ -365,7 +365,8 @@ pub(super) fn said(text: &str) -> String {
     let line = text
         .lines()
         .map(str::trim)
-        .rfind(|line| !line.is_empty())
+        // `docker run` ends every failure with a pointer to its help.
+        .rfind(|line| !line.is_empty() && !line.starts_with("Run 'docker "))
         .unwrap_or_default();
     let mut short: String = line.chars().take(300).collect();
     if short.len() < line.len() {
@@ -861,6 +862,10 @@ mod tests {
     #[test]
     fn the_last_line_docker_printed_is_what_it_said() {
         assert_eq!(said("pulling\n\nError: denied\n \n"), "Error: denied");
+        assert_eq!(
+            said("docker: Error: denied\n\nRun 'docker run --help' for more information\n"),
+            "docker: Error: denied"
+        );
         assert_eq!(said(""), "");
         assert_eq!(said(&"x".repeat(400)).chars().count(), 301);
         let plain = with_what_docker_said(Failure::failed("It broke."), "");
@@ -879,6 +884,16 @@ mod tests {
             "Docker's disk has 2.0 GB free, and Kaeso needs about 5 GB."
         );
         assert_eq!(disk_full(None).message, "Docker's disk is full.");
+    }
+
+    #[test]
+    fn a_free_disk_that_is_too_small_gives_its_numbers() {
+        let failure = disk_full(Some(2_048_000_000));
+        assert_eq!(failure.reason, Some(Reason::DiskFull));
+        assert_eq!(
+            failure.details,
+            json!({ "needed": 5_000_000_000_u64, "free": 2_048_000_000_u64 })
+        );
     }
 
     #[test]

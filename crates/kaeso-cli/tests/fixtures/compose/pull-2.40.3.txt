@@ -5,40 +5,45 @@
 {"id":"e46820fa2c6d","parent_id":"postgres","text":"Pulling fs layer"}
 {"id":"da0a1c98e295","parent_id":"valkey","text":"Pulling fs layer"}
 {"id":"aa11bb22cc33","parent_id":"valkey","text":"Pulling fs layer"}
-{"id":"da0a1c98e295","parent_id":"valkey","text":"Already exists","percent":100}
-{"id":"aa11bb22cc33","parent_id":"valkey","text":"Waiting"}
+{"id":"da0a1c98e295","parent_id":"valkey","text":"Waiting"}
 {"id":"da0a1c98e295","parent_id":"postgres","text":"Waiting"}
-{"id":"aa11bb22cc33","parent_id":"valkey","text":"Downloading","status":"[============\u003e                                      ]  4.264MB/17.06MB","current":4263911,"total":17055647,"percent":24}
+{"id":"da0a1c98e295","parent_id":"valkey","text":"Downloading","status":"[============\u003e                                      ]  968.5kB/3.874MB","current":968454,"total":3873817,"percent":24}
 {"id":"da0a1c98e295","parent_id":"postgres","text":"Downloading","status":"[============\u003e                                      ]  968.5kB/3.874MB","current":968454,"total":3873817,"percent":24}
-{"id":"aa11bb22cc33","parent_id":"valkey","text":"Downloading","status":"[========================\u003e                          ]  8.528MB/17.06MB","current":8527823,"total":17055647,"percent":49}
+{"id":"da0a1c98e295","parent_id":"valkey","text":"Downloading","status":"[========================\u003e                          ]  1.937MB/3.874MB","current":1936908,"total":3873817,"percent":49}
 {"id":"da0a1c98e295","parent_id":"postgres","text":"Downloading","status":"[========================\u003e                          ]  1.937MB/3.874MB","current":1936908,"total":3873817,"percent":49}
-{"id":"aa11bb22cc33","parent_id":"valkey","text":"Downloading","status":"[=====================================\u003e             ]  12.79MB/17.06MB","current":12791735,"total":17055647,"percent":74}
+{"id":"da0a1c98e295","parent_id":"valkey","text":"Downloading","status":"[=====================================\u003e             ]  2.905MB/3.874MB","current":2905362,"total":3873817,"percent":74}
 {"id":"da0a1c98e295","parent_id":"postgres","text":"Downloading","status":"[=====================================\u003e             ]  2.905MB/3.874MB","current":2905362,"total":3873817,"percent":74}
-{"id":"aa11bb22cc33","parent_id":"valkey","text":"Verifying Checksum"}
+{"id":"da0a1c98e295","parent_id":"valkey","text":"Verifying Checksum"}
 {"id":"da0a1c98e295","parent_id":"postgres","text":"Verifying Checksum"}
-{"id":"aa11bb22cc33","parent_id":"valkey","text":"Download complete","percent":100}
+{"id":"da0a1c98e295","parent_id":"valkey","text":"Download complete","percent":100}
 {"id":"da0a1c98e295","parent_id":"postgres","text":"Download complete","percent":100}
-{"id":"da0a1c98e295","parent_id":"valkey","text":"Extracting","status":"[========================\u003e                          ]  1.937MB/3.874MB","current":1936908,"total":3873817,"percent":49}
+{"id":"aa11bb22cc33","parent_id":"valkey","text":"Waiting"}
 {"id":"c680e1a233ab","parent_id":"postgres","text":"Waiting"}
-{"id":"da0a1c98e295","parent_id":"valkey","text":"Extracting","status":"3 s","current":3}
+{"id":"aa11bb22cc33","parent_id":"valkey","text":"Downloading","status":"[============\u003e                                      ]  4.264MB/17.06MB","current":4263911,"total":17055647,"percent":24}
 {"id":"c680e1a233ab","parent_id":"postgres","text":"Downloading","status":"[============\u003e                                      ]  412.8kB/1.651MB","current":412770,"total":1651080,"percent":25}
-{"id":"da0a1c98e295","parent_id":"valkey","text":"Pull complete","percent":100}
+{"id":"aa11bb22cc33","parent_id":"valkey","text":"Downloading","status":"[========================\u003e                          ]  8.528MB/17.06MB","current":8527823,"total":17055647,"percent":49}
 {"id":"c680e1a233ab","parent_id":"postgres","text":"Downloading","status":"[=========================\u003e                         ]  825.5kB/1.651MB","current":825540,"total":1651080,"percent":50}
-{"id":"aa11bb22cc33","parent_id":"valkey","text":"Extracting","status":"[========================\u003e                          ]  8.528MB/17.06MB","current":8527823,"total":17055647,"percent":49}
+{"id":"aa11bb22cc33","parent_id":"valkey","text":"Downloading","status":"[=====================================\u003e             ]  12.79MB/17.06MB","current":12791735,"total":17055647,"percent":74}
 {"id":"c680e1a233ab","parent_id":"postgres","text":"Downloading","status":"[=====================================\u003e             ]  1.238MB/1.651MB","current":1238310,"total":1651080,"percent":75}
+{"id":"aa11bb22cc33","parent_id":"valkey","text":"Verifying Checksum"}
 {"id":"c680e1a233ab","parent_id":"postgres","text":"Verifying Checksum"}
-{"id":"aa11bb22cc33","parent_id":"valkey","text":"Extracting","status":"3 s","current":3}
-{"id":"aa11bb22cc33","parent_id":"valkey","text":"Pull complete","percent":100}
+{"id":"aa11bb22cc33","parent_id":"valkey","text":"Download complete","percent":100}
 {"id":"c680e1a233ab","parent_id":"postgres","text":"Download complete","percent":100}
+{"id":"da0a1c98e295","parent_id":"valkey","text":"Extracting","status":"[========================\u003e                          ]  1.937MB/3.874MB","current":1936908,"total":3873817,"percent":49}
 {"id":"e46820fa2c6d","parent_id":"postgres","text":"Waiting"}
+{"id":"da0a1c98e295","parent_id":"valkey","text":"Extracting","status":"3 s","current":3}
 {"id":"e46820fa2c6d","parent_id":"postgres","text":"Downloading","status":"[============\u003e                                      ]  29.51MB/118.1MB","current":29513911,"total":118055647,"percent":24}
-{"id":"valkey","text":"Pulled"}
+{"id":"da0a1c98e295","parent_id":"valkey","text":"Pull complete","percent":100}
 {"id":"e46820fa2c6d","parent_id":"postgres","text":"Downloading","status":"[========================\u003e                          ]  59.03MB/118.1MB","current":59027823,"total":118055647,"percent":49}
+{"id":"aa11bb22cc33","parent_id":"valkey","text":"Extracting","status":"[========================\u003e                          ]  8.528MB/17.06MB","current":8527823,"total":17055647,"percent":49}
 {"id":"e46820fa2c6d","parent_id":"postgres","text":"Downloading","status":"[=====================================\u003e             ]  88.54MB/118.1MB","current":88541735,"total":118055647,"percent":74}
+{"id":"aa11bb22cc33","parent_id":"valkey","text":"Extracting","status":"3 s","current":3}
 {"id":"e46820fa2c6d","parent_id":"postgres","text":"Verifying Checksum"}
+{"id":"aa11bb22cc33","parent_id":"valkey","text":"Pull complete","percent":100}
 {"id":"e46820fa2c6d","parent_id":"postgres","text":"Download complete","percent":100}
 {"id":"da0a1c98e295","parent_id":"postgres","text":"Extracting","status":"[========================\u003e                          ]  1.937MB/3.874MB","current":1936908,"total":3873817,"percent":49}
 {"id":"da0a1c98e295","parent_id":"postgres","text":"Extracting","status":"3 s","current":3}
+{"id":"valkey","text":"Pulled"}
 {"id":"da0a1c98e295","parent_id":"postgres","text":"Pull complete","percent":100}
 {"id":"c680e1a233ab","parent_id":"postgres","text":"Extracting","status":"[=========================\u003e                         ]  825.5kB/1.651MB","current":825540,"total":1651080,"percent":50}
 {"id":"c680e1a233ab","parent_id":"postgres","text":"Extracting","status":"3 s","current":3}
