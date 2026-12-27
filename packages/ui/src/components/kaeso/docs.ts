@@ -197,11 +197,4 @@ export const docs = {
       showText: "Writes the status's name next to its code.",
     },
   },
-  UsageBreakdown: {
-    description: "Deprecated: the next minor release removes it. `ShareBar` with `tokens` shows the same.",
-    props: {
-      tokens: "Tokens by kind, as in `ShareBar`.",
-      loading: "Keeps the bar and the kinds of `tokens` in their places while the counts load.",
-    },
-  },
 } satisfies ComponentDocs;

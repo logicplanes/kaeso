@@ -1893,7 +1893,6 @@
   "The cross's accessible name. Defaults to \"Remove\" and the label in the provider's language.": "叉号的无障碍名称。默认为提供者所用语言的“移除”加标签文字。",
   "`md` in a field, a bar or on its own; `sm` in a row, or where there are many.": "`md` 用于字段、工具栏或单独使用；`sm` 用于行内或数量较多时。",
   "Deprecated: the next minor release removes it. A tag looks like what it does.": "已弃用：下一个次要版本将移除。标签的外观取决于它的作用。",
-  "Where it stands: on a page or in a field (`default`), in a button or on ink, in the color of the words beside it (`inherit`), or without a cap beside a label, as in a menu or a tooltip (`plain`). `onInk` is deprecated: the next minor release removes it.": "它所在的位置：页面上或输入框中（`default`）；按钮中或墨色表面上，使用旁边文字的颜色（`inherit`）；或不带键帽地放在标签旁，例如菜单或提示框中（`plain`）。`onInk` 已弃用：下一个次要版本将移除它。",
   "Shows whose something is, or who did it: a person, an organization, a project or a service account.": "显示某样东西属于谁或由谁完成：个人、组织、项目或服务账户。",
   "Beside the name it is decorative; pass it so, or the name is read twice.": "放在名称旁边时它只是装饰；请如此传入，否则名称会被读两遍。",
   "Alone it is a picture with the name as its text, and shows the name in a tooltip, to a finger with a tap. Where the name matters, write it.": "单独出现时，它是一张以名称为文本的图片，并在工具提示中显示名称；用手指时点按即可打开。名称重要的地方，请直接写出来。",
@@ -1944,7 +1943,6 @@
   "Beside a figure": "在数字旁",
   "What kind a tool is stands in a badge, how often it was called is text.": "工具属于哪一类用徽标表示，调用次数则是文本。",
   "Why it is there, in one sentence: shown in a tooltip under the pointer, by keyboard and with a tap, and read out after the word.": "用一句话说明原因：在指针悬停、键盘聚焦或点按时以工具提示显示，并在词语之后读出。",
-  "What it says about the thing: `neutral` its kind, `info` news, `success` that it worked, `warning` to look soon, `danger` that it failed or is gone. The word says the same. `outline` and `ink` are deprecated: the next minor release removes them.": "它说明了什么：`neutral` 表示类别，`info` 表示消息，`success` 表示已成功，`warning` 表示应尽快查看，`danger` 表示已失败或已不存在。文字表达同样的意思。`outline` 和 `ink` 已弃用：下一个次要版本将移除它们。",
   "`sm` beside text, `xs` in a small mark or a control of 24px, `lg` in a control of 48px and in a phone's menu.": "`sm` 用于文字旁，`xs` 用于小标记或 24px 的控件，`lg` 用于 48px 的控件和手机菜单。",
   "The text size: 14px, or 13px (`sm`) in a list's row, with a 14px icon.": "文字大小：14px；在列表行中为 13px（`sm`），图标为 14px。",
   "What the state means for whoever reads it. In a list or table the state every row should have is `neutral`, so the others stand out.": "这一状态对读者意味着什么。在列表或表格中，每一行本应处于的状态用 `neutral`，这样其他状态才会突出。",
@@ -1964,7 +1962,6 @@
   "In a sentence": "在句子中",
   "In a message": "在消息中",
   "Kaeso's errors and hints write a name between backticks. CodeText shows such a message.": "Kaeso 的错误和提示会把名称写在反引号之间。CodeText 用来显示这样的消息。",
-  "`cell` in a narrow table column, where only a short name stays whole. `box` is deprecated and drawn as `text`: the next minor release removes it.": "在较窄的表格列中使用 `cell`，只有短名称保持完整。`box` 已弃用，显示效果与 `text` 相同：下一个次要版本将移除它。",
   "Keeps it on one line however long it is, where a name must not come apart, such as in the first column of a table. Without it the length decides.": "无论多长都保持在一行，用于名称不能断开的地方，例如表格的第一列。不设置时由长度决定。",
   "Shows a long one in several lines instead of cutting it: on a page, in a sheet or a settings row, where a finger has no tooltip to open.": "让较长的词换行显示，而不是截断：用于页面、侧边面板或设置行，因为手指无法打开工具提示。",
   "Why it is so, in one sentence: a tooltip, a stop for the keyboard, and read out after the word. Not inside something one can press.": "为什么是这样，用一句话说明：显示为工具提示，可用键盘聚焦，并在该词之后读出。不要放在可以按下的元素里。",
@@ -2400,5 +2397,8 @@
   "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for bars and rows, `selector` for a filter that is on or off, `danger-secondary` for what opens the question before something is lost and `danger` for its answer, `link` inside a sentence. At the end of a section's heading or a settings row, a ghost or quiet button ends on the edge with its word or icon.": "`primary` 用于视图的唯一主要操作，`secondary` 用于其他操作，`ghost` 和 `quiet` 用于工具栏和行，`selector` 用于可开可关的筛选，`danger-secondary` 用于打开丢失数据前的确认，`danger` 用于确认本身，`link` 用于句子中。在分区标题或设置行的末尾，ghost 或 quiet 按钮以其文字或图标对齐边缘。",
   "The size and what it is for. A title that wraps has lines of about one length.": "字号及其用途。换行的标题各行长度大致相同。",
   "A day or a period: when a key expires, which days a chart shows.": "一天或一段时间：密钥何时过期、图表显示哪些天。",
-  "A time of day, for what happens daily": "一个时刻，用于每天发生的事"
+  "A time of day, for what happens daily": "一个时刻，用于每天发生的事",
+  "What it says about the thing: `neutral` its kind, `info` news, `success` that it worked, `warning` to look soon, `danger` that it failed or is gone. The word says the same.": "它说明了什么：`neutral` 表示类别，`info` 表示消息，`success` 表示已成功，`warning` 表示应尽快查看，`danger` 表示已失败或已不存在。文字表达同样的意思。",
+  "`cell` in a narrow table column, where only a short name stays whole.": "在较窄的表格列中使用 `cell`，只有短名称保持完整。",
+  "Where it stands: on a page or in a field (`default`), in a button or on ink, in the color of the words beside it (`inherit`), or without a cap beside a label, as in a menu or a tooltip (`plain`).": "它所在的位置：页面上或输入框中（`default`）；按钮中或墨色表面上，使用旁边文字的颜色（`inherit`）；或不带键帽地放在标签旁，例如菜单或提示框中（`plain`）。"
 }

@@ -6,7 +6,6 @@ import { RankList } from "./rank-list.js";
 import { Dialog } from "../dialog/dialog.js";
 import { MetricTabs } from "./metric-tabs.js";
 import { Delta } from "../stat/delta.js";
-import { Stat, StatGroup } from "../stat/stat.js";
 
 const tabs = [
   { id: "requests", label: "Requests", value: "59,415", change: { value: 0.17 }, detail: "vs. prior 30 days" },
@@ -99,11 +98,7 @@ describe("MetricTabs, with their figures", () => {
     expect(screen.getByRole("tablist")).not.toHaveAttribute("data-bare");
     vi.restoreAllMocks();
   });
-  const coloured = [
-    { ...tabs[0]!, trendColor: "var(--k-viz-1)" },
-    { ...tabs[1]!, trendColor: "var(--k-viz-2)" },
-    { ...tabs[2]!, trendColor: "var(--k-viz-4)" },
-  ];
+  const coloured = [tabs[0]!, tabs[1]!, tabs[2]!];
   const under = (tab: HTMLElement) => tab.querySelector<HTMLElement>("[data-line]");
   it("tells the chosen one by its strength and a line in ink, and by its role, whatever colour its curve has", () => {
     show({ items: coloured });
@@ -177,58 +172,10 @@ it("writes a change in points wherever a change can stand", () => {
   said();
   rerender(<MetricTabs aria-label="Metric" items={[tab]} value="errors" onValueChange={() => {}} />);
   said();
-  rerender(<MetricTabs orientation="vertical" aria-label="Metric" items={[tab]} value="errors" onValueChange={() => {}} />);
-  said();
   rerender(<MetricTabs figures aria-label="Metric" items={[tab]} value="errors" onValueChange={() => {}} />);
   said();
   rerender(<RankList aria-label="Projects" items={[{ id: "a", label: "Checkout", change }]} />);
   said();
-  rerender(
-    <StatGroup aria-label="Usage">
-      <Stat variant="tile" label="Error rate" value="0.6%" change={change} />
-    </StatGroup>,
-  );
-  said();
-});
-
-describe("MetricTabs, stacked", () => {
-  const trend = [
-    {
-      id: "requests",
-      label: "Requests",
-      value: "59,415",
-      change: { value: 0.17 },
-      detail: "vs. prior 30 days",
-      trend: [1, 3, 2],
-      trendLabel: "Requests per day",
-      trendColor: "var(--k-viz-1)",
-    },
-    { id: "tokens", label: "Tokens", value: "137.1M", trend: [4], trendLabel: "Tokens per day" },
-    { id: "errors", label: "Error rate", value: <b>0.7%</b>, change: { value: -0.2, better: "down" as const } },
-  ];
-  it("stacks each total with its trend and moves with the up and down keys", async () => {
-    const pick = vi.fn();
-    render(<MetricTabs aria-label="Metric to chart" orientation="vertical" items={trend} value="tokens" onValueChange={pick} controls="chart" />);
-    expect(screen.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
-    const requests = screen.getByRole("tab", { name: /Requests/ });
-    expect(requests).toHaveTextContent("Requests↑17% better59,415vs. prior 30 days");
-    expect(await screen.findByRole("img", { name: "Requests per day" })).toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: "Tokens per day" })).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Error rate/ })).toHaveTextContent("↓20% better");
-    fireEvent.keyDown(requests, { key: "ArrowDown" });
-    expect(pick).toHaveBeenLastCalledWith("tokens");
-    fireEvent.keyDown(requests, { key: "ArrowUp" });
-    expect(pick).toHaveBeenLastCalledWith("errors");
-    fireEvent.keyDown(requests, { key: "ArrowRight" });
-    expect(pick).toHaveBeenCalledTimes(2);
-  });
-  it("keeps each stacked total's place while it loads", () => {
-    render(<MetricTabs aria-label="Metric to chart" orientation="vertical" items={trend} value="requests" onValueChange={() => {}} loading />);
-    const requests = screen.getByRole("tab", { name: /Requests/ });
-    expect(requests).toHaveAttribute("aria-busy", "true");
-    expect(requests).not.toHaveTextContent("59,415");
-    expect(screen.queryByRole("img", { name: "Requests per day" })).not.toBeInTheDocument();
-  });
 });
 
 describe("Dashboard", () => {

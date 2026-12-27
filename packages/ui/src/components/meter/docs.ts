@@ -18,9 +18,6 @@ export const docs = {
       valueText:
         'What screen readers hear as the value when `valueLabel` is not plain text, such as a shortened figure with the exact one in a tooltip: "10,624,184 of 100,000,000".',
     },
-    deprecated: {
-      shape: "The next minor release removes it with the `gauge`, a half circle with the number in its middle; the bar says the same in less room.",
-    },
   },
   Progress: {
     description:

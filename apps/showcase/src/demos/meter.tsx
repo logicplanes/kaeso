@@ -213,14 +213,6 @@ export function States() {
           <Progress aria-label="Loading logs" />
         </div>
       </StateSection>
-      <StateSection title="Gauge, deprecated">
-        <div className="flex w-640 flex-wrap gap-32">
-          <Meter shape="gauge" aria-label="Monthly budget used" value={0.64} label="of $2,000.00 budget" valueLabel="$1,284.50" />
-          <Meter shape="gauge" aria-label="Tokens used" value={0.86} label="of 50M tokens" valueLabel="43M" />
-          <Meter shape="gauge" aria-label="Over" value={1.05} label="over budget" />
-          <Meter shape="gauge" aria-label="Nothing used" value={0} label="used" />
-        </div>
-      </StateSection>
     </>
   );
 }
