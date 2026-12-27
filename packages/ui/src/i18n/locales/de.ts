@@ -144,7 +144,6 @@ const de: Readonly<Record<string, string>> = {
   "decisionResponse.showFewer": "Weniger anzeigen",
   "decisionResponse.waiting": "Warten auf die Antworten",
   "decisionResponse.yes": "Ja",
-  "dialog.back": "Zurück",
   "dialog.close": "Schließen",
   "diffView.added": "Hinzugefügt",
   "diffView.copy": "Änderungen kopieren",

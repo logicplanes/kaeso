@@ -35,7 +35,6 @@ export const docs = {
       footerStart:
         "What else can be done, at the foot's start: Remove limit, Use recommended. With `submitLabel` it has a row of its own on a phone, over the two answers.",
       toolbar: "Controls that stay under the title while the body scrolls, such as a search over the list below; a hairline shows once the body is scrolled.",
-      headerStart: "Leave it out: it held LayerDialog's way back, which a StepDialog has at its foot. The next minor release removes it.",
       hideClose: "Hide the close circle (rare).",
       inline: "Render without a portal and backdrop, for documentation and state matrices.",
       onOpenChange: "Called when it opens or closes.",
@@ -60,29 +59,6 @@ export const docs = {
     props: {
       children: "The component that keeps the flow's state and renders the dialog with the same `open`.",
       open: "Whether the dialog inside is open; pass the value its `open` gets.",
-    },
-  },
-  LayerDialog: {
-    description:
-      "Deprecated: the next minor release removes it. A StepDialog whose steps aren't counted does the same, with `step` for the layer shown. A stacked dialog: a second layer slides over the first (add model → review values); Back returns, and Escape closes the dialog from any layer. The layers below stay as they were. Back, the title and the close circle stand on one line, with Back from the second layer on. Moving to a layer puts the focus on its first field, or its primary action; Back returns it to the control that opened the layer, scrolled where it was. Enter in a single-line field and ⌘/Ctrl+Enter call onSubmit on every layer.",
-    props: {
-      busy: "Keeps the dialog open while work it started is underway: Escape, a press outside, the close circle, Dialog.Close, Enter and ⌘Enter do nothing, so a request is never abandoned or sent twice.",
-      defaultOpen: "Whether it starts open, when the component keeps its own state.",
-      hideClose: "Hide the close circle (rare).",
-      inline: "Render without a portal and backdrop, for documentation and state matrices.",
-      layer: "The visible layer; layers above the first slide over it.",
-      layers:
-        "The layers, each with its title, content and footer, and optionally a toolbar and a footer start; one shows at a time, and the ones below it stay mounted and hidden.",
-      onLayerChange: "Called with the index of the layer shown.",
-      onOpenChange: "Called when it opens or closes.",
-      onSubmit: "Enter in a single-line field and ⌘/Ctrl+Enter call this on every layer; pass the action of the layer shown.",
-      open: "Whether it is open, when you control it.",
-      persistent:
-        "A press outside doesn't close it, for forms that would lose what was typed; Escape and the close circle still do. A StepDialog decides it itself, see its `unsaved`.",
-      size: "The dialog's width.",
-      unsaved:
-        "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.",
-      trigger: "The trigger, a single element.",
     },
   },
   StepDialog: {

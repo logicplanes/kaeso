@@ -997,9 +997,6 @@
   &[data-side="left"] {
     --k-away: translateX(-16px);
   }
-  &[data-side="bottom"] {
-    --k-away: translateY(16px);
-  }
 }
 @utility indicator-motion {
   transition-property: transform, width, height, translate, left, top, background-color;
@@ -2632,9 +2629,6 @@
 /* One beside a list leaves it half of the window. */
 @utility sheet-inspector {
   --k-sheet-most: max(480px, 50vw);
-}
-@utility sheet-limits-y {
-  max-height: calc(100dvh - 64px);
 }
 /* The search window: as high for one result as for many, so its head stands still in the middle of the window while someone types. */
 @utility palette-room {

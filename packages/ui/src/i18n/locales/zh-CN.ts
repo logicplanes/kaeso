@@ -144,7 +144,6 @@ const zhCN: Readonly<Record<string, string>> = {
   "decisionResponse.showFewer": "收起",
   "decisionResponse.waiting": "正在等待回答",
   "decisionResponse.yes": "是",
-  "dialog.back": "返回",
   "dialog.close": "关闭",
   "diffView.added": "新增",
   "diffView.copy": "复制差异",

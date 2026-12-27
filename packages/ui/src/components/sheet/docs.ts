@@ -15,7 +15,6 @@ export const docs = {
         "`false` keeps the page behind interactive, for an inspector: a press on the page leaves the sheet open, so the next row can fill it; Escape and the close circle close it. It leaves the page half of the window.",
       onOpenChange: "Called when it opens or closes.",
       open: "Whether it is open, when you control it.",
-      side: "Leave it out: every sheet comes from the right. The next minor release removes it.",
       size: "The sheet's width: `sm` for a few facts, `md` for a key or a member, `lg` for a request.",
       subtitle:
         "The line under the title that tells it from others of the same name, shown whole. Text is set in mono, for an id such as `req_01J…`; anything else, such as a `KeyDisplay`, as it is.",

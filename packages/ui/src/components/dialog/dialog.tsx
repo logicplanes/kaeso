@@ -29,7 +29,6 @@ import { useUiText } from "../../i18n/context.js";
 import { Button } from "../button/button.js";
 import { Input } from "../input/input.js";
 import { initialDialogControl } from "./focus.js";
-import { pageSlot, usePages } from "./pages.js";
 import { DIALOG_ANSWERS, refusal, useRefused } from "./foot.js";
 import { isTouch, useNoKeyboardYet } from "../../utils/keyboard-field.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
@@ -135,8 +134,6 @@ export interface DialogProps {
   footerStart?: ReactNode | undefined;
   onSubmit?: (() => void) | undefined;
   hideClose?: boolean | undefined;
-  /** @deprecated The next minor release removes it with LayerDialog; a StepDialog has its way back at the foot. */
-  headerStart?: ReactNode | undefined;
   className?: string | undefined;
   inline?: boolean | undefined;
   persistent?: boolean | undefined;
@@ -158,7 +155,6 @@ function DialogFrame({
   tone,
   onSubmit,
   hideClose,
-  headerStart,
   size = "md",
   className,
   inline,
@@ -236,11 +232,6 @@ function DialogFrame({
                 scrolled && !toolbar && !fades && "hairline-b-strong",
               )}
             >
-              {headerStart && (
-                <span data-dialog-start="" className="-ms-8 -me-8 -my-4 flex h-32 min-w-0 items-center">
-                  {headerStart}
-                </span>
-              )}
               <Title
                 className={cn(
                   "min-w-0",
@@ -588,97 +579,3 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
   );
 });
 AlertDialog.displayName = "AlertDialog";
-
-export const KAESO_LAYER_DIALOG_VARIANTS = KAESO_DIALOG_VARIANTS;
-export const KAESO_LAYER_DIALOG_DEFAULT_VARIANTS = KAESO_DIALOG_DEFAULT_VARIANTS;
-
-export interface DialogLayer {
-  title: ReactNode;
-  description?: ReactNode | undefined;
-  toolbar?: ReactNode | undefined;
-  content: ReactNode;
-  footer?: ReactNode | undefined;
-  footerStart?: ReactNode | undefined;
-}
-
-export interface LayerDialogProps extends Omit<
-  DialogProps,
-  "title" | "description" | "children" | "toolbar" | "footer" | "footerStart" | "headerStart" | "submitLabel" | "blockedReason" | "tone"
-> {
-  layers: DialogLayer[];
-  layer?: number | undefined;
-  onLayerChange?: ((layer: number) => void) | undefined;
-}
-
-/** @deprecated The next minor release removes it: a StepDialog with `step` and without `counted` leads from a list to what was chosen. */
-export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function LayerDialog(
-  { layers, layer, onLayerChange, ...props },
-  ref,
-) {
-  const [inner, setInner] = useState(0);
-  const t = useUiText();
-  const wanted = layer ?? inner;
-  const index = wanted > 0 && wanted < layers.length ? wanted : 0;
-  const { enter, sections, remember } = usePages(index);
-  const go = (i: number) => {
-    if (props.busy) return;
-    if (layer === undefined) setInner(i);
-    onLayerChange?.(i);
-  };
-  const stack = layers.slice(0, index + 1);
-  const current = stack[index];
-  if (!current) return null;
-  const slot = (of: (l: DialogLayer) => ReactNode) =>
-    pageSlot(
-      stack.map((l, i) => [i, of(l)]),
-      index,
-      remember,
-    );
-  return (
-    <PageSlots value={{ toolbar: !!current.toolbar, footerStart: !!current.footerStart }}>
-      <DialogPage value={index}>
-        <Dialog
-          ref={ref}
-          {...props}
-          title={current.title}
-          description={current.description}
-          toolbar={slot((l) => l.toolbar)}
-          footerStart={slot((l) => l.footerStart)}
-          footer={current.footer ? slot((l) => l.footer) : undefined}
-          headerStart={
-            index > 0 ? (
-              <Button
-                variant="quiet"
-                size="sm"
-                key="back"
-                data-enter="forward"
-                icon={icons.chevronLeft}
-                aria-label={t("dialog.back", "Back")}
-                onClick={() => go(index - 1)}
-                disabled={!!props.busy}
-                className="animate-layer-in"
-              />
-            ) : null
-          }
-        >
-          {stack.map((l, i) => (
-            <div
-              data-dialog-layer=""
-              key={i}
-              ref={(el) => {
-                sections.current[i] = el;
-              }}
-              hidden={i !== index}
-              {...(i === index && enter ? { "data-enter": enter } : {})}
-              className="animate-layer-in"
-              onFocus={remember(i)}
-            >
-              {l.content}
-            </div>
-          ))}
-        </Dialog>
-      </DialogPage>
-    </PageSlots>
-  );
-});
-LayerDialog.displayName = "LayerDialog";

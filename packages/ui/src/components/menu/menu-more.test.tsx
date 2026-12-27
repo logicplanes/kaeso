@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createRef } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ContextMenu, Menu } from "./menu.js";
+import { Menu } from "./menu.js";
 
 describe("Menu parts", () => {
   it("checks items, chooses radios, opens a submenu and shows a header", async () => {
@@ -79,14 +79,16 @@ describe("Menu parts", () => {
   it("opens a context menu on a right click", async () => {
     const onOpenChange = vi.fn();
     render(
-      <ContextMenu onOpenChange={onOpenChange}>
-        <ContextMenu.Trigger className="block">
-          <div>Row</div>
-        </ContextMenu.Trigger>
-        <ContextMenu.Content header={<span>production</span>} footer={<span>Right-click actions</span>}>
-          <ContextMenu.Item>Copy id</ContextMenu.Item>
-        </ContextMenu.Content>
-      </ContextMenu>,
+      <Menu openOn="context" onOpenChange={onOpenChange}>
+        <Menu.Trigger>
+          <div className="block">
+            <div>Row</div>
+          </div>
+        </Menu.Trigger>
+        <Menu.Content header={<span>production</span>} footer={<span>Right-click actions</span>}>
+          <Menu.Item>Copy id</Menu.Item>
+        </Menu.Content>
+      </Menu>,
     );
     fireEvent.contextMenu(screen.getByText("Row"));
     expect(await screen.findByRole("menuitem", { name: "Copy id" })).toBeInTheDocument();
@@ -104,11 +106,13 @@ describe("Menu part refs", () => {
       <>
         <Menu.Separator ref={separator} />
         <Menu.Header ref={header} name="Ada Lovelace" email="owner@example.com" />
-        <ContextMenu>
-          <ContextMenu.Trigger ref={area}>
-            <span>production</span>
-          </ContextMenu.Trigger>
-        </ContextMenu>
+        <Menu openOn="context">
+          <Menu.Trigger>
+            <div ref={area}>
+              <span>production</span>
+            </div>
+          </Menu.Trigger>
+        </Menu>
       </>,
     );
     expect(separator.current).toBe(screen.getByRole("separator"));

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { phone } from "../../test/phone.js";
 import { AlertDialog, Dialog } from "../components/dialog/index.js";
 import { Button } from "../components/button/index.js";
-import { ContextMenu, Menu } from "../components/menu/index.js";
+import { Menu } from "../components/menu/index.js";
 import { Popover } from "../components/popover/index.js";
 import { Select } from "../components/select/index.js";
 import { Field } from "../components/field/index.js";
@@ -174,14 +174,16 @@ describe("a layer on a phone", () => {
 
   it("opens a row's menu without a name of its own", async () => {
     render(
-      <ContextMenu>
-        <ContextMenu.Trigger>
-          <button type="button">checkout-web</button>
-        </ContextMenu.Trigger>
-        <ContextMenu.Content>
-          <ContextMenu.Item>Archive</ContextMenu.Item>
-        </ContextMenu.Content>
-      </ContextMenu>,
+      <Menu openOn="context">
+        <Menu.Trigger>
+          <div>
+            <button type="button">checkout-web</button>
+          </div>
+        </Menu.Trigger>
+        <Menu.Content>
+          <Menu.Item>Archive</Menu.Item>
+        </Menu.Content>
+      </Menu>,
     );
     fireEvent.contextMenu(screen.getByRole("button", { name: "checkout-web" }));
     await screen.findByRole("menu");

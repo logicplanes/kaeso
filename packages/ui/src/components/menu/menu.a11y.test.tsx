@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ContextMenu, Menu } from "./menu.js";
+import { Menu } from "./menu.js";
 
 describe("Menu items for a screen reader", () => {
   it("names an item by its label alone and describes it by its hint and shortcut", async () => {
@@ -59,15 +59,17 @@ describe("Menu items for a screen reader", () => {
   });
 });
 
-describe("ContextMenu from the keyboard", () => {
+describe("A context menu from the keyboard", () => {
   it("makes an area with nothing focusable in it a focus stop, and gives the focus back to it on Escape", async () => {
     render(
-      <ContextMenu>
-        <ContextMenu.Trigger>Right-click this request</ContextMenu.Trigger>
-        <ContextMenu.Content header="req_01JAR4X2KQ">
-          <ContextMenu.Item>Copy request id</ContextMenu.Item>
-        </ContextMenu.Content>
-      </ContextMenu>,
+      <Menu openOn="context">
+        <Menu.Trigger>
+          <div>Right-click this request</div>
+        </Menu.Trigger>
+        <Menu.Content header="req_01JAR4X2KQ">
+          <Menu.Item>Copy request id</Menu.Item>
+        </Menu.Content>
+      </Menu>,
     );
     const area = screen.getByText("Right-click this request");
     expect(area).toHaveAttribute("tabindex", "0");
@@ -82,30 +84,34 @@ describe("ContextMenu from the keyboard", () => {
 
   it("leaves the focus order alone when the area holds a row that a roving focus took out of the tab order", () => {
     render(
-      <ContextMenu>
-        <ContextMenu.Trigger>
-          <div role="row" tabIndex={-1}>
-            ci-runner
+      <Menu openOn="context">
+        <Menu.Trigger>
+          <div>
+            <div role="row" tabIndex={-1}>
+              ci-runner
+            </div>
           </div>
-        </ContextMenu.Trigger>
-        <ContextMenu.Content>
-          <ContextMenu.Item>Copy key id</ContextMenu.Item>
-        </ContextMenu.Content>
-      </ContextMenu>,
+        </Menu.Trigger>
+        <Menu.Content>
+          <Menu.Item>Copy key id</Menu.Item>
+        </Menu.Content>
+      </Menu>,
     );
     expect(screen.getByRole("row", { name: "ci-runner" }).parentElement).not.toHaveAttribute("tabindex");
   });
 
   it("leaves the focus order alone when the area holds a focusable row", () => {
     render(
-      <ContextMenu>
-        <ContextMenu.Trigger>
-          <button type="button">POST /v1/messages</button>
-        </ContextMenu.Trigger>
-        <ContextMenu.Content>
-          <ContextMenu.Item>Copy request id</ContextMenu.Item>
-        </ContextMenu.Content>
-      </ContextMenu>,
+      <Menu openOn="context">
+        <Menu.Trigger>
+          <div>
+            <button type="button">POST /v1/messages</button>
+          </div>
+        </Menu.Trigger>
+        <Menu.Content>
+          <Menu.Item>Copy request id</Menu.Item>
+        </Menu.Content>
+      </Menu>,
     );
     expect(screen.getByRole("button", { name: "POST /v1/messages" }).parentElement).not.toHaveAttribute("tabindex", "0");
   });
