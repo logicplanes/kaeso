@@ -10,7 +10,7 @@ The guides follow the order a new team needs them: providers, models and keys fi
 
 ## Find your way around the console
 
-The sidebar has two parts. The narrow rail leads to the console's areas: **Home** for the organization, **Project** for the project you were in last, and **Organization settings**. Each opens where you left it. The organization's picture at the top switches organization, and **Search** under it opens the command palette. At the foot are the documentation and your picture, whose menu opens your **Account** and, for instance admins, **Instance**.
+The sidebar has two parts. The narrow rail leads to the console's areas: **Home** for the organization, **Project** for the project you were in last, and **Organization settings**. Each opens where you left it. **Search**, under **Home**, opens the command palette. The organization's picture at the top switches organization. At the foot are the documentation and your picture, whose menu opens your **Account** and, for instance admins, **Instance**.
 
 The panel beside it lists the pages of the area you are in; rest the pointer on another area to see its pages without leaving yours. **Home** holds the organization's own pages and its projects. With more than 20 projects, it lists the five you opened last in this browser, and all of them behind **All projects**. A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings. The project's name above them switches to another project and keeps the page. The **+** beside a heading creates what belongs under it.
 
