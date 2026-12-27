@@ -89,7 +89,7 @@ final class WindowHarness {
     }
 
     func installMenuBar() {
-        instanceMenu = InstanceMenu(store: store, window: controller)
+        instanceMenu = InstanceMenu(store: store, locals: LocalInstances(store: store, host: LocalHost(commands: NoCommands())), window: controller)
         instanceMenu.current = { [unowned self] in self.controller.currentPage?.instance.id }
         instanceMenu.open = { [unowned self] id in self.commands.openedInstances.append(id); self.controller.show(id) }
         bar = MainMenu.build(app: commands, window: controller, instances: instanceMenu.menu)

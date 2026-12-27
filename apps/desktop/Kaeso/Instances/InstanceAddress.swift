@@ -56,7 +56,11 @@ enum InstanceAddress {
             let secondLevel = meaningful.count >= 3 && shortSuffixes.contains(pair)
             name = meaningful[meaningful.count - (secondLevel ? 3 : 2)]
         }
-        return name
+        return title(of: name)
+    }
+
+    static func title(of name: String) -> String {
+        name
             .split(whereSeparator: { $0 == "-" || $0 == "_" })
             .map { $0.prefix(1).uppercased() + $0.dropFirst() }
             .joined(separator: " ")

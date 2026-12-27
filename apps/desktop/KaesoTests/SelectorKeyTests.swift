@@ -28,7 +28,7 @@ final class SelectorKeyTests: XCTestCase {
         for index in 0..<count {
             store.add(url: URL(string: "https://kaeso-\(index).example.com")!, name: "Instance \(index + 1)")
         }
-        model = SelectorModel(store: store)
+        model = SelectorModel(store: store, locals: LocalInstances(store: store, host: LocalHost(commands: NoCommands())))
         model.pointerLocation = { .zero }
         model.probe = InstanceProbe(session: ProbeURLProtocol.session(), timeout: 5)
         model.open = { [unowned self] in self.opened.append($0) }

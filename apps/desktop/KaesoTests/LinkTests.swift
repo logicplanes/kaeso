@@ -7,7 +7,7 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(AppDelegate.documentation.absoluteString, "https://docs.kaeso.app/console/desktop-app")
         XCTAssertEqual(AppDelegate.repository.absoluteString, "https://github.com/logicplanes/kaeso")
         XCTAssertEqual(SelectorModel.demo.absoluteString, "https://demo.kaeso.app")
-        XCTAssertEqual(SelectorModel.installGuide.absoluteString, "https://docs.kaeso.app/self-hosting/installation")
+        XCTAssertEqual(SetupModel.guide.absoluteString, "https://docs.kaeso.app/self-hosting/installation")
     }
 
     func testAnAddressThatDoesntReadFallsBackInsteadOfCrashing() {

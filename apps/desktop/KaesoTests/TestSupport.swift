@@ -80,3 +80,10 @@ final class ProbeURLProtocol: URLProtocol {
 }
 
 func url(_ text: String) -> URL { URL(string: text)! }
+
+// A Mac without a `kaeso` command: every request ends without an answer.
+struct NoCommands: LocalCommands {
+    func start(_ request: HelperRequest) -> LocalRun {
+        LocalRun(output: AsyncThrowingStream { $0.finish(throwing: HelperProblem.unreachable) }, cancel: {})
+    }
+}

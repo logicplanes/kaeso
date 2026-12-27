@@ -200,7 +200,7 @@ Between releases, a gateway built from `dev` shows the last release's page. CI s
 
 ## The app for Mac
 
-The Release workflow's **App for Mac** job builds the [Kaeso app for Mac](../console/desktop-app.md) from the tag on a macOS runner, with `apps/desktop/scripts/package.sh`. It signs the app with a Developer ID and the hardened runtime, has Apple notarize it, and staples the ticket to the app and to `Kaeso-X.Y.Z.dmg`. For a stable release, `apps/desktop/scripts/appcast.sh` then signs the disk image for Sparkle, the app's updater, and writes `appcast.xml` with the GitHub release's notes, which the app shows to people who chose to be asked before an update installs. **Attest the app for Mac** records the disk image's build provenance, and **GitHub release** waits for both jobs and puts the disk image and `appcast.xml` on the release with everything else: a published release takes no more files.
+The Release workflow's **App for Mac** job builds the [Kaeso app for Mac](../console/desktop-app.md) from the tag on a macOS runner, with `apps/desktop/scripts/package.sh`. The app brings the [`kaeso` command](#the-kaeso-command) along, so the job waits for the **CLI** jobs and puts their two archives for macOS into it, as one file for both processors (`apps/desktop/scripts/command.sh`). It signs the app with a Developer ID and the hardened runtime, has Apple notarize it, and staples the ticket to the app and to `Kaeso-X.Y.Z.dmg`. For a stable release, `apps/desktop/scripts/appcast.sh` then signs the disk image for Sparkle, the app's updater, and writes `appcast.xml` with the GitHub release's notes, which the app shows to people who chose to be asked before an update installs. **Attest the app for Mac** records the disk image's build provenance, and **GitHub release** waits for both jobs and puts the disk image and `appcast.xml` on the release with everything else: a published release takes no more files.
 
 Installed apps read `appcast.xml` from the latest release, which a pre-release never is. A pre-release gets its disk image without `appcast.xml`, so no app offers it as an update. A stable release that ships without the app keeps the `appcast.xml` of the release before it, so installed apps always find their feed.
 
@@ -271,7 +271,7 @@ spctl -a -vv /Volumes/Kaeso/Kaeso.app
 xcrun stapler validate /Volumes/Kaeso/Kaeso.app
 ```
 
-`apps/desktop/scripts/package.sh` without settings builds the same disk image on your Mac, signed ad hoc and not notarized, and `--help` lists its settings.
+`apps/desktop/scripts/package.sh` without settings builds the same disk image on your Mac, signed ad hoc and not notarized. It builds the `kaeso` command from the checkout for this Mac's processor alone; `KAESO_CLI` names a folder with a release's archives to take instead. `--help` lists its settings.
 
 ## The app for Windows and Linux
 
