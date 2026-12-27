@@ -56,7 +56,7 @@ export function createTops() {
 export interface FrameContext {
   openNav: () => void;
   closeNav: () => void;
-  /** Takes back a phone's menu that moves already and isn't open yet. */
+  /** Takes back a phone's menu that is in sight and isn't open yet. */
   coming: RefObject<(() => void) | null>;
   /** The button that opened the navigation, which gets the focus back when it closes. */
   toggle: RefObject<HTMLButtonElement | null>;

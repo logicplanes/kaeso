@@ -10,15 +10,8 @@ const STRETCH = 40;
 const RECENT = 100;
 const FRAME = 17;
 
-/** Drags `el` toward its edge and dismisses it there; with `handle`, only a drag that starts on it counts, so the rest scrolls. `onDrag` hears how far it is out, from 0 to 1, and null once the finger lifts. */
-export function useSwipeDismiss(
-  el: HTMLElement | null,
-  side: "left" | "right" | "bottom",
-  onDismiss: () => void,
-  enabled = true,
-  handle?: string,
-  onDrag?: (out: number | null) => void,
-) {
+/** Drags `el` toward its edge and dismisses it there; with `handle`, only a drag that starts on it counts, so the rest scrolls. */
+export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right" | "bottom", onDismiss: () => void, enabled = true, handle?: string) {
   useEffect(() => {
     if (!el || !enabled) return;
     const toward = side === "left" ? -1 : 1;
@@ -59,11 +52,9 @@ export function useSwipeDismiss(
     const place = (offset: number) => {
       const out = offset * toward > 0 ? offset : (offset * STRETCH) / (STRETCH + Math.abs(offset));
       el.style.transform = move(`${out}px`);
-      onDrag?.(Math.min(1, Math.max(0, (offset * toward) / (down ? el.offsetHeight : el.offsetWidth))));
     };
     const reset = () => {
       pointer = null;
-      if (dragging) onDrag?.(null);
       dragging = false;
       el.removeAttribute("data-swiping");
     };
@@ -128,5 +119,5 @@ export function useSwipeDismiss(
       if (dragging) el.style.transform = "";
       reset();
     };
-  }, [el, side, onDismiss, enabled, handle, onDrag]);
+  }, [el, side, onDismiss, enabled, handle]);
 }

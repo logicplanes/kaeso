@@ -1,4 +1,5 @@
 import {
+  Fragment,
   createContext,
   forwardRef,
   useContext,
@@ -41,7 +42,7 @@ export interface PhoneNavProps extends HTMLAttributes<HTMLElement> {
   search?: ReactNode | undefined;
   /** At the foot, in the thumb's reach: the `PhoneNav.Area`s. */
   areas?: ReactNode | undefined;
-  /** Names what the list shows, such as the area: another one arrives instead of changing in place. */
+  /** Names what the list shows, such as the area: another one is built anew and starts at its own top. */
   shows?: string | undefined;
   /** What the search found, in words, for screen readers: said once typing rests. */
   said?: string | undefined;
@@ -98,9 +99,7 @@ const Root = forwardRef<HTMLElement, PhoneNavProps>(function PhoneNav({ place, s
         data-phone-nav-list=""
         className="relative min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-y-auto overscroll-contain pb-16 scroll-fade-y scrollbar-quiet"
       >
-        <div key={shows} className="area-motion">
-          {children}
-        </div>
+        <Fragment key={shows}>{children}</Fragment>
       </div>
       {areas && (
         <div ref={row} data-phone-nav-areas="" className="flex h-52 shrink-0 items-stretch px-8 hairline-t-strong">
@@ -335,7 +334,7 @@ export interface PhoneNavAreaProps {
 const Area = forwardRef<HTMLElement, PhoneNavAreaProps>(function PhoneNavArea({ label, icon, avatar, href, onClick, active = false, mark }, ref) {
   const t = useUiText();
   const className = cn(
-    "relative flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-2 rounded-sidebar transition-control focus-ring-inset",
+    "relative flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-2 rounded-sidebar focus-ring-inset",
     active ? "text-fg" : "text-fg-tertiary active:text-fg",
   );
   // The word under the picture may leave, so what is read stands beside it.

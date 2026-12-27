@@ -781,7 +781,7 @@ describe("the page's own bar in a small window", () => {
     expect(screen.getByRole("tablist").closest("[data-page-bar]")).not.toBeNull();
   });
 
-  it("sends in a menu that waits beside the screen with the tap, and opens it on the way", async () => {
+  it("shows a menu that waits beside the screen with the tap, and opens it right after", async () => {
     phone();
     render(
       <Sidebar.Provider shortcut={false}>
@@ -807,7 +807,7 @@ describe("the page's own bar in a small window", () => {
     expect(await screen.findByRole("dialog", { name: "Navigation" })).toBe(menu);
   });
 
-  it("takes a menu back that moves already when the button is pressed again at once, and sends it in with a third press", async () => {
+  it("takes a menu back that isn't open yet when the button is pressed again at once, and shows it with a third press", async () => {
     phone();
     render(
       <Sidebar.Provider shortcut={false}>

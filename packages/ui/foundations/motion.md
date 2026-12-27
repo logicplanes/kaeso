@@ -4,7 +4,7 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 
 ## When to animate
 
-- **How often decides.** Something people do many times a day, or from the keyboard, happens at once: the command palette, shortcuts such as `[` for the sidebar, Escape, Enter on a focused trigger. A popup opened or closed from the keyboard appears and goes without motion (Base UI's `data-instant`, and dialogs and sheets while the last input was a key). The command palette also keeps one height while its results change, so nothing moves between two letters.
+- **How often decides.** Something people do many times a day, or from the keyboard, happens at once: the command palette, shortcuts such as `[` for the sidebar, Escape, Enter on a focused trigger. So does the menu that fills a phone's screen: it is there and gone in one frame, another area's pages change in one, and the page behind it holds still. A popup opened or closed from the keyboard appears and goes without motion (Base UI's `data-instant`, and dialogs and sheets while the last input was a key). The command palette also keeps one height while its results change, so nothing moves between two letters.
 - **Every animation has a job:** feedback that a press landed, where a popup or sheet came from, that a value or a state changed. Nothing moves for its own sake.
 - **Only `transform` and `opacity`**, and the height of a collapsible. Width, height, margins and positions change at once; whatever has to travel is drawn in place with a transform. A sidebar that collapses changes the page's layout once and slides the sidebar and the page on the compositor; `AppFrame`'s page follows by itself, and a page beside a `Sidebar` in a layout of your own marks its column with `data-sidebar-follows`.
 - **Interruptible.** Anything that can reverse halfway uses transitions or the Web Animations API, starting from where it is, never a keyframe that restarts.
@@ -19,7 +19,6 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 | `--k-duration-overlay`, `--k-duration-close-overlay` | Menus, popovers and tooltips opening, closing                         |
 | `--k-duration-dialog`, `--k-duration-close-dialog`   | Dialogs opening, closing                                              |
 | `--k-duration-sheet`, `--k-duration-close-sheet`     | Sheets opening, closing; the sidebar sliding in and out               |
-| `--k-duration-screen`, `--k-duration-close-screen`   | A phone's navigation arriving over the whole screen, leaving          |
 | `--k-duration-toast-in`, `--k-duration-toast-out`    | A toast arriving, leaving                                             |
 | `--k-duration-indicator`                             | Tab and segment indicators, the switch thumb                          |
 | `--k-duration-disclosure`                            | A collapsible opening; it closes in four fifths of it                 |

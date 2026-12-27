@@ -445,7 +445,9 @@ export const motion = {
     dialog: 200,
     "close-sheet": 200,
     sheet: 260,
+    /** @deprecated A phone's menu opens and closes at once; goes with the next minor release. */
     "close-screen": 200,
+    /** @deprecated A phone's menu opens and closes at once; goes with the next minor release. */
     screen: 240,
     "toast-in": 220,
     "toast-out": 160,

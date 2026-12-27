@@ -20,6 +20,7 @@ import { anyLegalLink } from "./legal-links";
 import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
 import { usePinnedProjects } from "./pins";
 import { useProjectPages } from "./project-pages";
+import { useLeaveAtOnce } from "./shown-place";
 import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages, type SettingsPage } from "./settings-pages";
 import { openFeedback, RECENT_ICON, useShownRecent, useSignOut, useSwitchProject } from "./sidebar-menus";
 
@@ -76,6 +77,7 @@ export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
   const [said, setSaid] = useState("");
   // Closed, it stands ready where the person is, so opening it has nothing left to build.
   const { open, close } = useNavigationSheet();
+  const leave = useLeaveAtOnce(open);
   if (!open && (shown !== area || elsewhere || query)) {
     setShown(area);
     setElsewhere(false);
@@ -121,6 +123,9 @@ export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
       aria-label={t("shell.sidebar", "Console")}
       said={said}
       shows={searching ? "found" : elsewhere ? "elsewhere" : shown}
+      onClickCapture={(e) => {
+        if ((e.target as HTMLElement).closest("a[href], [data-leaves-navigation]")) leave();
+      }}
       place={
         shown === "account" || !org ? (
           <PhoneNav.Place avatar={picture(24)}>{session.user.name}</PhoneNav.Place>
@@ -156,6 +161,7 @@ export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
           onSubmit={() => {
             const found = first.current;
             if (!found) return;
+            if (!found.stays) leave();
             found.open();
             if (!found.stays) close();
           }}

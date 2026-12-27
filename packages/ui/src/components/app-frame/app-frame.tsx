@@ -126,7 +126,6 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         data-frame-nav={railed ? (wide ? "sidebar" : "phone") : undefined}
         // What only the frame's bar can show keeps that bar on every page.
         data-keeps-bar={phoneLead || phoneActions ? "" : undefined}
-        data-nav-open={phoneScreen && navOpen ? "" : undefined}
         className={cn("relative isolate flex w-full overflow-hidden text-fg frame-ground", KAESO_APP_FRAME_VARIANTS.fill[fill].classes, className)}
       >
         <SkipLink target={mainId} />
@@ -168,10 +167,10 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
 });
 Root.displayName = "AppFrame";
 
-// A phone's menu that waits beside the screen starts to move with the tap, and React opens it on the way: its work takes a
-// slow phone longer than a finger should wait for an answer. Gives what takes it back, or null where there was none to send.
+// A phone's menu that waits beside the screen is there with the tap, and React opens it right after: its work takes a slow
+// phone longer than a finger should wait for an answer. Gives what takes it back, or null where there was none to show.
 function sendIn(open: () => void): (() => void) | null {
-  const menu = document.querySelector<HTMLElement>("[data-nav-sheet][data-built][data-waiting]");
+  const menu = document.querySelector<HTMLElement>("[data-nav-sheet][data-waiting]");
   if (!menu) return null;
   menu.style.transform = "";
   menu.setAttribute("data-entering", "");
