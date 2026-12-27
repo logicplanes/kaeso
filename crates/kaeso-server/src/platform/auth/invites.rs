@@ -40,7 +40,7 @@ pub struct InviteInfo {
     pub email: String,
     #[doc = "The org role it gives; `null` for an invitation to the install."]
     pub role: Option<crate::platform::grants::RoleRef>,
-    #[doc = "Deprecated: the org role's built-in name, `custom` for a custom role."]
+    #[doc = "Deprecated: the org role's built-in name, `custom` for a custom role. Removed in 0.13.0."]
     #[schema(deprecated)]
     pub preset: Option<String>,
     #[doc = "Whether an account with this address exists (then sign in to accept)."]
