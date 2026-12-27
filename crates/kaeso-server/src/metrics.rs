@@ -3,6 +3,7 @@ use axum::extract::State;
 use axum::routing::get;
 use metrics::{Unit, describe_counter, describe_gauge, describe_histogram};
 use metrics_exporter_prometheus::PrometheusHandle;
+use tokio_util::sync::CancellationToken;
 
 // A provider's series, registered on first use: registering one looks its name and labels up in
 // the recorder each time, which every finished request did for each of these. Each handle is made
@@ -399,6 +400,25 @@ impl UpdateAvailable {
     }
 }
 
+const UPKEEP_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Runs the recorder's upkeep until the server stops. The recorder keeps every duration it is given
+/// until a scrape or its upkeep counts it into a bucket, and nothing may ever scrape an install.
+pub fn spawn_upkeep(run: impl Fn() + Send + Sync + 'static, shutdown: CancellationToken) {
+    let run = std::sync::Arc::new(run);
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                () = shutdown.cancelled() => return,
+                () = tokio::time::sleep(UPKEEP_EVERY) => {}
+            }
+            let run = std::sync::Arc::clone(&run);
+            // A millisecond of work at 8,000 requests a second, so on no request's thread.
+            drop(tokio::task::spawn_blocking(move || run()).await);
+        }
+    });
+}
+
 pub fn router(handle: PrometheusHandle) -> Router {
     Router::new()
         .route("/metrics", get(render))
@@ -411,7 +431,79 @@ async fn render(State(handle): State<PrometheusHandle>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::ProviderSeries;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    use metrics_util::storage::AtomicBucket;
+    use tokio_util::sync::CancellationToken;
+
+    use super::{ProviderSeries, REQUEST_DURATION, spawn_upkeep};
+
+    const DURATIONS: usize = 100_000;
+
+    #[tokio::test(start_paused = true)]
+    async fn measured_durations_are_counted_and_let_go_every_five_seconds_until_the_server_stops() {
+        // What the recorder keeps a histogram's durations in; its own can't be looked into.
+        let kept = Arc::new(AtomicBucket::new());
+        let counted = Arc::new(AtomicUsize::new(0));
+        let stop = CancellationToken::new();
+        let upkeep = (Arc::clone(&kept), Arc::clone(&counted));
+        spawn_upkeep(
+            move || {
+                upkeep.0.clear_with(|durations| {
+                    upkeep.1.fetch_add(durations.len(), Ordering::SeqCst);
+                });
+            },
+            stop.clone(),
+        );
+        for round in 1..=3 {
+            for _ in 0..DURATIONS {
+                kept.push(0.05);
+            }
+            tokio::time::sleep(Duration::from_secs(6)).await;
+            assert!(kept.is_empty(), "round {round}");
+            assert_eq!(counted.load(Ordering::SeqCst), round * DURATIONS);
+        }
+        stop.cancel();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        kept.push(0.05);
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert!(!kept.is_empty(), "nothing runs once the server stopped");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_scrape_counts_every_duration_measured_since_the_start() {
+        let recorder = metrics_exporter_prometheus::PrometheusBuilder::new()
+            .set_buckets(&[0.1, 1.0])
+            .unwrap()
+            .build_recorder();
+        let handle = recorder.handle();
+        let duration =
+            metrics::with_local_recorder(&recorder, || metrics::histogram!(REQUEST_DURATION));
+        let stop = CancellationToken::new();
+        let upkeep = handle.clone();
+        spawn_upkeep(move || upkeep.run_upkeep(), stop.clone());
+        for _ in 0..3 {
+            for _ in 0..1_000 {
+                duration.record(0.05);
+                duration.record(0.5);
+            }
+            tokio::time::sleep(Duration::from_secs(6)).await;
+        }
+        duration.record(5.0);
+        let text = handle.render();
+        for line in [
+            "kaeso_request_duration_seconds_bucket{le=\"0.1\"} 3000",
+            "kaeso_request_duration_seconds_bucket{le=\"1\"} 6000",
+            "kaeso_request_duration_seconds_bucket{le=\"+Inf\"} 6001",
+            "kaeso_request_duration_seconds_count 6001",
+        ] {
+            assert!(text.contains(line), "{line} in {text}");
+        }
+        assert_eq!(handle.render(), text, "a scrape takes nothing away");
+        stop.cancel();
+    }
 
     #[test]
     fn a_providers_series_counts_what_it_was_given_and_registers_nothing_else() {
