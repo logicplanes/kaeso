@@ -14823,7 +14823,7 @@
           {
             "name": "preset",
             "in": "query",
-            "description": "Deprecated: only members with this built-in org role; use `role`. Goes with 0.13.0.",
+            "description": "Deprecated: only members with this built-in org role; use `role`. Removed in 0.13.0.",
             "required": false,
             "schema": {
               "type": "string"
@@ -44414,7 +44414,7 @@
               "string",
               "null"
             ],
-            "description": "Deprecated: the built-in role's name; send `role` instead. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in role's name; send `role` instead. Removed in 0.13.0.",
             "deprecated": true
           },
           "rights_added": {
@@ -44468,7 +44468,7 @@
               "string",
               "null"
             ],
-            "description": "Deprecated: the built-in role's name; `null` for a custom role. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in role's name; `null` for a custom role. Removed in 0.13.0.",
             "deprecated": true,
             "example": "developer"
           },
@@ -46496,7 +46496,7 @@
               "string",
               "null"
             ],
-            "description": "Deprecated: the org role's built-in name, `custom` for a custom role. Goes with 0.13.0.",
+            "description": "Deprecated: the org role's built-in name, `custom` for a custom role. Removed in 0.13.0.",
             "deprecated": true
           },
           "role": {
@@ -46524,7 +46524,7 @@
               "string",
               "null"
             ],
-            "description": "Deprecated: the built-in project role; send `role` instead. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in project role; send `role` instead. Removed in 0.13.0.",
             "deprecated": true
           },
           "project_id": {
@@ -46553,7 +46553,7 @@
         "properties": {
           "preset": {
             "type": "string",
-            "description": "Deprecated: the built-in role's name, `custom` for a custom role. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in role's name, `custom` for a custom role. Removed in 0.13.0.",
             "deprecated": true,
             "example": "developer"
           },
@@ -46584,7 +46584,7 @@
               "string",
               "null"
             ],
-            "description": "Deprecated: the built-in org role; send `role` instead. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in org role; send `role` instead. Removed in 0.13.0.",
             "deprecated": true
           },
           "project_roles": {
@@ -46668,7 +46668,7 @@
               "string",
               "null"
             ],
-            "description": "Deprecated: the org role's built-in name, `custom` for a custom role. Goes with 0.13.0.",
+            "description": "Deprecated: the org role's built-in name, `custom` for a custom role. Removed in 0.13.0.",
             "deprecated": true,
             "example": "developer"
           },
@@ -50267,7 +50267,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Deprecated: the org role's built-in name, `custom` for a custom role. Goes with 0.13.0.",
+                  "description": "Deprecated: the org role's built-in name, `custom` for a custom role. Removed in 0.13.0.",
                   "deprecated": true,
                   "example": "developer"
                 },
@@ -51420,7 +51420,7 @@
                 },
                 "change_policy": {
                   "$ref": "#/components/schemas/McpChangePolicy",
-                  "description": "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` when on and\n`hold` when off. Goes with 0.13.0."
+                  "description": "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` when on and\n`hold` when off. Removed in 0.13.0."
                 },
                 "connection": {
                   "oneOf": [
@@ -56107,7 +56107,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Deprecated: `auto_approved` as 0.7.0 named it. Goes with 0.13.0.",
+            "description": "Deprecated: `auto_approved` as 0.7.0 named it. Removed in 0.13.0.",
             "deprecated": true
           },
           "added": {
@@ -56183,7 +56183,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/McpChangePolicy",
-                "description": "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` for `true` and\n`hold` for `false`. Goes with 0.13.0."
+                "description": "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` for `true` and\n`hold` for `false`. Removed in 0.13.0."
               },
               {
                 "type": "null"
@@ -56383,7 +56383,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/McpChangePolicy",
-                "description": "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` for `true` and\n`hold` for `false`. Goes with 0.13.0."
+                "description": "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` for `true` and\n`hold` for `false`. Removed in 0.13.0."
               },
               {
                 "type": "null"
@@ -56449,7 +56449,7 @@
           },
           "change_policy": {
             "$ref": "#/components/schemas/McpChangePolicy",
-            "description": "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` when on and\n`hold` when off. Goes with 0.13.0."
+            "description": "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` when on and\n`hold` when off. Removed in 0.13.0."
           },
           "connection": {
             "oneOf": [
@@ -57155,7 +57155,7 @@
               "string",
               "null"
             ],
-            "description": "Deprecated: the built-in role's name (`owner`, `admin`, `billing`,\n`developer`, `auditor`, `member`); `null` for a custom role. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in role's name (`owner`, `admin`, `billing`,\n`developer`, `auditor`, `member`); `null` for a custom role. Removed in 0.13.0.",
             "deprecated": true,
             "example": "owner"
           },
@@ -57876,7 +57876,7 @@
           },
           "preset": {
             "type": "string",
-            "description": "Deprecated: the built-in role's name, `custom` for a custom role. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in role's name, `custom` for a custom role. Removed in 0.13.0.",
             "deprecated": true
           },
           "projects": {
@@ -57919,7 +57919,7 @@
           },
           "preset": {
             "type": "string",
-            "description": "Deprecated: the built-in role's name, `custom` for a custom role. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in role's name, `custom` for a custom role. Removed in 0.13.0.",
             "deprecated": true
           },
           "role": {
@@ -64922,7 +64922,7 @@
               "string",
               "null"
             ],
-            "description": "Deprecated: the built-in org role of SSO users without an invite,\n`custom` for a custom role; `null`: invite only. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in org role of SSO users without an invite,\n`custom` for a custom role; `null`: invite only. Removed in 0.13.0.",
             "deprecated": true
           },
           "sso_default_role": {
@@ -66878,7 +66878,7 @@
               "string",
               "null"
             ],
-            "description": "Deprecated: the built-in role; send `default_role` instead. Goes with 0.13.0.",
+            "description": "Deprecated: the built-in role; send `default_role` instead. Removed in 0.13.0.",
             "deprecated": true
           },
           "default_role": {

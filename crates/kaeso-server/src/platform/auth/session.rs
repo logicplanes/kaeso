@@ -38,7 +38,7 @@ pub struct Membership {
     #[doc = "The user's org role."]
     pub role: RoleRef,
     #[doc = "Deprecated: the built-in role's name (`owner`, `admin`, `billing`,\n\
-        `developer`, `auditor`, `member`); `null` for a custom role. Goes with 0.13.0."]
+        `developer`, `auditor`, `member`); `null` for a custom role. Removed in 0.13.0."]
     #[schema(example = "owner", deprecated)]
     pub preset: Option<String>,
     #[doc = "The user's effective org rights. In an org scheduled for deletion,\n\

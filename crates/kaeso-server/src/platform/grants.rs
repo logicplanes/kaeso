@@ -116,7 +116,7 @@ pub struct GrantRequest {
         `auditor`, `member`; project roles: `admin`, `developer`, `viewer`."]
     #[schema(example = "developer")]
     pub role: Option<String>,
-    #[doc = "Deprecated: the built-in role's name; send `role` instead. Goes with 0.13.0."]
+    #[doc = "Deprecated: the built-in role's name; send `role` instead. Removed in 0.13.0."]
     #[schema(deprecated)]
     pub preset: Option<String>,
     #[doc = "Rights added on top of the role."]
@@ -146,7 +146,7 @@ impl GrantRequest {
 pub struct GrantView {
     #[doc = "The role."]
     pub role: RoleRef,
-    #[doc = "Deprecated: the built-in role's name; `null` for a custom role. Goes with 0.13.0."]
+    #[doc = "Deprecated: the built-in role's name; `null` for a custom role. Removed in 0.13.0."]
     #[schema(example = "developer", deprecated)]
     pub preset: Option<String>,
     #[doc = "Rights added on top of the role."]

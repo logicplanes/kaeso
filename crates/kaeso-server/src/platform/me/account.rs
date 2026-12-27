@@ -85,7 +85,7 @@ pub struct MyProject {
     pub avatar_url: Option<String>,
     #[doc = "The user's project role."]
     pub role: crate::platform::grants::RoleRef,
-    #[doc = "Deprecated: the built-in role's name, `custom` for a custom role. Goes with 0.13.0."]
+    #[doc = "Deprecated: the built-in role's name, `custom` for a custom role. Removed in 0.13.0."]
     #[schema(deprecated)]
     pub preset: String,
 }
@@ -109,7 +109,7 @@ pub struct MyMembership {
     pub org_currency: String,
     #[doc = "The user's org role."]
     pub role: crate::platform::grants::RoleRef,
-    #[doc = "Deprecated: the built-in role's name, `custom` for a custom role. Goes with 0.13.0."]
+    #[doc = "Deprecated: the built-in role's name, `custom` for a custom role. Removed in 0.13.0."]
     #[schema(deprecated)]
     pub preset: String,
     #[doc = "The user's projects there."]

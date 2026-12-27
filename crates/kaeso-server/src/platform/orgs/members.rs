@@ -99,7 +99,7 @@ pub struct MemberFilter {
         role's id (`role_…`)."]
     #[serde(default, deserialize_with = "crate::platform::params::text")]
     pub role: Option<String>,
-    #[doc = "Deprecated: only members with this built-in org role; use `role`. Goes with 0.13.0."]
+    #[doc = "Deprecated: only members with this built-in org role; use `role`. Removed in 0.13.0."]
     #[serde(default, deserialize_with = "crate::platform::params::text")]
     pub preset: Option<String>,
     #[doc = "Only these people: 1 to 100 ids separated by commas. Ids that aren't in\n\
