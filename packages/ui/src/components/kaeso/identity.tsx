@@ -25,10 +25,6 @@ export const KAESO_PROVIDER_BADGE_VARIANTS = {
   },
 } as const;
 export const KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS = { size: "md" } as const;
-/** @deprecated `KAESO_PROVIDER_BADGE_VARIANTS` says the same by the prop's name; goes with the next minor release. */
-export const KAESO_IDENTITY_VARIANTS = { provider: KAESO_PROVIDER_BADGE_VARIANTS.size } as const;
-/** @deprecated `KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS` says the same by the prop's name; goes with the next minor release. */
-export const KAESO_IDENTITY_DEFAULT_VARIANTS = { provider: "md" } as const;
 
 export const providerName = (id: string, name?: string | undefined) => name?.trim() || id;
 

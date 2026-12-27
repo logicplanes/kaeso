@@ -68,13 +68,13 @@ describe("Tag looks like what it does", () => {
     expect(pill("invoice.pdf")).not.toHaveClass("shadow-control");
   });
 
-  it("keeps its ring when it is switched on, so it doesn't seem to shrink, whatever its old variant", () => {
+  it("keeps its ring when it is switched on, so it doesn't seem to shrink", () => {
     render(
       <>
-        <Tag variant="outline" pressed onClick={nothing}>
+        <Tag pressed onClick={nothing}>
           latency
         </Tag>
-        <Tag variant="soft" pressed={false} onClick={nothing}>
+        <Tag pressed={false} onClick={nothing}>
           cost
         </Tag>
       </>,
@@ -83,11 +83,6 @@ describe("Tag looks like what it does", () => {
     const off = screen.getByRole("button", { name: "cost" });
     expect(off).toHaveClass("material-ghost", "shadow-segment");
     expect(off).not.toHaveClass("bg-fill-2");
-  });
-
-  it("still takes a variant until the next minor release", () => {
-    render(<Tag variant="outline">Stream</Tag>);
-    expect(pill("Stream")).toHaveClass("shadow-ring");
   });
 
   it("names an invalid value with an icon, not by color alone, and says why by keyboard too", async () => {

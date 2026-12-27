@@ -7,7 +7,7 @@ export const docs = {
     props: {
       children: "A key name (`mod`, `shift`, `k`, `enter`) or any text, for one key.",
       keys: 'A whole shortcut instead of one key. Chords are arrays pressed together, and the outer list is pressed in order: `[["g"], ["l"]]` is G then L.',
-      tone: "Where it stands: on a page or in a field (`default`), in a button or on ink, in the color of the words beside it (`inherit`), or without a cap beside a label, as in a menu or a tooltip (`plain`). `onInk` is deprecated: the next minor release removes it.",
+      tone: "Where it stands: on a page or in a field (`default`), in a button or on ink, in the color of the words beside it (`inherit`), or without a cap beside a label, as in a menu or a tooltip (`plain`).",
     },
   },
 } satisfies ComponentDocs;
