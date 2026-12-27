@@ -217,9 +217,9 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
 Root.displayName = "AppSidebar";
 
 export interface AppSidebarRailProps {
-  /** The place at the top, as an `AppSidebar.RailSwitcher`; a line parts it from what follows. */
+  /** The place at the top, as an `AppSidebar.RailSwitcher`, and what works everywhere, such as search. */
   head?: ReactNode | undefined;
-  /** The app's areas and what works everywhere, such as search, as `AppSidebar.RailItem`s. */
+  /** The app's areas, as `AppSidebar.RailItem`s. */
   children?: ReactNode | undefined;
   /** At the bottom: help and the person. */
   foot?: ReactNode | undefined;
@@ -231,11 +231,10 @@ const Rail = forwardRef<HTMLDivElement, AppSidebarRailProps>(function AppSidebar
   return (
     <div ref={ref} data-sidebar-rail="" className={cn("app-rail flex h-full shrink-0 flex-col items-center", className)}>
       {/* In a low window this part scrolls; the person at the foot stays in sight. */}
-      <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-4 overflow-y-auto overscroll-contain pt-16 pb-8 scrollbar-none">
-        {/* Half of the room beside the line is padding: the app for Mac hides the line and sets the gaps, and the place still stands apart. */}
-        {head && <div className={cn("flex flex-col items-center gap-2", children && "pb-4")}>{head}</div>}
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-8 overflow-y-auto overscroll-contain pt-16 pb-8 scrollbar-none">
+        {head && <div className="flex flex-col items-center gap-2">{head}</div>}
         {head && children && <span aria-hidden className="h-1 w-20 shrink-0 bg-line forced-line" />}
-        {children && <div className={cn("flex flex-col items-center gap-2", head && "pt-4")}>{children}</div>}
+        {children && <div className="flex flex-col items-center gap-2">{children}</div>}
       </div>
       {foot && <div className="flex shrink-0 flex-col items-center gap-2 pb-16">{foot}</div>}
     </div>

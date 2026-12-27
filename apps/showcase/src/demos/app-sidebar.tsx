@@ -67,15 +67,18 @@ function Rail({ force }: { force?: string }) {
   return (
     <AppSidebar.Rail
       head={
-        <AppSidebar.RailSwitcher
-          avatar={<Avatar name={org.name} kind="org" size={24} decorative />}
-          label={org.name}
-          switches
-          {...(force ? { "data-force": force } : {})}
-        >
-          <Menu.Item icon={icons.check}>{org.name}</Menu.Item>
-          <Menu.Item>Southwind Retail</Menu.Item>
-        </AppSidebar.RailSwitcher>
+        <>
+          <AppSidebar.RailSwitcher
+            avatar={<Avatar name={org.name} kind="org" size={24} decorative />}
+            label={org.name}
+            switches
+            {...(force ? { "data-force": force } : {})}
+          >
+            <Menu.Item icon={icons.check}>{org.name}</Menu.Item>
+            <Menu.Item>Southwind Retail</Menu.Item>
+          </AppSidebar.RailSwitcher>
+          <AppSidebar.RailItem icon={icons.search} label="Search" shortcut={["mod", "k"]} />
+        </>
       }
       foot={
         <>
@@ -88,7 +91,6 @@ function Rail({ force }: { force?: string }) {
       }
     >
       <AppSidebar.RailItem icon={icons.home} label="Home" href="#home" area="home" {...(force ? { "data-force": force } : {})} />
-      <AppSidebar.RailItem icon={icons.search} label="Search" shortcut={["mod", "k"]} />
       <AppSidebar.RailItem icon={icons.project} label="Project" href="#overview" area="project" />
       <AppSidebar.RailItem icon={icons.settings} label="Settings" href="#general" area="settings" mark="a new version is ready" />
     </AppSidebar.Rail>
