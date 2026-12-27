@@ -286,7 +286,8 @@ test("going back from a heading of the page leads to where one had been reading"
 
 test("a row pressed before the sidebar's code has come opens its page with the list where it was", async ({ page }) => {
   const go = await holdCode(page, /DocsSidebar[^/]*\.js/);
-  await page.goto("/components/button", { waitUntil: "load" });
+  // Not until "load": Safari's waits for the code held back here.
+  await page.goto("/components/button", { waitUntil: "domcontentloaded" });
   await scrollList(page, 2000);
   const wanted = row(page, "Status");
   await wanted.scrollIntoViewIfNeeded();

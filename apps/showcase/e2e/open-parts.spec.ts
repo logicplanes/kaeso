@@ -1,12 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { nextFrame, open } from "./support";
+import { open, settle } from "./support";
 
 const ROOM = 5;
 
-/** The sides of an element where nothing of this colour is drawn on or around its edge. */
+/** The sides of an element, brought to the middle of its list, where nothing of this colour is drawn on or around its edge. */
 async function cutSides(page: Page, element: Locator, color: string) {
-  await nextFrame(page);
+  // Safari keeps nothing in sight while a group opens above or around it.
+  await element.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await settle(page);
   const box = await element.boundingBox();
   if (!box) throw new Error("the element isn't on the page");
   const clip = { x: Math.floor(box.x) - ROOM, y: Math.floor(box.y) - ROOM, width: Math.ceil(box.width) + 2 * ROOM, height: Math.ceil(box.height) + 2 * ROOM };
