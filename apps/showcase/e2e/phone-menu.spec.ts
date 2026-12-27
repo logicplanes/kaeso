@@ -266,7 +266,8 @@ for (const [what, use, row, beside] of [
       await expect(page.locator("[data-site-nav]")).toHaveCount(0);
       const box = (await list.getByRole("link", { name: "Segmented" }).boundingBox())!;
       expect(box.height).toBe(row);
-      expect(box.width).toBeLessThan(260);
+      // Over the page it is a sheet of its own width, 320 for a finger and for long names.
+      expect(box.width).toBeLessThan(beside ? 260 : 320);
       if (beside) expect((await page.getByRole("main").boundingBox())!.x).toBeGreaterThanOrEqual(232);
     });
   });

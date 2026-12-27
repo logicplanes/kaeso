@@ -168,7 +168,7 @@ test.describe("search beyond names", () => {
       section: "Buttons and links",
       reasons: [
         ["beside selects", "Example: In a bar"],
-        ["checkout worker", "Example: In a form"],
+        ["cancel create", "Example: In a form"],
         ["others stay quiet", "Description"],
         ["pressed", "Prop: pressed"],
       ],
@@ -177,7 +177,7 @@ test.describe("search beyond names", () => {
       section: "Buttons und Links",
       reasons: [
         ["neben auswahlfeldern", "Beispiel: In einer Leiste"],
-        ["checkout worker", "Beispiel: In einem Formular"],
+        ["cancel create", "Beispiel: In einem Formular"],
         ["speichert ein Formular", "Beschreibung"],
         ["pressed", "Prop: pressed"],
       ],
@@ -186,7 +186,7 @@ test.describe("search beyond names", () => {
       section: "按钮与链接",
       reasons: [
         ["选择框旁边", "示例：在工具栏中"],
-        ["checkout worker", "示例：在表单中"],
+        ["cancel create", "示例：在表单中"],
         ["其余保持安静", "描述"],
         ["pressed", "属性：pressed"],
       ],
