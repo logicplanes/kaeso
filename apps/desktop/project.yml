@@ -31,6 +31,14 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_STRICT_CONCURRENCY: complete
+    # The app's identifier; the helper's is the same with .helper, which its check of the caller goes by.
+    KAESO_BUNDLE_ID: app.kaeso.desktop
+    # A test build's own settings folder for local installs; a build for release never reads it.
+    KAESO_CONFIG_DIRECTORY: ""
+  configs:
+    Debug:
+      # The helper then lets in the one app it lies in, since an ad hoc signature has no team to go by.
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG AD_HOC_SIGNED
 targets:
   Kaeso:
     type: application
@@ -39,6 +47,7 @@ targets:
       - path: Kaeso
         excludes:
           - Resources/AppIcon.icon/**
+      - path: HelperInterface
       - path: Kaeso/Resources/AppIcon.icon
         type: file
         buildPhase: resources
@@ -49,15 +58,52 @@ targets:
         buildPhase: resources
     dependencies:
       - package: Sparkle
+      - target: KaesoHelper
     settings:
       base:
         PRODUCT_NAME: Kaeso
-        PRODUCT_BUNDLE_IDENTIFIER: app.kaeso.desktop
+        PRODUCT_BUNDLE_IDENTIFIER: $(KAESO_BUNDLE_ID)
         INFOPLIST_FILE: Kaeso/Info.plist
         CODE_SIGN_ENTITLEMENTS: Kaeso/Kaeso.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: YES
         COMBINE_HIDPI_IMAGES: YES
+  # The one part outside the sandbox: it runs the bundled kaeso command for the app and for nobody else.
+  KaesoHelper:
+    type: xpc-service
+    platform: macOS
+    sources:
+      - path: KaesoHelper
+      - path: HelperInterface
+    dependencies:
+      - target: StandIn
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
+    settings:
+      base:
+        PRODUCT_NAME: KaesoHelper
+        PRODUCT_BUNDLE_IDENTIFIER: $(KAESO_BUNDLE_ID).helper
+        INFOPLIST_FILE: KaesoHelper/Info.plist
+        SKIP_INSTALL: YES
+      configs:
+        # scripts/package.sh puts the real command there.
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: kaeso
+  StandIn:
+    type: tool
+    platform: macOS
+    sources:
+      - path: StandIn
+    settings:
+      base:
+        PRODUCT_NAME: kaeso
+        # On the Mac's usual file system a module of the product's name would take the place of the app's.
+        PRODUCT_MODULE_NAME: StandIn
+        PRODUCT_BUNDLE_IDENTIFIER: $(KAESO_BUNDLE_ID).stand-in
+        SKIP_INSTALL: YES
   KaesoTests:
     type: bundle.unit-test
     platform: macOS
@@ -67,7 +113,7 @@ targets:
       - target: Kaeso
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.kaeso.desktop.tests
+        PRODUCT_BUNDLE_IDENTIFIER: $(KAESO_BUNDLE_ID).tests
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSPrincipalClass: TestsWithoutScreenTime
         BUNDLE_LOADER: $(TEST_HOST)
