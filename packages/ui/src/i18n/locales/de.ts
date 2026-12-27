@@ -379,7 +379,6 @@ const de: Readonly<Record<string, string>> = {
   "parameterPanel.valueDefault": "{value} (Standard)",
   "parameterPanel.voice": "Stimme",
   "parameterPanel.voicePlaceholder": "Name oder ID einer Stimme",
-  "parameterPopover.close": "Parameter schließen",
   "parameterPopover.parameters": "Parameter",
   "pickerPopover.close": "Schließen",
   "popover.close": "Schließen",

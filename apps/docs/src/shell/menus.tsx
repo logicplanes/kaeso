@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button, Input, Menu, Popover } from "@logicplanes/kaeso-ui";
 import { LANGUAGE_NAMES, LOCALES, isLocale, type Locale } from "~/i18n/locales";
 import { useSiteLocale } from "~/i18n/text";
@@ -96,7 +96,7 @@ const ADDRESS: Record<Locale, { title: string; label: string; help: string; use:
     title: "Ihre Kaeso-Adresse",
     label: "Adresse",
     help: "Die Beispiele auf jeder Seite verwenden sie anstelle von {example}. Sie bleibt in diesem Browser.",
-    use: "Diese Adresse verwenden",
+    use: "Adresse verwenden",
     reset: "Beispiel verwenden",
   },
   "zh-CN": {
@@ -117,6 +117,7 @@ export function AddressPopover({ opening }: { opening: boolean }) {
   const [open, setOpen] = useState(opening);
   const [text, setText] = useState(shown(address));
   const parsed = parseAddress(text);
+  const form = useId();
   const change = (next: boolean) => {
     if (next) setText(shown(address));
     setOpen(next);
@@ -136,8 +137,21 @@ export function AddressPopover({ opening }: { opening: boolean }) {
       <Popover.Trigger>
         <AddressButton />
       </Popover.Trigger>
-      <Popover.Content title={t.title} align="start">
-        <form onSubmit={submit} className="flex w-320 max-w-full flex-col gap-12">
+      <Popover.Content
+        title={t.title}
+        width="md"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" disabled={!address} onClick={reset}>
+              {t.reset}
+            </Button>
+            <Button type="submit" form={form} variant="primary" size="sm" disabled={!parsed}>
+              {t.use}
+            </Button>
+          </>
+        }
+      >
+        <form id={form} onSubmit={submit}>
           <Input
             label={t.label}
             description={t.help.replace("{example}", EXAMPLE_HOST)}
@@ -149,14 +163,6 @@ export function AddressPopover({ opening }: { opening: boolean }) {
             spellCheck={false}
             inputMode="url"
           />
-          <div className="flex flex-wrap justify-end gap-8">
-            <Button type="button" variant="ghost" size="sm" disabled={!address} onClick={reset}>
-              {t.reset}
-            </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={!parsed}>
-              {t.use}
-            </Button>
-          </div>
         </form>
       </Popover.Content>
     </Popover>

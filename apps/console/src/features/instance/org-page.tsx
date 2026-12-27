@@ -322,6 +322,7 @@ function AppointOwnerDialog({
       title={t("instance.addOwnerTitle", "Add owner")}
       description={t("instance.addOwnerHint", "They manage it with every right; it's recorded in its audit log.")}
       onSubmit={() => add(user)}
+      blockedReason={user ? null : t("instance.chooseUser", "Choose a user")}
       footer={
         <>
           <Dialog.Close>
@@ -446,23 +447,9 @@ function RenameDialog({ o, open, onOpenChange }: { o: InstanceOrgView; open: boo
       size="sm"
       title={t("instance.renameOrg", "Rename organization")}
       description={t("instance.renameOrgHint", "Its members see the new name at once.")}
-      onSubmit={() => !reason && rename.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={rename.isPending}
-            onClick={() => rename.mutate()}
-          >
-            {t("common.rename", "Rename")}
-          </Button>
-        </>
-      }
+      onSubmit={() => rename.mutate()}
+      submitLabel={t("common.rename", "Rename")}
+      blockedReason={reason}
     >
       <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus />
     </Dialog>

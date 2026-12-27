@@ -81,16 +81,17 @@ test("a select opened by a click shows its open ring at once and keeps it when t
 
 test("a menu button keeps its open fill when the pointer moves from it into the menu", async ({ page }) => {
   await open(page, "/components/menu/examples");
-  const trigger = page.locator("button.material-ghost[aria-haspopup=menu]").first();
+  const trigger = page.getByRole("button", { name: "Actions for checkout-web" });
   await pointAt(page, trigger);
   await settled(trigger);
   const hovered = await look(trigger);
   await trigger.click();
-  await stands(page.getByRole("menu"));
+  const menu = page.locator("[data-side][role=menu]");
+  await stands(menu);
   await settled(trigger);
   const open_ = await look(trigger);
   expect(open_.fill).not.toBe(hovered.fill);
-  await pointAt(page, page.getByRole("menuitem").first());
+  await pointAt(page, menu.getByRole("menuitem").first());
   await settled(trigger);
   expect(await look(trigger)).toEqual(open_);
 });

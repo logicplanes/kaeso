@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { longestLifetime } from "~/kaeso/expiry-picker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Button, Dialog, DialogScope, Empty, Input, KeyDisplay, KeyValue, Link, Menu, Skeleton, StepDialog, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Empty, Input, KeyValue, Link, Menu, Sheet, Skeleton, StepDialog, icons } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
@@ -22,7 +22,7 @@ import { ModelAccessSection } from "~/kaeso/model-access-section";
 import { ToolAccessSection } from "~/kaeso/tool-access-section";
 import { expiryDetail } from "./expiry";
 import { keyQuery } from "./key-sheet";
-import { asKeyState, usePartyName } from "./party";
+import { usePartyName } from "./party";
 import { useProjectRights } from "~/auth/rights";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
@@ -118,9 +118,8 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
 
   return (
     <div className="flex flex-col gap-32">
-      <div data-line-end="" className="flex items-center justify-between gap-12">
-        <KeyDisplay redacted={k.redacted} state={asKeyState(k.state)} copy />
-        {k.state !== "archived" && canManage && (
+      {k.state !== "archived" && canManage && (
+        <Sheet.Actions>
           <Menu>
             <Menu.Trigger>
               <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} />
@@ -155,8 +154,8 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
               </Menu.Item>
             </Menu.Content>
           </Menu>
-        )}
-      </div>
+        </Sheet.Actions>
+      )}
       <KeyValue
         items={[
           { label: t("keys.for", "For"), value: partyName(k.principal) },
@@ -318,23 +317,9 @@ function RenameKeyDialog({
       size="sm"
       title={t("keys.renameTitle", "Rename key")}
       description={t("keys.renameHint", "The secret stays the same, so apps keep working.")}
-      onSubmit={() => !reason && rename.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={rename.isPending}
-            onClick={() => rename.mutate()}
-          >
-            {t("common.rename", "Rename")}
-          </Button>
-        </>
-      }
+      onSubmit={() => rename.mutate()}
+      submitLabel={t("common.rename", "Rename")}
+      blockedReason={reason}
     >
       <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={100} autoFocus />
     </Dialog>

@@ -148,12 +148,12 @@ describe("request feedback", () => {
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Score at most filter" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Feedback" }));
+    await user.click(await screen.findByRole("option", { name: "Feedback" }));
     expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["accuracy", "helpful"]);
     await user.click(screen.getByRole("menuitemradio", { name: "accuracy" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ feedback: "accuracy" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Score at least" }));
+    await user.click(await screen.findByRole("option", { name: "Score at least" }));
     expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["0", "0.25", "0.5", "0.75", "1"]);
     await user.click(screen.getByRole("menuitemradio", { name: "0.75" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ feedback: "accuracy", min_score: 0.75 }));

@@ -153,7 +153,8 @@ describe("Identity provider tokens", () => {
     await user.click(clients);
     await user.paste(Array.from({ length: 21 }, (_, index) => `app-${index}`).join("\n"));
     expect(dialog.getByText("A list takes at most 20 client IDs.")).toBeInTheDocument();
-    expect(dialog.getByRole("button", { name: "Add token entry" })).toBeDisabled();
+    expect(dialog.getByRole("button", { name: "Add token entry" })).toHaveAccessibleDescription("A list takes at most 20 client IDs.");
+    expect(dialog.getByRole("button", { name: "Add token entry" })).toHaveAttribute("aria-disabled", "true");
 
     await user.clear(clients);
     await user.type(clients, "app with spaces");

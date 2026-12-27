@@ -306,23 +306,9 @@ function CreateOrgDialog({ onClose }: { onClose: () => void }) {
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("instance.createOrg", "Create organization")}
-      onSubmit={() => !reason && create.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {t("instance.createOrg", "Create organization")}
-          </Button>
-        </>
-      }
+      onSubmit={() => create.mutate()}
+      submitLabel={t("instance.createOrg", "Create organization")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />

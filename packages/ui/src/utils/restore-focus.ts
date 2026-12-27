@@ -11,6 +11,12 @@ function focusedElsewhere(): boolean {
   return layer === null || !!layer?.hasAttribute("data-open");
 }
 
+/** Whether a dialog stands where this one was, as the form does once its loading has a dialog of its own: the focus is its. */
+function replaced(opener: HTMLElement | null): boolean {
+  const next = [...document.querySelectorAll("[data-dialog-frame]")].pop()?.closest("[data-open]");
+  return !!next && !!opener?.isConnected && !next.contains(opener);
+}
+
 export function useRestoreFocus(open: boolean | undefined, first: () => HTMLElement | boolean = () => true) {
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -20,7 +26,7 @@ export function useRestoreFocus(open: boolean | undefined, first: () => HTMLElem
     initialFocus: () => first(),
     finalFocus: () => {
       // Base UI focuses a returned element even after the focus moved on; its moved-focus check covers only `true` (floating-ui/floating-ui#2607).
-      if (focusedElsewhere()) return false;
+      if (focusedElsewhere() || replaced(opener.current)) return false;
       return open !== undefined && opener.current?.isConnected ? opener.current : true;
     },
   };

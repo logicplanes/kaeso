@@ -71,12 +71,13 @@
   }
 }
 @custom-variant focus-within-visible (:root:not([data-k-pointer]) &:has(:focus-visible), &[data-force~="focus"]);
+/* Dark, but not in a light region of a dark page. */
 @custom-variant night {
-  [data-theme="dark"] & {
+  [data-theme="dark"] &:where(:not([data-theme="dark"] [data-theme="light"] *)) {
     @slot;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) & {
+    :root:not([data-theme="light"]) &:where(:not([data-theme="light"] *)) {
       @slot;
     }
   }
@@ -1660,7 +1661,7 @@
 @utility phone-dialog {
   /* One that searches through rows keeps one height, so neither their arrival nor what is typed moves its head; any other is
      as high as what it holds. */
-  &:has([data-dialog-toolbar]) {
+  &:has([data-dialog-toolbar]:not([hidden])) {
     height: 100dvh;
   }
   flex-shrink: 1;
@@ -2555,6 +2556,12 @@
   margin-block: 4px;
   border-top: 1px solid transparent;
 }
+/* What can't be taken back stands apart from the row before it, a slip of the hand away. */
+@utility danger-apart {
+  :is([role^="menuitem"]:not(.danger-apart), [role="group"]) + & {
+    margin-top: 8px;
+  }
+}
 /* The one sign that a list goes on: its rows fade into its surface at the edge that has more behind it (hooks/scroll-edges.ts).
    It reaches over more than a row, so wherever the edge cuts, a line of text lies in it; what the keyboard reaches stays clear of it. */
 @utility scroll-more {
@@ -2613,6 +2620,12 @@
       flex: 1 1 calc(50% - 4px);
       min-height: 48px;
     }
+    /* What else can be done has a row of its own, so the two answers always stand where the thumb expects them. */
+    & > [data-foot-start] > *,
+    & > [data-dialog-refused] {
+      flex-basis: 100%;
+      order: 1;
+    }
     & [data-shortcut] {
       display: none;
     }
@@ -2669,7 +2682,7 @@
 }
 
 @utility sheet-limits-x {
-  max-width: calc(100vw - var(--k-sheet-start, 8px) - 8px);
+  max-width: min(var(--k-sheet-most, 100vw), 100vw - var(--k-sheet-start, 8px) - 8px);
 }
 /* Beside a rail a sheet takes the page's whole width at most. */
 @utility sheet-beside-rail {
@@ -2680,8 +2693,9 @@
     border-radius: var(--k-radius-sheet) var(--k-corner) var(--k-corner) var(--k-radius-sheet);
   }
 }
+/* One beside a list leaves it half of the window. */
 @utility sheet-inspector {
-  max-width: max(400px, 50vw);
+  --k-sheet-most: max(480px, 50vw);
 }
 @utility sheet-limits-y {
   max-height: calc(100dvh - 64px);

@@ -848,23 +848,9 @@ function RenameKeyDialog({ org, credential, onClose }: { org: string; credential
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={editing ? t("orgHome.editKey", "Edit provider key") : t("orgHome.renameKey", "Rename provider key")}
-      onSubmit={() => !blocked && rename.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={rename.isPending}
-            onClick={() => rename.mutate()}
-          >
-            {editing ? t("common.save", "Save") : t("common.rename", "Rename")}
-          </Button>
-        </>
-      }
+      onSubmit={() => rename.mutate()}
+      submitLabel={editing ? t("common.save", "Save") : t("common.rename", "Rename")}
+      blockedReason={blocked}
     >
       <div className="flex flex-col gap-16">
         <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
@@ -948,22 +934,8 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
             })
       }
       onSubmit={() => save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            loading={save.isPending}
-            disabled={badPool}
-            disabledReason={badPool ? t("orgHome.keyPoolBlocked", "Give each priority and weight from 1 to 100") : undefined}
-            onClick={() => save.mutate()}
-          >
-            {t("orgHome.assign", "Assign")}
-          </Button>
-        </>
-      }
+      submitLabel={t("orgHome.assign", "Assign")}
+      blockedReason={badPool ? t("orgHome.keyPoolBlocked", "Give each priority and weight from 1 to 100") : null}
     >
       {projects.isPending ? (
         <Text tone="secondary">{t("orgHome.loadingProjects", "Loading projects…")}</Text>

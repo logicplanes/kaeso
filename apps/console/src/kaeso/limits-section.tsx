@@ -329,27 +329,15 @@ export function EditLimitDialog({
       description={t("kaeso.limits.editHint", "The {limit}; to change its kind or period, remove it and add another.", {
         limit: limitDescription(limit),
       })}
-      onSubmit={() => !problem && update.mutate(editing)}
-      footer={
-        <>
-          {onRemove && (
-            <Button variant="danger-secondary" className="mr-auto foot:basis-full" disabled={update.isPending} onClick={onRemove}>
-              {t("kaeso.limits.remove", "Remove limit")}
-            </Button>
-          )}
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!problem}
-            {...(problem ? { disabledReason: problem } : {})}
-            loading={update.isPending}
-            onClick={() => update.mutate(editing)}
-          >
-            {t("kaeso.limits.save", "Save limit")}
+      onSubmit={() => update.mutate(editing)}
+      submitLabel={t("kaeso.limits.save", "Save limit")}
+      blockedReason={problem}
+      footerStart={
+        onRemove && (
+          <Button variant="danger-secondary" disabled={update.isPending} onClick={onRemove}>
+            {t("kaeso.limits.remove", "Remove limit")}
           </Button>
-        </>
+        )
       }
     >
       <div className="flex flex-col gap-16">

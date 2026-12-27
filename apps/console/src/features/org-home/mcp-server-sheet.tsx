@@ -149,9 +149,8 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
 
   return (
     <div className="flex flex-col gap-32">
-      <div data-line-end="" className="flex items-center justify-between gap-12">
-        <Status tone={status.tone}>{status.label}</Status>
-        {canManage && (
+      {canManage && (
+        <Sheet.Actions>
           <Menu>
             <Menu.Trigger>
               <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("orgHome.mcp.actions", "Server actions")} />
@@ -168,8 +167,8 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
               </Menu.Item>
             </Menu.Content>
           </Menu>
-        )}
-      </div>
+        </Sheet.Actions>
+      )}
       {held.length > 0 && (
         <Banner
           tone="warning"
@@ -180,6 +179,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
       )}
       <KeyValue
         items={[
+          { label: t("common.status", "Status"), value: <Status tone={status.tone}>{status.label}</Status> },
           { label: t("orgHome.mcp.address", "Address"), value: s.url, copy: s.url },
           { label: t("orgHome.mcp.handle", "Handle"), value: s.handle, mono: true },
           ...(info ? [{ label: t("orgHome.mcp.serverInfo", "Says it is"), value: info }] : []),
@@ -521,23 +521,9 @@ function EditServerDialog({ org, server, open, onClose }: { org: string; server:
       unsaved={unsaved}
       size="sm"
       title={t("orgHome.mcp.editTitle", "Edit MCP server")}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {t("common.save", "Save")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={t("common.save", "Save")}
+      blockedReason={blocked}
     >
       <div className="flex flex-col gap-16">
         <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
@@ -597,16 +583,7 @@ function ServerProjectsDialog({
       title={t("orgHome.mcp.projectsTitle", "Projects that use it")}
       description={tRich("orgHome.mcp.projectsHint", "Each project still chooses which tools of {name} it offers.", { name: <Named>{server.name}</Named> })}
       onSubmit={() => save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
-            {t("common.save", "Save")}
-          </Button>
-        </>
-      }
+      submitLabel={t("common.save", "Save")}
     >
       <CheckboxGroup aria-label={t("common.projects", "Projects")} value={chosen} onValueChange={setChosen}>
         {projects.map((p) => (
@@ -652,23 +629,9 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
       description={tRich("orgHome.mcp.replaceHint", "Kaeso sends the new header with every call to {name} from now on.", {
         name: <Named>{server.name}</Named>,
       })}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {t("orgHome.mcp.replaceSecret", "Replace secret")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={t("orgHome.mcp.replaceSecret", "Replace secret")}
+      blockedReason={blocked}
     >
       <HeaderFields name={name} value={value} onName={setName} onValue={setValue} />
     </Dialog>

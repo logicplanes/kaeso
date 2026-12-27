@@ -28,6 +28,9 @@ const open = async () => {
   return { ...view, dialog };
 };
 
+/** The dialog, once it shows the step with this heading. */
+const findStep = async (name: RegExp) => (await screen.findByRole("region", { name })).closest("[role=dialog]") as HTMLElement;
+
 async function pickProvider(user: Awaited<ReturnType<typeof open>>["user"], dialog: HTMLElement, name: string) {
   await user.click(within(dialog).getByRole("button", { description: "Provider" }));
   expect((await screen.findAllByRole("option"))[0]).toHaveAttribute("aria-posinset", "1");
@@ -142,7 +145,7 @@ describe("AddModelsDialog", () => {
 
     await within(dialog).findByText("gpt-5-mini");
     await user.click(within(dialog).getByRole("button", { name: "Review gpt-5" }));
-    const reviewing = await screen.findByRole("dialog", { name: /Review gpt-5/ });
+    const reviewing = await findStep(/Review gpt-5/);
     expect(within(reviewing).getByRole("textbox", { name: "Display name" })).toHaveFocus();
     expect(requests("POST", BATCH)).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Back" }));
@@ -150,7 +153,7 @@ describe("AddModelsDialog", () => {
     expect(within(dialog).getByRole("button", { name: "Review gpt-5" })).toHaveFocus();
 
     await user.click(within(dialog).getByRole("button", { name: "Review gpt-5" }));
-    const review = await screen.findByRole("dialog", { name: /Review gpt-5/ });
+    const review = await findStep(/Review gpt-5/);
     expect(within(review).getByRole("textbox", { name: "Display name" })).toHaveFocus();
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(await notifications().findByText("Added gpt-5")).toBeInTheDocument();
@@ -162,7 +165,7 @@ describe("AddModelsDialog", () => {
     const { user, dialog } = await open();
 
     await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
-    expect(await screen.findByRole("dialog", { name: /Add a custom model/ })).toBeInTheDocument();
+    expect(await findStep(/Add a custom model/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back" }));
     await user.click(await screen.findByRole("button", { name: "Add every current OpenAI model" }));
     expect(await screen.findByText("Models that KPMR adds later aren't added here on their own.")).toBeInTheDocument();
@@ -179,7 +182,7 @@ describe("AddModelsDialog", () => {
     await user.click(within(dialog).getByRole("checkbox", { name: "Select gpt-5" }));
     await user.type(within(dialog).getByRole("searchbox", { name: "Search models" }), "mini");
     await user.click(within(dialog).getByRole("button", { name: "Add a custom model" }));
-    const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
+    const custom = await findStep(/Add a custom model/);
     await user.type(within(custom).getByRole("textbox", { name: "Model id" }), "acme-internal-1");
     await user.keyboard("{Escape}");
     await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name: "Close without saving" }));
@@ -267,7 +270,7 @@ describe("AddModelsDialog", () => {
 
     await user.click(await within(dialog).findByRole("checkbox", { name: "Select gpt-5" }));
     await user.click(within(dialog).getByRole("button", { name: "Review values" }));
-    const review = await screen.findByRole("dialog", { name: /Review gpt-5/ });
+    const review = await findStep(/Review gpt-5/);
     expect(within(review).getByRole("textbox", { name: "Display name" })).toHaveValue("GPT-5");
     expect(within(review).queryByRole("switch", { name: "Adaptive thinking" })).not.toBeInTheDocument();
     const output = within(review).getByRole("spinbutton", { name: "Output price" });
@@ -295,7 +298,7 @@ describe("AddModelsDialog", () => {
     const { user, dialog } = await open();
     await user.click(await within(dialog).findByRole("checkbox", { name: "Select gpt-5" }));
     await user.click(within(dialog).getByRole("button", { name: "Review values" }));
-    const review = await screen.findByRole("dialog", { name: /Review gpt-5/ });
+    const review = await findStep(/Review gpt-5/);
     expect(within(review).getByRole("spinbutton", { name: "Output price" })).toBeInTheDocument();
     expect(within(review).queryByRole("combobox", { name: "Currency" })).not.toBeInTheDocument();
     await waitFor(() => expect(held.length).toBeGreaterThan(0));
@@ -329,7 +332,7 @@ describe("AddModelsDialog", () => {
     const { user, dialog } = await open();
 
     await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
-    const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
+    const custom = await findStep(/Add a custom model/);
     expect(within(custom).getByRole("textbox", { name: "Model id" })).toHaveFocus();
     const continueButton = within(custom).getByRole("button", { name: "Continue" });
     expect(continueButton).toHaveAttribute("aria-disabled", "true");
@@ -392,7 +395,7 @@ describe("AddModelsDialog", () => {
     on("GET", "me/exchange-rates", exchangeRates());
     const { user, dialog } = await open();
     await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
-    const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
+    const custom = await findStep(/Add a custom model/);
     await fill(user, within(custom).getByRole("textbox", { name: "Model id" }), "my-model");
     await user.click(within(custom).getByRole("button", { name: "Continue" }));
     const currency = await within(custom).findByRole("combobox", { name: "Currency" });
@@ -412,7 +415,7 @@ describe("AddModelsDialog", () => {
 
     await pickProvider(user, dialog, "Together AI");
     await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
-    const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
+    const custom = await findStep(/Add a custom model/);
     await fill(user, within(custom).getByRole("textbox", { name: "Model id" }), "Qwen/Qwen3.5-9B");
     await user.click(within(custom).getByRole("button", { name: "Continue" }));
     await user.click(await within(custom).findByRole("combobox", { name: "Sends as" }));
@@ -426,7 +429,7 @@ describe("AddModelsDialog", () => {
 
     await pickProvider(user, dialog, "Gemini Enterprise Agent Platform");
     await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
-    const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
+    const custom = await findStep(/Add a custom model/);
     await user.type(within(custom).getByRole("textbox", { name: "Model id" }), "claude-new-9@default{Enter}");
     expect(await within(custom).findByRole("combobox", { name: "Sends as" })).toHaveTextContent("Anthropic Messages");
     await user.clear(within(custom).getByRole("textbox", { name: "Model id" }));
@@ -440,7 +443,7 @@ describe("AddModelsDialog", () => {
     const { user, dialog } = await open();
 
     await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
-    const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
+    const custom = await findStep(/Add a custom model/);
     await user.type(within(custom).getByRole("textbox", { name: "Model id" }), "my-model{Enter}");
     expect(
       await within(custom).findByText("KPMR doesn't list it. Inputs, outputs, limits, input and output prices and the format are required."),
@@ -461,7 +464,7 @@ describe("AddModelsDialog", () => {
 
     await pickProvider(user, dialog, "Anthropic");
     await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
-    const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
+    const custom = await findStep(/Add a custom model/);
     expect(custom).toHaveTextContent("The id Anthropic uses, sent as model.");
     await user.type(within(custom).getByRole("textbox", { name: "Model id" }), "claude-opus-4-1{Enter}");
     expect(await within(custom).findByText("KPMR lists claude-opus-4-1: its values are filled in.")).toBeInTheDocument();
@@ -481,7 +484,7 @@ describe("AddModelsDialog", () => {
     const { user, dialog } = await open();
 
     await user.click(await within(dialog).findByRole("button", { name: "Add every current OpenAI model" }));
-    const all = await screen.findByRole("dialog", { name: /Add every current OpenAI model/ });
+    const all = await findStep(/Add every current OpenAI model/);
     expect(within(all).getByText("Adds each current OpenAI text or embedding model from KPMR and skips ones already here.")).toBeInTheDocument();
     expect(within(all).getByText("Models that KPMR adds later aren't added here on their own.")).toBeInTheDocument();
     expect(within(all).queryByText(/models at once/)).not.toBeInTheDocument();
@@ -501,7 +504,7 @@ describe("AddModelsDialog", () => {
     await pickProvider(user, dialog, "DeepSeek");
     expect(await within(dialog).findByText("Showing 50 of 260 DeepSeek models; search to narrow them down.")).toBeInTheDocument();
     await user.click(await within(dialog).findByRole("button", { name: "Add every current DeepSeek model" }));
-    const all = await screen.findByRole("dialog", { name: /Add every current DeepSeek model/ });
+    const all = await findStep(/Add every current DeepSeek model/);
     expect(await within(all).findByText("This adds 260 models at once; adding the ones you need keeps the catalogue short.")).toBeInTheDocument();
     expect(requests("GET", "orgs/:org/projects/:project/models/search").map((r) => Object.fromEntries(r.query))).toContainEqual({
       provider: "deepseek",
@@ -522,7 +525,7 @@ describe("AddModelsDialog", () => {
     const { user, dialog } = await open();
     await pickProvider(user, dialog, "DeepSeek");
     await user.click(await within(dialog).findByRole("button", { name: "Add every current DeepSeek model" }));
-    const all = await screen.findByRole("dialog", { name: /Add every current DeepSeek model/ });
+    const all = await findStep(/Add every current DeepSeek model/);
     expect(await within(all).findByText("1 current model isn't in the catalogue yet.")).toBeInTheDocument();
   });
 
@@ -533,7 +536,7 @@ describe("AddModelsDialog", () => {
     const { user, dialog } = await open();
     await pickProvider(user, dialog, "Groq");
     await user.click(await within(dialog).findByRole("button", { name: "Add every current Groq model" }));
-    const none = await screen.findByRole("dialog", { name: /Add every current Groq model/ });
+    const none = await findStep(/Add every current Groq model/);
     expect(await within(none).findByText("Every current Groq model is in the catalogue already.")).toBeInTheDocument();
     const addAll = within(none).getByRole("button", { name: "Add every current Groq model" });
     expect(addAll).toHaveAttribute("aria-disabled", "true");

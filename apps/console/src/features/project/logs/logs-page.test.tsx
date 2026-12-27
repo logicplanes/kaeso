@@ -174,12 +174,13 @@ describe("LogsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     const panel = await screen.findByRole("dialog", { name: "Add filter" });
-    const filters = () => within(panel).queryAllByRole("gridcell").length;
+    const filters = () => within(panel).getAllByRole("option").length;
     const all = filters();
-    await user.type(within(panel).getByRole("searchbox", { name: "Find a filter" }), "provider");
+    const find = within(panel).getByRole("combobox", { name: "Find a filter" });
+    await user.type(find, "provider");
     await waitFor(() => expect(filters()).toBeLessThan(all));
-    expect(within(panel).getByText("Provider")).toBeInTheDocument();
-    await user.click(within(panel).getByRole("button", { name: "Clear search" }));
+    expect(within(panel).getByRole("option", { name: "Provider" })).toBeInTheDocument();
+    await user.clear(find);
     await waitFor(() => expect(filters()).toBe(all));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add filter" })).not.toBeInTheDocument());
@@ -249,12 +250,12 @@ describe("LogsPage", () => {
     await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     const sheet = await screen.findByRole("dialog", { name: "Add filter" });
-    const search = within(sheet).getByRole("searchbox", { name: "Find a filter" });
+    const search = within(sheet).getByRole("combobox", { name: "Find a filter" });
     await user.type(search, "nothing like it");
-    expect(within(sheet).getByText("No filter by that name")).toBeInTheDocument();
+    expect(within(sheet).getAllByText("No filter by that name").length).toBeGreaterThan(0);
     await user.clear(search);
     await user.type(search, "fell");
-    await user.click(within(sheet).getByText("Fell back"));
+    await user.click(within(sheet).getByRole("option", { name: "Fell back" }));
     expect(await screen.findByRole("button", { name: "Remove the Fell back filter" })).toBeInTheDocument();
     // The button says how many are set, as in every other list.
     expect(screen.getByRole("button", { name: "Add filter, 1 set" })).toHaveTextContent("1");
@@ -381,7 +382,7 @@ describe("LogsPage", () => {
     expect(lastQuery().prompt_version).toBeUndefined();
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(within(await screen.findByRole("menu", { name: "Add filter" })).getByRole("menuitem", { name: "Prompt version" }));
+    await user.click(within(await screen.findByRole("listbox", { name: "Add filter" })).getByRole("option", { name: "Prompt version" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "v1" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ prompt: "support-reply", prompt_version: 1 }));
     await user.click(screen.getByRole("button", { name: "Remove the Prompt version filter" }));
@@ -422,7 +423,7 @@ describe("LogsPage", () => {
 
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(within(await screen.findByRole("menu", { name: "Add filter" })).getByRole("menuitem", { name: "Provider" }));
+    await user.click(within(await screen.findByRole("listbox", { name: "Add filter" })).getByRole("option", { name: "Provider" }));
     expect(within(await screen.findByRole("group", { name: "Connected" })).getByRole("option")).toHaveAccessibleName("DeepSeek");
     expect(screen.getByRole("group", { name: "Other providers" })).toContainElement(screen.getByRole("option", { name: "Anthropic" }));
     expect(screen.getByRole("combobox", { name: "Search provider values" })).toBeInTheDocument();
@@ -437,7 +438,7 @@ describe("LogsPage", () => {
     await user.keyboard("{Escape}");
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(within(await screen.findByRole("menu", { name: "Add filter" })).getByRole("menuitem", { name: "Model" }));
+    await user.click(within(await screen.findByRole("listbox", { name: "Add filter" })).getByRole("option", { name: "Model" }));
     const list = await screen.findByRole("listbox", { name: "Model" });
     expect(within(list).getByRole("group", { name: "Anthropic" })).toBeInTheDocument();
     await user.type(screen.getByRole("combobox", { name: "Search model values" }), "model-59");
@@ -453,14 +454,14 @@ describe("LogsPage", () => {
 
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Outcome" }));
+    await user.click(await screen.findByRole("option", { name: "Outcome" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Failed" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ failed: true }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    const menu = await screen.findByRole("menu", { name: "Add filter" });
-    expect(within(menu).queryByRole("menuitem", { name: "Outcome" })).not.toBeInTheDocument();
-    await user.click(within(menu).getByRole("menuitem", { name: "Provider" }));
+    const menu = await screen.findByRole("listbox", { name: "Add filter" });
+    expect(within(menu).queryByRole("option", { name: "Outcome" })).not.toBeInTheDocument();
+    await user.click(within(menu).getByRole("option", { name: "Provider" }));
     expect((await screen.findAllByRole("option"))[0]).toHaveAttribute("aria-posinset", "1");
     await user.type(await screen.findByRole("combobox", { name: "Search provider values" }), "openai");
     await user.click(await screen.findByRole("option", { name: "OpenAI" }));
@@ -468,18 +469,18 @@ describe("LogsPage", () => {
     await waitFor(() => expect(lastQuery()).toMatchObject({ provider: "openai", failed: "true" }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Streaming" }));
+    await user.click(await screen.findByRole("option", { name: "Streaming" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Streamed" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ stream: true }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Status" }));
+    await user.click(await screen.findByRole("option", { name: "Status" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "503" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ status: 503 }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ status: "503", stream: "true" }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Source" }));
+    await user.click(await screen.findByRole("option", { name: "Source" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Playground" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ source: "playground" }));
   });
@@ -500,10 +501,10 @@ describe("LogsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ fell_back: true, min_cost: "0.1" }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Alias" }));
+    await user.click(await screen.findByRole("option", { name: "Alias" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "fast" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Endpoint" }));
+    await user.click(await screen.findByRole("option", { name: "Endpoint" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "responses" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ alias: "fast", endpoint: "responses" }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ alias: "fast", endpoint: "responses", fell_back: "true", min_cost: "0.1" }));
@@ -524,7 +525,7 @@ describe("LogsPage", () => {
 
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Requested model filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Requested model" }));
+    await user.click(await screen.findByRole("option", { name: "Requested model" }));
     expect(await screen.findByRole("menuitemradio", { name: "fast" })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: "claude-sonnet-4-5" })).toBeInTheDocument();
     await user.click(screen.getByRole("menuitemradio", { name: "anthropic/claude-sonnet-4-5" }));
@@ -686,7 +687,7 @@ describe("LogsPage", () => {
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Error message filter" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Error message" }));
+    await user.click(await screen.findByRole("option", { name: "Error message" }));
     await user.keyboard("context length");
     await user.click(await screen.findByRole("menuitem", { name: "Contains “context length”" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ error_message: "context length" }));
@@ -700,7 +701,7 @@ describe("LogsPage", () => {
     const { user, router } = await renderApp(projectPath("logs?failed=true"));
     const filter = async () => {
       await user.click(screen.getByRole("button", { name: "Add filter" }));
-      await user.click(await screen.findByRole("menuitem", { name: "Error message" }));
+      await user.click(await screen.findByRole("option", { name: "Error message" }));
     };
     await screen.findByRole("list", { name: "Most common errors" });
     await filter();
@@ -727,7 +728,7 @@ describe("LogsPage", () => {
     expect(within(toolbar).getByRole("group", { name: "Filter: Client" })).toHaveTextContent("Claude Code");
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Client filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Client" }));
+    await user.click(await screen.findByRole("option", { name: "Client" }));
     await user.click(await screen.findByRole("option", { name: "Codex" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ client: "codex" }));
   });
@@ -756,7 +757,7 @@ describe("LogsPage", () => {
     on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [bucket("curl", 1), bucket("grok-build", 7), bucket("curl", 2), bucket("", 9)] });
     const { user, router } = await renderApp(projectPath("logs"));
     await user.click(await screen.findByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Client" }));
+    await user.click(await screen.findByRole("option", { name: "Client" }));
     const seen = await screen.findByRole("group", { name: "In this period" });
     expect(
       within(seen)
@@ -783,11 +784,11 @@ describe("LogsPage", () => {
     expect(requestsTable()).toHaveTextContent("Observed");
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Reported by filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Reported by" }));
+    await user.click(await screen.findByRole("option", { name: "Reported by" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Codex CI" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ source_id: "src_codex" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Source" }));
+    await user.click(await screen.findByRole("option", { name: "Source" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Observed" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ source_id: "src_codex", source: "observed" }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ source: "observed", source_id: "src_codex" }));
@@ -799,8 +800,8 @@ describe("LogsPage", () => {
     logsData({ rows: [logRow()] });
     const { user } = await renderApp(projectPath("logs"));
     await user.click(await screen.findByRole("button", { name: "Add filter" }));
-    expect(await screen.findByRole("menuitem", { name: "Source" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Reported by" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "Source" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Reported by" })).not.toBeInTheDocument();
   });
 
   it("filters by a tag from the address or from the tags of the requests shown", async () => {
@@ -814,7 +815,7 @@ describe("LogsPage", () => {
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Tag filter" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Tag" }));
+    await user.click(await screen.findByRole("option", { name: "Tag" }));
     expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["checkout", "search"]);
     await user.click(screen.getByRole("menuitemradio", { name: "search" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tag: "search" }));
@@ -839,7 +840,7 @@ describe("LogsPage", () => {
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Route label filter" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ source: "route" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Route label" }));
+    await user.click(await screen.findByRole("option", { name: "Route label" }));
     expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["complex", "simple", "Else"]);
     await user.click(screen.getByRole("menuitemradio", { name: "Else" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ source: "route", route_label: "else" }));
@@ -872,7 +873,7 @@ describe("LogsPage", () => {
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Group filter" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Group" }));
+    await user.click(await screen.findByRole("option", { name: "Group" }));
     expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["grp_old", "Platform"]);
     await user.click(screen.getByRole("menuitemradio", { name: "grp_old" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ group: "grp_old" }));
@@ -888,7 +889,7 @@ describe("LogsPage", () => {
     expect(within(toolbar).getByRole("group", { name: "Filter: Guardrail" })).toHaveTextContent("Blocked");
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Guardrail filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Guardrail" }));
+    await user.click(await screen.findByRole("option", { name: "Guardrail" }));
     expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["Allowed", "Blocked", "Rewritten"]);
     await user.click(screen.getByRole("menuitemradio", { name: "Rewritten" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ guardrail_action: "replace" }));
@@ -915,20 +916,20 @@ describe("LogsPage", () => {
     expect(within(toolbar).getByRole("group", { name: "Filter: Slower than" })).toHaveTextContent("2.3 s");
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Slower than filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Slower than" }));
+    await user.click(await screen.findByRole("option", { name: "Slower than" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "10 s" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ failed: false, response_cache: "hit", min_duration_ms: 10000 }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ min_duration_ms: "10000" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Fell back" }));
+    await user.click(await screen.findByRole("option", { name: "Fell back" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ fell_back: true }));
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Response cache filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Response cache" }));
+    await user.click(await screen.findByRole("option", { name: "Response cache" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Sent to the provider" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ response_cache: "miss" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Cost at least" }));
+    await user.click(await screen.findByRole("option", { name: "Cost at least" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "$1.00" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ min_cost: "1" }));
   });
@@ -951,12 +952,12 @@ describe("LogsPage", () => {
 
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "App format" }));
+    await user.click(await screen.findByRole("option", { name: "App format" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "OpenAI Responses" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ ingress: "openai_responses" }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Provider format" }));
+    await user.click(await screen.findByRole("option", { name: "Provider format" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Anthropic Messages" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ ingress: "openai_responses", egress: "anthropic_messages" }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ ingress_dialect: "openai_responses", egress_dialect: "anthropic_messages" }));
@@ -970,7 +971,7 @@ describe("LogsPage", () => {
 
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Streaming" }));
+    await user.click(await screen.findByRole("option", { name: "Streaming" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Not streamed" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ stream: false }));
     expect(within(screen.getByRole("toolbar", { name: "Filter requests" })).getByRole("group", { name: "Filter: Streaming" })).toHaveTextContent(
@@ -987,13 +988,14 @@ describe("LogsPage", () => {
 
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Source" }));
+    await user.click(await screen.findByRole("option", { name: "Source" }));
     expect(await screen.findByRole("menuitemradio", { name: "API" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("group", { name: "Filter: Source" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add filter" })).toHaveFocus());
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Model" }));
+    await user.click(await screen.findByRole("option", { name: "Model" }));
     expect(await screen.findByRole("listbox", { name: "Model" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("group", { name: "Filter: Model" })).not.toBeInTheDocument());
@@ -1007,7 +1009,7 @@ describe("LogsPage", () => {
 
     await screen.findByRole("row", { name: /checkout-web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Key" }));
+    await user.click(await screen.findByRole("option", { name: "Key" }));
     expect(await screen.findByRole("searchbox", { name: "Search key values" })).toBeInTheDocument();
     await user.click(await screen.findByRole("menuitemradio", { name: "checkout-web" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ key: "key_web" }));
@@ -1026,7 +1028,7 @@ describe("LogsPage", () => {
     const { user } = await renderApp(projectPath("logs"));
     const row = await screen.findByRole("row", { name: /checkout-web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Key" }));
+    await user.click(await screen.findByRole("option", { name: "Key" }));
     const chip = await screen.findByRole("group", { name: "Filter: Key" });
     expect(chip).toHaveTextContent("Loading");
     expect(row).toHaveTextContent("checkout-web");
@@ -1062,7 +1064,7 @@ describe("LogsPage", () => {
 
     expect(await screen.findByRole("row", { name: /open-webui/ })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Key" }));
+    await user.click(await screen.findByRole("option", { name: "Key" }));
     expect(await screen.findByRole("menuitemradio", { name: "checkout-web" })).toBeInTheDocument();
     await user.click(screen.getByRole("menuitemradio", { name: "open-webui" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ key: "key_owui" }));
@@ -1086,7 +1088,7 @@ describe("LogsPage", () => {
 
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Model" }));
+    await user.click(await screen.findByRole("option", { name: "Model" }));
     const list = await screen.findByRole("listbox", { name: "Model" });
     expect(
       within(list)

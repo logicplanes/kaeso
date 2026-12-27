@@ -1,17 +1,16 @@
-import { Fragment, useCallback, useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Button,
   DateRangePicker,
-  Empty,
   Field,
   FilterChip,
   type FilterChipChoice,
   type FilterChipProps,
   Input,
-  List,
   Menu,
-  Popover,
+  SearchMenu,
+  type SearchMenuGroup,
   Select,
   SourceBadge,
   Text,
@@ -100,6 +99,8 @@ const typesElsewhere = () => !!document.activeElement?.matches("input, textarea,
 export interface FilterDef {
   id: string;
   label: string;
+  /** What it narrows by, over its kind in a long list of filters. */
+  group?: string;
   value: string | undefined;
   flag?: boolean;
   valueLabel?: (value: string) => ReactNode;
@@ -128,6 +129,13 @@ export function FilterBar({
 }) {
   const [adding, setAdding] = useState<string | null>(null);
   const [added, setAdded] = useState<string[]>([]);
+  const button = useRef<HTMLButtonElement>(null);
+  const wasAdding = useRef(adding);
+  // Chosen or given up, a filter's list goes with its chip, or with the one drawn until the address has the value.
+  useEffect(() => {
+    if (wasAdding.current && !adding && document.activeElement === document.body) button.current?.focus({ preventScroll: true });
+    wasAdding.current = adding;
+  }, [adding]);
   const present = filters.filter((f) => f.value !== undefined || adding === f.id);
   const active = [...present.filter((f) => !added.includes(f.id)), ...added.flatMap((id) => present.filter((f) => f.id === id))];
   const rest = filters.filter((f) => !active.includes(f));
@@ -186,76 +194,72 @@ export function FilterBar({
     <>
       {/* A phone's bar keeps its one line: the filters set stand on lines of their own under it. */}
       {compact ? chips.length > 0 && <div className="order-last flex min-w-0 basis-full flex-wrap gap-8">{chips}</div> : chips}
-      {compact ? (
-        <PhoneAddFilter filters={rest} set={active.length} onAdd={add} />
-      ) : (
-        <Menu>
-          <Menu.Trigger>
-            <Button variant="ghost" size="sm" leadingIcon={icons.add}>
-              {t("logs.addFilter", "Add filter")}
-            </Button>
-          </Menu.Trigger>
-          <Menu.Content>
-            {rest.map((f) => (
-              <Menu.Item key={f.id} onClick={() => add(f)}>
-                {f.label}
-              </Menu.Item>
-            ))}
-          </Menu.Content>
-        </Menu>
-      )}
+      <AddFilter ref={button} filters={rest} set={active.length} many={filters.length > FEW} compact={compact} onAdd={add} />
     </>
   );
 }
 
-/** The log can be narrowed in more ways than a phone shows at once, so its list has a search on top. */
-function PhoneAddFilter({ filters, set, onAdd }: { filters: FilterDef[]; set: number; onAdd: (f: FilterDef) => void }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+/** Up to so many filters are seen at a glance; more are searched. */
+const FEW = 10;
+
+function AddFilter({
+  ref,
+  filters,
+  set,
+  many,
+  compact,
+  onAdd,
+}: {
+  ref: Ref<HTMLButtonElement>;
+  filters: FilterDef[];
+  set: number;
+  many: boolean;
+  compact: boolean;
+  onAdd: (f: FilterDef) => void;
+}) {
   const label = t("logs.addFilter", "Add filter");
-  const q = query.trim().toLowerCase();
-  const shown = filters.filter((f) => f.label.toLowerCase().includes(q));
+  const button = !compact ? (
+    <Button ref={ref} variant="ghost" size="sm" leadingIcon={icons.add}>
+      {label}
+    </Button>
+  ) : set ? (
+    <Button ref={ref} variant="ghost" leadingIcon={icons.filter} size="sm" aria-label={t("logs.addFilterSet", "Add filter, {count} set", { count: set })}>
+      {String(set)}
+    </Button>
+  ) : (
+    <Button ref={ref} variant="ghost" icon={icons.filter} size="sm" aria-label={label} />
+  );
+  if (!many)
+    return (
+      <Menu>
+        <Menu.Trigger>{button}</Menu.Trigger>
+        <Menu.Content title={label}>
+          {filters.map((f) => (
+            <Menu.Item key={f.id} onClick={() => onAdd(f)}>
+              {f.label}
+            </Menu.Item>
+          ))}
+        </Menu.Content>
+      </Menu>
+    );
+  const groups = new Map<string, SearchMenuGroup>();
+  for (const { id, label: name, group = "" } of filters) {
+    const into = groups.get(group) ?? { id: group, ...(group ? { label: group } : {}), items: [] };
+    into.items.push({ value: id, label: name });
+    groups.set(group, into);
+  }
   return (
-    <Popover
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) setQuery("");
+    <SearchMenu
+      trigger={button}
+      title={label}
+      placeholder={t("logs.findFilter", "Find a filter")}
+      emptyText={t("logs.noSuchFilter", "No filter by that name")}
+      groups={[...groups.values()]}
+      onSelect={(id) => {
+        const picked = filters.find((f) => f.id === id);
+        if (picked) onAdd(picked);
       }}
-    >
-      <Popover.Trigger>
-        {set ? (
-          <Button variant="ghost" leadingIcon={icons.filter} size="sm" aria-label={t("logs.addFilterSet", "Add filter, {count} set", { count: set })}>
-            {String(set)}
-          </Button>
-        ) : (
-          <Button variant="ghost" icon={icons.filter} size="sm" aria-label={label} />
-        )}
-      </Popover.Trigger>
-      <Popover.Content title={label}>
-        <div className="flex flex-col gap-8">
-          <Input
-            type="search"
-            aria-label={t("logs.findFilter", "Find a filter")}
-            placeholder={t("logs.findFilter", "Find a filter")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery("")}
-          />
-          <List
-            aria-label={label}
-            items={shown.map((f) => ({ id: f.id, title: f.label }))}
-            onOpen={(item) => {
-              setOpen(false);
-              const picked = filters.find((f) => f.id === item.id);
-              if (picked) onAdd(picked);
-            }}
-            ghost={false}
-            empty={<Empty size="compact" title={t("logs.noSuchFilter", "No filter by that name")} />}
-          />
-        </div>
-      </Popover.Content>
-    </Popover>
+    />
   );
 }
 

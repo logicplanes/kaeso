@@ -337,7 +337,11 @@ function TokenDialog({
       toast.success(t("keys.tokenSaved", "Token entry saved"));
     },
   });
-  const ready = !!name.trim() && !!audience.trim() && !tooManyClients && Object.keys(changed).length > 0;
+  const reason = !name.trim()
+    ? t("keys.tokenNameNeeded", "Give the entry a name")
+    : !audience.trim()
+      ? t("keys.tokenAudienceNeeded", "Enter the audience")
+      : (tooManyClients ?? (Object.keys(changed).length ? null : t("account.noChange", "No change to save")));
   return (
     <Dialog
       open
@@ -346,17 +350,9 @@ function TokenDialog({
       unsaved={unsaved}
       size="sm"
       title={token ? t("keys.editToken", "Edit token entry") : t("keys.addToken", "Add token entry")}
-      onSubmit={() => ready && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" loading={save.isPending} disabled={!ready} onClick={() => save.mutate()}>
-            {token ? common.save() : t("keys.addToken", "Add token entry")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={token ? common.save() : t("keys.addToken", "Add token entry")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Field label={common.name()} error={fieldError(save.error, "name")}>

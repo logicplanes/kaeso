@@ -6,7 +6,10 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "LayerDialog",
   description: "A second layer slides over the first (add model → review values); Back returns.",
-  group: "Layers",
+  moved: {
+    to: "step-dialog",
+    says: "LayerDialog is deprecated: the next minor release removes it. A StepDialog whose steps aren't counted leads from a list to what was chosen; step says which one shows.",
+  },
   entry: "dialog",
   import: "LayerDialog",
   keyboard: [

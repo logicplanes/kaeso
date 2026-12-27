@@ -1,6 +1,5 @@
 import { forwardRef, type ReactElement } from "react";
 import { cn } from "../../utils/cn.js";
-import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
 import { Field } from "../field/field.js";
 import { Input } from "../input/input.js";
@@ -12,7 +11,6 @@ import { Select } from "../select/select.js";
 import { Slider } from "../slider/slider.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
-import { usePhoneSheets } from "../../theme/theme-provider.js";
 
 export const KAESO_PARAMETER_PANEL_VARIANTS = {
   layout: {
@@ -395,7 +393,6 @@ export const ParameterPanel = forwardRef<HTMLDivElement, ParameterPanelProps>(fu
   ref,
 ) {
   const t = useUiText();
-  const sheets = usePhoneSheets();
   if (!trigger) return <PanelBody ref={ref} {...panel} />;
   const title = titleProp ?? t("parameterPopover.parameters", "Parameters");
   return (
@@ -406,14 +403,8 @@ export const ParameterPanel = forwardRef<HTMLDivElement, ParameterPanelProps>(fu
       {...(onOpenChange ? { onOpenChange } : {})}
     >
       <Popover.Trigger>{trigger}</Popover.Trigger>
-      <Popover.Content ref={ref} title={title} side={side} align={align} className="relative w-320 max-w-(--available-width)">
+      <Popover.Content ref={ref} title={title} side={side} align={align} width="sm">
         <PanelBody {...panel} layout="popover" />
-        {/* A phone's sheet has its own title and way out. */}
-        <div className={cn("absolute top-12 right-8", sheets && "foot:hidden")}>
-          <Popover.Close>
-            <Button variant="quiet" icon={icons.close} aria-label={t("parameterPopover.close", "Close parameters")} size="sm" />
-          </Popover.Close>
-        </div>
       </Popover.Content>
     </Popover>
   );

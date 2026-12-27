@@ -4,7 +4,10 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 export const meta = {
   title: "ContextMenu",
   description: "The same menu on right-click and the context-menu key.",
-  group: "Layers",
+  moved: {
+    to: "menu",
+    says: 'ContextMenu is deprecated: the next minor release removes it. A Menu opens with the right button too, on a row or an area, with openOn="context".',
+  },
   entry: "menu",
   import: "ContextMenu",
   keyboard: [

@@ -93,6 +93,8 @@
   "keys.tokenArchived": "Tokeneintrag archiviert",
   "keys.tokenAudience": "Zielgruppe",
   "keys.tokenNameExample": "open-webui",
+  "keys.tokenAudienceNeeded": "Zielgruppe eingeben",
+  "keys.tokenNameNeeded": "Namen für den Eintrag eingeben",
   "keys.tokenAudienceHint": "Die API-Zielgruppe Ihres Identitätsanbieters.",
   "keys.tokenClients": "Client-Apps",
   "keys.tokenClientsAny": "Jede App mit dieser Zielgruppe",

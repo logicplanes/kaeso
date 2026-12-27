@@ -672,23 +672,9 @@ function PriceDialog({
       busy={save.isPending}
       title={existing?.current ? t("models.prices.changeTitle", "Change price") : t("models.prices.setTitle", "Set price")}
       description={t("models.prices.dialogHint", "A price left empty costs KPMR's, at the percentage when you set one.")}
-      onSubmit={() => !problem && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!problem}
-            {...(problem ? { disabledReason: problem } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {starts === "date" ? t("models.prices.schedule", "Schedule price") : t("models.prices.save", "Save price")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={starts === "date" ? t("models.prices.schedule", "Schedule price") : t("models.prices.save", "Save price")}
+      blockedReason={problem}
     >
       <div className="flex flex-col gap-16">
         <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
@@ -835,23 +821,10 @@ function RemoveDialog({ org, project, row, onClose }: { org: string; project: st
       size="sm"
       title={t("models.prices.removeTitle", "Remove price?")}
       description={t("models.prices.removeHint", "From then on requests cost KPMR's price; earlier ones keep their cost.")}
-      onSubmit={() => !problem && remove.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="danger"
-            disabled={!!problem}
-            {...(problem ? { disabledReason: problem } : {})}
-            loading={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            {t("models.prices.remove", "Remove price")}
-          </Button>
-        </>
-      }
+      onSubmit={() => remove.mutate()}
+      submitLabel={t("models.prices.remove", "Remove price")}
+      blockedReason={problem}
+      tone="danger"
     >
       <div className="flex flex-col gap-16">
         <StartsField value={starts} onChange={setStarts} day={day} onDayChange={setDay} />
@@ -901,23 +874,9 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
       size="sm"
       title={t("models.prices.importTitle", "Import prices")}
       description={t("models.prices.importHint", "CSV in the export's columns, one model or provider a line; one bad line imports none.")}
-      onSubmit={() => !reason && upload.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={upload.isPending}
-            onClick={() => upload.mutate()}
-          >
-            {t("models.prices.importSubmit", "Import")}
-          </Button>
-        </>
-      }
+      onSubmit={() => upload.mutate()}
+      submitLabel={t("models.prices.importSubmit", "Import")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <input

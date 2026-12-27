@@ -346,14 +346,14 @@ export const row = {
   table: 40,
   tableCompact: 36,
   tableComfortable: 48,
-  menu: 34,
+  menu: 32,
   menuCoarse: 44,
   sidebar: 36,
-  option: 34,
+  option: 32,
   settings: 60,
   settingsSingle: 48,
   groupHeader: 36,
-  palette: 40,
+  palette: 32,
 } as const;
 
 export const chrome = { header: 52, toolbar: 48, sidebar: 248, sidebarMin: 232, sidebarMax: 280, rail: 60, inset: 8 } as const;
@@ -365,7 +365,7 @@ export const lengths = [
   248, 260, 280, 320, 360, 400, 440, 480, 560, 640, 720, 760, 800,
 ] as const;
 
-/* Whatever lies over the page has one of three corners: a row or a tooltip, a layer that hangs on the control that opened it,
+/* Whatever lies over the page has one of three corners: a row, a layer that hangs on the control that opened it,
    and a layer that takes the page's place. The names below keep one per part, so a part can be found by what it is. */
 const corner = { row: "8px", hanging: "14px", over: "20px" } as const;
 
@@ -379,7 +379,7 @@ export const radius = {
   sheet: corner.over,
   group: "12px",
   well: "4px",
-  tooltip: corner.row,
+  tooltip: corner.hanging,
   palette: corner.over,
   "palette-item": corner.row,
   sidebar: "8px",
@@ -393,7 +393,7 @@ export const radius = {
   field: "18px",
   textarea: "10px",
   "cell-lg": "8px",
-  "tooltip-lg": corner.row,
+  "tooltip-lg": corner.hanging,
   frame: "16px",
   toast: corner.hanging,
 } as const;

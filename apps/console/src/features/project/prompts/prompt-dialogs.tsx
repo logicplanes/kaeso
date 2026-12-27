@@ -254,23 +254,9 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
       description={
         <CodeText text={t("project.prompts.addHint", "Apps name it in a header or in the Responses `prompt` field; its first version starts here.")} />
       }
-      onSubmit={() => !reason && create.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {t("project.prompts.create", "Create prompt")}
-          </Button>
-        </>
-      }
+      onSubmit={() => create.mutate()}
+      submitLabel={t("project.prompts.create", "Create prompt")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input
@@ -345,23 +331,9 @@ export function NewVersionDialog({
             })
           : tRich("project.prompts.newVersionHint", "A change to {name} is its next version; versions never change.", { name: <Named>{prompt.name}</Named> })
       }
-      onSubmit={() => !reason && create.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {t("project.prompts.addVersion", "Add version")}
-          </Button>
-        </>
-      }
+      onSubmit={() => create.mutate()}
+      submitLabel={t("project.prompts.addVersion", "Add version")}
+      blockedReason={reason}
     >
       <VersionFields draft={draft} set={setDraft} error={create.error} at="" />
     </Dialog>
@@ -409,17 +381,9 @@ export function LabelDialog({
       size="sm"
       title={t("project.prompts.labelTitle", "Label {version}", { version: versionName(version) })}
       description={t("project.prompts.labelHint", "Requests that name the label get this version from then on; a label on another version moves here.")}
-      onSubmit={() => !reason && move.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={move.isPending} onClick={() => move.mutate()}>
-            {t("project.prompts.setLabel", "Set label")}
-          </Button>
-        </>
-      }
+      onSubmit={() => move.mutate()}
+      submitLabel={t("project.prompts.setLabel", "Set label")}
+      blockedReason={reason}
     >
       <Input
         label={t("project.prompts.label", "Label")}

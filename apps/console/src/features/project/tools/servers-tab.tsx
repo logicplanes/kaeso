@@ -4,14 +4,13 @@ import {
   AlertDialog,
   AppFrame,
   Button,
-  Combobox,
   DialogScope,
   Empty,
   Link,
   List,
   Menu,
   Meter,
-  Popover,
+  SearchMenu,
   Select,
   Status,
   Text,
@@ -223,12 +222,11 @@ export function UseServer({ org, project, primary = false }: { org: string; proj
   const used = servers.data ?? [];
   const [open, setOpen] = useState(false);
   const all = useQuery({ ...mcpServersQuery(org), enabled: open });
-  const options = (all.data ?? []).filter((s) => !used.some((u) => u.id === s.id)).map((s) => ({ value: s.id, label: s.name, description: hostOf(s.url) }));
+  const others = (all.data ?? []).filter((s) => !used.some((u) => u.id === s.id));
   const add = useApiMutation({
     mutationFn: async (server: { id: string; name: string }) => data(await setServers(org, project, [...used.map((u) => u.id), server.id])),
     invalidates: [projectToolViews(org)],
     onSuccess: (_list, server) => {
-      setOpen(false);
       toast(t("project.tools.serverUsed", "{name} is in use; turn its tools on", { name: server.name }));
     },
   });
@@ -241,29 +239,24 @@ export function UseServer({ org, project, primary = false }: { org: string; proj
       </Button>
     );
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <Popover.Trigger>
+    <SearchMenu
+      title={label}
+      align="end"
+      placeholder={t("project.tools.pickServer", "Find a server")}
+      emptyText={t("project.tools.noOtherServers", "Every server of the organization is in use.")}
+      loading={all.isPending}
+      onOpenChange={setOpen}
+      groups={[{ id: "servers", items: others.map((s) => ({ value: s.id, label: s.name, hint: hostOf(s.url) })) }]}
+      onSelect={(id) => {
+        const picked = others.find((s) => s.id === id);
+        if (picked) add.mutate({ id: picked.id, name: picked.name });
+      }}
+      trigger={
         <Button size="sm" {...(primary ? { variant: "primary" as const } : {})} leadingIcon={icons.add} loading={add.isPending}>
           {label}
         </Button>
-      </Popover.Trigger>
-      <Popover.Content aria-label={label} align="end">
-        <div className="w-320 max-w-full max-sm:w-full">
-          <Combobox
-            aria-label={t("project.tools.server", "Server")}
-            placeholder={t("project.tools.pickServer", "Find a server")}
-            options={options}
-            loading={all.isPending}
-            emptyText={t("project.tools.noOtherServers", "Every server of the organization is in use.")}
-            value={null}
-            onValueChange={(v) => {
-              const picked = options.find((o) => o.value === v);
-              if (picked) add.mutate({ id: picked.value, name: picked.label });
-            }}
-          />
-        </div>
-      </Popover.Content>
-    </Popover>
+      }
+    />
   );
 }
 

@@ -25,14 +25,8 @@ export const KAESO_TOOLTIP_VARIANTS = {
     right: { classes: "", description: "Right of the trigger" },
   },
   shape: {
-    pill: {
-      classes: "rounded-pill h-28 px-12 whitespace-nowrap",
-      description: "Single line: a pill (default)",
-    },
-    multiline: {
-      classes: "rounded-tooltip px-12 py-8 max-w-280 text-pretty wrap-anywhere",
-      description: "Several lines: radius 8, max 280px",
-    },
+    pill: { classes: "", description: "Deprecated: a tooltip takes its shape from its text" },
+    multiline: { classes: "", description: "Deprecated: a tooltip takes its shape from its text" },
   },
 } as const;
 export const KAESO_TOOLTIP_DEFAULT_VARIANTS = { side: "top", shape: "pill" } as const;
@@ -42,6 +36,7 @@ export interface TooltipProps {
   shortcut?: string[] | string[][] | undefined;
   children: ReactElement;
   side?: keyof typeof KAESO_TOOLTIP_VARIANTS.side | undefined;
+  /** @deprecated The next minor release removes it; leave it out, a tooltip takes its shape from its text. */
   shape?: keyof typeof KAESO_TOOLTIP_VARIANTS.shape | undefined;
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;

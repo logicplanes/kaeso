@@ -348,7 +348,7 @@ describe("ParameterPanel words and the popover's way out", () => {
     await userEvent.click(screen.getByRole("button", { name: "Parameters" }));
     const dialog = await screen.findByRole("dialog", { name: "Parameters" });
     await vi.waitFor(() => expect(within(dialog).getByRole("textbox", { name: "System instructions" })).toHaveFocus());
-    await userEvent.click(within(dialog).getByRole("button", { name: "Close parameters" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

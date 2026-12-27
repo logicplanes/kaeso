@@ -34,10 +34,10 @@ import { MENU_DANGER, MENU_HINT, MENU_ICON, MENU_ITEM, MENU_LABEL, MENU_POPUP, M
 export const KAESO_MENU_VARIANTS = {
   item: {
     default: { classes: "", description: "An action" },
-    danger: { classes: MENU_DANGER, description: "A destructive action: red text, a red tint on highlight" },
+    danger: { classes: MENU_DANGER, description: "A destructive action: red, and apart from what stands before it" },
   },
   width: {
-    auto: { classes: "", description: "220–360px, from its content (default)" },
+    auto: { classes: "", description: "As wide as its content, 160 to 360px (default)" },
     trigger: { classes: "w-anchor", description: "As wide as its trigger" },
     row: { classes: "min-w-menu-anchor", description: "At least as wide as the full-width row that opens it, and 220px" },
   },
@@ -53,41 +53,75 @@ type Align = "start" | "center" | "end";
 
 export interface MenuProps {
   children: ReactNode;
+  openOn?: "press" | "context" | undefined;
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
   onOpenChange?: ((open: boolean, reason?: string) => void) | undefined;
   modal?: boolean | undefined;
+  inline?: boolean | undefined;
 }
 
-const NO_TRIGGER: RefObject<HTMLElement | null> = { current: null };
-const TriggerContext = createContext<RefObject<HTMLElement | null> | null>(null);
+interface Opener {
+  /** What gets the focus back: the trigger, or what had it when a menu opened in an area. */
+  ref: RefObject<HTMLElement | null>;
+  area?: boolean | undefined;
+  inline?: boolean | undefined;
+}
+const NO_OPENER: Opener = { ref: { current: null } };
+const OpenerContext = createContext<Opener>(NO_OPENER);
 
-function Root({ open, defaultOpen, onOpenChange, modal = false, children }: MenuProps) {
-  const trigger = useRef<HTMLElement | null>(null);
+function Root({ openOn = "press", inline = false, open = inline || undefined, defaultOpen, onOpenChange, modal = false, children }: MenuProps) {
+  const ref = useRef<HTMLElement | null>(null);
   const phone = usePhoneSheet();
   const sheet = usePhoneSheets();
+  const area = openOn === "context";
+  const opener = useMemo(() => ({ ref, area, inline }), [area, inline]);
+  const state = {
+    ...(open !== undefined ? { open } : {}),
+    ...(defaultOpen !== undefined ? { defaultOpen } : {}),
+    onOpenChange: (o: boolean, { reason }: { reason: string }) => {
+      if (area && o) {
+        const at = document.activeElement;
+        ref.current = at instanceof HTMLElement && at !== document.body ? at : null;
+      }
+      onOpenChange?.(o, reason);
+    },
+  };
+  const content = <OpenerContext.Provider value={opener}>{children}</OpenerContext.Provider>;
+  if (area) return <BaseContextMenu.Root {...state}>{content}</BaseContextMenu.Root>;
   return (
-    <BaseMenu.Root
-      {...(open !== undefined ? { open } : {})}
-      {...(defaultOpen !== undefined ? { defaultOpen } : {})}
-      {...(onOpenChange ? { onOpenChange: (o: boolean, details: BaseMenu.Root.ChangeEventDetails) => onOpenChange(o, details.reason) } : {})}
-      modal={modal || (phone && sheet)}
-    >
-      <TriggerContext.Provider value={trigger}>{children}</TriggerContext.Provider>
+    <BaseMenu.Root {...state} modal={!inline && (modal || (phone && sheet))}>
+      {content}
     </BaseMenu.Root>
   );
 }
 Root.displayName = "Menu";
 
+// A row, option or cell that a roving focus took out of the tab order (-1) is still reached from the keyboard.
+const FOCUSABLE =
+  'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]), [role=row][tabindex], [role=option][tabindex], [role=gridcell][tabindex]';
+
+function Area({ children }: { children: ReactElement }) {
+  const own = useRef<HTMLDivElement | null>(null);
+  const [focusable, setFocusable] = useState(false);
+  useLayoutEffect(() => {
+    const el = own.current;
+    // Its own tabindex may be the one given here.
+    setFocusable(!el?.querySelector(FOCUSABLE) && !el?.matches("a[href], button, [role=row], [role=option], [role=gridcell]"));
+  }, [children]);
+  return <BaseContextMenu.Trigger ref={own} render={children} {...(focusable ? { tabIndex: 0, className: "focus-ring" } : {})} />;
+}
+
 function Trigger({ children, openOnHover }: { children: ReactElement; openOnHover?: boolean | undefined }) {
-  const trigger = useContext(TriggerContext);
-  const setTrigger = useCallback(
+  const { ref, area } = useContext(OpenerContext);
+  const setRef = useCallback(
     (el: HTMLElement | null) => {
-      if (trigger) trigger.current = el;
+      ref.current = el;
     },
-    [trigger],
+    [ref],
   );
-  return <BaseMenu.Trigger ref={setTrigger} render={children} {...(openOnHover ? { openOnHover } : {})} />;
+  if (area) return <Area>{children}</Area>;
+  return <BaseMenu.Trigger ref={setRef} render={children} {...(openOnHover ? { openOnHover } : {})} />;
 }
 Trigger.displayName = "Menu.Trigger";
 
@@ -103,49 +137,55 @@ export interface MenuContentProps {
   footer?: ReactNode | undefined;
 }
 
+const LIST = "flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-menu p-6 scroll-more scrollbar-quiet foot:px-10";
+
 function framed(header: ReactNode, footer: ReactNode, head: ReactNode) {
   return function framedMenuPopup(props: HTMLAttributes<HTMLDivElement> & { ref?: Ref<HTMLDivElement> | undefined }) {
     const { role, id, "aria-labelledby": labelledBy, "aria-orientation": orientation, children, className, ...rest } = props;
     return (
       <div {...rest} className={cn(className, "overflow-hidden p-0")}>
-        <div
-          ref={scrollEdges}
-          className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-menu p-6 scroll-more scrollbar-quiet", !!head && "px-10 pt-0")}
-        >
-          {head}
-          {header && <div className="-mx-6 mb-6 px-16 pt-6 pb-10 hairline-b-strong foot:-mx-10 foot:px-20">{header}</div>}
+        {head}
+        {header && <div className="shrink-0 px-16 pt-12 pb-10 hairline-b-strong foot:px-20">{header}</div>}
+        <div ref={scrollEdges} className={LIST}>
           <div role={role} id={id} aria-labelledby={labelledBy} aria-orientation={orientation} className="flex flex-col">
             {children}
           </div>
-          {footer && <div className="px-10 pt-6 pb-4 text-caption text-fg-tertiary">{footer}</div>}
+          {footer && <div className="px-10 pt-6 pb-4 text-caption text-fg-secondary">{footer}</div>}
         </div>
       </div>
     );
   };
 }
 
-const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: number | undefined }>(function MenuPopup(
+type PopupProps = Omit<MenuContentProps, "side"> & { side?: Side | "inline-end" | undefined; alignOffset?: number | undefined };
+
+const Popup = forwardRef<HTMLDivElement, PopupProps>(function MenuPopup(
   { children, side = "bottom", align = "start", sideOffset = 6, alignOffset = 0, width = "auto", className, title, header, footer },
   ref,
 ) {
-  const trigger = useContext(TriggerContext);
-  const anchored = width === "trigger" || width === "row";
-  const triggerWidth = useLayoutWidth(trigger ?? NO_TRIGGER, anchored && !!trigger);
+  const { ref: opener, area, inline } = useContext(OpenerContext);
+  const container = usePortalContainer();
+  const anchored = !area && (width === "trigger" || width === "row");
+  const openerWidth = useLayoutWidth(opener, anchored);
   const popup = useRef<HTMLDivElement | null>(null);
   const layer = usePopupLayer<HTMLDivElement>();
   const framing = !!(header || footer);
   const refs = useMemo(() => mergeRefs(popup, layer.ref, ref, framing ? undefined : scrollEdges), [layer.ref, ref, framing]);
   // What it is: its title, else the words of the button that opened it; a header of its own says it by itself.
-  const head = layer.phone && <PhoneLayerHead>{title ?? (!header && openerName(trigger?.current))}</PhoneLayerHead>;
+  const head = layer.phone && (
+    <PhoneLayerHead {...(framing ? { className: "px-20" } : {})}>{title ?? (!header && !area && openerName(opener.current))}</PhoneLayerHead>
+  );
+  if (inline) {
+    const plate = { role: "menu", className: cn(MENU_POPUP, KAESO_MENU_VARIANTS.width[width].classes, className), children };
+    return framing ? framed(header, footer, null)(plate) : <div {...plate} />;
+  }
   return (
-    <BaseMenu.Portal container={usePortalContainer()}>
+    <BaseMenu.Portal container={container}>
       <BaseMenu.Positioner
         positionMethod="fixed"
         collisionBoundary={pageBoundary()}
-        side={side}
-        align={align}
-        sideOffset={sideOffset}
-        alignOffset={alignOffset}
+        // In an area it opens where the pointer is.
+        {...(area ? {} : { side, align, sideOffset, alignOffset })}
         collisionPadding={8}
         className={cn("z-50 outline-none", layer.sheet && "foot:phone-sheet")}
       >
@@ -155,17 +195,17 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
           finalFocus={() => {
             const at = document.activeElement;
             if (at && at !== document.body && !popup.current?.contains(at)) return false;
-            return trigger?.current?.isConnected ? trigger.current : true;
+            return opener.current?.isConnected ? opener.current : true;
           }}
           tabIndex={0}
           className={cn(
             MENU_POPUP,
             !framing && "scroll-more",
-            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:px-10 foot:pt-0",
+            layer.sheet && ["foot:phone-sheet-popup foot:phone-plate", !framing && "foot:px-10 foot:pt-0"],
             KAESO_MENU_VARIANTS.width[width].classes,
             className,
           )}
-          style={anchored ? anchorWidthStyle(triggerWidth) : undefined}
+          style={anchored ? anchorWidthStyle(openerWidth) : undefined}
           {...(framing ? { render: framed(header, footer, head) } : {})}
         >
           {!framing && head}
@@ -198,29 +238,40 @@ export interface MenuItemProps {
   "data-force"?: string | undefined;
 }
 
-function ItemContent({
-  icon,
-  leading,
-  description,
-  descriptionTone = "secondary",
-  shortcut,
-  hint,
-  children,
-  danger,
-  hintId,
-}: Pick<MenuItemProps, "icon" | "leading" | "description" | "descriptionTone" | "shortcut" | "hint" | "children"> & {
-  danger?: boolean | undefined;
-  hintId?: string | undefined;
-}) {
-  return (
+/** What every kind of entry shares: its look and state, and what it says. */
+function useRow(
+  {
+    children,
+    icon,
+    leading,
+    description,
+    descriptionTone = "secondary",
+    shortcut,
+    hint,
+    disabled,
+    closeOnClick,
+    className,
+    "data-force": force,
+  }: Omit<MenuItemProps, "variant" | "onClick">,
+  own?: string,
+  danger?: boolean,
+) {
+  const hintId = useId();
+  const { inline } = useContext(OpenerContext);
+  const glyph = "flex size-16 shrink-0 items-center justify-center";
+  const hinted = !!(shortcut || hint);
+  const row = {
+    className: cn(MENU_ITEM, inline && "hover:bg-item-hover", own, className),
+    ...(hinted ? { "aria-describedby": hintId } : {}),
+    ...(disabled ? { disabled } : {}),
+    ...(closeOnClick !== undefined ? { closeOnClick } : {}),
+    ...(force ? { "data-force": force } : {}),
+  };
+  const content = (
     <>
-      {leading ? (
-        <span data-menu-glyph="" className={cn("flex size-16 shrink-0 items-center justify-center", description && "self-start mt-10")}>
-          {leading}
-        </span>
-      ) : icon ? (
-        <span data-menu-glyph="" className={cn("flex size-16 shrink-0", description && "self-start mt-10")}>
-          <Icon icon={icon} size="sm" className={danger ? "text-danger-text forced-colors:text-current" : MENU_ICON} />
+      {leading || icon ? (
+        <span data-menu-glyph="" className={cn(glyph, description && "self-start mt-10")}>
+          {leading || (icon && <Icon icon={icon} size="sm" className={danger ? "text-danger-text forced-colors:text-current" : MENU_ICON} />)}
         </span>
       ) : (
         <span aria-hidden className="hidden size-16 shrink-0 group-has-data-menu-glyph/menu:block" />
@@ -233,7 +284,7 @@ function ItemContent({
       ) : (
         <span className="min-w-0 flex-1 py-6 text-pretty wrap-break-word">{children}</span>
       )}
-      {(shortcut || hint) && (
+      {hinted && (
         <span id={hintId} aria-hidden className={cn(MENU_HINT, figures(hint))}>
           {hint}
           {shortcut && <Kbd keys={shortcut} tone="plain" className="foot:hidden" />}
@@ -241,49 +292,20 @@ function ItemContent({
       )}
     </>
   );
+  return { row, content };
 }
 
-const Item = forwardRef<HTMLDivElement, MenuItemProps>(function MenuItem(
-  {
-    children,
-    icon,
-    leading,
-    description,
-    descriptionTone,
-    shortcut,
-    hint,
-    variant = "default",
-    disabled,
-    onClick,
-    closeOnClick,
-    className,
-    "data-force": force,
-  },
-  ref,
-) {
-  const hintId = useId();
+const CHECK = {
+  keepMounted: true,
+  className: "flex size-16 shrink-0 items-center justify-center text-fg opacity-0 data-checked:opacity-100",
+  children: <Icon icon={icons.check} size="sm" />,
+};
+
+const Item = forwardRef<HTMLDivElement, MenuItemProps>(function MenuItem({ variant = "default", onClick, ...props }, ref) {
+  const { row, content } = useRow(props, KAESO_MENU_VARIANTS.item[variant].classes, variant === "danger");
   return (
-    <BaseMenu.Item
-      ref={ref}
-      {...(shortcut || hint ? { "aria-describedby": hintId } : {})}
-      {...(disabled ? { disabled } : {})}
-      {...(onClick ? { onClick } : {})}
-      {...(closeOnClick !== undefined ? { closeOnClick } : {})}
-      {...(force ? { "data-force": force } : {})}
-      className={cn(MENU_ITEM, KAESO_MENU_VARIANTS.item[variant].classes, className)}
-    >
-      <ItemContent
-        icon={icon}
-        leading={leading}
-        description={description}
-        descriptionTone={descriptionTone}
-        shortcut={shortcut}
-        hint={hint}
-        danger={variant === "danger"}
-        hintId={hintId}
-      >
-        {children}
-      </ItemContent>
+    <BaseMenu.Item ref={ref} {...row} {...(onClick ? { onClick } : {})}>
+      {content}
     </BaseMenu.Item>
   );
 });
@@ -297,33 +319,19 @@ export interface MenuLinkItemProps extends Pick<
   external?: boolean | undefined;
 }
 
-const LinkItem = forwardRef<HTMLAnchorElement, MenuLinkItemProps>(function MenuLinkItem(
-  { children, href, external, icon, leading, description, descriptionTone, shortcut, hint, className },
-  ref,
-) {
+const LinkItem = forwardRef<HTMLAnchorElement, MenuLinkItemProps>(function MenuLinkItem({ href, external, ...props }, ref) {
   const LinkComp = useLinkComponent();
-  const hintId = useId();
+  const { row, content } = useRow({ hint: external && <Icon icon={icons.externalLink} size="xs" />, ...props }, "no-underline");
   return (
     <BaseMenu.LinkItem
       ref={ref}
-      {...(shortcut || hint ? { "aria-describedby": hintId } : {})}
+      {...row}
       href={href}
       // What holds the menu may stay on the next page, and the menu would stay open over it.
       closeOnClick
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : { render: <LinkComp href={href} /> })}
-      className={cn(MENU_ITEM, "no-underline", className)}
     >
-      <ItemContent
-        icon={icon}
-        leading={leading}
-        description={description}
-        descriptionTone={descriptionTone}
-        shortcut={shortcut}
-        hint={hint ?? (external ? <Icon icon={icons.externalLink} size="xs" /> : undefined)}
-        hintId={hintId}
-      >
-        {children}
-      </ItemContent>
+      {content}
     </BaseMenu.LinkItem>
   );
 });
@@ -336,41 +344,20 @@ export interface MenuCheckboxItemProps extends Omit<MenuItemProps, "variant" | "
 }
 
 const CheckboxItem = forwardRef<HTMLDivElement, MenuCheckboxItemProps>(function MenuCheckboxItem(
-  {
-    children,
-    icon,
-    leading,
-    description,
-    descriptionTone,
-    shortcut,
-    hint,
-    checked,
-    defaultChecked,
-    onCheckedChange,
-    disabled,
-    closeOnClick = false,
-    className,
-  },
+  { checked, defaultChecked, onCheckedChange, closeOnClick = false, ...props },
   ref,
 ) {
-  const hintId = useId();
+  const { row, content } = useRow({ closeOnClick, ...props });
   return (
     <BaseMenu.CheckboxItem
       ref={ref}
-      {...(shortcut || hint ? { "aria-describedby": hintId } : {})}
+      {...row}
       {...(checked !== undefined ? { checked } : {})}
       {...(defaultChecked !== undefined ? { defaultChecked } : {})}
       {...(onCheckedChange ? { onCheckedChange: (c: boolean) => onCheckedChange(c) } : {})}
-      {...(disabled ? { disabled } : {})}
-      closeOnClick={closeOnClick}
-      className={cn(MENU_ITEM, className)}
     >
-      <ItemContent icon={icon} leading={leading} description={description} descriptionTone={descriptionTone} shortcut={shortcut} hint={hint} hintId={hintId}>
-        {children}
-      </ItemContent>
-      <BaseMenu.CheckboxItemIndicator keepMounted className="flex size-16 shrink-0 items-center justify-center text-fg opacity-0 data-checked:opacity-100">
-        <Icon icon={icons.check} size="sm" />
-      </BaseMenu.CheckboxItemIndicator>
+      {content}
+      <BaseMenu.CheckboxItemIndicator {...CHECK} />
     </BaseMenu.CheckboxItem>
   );
 });
@@ -393,26 +380,12 @@ const RadioGroup = forwardRef<
 });
 RadioGroup.displayName = "Menu.RadioGroup";
 
-const RadioItem = forwardRef<HTMLDivElement, Omit<MenuItemProps, "variant"> & { value: string }>(function MenuRadioItem(
-  { children, value, icon, leading, description, descriptionTone, shortcut, hint, disabled, closeOnClick, className },
-  ref,
-) {
-  const hintId = useId();
+const RadioItem = forwardRef<HTMLDivElement, Omit<MenuItemProps, "variant"> & { value: string }>(function MenuRadioItem({ value, ...props }, ref) {
+  const { row, content } = useRow(props);
   return (
-    <BaseMenu.RadioItem
-      ref={ref}
-      {...(shortcut || hint ? { "aria-describedby": hintId } : {})}
-      value={value}
-      {...(disabled ? { disabled } : {})}
-      {...(closeOnClick !== undefined ? { closeOnClick } : {})}
-      className={cn(MENU_ITEM, className)}
-    >
-      <ItemContent icon={icon} leading={leading} description={description} descriptionTone={descriptionTone} shortcut={shortcut} hint={hint} hintId={hintId}>
-        {children}
-      </ItemContent>
-      <BaseMenu.RadioItemIndicator keepMounted className="flex size-16 shrink-0 items-center justify-center text-fg opacity-0 data-checked:opacity-100">
-        <Icon icon={icons.check} size="sm" />
-      </BaseMenu.RadioItemIndicator>
+    <BaseMenu.RadioItem ref={ref} {...row} value={value}>
+      {content}
+      <BaseMenu.RadioItemIndicator {...CHECK} />
     </BaseMenu.RadioItem>
   );
 });
@@ -438,11 +411,11 @@ const Header = forwardRef<HTMLDivElement, { avatar?: ReactNode | undefined; name
   ref,
 ) {
   return (
-    <div ref={ref} className="flex min-w-0 items-center gap-10 px-10 pt-8 pb-10">
+    <div ref={ref} className="flex min-w-0 items-center gap-10">
       {avatar}
       <div className="flex min-w-0 flex-col">
-        <span className="text-body font-semibold text-fg wrap-break-word">{name}</span>
-        {email && <span className="text-caption font-regular text-fg-secondary wrap-anywhere">{email}</span>}
+        <span className="text-body font-medium text-fg wrap-break-word">{name}</span>
+        {email && <span className="text-small text-fg-secondary wrap-anywhere">{email}</span>}
       </div>
     </div>
   );
@@ -450,47 +423,31 @@ const Header = forwardRef<HTMLDivElement, { avatar?: ReactNode | undefined; name
 Header.displayName = "Menu.Header";
 
 function Sub({ children, open, onOpenChange }: { children: ReactNode; open?: boolean | undefined; onOpenChange?: ((o: boolean) => void) | undefined }) {
-  const trigger = useRef<HTMLElement | null>(null);
+  const ref = useRef<HTMLElement | null>(null);
+  const opener = useMemo(() => ({ ref }), []);
   return (
     <BaseMenu.SubmenuRoot {...(open !== undefined ? { open } : {})} {...(onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {})}>
-      <TriggerContext.Provider value={trigger}>{children}</TriggerContext.Provider>
+      <OpenerContext.Provider value={opener}>{children}</OpenerContext.Provider>
     </BaseMenu.SubmenuRoot>
   );
 }
 Sub.displayName = "Menu.Sub";
 
-const SubTrigger = forwardRef<HTMLDivElement, Omit<MenuItemProps, "shortcut" | "variant" | "onClick">>(function MenuSubTrigger(
-  { children, icon, leading, description, descriptionTone, hint, disabled, className },
-  ref,
-) {
-  const trigger = useContext(TriggerContext);
-  const setRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      if (trigger) trigger.current = el;
-      if (typeof ref === "function") ref(el);
-      else if (ref) ref.current = el;
-    },
-    [trigger, ref],
-  );
-  const hintId = useId();
+const SubTrigger = forwardRef<HTMLDivElement, Omit<MenuItemProps, "shortcut" | "variant" | "onClick">>(function MenuSubTrigger(props, ref) {
+  const { ref: opener } = useContext(OpenerContext);
+  const refs = useMemo(() => mergeRefs<HTMLDivElement>(ref, (el) => void (opener.current = el)), [opener, ref]);
+  const { row, content } = useRow({ ...props, closeOnClick: undefined }, "open:bg-item-hover");
   return (
-    <BaseMenu.SubmenuTrigger
-      ref={setRef}
-      {...(disabled ? { disabled } : {})}
-      {...(hint ? { "aria-describedby": hintId } : {})}
-      className={cn(MENU_ITEM, "open:bg-item-hover", className)}
-    >
-      <ItemContent icon={icon} leading={leading} description={description} descriptionTone={descriptionTone} hint={hint} hintId={hintId}>
-        {children}
-      </ItemContent>
-      <Icon icon={icons.chevronRight} size="sm" className="-mr-2 text-fg-tertiary" />
+    <BaseMenu.SubmenuTrigger ref={refs} {...row}>
+      {content}
+      <Icon icon={icons.chevronRight} size="sm" className="-me-2 text-fg-tertiary" />
     </BaseMenu.SubmenuTrigger>
   );
 });
 SubTrigger.displayName = "Menu.SubTrigger";
 
 const SubContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" | "align">>(function MenuSubContent(props, ref) {
-  return <Popup ref={ref} side="right" align="start" sideOffset={8} alignOffset={-6} {...props} />;
+  return <Popup ref={ref} side="inline-end" align="start" sideOffset={8} alignOffset={-6} {...props} />;
 });
 SubContent.displayName = "Menu.SubContent";
 
@@ -513,95 +470,26 @@ export const Menu = Object.assign(Root, {
 export const KAESO_CONTEXT_MENU_VARIANTS = {} as const;
 export const KAESO_CONTEXT_MENU_DEFAULT_VARIANTS = {} as const;
 
-// A row, option or cell that a roving focus took out of the tab order (-1) is still reached from the keyboard.
-const FOCUSABLE =
-  'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]), [role=row][tabindex], [role=option][tabindex], [role=gridcell][tabindex]';
-
-function ContextRoot({ children, onOpenChange }: { children: ReactNode; onOpenChange?: ((open: boolean) => void) | undefined }) {
-  const opener = useRef<HTMLElement | null>(null);
-  return (
-    <BaseContextMenu.Root
-      onOpenChange={(o: boolean) => {
-        if (o) {
-          const at = document.activeElement;
-          opener.current = at instanceof HTMLElement && at !== document.body ? at : null;
-        }
-        onOpenChange?.(o);
-      }}
-    >
-      <TriggerContext.Provider value={opener}>{children}</TriggerContext.Provider>
-    </BaseContextMenu.Root>
-  );
-}
+const ContextRoot = (props: Pick<MenuProps, "children" | "onOpenChange">) => <Root openOn="context" {...props} />;
 ContextRoot.displayName = "ContextMenu";
+
 const ContextTrigger = forwardRef<HTMLDivElement, { children: ReactNode; className?: string | undefined; "data-force"?: string | undefined }>(
-  function ContextMenuTrigger({ children, className, "data-force": force }, ref) {
-    const own = useRef<HTMLDivElement | null>(null);
-    const [focusable, setFocusable] = useState(false);
-    useLayoutEffect(() => {
-      setFocusable(!own.current?.querySelector(FOCUSABLE));
-    }, [children]);
+  function ContextMenuTrigger(props, ref) {
     return (
-      <BaseContextMenu.Trigger
-        ref={(el: HTMLDivElement | null) => {
-          own.current = el;
-          if (typeof ref === "function") ref(el);
-          else if (ref) ref.current = el;
-        }}
-        {...(focusable ? { tabIndex: 0 } : {})}
-        {...(force ? { "data-force": force } : {})}
-        className={cn(focusable && "focus-ring", className)}
-      >
-        {children}
-      </BaseContextMenu.Trigger>
+      <Trigger>
+        <div ref={ref} {...props} />
+      </Trigger>
     );
   },
 );
 ContextTrigger.displayName = "ContextMenu.Trigger";
-const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" | "align" | "sideOffset">>(function ContextMenuContent(
-  { children, className, title, header, footer, width = "auto" },
-  ref,
-) {
-  const opener = useContext(TriggerContext);
-  const popup = useRef<HTMLDivElement | null>(null);
-  const layer = usePopupLayer<HTMLDivElement>();
-  const framing = !!(header || footer);
-  const refs = useMemo(() => mergeRefs(popup, layer.ref, ref, framing ? undefined : scrollEdges), [layer.ref, ref, framing]);
-  const head = layer.phone && <PhoneLayerHead>{title}</PhoneLayerHead>;
-  return (
-    <BaseContextMenu.Portal container={usePortalContainer()}>
-      <BaseContextMenu.Positioner
-        positionMethod="fixed"
-        collisionBoundary={pageBoundary()}
-        collisionPadding={8}
-        className={cn("z-50 outline-none", layer.sheet && "foot:phone-sheet")}
-      >
-        <BaseContextMenu.Popup
-          ref={refs}
-          data-phone-layer=""
-          finalFocus={() => {
-            const at = document.activeElement;
-            if (at && at !== document.body && !popup.current?.contains(at)) return false;
-            return opener?.current?.isConnected ? opener.current : true;
-          }}
-          tabIndex={0}
-          className={cn(
-            MENU_POPUP,
-            !framing && "scroll-more",
-            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:px-10 foot:pt-0",
-            KAESO_MENU_VARIANTS.width[width].classes,
-            className,
-          )}
-          {...(framing ? { render: framed(header, footer, head) } : {})}
-        >
-          {!framing && head}
-          {children}
-        </BaseContextMenu.Popup>
-      </BaseContextMenu.Positioner>
-    </BaseContextMenu.Portal>
-  );
+
+const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" | "align" | "sideOffset">>(function ContextMenuContent(props, ref) {
+  return <Popup ref={ref} {...props} />;
 });
 ContextContent.displayName = "ContextMenu.Content";
+
+/** @deprecated The next minor release removes it; `<Menu openOn="context">`. */
 export const ContextMenu = Object.assign(ContextRoot, {
   Trigger: ContextTrigger,
   Content: ContextContent,

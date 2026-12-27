@@ -255,6 +255,40 @@ const filterLabel = (id: FilterId): string =>
     branch: t("logs.filter.branch", "Branch"),
   })[id];
 
+/** What a filter narrows by: a list this long is read by its parts. */
+const filterGroup = (id: FilterId): string => {
+  switch (id) {
+    case "model":
+    case "requested_model":
+    case "provider":
+    case "alias":
+    case "route_label":
+    case "fell_back":
+    case "ingress":
+    case "egress":
+    case "endpoint":
+      return t("logs.filters.model", "Model and route");
+    case "status":
+    case "failed":
+    case "error":
+    case "error_message":
+    case "stream":
+    case "response_cache":
+    case "min_duration_ms":
+    case "min_cost":
+    case "guardrail_action":
+      return t("logs.filters.outcome", "Outcome and cost");
+    case "prompt":
+    case "prompt_version":
+    case "feedback":
+    case "min_score":
+    case "max_score":
+      return t("logs.filters.prompt", "Prompt and feedback");
+    default:
+      return t("logs.inspector.sentBy", "Sent by");
+  }
+};
+
 // The names an app may send: each alias, and each model's id with and without its provider. A
 // name from the URL that none of them is, such as a deleted alias, stays as the chip's value.
 // The log has no list of every tag, so the filter offers those of the requests loaded, and the
@@ -515,10 +549,11 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   );
   const filterDefs: FilterDef[] = filterIds.map((id) =>
     !isChoice(id)
-      ? { id, label: filterLabel(id), flag: true, value: filters[id] ? "true" : undefined }
+      ? { id, label: filterLabel(id), group: filterGroup(id), flag: true, value: filters[id] ? "true" : undefined }
       : {
           id,
           label: filterLabel(id),
+          group: filterGroup(id),
           value: current(id),
           valueLabel: (v) => valueLabel(id, v),
           ...(id === "model"

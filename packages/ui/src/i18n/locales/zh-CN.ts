@@ -379,7 +379,6 @@ const zhCN: Readonly<Record<string, string>> = {
   "parameterPanel.valueDefault": "{value}（默认）",
   "parameterPanel.voice": "声音",
   "parameterPanel.voicePlaceholder": "声音名称或 ID",
-  "parameterPopover.close": "关闭参数",
   "parameterPopover.parameters": "参数",
   "pickerPopover.close": "关闭",
   "popover.close": "关闭",

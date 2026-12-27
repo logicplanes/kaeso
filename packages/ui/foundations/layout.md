@@ -19,7 +19,7 @@ The column centres in the panel, never in the window, and only beside the sideba
 | The sidebar                                   | 16px; its items pad their content 12px, so icons and the wordmark sit 28px in                                                                     |
 | The app sidebar                               | The rail's 36px tiles sit 8px in; the panel 8px, its rows, headings and title pad their content 8px, so icons and headings share one line 16px in |
 | Settings groups, inset lists and inset tables | 20px inside the group                                                                                                                             |
-| Dialogs and sheets                            | 20px at every width                                                                                                                               |
+| Dialogs, sheets and popovers                  | 20px at every width                                                                                                                               |
 | Menus, selects and the command palette        | Their own inset (6px), with rows padded 10px; a popup is a surface, not part of the page                                                          |
 
 ## Boxes sit on the gutter
@@ -44,11 +44,15 @@ A quiet button at the end of a line shows no box, so its word or its icon ends o
 | Layer                                               | On a computer and a tablet                                                                                                                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | A dialog, a question, a step, the search            | The middle of the window, in both directions, to the pixel. In a window too low for it, 24px stay free above and below and its body scrolls |
-| A side sheet: a request, a key, a member            | Its edge of the page's card                                                                                                                 |
+| A side sheet: a request, a key, a member            | Its edge of the page's card; beside a list it takes half of the window at most, so the next row stays in reach                              |
 | A menu, a select, a picker, a date field, a tooltip | Beside its control, on the other side where there is no room                                                                                |
 | A notice                                            | The foot of the window                                                                                                                      |
 
-The component sees to it; a page never places a layer. Browser zoom only makes the window smaller, so the same holds there. On a phone all of them but tooltips and notices come from the foot of the screen, as below.
+The component sees to it; a page never places a layer. Browser zoom only makes the window smaller, so the same holds there. On a phone a side sheet fills the screen, and all others but tooltips and notices come from its foot, as below.
+
+A sheet's head holds what it shows: the name, under it the id, and at the end what can be done with it, one or two buttons and the rest in a menu. What ends a change, Cancel and Save, stands at its foot. Content that loads by itself puts both there with `Sheet.Actions` and `Sheet.Footer`.
+
+A dialog's foot holds its two answers, Cancel and the button that names what it does, and at its start what else can be done. While something is missing the button is off; Enter then says what, beside the two. A dialog that only shows something has no foot: the close circle closes it.
 
 ## On a phone
 

@@ -49,6 +49,21 @@ describe("agent protection", () => {
     expect(protectionProblem({ ...RECOMMENDED, slow_seconds: 61 })).toBe("Slowed requests wait 1 to 60 seconds.");
   });
 
+  it("is one window while its settings load and after, with the focus on the first rule once it is there", async () => {
+    signedIn();
+    let answer = () => {};
+    on("GET", PROTECTION, async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return view();
+    });
+    const { dialog } = await open(false);
+    expect(await within(dialog).findByText("Loading agent protection")).toBeInTheDocument();
+    answer();
+    const first = await within(dialog).findByRole("combobox", { name: "Repeated steps: action" });
+    expect(screen.getByRole("dialog", { name: "Agent protection" })).toBe(dialog);
+    await waitFor(() => expect(first).toHaveFocus());
+  });
+
   it("takes the recommended settings and saves them", async () => {
     signedIn();
     on("GET", PROTECTION, view());

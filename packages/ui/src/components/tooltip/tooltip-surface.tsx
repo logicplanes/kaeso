@@ -1,24 +1,28 @@
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { Kbd } from "../kbd/kbd.js";
-import { KAESO_TOOLTIP_VARIANTS } from "./tooltip.js";
 
-export interface TooltipSurfaceProps {
-  children: ReactNode;
+export interface TooltipSurfaceProps extends HTMLAttributes<HTMLDivElement> {
+  children?: ReactNode | undefined;
   shortcut?: string[] | string[][] | undefined;
-  shape?: keyof typeof KAESO_TOOLTIP_VARIANTS.shape | undefined;
 }
 
-export const TooltipSurface = forwardRef<HTMLDivElement, TooltipSurfaceProps>(function TooltipSurface({ children, shortcut, shape = "pill" }, ref) {
+// A dark island in both themes, so it never reads as another light control beside the one it names. A line of it is as high as
+// its corners are round, so one line is a pill and more lines keep the pill's corner, whatever the language makes of the text.
+export const TooltipSurface = forwardRef<HTMLDivElement, TooltipSurfaceProps>(function TooltipSurface({ children, shortcut, className, ...props }, ref) {
   return (
     <div
       ref={ref}
       role="tooltip"
       data-theme="dark"
-      className={cn("inline-flex items-center gap-8 bg-tooltip text-small font-medium text-fg shadow-xs", KAESO_TOOLTIP_VARIANTS.shape[shape].classes)}
+      className={cn(
+        "flex w-max max-w-280 items-center gap-8 rounded-tooltip bg-tooltip px-12 py-5 text-start text-small font-medium text-pretty wrap-anywhere text-fg shadow-xs",
+        className,
+      )}
+      {...props}
     >
-      <span>{children}</span>
-      {shortcut && <Kbd keys={shortcut} />}
+      <span className="line-clamp-12 min-w-0">{children}</span>
+      {shortcut && <Kbd keys={shortcut} tone="plain" className="-my-2 shrink-0 text-fg-secondary" />}
     </div>
   );
 });

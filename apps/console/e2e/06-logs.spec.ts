@@ -47,7 +47,7 @@ test("requests through the gateway appear in the log, filter, and open in the in
   }).toPass({ timeout: 30_000 });
 
   await page.getByRole("button", { name: "Add filter" }).click();
-  await page.getByRole("menuitem", { name: "Outcome" }).click();
+  await page.getByRole("option", { name: "Outcome" }).click();
   await page.getByRole("menuitemradio", { name: "Failed" }).click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first().getByText(String(failed), { exact: true })).toBeVisible();

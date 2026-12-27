@@ -173,7 +173,9 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
   await expect(sheet, "in the app for Mac").toHaveCSS(foot, "18px");
 
   const icon = (name: string) => place(sheet.getByRole("button", { name, exact: true }).locator("svg"));
-  expect(Math.abs((await icon("Key actions")).right - (await icon("Close")).right), "Key actions under Close").toBeLessThanOrEqual(3);
+  const [actions, close] = [await icon("Key actions"), await icon("Close")];
+  expect(Math.abs(actions.top - close.top), "Key actions on Close's line").toBeLessThanOrEqual(1);
+  expect(actions.right, "and before it").toBeLessThan(close.left);
   const requests = await place(sheet.getByRole("link", { name: "See requests" }).locator("svg"));
   expect(Math.abs(requests.left - (await place(sheet.locator("dt").first())).left), "See requests under the labels").toBeLessThanOrEqual(3);
 

@@ -65,17 +65,9 @@ function TestEmailDialog({ open, onOpenChange: setOpen }: { open: boolean; onOpe
       onOpenChange={setOpen}
       size="sm"
       title={t("instance.sendTestEmail", "Send test email")}
-      onSubmit={() => !reason && send.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={send.isPending} onClick={() => send.mutate()}>
-            {t("instance.sendTestEmail", "Send test email")}
-          </Button>
-        </>
-      }
+      onSubmit={() => send.mutate()}
+      submitLabel={t("instance.sendTestEmail", "Send test email")}
+      blockedReason={reason}
     >
       <Input
         label={t("instance.recipient", "Recipient")}

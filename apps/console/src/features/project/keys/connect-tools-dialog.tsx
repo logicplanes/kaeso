@@ -1,4 +1,4 @@
-import { Button, Code, CodeText, CopyButton, Dialog, Link, Text } from "@logicplanes/kaeso-ui";
+import { Code, CodeText, CopyButton, Dialog, Link, Text } from "@logicplanes/kaeso-ui";
 import { Fragment } from "react";
 import { instanceOrigin } from "~/auth/addresses";
 import { docsPage } from "~/format/docs";
@@ -12,17 +12,7 @@ export function setupCommand(origin: string, org: string, project: string): stri
 export function ConnectToolsDialog({ org, project, open, onClose }: { org: string; project: string; open: boolean; onClose: () => void }) {
   const command = setupCommand(instanceOrigin(), org, project);
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => !next && onClose()}
-      size="md"
-      title={t("keys.connectTools", "Connect a coding tool")}
-      footer={
-        <Dialog.Close>
-          <Button>{t("common.close", "Close")}</Button>
-        </Dialog.Close>
-      }
-    >
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()} size="md" title={t("keys.connectTools", "Connect a coding tool")}>
       <div className="flex flex-col gap-12">
         <Text>
           {t(

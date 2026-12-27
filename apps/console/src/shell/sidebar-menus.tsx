@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { AppSidebar, AppSidebarSectionAction, Avatar, Menu, Text, icons, type IconData } from "@logicplanes/kaeso-ui";
+import { AppSidebar, AppSidebarSectionAction, Avatar, Menu, icons, type IconData } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { orgProjectsQuery } from "~/api/queries/projects";
@@ -103,17 +103,11 @@ export function OrgMenu({ org, onCreate }: { org: string; onCreate: () => void }
 export function AccountHead() {
   const { user } = useSession();
   return (
-    <div className="flex min-w-0 items-center gap-10">
-      <Avatar name={user.name} {...(user.avatar_url ? { src: user.avatar_url } : {})} size={32} decorative />
-      <div className="flex min-w-0 flex-col">
-        <Text weight="medium" truncate>
-          {user.name}
-        </Text>
-        <Text variant="small" tone="secondary" truncate>
-          {user.email}
-        </Text>
-      </div>
-    </div>
+    <Menu.Header
+      avatar={<Avatar name={user.name} {...(user.avatar_url ? { src: user.avatar_url } : {})} size={32} decorative />}
+      name={user.name}
+      email={user.email}
+    />
   );
 }
 

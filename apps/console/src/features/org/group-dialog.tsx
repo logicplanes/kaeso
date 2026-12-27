@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, Field, Input, Radio, RadioGroup } from "@logicplanes/kaeso-ui";
+import { Dialog, Field, Input, Radio, RadioGroup } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import { groupsKey } from "~/api/queries/groups";
@@ -45,16 +45,8 @@ export function CreateGroupDialog({ org, onClose, onCreated }: { org: string; on
       size="sm"
       title={t("org.groups.create", "Create group")}
       onSubmit={submit}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!missing} {...(missing ? { disabledReason: missing } : {})} loading={create.isPending} onClick={submit}>
-            {t("org.groups.createGroup", "Create group")}
-          </Button>
-        </>
-      }
+      submitLabel={t("org.groups.createGroup", "Create group")}
+      blockedReason={missing}
     >
       <div className="flex flex-col gap-16">
         <Input

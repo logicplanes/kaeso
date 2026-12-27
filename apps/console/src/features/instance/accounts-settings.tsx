@@ -209,23 +209,9 @@ function DomainsDialog({
       size="sm"
       title={adding ? t("instance.allowDomainsTitle", "Allow email domains") : t("instance.allowedDomains", "Allowed domains")}
       description={t("instance.domainsHint", "People with an address on these domains qualify; *.example.com covers its subdomains.")}
-      onSubmit={() => !reason && onSave(domains)}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={save.isPending}
-            onClick={() => onSave(domains)}
-          >
-            {adding ? t("instance.allowDomains", "Allow domains") : t("instance.saveDomains", "Save domains")}
-          </Button>
-        </>
-      }
+      onSubmit={() => onSave(domains)}
+      submitLabel={adding ? t("instance.allowDomains", "Allow domains") : t("instance.saveDomains", "Save domains")}
+      blockedReason={reason}
     >
       <TagInput
         label={t("instance.domainsLabel", "Domains")}

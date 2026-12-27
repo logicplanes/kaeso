@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Button, Empty, Sheet, Skeleton, icons } from "@logicplanes/kaeso-ui";
 import type { RoleView } from "~/api/generated/types";
 import { t } from "~/i18n";
@@ -26,18 +25,8 @@ export function RoleSheet({
   const roles = useRoles(org);
   const [scope, id] = roleKey?.split(":") ?? [];
   const role = roles?.find((r) => r.scope === scope && r.id === id);
-  // The body keys itself by the role, so its actions reach the sheet's footer through this slot, where they stay on screen
-  // while the rights list scrolls under them.
-  const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   return (
-    <Sheet
-      open={!!roleKey}
-      onOpenChange={(o) => !o && onClose()}
-      modal={false}
-      size="lg"
-      title={role?.name ?? common.role()}
-      footer={roleKey && role ? <div ref={setFooter} className="contents" /> : undefined}
-    >
+    <Sheet open={!!roleKey} onOpenChange={(o) => !o && onClose()} modal={false} size="lg" title={role?.name ?? common.role()}>
       {roleKey &&
         (!roles ? (
           <Skeleton announce shape="fields" />
@@ -53,7 +42,7 @@ export function RoleSheet({
             }
           />
         ) : (
-          <RoleBody key={roleKey} org={org} role={role} footer={footer} onClose={onClose} onDuplicate={onDuplicate} />
+          <RoleBody key={roleKey} org={org} role={role} onClose={onClose} onDuplicate={onDuplicate} />
         ))}
     </Sheet>
   );

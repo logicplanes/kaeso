@@ -148,23 +148,9 @@ function ScoreDialog({
       size="sm"
       title={t("logs.feedback.dialogTitle", "Score request")}
       description={t("logs.feedback.dialogHint", "Yes counts as 1, No as 0; a score replaces an earlier one of the same name.")}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {t("logs.feedback.save", "Save score")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={t("logs.feedback.save", "Save score")}
+      blockedReason={blocked}
     >
       <div className="flex flex-col gap-16">
         <Input

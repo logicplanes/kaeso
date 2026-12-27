@@ -136,7 +136,8 @@ describe("KeySheet", () => {
     expect(await within(dialog).findByText("ci-deploy")).toBeInTheDocument();
     expect(dialog).toHaveTextContent("by Grace Hopper");
     expect(dialog).toHaveTextContent("1 Jan 2026 (expired)");
-    await screen.findByRole("button", { name: "Key actions" });
+    const head = (await screen.findByRole("button", { name: "Key actions" })).closest<HTMLElement>("[data-sheet-header]");
+    expect(head, "beside the way out, with the key and its state under the name").toHaveTextContent(/^deploy-bot.*sk-.*Expired$/);
   });
 
   it("disables a key and undoes it from the toast", async () => {

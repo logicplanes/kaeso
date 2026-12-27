@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Sheet, Skeleton } from "@logicplanes/kaeso-ui";
+import { KeyDisplay, Sheet, Skeleton } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { KeyView } from "~/api/generated/types";
 import { limitsQuery } from "~/api/queries/limits";
@@ -9,6 +9,7 @@ import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import { onPress } from "~/shell/on-press";
 import { useRememberRecent } from "~/shell/recent";
+import { asKeyState } from "./party";
 
 export const KeyBody = onPress(
   () => import("./key-body"),
@@ -50,6 +51,7 @@ function useShownKey(org: string, project: string, chosen: string | undefined): 
 
 export function KeySheet({ org, project, keyId: chosen, onClose }: { org: string; project: string; keyId: string | undefined; onClose: () => void }) {
   const keyId = useShownKey(org, project, chosen);
+  const key = useQuery({ ...keyQuery(org, project, keyId ?? ""), enabled: !!keyId }).data;
   return (
     <Sheet
       open={!!keyId}
@@ -57,6 +59,7 @@ export function KeySheet({ org, project, keyId: chosen, onClose }: { org: string
       modal={false}
       size="md"
       title={keyId ? <SheetTitle org={org} project={project} keyId={keyId} /> : ""}
+      subtitle={keyId && key && <KeyDisplay redacted={key.redacted} state={asKeyState(key.state)} copy />}
     >
       {keyId && <KeyBody key={keyId} org={org} project={project} keyId={keyId} onClose={onClose} />}
     </Sheet>

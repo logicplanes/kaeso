@@ -184,23 +184,9 @@ function HeaderDialog({ connection, onClose }: { connection: PersonConnectionVie
       size="sm"
       title={t("account.connections.headerTitle", "Connect to {name}", { name: connection.server_name })}
       description={t("account.connections.headerHint", "Kaeso sends this header with your calls to the server and never shows it again.")}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {t("account.connections.connect", "Connect")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={t("account.connections.connect", "Connect")}
+      blockedReason={blocked}
     >
       <HeaderFields name={name} value={value} onName={setName} onValue={setValue} />
     </Dialog>

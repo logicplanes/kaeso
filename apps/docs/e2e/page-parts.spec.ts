@@ -104,7 +104,7 @@ for (const [path, copy, copied, more, chatgpt, ask] of [
 }
 for (const [path, open, label, use, reset] of [
   ["/guides/first-request", "Your address", "Address", "Use this address", "Use the example"],
-  ["/de/guides/first-request", "Ihre Adresse", "Adresse", "Diese Adresse verwenden", "Beispiel verwenden"],
+  ["/de/guides/first-request", "Ihre Adresse", "Adresse", "Adresse verwenden", "Beispiel verwenden"],
   ["/zh-CN/guides/first-request", "您的地址", "地址", "使用此地址", "使用示例地址"],
 ] as const) {
   test(`a reader's address replaces the example's in every example and on the next page, until they take the example back, at ${path}`, async ({ page }) => {

@@ -179,7 +179,6 @@ function ChangeEmailDialog({
   const [factor, setFactor] = useState<SecondFactorValue>(NO_SECOND_FACTOR);
   const unsaved = useEdited([next, factor]);
   const reason = !next.trim() ? t("account.enterNewEmail", "Enter the new address") : twoFactor ? secondFactorMissing(factor) : undefined;
-  const ready = !reason;
   const change = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/me/email", { body: { email: next.trim(), ...(twoFactor ? secondFactorBody(factor) : {}) } })),
     onError: () => setFactor((f) => ({ ...f, code: "" })),
@@ -197,23 +196,9 @@ function ChangeEmailDialog({
       size="sm"
       title={t("account.changeEmail", "Change email")}
       description={t("account.changeEmailHint", "We send a confirmation link to the new address; the change takes effect when you open it.")}
-      onSubmit={() => ready && change.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!ready}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={change.isPending}
-            onClick={() => change.mutate()}
-          >
-            {t("account.sendConfirmation", "Send confirmation link")}
-          </Button>
-        </>
-      }
+      onSubmit={() => change.mutate()}
+      submitLabel={t("account.sendConfirmation", "Send confirmation link")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input

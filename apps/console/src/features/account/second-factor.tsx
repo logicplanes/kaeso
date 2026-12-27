@@ -12,7 +12,7 @@ export function secondFactorBody(v: SecondFactorValue): { code: string } | { rec
   return v.recovery ? { recovery_code: v.code.trim() } : { code: v.code };
 }
 
-export function secondFactorReady(v: SecondFactorValue): boolean {
+function secondFactorReady(v: SecondFactorValue): boolean {
   return v.recovery ? v.code.trim().length > 0 : v.code.length === 6;
 }
 

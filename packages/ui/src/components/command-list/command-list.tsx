@@ -37,20 +37,20 @@ export const KAESO_COMMAND_LIST_VARIANTS = {
     fill: { classes: "min-h-0 flex-1", description: "Fills its parent: a phone sheet or a command palette" },
   },
   size: {
-    md: { classes: "", description: "A 44px search over 34px rows (default)" },
+    md: { classes: "", description: "A 44px search over 32px rows (default)" },
     lg: {
       classes: "",
-      description: "A 52px search over 34px rows (48px for a finger), its icon on the rows' icon line and its text on their labels' line: the command palette",
+      description: "A 52px search over 32px rows (48px for a finger), its icon on the rows' icon line and its text on their labels' line: the command palette",
     },
   },
 } as const;
 
 const SIZES = {
-  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 34, finger: 44, row2: 52, item: "", render: "gap-8", caption: "px-16", phone: "foot:mx-10" },
+  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 32, finger: 44, row2: 52, item: "", render: "gap-8", caption: "px-16", phone: "foot:mx-10" },
   lg: {
     search: "h-52 gap-10 px-18",
     input: "text-body-lg font-regular",
-    row: 34,
+    row: 32,
     finger: 48,
     row2: 52,
     item: "h-full gap-10 px-12",
@@ -376,8 +376,8 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   useLayoutEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    const row = options[active]?.row;
-    if (row !== undefined && row > 0) reveal(row, "center");
+    // The first one is in sight as it is, and asking for it would scroll a page the list stands in.
+    if (activeRow !== undefined) reveal(activeRow, "center");
   });
   const listShown = useRef(shownFor.list);
   useLayoutEffect(() => {

@@ -119,16 +119,8 @@ function ChooseDialog({ org, project, current, onClose }: { org: string; project
       onOpenChange={(o) => !o && onClose()}
       title={t("project.guardrails.choose", "Choose guardrails")}
       description={t("project.guardrails.chooseHint", "Requests pass the chosen guardrails from top to bottom.")}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
-            {common.save()}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={common.save()}
     >
       {all.isSuccess && ordered.length === 0 ? (
         <Empty

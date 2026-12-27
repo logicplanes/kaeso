@@ -225,6 +225,7 @@ describe("an MCP server's sheet", () => {
     await user.click(await row("X"));
     const s = await sheet("X");
     expect(await within(s).findByText("Working")).toBeInTheDocument();
+    expect(within(s).getByText("Status")).toBeInTheDocument();
     expect(within(s).getByText("1 tool waits for review")).toBeInTheDocument();
     expect(within(s).getByText("https://mcp.x.example/mcp")).toBeInTheDocument();
     expect(within(s).getByText("x-mcp 1.2.0")).toBeInTheDocument();

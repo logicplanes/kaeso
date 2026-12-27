@@ -23,7 +23,7 @@ import { GHOSTS, cardRow, ghostAround, ghostOpacity } from "../empty/ghost.js";
 import { Button } from "../button/button.js";
 import { MoreRows } from "./more-rows.js";
 import { rowTone } from "./row-tone.js";
-import { ContextMenu } from "../menu/menu.js";
+import { Menu } from "../menu/menu.js";
 import { Text } from "../text/text.js";
 import { TruncatedText } from "../text/truncated.js";
 import { STATUS_TONE_TEXT, type StatusTone } from "../../utils/tone.js";
@@ -588,10 +588,12 @@ function DataTableInner<T>(
     return (
       <div key={row.id} {...(top === undefined ? {} : { className: "absolute top-0 left-0 w-full", style: { transform: `translateY(${top}px)` } })}>
         {rowMenu ? (
-          <ContextMenu>
-            <ContextMenu.Trigger>{el}</ContextMenu.Trigger>
-            <ContextMenu.Content>{rowMenu(row.original)}</ContextMenu.Content>
-          </ContextMenu>
+          <Menu openOn="context">
+            <Menu.Trigger>
+              <div>{el}</div>
+            </Menu.Trigger>
+            <Menu.Content>{rowMenu(row.original)}</Menu.Content>
+          </Menu>
         ) : (
           el
         )}
@@ -691,16 +693,16 @@ function DataTableInner<T>(
         className={cn("group/th relative", cellPad(i), meta?.align === "end" && "justify-end", stickyCol(i, true), stickyCol(i, true) && "rule-b")}
       >
         {resizable ? (
-          <ContextMenu>
-            <ContextMenu.Trigger className={cn("flex min-w-0 flex-1 items-center self-stretch", meta?.align === "end" && "justify-end")}>
-              {content}
-            </ContextMenu.Trigger>
-            <ContextMenu.Content>
-              <ContextMenu.Item onClick={() => resizeBy(h.column.id, 32)}>{t("dataTable.widenColumn", "Widen column")}</ContextMenu.Item>
-              <ContextMenu.Item onClick={() => resizeBy(h.column.id, -32)}>{t("dataTable.narrowColumn", "Narrow column")}</ContextMenu.Item>
-              <ContextMenu.Item onClick={() => h.column.resetSize()}>{t("dataTable.resetWidth", "Reset width")}</ContextMenu.Item>
-            </ContextMenu.Content>
-          </ContextMenu>
+          <Menu openOn="context">
+            <Menu.Trigger>
+              <div className={cn("flex min-w-0 flex-1 items-center self-stretch", meta?.align === "end" && "justify-end")}>{content}</div>
+            </Menu.Trigger>
+            <Menu.Content>
+              <Menu.Item onClick={() => resizeBy(h.column.id, 32)}>{t("dataTable.widenColumn", "Widen column")}</Menu.Item>
+              <Menu.Item onClick={() => resizeBy(h.column.id, -32)}>{t("dataTable.narrowColumn", "Narrow column")}</Menu.Item>
+              <Menu.Item onClick={() => h.column.resetSize()}>{t("dataTable.resetWidth", "Reset width")}</Menu.Item>
+            </Menu.Content>
+          </Menu>
         ) : (
           content
         )}

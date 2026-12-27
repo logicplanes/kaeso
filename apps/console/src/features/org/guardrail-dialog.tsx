@@ -298,23 +298,9 @@ function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardra
       onOpenChange={(o) => !o && onClose()}
       title={t("org.guardrails.editTitle", "Edit guardrail")}
       description={t("org.guardrails.editHint", "Every project that uses it gets the change at once.")}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            loading={save.isPending}
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            onClick={() => save.mutate()}
-          >
-            {common.save()}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={common.save()}
+      blockedReason={blocked}
     >
       {rules ? (
         <div className="flex flex-col gap-16">

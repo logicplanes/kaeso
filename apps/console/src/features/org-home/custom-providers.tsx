@@ -874,16 +874,8 @@ export function CustomProviderDialog({ org, editing, onClose }: { org: string; e
       title={t("orgHome.custom.editTitle", "Edit {name}", { name: editing.name })}
       description={t("orgHome.custom.editHint", "Kaeso calls it with these settings; a new address, key style or format marks its models unchecked.")}
       onSubmit={submit}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!blocked} {...(blocked ? { disabledReason: blocked } : {})} loading={save.isPending} onClick={submit}>
-            {t("common.save", "Save")}
-          </Button>
-        </>
-      }
+      submitLabel={t("common.save", "Save")}
+      blockedReason={blocked}
     >
       <SettingsFields draft={draft} set={set} error={save.error} servers={servers} editing={editing} autoFocus />
     </Dialog>

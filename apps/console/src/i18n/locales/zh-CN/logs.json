@@ -517,6 +517,9 @@
   "logs.range.shortWeek": "7 天",
   "logs.range.shortMonth": "30 天",
   "logs.findFilter": "查找筛选条件",
+  "logs.filters.model": "模型和路由",
+  "logs.filters.outcome": "结果和费用",
+  "logs.filters.prompt": "提示词和反馈",
   "logs.noSuchFilter": "没有这个名称的筛选条件",
   "logs.addFilterSet": "添加筛选，已设置 {count} 项"
 }

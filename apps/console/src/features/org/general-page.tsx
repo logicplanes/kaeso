@@ -303,22 +303,8 @@ function TransferDialog({
           : t("org.ownership.choose", "Choose the member who becomes an owner; you become an admin.")
       }
       onSubmit={() => user && transfer.mutate(user)}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!user}
-            {...(user ? {} : { disabledReason: t("org.ownership.chooseMember", "Choose a member") })}
-            loading={transfer.isPending}
-            onClick={() => user && transfer.mutate(user)}
-          >
-            {t("org.ownership.transfer", "Transfer ownership")}
-          </Button>
-        </>
-      }
+      submitLabel={t("org.ownership.transfer", "Transfer ownership")}
+      blockedReason={user ? null : t("org.ownership.chooseMember", "Choose a member")}
     >
       <Combobox
         label={t("org.ownership.newOwner", "New owner")}

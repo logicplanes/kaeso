@@ -425,6 +425,8 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
   };
 
   const steps = [addressStep, signInStep, ...(choices ? [toolsStep] : []), projectsStep];
+  // Whether there are tools to choose is known once the server lists them, or won't before each member signs in.
+  const counted = !!checked && (!!choices || !shared);
   return (
     <StepDialog
       size="md"
@@ -436,6 +438,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
       submitting={save.isPending}
       onSubmit={() => save.mutate()}
       steps={steps}
+      counted={counted}
     />
   );
 }

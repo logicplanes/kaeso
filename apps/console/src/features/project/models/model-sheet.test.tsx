@@ -270,7 +270,9 @@ describe("ModelSheet", () => {
 
     const s = await sheet("Sonnet");
     await user.click(await within(s).findByRole("button", { name: "Edit overrides" }));
-    expect(within(s).getByRole("button", { name: "Save overrides" })).toBeDisabled();
+    const save = within(s).getByRole("button", { name: "Save overrides" });
+    expect(save).toBeDisabled();
+    expect(save.closest("[data-sheet-footer]"), "in reach however long the form is").not.toBeNull();
     const name = within(s).getByRole("textbox", { name: "Display name" });
     await user.clear(name);
     await user.type(name, "Sonnet fast");

@@ -169,16 +169,8 @@ export function NewEvalDialog({
       title={t("project.evals.create", "Create eval")}
       description={t("project.evals.addHint", "Each item goes to each candidate as you, counted against your limits and budgets.")}
       onSubmit={go}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={start.isPending} onClick={go}>
-            {t("project.evals.start", "Start eval")}
-          </Button>
-        </>
-      }
+      submitLabel={t("project.evals.start", "Start eval")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input label={common.name()} value={name} onChange={(e) => setName(e.target.value)} error={err("name")} maxLength={100} autoFocus autoComplete="off" />

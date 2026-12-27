@@ -155,7 +155,6 @@ function SwitcherName({
       }
       side={side}
       sideOffset={8 + past}
-      shape="multiline"
       disabled={!shown}
     >
       <span ref={column} className={cn("flex min-w-0 flex-col", !bar && "flex-1")}>

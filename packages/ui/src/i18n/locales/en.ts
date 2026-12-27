@@ -379,7 +379,6 @@ const en: Readonly<Record<string, string>> = {
   "parameterPanel.valueDefault": "{value} (default)",
   "parameterPanel.voice": "Voice",
   "parameterPanel.voicePlaceholder": "A voice name or id",
-  "parameterPopover.close": "Close parameters",
   "parameterPopover.parameters": "Parameters",
   "pickerPopover.close": "Close",
   "popover.close": "Close",

@@ -300,23 +300,9 @@ function OrgLimitDialog({
             }),
           }
         : {})}
-      onSubmit={() => !blocker && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            loading={save.isPending}
-            disabled={!!blocker}
-            {...(blocker ? { disabledReason: blocker } : {})}
-            onClick={() => save.mutate()}
-          >
-            {limit ? t("kaeso.limits.save", "Save limit") : t("org.limits.add", "Add limit")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={limit ? t("kaeso.limits.save", "Save limit") : t("org.limits.add", "Add limit")}
+      blockedReason={blocker}
     >
       <div className="flex flex-col gap-16">
         {!limit && firstGroup && (

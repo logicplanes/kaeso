@@ -13,10 +13,12 @@ test("Switch toggles once with Space", async ({ page }) => {
 
 test("Menu opens with Enter, moves with arrows and returns focus on Escape", async ({ page }) => {
   await open(page, "/components/menu");
-  const trigger = pane(page).locator("button[aria-haspopup]").first();
+  const trigger = page.getByRole("button", { name: "Move to project" });
+  await trigger.scrollIntoViewIfNeeded();
+  await hydrated(page);
   await trigger.focus();
   await page.keyboard.press("Enter");
-  await page.waitForSelector("[role=menu]");
+  await page.waitForSelector("[data-side][role=menu]");
   await page.keyboard.press("ArrowDown");
   const role = await page.evaluate(() => document.activeElement?.getAttribute("role"));
   expect(["menuitem", "menuitemcheckbox", "menuitemradio"]).toContain(role);
@@ -25,8 +27,8 @@ test("Menu opens with Enter, moves with arrows and returns focus on Escape", asy
 });
 
 test("Dialog traps focus and returns it", async ({ page }) => {
-  await open(page, "/components/dialog");
-  const trigger = pane(page).locator("button").first();
+  await open(page, "/components/dialog/examples");
+  const trigger = page.locator("#ex-form .pv-stage button").first();
   await trigger.focus();
   await page.keyboard.press("Enter");
   await page.waitForSelector("[role=dialog]");
@@ -40,7 +42,7 @@ test("Dialog traps focus and returns it", async ({ page }) => {
 });
 
 for (const [name, path, id] of [
-  ["StepDialog opened from outside returns focus to its opener", "/components/dialog/examples", "steps"],
+  ["StepDialog opened from outside returns focus to its opener", "/components/step-dialog/examples", "result"],
   ["CommandPalette returns focus to what opened it", "/components/command-palette", "basic"],
 ] as const) {
   test(name, async ({ page }) => {
@@ -57,9 +59,11 @@ for (const [name, path, id] of [
   });
 }
 
-test("LayerDialog keeps the focus in the layer it shows, so ⌘Enter submits from each, and Back returns it to the opener", async ({ page }) => {
-  await open(page, "/components/layer-dialog");
-  const trigger = pane(page).getByRole("button", { name: "Add model" });
+test("StepDialog from a list keeps the focus in the step it shows, so ⌘Enter submits from each, and Back returns it to the opener", async ({ page }) => {
+  await open(page, "/components/step-dialog/examples");
+  await page.locator("#ex-list").scrollIntoViewIfNeeded();
+  await hydrated(page);
+  const trigger = page.locator("#ex-list .pv-stage").getByRole("button", { name: "Add model" });
   await trigger.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog").filter({ has: page.locator("[data-dialog-frame]") });
@@ -74,7 +78,7 @@ test("LayerDialog keeps the focus in the layer it shows, so ⌘Enter submits fro
   await expect(row).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await expect(dialog).toHaveAccessibleName("Review gpt-5-mini");
+  await expect(dialog.getByRole("heading", { name: "Review gpt-5-mini" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Add model" })).toBeFocused();
   await back.focus();
   await page.keyboard.press("Enter");
@@ -85,7 +89,7 @@ test("LayerDialog keeps the focus in the layer it shows, so ⌘Enter submits fro
   const custom = dialog.getByRole("button", { name: "Add a custom model" });
   await expect(custom).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(dialog).toHaveAccessibleName("Add a custom model");
+  await expect(dialog.getByRole("heading", { name: "Add a custom model" })).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Model id" })).toBeFocused();
   await back.click();
   await expect(custom).toBeFocused();

@@ -93,6 +93,8 @@
   "keys.tokenArchived": "令牌条目已归档",
   "keys.tokenAudience": "受众",
   "keys.tokenNameExample": "open-webui",
+  "keys.tokenAudienceNeeded": "请输入受众",
+  "keys.tokenNameNeeded": "请为该条目命名",
   "keys.tokenAudienceHint": "身份提供商设定的 API 受众。",
   "keys.tokenClients": "客户端应用",
   "keys.tokenClientsAny": "使用此受众的任何应用",

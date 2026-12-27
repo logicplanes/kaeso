@@ -26,7 +26,7 @@ import { useApiMutation, withSignInAgain } from "~/auth/mutation";
 import { useSendsEmail } from "~/auth/sends-email";
 import { useSession } from "~/auth/session";
 import { confirmWaysQuery, emailPasswordLink } from "~/auth/sign-in-api";
-import { NO_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorMissing, secondFactorReady, type SecondFactorValue } from "./second-factor";
+import { NO_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorMissing, type SecondFactorValue } from "./second-factor";
 import { LoadFailed } from "~/features/org/load-failed";
 import { fieldError } from "~/api/field-error";
 import { passwordHint, passwordOk } from "~/features/public/form";
@@ -175,7 +175,6 @@ function PasswordDialog({
       : passwordOk(next)
         ? undefined
         : t("account.enterNewPassword", "Enter a new password of 12 to 128 characters");
-  const ready = !reason;
   return (
     <Dialog
       busy={save.isPending}
@@ -184,17 +183,9 @@ function PasswordDialog({
       onOpenChange={setOpen}
       size="sm"
       title={hasPassword ? t("account.changePassword", "Change password") : t("account.setAPassword", "Set a password")}
-      onSubmit={() => ready && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!ready} {...(reason ? { disabledReason: reason } : {})} loading={save.isPending} onClick={() => save.mutate()}>
-            {hasPassword ? t("account.changePassword", "Change password") : t("account.setPassword", "Set password")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={hasPassword ? t("account.changePassword", "Change password") : t("account.setPassword", "Set password")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         {email && <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />}
@@ -318,7 +309,6 @@ function RegenerateDialog({
     onSuccess: (r) => onRegenerated(r.recovery_codes),
     onError: () => setFactor((f) => ({ ...f, code: "" })),
   });
-  const run = () => secondFactorReady(factor) && !regenerate.isPending && regenerate.mutate();
   return (
     <Dialog
       busy={regenerate.isPending}
@@ -328,23 +318,9 @@ function RegenerateDialog({
       size="sm"
       title={t("account.regenerateConfirm", "Regenerate recovery codes?")}
       description={t("account.regenerateConfirmHint", "Your current recovery codes stop working; you get ten new ones to store.")}
-      onSubmit={run}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!secondFactorReady(factor)}
-            {...(secondFactorReady(factor) ? {} : { disabledReason: secondFactorMissing(factor) })}
-            loading={regenerate.isPending}
-            onClick={run}
-          >
-            {t("account.regenerate", "Regenerate")}
-          </Button>
-        </>
-      }
+      onSubmit={() => regenerate.mutate()}
+      submitLabel={t("account.regenerate", "Regenerate")}
+      blockedReason={secondFactorMissing(factor)}
     >
       <SecondFactorField value={factor} onChange={setFactor} error={fieldError(regenerate.error, "code")} />
     </Dialog>
@@ -365,7 +341,6 @@ function TurnOffDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     },
     onError: () => setFactor((f) => ({ ...f, code: "" })),
   });
-  const turnOff = () => secondFactorReady(factor) && !off.isPending && off.mutate();
   return (
     <Dialog
       busy={off.isPending}
@@ -375,23 +350,10 @@ function TurnOffDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
       size="sm"
       title={t("account.turnOffConfirm", "Turn off two-factor authentication?")}
       description={t("account.turnOffConfirmHint", "Signing in needs only the password or a sign-in link; organizations that require it close to you.")}
-      onSubmit={turnOff}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="danger"
-            disabled={!secondFactorReady(factor)}
-            {...(secondFactorReady(factor) ? {} : { disabledReason: secondFactorMissing(factor) })}
-            loading={off.isPending}
-            onClick={turnOff}
-          >
-            {t("account.turnOff", "Turn off")}
-          </Button>
-        </>
-      }
+      onSubmit={() => off.mutate()}
+      submitLabel={t("account.turnOff", "Turn off")}
+      blockedReason={secondFactorMissing(factor)}
+      tone="danger"
     >
       <SecondFactorField value={factor} onChange={setFactor} error={fieldError(off.error, "code")} />
     </Dialog>
@@ -494,23 +456,9 @@ function TwoFactorDialog({
       size="md"
       title={t("account.setupTitle", "Set up two-factor authentication")}
       description={t("account.setupHint", "Add Kaeso to an authenticator app, then enter the 6-digit code it shows.")}
-      onSubmit={() => code.length === 6 && turnOn(code)}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={code.length < 6}
-            {...(code.length < 6 ? { disabledReason: t("account.enterAppCode", "Enter the 6-digit code from the app") } : {})}
-            loading={confirm.isPending}
-            onClick={() => turnOn(code)}
-          >
-            {t("account.turnOn", "Turn on")}
-          </Button>
-        </>
-      }
+      onSubmit={() => turnOn(code)}
+      submitLabel={t("account.turnOn", "Turn on")}
+      blockedReason={code.length < 6 ? t("account.enterAppCode", "Enter the 6-digit code from the app") : null}
     >
       <div className="flex flex-col gap-16">
         {s ? (

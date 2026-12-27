@@ -50,11 +50,11 @@ describe("ParameterPanel reasoning and limits", () => {
 });
 
 describe("ParameterPanel with a trigger", () => {
-  it("has one title and one way out, on a phone those of the sheet", async () => {
+  it("has one title and one way out", async () => {
     render(<ParameterPanel value={{}} onValueChange={vi.fn()} defaultOpen trigger={<button type="button">Open</button>} />);
     const dialog = await screen.findByRole("dialog", { name: "Parameters" });
     expect(dialog.querySelectorAll("h2")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Close parameters" }).closest(".absolute")).toHaveClass("foot:hidden");
+    expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(1);
   });
   it("opens in a popover from its trigger, named Parameters unless titled", async () => {
     const onOpenChange = vi.fn();

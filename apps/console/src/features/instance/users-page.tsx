@@ -286,23 +286,9 @@ function InviteUserDialog({ onClose }: { onClose: () => void }) {
           ? t("instance.inviteUserHint", "They get a link to create an account, and join no organization until one invites them.")
           : t("instance.inviteUserHintNoMail", "They join no organization until one invites them.")
       }
-      onSubmit={() => !reason && invite.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={invite.isPending}
-            onClick={() => invite.mutate()}
-          >
-            {mails ? t("instance.sendInvitation", "Send invitation") : t("org.invite.create", "Create invitation")}
-          </Button>
-        </>
-      }
+      onSubmit={() => invite.mutate()}
+      submitLabel={mails ? t("instance.sendInvitation", "Send invitation") : t("org.invite.create", "Create invitation")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         {!mails && (

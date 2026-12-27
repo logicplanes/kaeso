@@ -8,8 +8,7 @@ interface Frame {
 }
 
 const cases = [
-  { path: "/components/menu", trigger: { name: "Key actions" }, header: false },
-  { path: "/components/menu/examples", trigger: { name: "Ada Okafor" }, header: true },
+  { path: "/components/menu", trigger: { name: "Move to project" }, header: false },
   { path: "/components/sidebar", trigger: { description: "Switch project" }, header: false },
   { path: "/components/sidebar", trigger: { description: "Switch or open settings" }, header: true },
 ] as const;
@@ -27,7 +26,7 @@ for (const menu of cases) {
           const frames: Frame[] = [];
           const start = performance.now();
           const tick = () => {
-            const list = document.querySelector<HTMLElement>('[role="menu"]');
+            const list = document.querySelector<HTMLElement>('[data-side] [role="menu"]');
             const positioner = list?.closest('[role="presentation"][data-side]');
             const popup = positioner && [...positioner.children].find((el): el is HTMLElement => el instanceof HTMLElement && el.contains(list));
             if (list && positioner && popup) {
@@ -55,6 +54,34 @@ for (const menu of cases) {
     expect(frames.filter((f) => f.box !== last).map((f) => f.box)).toEqual([]);
   });
 }
+
+test("menus drawn open on their page take neither the focus nor the page's place", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await open(page, "/components/menu");
+  await page.getByRole("heading", { name: "States" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("listbox", { name: "Add filter" }).first()).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).scrollIntoViewIfNeeded();
+  await page.reload();
+  await expect(page.getByRole("menuitem", { name: "Archive key" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  await expect(page.locator("body")).toBeFocused();
+});
+
+test("a row's menu opens at the pointer with the right button, and what can't be undone stands apart in it", async ({ page }) => {
+  await open(page, "/components/menu/examples");
+  const row = page.locator("div.hairline-b", { hasText: "checkout-worker" });
+  await row.scrollIntoViewIfNeeded();
+  const at = await row.boundingBox();
+  await row.click({ button: "right", position: { x: 120, y: 20 } });
+  const menu = page.locator('[data-side] [role="menu"], [data-side][role="menu"]');
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  expect(Math.abs((box?.x ?? 0) - (at?.x ?? 0) - 120)).toBeLessThan(8);
+  const [copy, archive] = await Promise.all(["Copy key id", "Archive key"].map((name) => menu.getByRole("menuitem", { name }).boundingBox()));
+  expect((archive?.y ?? 0) - (copy?.y ?? 0) - (copy?.height ?? 0)).toBe(8);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+});
 
 const SIDEBAR_MENU = /\/sidebar-menu\.[\w-]+\.js$/;
 

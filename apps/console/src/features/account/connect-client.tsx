@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { Button, ClientLogo, CodeBlock, Dialog, Text, useHasClientLogo, type ClientMark } from "@logicplanes/kaeso-ui";
+import { Button, ClientLogo, CodeBlock, Dialog, Link, Text, useHasClientLogo, type ClientMark } from "@logicplanes/kaeso-ui";
 import { instanceOrigin } from "~/auth/addresses";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
-import { common } from "~/i18n/common";
 
 export const mcpUrl = (): string => `${instanceOrigin()}/mcp`;
 
@@ -95,18 +94,13 @@ export function ConnectClients() {
         size={shown === "claude" ? "md" : "sm"}
         title={t("account.connectTitle", "Add Kaeso to {client}", { client: clientName(shown) })}
         description={t("account.connectLead", "Your agent signs in through your browser, and you choose what it may do.")}
-        footer={
-          <>
-            <Button variant="ghost" className="mr-auto" href={docsPage("/api/mcp")}>
-              {t("account.connectDocs", "Documentation")}
-            </Button>
-            <Dialog.Close>
-              <Button>{common.close()}</Button>
-            </Dialog.Close>
-          </>
-        }
       >
-        <Steps client={shown} />
+        <div className="flex flex-col gap-16">
+          <Steps client={shown} />
+          <Link variant="action" className="self-start" href={docsPage("/api/mcp")} external>
+            {t("account.connectDocs", "Documentation")}
+          </Link>
+        </div>
       </Dialog>
     </>
   );

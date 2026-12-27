@@ -517,6 +517,9 @@
   "logs.range.shortWeek": "7 Tage",
   "logs.range.shortMonth": "30 Tage",
   "logs.findFilter": "Filter suchen",
+  "logs.filters.model": "Modell und Route",
+  "logs.filters.outcome": "Ablauf und Kosten",
+  "logs.filters.prompt": "Prompt und Feedback",
   "logs.noSuchFilter": "Kein Filter mit diesem Namen",
   "logs.addFilterSet": "Filter hinzufügen, {count} gesetzt"
 }
