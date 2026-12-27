@@ -1,0 +1,184 @@
+{
+  "model": "grok-4.7",
+  "input": [
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000001",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "You are a coding agent running in the Codex CLI."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000002",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<codex_internal_context source=\"user_goal\">\nUser set the goal: \"Write the number of lines of notes.txt into count.txt\"\nUser set goal status: \"active\".\n</codex_internal_context>"
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000003",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<skills_instructions>\n## Skills\nNo skills are installed.\n</skills_instructions>"
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000004",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<environment_context>\n  <cwd>/home/user/project</cwd>\n  <shell>bash</shell>\n</environment_context>"
+        }
+      ]
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_00000000-0000-7000-8000-000000000005",
+      "name": "goal_objective",
+      "namespace": "agent",
+      "output": "Write the number of lines of notes.txt into count.txt"
+    },
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000006",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<codex_internal_context source=\"goal\">\nContinue working toward the active thread goal.\n\nUse the current goal_objective context as the task to pursue. If the objective is missing or truncated, retrieve the full objective with get_goal.\n</codex_internal_context>"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "name": "exec_command",
+      "arguments": "{\"cmd\":\"wc -l notes.txt\"}",
+      "call_id": "call_lines_1"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_00000000-0000-7000-8000-000000000007",
+      "call_id": "call_lines_1",
+      "output": "3 notes.txt"
+    },
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000008",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "notes.txt has 3 lines."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000009",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<codex_internal_context source=\"goal\">\nContinue working toward the active thread goal.\n\nUse the current goal_objective context as the task to pursue. If the objective is missing or truncated, retrieve the full objective with get_goal.\n</codex_internal_context>"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "name": "exec_command",
+      "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+      "strict": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "string",
+            "description": "Shell command to execute."
+          },
+          "workdir": {
+            "type": "string",
+            "description": "Working directory for the command. Defaults to the turn cwd."
+          }
+        },
+        "required": [
+          "cmd"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "namespace",
+      "name": "goals",
+      "description": "Tools in the goals namespace.",
+      "tools": [
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "Get the current goal for this thread, including status, budgets, token and elapsed-time usage, and remaining token budget.",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "Update the existing goal.",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "complete",
+                  "blocked",
+                  "paused"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": true,
+  "reasoning": {
+    "effort": "low",
+    "summary": "auto"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "00000000-0000-7000-8000-000000000000",
+  "client_metadata": {
+    "thread_id": "00000000-0000-7000-8000-000000000000",
+    "turn_id": "00000000-0000-7000-8000-0000000000ff"
+  }
+}

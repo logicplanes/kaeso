@@ -127,6 +127,51 @@ const CHANGED_TURNS: &[(&str, DialectId, &str)] = &[
         DialectId::OpenAiChat,
         "a developer message between tool results follows the last result",
     ),
+    (
+        "codex-goal",
+        DialectId::AnthropicMessages,
+        "tool outputs that answer no call become messages",
+    ),
+    (
+        "codex-goal",
+        DialectId::OpenAiChat,
+        "tool outputs that answer no call become messages",
+    ),
+    (
+        "codex-goal",
+        DialectId::Gemini,
+        "tool outputs that answer no call become messages",
+    ),
+    (
+        "codex-goal-between-results",
+        DialectId::AnthropicMessages,
+        "tool outputs that answer no call become messages",
+    ),
+    (
+        "codex-goal-between-results",
+        DialectId::OpenAiChat,
+        "tool outputs that answer no call become messages",
+    ),
+    (
+        "codex-goal-between-results",
+        DialectId::Gemini,
+        "tool outputs that answer no call become messages",
+    ),
+    (
+        "codex-tool-output-parts",
+        DialectId::AnthropicMessages,
+        "tool outputs that answer no call become messages",
+    ),
+    (
+        "codex-tool-output-parts",
+        DialectId::OpenAiChat,
+        "tool outputs that answer no call become messages",
+    ),
+    (
+        "codex-tool-output-parts",
+        DialectId::Gemini,
+        "tool outputs that answer no call become messages",
+    ),
 ];
 
 // A reply that doesn't label its audio, as Chat Completions' `message.audio`, takes its media type

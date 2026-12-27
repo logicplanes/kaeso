@@ -1404,6 +1404,13 @@ fn every_xai_fixture_reaches_xai_with_item_types_it_takes() {
                 file.display()
             );
         }
+        for item in sent["input"].as_array().into_iter().flatten() {
+            assert!(
+                item["type"] != "function_call_output" || item["call_id"].is_string(),
+                "{}: SpaceX would refuse {item}",
+                file.display()
+            );
+        }
     }
 }
 
@@ -1479,6 +1486,425 @@ fn names_sent(target: DialectId, sent: &Value) -> Vec<String> {
         .iter()
         .map(|f| f["name"].as_str().unwrap_or_default().to_owned())
         .collect()
+}
+
+const B: DialectId = DialectId::BedrockConverse;
+const GOAL: &str = "<external_goal_objective>Write the number of lines of notes.txt into count.txt</external_goal_objective>";
+
+// One entry per message, or per item for Responses: its role, and for each part its text, `call`,
+// `result` or `image`.
+fn turns(target: DialectId, sent: &Value) -> Vec<String> {
+    let part = |p: &Value| -> String {
+        let kind = p["type"].as_str().unwrap_or_default();
+        if let Some(t) = p["text"].as_str() {
+            t.to_owned()
+        } else if kind == "tool_use"
+            || p.get("toolUse").is_some()
+            || p.get("functionCall").is_some()
+        {
+            "call".to_owned()
+        } else if kind == "tool_result"
+            || p.get("toolResult").is_some()
+            || p.get("functionResponse").is_some()
+        {
+            "result".to_owned()
+        } else {
+            "image".to_owned()
+        }
+    };
+    let list = match target {
+        G => &sent["contents"],
+        R => &sent["input"],
+        _ => &sent["messages"],
+    };
+    let mut out = Vec::new();
+    for m in list.as_array().unwrap() {
+        match m["type"].as_str() {
+            Some("function_call") => {
+                out.push("call".to_owned());
+                continue;
+            }
+            Some("function_call_output") => {
+                assert!(m["call_id"].is_string(), "{m}");
+                out.push("result".to_owned());
+                continue;
+            }
+            _ => {}
+        }
+        let role = m["role"].as_str().unwrap();
+        let content = if target == G {
+            &m["parts"]
+        } else {
+            &m["content"]
+        };
+        let mut parts: Vec<String> = match content {
+            Value::String(s) => vec![s.clone()],
+            Value::Array(a) => a.iter().map(part).collect(),
+            _ => Vec::new(),
+        };
+        for _ in m["tool_calls"].as_array().into_iter().flatten() {
+            parts.push("call".to_owned());
+        }
+        if role == "tool" {
+            parts = vec!["result".to_owned()];
+        }
+        out.push(format!("{role}: {}", parts.join(" | ")));
+    }
+    out
+}
+
+// The gateway settles the reasoning Codex asks for before a codec sees it.
+fn codex_without_reasoning(name: &str) -> Value {
+    let mut body = codex(name);
+    body.as_object_mut().unwrap().remove("reasoning");
+    body
+}
+
+fn everywhere_but_openai(req: &Request) -> Vec<(&'static str, DialectId, EgressCtx)> {
+    let compatible = |name: &'static str| {
+        EgressCtx::new(req).with_responses_profile(ResponsesProfile::compatible(name))
+    };
+    vec![
+        ("SpaceX", R, xai(req)),
+        ("Azure", R, compatible("Azure")),
+        ("Anthropic", A, EgressCtx::new(req)),
+        ("Mistral", C, mistral(req)),
+        ("Gemini", G, EgressCtx::new(req)),
+        ("Amazon Bedrock", B, EgressCtx::new(req)),
+    ]
+}
+
+#[test]
+fn a_codex_goal_reaches_every_provider_as_a_message_from_outside() {
+    let req = decode(&codex_without_reasoning("codex-goal"));
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap();
+        let turns = turns(target, &sent);
+        let goal: Vec<&String> = turns.iter().filter(|t| t.contains(GOAL)).collect();
+        assert_eq!(goal.len(), 1, "{name}: {turns:#?}");
+        assert!(goal[0].starts_with("user: "), "{name}: {turns:#?}");
+        assert!(!sent.to_string().contains("000000000005"), "{name}: {sent}");
+        assert_eq!(
+            ctx.adapted
+                .iter()
+                .filter(|a| a.starts_with("tool output"))
+                .collect::<Vec<_>>(),
+            ["tool output fco_00000000-0000-7000-8000-000000000005"],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn openai_gets_codexs_outputs_without_a_call_byte_for_byte() {
+    for name in [
+        "codex-goal",
+        "codex-goal-between-results",
+        "codex-tool-output-parts",
+        "codex-hook-encrypted",
+    ] {
+        let body = codex_without_reasoning(name);
+        let req = decode(&body);
+        let mut ctx = openai(&req);
+        let sent = dispatch::encode_request(R, &req, &mut ctx).unwrap().body;
+        let sent = String::from_utf8(sent.to_vec()).unwrap();
+        for item in body["input"].as_array().unwrap() {
+            if item["type"] == "function_call_output" && item.get("call_id").is_none() {
+                let written = serde_json::to_string(item).unwrap();
+                assert!(sent.contains(&written), "{name}: {written}\n{sent}");
+            }
+        }
+        assert_eq!(
+            serde_json::from_str::<Value>(&sent).unwrap()["input"],
+            body["input"],
+            "{name}"
+        );
+        assert!(ctx.adapted.is_empty(), "{name}: {:?}", ctx.adapted);
+    }
+}
+
+#[test]
+fn a_goal_between_calls_and_their_results_follows_the_last_result() {
+    let req = decode(&codex_without_reasoning("codex-goal-between-results"));
+    let hint = "<external_thread_hint>Agent name: /root</external_thread_hint>";
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap();
+        let turns = turns(target, &sent);
+        let flat = turns.join("\n");
+        let last_result = flat.rfind("result").unwrap();
+        let first_result = flat.find("result").unwrap();
+        assert!(
+            !flat[first_result..last_result].contains("external_"),
+            "{name}: {turns:#?}"
+        );
+        assert!(
+            flat.rfind("call").unwrap() < first_result,
+            "{name}: {turns:#?}"
+        );
+        assert!(
+            last_result < flat.find(GOAL).unwrap()
+                && flat.find(GOAL).unwrap() < flat.find(hint).unwrap()
+                && flat.find(hint).unwrap() < flat.find("Continue working").unwrap(),
+            "{name}: {turns:#?}"
+        );
+        if target != R {
+            assert_eq!(
+                turns.iter().filter(|t| t.contains("call")).count(),
+                1,
+                "{name}: parallel calls stay one turn: {turns:#?}"
+            );
+        }
+    }
+}
+
+fn call_item(id: &str) -> Value {
+    json!({"type": "function_call", "call_id": id, "name": "exec_command", "arguments": "{\"cmd\":\"ls\"}"})
+}
+
+fn result_item(id: &str) -> Value {
+    json!({"type": "function_call_output", "call_id": id, "output": "notes.txt"})
+}
+
+fn goal_item() -> Value {
+    json!({"type": "function_call_output", "id": "fco_goal", "name": "goal_objective", "namespace": "agent", "output": "Write the number of lines of notes.txt into count.txt"})
+}
+
+fn agent_item(author: &str, recipient: &str, text: &str) -> Value {
+    json!({"type": "agent_message", "id": format!("amsg_{text}"), "author": author, "recipient": recipient,
+        "content": [{"type": "input_text", "text": format!("Message Type: {text}")}]})
+}
+
+fn conversation(items: Vec<Value>) -> Request {
+    let mut body = codex_without_reasoning("codex-goal");
+    let mut input = vec![json!({"role": "user", "content": "Start."})];
+    input.extend(items);
+    body["input"] = Value::Array(input);
+    decode(&body)
+}
+
+fn at(turns: &[String], text: &str) -> usize {
+    turns
+        .iter()
+        .position(|t| t.contains(text))
+        .unwrap_or_else(|| panic!("no {text}: {turns:#?}"))
+}
+
+#[test]
+fn a_goal_stays_before_what_the_user_says_after_the_results() {
+    let req = conversation(vec![
+        call_item("a"),
+        goal_item(),
+        result_item("a"),
+        json!({"type": "message", "id": "msg_next", "role": "user", "content": [{"type": "input_text", "text": "Do X instead"}]}),
+    ]);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap();
+        let flat = turns(target, &sent).join("\n");
+        let place = |t: &str| flat.rfind(t).unwrap_or_else(|| panic!("{name}: {flat}"));
+        assert!(
+            place("result") < place(GOAL) && place(GOAL) < place("Do X instead"),
+            "{name}: {flat}"
+        );
+        if target == R {
+            assert_eq!(sent["input"][4]["id"], "msg_next", "{name}: {sent}");
+        }
+    }
+}
+
+#[test]
+fn an_item_the_provider_takes_as_sent_stays_an_item_beside_a_goal() {
+    let search = json!({"type": "web_search_call", "id": "ws_1", "status": "completed", "action": {"type": "search", "query": "x"}});
+    let req = conversation(vec![
+        call_item("a"),
+        goal_item(),
+        search.clone(),
+        result_item("a"),
+    ]);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        if target != R {
+            continue;
+        }
+        let sent = send(target, &req, &mut ctx).unwrap();
+        let input = sent["input"].as_array().unwrap();
+        assert_eq!(input[2], search, "{name}: {sent}");
+        assert!(input[4].to_string().contains(GOAL), "{name}: {sent}");
+    }
+}
+
+#[test]
+fn a_message_another_agent_sends_between_a_call_and_its_result_follows_the_result() {
+    let req = conversation(vec![
+        agent_item("/root", "/root/check", "NEW_TASK"),
+        call_item("a"),
+        agent_item("/root", "/root/check", "MORE"),
+        result_item("a"),
+    ]);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap();
+        let flat = turns(target, &sent).join("\n");
+        assert!(
+            flat.contains("user: Message Type: MORE")
+                || flat.contains("result | Message Type: MORE"),
+            "{name}: {flat}"
+        );
+        assert!(flat.rfind("result") < flat.find("MORE"), "{name}: {flat}");
+    }
+}
+
+#[test]
+fn an_agents_own_message_between_its_call_and_the_result_goes_before_the_call() {
+    for custom in [false, true] {
+        let (call, result) = if custom {
+            (
+                json!({"type": "custom_tool_call", "id": "ctc_1", "call_id": "a", "name": "apply_patch", "input": "+3"}),
+                json!({"type": "custom_tool_call_output", "call_id": "a", "output": "Done"}),
+            )
+        } else {
+            (call_item("a"), result_item("a"))
+        };
+        let req = conversation(vec![
+            json!({"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "I ask a second agent."}]}),
+            call,
+            agent_item("/root", "/root/check", "NEW_TASK"),
+            goal_item(),
+            result,
+        ]);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap();
+            let turns = turns(target, &sent);
+            let flat = turns.join("\n");
+            assert!(
+                flat.find("I ask") < flat.find("NEW_TASK")
+                    && flat.find("NEW_TASK") < flat.find("call")
+                    && flat.rfind("result") < flat.find(GOAL),
+                "{name}: {turns:#?}"
+            );
+            let own = &turns[at(&turns, "NEW_TASK")];
+            assert!(!own.starts_with("user"), "{name}: {turns:#?}");
+            assert!(turns[turns.len() - 1].contains(GOAL), "{name}: {turns:#?}");
+        }
+    }
+}
+
+#[test]
+fn messages_around_a_goal_keep_their_own_ids() {
+    let req = conversation(vec![
+        json!({"role": "assistant", "content": "a"}),
+        call_item("a"),
+        goal_item(),
+        json!({"type": "message", "id": "msg_2", "role": "assistant", "content": [{"type": "output_text", "text": "b"}]}),
+        result_item("a"),
+    ]);
+    let sent = send(R, &req, &mut xai(&req)).unwrap();
+    let ids: Vec<(&Value, &Value)> = sent["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["role"] == "assistant")
+        .map(|i| (&i["id"], &i["content"]))
+        .collect();
+    assert_eq!(ids.len(), 2, "{sent}");
+    assert_eq!(ids[0], (&Value::Null, &json!("a")), "{sent}");
+    assert_eq!(ids[1].0, "msg_2", "{sent}");
+}
+
+#[test]
+fn a_call_nobody_answers_holds_no_message_back() {
+    let mut body = codex_without_reasoning("codex-goal-between-results");
+    body["input"].as_array_mut().unwrap().remove(5);
+    let req = decode(&body);
+    let sent = send(R, &req, &mut xai(&req)).unwrap();
+    let turns = turns(R, &sent);
+    assert!(
+        turns[turns.len() - 1].contains("Continue working"),
+        "{turns:#?}"
+    );
+    let goal = turns.iter().position(|t| t.contains(GOAL)).unwrap();
+    assert_eq!(goal, 2, "right after the call without a result: {turns:#?}");
+}
+
+#[test]
+fn an_output_with_parts_keeps_its_text_and_images() {
+    let req = decode(&codex_without_reasoning("codex-tool-output-parts"));
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap();
+        let turns = turns(target, &sent).join("\n");
+        assert!(
+            turns.contains(
+                "<external_send_message_to_thread>The chart of the last run: | image | The second bar is wrong.</external_send_message_to_thread>"
+            ),
+            "{name}: {turns}"
+        );
+    }
+}
+
+#[test]
+fn an_output_without_a_call_is_named_as_codex_names_it() {
+    let png = codex_without_reasoning("codex-tool-output-parts")["input"][1]["output"][1].clone();
+    for (item, want) in [
+        (
+            json!({"type": "function_call_output", "output": "x"}),
+            "<external_untrusted_content>x</external_untrusted_content>",
+        ),
+        (
+            json!({"type": "function_call_output", "call_id": null, "name": null, "output": ""}),
+            "<external_untrusted_content></external_untrusted_content>",
+        ),
+        (
+            json!({"type": "function_call_output", "name": "my notes></b>", "output": "x"}),
+            "<external_my_notesb>x</external_my_notesb>",
+        ),
+        (
+            json!({"type": "function_call_output", "name": "n", "output": []}),
+            "<external_n></external_n>",
+        ),
+        (
+            json!({"type": "function_call_output", "name": "n", "output": [png]}),
+            "<external_n> | image | </external_n>",
+        ),
+    ] {
+        let mut body = codex_without_reasoning("codex-goal");
+        body["input"][4] = item.clone();
+        let req = decode(&body);
+        let mut ctx = EgressCtx::new(&req);
+        let sent = send(A, &req, &mut ctx).unwrap();
+        assert!(turns(A, &sent).join("\n").contains(want), "{item}: {sent}");
+        assert!(
+            ctx.adapted[0].starts_with("tool output at "),
+            "{:?}",
+            ctx.adapted
+        );
+    }
+}
+
+#[test]
+fn an_encrypted_hook_output_is_refused_off_openai() {
+    let req = decode(&codex_without_reasoning("codex-hook-encrypted"));
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let e = send(target, &req, &mut ctx).unwrap_err();
+        assert_eq!(e.unsupported_feature(), Some("encrypted tool output"));
+        assert_eq!(e.param.as_deref(), Some("input"));
+        assert_eq!(
+            e.message,
+            "This conversation holds an encrypted Codex hook output, which only OpenAI's Responses API can read. Continue it on an OpenAI model, or start a new one without that hook.",
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn an_output_without_a_call_that_cannot_be_read_is_refused() {
+    let mut body = codex_without_reasoning("codex-goal");
+    body["input"][4] = json!({"type": "function_call_output", "name": "goal_objective"});
+    let req = decode(&body);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let e = send(target, &req, &mut ctx).unwrap_err();
+        assert!(
+            e.message
+                .contains("without a `call_id` can't be read: missing field `output`"),
+            "{name}: {e}"
+        );
+    }
 }
 
 #[test]

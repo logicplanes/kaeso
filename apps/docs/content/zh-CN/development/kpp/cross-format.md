@@ -239,6 +239,16 @@ Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通
 
 若 `encrypted_content` 是密文（一段连续的 base64），只有 OpenAI 能读取，因此在其他地方都是 `Unsupported`，其他类型的部分同样如此。Fixtures：`openai_responses/providers/xai/requests/codex-multi-agent.json`（子智能体的第一次请求）和 `codex-multi-agent-root.json`（根智能体之后的一轮）。
 
+## Codex 的外部文本
+
+Codex 把它不信任的文本（例如线程的目标 `goal_objective`、已批准的计划、来自另一个线程的消息或钩子的输出）写成不回应任何调用的 `function_call_output`：带有 `name` 和 `namespace`，但没有 `call_id`。OpenAI 的 Responses API 接受该 item，并原样收到它。SpaceX 以 422 拒绝，Azure 的 API 文档要求 `call_id`，其他格式也没有这样的结果，因此其他所有服务商都把它作为一条 `user` 消息收到：
+
+- **文本。** `<external_goal_objective>…</external_goal_objective>`，与 Codex 自己为不支持这类 item 的模型所写的相同，因此文本仍标明来自外部。没有可用名称时，标签为 `external_untrusted_content`。由多个部分组成的输出在标签之间保留各部分，包括图像。
+- **位置。** item 原来的位置。如果位于调用与其结果之间，则移到最后一个待返回的结果之后，因为服务商要求结果紧跟调用。智能体收到的消息同样移动；它自己写的消息则放在调用之前，使对话仍以结果结尾。
+- **省略。** `id`、`namespace` 以及描述该 item 的其他字段。每个 item 都列在 `kaeso-adapted` 中，例如 `tool output fco_…`。
+
+带有 `encrypted_content` 的输出（例如记忆钩子的输出）只有 OpenAI 能读取，在其他服务商处均为 `Unsupported`。Fixture：`openai_responses/requests` 中的 `codex-goal*.json`、`codex-tool-output-parts.json` 和 `codex-hook-encrypted.json`。
+
 ## 严格模式工具
 
 来自 Chat Completions、Anthropic 或 Gemini 的函数工具，除非另有说明，都不是严格模式；而 Responses 会对未设 `strict` 的工具尝试严格模式，使每个参数都变为必填（[function calling](https://developers.openai.com/api/docs/guides/function-calling#strict-mode)）。因此，Responses 编码器把来自其他方言、未设 `strict` 的工具以 `strict: false` 发送，让模型可以省略可选参数。

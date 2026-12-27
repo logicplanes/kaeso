@@ -239,6 +239,16 @@ When Codex runs subagents, the agents write to each other with `agent_message` i
 
 An `encrypted_content` that is ciphertext, one unbroken run of base64, can be read only at OpenAI, so it is `Unsupported` everywhere else, as is a part of another type. Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (a subagent's first request) and `codex-multi-agent-root.json` (the root agent's later turn).
 
+## Codex text from outside
+
+Codex writes text it doesn't trust, such as a thread's goal (`goal_objective`), an approved plan, a message from another thread or a hook's output, as a `function_call_output` that answers no call: it has a `name` and a `namespace`, but no `call_id`. OpenAI's Responses API takes the item and gets it as sent. SpaceX refuses it with a 422, Azure's API document requires `call_id`, and no other format has such a result, so every other provider gets each as a `user` message:
+
+- **Text.** `<external_goal_objective>…</external_goal_objective>`, the words Codex itself uses for models without these items, so the text stays marked as coming from outside. Without a usable name the tag is `external_untrusted_content`. An output in parts keeps them between the tags, images included.
+- **Place.** Where the item stood. Between a call and its result, it goes behind the last open result, because providers want results right after their calls. A message the agent received moves the same way; one it wrote itself goes before the calls, so the conversation still ends with their results.
+- **Left out.** The item's `id`, `namespace` and other fields that describe it. Each item is named in `kaeso-adapted`, such as `tool output fco_…`.
+
+An output with `encrypted_content`, such as a memory hook's, can be read only at OpenAI and is `Unsupported` everywhere else. Fixtures: `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` and `codex-hook-encrypted.json` in `openai_responses/requests`.
+
 ## Strict tools
 
 A function tool from Chat Completions, Anthropic or Gemini is non-strict unless it says otherwise, while Responses tries strict mode for a tool without `strict`, which makes every argument required ([function calling](https://developers.openai.com/api/docs/guides/function-calling#strict-mode)). The Responses encoder therefore sends a tool from another dialect without `strict` with `strict: false`, so the model can leave optional arguments out.

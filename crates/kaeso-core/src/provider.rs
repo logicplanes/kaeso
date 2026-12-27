@@ -4538,7 +4538,7 @@ mod tests {
     // A provider that lists the input item types it takes gets every recorded request with only
     // those types, or Kaeso refuses it before sending: an item type Codex adds fails here the day
     // its fixture is recorded, and not at the provider. No provider but OpenAI ever gets Codex's
-    // agent messages.
+    // agent messages or a function output without the id of its call.
     #[test]
     fn every_recorded_responses_request_keeps_to_the_item_types_each_provider_takes() {
         let requests = responses_requests();
@@ -4556,6 +4556,14 @@ mod tests {
                     p.id,
                     file.display()
                 );
+                for item in body["input"].as_array().into_iter().flatten() {
+                    assert!(
+                        item["type"] != "function_call_output" || item["call_id"].is_string(),
+                        "{} would refuse {item} from {}",
+                        p.id,
+                        file.display()
+                    );
+                }
                 let InputItems::Only(allowed) = p.responses.input_items else {
                     continue;
                 };

@@ -1,0 +1,129 @@
+{
+  "model": "grok-4.7",
+  "input": [
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000001",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<environment_context>\n  <cwd>/home/user/project</cwd>\n  <shell>bash</shell>\n</environment_context>"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "name": "exec_command",
+      "arguments": "{\"cmd\":\"wc -l notes.txt\"}",
+      "call_id": "call_a"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_00000000-0000-7000-8000-000000000002",
+      "name": "goal_objective",
+      "namespace": "agent",
+      "output": "Write the number of lines of notes.txt into count.txt"
+    },
+    {
+      "type": "function_call",
+      "name": "exec_command",
+      "arguments": "{\"cmd\":\"ls\"}",
+      "call_id": "call_b"
+    },
+    {
+      "type": "custom_tool_call",
+      "id": "ctc_00000000-0000-7000-8000-000000000003",
+      "call_id": "call_c",
+      "name": "apply_patch",
+      "input": "*** Begin Patch\n*** Add File: count.txt\n+3\n*** End Patch\n"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_00000000-0000-7000-8000-000000000004",
+      "call_id": "call_a",
+      "output": "3 notes.txt"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_00000000-0000-7000-8000-000000000005",
+      "name": "thread_hint",
+      "namespace": "agent",
+      "output": "Agent name: /root"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_00000000-0000-7000-8000-000000000006",
+      "call_id": "call_b",
+      "output": "notes.txt"
+    },
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_00000000-0000-7000-8000-000000000007",
+      "call_id": "call_c",
+      "output": "Success. Added count.txt"
+    },
+    {
+      "type": "message",
+      "id": "msg_00000000-0000-7000-8000-000000000008",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<codex_internal_context source=\"goal\">\nContinue working toward the active thread goal.\n\nUse the current goal_objective context as the task to pursue. If the objective is missing or truncated, retrieve the full objective with get_goal.\n</codex_internal_context>"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "name": "exec_command",
+      "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+      "strict": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "string",
+            "description": "Shell command to execute."
+          },
+          "workdir": {
+            "type": "string",
+            "description": "Working directory for the command. Defaults to the turn cwd."
+          }
+        },
+        "required": [
+          "cmd"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "apply_patch",
+      "description": "The `apply_patch` tool can be used to edit files. This is a FREEFORM tool, so do not wrap the patch in JSON.",
+      "format": {
+        "type": "grammar",
+        "syntax": "lark",
+        "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": true,
+  "reasoning": {
+    "effort": "low",
+    "summary": "auto"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "00000000-0000-7000-8000-000000000000",
+  "client_metadata": {
+    "thread_id": "00000000-0000-7000-8000-000000000000",
+    "turn_id": "00000000-0000-7000-8000-0000000000ff"
+  }
+}

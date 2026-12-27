@@ -239,6 +239,16 @@ Wenn Codex Subagenten startet, schreiben sich die Agenten mit `agent_message`-In
 
 Ein `encrypted_content`, das Chiffretext ist (eine ununterbrochene Base64-Folge), kann nur OpenAI lesen; überall sonst ist es `Unsupported`, ebenso ein Teil anderen Typs. Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (die erste Anfrage eines Subagenten) und `codex-multi-agent-root.json` (ein späterer Zug des Root-Agenten).
 
+## Text von außen in Codex
+
+Codex schreibt Text, dem es nicht vertraut, etwa das Ziel eines Threads (`goal_objective`), einen genehmigten Plan, eine Nachricht aus einem anderen Thread oder die Ausgabe eines Hooks, als `function_call_output`, das keinen Aufruf beantwortet: mit `name` und `namespace`, aber ohne `call_id`. Die Responses-API von OpenAI nimmt das Item an und erhält es wie gesendet. SpaceX lehnt es mit einem 422 ab, das API-Dokument von Azure verlangt `call_id`, und kein anderes Format kennt ein solches Ergebnis. Jeder andere Anbieter erhält es deshalb als `user`-Nachricht:
+
+- **Text.** `<external_goal_objective>…</external_goal_objective>`, so wie Codex selbst es für Modelle ohne diese Items schreibt; der Text bleibt damit als Text von außen gekennzeichnet. Ohne brauchbaren Namen heißt das Tag `external_untrusted_content`. Eine Ausgabe in Teilen behält sie zwischen den Tags, auch Bilder.
+- **Stelle.** Dort, wo das Item stand. Zwischen einem Aufruf und seinem Ergebnis rückt es hinter das letzte offene Ergebnis, weil Anbieter Ergebnisse direkt nach ihren Aufrufen erwarten. Eine Nachricht, die der Agent erhalten hat, rückt genauso; eine selbst geschriebene steht vor den Aufrufen, damit die Unterhaltung weiter mit deren Ergebnissen endet.
+- **Weggelassen.** `id`, `namespace` und andere Felder, die das Item beschreiben. Jedes Item steht in `kaeso-adapted`, etwa `tool output fco_…`.
+
+Eine Ausgabe mit `encrypted_content`, etwa die eines Memory-Hooks, kann nur OpenAI lesen; überall sonst ist sie `Unsupported`. Fixtures: `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` und `codex-hook-encrypted.json` in `openai_responses/requests`.
+
 ## Strikte Tools
 
 Ein Funktions-Tool aus Chat Completions, Anthropic oder Gemini ist nicht strikt, außer es sagt es, während Responses für ein Tool ohne `strict` den Strict-Modus versucht, der jedes Argument zur Pflicht macht ([Function Calling](https://developers.openai.com/api/docs/guides/function-calling#strict-mode)). Der Responses-Encoder sendet ein Tool aus einem anderen Dialekt ohne `strict` daher mit `strict: false`, sodass das Modell optionale Argumente weglassen kann.
