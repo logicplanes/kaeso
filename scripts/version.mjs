@@ -25,6 +25,7 @@ export const ALLOWED = [
   { path: "apps/console/src/test/fixtures/*.ts", why: "the gateway version of fixtures" },
   { path: "apps/console/src/features/instance/system-page.test.tsx", why: "the gateway version of its fixture" },
   { path: "apps/showcase/src/demos/*.tsx", why: "the versions of demo data" },
+  { path: "apps/showcase/src/guides/moving-up/*.mdx", version: "0.12.0", why: "the release the guide leads to" },
   { path: "apps/desktop/scripts/build-number.test.sh", why: "the versions the app's build numbers are checked with" },
   { path: "apps/docs/content/*/development/architecture/gateway.md", version: "0.1.0", why: "the schema and the log form of the first release" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.1.0", why: "the migrations of the first release" },

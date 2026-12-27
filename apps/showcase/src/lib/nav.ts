@@ -19,6 +19,7 @@ export const overview: NavItem[] = [
   { icon: "download", title: "Installation", href: "/installation" },
   { icon: "themeLight", title: "Theming", href: "/theming" },
   { icon: "board", title: "Icons", href: "/icons" },
+  { icon: "moveUp", title: "Moving up", href: "/moving-up" },
   { icon: "agent", title: "For agents", href: "/for-agents" },
   { icon: "time", title: "Changelog", href: "/changelog", external: true },
 ];
