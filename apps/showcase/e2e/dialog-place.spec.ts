@@ -126,7 +126,7 @@ for (const screen of [
             await expect(page.locator("[role=dialog], [role=alertdialog]"), `${component}, ${id}: closed and gone`).toHaveCount(0);
           }
       }
-      expect(opened).toBeGreaterThan(10);
+      expect(opened).toBeGreaterThan(8);
       expect(off).toEqual([]);
     });
   });

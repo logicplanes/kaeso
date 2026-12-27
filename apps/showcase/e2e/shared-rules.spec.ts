@@ -20,7 +20,7 @@ const right = async (el: Locator) => {
 };
 
 const inBar = async (page: Page) => {
-  await open(page, "/components/toolbar/examples");
+  await open(page, "/components/toolbar");
   return page.getByRole("toolbar").getByRole("combobox").first();
 };
 
