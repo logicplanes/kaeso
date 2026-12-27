@@ -1,0 +1,190 @@
+import AppKit
+import XCTest
+@testable import Kaeso
+
+@MainActor
+final class LocalInstancesTests: XCTestCase {
+    private let suite = DefaultsSuite()
+    private let directed = DirectedCommands()
+    private var store: InstanceStore!
+    private var locals: LocalInstances!
+    private var places: [LocalInstances.Place] = []
+    private var shown: UUID?
+    private var showsSetup = false
+    private var forgotten: [String] = []
+
+    override func setUp() async throws {
+        store = InstanceStore(defaults: suite.defaults)
+        locals = LocalInstances(store: store, host: LocalHost(commands: directed.commands, pause: { throw CancellationError() }))
+        locals.show = { [unowned self] in places.append($0) }
+        locals.shown = { [unowned self] in shown }
+        locals.showsSetup = { [unowned self] in showsSetup }
+        locals.forget = { [unowned self] in forgotten.append($0.name) }
+    }
+
+    override func tearDown() async throws { suite.remove() }
+
+    private func until(_ what: String, _ condition: () -> Bool) async {
+        for _ in 0..<10_000 where !condition() { await Task.yield() }
+        XCTAssertTrue(condition(), what)
+    }
+
+    private func found(_ installs: (name: String, state: String, port: Int, update: String?)...) async {
+        directed.installs = installs
+        await locals.host.look()
+    }
+
+    private func asked(_ request: HelperRequest) async {
+        await until("\(request) in \(directed.requests)") { directed.requests.contains(request) }
+    }
+
+    func testAnInstallFromTheTerminalIsFoundAndKeepsItsPlace() async {
+        await found(("local", "running", 8080, nil), ("work", "stopped", 8081, nil))
+        XCTAssertEqual(store.instances.map(\.name), ["Local", "Work"])
+        XCTAssertEqual(store.instances.map(\.url.absoluteString), ["http://localhost:8080", "http://localhost:8081"])
+        let ids = store.instances.map(\.id)
+        await found(("local", "running", 9090, nil), ("work", "stopped", 8081, nil))
+        XCTAssertEqual(store.instances.map(\.id), ids)
+        XCTAssertEqual(store.instances[0].url.absoluteString, "http://localhost:9090")
+    }
+
+    func testAnAddressAddedByHandBecomesTheInstallItBelongsTo() async {
+        let mine = store.add(url: URL(string: "http://localhost:8080")!, name: "Mine")
+        await found(("local", "running", 8080, nil))
+        XCTAssertEqual(store.instances.map(\.id), [mine.id])
+        XCTAssertEqual(store.instances[0].install, .usual)
+    }
+
+    func testAnInstallDeletedInTheTerminalIsAnAddressAgain() async {
+        await found(("local", "running", 8080, nil))
+        await found()
+        XCTAssertEqual(store.instances.map(\.install), [nil])
+        XCTAssertEqual(locals.commands(for: store.instances[0]), [])
+    }
+
+    func testChoosingAStoppedOneStartsItAndThenOpensIt() async {
+        await found(("local", "stopped", 8080, nil))
+        let id = store.instances[0].id
+        XCTAssertEqual(locals.place(for: id, starting: false), .install(id))
+        XCTAssertEqual(locals.status(of: .usual), LocalStatus(mark: .stopped, text: "Stopped"))
+        XCTAssertFalse(directed.requests.contains(.up(.usual, port: nil)))
+
+        XCTAssertEqual(locals.place(for: id, starting: true), .install(id))
+        shown = id
+        XCTAssertEqual(locals.status(of: .usual), LocalStatus(mark: .busy, text: "Starting…"))
+        await asked(.up(.usual, port: nil))
+        directed.installs = [("local", "running", 8080, nil)]
+        directed.say("second-start")
+        await until("the console opens") { places.last == .console(id, nil) }
+        XCTAssertEqual(locals.status(of: .usual), LocalStatus(mark: .running, text: "Running"))
+        XCTAssertEqual(locals.place(for: id, starting: true), .console(id, nil))
+    }
+
+    func testOneThatFinishesElsewhereDoesNotTakeTheWindow() async {
+        await found(("local", "stopped", 8080, nil))
+        shown = store.add(url: URL(string: "https://kaeso.example.com")!).id
+        locals.host.start(.usual)
+        await asked(.up(.usual, port: nil))
+        directed.installs = [("local", "running", 8080, nil)]
+        directed.say("second-start")
+        await until("the start ends") { locals.host.works.isEmpty }
+        XCTAssertEqual(places, [])
+    }
+
+    func testANewOneOpensItsSetupLinkOnce() async throws {
+        await locals.setup.prepare()
+        showsSetup = true
+        locals.setup.setUp()
+        await asked(.up(.usual, port: .first))
+        XCTAssertEqual(store.instances, [])
+        directed.installs = [("local", "running", 8080, nil)]
+        directed.say("first-install")
+        await until("the console opens") { !places.isEmpty }
+        let id = try XCTUnwrap(store.instances.first?.id)
+        guard case .console(id, let link?) = places[0] else { return XCTFail("\(places)") }
+        XCTAssertEqual(link.url.path(), "/setup")
+        XCTAssertEqual(locals.setup.stage, .finished)
+        XCTAssertEqual(locals.place(for: id, starting: true), .console(id, nil))
+    }
+
+    func testAnUnseenSetupKeepsItsLinkUntilItIsOpened() async throws {
+        await locals.setup.prepare()
+        locals.setup.setUp()
+        await asked(.up(.usual, port: .first))
+        directed.installs = [("local", "running", 8080, nil)]
+        directed.say("first-install")
+        await until("the setup ends") { !store.instances.isEmpty && locals.host.works.isEmpty }
+        XCTAssertEqual(places, [])
+        let id = store.instances[0].id
+        guard case .console(id, .some) = locals.place(for: id, starting: true) else { return XCTFail("the link is gone") }
+        XCTAssertEqual(locals.place(for: id, starting: true), .console(id, nil))
+        for (key, value) in suite.defaults.dictionaryRepresentation() {
+            let kept = (value as? Data).map { String(decoding: $0, as: UTF8.self) } ?? "\(value)"
+            XCTAssertFalse(kept.contains("token="), key)
+        }
+    }
+
+    func testAFailedUpdateOffersTheWayBack() async {
+        await found(("local", "running", 8080, "2.0.0"))
+        let id = store.instances[0].id
+        shown = id
+        XCTAssertEqual(locals.status(of: .usual).text, "Running, update available")
+        locals.perform(.update("2.0.0"), on: store.instances[0])
+        await asked(.update(.usual, stepsByHandDone: false))
+        XCTAssertEqual(places, [.install(id)])
+        directed.say("steps-by-hand")
+        await until("the update stops") { locals.host.troubles[.usual] != nil }
+        XCTAssertEqual(locals.place(for: id, starting: true), .install(id))
+        locals.host.forgetTrouble(of: .usual)
+        XCTAssertEqual(locals.place(for: id, starting: true), .console(id, nil))
+    }
+
+    func testTheMenuOffersOnlyWhatWorksNow() async {
+        await found(("local", "running", 8080, "1.4.0"), ("work", "stopped", 8081, nil))
+        let looks: [LocalCommand] = [.showLogs, .copyAPIAddress, .showInFinder]
+        XCTAssertEqual(locals.commands(for: store.instances[0]), [[.stop, .restart, .update("1.4.0"), .whatsNew("1.4.0")], looks, [.delete]])
+        XCTAssertEqual(locals.commands(for: store.instances[1]), [[.start], looks, [.delete]])
+        locals.host.stop(.usual)
+        XCTAssertEqual(locals.commands(for: store.instances[0]), [looks])
+        XCTAssertEqual(locals.commands(for: store.add(url: URL(string: "https://kaeso.example.com")!)), [])
+    }
+
+    func testTheAPIAddressIsTheOneAppsUse() async {
+        await found(("local", "running", 8080, nil))
+        locals.pasteboard = NSPasteboard(name: NSPasteboard.Name("kaeso.tests.\(UUID().uuidString)"))
+        defer { locals.pasteboard.releaseGlobally() }
+        locals.perform(.copyAPIAddress, on: store.instances[0])
+        XCTAssertEqual(locals.pasteboard.string(forType: .string), "http://localhost:8080/v1")
+    }
+
+    func testADeletedOneLeavesTheApp() async {
+        await found(("local", "running", 8080, nil))
+        locals.host.remove(.usual)
+        await asked(.remove(.usual))
+        directed.installs = []
+        directed.say("remove")
+        await until("it is forgotten") { forgotten == ["Local"] }
+    }
+
+    func testOneStoppedElsewhereShowsItsPageInsteadOfAnError() async {
+        await found(("local", "running", 8080, nil))
+        let id = store.instances[0].id
+        shown = id
+        await locals.reconsider(id)
+        XCTAssertEqual(places, [])
+        directed.installs = [("local", "stopped", 8080, nil)]
+        await locals.reconsider(id)
+        XCTAssertEqual(places, [.install(id)])
+    }
+
+    func testDeletingNeedsTheInstallsName() {
+        let prompt = DeletePrompt("Local", name: .usual)
+        XCTAssertEqual(prompt.alert.messageText, "Delete “Local” from this Mac?")
+        XCTAssertFalse(prompt.alert.buttons[0].isEnabled)
+        for (typed, enabled) in [("Local", false), ("loca", false), ("local", true), ("local ", false)] {
+            prompt.field.stringValue = typed
+            prompt.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            XCTAssertEqual(prompt.alert.buttons[0].isEnabled, enabled, typed)
+        }
+    }
+}

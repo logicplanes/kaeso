@@ -1,0 +1,50 @@
+import AppKit
+
+// Asks for the install's name before its data goes for good, so no single click or key can do it.
+@MainActor
+final class DeletePrompt: NSObject, NSTextFieldDelegate {
+    let alert = NSAlert()
+    let field = NSTextField()
+    private let name: InstallName
+
+    init(_ title: String, name: InstallName) {
+        self.name = name
+        super.init()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Delete “\(title)” from this Mac?")
+        alert.informativeText = String(localized: "Its accounts, keys, settings and logs are deleted for good, and apps that use it stop working.")
+        let delete = alert.addButton(withTitle: String(localized: "Delete"))
+        delete.hasDestructiveAction = true
+        delete.isEnabled = false
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        let label = NSTextField(labelWithString: String(localized: "Type “\(name.text)” to confirm:"))
+        label.font = .systemFont(ofSize: 12)
+        label.frame = NSRect(x: -2, y: 32, width: 220, height: 18)
+        field.frame = NSRect(x: 0, y: 0, width: 216, height: 26)
+        field.delegate = self
+        field.setAccessibilityLabel(label.stringValue)
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 216, height: 54))
+        for view in [label, field] {
+            view.autoresizingMask = .width
+            box.addSubview(view)
+        }
+        alert.accessoryView = box
+        // An alert is as wide as its words need. The field takes the whole width between the edges its text stands at.
+        alert.layout()
+        box.setFrameSize(NSSize(width: max(216, (alert.window.contentView?.bounds.width ?? 0) - 44), height: 54))
+        alert.window.initialFirstResponder = field
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        alert.buttons[0].isEnabled = field.stringValue == name.text
+    }
+
+    func ask(over window: NSWindow, then delete: @escaping @MainActor () -> Void) {
+        // The alert's window doesn't keep its delegate; the closure does until it is answered.
+        alert.beginSheetModal(for: window) { answer in
+            MainActor.assumeIsolated {
+                if answer == .alertFirstButtonReturn, self.field.stringValue == self.name.text { delete() }
+            }
+        }
+    }
+}

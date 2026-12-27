@@ -340,7 +340,8 @@ final class InstancePage: NSView {
 
 extension InstancePage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
-        Log.web.debug("navigation \(action.navigationType.rawValue) to \(action.request.url?.absoluteString ?? "", privacy: .private)")
+        // Links that sign someone in carry their code in the fragment, which no log gets, not even as a private value.
+        Log.web.debug("navigation \(action.navigationType.rawValue) to \(String((action.request.url?.absoluteString ?? "").prefix { $0 != "#" }), privacy: .private)")
         if action.shouldPerformDownload { return (.download, preferences) }
         if opensInBrowser(action, newWindow: action.targetFrame == nil) { return (.cancel, preferences) }
         let target = action.request.url

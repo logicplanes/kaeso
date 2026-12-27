@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import SwiftUI
 import WebKit
 
 @MainActor
@@ -12,6 +13,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     var onSwitchInstance: () -> Void = {}
     var onOpenInstance: (UUID) -> Void = { _ in }
+    var locals: LocalInstances?
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     var pasteboard = NSPasteboard.general
     var findPasteboard = NSPasteboard(name: .find)
@@ -28,6 +30,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private let veil = VeilView()
     private let placeholder = PagePlaceholder()
     private let stage = NSView()
+    // The app's own page for an install on this Mac, in the card where its console stands later. It stays over the console
+    // until that shows, so one follows the other without an empty window between them.
+    private let cover = NSView()
+    private(set) var local: LocalPage.Subject?
+    private var failedBefore = false
     private let progress = LoadProgressBar()
     private let dragBand = TitlebarDragView()
     private let toolbar = NSToolbar(identifier: "app.kaeso.window")
@@ -158,6 +165,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         root.addSubview(stage)
+        root.addSubview(cover)
         root.addSubview(progress)
         root.addSubview(dragBand)
         root.addSubview(address)
@@ -244,8 +252,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             Zoom.forget(id, in: defaults)
         }
         known = ids
-        for id in pages.keys where !ids.contains(id) { discard(id) }
-        if currentPage != nil { refreshChrome() }
+        for (id, page) in pages where list.first(where: { $0.id == id })?.url != page.instance.url { discard(id) }
+        if case .install(let id) = local, !ids.contains(id) { leaveLocal() }
+        if currentPage != nil || local != nil { refreshChrome() }
     }
 
     private func appearanceChanged() {
@@ -296,6 +305,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     // and the buttons on it stand where the console's will. Where the console has no rail, a window without a console shows its
     // page alone, and so does a narrow one, also while nobody knows yet whether it has.
     private var beside: (width: CGFloat, rail: Bool)? {
+        if local != nil { return (railWidth, true) }
         guard chromeInput.console else {
             let card = self.card(of: currentPage?.instance.id)
             return card == .always || card == .wide && isWide ? (railWidth, true) : nil
@@ -308,7 +318,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func card(of instance: UUID?) -> ShellGeometry.ShowsCard {
-        switch instance.flatMap({ rails[$0] }) ?? .unknown {
+        // An install the app runs itself is new enough to have a rail.
+        let isLocal = instance.flatMap { store[$0]?.install } != nil
+        var rail = instance.flatMap { rails[$0] } ?? .unknown
+        if rail == .unknown, isLocal { rail = .present }
+        return switch rail {
         case .present: .always
         case .unknown: .wide
         case .absent: .never
@@ -337,6 +351,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         placeStage()
         if groundShows != (beside != nil) { applyLook() }
         placePlaceholder()
+        if local != nil, cover.frame != pageFrame { cover.frame = pageFrame }
         placeOverlays()
         placePages()
     }
@@ -418,7 +433,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             placeholder.alphaValue = 1
             placeholder.isHidden = false
         }
-        if waitsForPage, let page { placeholder.startWaiting(for: page.instance.host) } else { placeholder.stopWaiting() }
+        if waitsForPage, local == nil, let page { placeholder.startWaiting(for: page.instance.host) } else { placeholder.stopWaiting() }
     }
 
     // The solid ground the card lies on, --shell-ground in shell.css.
@@ -509,7 +524,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         address.host = page?.foreignHost ?? page?.instance.host ?? ""
         address.secure = page?.webView.url?.scheme == "https"
         dragBand.isHidden = mode == .console || mode == .publicPage
-        let name = page.map { store[$0.instance.id]?.name ?? $0.instance.name }
+        let name = if case .install(let id) = local { store[id]?.name } else { page.map { store[$0.instance.id]?.name ?? $0.instance.name } }
         let title = WindowTitle.text(pageTitle: page?.webView.title, instanceName: name, mode: mode, failed: failed)
         if window?.title != title { window?.title = title }
         let theme = switch mode {
@@ -615,26 +630,86 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         return false
     }
 
-    func show(_ id: UUID) {
+    func show(_ id: UUID, setup: SetupLink? = nil) {
         guard let instance = store[id] else { return }
         store.open(id)
         currentSnapshot = memory[id]
-        let page = pages[id] ?? makePage(instance)
+        if setup != nil { discard(id) }
+        let page = pages[id] ?? makePage(instance, start: setup?.url)
         recent.removeAll { $0 == id }
         recent.insert(id, at: 0)
         while recent.count > Self.keptPages, let old = recent.last { discard(old) }
         present(page)
+        uncover(for: page)
         refresh()
         root.layoutSubtreeIfNeeded()
     }
 
-    private func makePage(_ instance: Instance) -> InstancePage {
+    func show(_ subject: LocalPage.Subject) {
+        guard let locals else { return }
+        if case .install(let id) = subject {
+            store.open(id)
+            currentSnapshot = memory[id]
+            discard(id)
+        } else {
+            currentSnapshot = nil
+        }
+        if findBar.isShown { findBar.close(nil) }
+        let previous = currentPage
+        currentPage = nil
+        loadObservations = []
+        loadingChanged()
+        if local != subject || cover.subviews.isEmpty { lay(LocalPage(subject: subject, locals: locals, store: store) { [weak self] in self?.onSwitchInstance() }) }
+        local = subject
+        refresh()
+        fade(cover, to: 1)
+        if let previous { fade(previous, to: 0) { [weak self] in if self?.currentPage !== previous { previous.removeFromSuperview() } } }
+        window?.makeFirstResponder(cover.subviews.last)
+    }
+
+    private func lay(_ page: LocalPage) {
+        let view = NSHostingView(rootView: page)
+        view.sizingOptions = []
+        view.safeAreaRegions = []
+        view.frame = cover.bounds
+        view.autoresizingMask = [.width, .height]
+        if local == nil { cover.alphaValue = 0 }
+        cover.subviews.forEach { $0.removeFromSuperview() }
+        cover.addSubview(view)
+    }
+
+    private func leaveLocal() {
+        guard local != nil else { return }
+        local = nil
+        refresh()
+        fade(cover, to: 0) { [weak self] in
+            guard let self, self.local == nil else { return }
+            self.cover.subviews.forEach { $0.removeFromSuperview() }
+        }
+    }
+
+    private func uncover(for page: InstancePage) {
+        if page.mode != .loading || page.problem != nil { leaveLocal() }
+    }
+
+    private func fade(_ view: NSView, to alpha: CGFloat, then done: @escaping @MainActor () -> Void = {}) {
+        let quick = window?.isVisible != true || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = quick ? 0 : 0.18
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            view.animator().alphaValue = alpha
+        } completionHandler: {
+            MainActor.assumeIsolated(done)
+        }
+    }
+
+    private func makePage(_ instance: Instance, start: URL? = nil) -> InstancePage {
         let zoom = Zoom.level(for: instance.id, in: defaults)
         rails[instance.id] = memory[instance.id]?.knownRail
         let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, card: card(of: instance.id))
         let state = appearance.shellState
         let choice = updates?.shellState
-        let page = makeInstancePage(instance, geometry, state, choice, defaults, memory.takeRelaunch(for: instance.id))
+        let page = makeInstancePage(instance, geometry, state, choice, defaults, start ?? memory.takeRelaunch(for: instance.id))
         page.titlebarHeight = band
         page.recovery.expectsConsole = memory[instance.id]?.console ?? false
         page.delegate = self
@@ -673,19 +748,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             page.topAnchor.constraint(equalTo: stage.topAnchor),
             page.bottomAnchor.constraint(equalTo: stage.bottomAnchor),
         ])
-        let visible = window?.isVisible ?? false
-        let quick = !visible || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = quick ? 0 : 0.18
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            page.animator().alphaValue = 1
-            previous?.animator().alphaValue = 0
-        } completionHandler: { [weak previous, weak self] in
-            MainActor.assumeIsolated {
-                guard let previous, self?.currentPage !== previous else { return }
-                previous.removeFromSuperview()
-            }
-        }
+        fade(page, to: 1)
+        if let previous { fade(previous, to: 0) { [weak self] in if self?.currentPage !== previous { previous.removeFromSuperview() } } }
         window?.makeFirstResponder(page.webView)
     }
 
@@ -726,7 +790,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     func prepareForRelaunch() {
         frameKeeper.save()
-        if let page = currentPage, let url = page.webView.url, page.instance.owns(url) {
+        if let page = currentPage, let url = page.webView.url, page.instance.owns(url), SetupLink(url.absoluteString, of: page.instance.url) == nil {
             memory.rememberRelaunch(at: url, for: page.instance.id)
         }
     }
@@ -750,8 +814,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             recountMatches()
             watchForFind(in: page, again: true)
         }
+        if local != nil { uncover(for: page) }
         refresh()
         loadingChanged()
+        let failed = page.problem != nil
+        if failed, !failedBefore, let locals { Task { await locals.reconsider(page.instance.id) } }
+        failedBefore = failed
     }
 
     func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?) {
@@ -799,7 +867,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private var pageAddress: URL? {
         guard let page = currentPage else { return nil }
-        if let url = page.webView.url, page.instance.owns(url) { return url }
+        // The link that sets up a new install works for whoever holds it, so it stays out of the pasteboard and other apps.
+        if let url = page.webView.url, page.instance.owns(url), SetupLink(url.absoluteString, of: page.instance.url) == nil { return url }
         return page.instance.url
     }
 
@@ -939,7 +1008,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
-    var isShowingInstance: Bool { (window?.isVisible ?? false) && currentPage != nil }
+    var isShowingInstance: Bool { (window?.isVisible ?? false) && (currentPage != nil || local != nil) }
+
+    var shownInstance: UUID? {
+        if case .install(let id) = local { id } else { currentPage?.instance.id }
+    }
 
     private var isFrontmost: Bool {
         guard isShowingInstance, let window else { return false }

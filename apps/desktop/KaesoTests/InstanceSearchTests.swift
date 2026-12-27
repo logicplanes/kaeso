@@ -16,7 +16,7 @@ final class InstanceSearchTests: XCTestCase {
     private func makeModel(_ addresses: [(String, String)] = []) -> (SelectorModel, InstanceStore) {
         let store = InstanceStore(defaults: suite.defaults, now: clock.reading)
         for (name, address) in addresses { store.add(url: url(address), name: name) }
-        let model = SelectorModel(store: store)
+        let model = SelectorModel(store: store, locals: LocalInstances(store: store, host: LocalHost(commands: NoCommands())))
         model.open = { [weak self] id in self?.opened.append(id) }
         model.probe = InstanceProbe(session: ProbeURLProtocol.session(), timeout: 5)
         return (model, store)
@@ -32,14 +32,38 @@ final class InstanceSearchTests: XCTestCase {
             case .instance(let instance): instance.name
             case .add(let url): "add \(url.absoluteString)"
             case .demo: "demo"
+            case .settingUp, .runHere, .connect: row.id
             }
         }
     }
 
-    func testWithoutInstancesTheListOffersTheDemo() {
+    func testWithoutInstancesTheListOffersToRunOneHereOrToConnect() {
         let (model, _) = makeModel()
         model.prepare(returnTo: nil)
+        XCTAssertEqual(model.rows, [.runHere, .connect])
+        XCTAssertEqual(model.selection, "run-here")
+        XCTAssertTrue(model.showsDemoLink)
+        var setsUp = 0
+        model.setUpHere = { setsUp += 1 }
+        model.activateSelection()
+        XCTAssertEqual(setsUp, 1)
+    }
+
+    func testConnectingOffersTheDemoAndEscapeGoesBackToTheChoice() {
+        let (model, _) = makeModel()
+        model.prepare(returnTo: nil)
+        model.move(1)
+        model.activateSelection()
+        XCTAssertFalse(model.asksHowToBegin)
         XCTAssertEqual(model.rows, [.demo])
+        model.query = "kaeso.example.com"
+        XCTAssertTrue(model.cancel())
+        XCTAssertFalse(model.asksHowToBegin)
+        XCTAssertTrue(model.cancel())
+        XCTAssertTrue(model.asksHowToBegin)
+        XCTAssertEqual(model.selection, "connect")
+        XCTAssertFalse(model.cancel())
+        model.activate(.connect)
         XCTAssertEqual(model.selection, "demo")
         XCTAssertEqual(model.returnHint, "Open the demo")
         XCTAssertFalse(model.showsDemoLink)
@@ -385,11 +409,11 @@ final class InstanceSearchTests: XCTestCase {
         XCTAssertEqual(names(model.rows), ["Acme", "Contoso"])
     }
 
-    func testRemovingTheLastInstanceLeavesTheDemo() {
+    func testRemovingTheLastInstanceLeavesTheTwoWaysToBegin() {
         let (model, store) = makeModel([("Acme", "https://ai.acme.com")])
         model.prepare(returnTo: nil)
         model.remove(store.instances[0])
-        XCTAssertEqual(model.rows, [.demo])
-        XCTAssertEqual(model.selection, "demo")
+        XCTAssertEqual(model.rows, [.runHere, .connect])
+        XCTAssertEqual(model.selection, "run-here")
     }
 }

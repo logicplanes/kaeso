@@ -75,6 +75,10 @@ targets:
     sources:
       - path: KaesoHelper
       - path: HelperInterface
+      # What the stand-in plays, recorded from the real command.
+      - path: ../../crates/kaeso-cli/tests/fixtures
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: StandIn
         embed: true
@@ -91,7 +95,7 @@ targets:
       configs:
         # scripts/package.sh puts the real command there.
         Release:
-          EXCLUDED_SOURCE_FILE_NAMES: kaeso
+          EXCLUDED_SOURCE_FILE_NAMES: kaeso fixtures
   StandIn:
     type: tool
     platform: macOS
@@ -109,6 +113,9 @@ targets:
     platform: macOS
     sources:
       - path: KaesoTests
+      - path: ../../crates/kaeso-cli/tests/fixtures
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: Kaeso
     settings:

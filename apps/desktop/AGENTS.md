@@ -22,7 +22,7 @@ open build/Build/Products/Debug/Kaeso.app
 xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso -destination "platform=macOS" -derivedDataPath build CODE_SIGN_IDENTITY=-
 ```
 
-`xcodegen generate` writes `Kaeso.xcodeproj` from `project.yml`; run it again after adding, moving or removing a file. `test` builds the app and runs `KaesoTests` inside it, as the **App for Mac** job in CI does on the newest macOS runner whenever `apps/desktop` changes. CI also sets `TEST_RUNNER_KAESO_FULL_SCREEN_TESTS=1`, which runs the trips through full screen with the green button; they take the screen, so set it locally only on a Mac nobody is using. To run a build beside a copy of the app you use, give it its own bundle identifier and folder, such as `PRODUCT_BUNDLE_IDENTIFIER=app.kaeso.desktop.dev` and `-derivedDataPath build/dev`: the sandbox then gives it its own instances, cookies and settings. `KAESO_VERSION=<version>` and `KAESO_BUILD=<number>` set the version About shows.
+`xcodegen generate` writes `Kaeso.xcodeproj` from `project.yml`; run it again after adding, moving or removing a file. `test` builds the app and runs `KaesoTests` inside it, as the **App for Mac** job in CI does on the newest macOS runner whenever `apps/desktop` changes. CI also sets `TEST_RUNNER_KAESO_FULL_SCREEN_TESTS=1`, which runs the trips through full screen with the green button; they take the screen, so set it locally only on a Mac nobody is using. To run a build beside a copy of the app you use, give it its own bundle identifier and folder, such as `KAESO_BUNDLE_ID=app.kaeso.desktop.dev` and `-derivedDataPath build/dev`: the sandbox then gives it its own instances, cookies and settings. `KAESO_VERSION=<version>` and `KAESO_BUILD=<number>` set the version About shows.
 
 ## Updates and releases
 
@@ -42,10 +42,14 @@ The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds 
 | `Kaeso/App/`       | The entry point, the app delegate, the menu bar, the Instance menu, the Dock menu and the updater                                                                   |
 | `Kaeso/Auth/`      | The install's sign-in methods and the browser sign-in: PKCE, `ASWebAuthenticationSession`, the `kaeso://` callback                                                  |
 | `Kaeso/Instances/` | An instance, how an address is read (`https` by default, `http` only for this Mac and the local network), the probe and the store                                   |
+| `Kaeso/Local/`     | A Kaeso on this Mac: its set-up, its page while it is stopped or something is under way, its commands, logs and deletion, and what the `kaeso` command says         |
 | `Kaeso/Selector/`  | The instance selector: its model, its view and its window                                                                                                           |
 | `Kaeso/Web/`       | One instance's page: the web view, the bridge (`ShellScript.swift`, `shell.css`), links and popups, downloads, dialogs, problems and retries                        |
 | `Kaeso/Window/`    | The main window, the titlebar's controls, the find bar, the loading views, the sidebar's material and transparency, the window's frame and the remembered page look |
 | `Kaeso/Resources/` | The Icon Composer icon, Kaeso's icons (`Icons.xcassets`), `Localizable.xcstrings` and `InfoPlist.xcstrings`                                                         |
+| `HelperInterface/` | What the app and its helper say to each other, compiled into both                                                                                                   |
+| `KaesoHelper/`     | The XPC service that runs the bundled `kaeso` command                                                                                                               |
+| `StandIn/`         | The `kaeso` of Debug builds and tests: it plays the command's recordings from `crates/kaeso-cli/tests/fixtures`                                                     |
 | `KaesoTests/`      | The unit tests, one file per area                                                                                                                                   |
 | `project.yml`      | The XcodeGen project: targets, build settings and the Kaeso scheme                                                                                                  |
 | `scripts/`         | `package.sh` and `appcast.sh`, which the Release workflow runs, and the disk image's window in `dmg/`                                                               |
@@ -61,6 +65,16 @@ The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds 
 7. **Comments follow the root rule**: only a reason the code can't say, such as a WebKit quirk or a security invariant.
 8. **A visible change shows itself**: pictures before and after, from a build of the commit the branch leaves `origin/dev` at and one of the branch, in light and dark, in every material it touches ([pictures](../../AGENTS.md#pictures)).
 9. **Only Kaeso's icons.** `Kaeso/Resources/Icons.xcassets` is written by `node scripts/desktop-icons.mjs` from the repository root, after `pnpm build:packages`, from the UI library's drawings; add an icon to its list, never by hand and never as an SF Symbol. `scripts/desktop-icons.test.mjs` checks both.
+
+## A Kaeso on this Mac
+
+The app sets up, starts, stops, updates and deletes installs on this Mac through the `kaeso` command it brings along, with the events and answers of `kaeso --json local`. Docker does the work; the app never talks to it itself.
+
+- **The sandbox stays on the app.** `KaesoHelper`, an XPC service beside it without a sandbox, runs the command. It takes the closed list in `HelperRequest` and nothing else: a name that fits the rule, a port from 1024, never a path, an argument or an environment. `Arguments` alone turns a request into a command line, and no shell is involved.
+- **The helper answers this app alone.** `PeerRule` sets a signing requirement on every connection before it is resumed: this app's identifier with the helper's own team. A build signed ad hoc has no team, so Debug builds compile the rule for the app's own code hash instead, and a Release build doesn't contain it.
+- **No page reaches it.** No message of the bridge below leads to the helper or to anything in `Kaeso/Local/`.
+- **The link that ends a set-up signs its holder in as the owner.** `SetupLink` describes itself without it; keep it in memory only, out of logs, `UserDefaults`, the pasteboard and the relaunch note.
+- **A failure has its own words and its own next step** by its `reason` in `FailureWords`; only one the app doesn't know shows the command's message and hint. Never show a terminal option where the app has a button.
 
 ## The bridge with the console
 

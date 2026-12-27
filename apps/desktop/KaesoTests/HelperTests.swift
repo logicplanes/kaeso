@@ -18,7 +18,8 @@ final class HelperTests: XCTestCase {
 
     func testTheHelperRunsTheCommandAndTheAppHearsItsAnswer() async throws {
         let answer = try await text(Helper().start(.check))
-        XCTAssertTrue(answer.contains(#""state":"running""#), answer)
+        let check = try JSONDecoder().decode(DockerCheck.self, from: Data(answer.utf8))
+        XCTAssertEqual(check.docker.state, .running)
     }
 
     func testLinesArriveWhileTheCommandWorks() async throws {

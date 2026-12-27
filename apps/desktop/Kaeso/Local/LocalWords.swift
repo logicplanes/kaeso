@@ -1,0 +1,88 @@
+import AppKit
+
+extension InstallName {
+    var title: String { InstanceAddress.title(of: text) }
+}
+
+extension LocalStep {
+    // The same words before, while and after a step runs; the mark in front says which.
+    var title: String {
+        switch self {
+        case .docker: String(localized: "Start Docker")
+        case .release: String(localized: "Find the release")
+        case .images: String(localized: "Download Kaeso")
+        case .settings: String(localized: "Check the settings")
+        case .databases: String(localized: "Start the databases")
+        case .gateway: String(localized: "Start the gateway")
+        case .answer: String(localized: "Wait for the first answer")
+        case .stop: String(localized: "Stop Kaeso")
+        case .delete: String(localized: "Delete Kaeso and its data")
+        }
+    }
+
+    // A single line for a start that needs no list.
+    var doing: String {
+        switch self {
+        case .docker: String(localized: "Looking for Docker…")
+        case .release: String(localized: "Finding the release…")
+        case .images: String(localized: "Downloading Kaeso…")
+        case .settings: String(localized: "Checking the settings…")
+        case .databases: String(localized: "Starting the databases…")
+        case .gateway: String(localized: "Starting the gateway…")
+        case .answer: String(localized: "Waiting for the first answer…")
+        case .stop: String(localized: "Stopping…")
+        case .delete: String(localized: "Deleting…")
+        }
+    }
+}
+
+extension LocalWork.StepState {
+    var word: String {
+        switch self {
+        case .waiting: String(localized: "Waiting")
+        case .running: String(localized: "In progress")
+        case .done: String(localized: "Done")
+        }
+    }
+}
+
+extension LocalAmount {
+    var text: String {
+        switch unit {
+        case .bytes: String(localized: "\(Self.size(done)) of \(Self.size(total))")
+        case .images: String(localized: "Part \(min(done + 1, total)) of \(total)")
+        }
+    }
+
+    // Whole megabytes, since a decimal that changes four times a second only flickers.
+    static func size(_ bytes: Int64) -> String {
+        let value = Double(bytes)
+        guard value >= 999_500_000 else { return "\((value / 1_000_000).formatted(.number.precision(.fractionLength(0)).locale(.app))) MB" }
+        return "\((value / 1_000_000_000).formatted(.number.precision(.fractionLength(0...2)).locale(.app))) GB"
+    }
+}
+
+extension Locale {
+    static var app: Locale { Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en") }
+}
+
+extension LocalWork {
+    var bar: Double? {
+        guard step == .images, let amount, amount.unit == .bytes, !amount.isWhole else { return nil }
+        return Double(amount.done) / Double(amount.total)
+    }
+
+    // Once everything is here Docker still unpacks it, which can take as long; the numbers would stand still.
+    var detail: String? {
+        if cancelling { return String(localized: "Stopping…") }
+        if isStartingDocker { return engine?.name }
+        guard step == .images, let amount else { return nil }
+        return amount.unit == .bytes && amount.isWhole ? String(localized: "Unpacking…") : amount.text
+    }
+
+    var line: String {
+        if cancelling { return String(localized: "Stopping…") }
+        if isStartingDocker, let engine { return String(localized: "\(engine.name) is starting. That can take a minute.") }
+        return step?.doing ?? String(localized: "Getting ready…")
+    }
+}

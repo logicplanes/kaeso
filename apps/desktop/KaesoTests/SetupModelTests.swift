@@ -1,0 +1,163 @@
+import AppKit
+import XCTest
+@testable import Kaeso
+
+@MainActor
+final class SetupModelTests: XCTestCase {
+    private let directed = DirectedCommands()
+    private var host: LocalHost!
+    private var model: SetupModel!
+    private var left = 0
+
+    override func setUp() async throws {
+        host = LocalHost(commands: directed.commands, pause: {})
+        model = SetupModel(host: host)
+        model.leave = { [unowned self] in left += 1 }
+        host.stopped = { [unowned self] _ in model.wasStopped() }
+    }
+
+    private func until(_ what: String, _ condition: () -> Bool) async {
+        for _ in 0..<10_000 where !condition() { await Task.yield() }
+        XCTAssertTrue(condition(), what)
+    }
+
+    private func fail(_ recording: String) async {
+        await model.prepare()
+        model.setUp()
+        await until("it begins") { directed.requests.last == .up(.usual, port: InstallPort(Int(model.port)!)) }
+        directed.say(recording)
+        await until("it fails") { host.works.isEmpty }
+    }
+
+    private func words(freePort: Int? = nil) -> FailureWords? {
+        guard case .failed(let failure) = model.stage else { return nil }
+        return FailureWords(failure, at: .init(name: "Local", isNew: true, address: "localhost:8080", engine: .colima, freePort: freePort.flatMap(InstallPort.init)))
+    }
+
+    func testThePageHasLookedBeforeItAsks() async {
+        XCTAssertEqual(model.stage, .looking)
+        directed.installs = [("local", "running", 8080, nil)]
+        directed.freePort = 8081
+        await model.prepare()
+        guard case .ready(let check) = model.stage else { return XCTFail("\(model.stage)") }
+        XCTAssertEqual(check.docker.state, .running)
+        XCTAssertEqual(model.name, "local-2")
+        XCTAssertEqual(model.port, "8081")
+        XCTAssertNil(model.nameProblem)
+        XCTAssertNil(model.portProblem)
+    }
+
+    func testAWrongNameOrPortSaysWhatFits() async {
+        directed.installs = [("local", "running", 8080, nil)]
+        await model.prepare()
+        for name in ["", "Mein Kaeso", "-a", "../a", String(repeating: "a", count: 33)] {
+            model.name = name
+            XCTAssertEqual(model.nameProblem, "Use 1 to 32 lowercase letters, digits and hyphens.", name)
+        }
+        model.name = "local"
+        XCTAssertEqual(model.nameProblem, "“local” is already on this Mac.")
+        model.name = "work"
+        for port in ["", "80", "65536", "8080; ls"] {
+            model.port = port
+            XCTAssertEqual(model.portProblem, "Use a number from 1024 to 65535.", port)
+        }
+        model.setUp()
+        XCTAssertTrue(model.showsOptions)
+        XCTAssertNil(model.current)
+    }
+
+    func testMissingDockerGoesOnByItselfOnceItIsThere() async {
+        directed.check = "check-missing"
+        await model.prepare()
+        XCTAssertEqual(model.stage, .needsDocker)
+        let waiting = Task { await model.waitForDocker() }
+        let looks = directed.requests.count
+        await until("it keeps looking") { directed.requests.count > looks + 4 }
+        XCTAssertNil(model.current)
+        directed.check = "check-stopped"
+        await waiting.value
+        XCTAssertEqual(model.current, .usual)
+        await until("it sets up") { directed.requests.last == .up(.usual, port: .first) }
+    }
+
+    func testNobodyIsSurprisedAfterChoosingAServer() async {
+        directed.check = "check-missing"
+        await model.prepare()
+        model.onServer = true
+        directed.check = "check-running"
+        await model.waitForDocker()
+        XCTAssertNil(model.current)
+    }
+
+    func testATakenPortOffersTheNextFreeOne() async {
+        await fail("port-taken")
+        XCTAssertEqual(words(freePort: 8081)?.title, "Port 8080 is taken")
+        XCTAssertEqual(words(freePort: 8081)?.action.title, "Use Port 8081")
+        XCTAssertEqual(words(freePort: 8080)?.action, .choosePort)
+        model.act(.takePort(InstallPort(8081)!))
+        await until("it goes on") { directed.requests.last == .up(.usual, port: InstallPort(8081)) }
+    }
+
+    func testAnotherPortIsChosenWhereNameAndPortAre() async {
+        await fail("port-taken")
+        model.act(.choosePort)
+        guard case .ready = model.stage else { return XCTFail("\(model.stage)") }
+        XCTAssertTrue(model.showsOptions)
+    }
+
+    func testAfterCancellingTheSameButtonGoesOn() async {
+        await model.prepare()
+        model.setUp()
+        await until("it begins") { directed.requests.last == .up(.usual, port: .first) }
+        model.cancel()
+        await until("it is cancelled") { directed.cancelled == 1 }
+        directed.installs = [("local", "stopped", 8080, nil)]
+        directed.say("cancelled")
+        await until("it stops") { model.stopped }
+        XCTAssertEqual(left, 0)
+        guard case .ready = model.stage else { return XCTFail("\(model.stage)") }
+        model.setUp()
+        await until("it goes on") { directed.requests.last == .up(.usual, port: nil) }
+    }
+
+    func testEveryFailureHasANextStep() {
+        let reasons: [LocalFailure.Reason] = [
+            .dockerMissing, .dockerStopped, .dockerNotAllowed, .dockerOld, .composeMissing, .composeOld, .architecture, .diskFull(needed: 5_000_000_000, free: 1_800_000_000),
+            .diskFull(needed: nil, free: nil), .portTaken(8080), .portTaken(nil), .releaseUnreachable, .imageUnreachable, .didNotStart(service: "gateway"), .didNotStart(service: nil), .noAnswer,
+            .stepsByHand(version: "2.0.0", notes: nil), .updateRunning, .commandLost, .other,
+        ]
+        for reason in reasons {
+            for isNew in [true, false] {
+                var failure = LocalFailure(reason)
+                failure.message = "The settings can’t be read."
+                let words = FailureWords(failure, at: .init(name: "Local", isNew: isNew, answers: !isNew, address: "localhost:8080", engine: nil, freePort: nil))
+                XCTAssertFalse(words.title.isEmpty, "\(reason)")
+                XCTAssertFalse(words.text.isEmpty, "\(reason)")
+                XCTAssertFalse(words.text.contains("--"), "\(reason): \(words.text)")
+                XCTAssertEqual(words.others.last, isNew ? .giveUp : .notNow, "\(reason)")
+            }
+        }
+    }
+
+    func testAFailureTheAppDoesNotKnowShowsTheCommandsWords() throws {
+        let line = #"{"event":"failed","error":{"reason":"something_new","message":"The settings can't be read.","hint":"Look at the file.","details":null}}"#
+        guard case .failed(let failure) = LocalEvent(line: Data(line.utf8)) else { return XCTFail("not a failure") }
+        let words = FailureWords(failure, at: .init(name: "Local", isNew: false, address: "localhost:8080"))
+        XCTAssertEqual(words.text, "The settings can't be read.\nLook at the file.")
+        XCTAssertEqual(words.others, [.showLogs])
+        XCTAssertEqual(FailureWords(failure, at: .init(name: "Local", isNew: true, hasLogs: false, address: "localhost:8080")).others, [.giveUp])
+    }
+
+    func testTheServersCommandTakesOnlyADomain() {
+        let example = "curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain kaeso.example.com"
+        XCTAssertEqual(model.serverCommand, example)
+        for domain in ["$(id).example.com", "a.example.com;id", "a.example.com`id`", "a b.example.com", "localhost", "192.168.1.2", "http://ai.example.com", "ai.example.com:8443", "example"] {
+            model.domain = domain
+            XCTAssertNil(model.serverAddress, domain)
+            XCTAssertEqual(model.serverCommand, example, domain)
+        }
+        model.domain = " https://AI.example.com/ "
+        XCTAssertEqual(model.serverCommand, "curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain ai.example.com")
+        XCTAssertEqual(model.serverAddress?.absoluteString, "https://ai.example.com")
+    }
+}

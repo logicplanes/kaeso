@@ -6,6 +6,8 @@ struct Instance: Codable, Identifiable, Hashable, Sendable {
     var url: URL
     var addedAt: Date
     var lastOpenedAt: Date?
+    // The name `kaeso` knows it by when it runs on this Mac and the app can start and stop it.
+    var install: InstallName?
 
     var host: String { InstanceAddress.label(for: url) }
 

@@ -5,7 +5,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let store = InstanceStore()
     private let appearance = AppearanceSettings()
     private let updates = Updates()
-    private lazy var selectorModel = SelectorModel(store: store)
+    private lazy var locals = LocalInstances(store: store, host: LocalHost(commands: Helper()))
+    private lazy var selectorModel = SelectorModel(store: store, locals: locals)
+    private var logs: [InstallName: LogsWindowController] = [:]
+    private var beforeSetup: UUID?
     // The windows exist from applicationDidFinishLaunching on; the Dock can ask for its menu or a reopen before that.
     private var main: MainWindowController?
     private var selector: SelectorWindowController?
@@ -18,7 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let main = MainWindowController(store: store, appearance: appearance, updates: updates.choice, checkForUpdates: { [updates] in updates.checkForUpdates() })
         self.main = main
-        let instanceMenu = InstanceMenu(store: store, window: main)
+        main.locals = locals
+        let instanceMenu = InstanceMenu(store: store, locals: locals, window: main)
+        instanceMenu.app = self
         self.instanceMenu = instanceMenu
         instanceMenu.current = { [weak self] in self?.currentInstance }
         instanceMenu.open = { [weak self] id in self?.open(id) }
@@ -31,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let selector = SelectorWindowController(model: selectorModel, store: store)
         self.selector = selector
         selector.onDismiss = { [weak self] in self?.selectorDismissed() }
+        joinLocals()
         watchActivations()
         let now = Date()
         let note = Relaunch.take(at: now, from: .standard)
@@ -38,9 +44,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         relaunch = note.flatMap { Relaunch.isUntouched(since: $0.at, at: now, idle: QuietInstaller.secondsSinceInput()) ? $0 : nil }
         let look = relaunch?.look
         switch store.location {
-        case .instance(let id): open(id, showing: look != .closed)
+        case .instance(let id): open(id, showing: look != .closed, starting: false)
         case .selector: if look != .closed { showSelector() }
         }
+        lookForLocals()
         switch look {
         case .minimized: (store.current == nil ? selector.window : main.window)?.miniaturize(nil)
         case .hidden: NSApp.hide(nil)
@@ -54,6 +61,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settleAfterRelaunch()
         Relaunch.forget(in: .standard)
         main?.forgetRelaunch()
+        lookForLocals()
+    }
+
+    private func joinLocals() {
+        locals.show = { [weak self] place in self?.show(place) }
+        locals.shown = { [weak self] in self?.main?.shownInstance }
+        locals.showsSetup = { [weak self] in self?.main?.local == .setUp }
+        locals.showLogs = { [weak self] instance in
+            if let name = instance.install { self?.showLogs(of: name, called: instance.name) }
+        }
+        locals.confirmDelete = { [weak self] instance in self?.confirmDelete(instance) }
+        locals.forget = { [weak self] instance in self?.forget(instance) }
+        locals.setup.leave = { [weak self] in self?.leaveSetup() }
+        locals.setup.connect = { [weak self] url in self?.selectorModel.add(url) }
+        locals.setup.showLogs = { [weak self] name in self?.showLogs(of: name, called: name.title) }
+        selectorModel.setUpHere = { [weak self] in self?.setUpLocal(nil) }
+    }
+
+    private func lookForLocals() {
+        guard main != nil else { return }
+        Task { await locals.host.look() }
+    }
+
+    private func show(_ place: LocalInstances.Place) {
+        guard let main else { return }
+        switch place {
+        case .setUp: main.show(.setUp)
+        case .install(let id): main.show(.install(id))
+        case .console(let id, let setup): main.show(id, setup: setup)
+        }
+    }
+
+    @objc func setUpLocal(_ sender: Any?) {
+        guard let main, let selector else { return }
+        if main.local != .setUp { beforeSetup = store.current?.id ?? selectorModel.returnTo }
+        show(.setUp)
+        selector.hide()
+        main.showWindow(nil)
+        main.window?.makeKeyAndOrderFront(nil)
+        Task { await locals.setup.prepare() }
+    }
+
+    private func leaveSetup() {
+        if let beforeSetup, store[beforeSetup] != nil { return open(beforeSetup, starting: false) }
+        main?.window?.orderOut(nil)
+        showSelector()
+    }
+
+    private func showLogs(of name: InstallName, called title: String) {
+        let window = logs[name] ?? LogsWindowController(of: title, install: name, run: locals.host.logs(of: name))
+        window.closed = { [weak self] in self?.logs[name] = nil }
+        logs[name] = window
+        window.showWindow(nil)
+        window.window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func confirmDelete(_ instance: Instance) {
+        guard let name = instance.install, let window = selector?.isShown == true ? selector?.window : main?.window else { return }
+        DeletePrompt(instance.name, name: name).ask(over: window) { [weak self] in self?.locals.host.remove(name) }
+    }
+
+    private func forget(_ instance: Instance) {
+        let shown = main?.shownInstance == instance.id
+        instance.install.map { logs[$0]?.close() }
+        selectorModel.remove(instance)
+        guard shown else { return }
+        main?.window?.orderOut(nil)
+        showSelector()
     }
 
     private func watchActivations() {
@@ -92,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard !flag else { return true }
-        if case .instance(let id) = store.location { open(id) } else { showSelector() }
+        if case .instance(let id) = store.location { open(id, starting: false) } else if main?.local == .setUp { main?.showWindow(nil) } else { showSelector() }
         return true
     }
 
@@ -100,10 +175,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
-    private func open(_ id: UUID, showing: Bool = true) {
+    // Choosing a stopped install starts it. The one the app was left with only says that it is stopped: opening the app
+    // shouldn't start Docker and its machine unasked.
+    private func open(_ id: UUID, showing: Bool = true, starting: Bool = true) {
         guard let main, let selector else { return }
         guard store[id] != nil else { return showSelector() }
-        main.show(id)
+        show(locals.place(for: id, starting: starting))
         selector.hide()
         guard showing else { return }
         main.showWindow(nil)
@@ -113,13 +190,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func showSelector() {
         guard let main, let selector else { return }
         let from = main.isShowingInstance ? main.window?.frame : nil
-        selectorModel.prepare(returnTo: from == nil ? nil : store.current?.id)
+        selectorModel.prepare(returnTo: from == nil ? nil : store.current?.id, overWindow: from != nil)
+        lookForLocals()
         store.showSelector()
         selector.present(over: from, look: from == nil ? nil : main.window?.appearance)
     }
 
     private func selectorDismissed() {
-        if let id = selectorModel.returnTo, store[id] != nil { open(id) }
+        if let id = selectorModel.returnTo, store[id] != nil { return open(id, starting: false) }
+        if main?.isShowingInstance == true { main?.window?.makeKeyAndOrderFront(nil) }
     }
 
     private var currentInstance: UUID? { main?.isShowingInstance == true ? store.current?.id : nil }
@@ -132,6 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             item.representedObject = instance.id
             item.target = self
             item.state = instance.id == current ? .on : .off
+            if let name = instance.install, #available(macOS 14.4, *) { item.subtitle = locals.status(of: name).text }
             menu.addItem(item)
         }
         if !store.instances.isEmpty { menu.addItem(.separator()) }

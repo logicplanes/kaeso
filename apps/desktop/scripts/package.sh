@@ -87,7 +87,7 @@ mkdir -p "$work/stage"
 echo "Building Kaeso $version ($build)"
 (cd "$desktop" && "${XCODEGEN:-xcodegen}" generate --quiet)
 overrides=()
-if [[ -n "${BUNDLE_ID:-}" ]]; then overrides+=("PRODUCT_BUNDLE_IDENTIFIER=$BUNDLE_ID"); fi
+if [[ -n "${BUNDLE_ID:-}" ]]; then overrides+=("KAESO_BUNDLE_ID=$BUNDLE_ID"); fi
 if [[ -n "$feed" ]]; then overrides+=("KAESO_SPARKLE_FEED_URL=$feed"); fi
 # Xcode signs ad hoc here and the steps below sign everything again, inside out, as Sparkle's helpers need. Packages
 # resolve without the keychain, whose lookup for github.com can wait on a password prompt that nobody answers.

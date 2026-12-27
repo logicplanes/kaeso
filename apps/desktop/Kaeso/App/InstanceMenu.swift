@@ -6,12 +6,15 @@ final class InstanceMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu(title: String(localized: "Instance"))
     var current: () -> UUID? = { nil }
     var open: (UUID) -> Void = { _ in }
+    weak var app: AnyObject?
     private let store: InstanceStore
+    private let locals: LocalInstances
     private weak var window: AnyObject?
     private var subscription: AnyCancellable?
 
-    init(store: InstanceStore, window: AnyObject) {
+    init(store: InstanceStore, locals: LocalInstances, window: AnyObject) {
         self.store = store
+        self.locals = locals
         self.window = window
         super.init()
         menu.delegate = self
@@ -38,10 +41,33 @@ final class InstanceMenu: NSObject, NSMenuDelegate {
         if !instances.isEmpty { menu.addItem(.separator()) }
         menu.addItem(MainMenu.item(String(localized: "Open in Browser"), #selector(MainWindowController.openInBrowser(_:)), "o", [.command, .option], target: window))
         menu.addItem(MainMenu.item(String(localized: "Copy Address"), #selector(MainWindowController.copyAddress(_:)), "c", [.command, .shift, .option], target: window))
+        if let instance = instances.first(where: { $0.id == current }) {
+            for group in locals.commands(for: instance) {
+                menu.addItem(.separator())
+                for command in group { menu.addItem(LocalCommandItem(command) { [weak self] in self?.locals.perform(command, on: instance) }) }
+            }
+        }
+        menu.addItem(.separator())
+        menu.addItem(MainMenu.item(String(localized: "New Kaeso on this Mac…"), #selector(AppDelegate.setUpLocal(_:)), "", target: app))
     }
 
     @objc func openInstance(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? UUID else { return }
         open(id)
     }
+}
+
+private final class LocalCommandItem: NSMenuItem {
+    private let perform: @MainActor () -> Void
+
+    init(_ command: LocalCommand, perform: @escaping @MainActor () -> Void) {
+        self.perform = perform
+        super.init(title: command.title, action: #selector(run), keyEquivalent: "")
+        target = self
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    @MainActor @objc private func run() { perform() }
 }

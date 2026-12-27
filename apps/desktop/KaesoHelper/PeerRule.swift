@@ -9,8 +9,8 @@ enum PeerRule {
         guard let own = Signature.own, own.identifier.hasSuffix(suffix) else { return nil }
         let app = String(own.identifier.dropLast(suffix.count))
         #if AD_HOC_SIGNED
-        // An ad hoc signature names no team, so the exact app around this helper is the only one let in. scripts/package.sh
-        // refuses a Developer ID build that was compiled with this rule.
+        // An ad hoc signature names no team, so the exact app around this helper is the only one let in. Only Debug builds
+        // compile this rule.
         return Signature(at: enclosingApp).flatMap { adHoc(app: app, hash: $0.hash) }
         #else
         return own.team.flatMap { sameTeam(app: app, team: $0) }
