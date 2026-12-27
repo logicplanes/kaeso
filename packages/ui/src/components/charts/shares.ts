@@ -6,12 +6,6 @@ const written = (percent: number, share: number, { formatPercent }: Formatters):
   return formatPercent(percent / 100, 0);
 };
 
-/** One share of a sum in whole percents; one that isn't nothing never reads 0%, and one that isn't everything never 100%. */
-export function shareLabel(value: number, sum: number, f: Formatters = plainFormatters()): string {
-  const share = sum ? value / sum : 0;
-  return share > 1 ? f.formatPercent(share, 0) : written(Math.round(share * 100), share, f);
-}
-
 /** The shares of all of a list's values in whole percents that add up to 100, however each would round by itself. */
 export function wholeShares(values: number[], f: Formatters = plainFormatters()): string[] {
   const sum = values.reduce((a, v) => a + v, 0);
