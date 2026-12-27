@@ -138,3 +138,8 @@ html[data-sidebar-collapsed] .k-bar {
     padding-left: 56px;
   }
 }
+
+/* An icon the arrow keys lead to keeps room over and under it, away from the page's edge. */
+.k-icon {
+  scroll-margin-block: 64px;
+}
