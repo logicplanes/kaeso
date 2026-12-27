@@ -89,8 +89,8 @@ describe("Collapsible", () => {
   it("clips an opening panel without a scroll position of its own, so moving to a control inside never shifts the content under the pointer", async () => {
     const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
     const motion = css.slice(css.indexOf("@utility collapse-motion {"), css.indexOf("}", css.indexOf("@utility collapse-motion {")));
-    expect(motion).toContain("overflow: clip;");
-    expect(motion).not.toMatch(/overflow: (hidden|auto|scroll)/);
+    expect(motion).toContain("overflow-y: clip;");
+    expect(motion).not.toMatch(/overflow(-[xy])?: (hidden|auto|scroll)/);
     render(
       <Collapsible title="Notifications">
         <p>Budget reached</p>

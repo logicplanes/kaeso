@@ -86,11 +86,12 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
     else if (top + row.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = top + row.offsetHeight - ul.clientHeight;
   }, [current]);
   const rows = (
-    <ul ref={list} className={cn("flex flex-col hairline-t-strong", !collapsible && "min-h-0 overflow-y-auto overscroll-contain scrollbar-quiet")}>
-      {items.map((i) => {
+    <ul ref={list} className={cn("flex flex-col", !collapsible && "-mx-4 -mt-4 min-h-0 overflow-y-auto overscroll-contain p-4 scrollbar-quiet")}>
+      {items.map((i, at) => {
         const on = i.id === current;
         return (
           <li key={i.id} className={cn("relative flex shrink-0 hairline-b-strong", i.depth && "ms-12")}>
+            {at === 0 && <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-line" />}
             <span aria-hidden className={cn("absolute inset-x-0 bottom-0 h-1 bg-ink transition-control forced-line", !on && "opacity-0")} />
             <a
               href={`#${i.id}`}
@@ -120,7 +121,7 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
           <DisclosureChevron />
         </Collapsible.Trigger>
         <Collapsible.Panel className="collapse-motion">
-          <div className="pt-4">{rows}</div>
+          <div className="py-4">{rows}</div>
         </Collapsible.Panel>
       </Collapsible.Root>
     );

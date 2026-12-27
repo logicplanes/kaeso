@@ -2234,9 +2234,10 @@
   }
 }
 
-/* A part opens and closes in height and light together. From the keyboard and with reduced motion it is there at once. */
+/* A part opens and closes in height and light together. From the keyboard and with reduced motion it is there at once.
+   Only its height is cut: rows fill its width, and their rings lie outside them. */
 @utility collapse-motion {
-  overflow: clip;
+  overflow-y: clip;
   height: var(--collapsible-panel-height);
   transition: var(--k-duration-disclosure) var(--k-ease-drawer);
   transition-property: height, opacity;
