@@ -46,7 +46,6 @@ describe("the console at start in an app that still offers tabs", () => {
     expect(shape.isConnected).toBe(false);
     expect(document.documentElement).not.toHaveAttribute("data-boot");
     expect(screen.queryByRole("tablist", { name: "Tabs" })).not.toBeInTheDocument();
-    expect(document.querySelector("[data-frame-band]")).toBeNull();
     expect(post.mock.calls.map(([message]) => message.type).filter((type) => type === "tabs" || type === "close-window")).toEqual([]);
   });
 });

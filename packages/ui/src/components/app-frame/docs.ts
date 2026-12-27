@@ -18,10 +18,6 @@ export const docs = {
       wordmark:
         "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.",
     },
-    deprecated: {
-      band: "A row above the page for a desktop app's window. The next minor release removes it; the page's own header is the window's title bar now.",
-      bandStart: "How far from the window's left edge the content of `band` starts. The next minor release removes it with `band`.",
-    },
   },
   "AppFrame.Body": {
     description:
@@ -38,7 +34,7 @@ export const docs = {
     props: {
       title: "The page's name, its only h1.",
       place: "What the page belongs to, such as the organization: a small line under the title where the title stands in the bar.",
-      actions: "The one thing the page is for doing, on the title's line. What adds to a list stands over that list instead (`FilterRow`, `Section`).",
+      actions: "The one thing the page is for doing, on the title's line. What adds to a list stands over that list instead (`Toolbar`, `Section`).",
     },
     deprecated: {
       description:

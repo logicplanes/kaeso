@@ -782,16 +782,16 @@
 }
 
 /* The bar of a page takes the place of its own frame's, if it leads somewhere: to the navigation, or with `data-leads-back`
-   to where the page came from. Not where the frame's shows more than that button (`data-keeps-bar`, a window's tabs), and
+   to where the page came from. Not where the frame's shows more than that button (`data-keeps-bar`), and
    not in a window of the app for Mac, whose title bar the frame's is. */
 :root:not([data-shell="macos"]) {
   & [data-app-frame="parent"]:not([data-keeps-bar]):has([data-page-bar] :is([data-sidebar-expand], [data-leads-back])),
   & [data-app-frame="screen"]:not([data-keeps-bar]):has([data-page-bar] :is([data-sidebar-expand], [data-leads-back]):not([data-app-frame="parent"] *)) {
-    & > [data-phone-bar]:not(:has([data-frame-band])) {
+    & > [data-phone-bar] {
       display: none;
     }
     @media (width < 64rem) {
-      &:not(:has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] {
+      & > [data-sidebar-follows] {
         padding-top: env(safe-area-inset-top, 0px);
       }
     }
@@ -799,7 +799,7 @@
 }
 /* A frame's bar that stays has the button that opens the navigation, and so does the one on a page whose header doesn't
    start with it. */
-[data-app-frame]:is([data-keeps-bar], :has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] [data-sidebar-expand],
+[data-app-frame][data-keeps-bar] > [data-sidebar-follows] [data-sidebar-expand],
 [data-sidebar-expand]:not([data-page-bar] *) {
   @variant bar {
     display: none;
@@ -2290,62 +2290,6 @@
 
 @utility segment-indicator-raised {
   background-color: var(--k-control-on-fill);
-}
-
-/* A window's tabs and the buttons beside them press in like the window's own buttons; a tab being dragged stays at its size. */
-@utility window-tab-press {
-  &:active:not(:disabled, :where([data-dragging]) *) {
-    @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
-    }
-  }
-}
-
-/* A hairline between two tabs shows that every tab is as wide as the others. Like the system's tab bars it gives way on
-   both sides of the tab in front and of the one under the pointer, which have a fill of their own, and while a tab is
-   dragged. It stands in the middle of the 4px gap, as tall as 16 of the window buttons' 28 points at any zoom. */
-@utility window-tab-separator {
-  position: absolute;
-  top: 50%;
-  left: -2.5px;
-  width: 1px;
-  height: calc(var(--k-shell-control, 28px) * 4 / 7);
-  translate: 0 -50%;
-  background-color: var(--k-line);
-  pointer-events: none;
-  transition-property: opacity;
-  transition-duration: var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-standard);
-  :where([data-window-tab]:first-child) > &,
-  :where([data-window-tab]:has([aria-selected="true"])) > &,
-  :where([data-window-tab]:has([aria-selected="true"])) + [data-window-tab] > &,
-  :where([data-window-tab]:has([data-force~="hover"])) > &,
-  :where([data-window-tab]:has([data-force~="hover"])) + [data-window-tab] > &,
-  :where([role="tablist"]:has([data-dragging])) & {
-    opacity: 0;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :where([data-window-tab]:hover) > &,
-    :where([data-window-tab]:hover) + [data-window-tab] > & {
-      opacity: 0;
-    }
-  }
-  @media (forced-colors: active) {
-    background-color: GrayText;
-  }
-}
-
-/* A tab takes its share of the row and gives way to a dragged one over 150ms; the dragged one follows the pointer at once. */
-@utility window-tab-motion {
-  transition-property: width, transform;
-  transition-duration: 150ms;
-  transition-timing-function: var(--k-ease-standard);
-  &[data-dragging] {
-    transition-property: width;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    transition-duration: 0ms;
-  }
 }
 
 /* A part opens and closes in height and light together. From the keyboard and with reduced motion it is there at once.

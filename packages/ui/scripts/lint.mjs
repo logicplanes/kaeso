@@ -66,7 +66,6 @@ const WITHOUT_REF = new Map([
   ["src/components/sidebar/sidebar-state.tsx#SidebarState", "a context provider around its children"],
   ["src/components/app-sidebar/app-sidebar-feel.tsx#Feel", "internal, loaded lazily by AppSidebar; draws only the edge"],
   ["src/components/sidebar/sidebar-state.tsx#LazyMenu", "its trigger element is the menu's trigger and takes its own ref; internal to both sidebars"],
-  ["src/components/app-frame/frame-band.tsx#FrameBand", "internal, loaded lazily by AppFrame; a desktop app's title bar"],
   ["src/components/sidebar/sidebar-menu.tsx#SidebarMenuRoot", "internal, loaded lazily by the sidebar's menus"],
   ["src/components/tooltip/tooltip-root.tsx#TooltipRoot", "internal, loaded lazily by Tooltip"],
 ]);
