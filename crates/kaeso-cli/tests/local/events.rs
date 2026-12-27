@@ -522,15 +522,18 @@ async fn a_master_key_that_was_cut_off_is_made_again() {
     machine.set("at-own", WAITS);
     let mut up = events(&machine, &["up", "--port", &port, "--no-updater"]);
     let mut child = up.stdin(Stdio::piped()).spawn().unwrap();
+    // tokio closes what is left in the child before it waits, and that cancels the command.
+    let input = child.stdin.take();
     let waits = machine.fake.join("waits");
     if cfg!(target_os = "macos") {
         assert_eq!(child.wait().await.unwrap().code(), Some(0));
+        drop(input);
         return;
     }
     while !waits.exists() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    drop(child.stdin.take());
+    drop(input);
     assert_eq!(child.wait().await.unwrap().code(), Some(11));
     assert!(!machine.install("local").join("master-keys").exists());
     std::fs::remove_file(machine.fake.join("at-own")).unwrap();
