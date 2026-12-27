@@ -21,7 +21,7 @@ import { useOrgPrices } from "~/kaeso/org-prices";
 import { useModelPickerProviders, useProviders } from "~/kaeso/providers";
 import { toast } from "~/shell/toast";
 import { useLeaveQuestion } from "~/kaeso/unsaved";
-import { useBar, useBelowDesktop } from "~/shell/use-phone";
+import { useBar, useBelowDesktop, usePhone } from "~/shell/use-phone";
 import { usePageTitle } from "~/shell/title";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -187,7 +187,7 @@ function Unreadable({ org, project, alias }: { org: string; project: string; ali
 function Frame({ org, project, title, children }: { org: string; project: string; title: string; children: React.ReactNode }) {
   return (
     <>
-      <PageHeader start={<Start org={org} project={project} />} title={title} place={useProjectName(org, project)} />
+      <PageHeader start={<BackToAliases org={org} project={project} />} title={title} place={useProjectName(org, project)} />
       {children}
     </>
   );
@@ -197,23 +197,13 @@ function useProjectName(org: string, project: string): string {
   return useQuery(projectQuery(org, project)).data?.name ?? "\u00a0";
 }
 
-function Start({ org, project }: { org: string; project: string }) {
+function BackToAliases({ org, project }: { org: string; project: string }) {
   const navigate = useNavigate();
-  const bar = useBar();
   return (
-    <span className="flex items-center gap-4">
-      {!bar && <AppFrame.MenuButton />}
-      <Button
-        icon={icons.chevronLeft}
-        size="sm"
-        variant="ghost"
-        aria-label={t("models.route.back", "Back to aliases")}
-        data-leads-back
-        // In the bar its picture stands on the gutter.
-        className="max-lg:-ml-8"
-        onClick={() => void navigate({ to: "/orgs/$org/projects/$project/models", params: { org, project }, search: { tab: "aliases" } })}
-      />
-    </span>
+    <AppFrame.BackButton
+      label={t("models.route.back", "Back to aliases")}
+      onClick={() => void navigate({ to: "/orgs/$org/projects/$project/models", params: { org, project }, search: { tab: "aliases" } })}
+    />
   );
 }
 
@@ -261,6 +251,7 @@ function Editor({
   // Below 1280px the header can't hold the name, the tabs and every action in one row.
   const narrow = useBelowDesktop();
   const bar = useBar();
+  const small = usePhone() || bar;
   const place = useProjectName(org, project);
   const sender = useRouteSend(org, project);
   const [started, setStarted] = useState<{ kind: Template; root: DraftStep } | null>(() => (start ? null : { kind: "single", root: history.present.root }));
@@ -645,7 +636,7 @@ function Editor({
   return (
     <>
       <PageHeader
-        start={<Start org={org} project={project} />}
+        start={<BackToAliases org={org} project={project} />}
         className="wide-tabs"
         place={place}
         title={saved?.name ?? (doc.name.trim() || t("models.route.newAlias", "New alias"))}
@@ -659,8 +650,8 @@ function Editor({
           </Tabs>
         }
         actions={
-          <span className="flex flex-wrap items-center justify-end gap-8">
-            {!readOnly && !bar && (
+          <>
+            {!readOnly && !small && (
               <>
                 <Button
                   size="sm"
@@ -693,7 +684,7 @@ function Editor({
                   />
                 </Menu.Trigger>
                 <Menu.Content align="end">
-                  {bar && !readOnly && tab === "editor" && (
+                  {small && !readOnly && tab === "editor" && (
                     <>
                       <Menu.Item icon={icons.undo} disabled={!history.canUndo} onClick={history.undo}>
                         {t("models.route.undo", "Undo")}
@@ -776,7 +767,7 @@ function Editor({
                 {saved ? t("models.route.save", "Save") : t("models.createAlias", "Create alias")}
               </Button>
             )}
-          </span>
+          </>
         }
       />
       {tab === "audit" && saved ? (

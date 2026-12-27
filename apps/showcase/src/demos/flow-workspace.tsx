@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Checkbox, CheckboxGroup, Field, Input, PageHeader, ProviderBadge, Select, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Button, Checkbox, CheckboxGroup, Field, Input, PageHeader, ProviderBadge, Select, icons } from "@logicplanes/kaeso-ui";
 import { FlowCanvas, FlowWorkspace, type FlowCanvasNode } from "@logicplanes/kaeso-ui/flow-canvas";
 import { StateSection } from "~/lib/states";
 
@@ -62,7 +62,7 @@ function Page({
     <div className="flex h-640 w-full flex-col overflow-hidden rounded-frame bg-panel shadow-frame">
       <PageHeader
         title="fast"
-        start={<Button variant="ghost" size="sm" icon={icons.chevronLeft} aria-label="Back to aliases" />}
+        start={<AppFrame.BackButton label="Back to aliases" href="#" />}
         actions={
           <Button variant="primary" size="sm">
             Save alias

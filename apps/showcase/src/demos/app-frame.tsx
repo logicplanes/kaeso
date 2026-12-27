@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { AppFrame, Sidebar, useSidebar, PageHeader, Tabs, Button, Avatar, Empty, FilterRow, List, Badge, Select, Menu, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Sidebar, useSidebar, PageHeader, Tabs, Button, Avatar, Empty, Toolbar, List, Badge, Select, Menu, icons } from "@logicplanes/kaeso-ui";
 import { members, org } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
@@ -143,7 +143,7 @@ export function SettingsMode() {
 function MembersPage({ empty = false }: { empty?: boolean }) {
   return (
     <AppFrame.Settings title="Members">
-      <FilterRow
+      <Toolbar
         action={
           <Button size="sm" variant="primary" leadingIcon={icons.add}>
             Invite member
@@ -165,7 +165,7 @@ function MembersPage({ empty = false }: { empty?: boolean }) {
           defaultValue="all"
           options={[{ value: "all", label: "Every preset" }, ...["Owner", "Admin", "Developer", "Viewer"].map((p) => ({ value: p, label: p }))]}
         />
-      </FilterRow>
+      </Toolbar>
       <List
         aria-label="Members"
         items={

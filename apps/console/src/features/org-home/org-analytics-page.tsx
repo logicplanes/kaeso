@@ -19,6 +19,7 @@ import { t } from "~/i18n";
 import { Late } from "~/shell/late";
 import { lazyReady } from "~/shell/lazy-ready";
 import { Missing } from "~/shell/missing";
+import { useBar } from "~/shell/use-phone";
 
 const OrgKeyUsage = lazyReady(() => import("./org-key-usage").then((m) => m.OrgKeyUsage));
 
@@ -55,6 +56,8 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
     </Tabs>
   ) : undefined;
 
+  const bar = useBar();
+  const share = <Share quiet org={org} target={{ kind: "analytics", from: o.chosen.from, to: o.chosen.to, costs: o.showCost }} />;
   return (
     <>
       <OrgHeader
@@ -63,8 +66,9 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
         {...(tabs ? { tabs } : {})}
         actions={
           <>
+            {!bar && share}
             <PeriodPicker {...o.chosen} days={(id) => presetDays(id, new Date(), span.data?.first_day)} onChange={setSearch} />
-            <Share quiet org={org} target={{ kind: "analytics", from: o.chosen.from, to: o.chosen.to, costs: o.showCost }} />
+            {bar && share}
           </>
         }
       />

@@ -4,7 +4,7 @@ import { ORG, OTHER_PROJECT, PROJECT, USER, signedIn, without } from "~/test/fix
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, apiKey, catalogueModel, modelRoute, modelsApi, projectData, projectMember, projectPath } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
-import { asPhone } from "~/test/phone";
+import { asPhone, onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const ALIASES = "orgs/:org/projects/:project/aliases";
@@ -334,6 +334,18 @@ describe("RouteEditorPage", () => {
     const refused = await screen.findAllByText("This model is not in the project's catalogue.");
     expect(refused.length).toBeGreaterThan(0);
     expect(screen.getByRole("treeitem", { name: stepName(/Claude Haiku 4\.5/) })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps Undo and Redo in its menu in a window under 640px, where they left the alias's name no room", async () => {
+    onScreen({ width: 600 });
+    setUp();
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+
+    await step(/Claude Haiku 4\.5/);
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Actions for fast" }));
+    expect(await screen.findByRole("menuitem", { name: "Undo" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", { name: "Redo" })).toBeInTheDocument();
   });
 
   it("undoes and redoes changes", async () => {

@@ -1,22 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AppFrame,
-  Badge,
-  Banner,
-  Button,
-  Code,
-  Empty,
-  FilterChip,
-  Input,
-  Link,
-  List,
-  Status,
-  Text,
-  Select,
-  Toolbar,
-  type ListGroup,
-} from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Banner, Button, Code, Empty, FilterChip, Link, List, Status, Text, Select, Toolbar, type ListGroup } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { api, data } from "~/api/client";
 import type { ProjectToolView } from "~/api/generated/types";
@@ -210,17 +194,12 @@ export function ToolsTab({
         top={
           !none && (
             <Toolbar aria-label={t("project.tools.filter", "Filter tools")}>
-              <div className="min-w-0 max-sm:flex-1 sm:w-240">
-                <Input
-                  type="search"
-                  size="sm"
-                  aria-label={t("project.tools.search", "Search tools")}
-                  placeholder={t("project.tools.searchPlaceholder", "Tool or description")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onClear={() => setQuery("")}
-                />
-              </div>
+              <Toolbar.Search
+                aria-label={t("project.tools.search", "Search tools")}
+                placeholder={t("project.tools.searchPlaceholder", "Tool or description")}
+                value={query}
+                onValueChange={setQuery}
+              />
               {phone ? (
                 <PhoneFilters
                   set={[

@@ -676,6 +676,11 @@
 /* A page's header: one 52px line. Without a sidebar beside it, it is the page's one bar, 48px: the title over the place it belongs to. */
 @utility page-head {
   @apply h-52 min-h-48 gap-12;
+  /* Whole while the tabs have their room, and never less than its first letters. */
+  & > :is(h1, h2) {
+    flex: 0 9999 max-content;
+    width: 72px;
+  }
   @variant bar {
     height: auto;
     flex-wrap: wrap;
@@ -770,12 +775,14 @@
   }
 }
 
-/* The least a page header leaves its tabs before the title gives way. A page whose title people choose, of any length, gives
-   the header `wide-tabs`, so its tabs stay readable beside it. */
+/* What a page header leaves its tabs before the title gives way, and never more than they fill. A page whose title people
+   choose, of any length, gives the header `wide-tabs`, so its tabs stay readable beside it. */
 @utility tabs-room {
-  min-width: clamp(56px, 14%, 160px);
+  flex: 1 1 min(14%, 160px);
+  min-width: 56px;
+  max-width: max-content;
   .wide-tabs > & {
-    min-width: 260px;
+    flex-basis: 260px;
   }
 }
 
@@ -1808,13 +1815,15 @@
 }
 /* A settings row names its control, so a field or a select in it is ringed as quietly as the buttons beside it until it is
    pointed at, typed in or the person asks for more contrast. Selects under each other start on one line too. */
-/* No specificity, so a phone's soft fill on the same element wins. */
+/* Fields, selects, buttons and filters on one line carry one ring. No specificity, so a phone's soft fill on the same element
+   wins. */
 @utility rings-quiet {
   @media not (prefers-contrast: more) {
     :where(&) {
-      --k-shadow-field: inset 0 0 0 1px var(--k-line-strong);
+      --k-fill-control-shadow: var(--k-shadow-control-hover);
+      --k-shadow-field: var(--k-shadow-control-hover);
       --k-shadow-field-hover: inset 0 0 0 1px var(--k-line-field);
-      --k-shadow-selector: inset 0 0 0 1px var(--k-line-strong);
+      --k-shadow-selector: var(--k-shadow-control-hover);
       --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
     }
   }

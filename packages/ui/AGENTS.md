@@ -97,7 +97,7 @@ A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower tha
 | Settings page or form                    | `AppFrame.Settings` (a column centred beside the sidebar; its `description` is deprecated: the next minor release removes it, so begin with the content), `SettingsGroup`, `SettingsRow` |
 | A collection people scan and act on      | `List` with group headers                                                                                                                                                                |
 | A collection people compare by column    | `DataTable` (virtualized, sortable)                                                                                                                                                      |
-| Filters above a collection               | `Toolbar` with `FilterChip`, `Input type="search"`, `DisplayOptions`                                                                                                                     |
+| Filters above a collection               | `Toolbar` with `Toolbar.Search` and `FilterChip`; its sort and `DisplayOptions` as `end`, what adds to the list as `action`                                                              |
 | A choice among 2–4 views                 | `Segmented`; page views: `Tabs variant="pill"`; detail sections: `Tabs`                                                                                                                  |
 | One of many options                      | `Select`; searchable: `Combobox`                                                                                                                                                         |
 | A confirmation of an irreversible action | `AlertDialog`; deletion: `tone="danger"`, and `confirmText` for a resource that holds a lot                                                                                              |
@@ -111,15 +111,15 @@ A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower tha
 ## A screen
 
 ```tsx
-import { AppFrame, Sidebar, PageHeader, Toolbar, FilterChip, Input, DataTable, Button, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Sidebar, PageHeader, Toolbar, FilterChip, DataTable, Button, icons } from "@logicplanes/kaeso-ui";
 
 export function RequestLogs({ rows }: { rows: LogRow[] }) {
   return (
     <AppFrame brandHref="/" sidebar={<ConsoleSidebar current="logs" />}>
       <PageHeader start={<AppFrame.MenuButton />} title="Request logs" actions={<Button variant="secondary">Export CSV</Button>} />
       <Toolbar>
+        <Toolbar.Search aria-label="Search logs" placeholder="Search logs" />
         <FilterChip property="Status" operator="is" value="2xx" />
-        <Input type="search" size="sm" aria-label="Search logs" placeholder="Search logs" />
       </Toolbar>
       <AppFrame.Body>
         <DataTable data={rows} columns={columns} />

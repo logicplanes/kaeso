@@ -1,5 +1,5 @@
 import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
-import { AppFrame, FilterRow, SettingsGroup, SettingsRow, Section, Skeleton } from "@logicplanes/kaeso-ui";
+import { AppFrame, SettingsGroup, SettingsRow, Section, Skeleton, Toolbar } from "@logicplanes/kaeso-ui";
 import { usePageTitle } from "./title";
 import { useBar } from "./use-phone";
 
@@ -8,9 +8,9 @@ import { useBar } from "./use-phone";
 const PageAction = createContext<ReactNode>(null);
 
 /** The row of tabs and filters over a settings page's list, with the page's action at its right end. */
-export function PageFilters(props: Omit<ComponentProps<typeof FilterRow>, "action" | "ref">) {
+export function PageFilters(props: Omit<ComponentProps<typeof Toolbar>, "action" | "ref">) {
   const action = useContext(PageAction);
-  return <FilterRow {...props} {...(action ? { action } : {})} />;
+  return <Toolbar {...props} {...(action ? { action } : {})} />;
 }
 
 /**

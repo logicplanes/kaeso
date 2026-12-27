@@ -19,6 +19,7 @@ export const KAESO_PAGE_HEADER_DEFAULT_VARIANTS = { size: "md" } as const;
 export interface PageHeaderProps {
   title?: ReactNode | undefined;
   place?: ReactNode | undefined;
+  /** @deprecated The next minor release removes it; the page's entry in the sidebar shows its icon. */
   icon?: IconData | undefined;
   tabs?: ReactNode | undefined;
   actions?: ReactNode | undefined;
@@ -29,6 +30,14 @@ export interface PageHeaderProps {
 export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function PageHeader({ title, place, icon, tabs, actions, start, className }, ref) {
   const Heading = useAppFrame().embedded ? "h2" : "h1";
   const wide = useWide();
+  const heading = (
+    <Heading className="flex items-center gap-8 text-title-sm font-semibold text-fg">
+      {icon && <Icon icon={icon} size="sm" className="shrink-0 text-fg-secondary" />}
+      <Text truncate variant="title-sm" tone="inherit">
+        {title}
+      </Text>
+    </Heading>
+  );
   return (
     <header
       ref={ref}
@@ -36,25 +45,24 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
       className={cn("flex shrink-0 items-center", KAESO_PAGE_HEADER_VARIANTS.size.md.classes, className)}
     >
       {start}
-      {title && (
-        <div className="flex min-w-0 flex-auto flex-col beside:contents">
-          <Heading className="flex min-w-0 items-center gap-8 text-title-sm font-semibold text-fg">
-            {icon && <Icon icon={icon} size="sm" className="shrink-0 text-fg-secondary" />}
-            <Text truncate variant="title-sm" tone="inherit">
-              {title}
-            </Text>
-          </Heading>
-          {place && !wide && (
-            <Text truncate variant="caption" tone="secondary" weight="regular">
-              {place}
-            </Text>
-          )}
-        </div>
-      )}
-      {/* The tabs start at no width and take only the room the title and actions leave, so a page's name is never cut
-          short to make room for a tab; they scroll from there, and only a title that would leave them under 160px (less in a small window, 260px in a header with `wide-tabs`) gives way. */}
+      {title &&
+        (wide ? (
+          heading
+        ) : (
+          <div className="flex min-w-0 flex-auto flex-col">
+            {heading}
+            {place && (
+              <Text truncate variant="caption" tone="secondary" weight="regular">
+                {place}
+              </Text>
+            )}
+          </div>
+        ))}
       {tabs && <HeaderTabs wide={wide}>{tabs}</HeaderTabs>}
-      <div className="page-head-actions rings-quiet ml-auto flex shrink-0 items-center justify-end gap-8">{actions}</div>
+      {/* In the bar `phone-ends-flush` gives a last quiet button's padding back. */}
+      <div data-line-end={wide ? "" : undefined} className="page-head-actions rings-quiet ml-auto flex shrink-0 items-center justify-end gap-8">
+        {actions}
+      </div>
     </header>
   );
 });
@@ -80,7 +88,7 @@ function HeaderTabs({ wide, children }: { wide: boolean; children: ReactNode }) 
   }, [host, wide]);
   useLayoutEffect(() => (host && home.current ? tops.head(host, home.current) : undefined), [tops, host]);
   return (
-    <div ref={home} className={wide ? "ml-8 flex-1 tabs-room" : "order-last basis-full empty:hidden"}>
+    <div ref={home} className={wide ? "ml-8 tabs-room" : "order-last basis-full empty:hidden"}>
       {host ? createPortal(children, host) : children}
     </div>
   );

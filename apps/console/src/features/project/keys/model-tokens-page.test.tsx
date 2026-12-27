@@ -32,6 +32,8 @@ describe("Identity provider tokens", () => {
     await user.click(await screen.findByRole("button", { name: "Identity provider tokens" }));
     expect(await screen.findByText("Connect an OIDC identity provider first")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add token entry" })).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole("main")).getByRole("link", { name: "API keys" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "API keys" })).toBeInTheDocument();
   });
 
   it("creates a disabled entry and lets an admin enable it from its sheet", async () => {

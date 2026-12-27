@@ -272,8 +272,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           </Tabs>
         }
         actions={
-          <span className="flex items-center gap-8">
-            <Share compact org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
+          <>
+            <Share quiet org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
             {/* The header keeps two buttons, so a phone fits them beside the title: with limits, agent protection waits in the toolbar. */}
             {bare && protectionButton}
             {!bare &&
@@ -282,14 +282,29 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                   {t("limits.add", "Add limit")}
                 </Button>
               ) : null)}
-          </span>
+          </>
         }
       />
       <AppFrame.Body
         padding="list"
         top={
           !bare && (
-            <Toolbar aria-label={t("limits.filter", "Filter limits")}>
+            <Toolbar
+              aria-label={t("limits.filter", "Filter limits")}
+              end={
+                <Select
+                  aria-label={t("limits.sort", "Sort")}
+                  size="sm"
+                  icon={icons.sort}
+                  value={search.sort ?? "level"}
+                  onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
+                  options={[
+                    { value: "level", label: t("limits.sortLevel", "Level") },
+                    { value: "used", label: t("limits.sortUsed", "Most used") },
+                  ]}
+                />
+              }
+            >
               {scoped.length > 1 && (
                 <ProviderPicker
                   appearance="select"
@@ -302,18 +317,6 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                 />
               )}
               {protectionButton}
-              <Toolbar.Spacer />
-              <Select
-                aria-label={t("limits.sort", "Sort")}
-                size="sm"
-                icon={icons.sort}
-                value={search.sort ?? "level"}
-                onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
-                options={[
-                  { value: "level", label: t("limits.sortLevel", "Level") },
-                  { value: "used", label: t("limits.sortUsed", "Most used") },
-                ]}
-              />
             </Toolbar>
           )
         }

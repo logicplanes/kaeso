@@ -3,16 +3,17 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   PageHeader: {
     description:
-      "The 52px header of a page: its title, pill tabs, actions. Beside the tabs, the title keeps its whole width and the tabs take the room that's left, scrolling when they need more; only a title that would leave them less than 160px, or less in a small window, is cut short. Whatever sits right above AppFrame.Body (this header, or a toolbar under it) shows a hairline at its foot while the content is scrolled under it, so the line separates only where something passes beneath. Where no sidebar stands beside the page it is the page's one bar, 48px high: the menu button, the title at 16px over the place the page belongs to, and at most two actions. Its tabs stand in the page's AppFrame.Body then and scroll away with it.",
+      "The line at the top of a page: its title, its views as pill tabs, its actions at the end. The title stays whole while the tabs still have room, then it is cut short; it never disappears, and tabs that don't fit scroll. Whatever sits right above AppFrame.Body (this header, or a toolbar under it) shows a hairline at its foot while the content is scrolled under it. Where no sidebar stands beside the page it is the page's one bar: the menu button or the way back, the title over the place the page belongs to, and at most two actions. Its tabs stand in the page's AppFrame.Body then and scroll away with it.",
     props: {
-      actions: "At most one ink button; the rest ghost or raised circles with tooltips.",
-      icon: "An icon before the title.",
+      actions:
+        'At most one primary `Button`, last. Beside it the others are quiet (`variant="ghost"`), words first and icons after them; without it they keep their ring. Give buttons `size="sm"`.',
+      icon: "An icon before the title. The next minor release removes it; the page's entry in the sidebar shows its icon.",
       place:
         "Under the title, 12px and quiet, in the bar of a page without a sidebar beside it, as on a phone: the project or area the page belongs to, which a sidebar says itself.",
       start:
-        "Before everything: AppFrame.MenuButton, which opens the navigation where no sidebar stands beside the page, and shows beside one only while it is collapsed; an editor puts its way back there instead. Without a sidebar a header that starts with either is the page's one bar, and the frame leaves out its own with `phoneLead` and `phoneActions`; mark a way back with `data-leads-back`.",
-      tabs: "Pill tabs after the title.",
-      title: "The page's title (17/600), alone: no label above it.",
+        "Before everything: `AppFrame.MenuButton`, which opens the navigation where no sidebar stands beside the page, and shows beside one only while it is collapsed; on a page that another one opened, `AppFrame.BackButton`. A header that starts with either is the page's one bar where there is no sidebar, and the frame leaves out its own with `phoneLead` and `phoneActions`.",
+      tabs: "The page's views after the title, as pill tabs. A tab that opens a list of its own says how many it holds (`count`); one that narrows the same list doesn't.",
+      title: "The page's name, alone: no label above it.",
     },
   },
 } satisfies ComponentDocs;

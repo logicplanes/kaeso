@@ -5,8 +5,8 @@ import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "FilterRow",
-  description: "Pill tabs at the start and filters at the end, between a page's header and its list. Grows with its content and wraps on a narrow screen.",
-  group: "Bars over a list",
+  description: "Deprecated: the next minor release removes it. The tabs and filters between a page's header and its list.",
+  moved: { to: "toolbar", says: "FilterRow is deprecated: the next minor release removes it. Toolbar takes the same tabs, filters and action." },
   entry: "filter-row",
   import: "FilterRow",
   keyboard: [

@@ -13,7 +13,6 @@ import {
   Dialog,
   DialogScope,
   Empty,
-  FilterRow,
   Input,
   Link,
   List,
@@ -23,6 +22,7 @@ import {
   Skeleton,
   Tabs,
   Text,
+  Toolbar,
   Tooltip,
   VisuallyHidden,
   col,
@@ -625,19 +625,14 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             top={
               canView &&
               searchable && (
-                <FilterRow>
-                  <div className="min-w-0 max-sm:flex-1 sm:w-240">
-                    <Input
-                      type="search"
-                      size="sm"
-                      aria-label={t("orgHome.searchProviderKeys", "Search provider keys")}
-                      placeholder={t("orgHome.providerKeyOrProject", "Provider, key or project")}
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      onClear={() => setQuery("")}
-                    />
-                  </div>
-                </FilterRow>
+                <Toolbar>
+                  <Toolbar.Search
+                    aria-label={t("orgHome.searchProviderKeys", "Search provider keys")}
+                    placeholder={t("orgHome.providerKeyOrProject", "Provider, key or project")}
+                    value={query}
+                    onValueChange={setQuery}
+                  />
+                </Toolbar>
               )
             }
           >

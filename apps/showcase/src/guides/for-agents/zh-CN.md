@@ -99,7 +99,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 | 设置页面或表单             | `AppFrame.Settings`（在侧边栏旁居中的一栏；其 `description` 已弃用：下一个次要版本将移除它，因此请直接从内容开始）、`SettingsGroup`、`SettingsRow` |
 | 需要浏览并操作的集合       | 带分组标题的 `List`                                                                                                                                |
 | 需要按列比较的集合         | `DataTable`（虚拟化、可排序）                                                                                                                      |
-| 集合上方的筛选             | `Toolbar` 搭配 `FilterChip`、`Input type="search"`、`DisplayOptions`                                                                               |
+| 集合上方的筛选             | `Toolbar` 搭配 `Toolbar.Search` 和 `FilterChip`；排序和 `DisplayOptions` 用 `end`，添加内容的操作用 `action`                                       |
 | 在 2–4 个视图之间选择      | `Segmented`；页面视图：`Tabs variant="pill"`；详情分区：`Tabs`                                                                                     |
 | 从众多选项中选一个         | `Select`；可搜索：`Combobox`                                                                                                                       |
 | 确认不可撤销的操作         | `AlertDialog`；删除：`tone="danger"`，内容多的资源再加 `confirmText`                                                                               |
@@ -113,15 +113,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
 ## 一个界面
 
 ```tsx
-import { AppFrame, Sidebar, PageHeader, Toolbar, FilterChip, Input, DataTable, Button, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Sidebar, PageHeader, Toolbar, FilterChip, DataTable, Button, icons } from "@logicplanes/kaeso-ui";
 
 export function RequestLogs({ rows }: { rows: LogRow[] }) {
   return (
     <AppFrame brandHref="/" sidebar={<ConsoleSidebar current="logs" />}>
       <PageHeader start={<AppFrame.MenuButton />} title="Request logs" actions={<Button variant="secondary">Export CSV</Button>} />
       <Toolbar>
+        <Toolbar.Search aria-label="Search logs" placeholder="Search logs" />
         <FilterChip property="Status" operator="is" value="2xx" />
-        <Input type="search" size="sm" aria-label="Search logs" placeholder="Search logs" />
       </Toolbar>
       <AppFrame.Body>
         <DataTable data={rows} columns={columns} />

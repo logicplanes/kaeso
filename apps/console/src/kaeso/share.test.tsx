@@ -13,7 +13,7 @@ describe("the share button", () => {
 
   it("stands disabled in a phone's bar too, where a press before its code is in does nothing", () => {
     asPhone();
-    render(<Share org={ORG} compact target={{ kind: "analytics", from: "2026-10-01", to: "2026-10-14", costs: true }} />);
+    render(<Share org={ORG} quiet target={{ kind: "analytics", from: "2026-10-01", to: "2026-10-14", costs: true }} />);
     expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
   });
 });

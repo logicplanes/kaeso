@@ -220,35 +220,42 @@ export function PricesTab({
   const exportCsv = () => saveText(`model-prices-${project}.csv`, pricesCsv(rows), "text/csv");
   return (
     <>
-      <Toolbar aria-label={t("models.prices.title", "Prices")}>
-        <Text variant="small" tone="secondary" className="min-w-0 flex-1 sm:flex-none">
+      <Toolbar
+        aria-label={t("models.prices.title", "Prices")}
+        end={
+          phone ? (
+            <PhoneActions
+              items={[
+                { label: t("models.prices.export", "Export CSV"), icon: icons.download, disabled: !rows.length, onClick: exportCsv },
+                ...(canManage ? [{ label: t("models.prices.import", "Import CSV"), icon: icons.upload, onClick: () => setImporting(true) }] : []),
+              ]}
+            />
+          ) : (
+            <>
+              <Button size="sm" leadingIcon={icons.download} disabled={!rows.length} onClick={exportCsv}>
+                {t("models.prices.export", "Export CSV")}
+              </Button>
+              {canManage && (
+                <Button size="sm" leadingIcon={icons.upload} onClick={() => setImporting(true)}>
+                  {t("models.prices.import", "Import CSV")}
+                </Button>
+              )}
+            </>
+          )
+        }
+        action={
+          !phone &&
+          canManage &&
+          rows.length > 0 && (
+            <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
+              {t("models.prices.set", "Set price")}
+            </Button>
+          )
+        }
+      >
+        <Text variant="small" tone="secondary" className="min-w-0 flex-1">
           {t("models.prices.order", "Requests cost the project's price, else KPMR's.")}
         </Text>
-        {!phone && <Toolbar.Spacer />}
-        {phone ? (
-          <PhoneActions
-            items={[
-              { label: t("models.prices.export", "Export CSV"), icon: icons.download, disabled: !rows.length, onClick: exportCsv },
-              ...(canManage ? [{ label: t("models.prices.import", "Import CSV"), icon: icons.upload, onClick: () => setImporting(true) }] : []),
-            ]}
-          />
-        ) : (
-          <>
-            <Button size="sm" leadingIcon={icons.download} disabled={!rows.length} onClick={exportCsv}>
-              {t("models.prices.export", "Export CSV")}
-            </Button>
-            {canManage && (
-              <Button size="sm" leadingIcon={icons.upload} onClick={() => setImporting(true)}>
-                {t("models.prices.import", "Import CSV")}
-              </Button>
-            )}
-            {canManage && rows.length > 0 && (
-              <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
-                {t("models.prices.set", "Set price")}
-              </Button>
-            )}
-          </>
-        )}
       </Toolbar>
       {list.isError ? (
         <LoadFailed query={list} title={t("models.prices.loadFailed", "The prices couldn't load")} />

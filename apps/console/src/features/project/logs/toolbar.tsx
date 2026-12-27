@@ -284,7 +284,7 @@ export function IdSearch({ label, placeholder, onOpen }: { label: string; placeh
   // It goes into the address, which ends in logs.
   const key = holdsKey(value);
   return (
-    <div className="hidden w-200 md:block lg:w-160 xl:w-200">
+    <div className="hidden w-160 md:block xl:w-200">
       {/* The field stands around it from the start: put there with the error, it would take the focus from who types. */}
       <Field error={key ? t("logs.keyNotId", "That's a key, not an id") : undefined}>
         <Input

@@ -191,7 +191,7 @@ test("a page header keeps a page's name whole beside more tabs than fit, and cut
   expect(small.cut).toBe(true);
   expect(small.tabs).toBeCloseTo(Math.max(56, small.room * 0.14), 0);
 
-  // In a wide one they keep 160px, here beside a title whose words are set so far apart that it is longer than the header.
+  // In a wide one they keep what they fill, up to 160px, here beside a title whose words are set so far apart that it is longer than the header.
   for (const el of [short, long]) await el.evaluate((node) => void ((node as HTMLElement).style.width = "1200px"));
   await long.evaluate((node) => void ((node as HTMLElement).style.wordSpacing = "240px"));
   await nextFrame(page);
@@ -199,7 +199,25 @@ test("a page header keeps a page's name whole beside more tabs than fit, and cut
   const wide = await sizes(long);
   expect(wide.room).toBeGreaterThan(1143);
   expect(wide.cut).toBe(true);
-  expect(wide.tabs).toBeCloseTo(160, 0);
+  expect(wide.scrolls).toBe(false);
+  expect(wide.tabs).toBeLessThanOrEqual(160);
+});
+
+test("a page header without room keeps the first letters of its name and every action inside its edge", async ({ page }) => {
+  await open(page, "/components/page-header/states");
+  const header = page
+    .locator("main header")
+    .filter({ has: page.getByRole("heading", { name: /^checkout-assistant/ }) })
+    .first();
+  const [box, title, save, tabs] = await Promise.all([
+    header.boundingBox(),
+    header.getByRole("heading").boundingBox(),
+    header.getByRole("button", { name: "Save" }).boundingBox(),
+    header.getByRole("tablist").boundingBox(),
+  ]);
+  expect(title!.width).toBeGreaterThanOrEqual(71);
+  expect(tabs!.width).toBeGreaterThanOrEqual(55);
+  expect(save!.x + save!.width).toBeLessThanOrEqual(box!.x + box!.width - 15);
 });
 
 test("a dashboard spreads its cells by its own width, keeps its metrics on one row, not the window's, and keeps every title whole", async ({ page }) => {

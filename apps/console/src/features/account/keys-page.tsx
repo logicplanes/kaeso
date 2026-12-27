@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Button, DialogScope, Empty, FilterRow, Input, KeyDisplay, List, Menu, Select, Text, icons, type ListGroup } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, Empty, KeyDisplay, List, Menu, Select, Text, Toolbar, icons, type ListGroup } from "@logicplanes/kaeso-ui";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
@@ -115,27 +115,21 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
   return (
     <SettingsPage title={t("account.apiKeys", "API keys")} context={t("account.title", "Account")}>
       <WaitingKeys />
-      <FilterRow tabs={<ScopeTabs label={t("account.yourKeys", "Your keys")} value={scope} onChange={setScope} />}>
-        <Select
-          aria-label={t("keys.sort", "Sort")}
-          size="sm"
-          icon={icons.sort}
-          value={search.sort ?? "name"}
-          onValueChange={(v) => void navigate({ to: "/settings/account/keys", search: isKeySort(v) ? { sort: v } : {}, replace: true })}
-          options={keySortOptions()}
-        />
-        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-          <Input
-            type="search"
+      <Toolbar
+        tabs={<ScopeTabs label={t("account.yourKeys", "Your keys")} value={scope} onChange={setScope} />}
+        end={
+          <Select
+            aria-label={t("keys.sort", "Sort")}
             size="sm"
-            aria-label={t("keys.search", "Search keys")}
-            placeholder={t("keys.nameOrKey", "Name or key")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery("")}
+            icon={icons.sort}
+            value={search.sort ?? "name"}
+            onValueChange={(v) => void navigate({ to: "/settings/account/keys", search: isKeySort(v) ? { sort: v } : {}, replace: true })}
+            options={keySortOptions()}
           />
-        </div>
-      </FilterRow>
+        }
+      >
+        <Toolbar.Search aria-label={t("keys.search", "Search keys")} placeholder={t("keys.nameOrKey", "Name or key")} value={query} onValueChange={setQuery} />
+      </Toolbar>
       <List
         aria-label={t("account.yourKeys", "Your keys")}
         groups={groups}

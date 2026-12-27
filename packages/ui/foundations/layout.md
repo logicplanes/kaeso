@@ -56,7 +56,7 @@ A phone is a finger, and a screen narrower than 640px or, held sideways, lower t
 
 On a phone held upright a page has one vertical line, the 16px gutter, and everything starts on it: the menu button's drawing, a section's heading, a chart, the text of a row.
 
-- **One bar.** `PageHeader` is 48px high, as in any frame whose sidebar gives way: the menu button (an editor puts its way back in its place), the title over the project or area it belongs to, and at most two controls. Nothing repeats the title below it. Tabs, filters and what stands as `top` over the content start 8px under it and scroll away with the page; the bar stays, with a hairline once something is under it.
+- **One bar.** `PageHeader` is 48px high, as in any frame whose sidebar gives way: the menu button (a page that another one opened has its way back there, `AppFrame.BackButton`), the title over the project or area it belongs to, and at most two controls. Nothing repeats the title below it. Tabs, filters and what stands as `top` over the content start 8px under it and scroll away with the page; the bar stays, with a hairline once something is under it.
 - **Lists run from edge to edge everywhere,** on settings pages too; only a settings' rows keep their card.
 - **No line starts with a separator.** Where facts joined by " · " may wrap, a no-break space ties the dot to the word before it.
 - **No box in a box.** A section gives up its frame and its padding; room parts it from the next one. Rows run from edge to edge, so a press fills the screen's width, and their rule starts with their text.
@@ -73,7 +73,7 @@ The components do this by themselves; a page chooses what goes into a row and wh
 
 - **Text in running text.** A link or an inline copyable value inside a sentence keeps its 2 to 4px of hit padding around the text. It is part of the line, not a box.
 - **Controls inside a box on the gutter.** Inside a box that already sits on the gutter, such as a table's header cell, a settings group's header or a banner, a control may use that box's own padding and keep its label on the box's text line: a column's sort button keeps its label on the column's edge.
-- **A quiet button at the end of a heading's line.** Its word ends on the line's edge, where everything under it ends, and only its hover fill reaches 12px beyond (`Section`'s `actions`, a settings row's control).
+- **A quiet button at the end of a heading's line.** Its word ends on the line's edge, where everything under it ends, and only its hover fill reaches 12px beyond (`PageHeader`'s and `Section`'s `actions`, a settings row's control).
 - **Pane dividers.** Hairlines that split the panel into panes, such as the playground's columns, run from edge to edge; each pane keeps the gutter inside it.
 - **The wordmark** sits 28px in and 28px down in the sidebar and on sign-in screens, on the sidebar's content line. On the phone bar it sits on the page's 16px gutter (an app with places gives that spot to the sidebar's switcher, `AppFrame`'s `phoneLead`, whose avatar stands on the gutter, its box reaching 12px beyond), and on a sign-in screen narrower than 640px on the form's 16px gutter, like everything under it.
 
@@ -84,7 +84,7 @@ The components do this by themselves; a page chooses what goes into a row and wh
 - A list or table starts 8px under the toolbar (`AppFrame.Body padding="list"`); a content page 16px under the header (`padding="page"`).
 - List rows are 44px (36px compact, 56px with a second line); table rows 40px, 56px with a second line; group headers 36px, with 16px above every one after the first.
 - A row's height never depends on its content: badges, pills and avatars fit inside it.
-- A settings page begins with its content, 32px under its title: no sentence stands between them, and what adds to a list stands at the right end of the row above that list (`FilterRow`'s `action`, or a `Section`'s `actions`).
+- A settings page begins with its content, 32px under its title: no sentence stands between them, and what adds to a list stands at the right end of the row above that list (`Toolbar`'s `action`, or a `Section`'s `actions`).
 - On a settings page a heading stands 12px above its rows, at every width, and 40px part one section from the next, without lines between them. A row is 48px with a title alone and 60px with a description, and every control ends on one line at the right.
 - In a sheet the parts stand 32px from each other (`gap-32` around `Section`s with `spacing="none"`) and a heading 12px above its content, with or without a button beside it.
 - Facts about one thing (`KeyValue`) stand in rows of 32px without lines, and all their values start on one edge: the column of labels is a share of the width, so the lists of a sheet share it. A value shows whole; nothing is cut to keep a row low.

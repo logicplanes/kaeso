@@ -423,19 +423,24 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
             padding="list"
             top={
               !bare && (
-                <Toolbar aria-label={t("models.filter", "Filter models")}>
+                <Toolbar
+                  aria-label={t("models.filter", "Filter models")}
+                  end={
+                    !phone && (
+                      <>
+                        {recheck}
+                        {order}
+                      </>
+                    )
+                  }
+                >
                   {phone ? (
                     <PhoneFilters alone set={filtersSet}>
                       {filters(true)}
                       {order}
                     </PhoneFilters>
                   ) : (
-                    <>
-                      {filters(false)}
-                      <Toolbar.Spacer />
-                      {recheck}
-                      {order}
-                    </>
+                    filters(false)
                   )}
                 </Toolbar>
               )

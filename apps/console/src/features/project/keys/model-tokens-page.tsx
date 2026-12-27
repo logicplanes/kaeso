@@ -109,14 +109,8 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
         project={project}
         page={t("keys.identityProviderTokens", "Identity provider tokens")}
         path="keys"
-        actions={
-          <>
-            <Button size="sm" href={`/orgs/${org}/projects/${project}/keys`}>
-              {t("keys.title", "API keys")}
-            </Button>
-            {items.length > 0 && addButton("sm")}
-          </>
-        }
+        start={<AppFrame.BackButton label={t("keys.title", "API keys")} href={`/orgs/${org}/projects/${project}/keys`} />}
+        actions={items.length > 0 && addButton("sm")}
       />
       <AppFrame.Body padding="list">
         {query.isError ? (

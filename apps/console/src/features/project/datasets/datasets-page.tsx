@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, DialogScope, Empty, FilterRow, Link, List, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { datasetsQuery } from "~/api/queries/datasets";
 import { useProjectRights } from "~/auth/rights";
@@ -71,19 +71,23 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
         tabs={tabs}
         actions={bare ? undefined : addButton("sm")}
       />
-      <AppFrame.Body padding="list">
-        {!(datasets.isSuccess && datasets.data.length === 0) && (
-          <FilterRow
-            tabs={
-              <ScopeTabs
-                nested={!!tabs}
-                label={t("project.datasets.title", "Datasets")}
-                value={scope}
-                onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })}
-              />
-            }
-          />
-        )}
+      <AppFrame.Body
+        padding="list"
+        top={
+          !(datasets.isSuccess && datasets.data.length === 0) && (
+            <Toolbar
+              tabs={
+                <ScopeTabs
+                  nested={!!tabs}
+                  label={t("project.datasets.title", "Datasets")}
+                  value={scope}
+                  onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })}
+                />
+              }
+            />
+          )
+        }
+      >
         {datasets.isError ? (
           <LoadFailed query={datasets} title={t("project.datasets.listFailed", "The datasets couldn't load")} size="md" />
         ) : (

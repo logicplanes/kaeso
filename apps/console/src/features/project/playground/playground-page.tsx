@@ -359,7 +359,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
               ]}
             />
           ) : (
-            <span className="flex items-center gap-8">
+            <>
               <Menu>
                 <Menu.Trigger>
                   <Button size="sm" variant="ghost" leadingIcon={icons.download}>
@@ -374,7 +374,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
               <Button size="sm" variant="ghost" onClick={clearAll}>
                 {common.clear()}
               </Button>
-            </span>
+            </>
           )
         }
       />

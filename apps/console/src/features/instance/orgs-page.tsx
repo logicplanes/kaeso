@@ -14,6 +14,7 @@ import {
   Select,
   Tabs,
   Text,
+  Toolbar,
   col,
   icons,
   type SortingState,
@@ -157,22 +158,15 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
           </Tabs>
         }
       >
-        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-          <Input
-            type="search"
-            size="sm"
-            aria-label={t("instance.searchOrgs", "Search organizations")}
-            placeholder={t("common.name", "Name")}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onClear={() => {
-              setQ("");
-              searchFor("");
-            }}
-            onKeyDown={(e) => e.key === "Enter" && searchFor(q)}
-            onBlur={() => q.trim() !== (search.q ?? "") && searchFor(q)}
-          />
-        </div>
+        <Toolbar.Search
+          aria-label={t("instance.searchOrgs", "Search organizations")}
+          placeholder={t("common.name", "Name")}
+          value={q}
+          onValueChange={setQ}
+          onClear={() => searchFor("")}
+          onKeyDown={(e) => e.key === "Enter" && searchFor(q)}
+          onBlur={() => q.trim() !== (search.q ?? "") && searchFor(q)}
+        />
         <Select
           aria-label={t("instance.ssoFilter", "Single sign-on")}
           size="sm"

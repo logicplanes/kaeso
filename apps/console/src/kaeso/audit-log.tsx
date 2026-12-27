@@ -327,7 +327,7 @@ export function AuditLog({
   );
   return (
     <>
-      <PageFilters filtersLabel={t("kaeso.audit.filters", "Filter the audit log")}>
+      <PageFilters aria-label={t("kaeso.audit.filters", "Filter the audit log")}>
         {phone ? (
           <>
             {targetField}

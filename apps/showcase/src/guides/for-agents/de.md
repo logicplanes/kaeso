@@ -99,7 +99,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 | Einstellungsseite oder Formular                  | `AppFrame.Settings` (eine Spalte mittig neben der Seitenleiste; ihre `description` ist veraltet: Das nächste Minor-Release entfernt sie, beginnen Sie also mit dem Inhalt), `SettingsGroup`, `SettingsRow` |
 | Eine Sammlung, die man überfliegt und bearbeitet | `List` mit Gruppenköpfen                                                                                                                                                                                   |
 | Eine Sammlung, die man spaltenweise vergleicht   | `DataTable` (virtualisiert, sortierbar)                                                                                                                                                                    |
-| Filter über einer Sammlung                       | `Toolbar` mit `FilterChip`, `Input type="search"`, `DisplayOptions`                                                                                                                                        |
+| Filter über einer Sammlung                       | `Toolbar` mit `Toolbar.Search` und `FilterChip`; Sortierung und `DisplayOptions` als `end`, was hinzufügt als `action`                                                                                     |
 | Eine Wahl zwischen 2–4 Ansichten                 | `Segmented`; Seitenansichten: `Tabs variant="pill"`; Detailabschnitte: `Tabs`                                                                                                                              |
 | Eine von vielen Optionen                         | `Select`; durchsuchbar: `Combobox`                                                                                                                                                                         |
 | Eine Bestätigung einer unumkehrbaren Aktion      | `AlertDialog`; Löschen: `tone="danger"`, und `confirmText` für eine Ressource, die viel enthält                                                                                                            |
@@ -113,15 +113,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
 ## Eine Ansicht
 
 ```tsx
-import { AppFrame, Sidebar, PageHeader, Toolbar, FilterChip, Input, DataTable, Button, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Sidebar, PageHeader, Toolbar, FilterChip, DataTable, Button, icons } from "@logicplanes/kaeso-ui";
 
 export function RequestLogs({ rows }: { rows: LogRow[] }) {
   return (
     <AppFrame brandHref="/" sidebar={<ConsoleSidebar current="logs" />}>
       <PageHeader start={<AppFrame.MenuButton />} title="Request logs" actions={<Button variant="secondary">Export CSV</Button>} />
       <Toolbar>
+        <Toolbar.Search aria-label="Search logs" placeholder="Search logs" />
         <FilterChip property="Status" operator="is" value="2xx" />
-        <Input type="search" size="sm" aria-label="Search logs" placeholder="Search logs" />
       </Toolbar>
       <AppFrame.Body>
         <DataTable data={rows} columns={columns} />

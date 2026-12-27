@@ -77,17 +77,14 @@ describe("sharing a page as a read-only link", () => {
     expect(await screen.findByRole("dialog", { name: "Share a read-only link" })).toBeInTheDocument();
   });
 
-  it.each([
-    [600, ""],
-    [700, "Share"],
-  ])("says %dpx wide with a mouse as much as leaves the page its name", async (width, words) => {
+  it.each([600, 1440])("is its picture alone in a page's header, %dpx wide with a mouse", async (width) => {
     onScreen({ width });
     signedIn();
     projectData();
     policy("anyone", null);
     const { user } = await renderApp(projectPath("limits"));
     const share = await screen.findByRole("button", { name: "Share" });
-    expect(share.textContent).toBe(words);
+    expect(share).not.toHaveTextContent("Share");
     await waitFor(() => expect(share).toBeEnabled());
     await user.click(await screen.findByRole("button", { name: "Share" }));
     expect(await screen.findByRole("dialog", { name: "Share a read-only link" })).toBeInTheDocument();

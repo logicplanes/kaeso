@@ -21,6 +21,7 @@ import {
   Status,
   Tabs,
   Text,
+  Toolbar,
   col,
   icons,
 } from "@logicplanes/kaeso-ui";
@@ -149,22 +150,15 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
               </Tabs>
             }
           >
-            <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-              <Input
-                type="search"
-                size="sm"
-                aria-label={t("instance.searchUsers", "Search users")}
-                placeholder={t("instance.nameOrEmail", "Name or email")}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onClear={() => {
-                  setQ("");
-                  setSearch({ q: undefined });
-                }}
-                onKeyDown={(e) => e.key === "Enter" && setSearch({ q: q.trim() || undefined, user: undefined })}
-                onBlur={() => q.trim() !== (search.q ?? "") && setSearch({ q: q.trim() || undefined })}
-              />
-            </div>
+            <Toolbar.Search
+              aria-label={t("instance.searchUsers", "Search users")}
+              placeholder={t("instance.nameOrEmail", "Name or email")}
+              value={q}
+              onValueChange={setQ}
+              onClear={() => setSearch({ q: undefined })}
+              onKeyDown={(e) => e.key === "Enter" && setSearch({ q: q.trim() || undefined, user: undefined })}
+              onBlur={() => q.trim() !== (search.q ?? "") && setSearch({ q: q.trim() || undefined })}
+            />
           </PageFilters>
           <DataTable
             aria-label={t("instance.users", "Users")}

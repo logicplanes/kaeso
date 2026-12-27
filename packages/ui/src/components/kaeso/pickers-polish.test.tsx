@@ -163,7 +163,7 @@ describe("FilterChip", () => {
 });
 
 describe("FilterRow", () => {
-  it("moves from filter to filter with the arrows, not through each part of a chip", async () => {
+  it("moves through every part of its chips with the arrows", async () => {
     render(
       <FilterRow>
         <FilterChip
@@ -179,9 +179,11 @@ describe("FilterRow", () => {
     );
     screen.getByRole("button", { name: "is" }).focus();
     await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "gpt-5" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     expect(screen.getByRole("button", { name: "checkout" })).toHaveFocus();
     await userEvent.keyboard("{ArrowLeft}");
-    expect(screen.getByRole("button", { name: "is" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /Remove/ })).toHaveFocus();
   });
 });
 

@@ -79,7 +79,7 @@ export function ServersTab({
       <AppFrame.Body
         padding="list"
         top={
-          <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")}>
+          <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")} action={!phone && <UseServer org={org} project={project} />}>
             <Select
               aria-label={t("project.tools.sort", "Sort")}
               size="sm"
@@ -93,12 +93,6 @@ export function ServersTab({
                 { value: "on", label: t("project.tools.sortOn", "Tools on") },
               ]}
             />
-            {!phone && (
-              <>
-                <Toolbar.Spacer />
-                <UseServer org={org} project={project} />
-              </>
-            )}
           </Toolbar>
         }
       >

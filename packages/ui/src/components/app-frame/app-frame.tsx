@@ -463,6 +463,43 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
 });
 MenuButton.displayName = "AppFrame.MenuButton";
 
+export interface AppFrameBackButtonProps {
+  label: string;
+  href?: string | undefined;
+  onClick?: (() => void) | undefined;
+}
+
+const BackButton = forwardRef<HTMLButtonElement, AppFrameBackButtonProps>(function AppFrameBackButton({ label, href, onClick }, ref) {
+  const wide = useWide();
+  const { left } = useAppFrame();
+  const own = useRef<HTMLButtonElement | null>(null);
+  const refs = useMemo(() => mergeRefs(own, ref), [ref]);
+  // Followed with the keyboard, it leaves the focus to the next page's menu button.
+  useLayoutEffect(() => {
+    const el = own.current;
+    return () => {
+      if (el?.matches(":focus-visible")) left.current = performance.now();
+    };
+  }, [left]);
+  return (
+    <>
+      {wide && <MenuButton />}
+      <Button
+        ref={refs}
+        variant="ghost"
+        size="sm"
+        icon={icons.chevronLeft}
+        aria-label={label}
+        data-leads-back=""
+        className="-ml-8"
+        {...(href ? { href } : {})}
+        {...(onClick ? { onClick } : {})}
+      />
+    </>
+  );
+});
+BackButton.displayName = "AppFrame.BackButton";
+
 export const KAESO_APP_FRAME_BODY_VARIANTS = {
   padding: {
     none: { classes: "", description: "Edge to edge: lists and tables that bring their own row insets (default)" },
@@ -585,4 +622,4 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
 });
 Settings.displayName = "AppFrame.Settings";
 
-export const AppFrame = Object.assign(Root, { MenuButton, Body, Settings });
+export const AppFrame = Object.assign(Root, { MenuButton, BackButton, Body, Settings });

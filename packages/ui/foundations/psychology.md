@@ -21,7 +21,7 @@ People spend hours a day in this interface. Every rule in the library traces bac
 15. **Answer within 100 ms.** CSS-only hover and press; skeletons under 1 s; progress beyond. _(Response time limits)_
 16. **Motion confirms, then stops.** 120–240 ms, decelerating, no overshoot, no page-enter, no loops. _(Motion perception)_
 17. **Controls look like controls.** Fill + ring + shadow; non-controls never mimic them. _(Affordance and signifiers)_
-18. **One ink button.** Exactly one primary per view. _(Von Restorff)_
+18. **One ink button.** Exactly one primary per view; in a page's header the others are quiet beside it, and keep their ring where there is none. _(Von Restorff)_
 19. **Important at the ends.** Most-used navigation first, account and help last, primary action last in a footer. _(Serial position)_
 20. **Show progress, never nag.** No setup checklists or numbered step lists; a new project shows its normal screens with their empty states, and a task in several steps is a `StepDialog`. _(Goal-gradient, Zeigarnik)_
 21. **Care for the peaks.** The key reveal, the first request and errors get extra space and calm copy. _(Peak–end rule)_

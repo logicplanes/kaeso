@@ -2,7 +2,7 @@ import type { KeyboardEvent } from "react";
 
 const CANDIDATES = 'button, input, select, textarea, a[href], [tabindex], [contenteditable]:not([contenteditable="false"])';
 
-export function focusables(container: HTMLElement): HTMLElement[] {
+function focusables(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(CANDIDATES)].filter(
     (el) =>
       !el.matches(":disabled") &&
@@ -23,21 +23,23 @@ export function rowItems(container: HTMLElement): HTMLElement[] {
   });
 }
 
-export function arrowFocus(
-  e: KeyboardEvent<HTMLElement>,
-  { byItem = false, items = focusables }: { byItem?: boolean | undefined; items?: ((container: HTMLElement) => HTMLElement[]) | undefined } = {},
-) {
+/**
+ * What keeps its own tab stop in a roving row: a field one types in, with the button in it. Its arrow keys belong to the caret
+ * once something is typed, so Tab has to lead on from it.
+ */
+export const ownStop = (el: HTMLElement): boolean => el.matches("input, textarea, .material-field *");
+
+/** Left and Right go to the next of `items` that takes the focus, around the ends. */
+export function arrowFocus(e: KeyboardEvent<HTMLElement>, items: readonly HTMLElement[]) {
   if (e.defaultPrevented || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
   const target = e.target as HTMLElement;
   if (target.tagName === "INPUT" && (target as HTMLInputElement).value) return;
-  const all = items(e.currentTarget);
-  const groups = byItem ? [...e.currentTarget.children].map((child) => all.filter((el) => child.contains(el))).filter((g) => g.length) : all.map((el) => [el]);
-  const i = groups.findIndex((g) => g.includes(target));
+  const i = items.indexOf(target);
   if (i < 0) return;
   e.preventDefault();
   const step = e.key === "ArrowRight" ? 1 : -1;
-  for (let n = 1; n < groups.length; n++) {
-    const next = groups[(((i + step * n) % groups.length) + groups.length) % groups.length]?.[0];
+  for (let n = 1; n < items.length; n++) {
+    const next = items[(((i + step * n) % items.length) + items.length) % items.length];
     next?.focus();
     if (next && document.activeElement === next) return;
   }

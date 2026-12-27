@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Badge, Button, Empty, List, Input, Select, Tabs, icons } from "@logicplanes/kaeso-ui";
+import { Avatar, Badge, Button, Empty, List, Select, Tabs, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { invitesQuery, orgMembersQuery } from "~/api/queries/orgs";
 import { useMembership, useOrgRights, useSession } from "~/auth/session";
@@ -183,6 +183,12 @@ function MembersPanel({
   return (
     <>
       <PageFilters>
+        <Toolbar.Search
+          aria-label={t("org.members.search", "Search members")}
+          placeholder={t("org.members.nameOrEmail", "Name or email")}
+          value={query}
+          onValueChange={setQuery}
+        />
         <Select
           aria-label={common.role()}
           size="sm"
@@ -201,17 +207,6 @@ function MembersPanel({
             ...(role && !roles.some((r) => r.id === role) ? [{ value: role, label: role }] : []),
           ]}
         />
-        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-          <Input
-            type="search"
-            size="sm"
-            aria-label={t("org.members.search", "Search members")}
-            placeholder={t("org.members.nameOrEmail", "Name or email")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery("")}
-          />
-        </div>
       </PageFilters>
       <Reach opens={[MemberBody]}>
         <List

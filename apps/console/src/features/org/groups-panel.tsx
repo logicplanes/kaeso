@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Button, Empty, Input, List, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Button, Empty, List, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { GroupView } from "~/api/generated/types";
 import { groupsQuery } from "~/api/queries/groups";
@@ -73,17 +73,12 @@ export function GroupsPanel({
   return (
     <>
       <PageFilters>
-        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-          <Input
-            type="search"
-            size="sm"
-            aria-label={t("org.groups.search", "Search groups by name or identity provider id")}
-            placeholder={t("org.groups.nameOrId", "Name or id")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery("")}
-          />
-        </div>
+        <Toolbar.Search
+          aria-label={t("org.groups.search", "Search groups by name or identity provider id")}
+          placeholder={t("org.groups.nameOrId", "Name or id")}
+          value={query}
+          onValueChange={setQuery}
+        />
       </PageFilters>
       <Reach opens={[GroupBody]}>
         <List

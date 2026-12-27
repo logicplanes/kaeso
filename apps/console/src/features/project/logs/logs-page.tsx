@@ -678,32 +678,37 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         keyName={keyName}
         setSearch={setSearch}
         toolbar={
-          <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")}>
+          <Toolbar
+            aria-label={t("logs.filtersLabel", "Filter requests")}
+            end={
+              <>
+                <IdSearch
+                  label={t("logs.openById", "Open a request by id")}
+                  placeholder={t("logs.column.requestId", "Request id")}
+                  onOpen={(id) => setSearch({ log: id })}
+                />
+                {!phone && <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />}
+                <DisplayOptions
+                  trigger={phone ? "ghost" : "secondary"}
+                  rows={phone ? [] : [densityRow(density, setDensity)]}
+                  properties={{
+                    value: columns,
+                    onChange: (v) => {
+                      const next = v as ColumnId[];
+                      setColumns(next);
+                      storeColumns(next);
+                    },
+                    options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
+                    hidden: squeezed,
+                  }}
+                />
+              </>
+            }
+          >
             <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
             {phone && <Toolbar.Spacer />}
             <RangeControls value={filters} onChange={setSearch} />
             <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-            {!phone && <Toolbar.Spacer />}
-            <IdSearch
-              label={t("logs.openById", "Open a request by id")}
-              placeholder={t("logs.column.requestId", "Request id")}
-              onOpen={(id) => setSearch({ log: id })}
-            />
-            {!phone && <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />}
-            <DisplayOptions
-              trigger={phone ? "ghost" : "secondary"}
-              rows={phone ? [] : [densityRow(density, setDensity)]}
-              properties={{
-                value: columns,
-                onChange: (v) => {
-                  const next = v as ColumnId[];
-                  setColumns(next);
-                  storeColumns(next);
-                },
-                options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
-                hidden: squeezed,
-              }}
-            />
           </Toolbar>
         }
         above={
