@@ -1,5 +1,4 @@
-export { Attachments, KAESO_ATTACHMENTS_DEFAULT_VARIANTS, KAESO_ATTACHMENTS_VARIANTS } from "./attachments.js";
-export type { Attachment, AttachmentsProps } from "./attachments.js";
+export type { Attachment } from "./attachments.js";
 export { Composer, KAESO_COMPOSER_DEFAULT_VARIANTS, KAESO_COMPOSER_VARIANTS } from "./composer.js";
 export { KAESO_MEDIA_RESPONSE_DEFAULT_VARIANTS, KAESO_MEDIA_RESPONSE_VARIANTS, MediaResponse } from "./media-response.js";
 export type { MediaItem, MediaKind, MediaResponseProps, MediaStatus } from "./media-response.js";

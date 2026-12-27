@@ -179,8 +179,6 @@ const zhCN: Readonly<Record<string, string>> = {
   "filterChip.searchNamedValues": "搜索{property}的值",
   "filterChip.searchValues": "搜索值",
   "filterRow.filters": "筛选",
-  "flow.connection": "从 {from} 到 {to}",
-  "flow.label": "流程图",
   "flowCanvas.actionsFor": "{name} 的操作",
   "flowCanvas.add": "添加步骤",
   "flowCanvas.connection": "从 {from} 到 {to}",

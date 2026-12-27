@@ -179,8 +179,6 @@ const de: Readonly<Record<string, string>> = {
   "filterChip.searchNamedValues": "Werte für „{property}“ durchsuchen",
   "filterChip.searchValues": "Werte durchsuchen",
   "filterRow.filters": "Filter",
-  "flow.connection": "Von {from} zu {to}",
-  "flow.label": "Flussdiagramm",
   "flowCanvas.actionsFor": "Aktionen für {name}",
   "flowCanvas.add": "Schritt hinzufügen",
   "flowCanvas.connection": "Von {from} zu {to}",

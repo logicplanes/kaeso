@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { CLEAR_SPACE } from "../../../packages/ui/test/clear-space";
 import { componentPages, growToContent, open } from "./support";
 
-const MARKS = ["button", "flow", "flow-canvas", "flow-workspace", "model-picker", "provider-and-model", "provider-picker"];
+const MARKS = ["button", "flow-canvas", "model-picker", "provider-and-model", "provider-picker"];
 const pages = componentPages.filter((path) => MARKS.some((slug) => path === `/components/${slug}`));
 
 for (const [width, height] of [

@@ -1,16 +1,6 @@
 import type { ComponentDocs } from "../../component-docs.js";
 
 export const docs = {
-  Attachments: {
-    description:
-      "Deprecated: the next minor release removes it from the package. The files sent with a prompt, in a row that wraps: an image as a picture, any other file as a tile of the same height with its name and kind. `Composer` draws them while they wait, `UserMessage` over a sent prompt.",
-    props: {
-      align: "Where the row lines up: the start (in the composer) or the end (above a sent prompt).",
-      "aria-label": 'The list\'s accessible name ("Attachments" by default).',
-      items: "The files: an id, the name, the media type and, for an image, a `blob:` or `data:` URL to draw it from.",
-      onRemove: "Removes a file by its id: a remove button on each picture and tile, named after the file.",
-    },
-  },
   CompareGrid: {
     description:
       "Used inside Kaeso; no component to choose. Columns side by side to compare models: equal widths of at least 320px, a header, a body that scrolls on its own and a footer each. When the columns don't fit, Previous column and Next column reach the hidden ones. A column's body follows its end as content arrives while the reader is there, lets go the moment they scroll up, and follows again when they return to the end or its `followKey` changes. Removing a column is instant, so offer Undo in a toast.",
