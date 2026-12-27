@@ -1,8 +1,9 @@
 // Names the pinned tools that have a newer release and that Dependabot can't read:
-//   node scripts/pinned-tools.mjs
+//   node scripts/pinned-tools.mjs            what is behind
+//   node scripts/pinned-tools.mjs --renew    also writes the newer version of a tool in NAMED_TAGS, with its checksums
 // Needs gh, signed in. Finds them by how they are pinned, and stops at a pin it can't read, so that none goes unseen.
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -20,8 +21,15 @@ export const HELD = {
 const SAME_MAJOR = new Set(["nodejs/node", "pnpm/pnpm"]);
 /** The repositories of the tools install-action takes that aren't cargo's. */
 const INSTALL_ACTION = { "osv-scanner": "google/osv-scanner" };
+/** What stands before the version in a tool's tags, where one repository releases several packages, by tool. */
+const NAMED_TAGS = { "nextest-rs/nextest": "cargo-nextest-" };
 
 const versionIn = (text) => /^["']?v?(\d+\.\d+\.\d+)["']?$/.exec(text ?? "")?.[1];
+/** A tag of `tool` without the name before its version; undefined for another package's tag. */
+function unnamed(tool, tag) {
+  const name = NAMED_TAGS[tool] ?? "";
+  return tag.startsWith(name) ? tag.slice(name.length) : undefined;
+}
 const numbers = (version) => version.split(".").map(Number);
 const compare = (a, b) => numbers(a).reduce((order, n, i) => order || n - numbers(b)[i], 0);
 
@@ -43,7 +51,7 @@ function* refsIn(file, text) {
       yield { tool: m[1], ref: /^exactVersion: (\S+)$/.exec(m[2])?.[1] ?? m[2], index: m.index + m[0].lastIndexOf(m[2]) };
   }
   for (const m of all(/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/download\/((?:\$\{\{(?:[^}\n]|\}(?!\}))*\}\}|(?!\$\{\{)[^/\s"'`])+)\//g))
-    yield { tool: m[1], ref: m[2], index: m.index };
+    yield { tool: m[1], ref: unnamed(m[1], m[2]), index: m.index };
   for (const m of all(/raw\.githubusercontent\.com\/([\w.-]+\/[\w.-]+)\/(v?\d[^/\s]*)\//g)) yield { tool: m[1], ref: m[2], index: m.index };
   for (const m of all(/get\.helm\.sh\/helm-([^/\s]+?)-(?:linux|darwin|windows)/g)) yield { tool: "helm/helm", ref: m[1], index: m.index };
   for (const m of all(/dl\.k8s\.io\/release\/([^/\s"']+)\//g)) yield { tool: "kubernetes/kubernetes", ref: m[1], index: m.index };
@@ -96,7 +104,7 @@ export function pinsOfTheRepository() {
 /** The newest stable release that is old enough, of `releases` with a `tag` and the time it was `published`. */
 export function newest(tool, version, releases, now) {
   const line = releases
-    .map(({ tag, published }) => ({ version: versionIn(tag), published: published.slice(0, 10), at: Date.parse(published) }))
+    .map(({ tag, published }) => ({ version: versionIn(unnamed(tool, tag)), published: published.slice(0, 10), at: Date.parse(published) }))
     .filter((release) => release.version && (!SAME_MAJOR.has(tool) || numbers(release.version)[0] === numbers(version)[0]));
   // Without this, a project that names its releases differently would look up to date for ever.
   if (line.length === 0) throw new Error(`none of the ${releases.length} newest releases of ${tool} can be compared with ${version}`);
@@ -119,11 +127,26 @@ export function report(found) {
   const rows = found
     .filter((pin) => pin.state !== "current")
     .map((pin) => {
-      const why = pin.state === "held" ? `held until ${pin.hold.until}: ${pin.hold.why}` : "";
+      const renews = pin.tool in NAMED_TAGS ? "`node scripts/pinned-tools.mjs --renew` writes it, with its checksums" : "";
+      const why = pin.state === "held" ? `held until ${pin.hold.until}: ${pin.hold.why}` : renews;
       return `| ${pin.tool} | ${pin.version} | ${pin.latest.version} (${pin.latest.published}) | \`${pin.file}:${pin.line}\` | ${why} |`;
     });
   const current = `${found.filter((pin) => pin.state === "current").length} of ${found.length} pins are on the newest release that is at least ${COOLDOWN_DAYS} days old.`;
   return rows.length === 0 ? current : [`${current}\n`, "| Tool | Pinned | Newest | Where | |", "| --- | --- | --- | --- | --- |", ...rows].join("\n");
+}
+
+/** `text` with `version` of a tool in NAMED_TAGS, and with the checksum `sumOf` gives for each `triple=…; sha=…`. */
+export async function renewed(text, { tool, version, to }, sumOf) {
+  const name = NAMED_TAGS[tool];
+  const sums = [...text.matchAll(/\btriple=([\w-]+); sha=([0-9a-f]{64})\b/g)];
+  if (!text.includes(name + version) || sums.length === 0) throw new Error(`can't find ${name}${version} and its checksums`);
+  let out = text.replaceAll(name + version, name + to);
+  for (const [pair, triple, old] of sums) {
+    const sum = /^([0-9a-f]{64})\b/.exec(await sumOf(triple))?.[1];
+    if (!sum) throw new Error(`${name}${to} has no checksum for ${triple}`);
+    out = out.replace(pair, pair.replace(old, sum));
+  }
+  return out;
 }
 
 async function patiently(ask) {
@@ -169,12 +192,29 @@ const releasesOf = (tool) =>
     return githubReleases(JSON.parse(execFileSync("gh", args, { encoding: "utf8" })));
   });
 
+const publishedSum = (tool, version) => (triple) =>
+  patiently(async () => {
+    const tag = NAMED_TAGS[tool] + version;
+    const answer = await fetch(`https://github.com/${tool}/releases/download/${tag}/${tag}-${triple}.sha256`);
+    if (!answer.ok) throw new Error(`GitHub answered ${answer.status} for the checksum of ${tag} for ${triple}`);
+    return answer.text();
+  });
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const found = await look(pinsOfTheRepository(), { releasesOf, now: Date.now() });
   const text = report(found);
   console.log(text);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
-  const behind = found.filter((pin) => pin.state === "behind");
+  let behind = found.filter((pin) => pin.state === "behind");
+  if (process.argv.includes("--renew")) {
+    // Also at the newest version, so that a checksum that isn't the published one shows as a change.
+    for (const pin of found.filter(({ tool, state }) => tool in NAMED_TAGS && state !== "held")) {
+      const to = pin.latest?.version ?? pin.version;
+      writeFileSync(pin.file, await renewed(readFileSync(pin.file, "utf8"), { ...pin, to }, publishedSum(pin.tool, to)));
+      console.log(`${pin.file}: ${pin.tool} ${to} with the checksums it publishes`);
+    }
+    behind = behind.filter((pin) => !(pin.tool in NAMED_TAGS));
+  }
   if (process.env.GITHUB_ACTIONS) {
     for (const pin of behind)
       console.log(
