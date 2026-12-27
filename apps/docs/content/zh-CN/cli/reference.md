@@ -594,7 +594,7 @@ kaeso --json --events up
 - **`note`** 说明值得注意但不会中止命令的情况。
 - **`done`** 或 **`failed`** 最后出现。`data` 是不带 `--events` 时 `--json` 输出的内容，`error` 是上面的对象，并带有 `reason` 和 `details`。
 
-请忽略您不认识的事件、步骤、原因和字段；后续版本会增加新的内容。只有 `data` 包含设置链接，任何一行都不含密码或密钥。
+请忽略您不认识的事件、步骤、原因和字段；后续版本会增加新的内容。只有 `data` 包含设置链接，任何一行都不含密码或密钥。在创建第一个用户之前，`kaeso up` 每次启动都会给出新的链接。
 
 步骤依次为 `docker`、`release`、`images`、`settings`、`databases`、`gateway` 和 `answer`。`kaeso down` 有 `stop`，`kaeso local remove` 有 `delete`。
 

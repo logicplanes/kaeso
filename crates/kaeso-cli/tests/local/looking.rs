@@ -182,7 +182,7 @@ async fn docker_is_found_without_the_path_of_a_terminal() {
     let port = free_port().to_string();
     let mut command = machine.command(&["up", "--port", &port]);
     command
-        .env("PATH", "/nowhere")
+        .env("PATH", "/tmp/.mount_Kaeso/usr/bin:/nowhere")
         .env(
             "KAESO_DOCKER_FOLDERS",
             format!("{}:/usr/bin:/bin", machine.fake.display()),

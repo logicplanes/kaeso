@@ -9,6 +9,7 @@ use serde_json::json;
 use crate::error::{Failure, Outcome, Reason};
 use crate::i18n::tr;
 use crate::output::Out;
+use crate::programs;
 
 use super::docker::{self, Info};
 
@@ -158,7 +159,7 @@ fn placed(path: Option<&OsStr>, usual: Vec<PathBuf>) -> (Place, Vec<PathBuf>) {
 static PLACE: OnceLock<(Place, Vec<PathBuf>)> = OnceLock::new();
 
 fn looked() -> &'static (Place, Vec<PathBuf>) {
-    PLACE.get_or_init(|| placed(std::env::var_os("PATH").as_deref(), usual_folders()))
+    PLACE.get_or_init(|| placed(programs::path().as_deref(), usual_folders()))
 }
 
 pub(super) fn place() -> &'static Place {

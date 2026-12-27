@@ -52,7 +52,7 @@ at() { [ ! -f "$state/at-$1" ] || . "$state/at-$1"; }
 case "$*" in
   "info "*)
     at info
-    [ -z "$APPDIR$LD_LIBRARY_PATH" ] || touch "$state/of-the-app"
+    case "$APPDIR$LD_LIBRARY_PATH$PATH" in *.mount_*) touch "$state/of-the-app" ;; esac
     if [ -f "$state/stopped" ]; then
       echo '{"ServerErrors":["Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"]}'
       exit 1
@@ -164,6 +164,7 @@ case "$*" in
   "compose exec -T gateway kaeso-instance --version")
     [ -f "$state/running-$(project)" ] || { echo 'service "gateway" is not running' >&2; exit 1; } ;;
   "compose exec -T gateway kaeso-instance setup-link")
+    [ ! -f "$state/no-link" ] || { echo 'the database is not answering' >&2; exit 1; }
     if [ ! -f "$state/set-up" ]; then printf '%s/setup#token=first-start\n\nThe link works once.\n' "$(address)"; fi ;;
   "compose exec -T gateway kaeso-instance user reset-2fa nobody@example.com")
     echo "No account matches." >&2
@@ -949,7 +950,7 @@ async fn update_moves_to_the_newest_release_and_keeps_the_one_before() {
     assert_eq!(updated.code, 0, "{}", updated.err);
     assert_eq!(
         updated.err,
-        "Looking for the release…\nUpdating Kaeso \"local\" from 1.3.0 to 1.4.0…\nDownloading Kaeso's images…\n"
+        "Finding the newest version…\nUpdating Kaeso \"local\" from 1.3.0 to 1.4.0…\nDownloading Kaeso's images…\n"
     );
     assert_eq!(
         updated.out,
@@ -1577,7 +1578,7 @@ mod beside_the_updater {
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert_eq!(
             ran.err,
-            "Looking for the release…\nThe updater is installing Kaeso 1.4.0 right now; waiting until it is done…\nUpdater: updating the database…\n"
+            "Finding the newest version…\nThe updater is installing Kaeso 1.4.0 right now; waiting until it is done…\nUpdater: updating the database…\n"
         );
         assert_eq!(
             ran.out,

@@ -290,6 +290,25 @@ async fn a_second_start_has_fewer_steps_and_no_setup_link() {
     matches_its_recording("second-start", &machine, port, &watched);
 }
 
+// Somebody who closed the app before the first account was made gets in with the next start.
+#[tokio::test]
+async fn a_start_without_an_account_gives_the_setup_link_again() {
+    let (machine, port) = installed("events-account", "1.4.0").await;
+    let watched = watch(&machine, events(&machine, &["up"]), Until::End).await;
+    assert_eq!(watched.code, 0);
+    matches_its_recording("start-without-account", &machine, port, &watched);
+
+    machine.set("no-link", "");
+    let watched = watch(&machine, events(&machine, &["up"]), Until::End).await;
+    assert_eq!(watched.code, 0, "the install runs all the same");
+    let read = read(&watched.events);
+    assert_eq!(
+        read.notes[0]["message"],
+        "Kaeso \"local\" didn't say whether it still needs its first user."
+    );
+    assert_eq!(read.end.unwrap()["setup_url"], Value::Null);
+}
+
 #[tokio::test]
 async fn an_update_also_checks_the_settings() {
     let (machine, port) = installed("events-update", "1.3.0").await;

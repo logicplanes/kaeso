@@ -730,15 +730,29 @@ fn link_in(text: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-async fn setup_link(install: &Install) -> Option<String> {
-    let binary = manage::binary(install).await.ok()?;
+// A new one each time while nobody has an account, so somebody who lost the last one gets in.
+// `None` when there is an account.
+async fn setup_link(install: &Install) -> Outcome<Option<String>> {
+    let binary = manage::binary(install).await?;
     let ran = docker::run(
         Some(&install.dir),
         ["compose", "exec", "-T", "gateway", binary, "setup-link"],
     )
-    .await
-    .ok()?;
-    link_in(&ran.out)
+    .await?;
+    if ran.ok() {
+        return Ok(link_in(&ran.out));
+    }
+    let name = &install.name;
+    Err(Failure::failed(tr!(
+        "Kaeso \"{name}\" didn't say whether it still needs its first user.",
+        "Kaeso „{name}“ hat nicht gesagt, ob noch der erste Benutzer fehlt.",
+        "Kaeso“{name}”未能说明是否仍需创建第一个用户。"
+    ))
+    .hint(tr!(
+        "If nobody can sign in yet, run `kaeso up {name}` again for the setup link.",
+        "Falls sich noch niemand anmelden kann, führen Sie `kaeso up {name}` erneut aus, um den Einrichtungslink zu erhalten.",
+        "如果还没有人能登录，请重新运行 `kaeso up {name}` 以获取设置链接。"
+    )))
 }
 
 fn fixed_at_creation(install: &Install, matches: &ArgMatches) -> Outcome<()> {
@@ -855,7 +869,15 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let (instance, added) = enlist(ctx, &install, !matches.get_flag("no-use"))?;
     let list = ctx.store.load()?;
     let current = list.current == Some(instance.id);
-    let setup = setup_link(&install).await;
+    let setup = setup_link(&install).await.unwrap_or_else(|failure| {
+        ctx.out.note(
+            None,
+            &failure.message,
+            failure.hint.as_deref(),
+            &Value::Null,
+        );
+        None
+    });
     let address = install.address();
     let mut text = ctx.out.done(&tr!(
         "Kaeso \"{name}\" runs at {address}.",
@@ -1074,11 +1096,19 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let engine = docker::ready(ctx, Stopped::Starts).await?;
     let name = install.name.clone();
     ctx.steps.enter(&ctx.out, Step::Release);
-    ctx.out.progress(&tr!(
-        "Looking for the release…",
-        "Das Release wird gesucht …",
-        "正在查找版本…"
-    ));
+    ctx.out.progress(&if wanted.is_some() {
+        tr!(
+            "Looking for the release…",
+            "Das Release wird gesucht …",
+            "正在查找版本…"
+        )
+    } else {
+        tr!(
+            "Finding the newest version…",
+            "Die neueste Version wird gesucht …",
+            "正在查找最新版本…"
+        )
+    });
     let release = release::fetch(wanted.as_ref()).await?;
     ctx.steps.end(&ctx.out);
     let target = release.version.clone();

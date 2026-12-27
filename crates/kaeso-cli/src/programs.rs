@@ -49,6 +49,18 @@ fn without_the_app(vars: &[(OsString, OsString)]) -> Vec<(OsString, Option<OsStr
         .collect()
 }
 
+/// PATH without the folders of an AppImage.
+pub fn path() -> Option<OsString> {
+    let vars: Vec<(OsString, OsString)> = std::env::vars_os().collect();
+    match without_the_app(&vars)
+        .into_iter()
+        .find(|(name, _)| name == "PATH")
+    {
+        Some((_, path)) => path,
+        None => std::env::var_os("PATH"),
+    }
+}
+
 /// Makes a command one of the system's own, also when an app started kaeso.
 pub fn of_the_system(command: &mut Command) {
     let vars: Vec<(OsString, OsString)> = std::env::vars_os().collect();

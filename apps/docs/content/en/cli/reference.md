@@ -594,7 +594,7 @@ kaeso --json --events up
 - **`note`** says something worth knowing that doesn't stop the command.
 - **`done`** or **`failed`** comes last. `data` is what `--json` prints without `--events`, and `error` the object above with `reason` and `details`.
 
-Ignore events, steps, reasons and fields you don't know; later versions add some. Only `data` holds the setup link, and no line a password or key.
+Ignore events, steps, reasons and fields you don't know; later versions add some. Only `data` holds the setup link, and no line a password or key. `kaeso up` gives a new link at every start until the first user exists.
 
 The steps are `docker`, `release`, `images`, `settings`, `databases`, `gateway` and `answer`, in this order. `kaeso down` has `stop`, and `kaeso local remove` has `delete`.
 
