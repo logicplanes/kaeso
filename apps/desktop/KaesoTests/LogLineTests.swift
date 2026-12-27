@@ -30,6 +30,32 @@ final class LogLineTests: XCTestCase {
         XCTAssertEqual(try line("no time in front").time, "")
     }
 
+    func testALevelInPlainTextIsAWordOfItsOwn() throws {
+        let levels: [(String, LogLine.Level)] = [
+            ("ERROR: relation missing", .error), ("[ERROR] no space left", .error), ("CRITICAL", .error), ("a PANIC, at last", .error),
+            ("WARNING: slow disk", .warning), ("level=WARN slow", .warning), ("WARN before an ERROR", .error),
+            ("0 ERRORS found", .plain), ("WARNINGS are off", .plain), ("TERROR", .plain), ("an error in lower case", .plain), ("LOG:  ready", .plain),
+        ]
+        for (text, level) in levels { XCTAssertEqual(try line(text).level, level, text) }
+    }
+
+    func testALevelInJSONIsReadInAnyCase() throws {
+        let levels: [(String, LogLine.Level)] = [
+            ("error", .error), ("ERROR", .error), ("fatal", .error), ("Panic", .error), ("critical", .error),
+            ("warn", .warning), ("Warning", .warning), ("info", .plain), ("errors", .plain), ("debug", .plain),
+        ]
+        for (name, level) in levels { XCTAssertEqual(try line(#"{"level":"\#(name)","msg":"done"}"#).level, level, name) }
+        XCTAssertEqual(try line(#"{"level":"info","msg":"ERROR is only a word here"}"#).level, .plain)
+        XCTAssertEqual(try line(#"{"msg":"no level"}"#).level, .plain)
+    }
+
+    func testAColourInTheMiddleOfAWordLeavesTheWord() throws {
+        let read = try line("ER\u{1B}[1;31mROR\u{1B}[0m: out of \u{1B}[4mmem\u{1B}[24mory")
+        XCTAssertEqual(read.text, "ERROR: out of memory")
+        XCTAssertEqual(read.level, .error)
+        XCTAssertTrue(read.raw.contains("\u{1B}"))
+    }
+
     func testWhatIsNoLineIsSkipped() {
         XCTAssertNil(LogLine(Data("not json".utf8)))
         XCTAssertNil(LogLine(Data(#"{"service":"gateway"}"#.utf8)))

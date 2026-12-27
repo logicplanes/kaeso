@@ -15,13 +15,18 @@ struct LogLine: Equatable, Sendable {
         let line: String
     }
 
+    private static let decoder = JSONDecoder()
+    private static let errors: Set = ["ERROR", "FATAL", "PANIC", "CRITICAL"]
+    private static let warnings: Set = ["WARN", "WARNING"]
+
     init?(_ data: Data, zone: TimeZone = .current) {
-        guard let entry = try? JSONDecoder().decode(Entry.self, from: data) else { return nil }
+        guard let entry = try? Self.decoder.decode(Entry.self, from: data) else { return nil }
         service = entry.service ?? ""
         let (stamp, rest) = Self.parted(entry.line)
         time = stamp.map { Self.clock($0, in: zone) } ?? ""
         raw = entry.line
-        let clean = rest.replacing(/\u{1B}\[[0-9;]*[A-Za-z]/, with: "")
+        // A Regex takes most of the time a line needs, and most lines have no colour.
+        let clean = rest.utf8.contains(0x1B) ? rest.replacing(/\u{1B}\[[0-9;]*[A-Za-z]/, with: "") : rest
         let said = Self.fields(clean)
         text = said?.text ?? clean
         level = said?.level ?? Self.level(in: clean)
@@ -47,7 +52,7 @@ struct LogLine: Equatable, Sendable {
         let known: Set = ["message", "msg", "level", "timestamp", "ts", "time", "target", "logger"]
         let rest = object.filter { !known.contains($0.key) }.sorted { $0.key < $1.key }.map { "\($0.key)=\(written($0.value))" }
         let shown = level.isEmpty || level == "INFO" ? [message] : [level, message]
-        return ((shown + rest).joined(separator: "  "), self.level(in: level))
+        return ((shown + rest).joined(separator: "  "), self.level(named: level))
     }
 
     // A list or an object as JSON on the same line; what JSONSerialization makes of them prints itself over several.
@@ -56,8 +61,13 @@ struct LogLine: Equatable, Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
+    private static func level(named word: String) -> Level {
+        errors.contains(word) ? .error : warnings.contains(word) ? .warning : .plain
+    }
+
+    // Only a line that has the letters needs the Regex, which knows where a word ends: "ERRORS" names no level.
     private static func level(in text: String) -> Level {
-        if text.contains(/\b(ERROR|FATAL|PANIC|CRITICAL)\b/) { return .error }
-        return text.contains(/\b(WARN|WARNING)\b/) ? .warning : .plain
+        if errors.contains(where: { text.contains($0) }), text.contains(/\b(ERROR|FATAL|PANIC|CRITICAL)\b/) { return .error }
+        return text.contains("WARN") && text.contains(/\b(WARN|WARNING)\b/) ? .warning : .plain
     }
 }
