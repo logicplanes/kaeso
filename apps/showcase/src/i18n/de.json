@@ -400,7 +400,7 @@
   "Select only: fill the container.": "Nur Select: füllt den Container.",
   "With `selectable`, the checkbox takes the place of a row's `leading` while it is wanted, so the rows start where every other list's do instead of beside an empty column. On a touch screen, where it always stands, it is drawn instead of `leading`.": "Mit `selectable` nimmt das Kontrollkästchen den Platz von `leading` ein, solange es gebraucht wird; so beginnen die Zeilen dort, wo sie es in jeder anderen Liste tun, statt neben einer leeren Spalte. Auf einem Touchscreen, wo es immer steht, erscheint es anstelle von `leading`.",
   "Selection: checkboxes appear on hover, and on every row once something is selected.": "Auswahl: Kontrollkästchen erscheinen beim Überfahren und auf jeder Zeile, sobald etwas ausgewählt ist.",
-  "Send a prompt to all columns: responses stream in, reasoning first. Add Claude Haiku 4.5 to see a rate-limit error and Retry.": "Einen Prompt an alle Spalten senden: Die Antworten werden gestreamt, das Reasoning zuerst. Mit Claude Haiku 4.5 erscheinen ein Ratenlimit-Fehler und „Erneut versuchen“.",
+  "Send a prompt to all columns: responses stream in, reasoning first. Add Claude Haiku 5.5 to see a rate-limit error and Retry.": "Einen Prompt an alle Spalten senden: Die Antworten werden gestreamt, das Reasoning zuerst. Mit Claude Haiku 5.5 erscheinen ein Ratenlimit-Fehler und „Erneut versuchen“.",
   "Send budget alerts": "Budgetwarnungen senden",
   "Send with ⌘ Enter": "Senden mit ⌘ Enter",
   "Send: the Send button, Enter in the text box (see `submitOn`), or ⌘ Enter (Ctrl Enter). Not called for a prompt that is empty or only spaces, while disabled, sending or streaming, or while an input method is composing.": "Senden: der Senden-Button, Enter im Textfeld (siehe `submitOn`) oder ⌘ Enter (Strg Enter). Wird nicht aufgerufen bei leerem Prompt oder nur Leerzeichen, wenn deaktiviert, beim Senden oder Streamen oder während eine Eingabemethode Zeichen zusammensetzt.",
@@ -588,7 +588,7 @@
   "The quietest tone at 32px, after the delay.": "Der leiseste Ton bei 32px, nach der Verzögerung.",
   "The reasoning summary so far, as Markdown. A \"Thinking\" disclosure shows it, closed by default.": "Die bisherige Reasoning-Zusammenfassung als Markdown. Ein „Denkt nach“-Bereich zeigt sie, standardmäßig zugeklappt.",
   "The redacted key as the API returns it: sk-kso-AbC123…wxyz": "Der gekürzte Schlüssel, wie ihn die API liefert: sk-kso-AbC123…wxyz",
-  "The response's accessible name (\"GPT-5 response\" in a comparison). Defaults to \"Response\" in the provider's language.": "Der zugängliche Name der Antwort („GPT-5-Antwort“ in einem Vergleich). Standardmäßig „Antwort“ in der Sprache des LocaleProvider.",
+  "The response's accessible name (\"GPT-6.2 Sol response\" in a comparison). Defaults to \"Response\" in the provider's language.": "Der zugängliche Name der Antwort („GPT-6.2 Sol-Antwort“ in einem Vergleich). Standardmäßig „Antwort“ in der Sprache des LocaleProvider.",
   "The right the person toggled. With requirements, prefer `onRightsChange`, which has every change at once.": "Das Recht, das umgeschaltet wurde. Bei Abhängigkeiten besser `onRightsChange`, das jede Änderung auf einmal liefert.",
   "The rights, by category, with who holds each.": "Die Rechte nach Kategorie, mit ihren jeweiligen Inhabern.",
   "The roles to choose from.": "Die Rollen zur Auswahl.",
@@ -2410,5 +2410,6 @@
   "The rail alone": "Die Leiste allein,",
   "once people put the panel away; an area's pages then come over the page": "wenn man die Seiten daneben ausgeblendet hat; sie legen sich dann über den Inhalt",
   "Something waits there": "Dort wartet etwas",
-  "The id of the row whose detail is open, in a sheet beside the list: it keeps the selected fill and is marked aria-current.": "Die ID der Zeile, deren Details in einem Sheet neben der Liste geöffnet sind: Sie behält die Auswahlfläche und ist mit aria-current markiert."
+  "The id of the row whose detail is open, in a sheet beside the list: it keeps the selected fill and is marked aria-current.": "Die ID der Zeile, deren Details in einem Sheet neben der Liste geöffnet sind: Sie behält die Auswahlfläche und ist mit aria-current markiert.",
+  "The response's accessible name (\"GPT-5 response\" in a comparison). Defaults to \"Response\" in the provider's language.": "Der zugängliche Name der Antwort („GPT-5-Antwort“ in einem Vergleich). Standardmäßig „Antwort“ in der Sprache des LocaleProvider."
 }

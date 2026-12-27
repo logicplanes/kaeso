@@ -38,7 +38,7 @@ export function Sentence() {
   return (
     <p className="max-w-prose text-body text-fg-secondary">
       Send requests to <Code>https://ai.example.com/v1</Code> and give a project's key as <Code>Authorization</Code>. The alias <Code>fast</Code> answers with{" "}
-      <Code>gpt-5-mini</Code>, and with <Code>claude-haiku-4-5</Code> when that fails.
+      <Code>gpt-6-luna</Code>, and with <Code>claude-haiku-5-5</Code> when that fails.
     </p>
   );
 }
@@ -50,7 +50,7 @@ export function Message() {
           { label: "Status", value: <Status tone="danger">400 Bad Request</Status> },
           {
             label: "Message",
-            value: <CodeText text="The model `gpt-5-mini` doesn't take `top_k`; leave it out, or send the request to `claude-haiku-4-5`." />,
+            value: <CodeText text="The model `gpt-6-luna` doesn't take `top_k`; leave it out, or send the request to `claude-haiku-5-5`." />,
             wrap: true,
           },
         ]}
@@ -61,7 +61,7 @@ export function Message() {
 export function AName() {
   return (
     <p className="w-240 max-w-full text-body text-fg-secondary">
-      Apps that send <Code>claude-haiku-4-5</Code>, <Code>gpt-5-mini</Code> or <Code>gemini-3-flash</Code> keep working.
+      Apps that send <Code>claude-haiku-5-5</Code>, <Code>gpt-6-luna</Code> or <Code>gemini-3-flash</Code> keep working.
     </p>
   );
 }
@@ -76,7 +76,7 @@ export function Small() {
   return (
     <div className="w-240 max-w-full">
       <Field label="Model id" description={<CodeText text="The id OpenAI uses, sent as `model`." />}>
-        <Input size="sm" defaultValue="gpt-5-mini" />
+        <Input size="sm" defaultValue="gpt-6-luna" />
       </Field>
     </div>
   );
@@ -87,7 +87,7 @@ export function InATable() {
       <tbody>
         {[
           ["Alias", "fast"],
-          ["Model", "claude-sonnet-4-5-20250929"],
+          ["Model", "claude-sonnet-5-6-20261221"],
         ].map(([label, value]) => (
           <tr key={label} className="hairline-b">
             <td className="w-80 py-8 align-top">{label}</td>
@@ -122,7 +122,7 @@ export function States() {
         <div className="flex w-400 max-w-full flex-col gap-12 text-fg-secondary">
           {["text-caption", "text-small", "text-body", "text-body-lg", "text-title-sm text-fg", "text-title text-fg"].map((size) => (
             <p key={size} className={size}>
-              Set <Code>KAESO_MASTER_KEY</Code>, then call <Code>POST /v1/responses</Code> with <Code>gpt-5-mini</Code> or <Code>claude-haiku-4-5</Code>.
+              Set <Code>KAESO_MASTER_KEY</Code>, then call <Code>POST /v1/responses</Code> with <Code>gpt-6-luna</Code> or <Code>claude-haiku-5-5</Code>.
             </p>
           ))}
         </div>

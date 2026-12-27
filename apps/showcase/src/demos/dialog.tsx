@@ -344,7 +344,7 @@ export function States() {
             footerStart={<Button variant="ghost">Add a custom model</Button>}
             footer={<Button variant="primary">Add model</Button>}
           >
-            <p className="text-body text-fg-secondary">claude-sonnet-4-5, gpt-5-mini and 412 more.</p>
+            <p className="text-body text-fg-secondary">claude-sonnet-5-6, gpt-6-luna and 412 more.</p>
           </Dialog>
           <Dialog
             inline
@@ -373,7 +373,7 @@ export function States() {
             inline
             size="sm"
             title="Retry req_01JAR4X2KQZ8M3N7P5V6W9Y2T4?"
-            description="The request goes to anthropic/claude-sonnet-4-5-20250929 again with the same body."
+            description="The request goes to anthropic/claude-sonnet-5-6-20261221 again with the same body."
             footer={
               <>
                 <Button>Cancel</Button>

@@ -245,7 +245,7 @@ export function Months() {
 }
 const net = [{ id: "credits", label: "Credit balance change", color: "var(--k-viz-1)", values: [12.4, 8.1, -3, -6.5, 4.2, 9.8, 2.1] }];
 const zeros = [{ id: "requests", label: "Requests", values: dayIso.map(() => 0) }];
-const keyNames = ["checkout-web-production-eu-west", "checkout-worker", "claude-sonnet-4-5-20250929", "staging"];
+const keyNames = ["checkout-web-production-eu-west", "checkout-worker", "claude-sonnet-5-6-20261221", "staging"];
 function useSpend() {
   const { formatUSD } = useFormatters();
   return (v: number) => formatUSD(v.toFixed(2));

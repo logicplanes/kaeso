@@ -42,7 +42,7 @@ export function Request() {
         <KeyValue
           items={[
             { label: "Status", value: <StatusCode code={200} showText /> },
-            { label: "Model", value: "claude-sonnet-4-5", mono: true },
+            { label: "Model", value: "claude-sonnet-5-6", mono: true },
             { label: "Duration", value: "1.84 s" },
           ]}
         />
@@ -69,8 +69,8 @@ export function Request() {
   );
 }
 const aliases = [
-  { id: "fast", title: "fast", subtitle: "GPT-5 mini" },
-  { id: "careful", title: "careful", subtitle: "Claude Sonnet 4.5" },
+  { id: "fast", title: "fast", subtitle: "GPT-6 Luna" },
+  { id: "careful", title: "careful", subtitle: "Claude Sonnet 5.6" },
 ];
 export function InAHeader() {
   const [view, setView] = useState("catalogue");

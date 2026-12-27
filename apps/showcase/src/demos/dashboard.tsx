@@ -108,7 +108,7 @@ const MODELS = [
   },
   {
     id: "sonnet",
-    label: model("anthropic", "Anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5"),
+    label: model("anthropic", "Anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6"),
     value: "8,007",
     secondary: "13%",
     share: 0.13,

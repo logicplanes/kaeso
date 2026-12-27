@@ -363,7 +363,7 @@ export function States() {
             headings={{ title: "Model", meta: "Price per 1M", date: "Released" }}
             items={[
               { id: "m_1", title: "Claude Haiku 5.5", meta: "$0.10 / $0.50", date: "Oct 2026" },
-              { id: "m_2", title: "GPT-6 Sol", meta: "$2 / $10", date: "Sep 2026" },
+              { id: "m_2", title: "GPT-6.2 Sol", meta: "$2 / $10", date: "Sep 2026" },
             ]}
           />
         </div>
@@ -409,8 +409,8 @@ export function States() {
             density="compact"
             idWidth={120}
             items={[
-              { id: "a", title: "checkout-default", displayId: "gpt-5-mini", children: [{ id: "b", title: "Fallback", displayId: "claude-haiku-4-5" }] },
-              { id: "c", title: "support-triage", displayId: "claude-sonnet-4-5", disabled: true, date: "Paused" },
+              { id: "a", title: "checkout-default", displayId: "gpt-6-luna", children: [{ id: "b", title: "Fallback", displayId: "claude-haiku-5-5" }] },
+              { id: "c", title: "support-triage", displayId: "claude-sonnet-5-6", disabled: true, date: "Paused" },
             ]}
           />
           <InsetContent>
@@ -420,7 +420,7 @@ export function States() {
               items={[
                 {
                   id: "m",
-                  title: "Claude Sonnet 4.5",
+                  title: "Claude Sonnet 5.6",
                   subtitle:
                     "Anthropic's balanced model for agents and coding. Supports tools, vision, PDFs and extended reasoning with up to 64,000 output tokens.",
                 },

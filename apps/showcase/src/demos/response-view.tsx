@@ -4,9 +4,9 @@ import { ResponseMetrics, ResponseView, Thread, UserMessage, type ResponseMetric
 import { answers, prompts } from "~/fixtures/playground";
 import { StateSection } from "~/lib/states";
 
-const gpt = answers["gpt-5"]![0]!;
-const sonnet = answers["claude-sonnet-4-5"]![1]!;
-const haiku = answers["claude-haiku-4-5"]![0]!;
+const gpt = answers["gpt-6.2-sol"]![0]!;
+const sonnet = answers["claude-sonnet-5-6"]![1]!;
+const haiku = answers["claude-haiku-5-5"]![0]!;
 const half = gpt.text.slice(0, 160);
 
 export const meta = {
@@ -18,10 +18,10 @@ export const meta = {
   barrel: false,
   keyboard: [["Enter Space", "Opens and closes Thinking"]],
   a11y: [
-    "Each response is an article named by aria-label (“GPT-5 response” in a comparison) and is aria-busy while it streams, so its words aren't read out one by one.",
+    "Each response is an article named by aria-label (“GPT-6.2 Sol response” in a comparison) and is aria-busy while it streams, so its words aren't read out one by one.",
     "Thinking is a disclosure button; closed, its row shows the latest line of the summary, hidden from screen readers, which read the summary when opened.",
     "A failure is an alert in place of the response: “No response”, then the error.",
-    "When a response finishes, stops or is cut off, a status message says so once, by name: “GPT-5 response finished”.",
+    "When a response finishes, stops or is cut off, a status message says so once, by name: “GPT-6.2 Sol response finished”.",
     "Retry gives way to the new response, which takes the focus: Tab goes on from there.",
   ],
   instead: [
@@ -97,7 +97,7 @@ export function Conversation() {
       <div className="flex flex-col gap-12">
         <UserMessage>{prompts[0]}</UserMessage>
         <ResponseView
-          aria-label="GPT-5 response"
+          aria-label="GPT-6.2 Sol response"
           {...answer}
           onRetry={ask}
           actions={<Button size="sm" variant="quiet" icon={icons.requestLog} aria-label="View in request log" />}
@@ -186,7 +186,7 @@ export function Nothing() {
 }
 
 const TABLE =
-  'Two did:\n\n| Model | Errors | Rate |\n|---|--:|--:|\n| gpt-5 | 41 | 0.9% |\n| claude-haiku-4-5 | 12 | 0.3% |\n\nMost were **429s** from the project\'s limit.\n\n```json\n{ "model": "gpt-5", "errors": 41 }\n```';
+  'Two did:\n\n| Model | Errors | Rate |\n|---|--:|--:|\n| gpt-6.2-sol | 41 | 0.9% |\n| claude-haiku-5-5 | 12 | 0.3% |\n\nMost were **429s** from the project\'s limit.\n\n```json\n{ "model": "gpt-6.2-sol", "errors": 41 }\n```';
 
 function ThreadDemo() {
   return (
@@ -194,7 +194,7 @@ function ThreadDemo() {
       <div className="flex flex-col gap-12">
         <UserMessage>{prompts[1]}</UserMessage>
         <ResponseView
-          aria-label="Claude Sonnet 4.5 response"
+          aria-label="Claude Sonnet 5.6 response"
           text={sonnet.text}
           reasoning={sonnet.reasoning}
           reasoningDuration={2100}
@@ -211,7 +211,7 @@ function ThreadDemo() {
         >
           Shorter subject line, please.
         </UserMessage>
-        <ResponseView aria-label="Claude Sonnet 4.5 response" status="streaming" text={'```json\n{\n  "subject": "Order #4471 is'} />
+        <ResponseView aria-label="Claude Sonnet 5.6 response" status="streaming" text={'```json\n{\n  "subject": "Order #4471 is'} />
       </div>
     </Thread>
   );
@@ -269,7 +269,7 @@ export function States() {
         <ResponseView status="error" text={half} error="The stream ended before the model finished. Try again." onRetry={() => undefined} />
       </StateSection>
       <StateSection title="Failed, no Retry">
-        <ResponseView status="error" error="The key `sk-kso-…wxyz` can't use GPT-5. Ask an owner to allow it." />
+        <ResponseView status="error" error="The key `sk-kso-…wxyz` can't use GPT-6.2 Sol. Ask an owner to allow it." />
       </StateSection>
       <StateSection title="Empty">
         <ResponseView text="" />

@@ -5,7 +5,7 @@ const requestId = "req_011Cg1rpXo2L5DAnHsAAaHg2";
 const userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36";
 const route = [
   { label: "Format", value: "OpenAI Responses → Anthropic Messages" },
-  { label: "Model", value: "claude-opus-5-5", mono: true },
+  { label: "Model", value: "claude-opus-5-6", mono: true },
   { label: "Provider", value: <ProviderBadge provider="anthropic" name="Anthropic" withName size="sm" /> },
   { label: "Upstream request", value: requestId, mono: true, copy: requestId },
 ];

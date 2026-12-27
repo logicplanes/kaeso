@@ -100,7 +100,7 @@ test("columns that don't fit are reached with Previous and Next, and a focused t
 
   const two = page.locator('[data-states-theme="light"] [data-matrix="One column"]');
   await expect(two.getByRole("button", { name: "Next column" })).toHaveCount(0);
-  const thread = two.getByRole("region", { name: "GPT-5 thread" });
+  const thread = two.getByRole("region", { name: "GPT-6.2 Sol thread" });
   await thread.focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");

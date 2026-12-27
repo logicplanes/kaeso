@@ -9,7 +9,7 @@ const agents: WaterfallRow[] = [
   {
     id: "main",
     label: "Main agent",
-    detail: "11 requests · 451K tokens · claude-sonnet-4-5, claude-haiku-4-5",
+    detail: "11 requests · 451K tokens · claude-sonnet-5-6, claude-haiku-5-5",
     start: T0,
     end: T0 + 118 * S,
     value: "$0.62",
@@ -18,7 +18,7 @@ const agents: WaterfallRow[] = [
   {
     id: "explore-a",
     label: "Explore",
-    detail: "6 requests · 214K tokens · claude-haiku-4-5 · agent-7c2e",
+    detail: "6 requests · 214K tokens · claude-haiku-5-5 · agent-7c2e",
     start: T0 + 9 * S,
     end: T0 + 41 * S,
     value: "$0.14",
@@ -28,7 +28,7 @@ const agents: WaterfallRow[] = [
   {
     id: "review",
     label: "general-purpose",
-    detail: "3 requests · 96K tokens · claude-sonnet-4-5 · agent-41b9",
+    detail: "3 requests · 96K tokens · claude-sonnet-5-6 · agent-41b9",
     start: T0 + 18 * S,
     end: T0 + 33 * S,
     value: "$0.09",
@@ -38,7 +38,7 @@ const agents: WaterfallRow[] = [
   {
     id: "explore-b",
     label: "Explore",
-    detail: "5 requests · 188K tokens · claude-haiku-4-5 · agent-a3f0",
+    detail: "5 requests · 188K tokens · claude-haiku-5-5 · agent-a3f0",
     start: T0 + 9 * S,
     end: T0 + 37 * S,
     value: "$0.12",
@@ -49,7 +49,7 @@ const agents: WaterfallRow[] = [
     id: "plan",
     label: "Plan",
     badges: <Badge tone="danger">1 failed</Badge>,
-    detail: "2 requests · 61K tokens · claude-opus-4-1 · agent-e52d",
+    detail: "2 requests · 61K tokens · claude-opus-5-6 · agent-e52d",
     start: T0 + 52 * S,
     end: T0 + 71 * S,
     value: "$0.11",

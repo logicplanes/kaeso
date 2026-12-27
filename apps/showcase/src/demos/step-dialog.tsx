@@ -132,7 +132,7 @@ function KeyFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
               title: "Key created",
               description: "Copy the key now: it's shown once, and Kaeso keeps only a hash of it.",
               size: "lg",
-              content: <SecretReveal secret={SECRET} name={name.trim()} baseUrl="https://kaeso.example.com" model="gpt-5-mini" />,
+              content: <SecretReveal secret={SECRET} name={name.trim()} baseUrl="https://kaeso.example.com" model="gpt-6-luna" />,
               footer: <Button onClick={onClose}>Done</Button>,
             }
           : undefined
@@ -261,20 +261,20 @@ const members = [
   { value: "jon", label: "Jon Park" },
 ];
 const covered = [
-  "claude-opus-5-5",
-  "claude-sonnet-5-5",
+  "claude-opus-5-6",
+  "claude-sonnet-5-6",
   "claude-haiku-5-5",
-  "claude-sonnet-4-5",
-  "claude-haiku-4-5",
-  "claude-opus-4-1",
-  "gpt-6-sol",
+  "claude-sonnet-5-6",
+  "claude-haiku-5-5",
+  "claude-opus-5-6",
+  "gpt-6.2-sol",
   "gpt-6-luna",
   "gpt-5.6",
   "gpt-5.4-mini",
   "gpt-5.4-nano",
-  "gpt-5",
-  "gpt-5-mini",
-  "gpt-4.1-nano",
+  "gpt-6.2-sol",
+  "gpt-6-luna",
+  "gpt-6.1-terra",
   "gemini-3-pro",
   "gemini-3-flash",
   "gemini-2.5-pro",
@@ -516,9 +516,9 @@ export function States() {
               { id: "list", content: null },
               {
                 id: "review",
-                title: "Review gpt-5-mini",
+                title: "Review gpt-6-luna",
                 description: "Prices come from KPMR; you can override them.",
-                content: <Input label="Display name" defaultValue="GPT-5 mini" />,
+                content: <Input label="Display name" defaultValue="GPT-6 Luna" />,
               },
             ]}
           />
@@ -552,7 +552,7 @@ export function States() {
                 id: "list",
                 description: "Search KPMR.",
                 toolbar: <Input type="search" size="sm" aria-label="Search models" placeholder="Search" />,
-                content: <p className="text-body text-fg-secondary">claude-sonnet-4-5 and gpt-5-mini are chosen.</p>,
+                content: <p className="text-body text-fg-secondary">claude-sonnet-5-6 and gpt-6-luna are chosen.</p>,
                 actions: <Button variant="ghost">Clear selection</Button>,
               },
             ]}

@@ -145,7 +145,7 @@ export function States() {
         <div className="flex flex-col gap-12">
           <div className="flex items-center gap-8">
             <Badge>Owner</Badge>
-            <Tag size="sm">gpt-5</Tag>
+            <Tag size="sm">gpt-6.2-sol</Tag>
             <Status tone="success">Healthy</Status>
           </div>
           <div className="flex w-120">

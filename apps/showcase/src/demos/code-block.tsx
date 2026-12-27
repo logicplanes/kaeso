@@ -90,7 +90,7 @@ const families = [
   },
   {
     lang: "python" as const,
-    code: `@retry(times=3)\ndef ask(prompt: str) -> str:\n    """Send one prompt through Kaeso."""\n    return client.responses.create(model="claude-haiku-4-5", input=f"Answer: {prompt}").output_text`,
+    code: `@retry(times=3)\ndef ask(prompt: str) -> str:\n    """Send one prompt through Kaeso."""\n    return client.responses.create(model="claude-haiku-5-5", input=f"Answer: {prompt}").output_text`,
   },
   {
     lang: "bash" as const,
@@ -112,7 +112,7 @@ const families = [
     code: `## Rotate a key\nOpen **Keys**, choose the key and select \`Rotate\`. See [API keys](https://docs.kaeso.example.com/keys).`,
   },
 ];
-const thousand = Array.from({ length: 1003 }, (_, i) => `log.info("request ${i + 1} routed to gpt-5")`).join("\n");
+const thousand = Array.from({ length: 1003 }, (_, i) => `log.info("request ${i + 1} routed to gpt-6.2-sol")`).join("\n");
 
 export function States() {
   return (
@@ -130,7 +130,7 @@ export function States() {
           <CodeBlock title="deploy/kaeso/production/eu-west-1/gateway/compose.override.yaml" lang="yaml" code={"services:\n  gateway:\n    restart: always"} />
           <CodeBlock lang="ts" lineNumbers highlightLines={[2, 3]} collapseAfter={6} code={thousand} />
           <div className="rounded-well bg-fill-1 p-8">
-            <CodeBlock surface="plain" lang="json" code={'{ "model": "gpt-5", "stream": true, "temperature": null }'} />
+            <CodeBlock surface="plain" lang="json" code={'{ "model": "gpt-6.2-sol", "stream": true, "temperature": null }'} />
           </div>
         </div>
       </StateSection>
@@ -148,7 +148,7 @@ export function States() {
             lang="bash"
             wrap="phone"
             code={
-              'curl https://kaeso.example.com/v1/responses \\\n  -H "Authorization: Bearer $KAESO_API_KEY" \\\n  -d \'{"model": "claude-haiku-4-5", "input": "Write a haiku about gateways."}\''
+              'curl https://kaeso.example.com/v1/responses \\\n  -H "Authorization: Bearer $KAESO_API_KEY" \\\n  -d \'{"model": "claude-haiku-5-5", "input": "Write a haiku about gateways."}\''
             }
           />
           <CodeBlock
@@ -162,7 +162,7 @@ export function States() {
         <div className="flex w-320 max-w-full flex-col gap-24">
           <CodeBlock lang="bash" wrap code="docker compose -f deploy/compose.yaml up -d --wait --force-recreate kaeso-gateway kaeso-console" />
           <CodeBlock lang="text" wrap code="docker compose -f deploy/compose.yaml up -d --wait --force-recreate kaeso-gateway kaeso-console" />
-          <CodeBlock lang="bash" wrap code="curl https://kaeso.example.com/v1/projects/proj_01JC8Z3V5N2M4K7Q9R6T/models/claude-haiku-4-5/routes" />
+          <CodeBlock lang="bash" wrap code="curl https://kaeso.example.com/v1/projects/proj_01JC8Z3V5N2M4K7Q9R6T/models/claude-haiku-5-5/routes" />
         </div>
       </StateSection>
     </>

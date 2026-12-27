@@ -48,13 +48,13 @@ export function Basic() {
 }
 const MODELS = [
   ["claude-haiku-5-5", "Claude Haiku 5.5"],
-  ["claude-opus-5-5", "Claude Opus 5.5"],
-  ["claude-sonnet-5-5", "Claude Sonnet 5.5"],
+  ["claude-opus-5-6", "Claude Opus 5.6"],
+  ["claude-sonnet-5-6", "Claude Sonnet 5.6"],
   ["gpt-5.4-mini", "GPT-5.4 mini"],
   ["gpt-5.4-nano", "GPT-5.4 nano"],
   ["gpt-5.6", "GPT-5.6"],
   ["gpt-6-luna", "GPT-6 Luna"],
-  ["gpt-6-sol", "GPT-6 Sol"],
+  ["gpt-6.2-sol", "GPT-6.2 Sol"],
   ["text-embedding-3-small", "text-embedding-3-small"],
 ] as const;
 export function Searched() {
@@ -73,7 +73,16 @@ export function Searched() {
   );
 }
 function Chip(props: Record<string, unknown>) {
-  return <FilterChip property="Model" operator="is" operators={["is", "is not"]} value="gpt-5" values={[{ value: "gpt-5", label: "gpt-5" }]} {...props} />;
+  return (
+    <FilterChip
+      property="Model"
+      operator="is"
+      operators={["is", "is not"]}
+      value="gpt-6.2-sol"
+      values={[{ value: "gpt-6.2-sol", label: "gpt-6.2-sol" }]}
+      {...props}
+    />
+  );
 }
 
 export function States() {
@@ -100,7 +109,7 @@ export function States() {
       />
       <StateSection title="Chips">
         <div className="flex w-320 flex-col items-start gap-12">
-          <FilterChip property="Model" operator="is" value="gpt-5" onRemove={() => undefined} />
+          <FilterChip property="Model" operator="is" value="gpt-6.2-sol" onRemove={() => undefined} />
           <FilterChip
             property="Key"
             operator="is any of"

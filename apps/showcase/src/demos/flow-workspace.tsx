@@ -26,8 +26,8 @@ export const examples = [
 ];
 
 const models = [
-  { value: "claude-sonnet-4-5", label: "claude-sonnet-4-5", provider: "anthropic", name: "Anthropic" },
-  { value: "gpt-5", label: "gpt-5", provider: "openai", name: "OpenAI" },
+  { value: "claude-sonnet-5-6", label: "claude-sonnet-5-6", provider: "anthropic", name: "Anthropic" },
+  { value: "gpt-6.2-sol", label: "gpt-6.2-sol", provider: "openai", name: "OpenAI" },
 ];
 
 function route(primary: string): FlowCanvasNode {
@@ -108,7 +108,7 @@ function Page({
 
 export function Editor() {
   const [selected, setSelected] = useState<string | null>("primary");
-  const [primary, setPrimary] = useState("claude-sonnet-4-5");
+  const [primary, setPrimary] = useState("claude-sonnet-5-6");
   return <Page selected={selected} onSelect={setSelected} primary={primary} setPrimary={setPrimary} />;
 }
 
@@ -116,10 +116,10 @@ export function States() {
   return (
     <>
       <StateSection title="A step selected">
-        <Page selected="fallback" onSelect={() => undefined} primary="claude-sonnet-4-5" setPrimary={() => undefined} />
+        <Page selected="fallback" onSelect={() => undefined} primary="claude-sonnet-5-6" setPrimary={() => undefined} />
       </StateSection>
       <StateSection title="Nothing selected">
-        <Page selected={null} onSelect={() => undefined} primary="gpt-5" setPrimary={() => undefined} />
+        <Page selected={null} onSelect={() => undefined} primary="gpt-6.2-sol" setPrimary={() => undefined} />
       </StateSection>
     </>
   );

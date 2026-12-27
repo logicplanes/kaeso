@@ -8,7 +8,7 @@ const schema = {
   required: ["order_id"],
 };
 const body = {
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
   max_tokens: 1024,
   stream: true,
   temperature: null,

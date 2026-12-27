@@ -4,11 +4,11 @@ import { StateSection } from "~/lib/states";
 import { Labelled } from "~/lib/chart-states";
 
 const slices = [
-  { id: "gpt-5", label: "gpt-5", value: 84.2 },
-  { id: "claude-sonnet-4-5", label: "claude-sonnet-4-5", value: 61.4 },
-  { id: "gpt-5-mini", label: "gpt-5-mini", value: 22.8 },
-  { id: "claude-haiku-4-5", label: "claude-haiku-4-5", value: 14.1 },
-  { id: "gpt-4.1-nano", label: "gpt-4.1-nano", value: 1.2 },
+  { id: "gpt-6.2-sol", label: "gpt-6.2-sol", value: 84.2 },
+  { id: "claude-sonnet-5-6", label: "claude-sonnet-5-6", value: 61.4 },
+  { id: "gpt-6-luna", label: "gpt-6-luna", value: 22.8 },
+  { id: "claude-haiku-5-5", label: "claude-haiku-5-5", value: 14.1 },
+  { id: "gpt-6.1-terra", label: "gpt-6.1-terra", value: 1.2 },
 ];
 function useMoney() {
   const { formatUSD } = useFormatters();
@@ -64,8 +64,8 @@ const many = [
   { id: "mistral-large", label: "mistral-large", value: 3.9 },
 ];
 const long = [
-  { id: "claude-sonnet-4-5-20250929", label: "claude-sonnet-4-5-20250929 (checkout-worker-production)", value: 1284.5 },
-  { id: "gpt-5", label: "gpt-5", value: 938.25 },
+  { id: "claude-sonnet-5-6-20261221", label: "claude-sonnet-5-6-20261221 (checkout-worker-production)", value: 1284.5 },
+  { id: "gpt-6.2-sol", label: "gpt-6.2-sol", value: 938.25 },
 ];
 export function Small() {
   return <Donut aria-label="Requests by provider" size="sm" slices={providers} totalLabel="Requests" />;
@@ -129,7 +129,7 @@ export function States() {
       <StateSection title="One slice, empty, loading, error">
         <div className="grid w-640 grid-cols-2 gap-x-24 gap-y-40">
           <Labelled title="One slice">
-            <Donut aria-label="Spend, one model" size="sm" slices={[{ id: "gpt-5", label: "gpt-5", value: 84.2 }]} formatValue={money} />
+            <Donut aria-label="Spend, one model" size="sm" slices={[{ id: "gpt-6.2-sol", label: "gpt-6.2-sol", value: 84.2 }]} formatValue={money} />
           </Labelled>
           <Labelled title="Nothing spent">
             <Donut aria-label="Spend, nothing" size="sm" slices={slices.map((s) => ({ ...s, value: 0 }))} formatValue={money} />

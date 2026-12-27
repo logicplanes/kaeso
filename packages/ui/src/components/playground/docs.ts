@@ -240,7 +240,7 @@ export const docs = {
     description:
       "What a model answered, while it arrives and after: its reasoning behind a quiet line, the text as Markdown, the numbers and what one can do with it underneath. A stop, a cut-off or a failure says so in place.",
     props: {
-      "aria-label": 'The response\'s accessible name ("GPT-5 response" in a comparison). Defaults to "Response" in the provider\'s language.',
+      "aria-label": 'The response\'s accessible name ("GPT-6.2 Sol response" in a comparison). Defaults to "Response" in the provider\'s language.',
       defaultReasoningOpen: "Whether the reasoning starts expanded.",
       error:
         'Why the reply failed, shown under "No response" with status "error": the gateway\'s message in the reader\'s language; `code` spans render as code.',

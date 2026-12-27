@@ -113,7 +113,7 @@ const request = (
     <KeyValue
       items={[
         { label: "Status", value: <StatusCode code={200} showText /> },
-        { label: "Model", value: "claude-sonnet-5-5", mono: true, copy: "claude-sonnet-5-5" },
+        { label: "Model", value: "claude-sonnet-5-6", mono: true, copy: "claude-sonnet-5-6" },
         { label: "Key", value: "checkout-web" },
         { label: "Tokens", value: "4,812 in · 612 out" },
         { label: "Cost", value: "$0.023616" },

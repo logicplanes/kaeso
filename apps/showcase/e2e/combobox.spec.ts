@@ -45,7 +45,7 @@ test("a chip reached with the arrow keys shows the keyboard's ring, and its name
   const models = page.getByRole("combobox", { name: "Models" }).first();
   await models.focus();
   await page.keyboard.press("ArrowLeft");
-  const chip = page.getByLabel("claude-haiku-4-5", { exact: true }).first();
+  const chip = page.getByLabel("claude-haiku-5-5", { exact: true }).first();
   await expect(chip).toBeFocused();
   await expect(chip).toHaveCSS("outline-style", "solid");
   const middle = (el: Element) => {

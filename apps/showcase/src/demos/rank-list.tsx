@@ -31,9 +31,9 @@ const model = (provider: string, providerName: string, id: string, name?: string
 const MODELS = [
   { id: "haiku", label: model("anthropic", "Anthropic", "claude-haiku-5-5", "Claude Haiku 5.5"), value: "31,425", secondary: "53%", share: 53, by: 0.2 },
   { id: "embed", label: model("openai", "OpenAI", "text-embedding-3-small"), value: "13,101", secondary: "22%", share: 22, by: 0.12 },
-  { id: "sonnet", label: model("anthropic", "Anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5"), value: "7,911", secondary: "13%", share: 13, by: -0.17 },
+  { id: "sonnet", label: model("anthropic", "Anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6"), value: "7,911", secondary: "13%", share: 13, by: -0.17 },
   { id: "mini", label: model("openai", "OpenAI", "gpt-5.4-mini", "GPT-5.4 mini"), value: "4,672", secondary: "8%", share: 8, by: 0.13 },
-  { id: "sol", label: model("openai", "OpenAI", "gpt-6-sol", "GPT-6 Sol"), value: "2,061", secondary: "4%", share: 4 },
+  { id: "sol", label: model("openai", "OpenAI", "gpt-6.2-sol", "GPT-6.2 Sol"), value: "2,061", secondary: "4%", share: 4 },
 ].map(({ by, ...row }) => ({ ...row, href: `#${row.id}`, change: by === undefined ? "New" : { value: by, better: "none" as const } }));
 
 export function Models() {
@@ -105,7 +105,7 @@ export function Plain() {
         aria-label="Latest requests"
         items={[
           { id: "1", code: 200, name: "Claude Haiku 5.5", at: "2 min ago", took: "1.4 s" },
-          { id: "2", code: 529, name: "Claude Sonnet 5.5", at: "3 min ago", took: "0.2 s" },
+          { id: "2", code: 529, name: "Claude Sonnet 5.6", at: "3 min ago", took: "0.2 s" },
           { id: "3", code: 200, name: "GPT-5.4 mini", at: "5 min ago", took: "3.1 s" },
         ].map(({ id, code, name, at, took }) => ({
           id,

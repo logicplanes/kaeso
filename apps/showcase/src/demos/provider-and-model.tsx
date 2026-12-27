@@ -54,7 +54,7 @@ export const conditions = [
 const RANKING = [
   { provider: "anthropic", model: "claude-haiku-5-5", name: "Claude Haiku 5.5", requests: 31425 },
   { provider: "openai", model: "text-embedding-3-small", requests: 13101 },
-  { provider: "amazon-bedrock", model: "global.anthropic.claude-sonnet-5-5", name: "Claude Sonnet 5.5 (Global)", requests: 7911 },
+  { provider: "amazon-bedrock", model: "global.anthropic.claude-sonnet-5-6", name: "Claude Sonnet 5.6 (Global)", requests: 7911 },
   { provider: "openai", model: "gpt-5.4-mini", name: "GPT-5.4 mini", requests: 4672 },
 ];
 

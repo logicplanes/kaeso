@@ -30,7 +30,7 @@ export function Fluid() {
 export function InlineDemo() {
   return (
     <div className="flex items-center gap-12 text-body text-fg">
-      <span className="mono text-small">gpt-5</span>
+      <span className="mono text-small">gpt-6.2-sol</span>
       <Sparkline aria-label="Requests over 7 days, rising" values={[12, 18, 15, 22, 28, 26, 34]} />
       <span className="tabular">34</span>
     </div>

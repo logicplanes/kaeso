@@ -40,7 +40,7 @@ export const conditions = [
 const requests = makeLogs(40);
 const filterable: Record<string, { value: string; holds: (r: (typeof requests)[number]) => boolean }> = {
   Status: { value: "200", holds: (r) => r.status === 200 },
-  Model: { value: "gpt-5", holds: (r) => r.model === "gpt-5" },
+  Model: { value: "gpt-6.2-sol", holds: (r) => r.model === "gpt-6.2-sol" },
   Key: { value: "checkout-web", holds: (r) => r.key === "checkout-web" },
 };
 

@@ -74,11 +74,11 @@ test("StepDialog from a list keeps the focus in the step it shows, so ⌘Enter s
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("gridcell").first()).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  const row = dialog.getByRole("gridcell", { name: /GPT-5 mini/ });
+  const row = dialog.getByRole("gridcell", { name: /GPT-6 Luna/ });
   await expect(row).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await expect(dialog.getByRole("heading", { name: "Review gpt-5-mini" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Review gpt-6-luna" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Add model" })).toBeFocused();
   await back.focus();
   await page.keyboard.press("Enter");
@@ -109,7 +109,7 @@ test("StepDialog from a list keeps the focus in the step it shows, so ⌘Enter s
   await expect(dialog.getByRole("button", { name: "Add model" })).toBeFocused();
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Added gpt-5", { exact: true })).toBeVisible();
+  await expect(page.getByText("Added gpt-6.2-sol", { exact: true })).toBeVisible();
 });
 
 test("DataTable header sticks while its rows scroll, and follows them sideways", async ({ page }) => {
@@ -238,26 +238,26 @@ test("a secret is copied whole, by its button, from its field and out of the cod
 test("a route is built from the keyboard alone, and the focus stays on it", async ({ page }) => {
   await open(page, "/components/flow-canvas");
   const step = (name: string | RegExp) => pane(page).getByRole("treeitem", { name });
-  await step(/claude-opus-4-1/)
+  await step(/claude-opus-5-6/)
     .first()
     .focus();
   await page.keyboard.press("ArrowDown");
-  await expect(step("Add a fallback to claude-opus-4-1")).toBeFocused();
+  await expect(step("Add a fallback to claude-opus-5-6")).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  await expect(step(/^Model .*claude-opus-4-1/)).toBeFocused();
+  await expect(step(/^Model .*claude-opus-5-6/)).toBeFocused();
   await expect(page.getByRole("menu")).toHaveCount(0);
 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitem", { name: "Try a model" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(step(/^Model .*claude-haiku-4-5/)).toBeFocused();
+  await expect(step(/^Model .*claude-haiku-5-5/)).toBeFocused();
 
   await page.keyboard.press("Shift+F10");
   await expect(page.getByRole("menu")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Remove step" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(step(/^Model .*claude-opus-4-1/)).toBeFocused();
-  await expect(step(/claude-haiku-4-5/)).toHaveCount(0);
+  await expect(step(/^Model .*claude-opus-5-6/)).toBeFocused();
+  await expect(step(/claude-haiku-5-5/)).toHaveCount(0);
 });

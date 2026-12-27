@@ -6,21 +6,21 @@ const nodes = [
   { id: "checkout-web", label: "checkout-web" },
   { id: "checkout-worker", label: "checkout-worker" },
   { id: "ci-runner", label: "ci-runner" },
-  { id: "gpt-5", label: "gpt-5" },
-  { id: "claude-sonnet-4-5", label: "claude-sonnet-4-5" },
-  { id: "gpt-5-mini", label: "gpt-5-mini" },
+  { id: "gpt-6.2-sol", label: "gpt-6.2-sol" },
+  { id: "claude-sonnet-5-6", label: "claude-sonnet-5-6" },
+  { id: "gpt-6-luna", label: "gpt-6-luna" },
   { id: "openai", label: "OpenAI" },
   { id: "anthropic", label: "Anthropic" },
 ];
 const links = [
-  { source: "checkout-web", target: "gpt-5", value: 4200 },
-  { source: "checkout-web", target: "claude-sonnet-4-5", value: 2100 },
-  { source: "checkout-worker", target: "gpt-5-mini", value: 3600 },
-  { source: "checkout-worker", target: "claude-sonnet-4-5", value: 900 },
-  { source: "ci-runner", target: "gpt-5-mini", value: 700 },
-  { source: "gpt-5", target: "openai", value: 4200 },
-  { source: "gpt-5-mini", target: "openai", value: 4300 },
-  { source: "claude-sonnet-4-5", target: "anthropic", value: 3000 },
+  { source: "checkout-web", target: "gpt-6.2-sol", value: 4200 },
+  { source: "checkout-web", target: "claude-sonnet-5-6", value: 2100 },
+  { source: "checkout-worker", target: "gpt-6-luna", value: 3600 },
+  { source: "checkout-worker", target: "claude-sonnet-5-6", value: 900 },
+  { source: "ci-runner", target: "gpt-6-luna", value: 700 },
+  { source: "gpt-6.2-sol", target: "openai", value: 4200 },
+  { source: "gpt-6-luna", target: "openai", value: 4300 },
+  { source: "claude-sonnet-5-6", target: "anthropic", value: 3000 },
 ];
 
 export const meta = {

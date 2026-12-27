@@ -54,12 +54,12 @@ export const conditions = [
 export function Created() {
   return (
     <Dialog inline size="lg" title="Key created" description="Kaeso keeps only a hash of it, so nobody can look it up later." footer={<Button>Done</Button>}>
-      <SecretReveal secret={SECRET} name="checkout-web" baseUrl={URL} model="gpt-5-mini" />
+      <SecretReveal secret={SECRET} name="checkout-web" baseUrl={URL} model="gpt-6-luna" />
     </Dialog>
   );
 }
 export function Key() {
-  return <SecretReveal secret={SECRET} name="checkout-web" baseUrl={URL} model="gpt-5-mini" />;
+  return <SecretReveal secret={SECRET} name="checkout-web" baseUrl={URL} model="gpt-6-luna" />;
 }
 export function Client() {
   return <SecretReveal secret={SECRET} name="Claude Code" snippets={client} />;

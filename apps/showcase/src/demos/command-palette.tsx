@@ -25,7 +25,7 @@ const groups: CommandGroup[] = [
     label: "Recent",
     items: [
       { id: "recent-key", label: keys[0]!.name, icon: icons.key, hint: "Key" },
-      { id: "recent-model", label: "Claude Sonnet 4.5", icon: icons.model, hint: "Model" },
+      { id: "recent-model", label: "Claude Sonnet 5.6", icon: icons.model, hint: "Model" },
       { id: "recent-project", label: projects[1]!.name, icon: icons.project, hint: "Project" },
     ],
   },

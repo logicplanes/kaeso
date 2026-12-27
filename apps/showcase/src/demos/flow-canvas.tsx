@@ -24,7 +24,7 @@ export const meta = {
   ],
   a11y: [
     "The route is a named tree: each step is a tree item with its level and position among its branches, and the tree's description lists the keys.",
-    "Every connection is also written out for screen readers, such as “gpt-5 to claude-sonnet-4-5, Fallback” or “x-plan is paid to gpt-5, Then”.",
+    "Every connection is also written out for screen readers, such as “gpt-6.2-sol to claude-sonnet-5-6, Fallback” or “x-plan is paid to gpt-6.2-sol, Then”.",
     "A step's status is a word, never a color alone: a removed model says so, a sent request's answer reads “529 Overloaded” or “200 OK”, and the tree is marked busy while the request is on its way.",
     "The focus stays in the route: on a step just added, or on the one above a step just removed.",
     "The buttons on the lines are for the pointer; from the keyboard, a step's actions (Shift F10) carry the same choices.",
@@ -66,7 +66,7 @@ type Step =
 
 let next = 100;
 type ModelStep = Extract<Step, { type: "model" }>;
-const fresh = (provider = "anthropic", model = "claude-haiku-4-5"): ModelStep => ({ id: `s${next++}`, type: "model", provider, model });
+const fresh = (provider = "anthropic", model = "claude-haiku-5-5"): ModelStep => ({ id: `s${next++}`, type: "model", provider, model });
 
 function toNode(step: Step): FlowCanvasNode {
   if (step.type === "model")
@@ -122,14 +122,14 @@ const basic: Step = {
   id: "s1",
   type: "condition",
   rule: "x-plan is paid",
-  matched: { id: "s2", type: "model", provider: "anthropic", model: "claude-opus-4-1" },
-  otherwise: { id: "s3", type: "model", provider: "openai", model: "gpt-5-mini" },
+  matched: { id: "s2", type: "model", provider: "anthropic", model: "claude-opus-5-6" },
+  otherwise: { id: "s3", type: "model", provider: "openai", model: "gpt-6-luna" },
 };
 
 function edit(step: Step, edge: string, insert: boolean, kind: "model" | "condition" | "split"): Step {
   const wrap = (s: Step): Step =>
     kind === "model"
-      ? { ...fresh("openai", "gpt-5"), fallback: s }
+      ? { ...fresh("openai", "gpt-6.2-sol"), fallback: s }
       : kind === "condition"
         ? { id: `s${next++}`, type: "condition", rule: "Uses images", matched: s, otherwise: fresh() }
         : {
@@ -173,15 +173,15 @@ const support: Step = {
     id: "t2",
     type: "model",
     provider: "anthropic",
-    model: "claude-sonnet-4-5",
-    fallback: { id: "t3", type: "model", provider: "openai", model: "gpt-5" },
+    model: "claude-sonnet-5-6",
+    fallback: { id: "t3", type: "model", provider: "openai", model: "gpt-6.2-sol" },
   },
   otherwise: {
     id: "t4",
     type: "split",
     branches: [
-      { weight: 80, step: { id: "t5", type: "model", provider: "openai", model: "gpt-5-mini" } },
-      { weight: 20, step: { id: "t6", type: "model", provider: "anthropic", model: "claude-haiku-4-5" } },
+      { weight: 80, step: { id: "t5", type: "model", provider: "openai", model: "gpt-6-luna" } },
+      { weight: 20, step: { id: "t6", type: "model", provider: "anthropic", model: "claude-haiku-5-5" } },
     ],
   },
 };
@@ -374,8 +374,8 @@ export function Large() {
     type: "condition",
     rule: "Input over 100,000 tokens",
     matched: chain("l2", [
-      ["anthropic", "claude-sonnet-4-5"],
-      ["openai", "gpt-5"],
+      ["anthropic", "claude-sonnet-5-6"],
+      ["openai", "gpt-6.2-sol"],
     ]),
     otherwise: {
       id: "l3",
@@ -384,8 +384,8 @@ export function Large() {
         {
           weight: 70,
           step: chain("l4", [
-            ["openai", "gpt-5-mini"],
-            ["anthropic", "claude-haiku-4-5"],
+            ["openai", "gpt-6-luna"],
+            ["anthropic", "claude-haiku-5-5"],
             ["groq", "llama-3.3-70b-versatile"],
           ]),
         },

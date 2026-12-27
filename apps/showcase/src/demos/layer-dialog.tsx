@@ -126,7 +126,7 @@ export function Wizard() {
   );
 }
 export function States() {
-  const m = models.find((x) => x.model === "gpt-5-mini")!;
+  const m = models.find((x) => x.model === "gpt-6-luna")!;
   const layers = [
     {
       title: "Add model",

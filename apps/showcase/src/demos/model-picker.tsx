@@ -18,7 +18,7 @@ const catalogue: ModelPickerOption[] = [
     value: "bedrock-haiku",
     provider: "amazon-bedrock",
     model: "anthropic.claude-haiku-4-5-v1:0",
-    name: "Claude Haiku 4.5",
+    name: "Claude Haiku 5.5",
     context: 200_000,
     price: "$1.1 / $5.5",
   },

@@ -153,7 +153,7 @@ export function Quiet() {
         ]}
         defaultValue="mon"
       />
-      <Select appearance="header" size="sm" aria-label="Model" options={longList.slice(0, 5)} defaultValue="gpt-5" />
+      <Select appearance="header" size="sm" aria-label="Model" options={longList.slice(0, 5)} defaultValue="gpt-6.2-sol" />
     </div>
   );
 }
@@ -193,15 +193,15 @@ export function Saving() {
   );
 }
 const longList: SelectOption[] = [
-  { value: "gpt-5", label: "GPT-5", group: "OpenAI" },
-  { value: "gpt-5-mini", label: "GPT-5 mini", group: "OpenAI" },
-  { value: "gpt-5-nano", label: "GPT-5 nano", group: "OpenAI" },
+  { value: "gpt-6.2-sol", label: "GPT-6.2 Sol", group: "OpenAI" },
+  { value: "gpt-6-luna", label: "GPT-6 Luna", group: "OpenAI" },
+  { value: "gpt-6.1-terra", label: "GPT-6.1 Terra", group: "OpenAI" },
   { value: "gpt-4.1", label: "GPT-4.1", group: "OpenAI" },
   { value: "o3", label: "o3", group: "OpenAI" },
   { value: "o4-mini", label: "o4-mini", group: "OpenAI" },
-  { value: "claude-opus-4-1", label: "Claude Opus 4.1", group: "Anthropic" },
-  { value: "claude-sonnet-4-5", label: "Claude Sonnet 4.5", group: "Anthropic" },
-  { value: "claude-haiku-4-5", label: "Claude Haiku 4.5", group: "Anthropic" },
+  { value: "claude-opus-5-6", label: "Claude Opus 5.6", group: "Anthropic" },
+  { value: "claude-sonnet-5-6", label: "Claude Sonnet 5.6", group: "Anthropic" },
+  { value: "claude-haiku-5-5", label: "Claude Haiku 5.5", group: "Anthropic" },
   { value: "claude-3-5-haiku", label: "Claude Haiku 3.5 (retired on 19 February 2026)", group: "Anthropic", disabled: true },
   { value: "deepseek-chat", label: "DeepSeek V3.2", group: "DeepSeek" },
   { value: "deepseek-reasoner", label: "DeepSeek V3.2 Reasoner, with thinking turned on for every request", group: "DeepSeek" },

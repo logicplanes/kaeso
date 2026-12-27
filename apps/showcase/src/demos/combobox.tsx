@@ -151,7 +151,7 @@ export const conditions = [
 export function Several() {
   return (
     <div className="w-240">
-      <Combobox multiple label="Models" options={options} placeholder="Add a model" defaultValue={["gpt-5-mini", "claude-haiku-4-5"]} />
+      <Combobox multiple label="Models" options={options} placeholder="Add a model" defaultValue={["gpt-6-luna", "claude-haiku-5-5"]} />
     </div>
   );
 }
@@ -240,7 +240,7 @@ export function States() {
         render={(k, p) => (
           <div className="w-200">
             {k.id === "several" ? (
-              <Combobox multiple aria-label="Models" options={options} defaultValue={["gpt-5"]} {...p} />
+              <Combobox multiple aria-label="Models" options={options} defaultValue={["gpt-6.2-sol"]} {...p} />
             ) : (
               <Combobox aria-label="Member" options={people} placeholder="Any member" defaultValue={k.id === "chosen" ? "usr_lin" : null} {...p} />
             )}
@@ -256,7 +256,7 @@ export function States() {
             <Combobox key={size} aria-label={`No member, ${size}`} size={size} options={people} placeholder="Choose a member" />
           ))}
           {sizes.map((size) => (
-            <Combobox key={size} multiple aria-label={`Models, ${size}`} size={size} options={options} placeholder="Add" defaultValue={["gpt-5"]} />
+            <Combobox key={size} multiple aria-label={`Models, ${size}`} size={size} options={options} placeholder="Add" defaultValue={["gpt-6.2-sol"]} />
           ))}
         </div>
       </StateSection>
@@ -279,7 +279,7 @@ export function States() {
             ]}
             defaultValue={["checkout", "support", "long"]}
           />
-          <Combobox multiple aria-label="Models, read only" options={options} defaultValue={["gpt-5", "gpt-5-mini"]} readOnly />
+          <Combobox multiple aria-label="Models, read only" options={options} defaultValue={["gpt-6.2-sol", "gpt-6-luna"]} readOnly />
           <Combobox freeText aria-label="Path" options={paths} defaultValue="v1/responses" error="Start the path with a slash: /v1/responses." />
         </div>
       </StateSection>

@@ -166,7 +166,7 @@ export function States() {
             label="Request body"
             mono
             defaultValue={
-              '{\n  "model": "gpt-5",\n  "input": "Write one sentence about gateways.",\n  "metadata": {\n    "team": "checkout",\n    "env": "production",\n    "region": "eu-west-1",\n    "owner": "lin@northwind.example",\n    "ticket": "OPS-2214"\n  }\n}'
+              '{\n  "model": "gpt-6.2-sol",\n  "input": "Write one sentence about gateways.",\n  "metadata": {\n    "team": "checkout",\n    "env": "production",\n    "region": "eu-west-1",\n    "owner": "lin@northwind.example",\n    "ticket": "OPS-2214"\n  }\n}'
             }
           />
           <Textarea label="System prompt" layout="horizontal" description="Sent before every message." defaultValue="You help customers finish checkout." />

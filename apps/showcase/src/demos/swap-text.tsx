@@ -42,9 +42,9 @@ export function AlignStart() {
   return (
     <div className="flex flex-col gap-8 text-body">
       {[
-        { status: "Streaming", model: "gpt-5-mini" },
-        { status: "Done", model: "claude-sonnet-4-5" },
-        { status: "Failed", model: "gpt-4.1-nano" },
+        { status: "Streaming", model: "gpt-6-luna" },
+        { status: "Done", model: "claude-sonnet-5-6" },
+        { status: "Failed", model: "gpt-6.1-terra" },
       ].map((row) => (
         <div key={row.model} className="flex items-center gap-12">
           <SwapText reserve={STATUSES} align="start" className="font-medium text-fg">

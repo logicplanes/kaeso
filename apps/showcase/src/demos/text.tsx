@@ -132,7 +132,7 @@ export function TitleLarge() {
   return <Text variant="title-lg">Notifications</Text>;
 }
 export function Mono() {
-  return <Text mono>claude-sonnet-5-5</Text>;
+  return <Text mono>claude-sonnet-5-6</Text>;
 }
 export function Tabular() {
   return (

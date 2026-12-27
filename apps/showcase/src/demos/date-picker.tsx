@@ -42,7 +42,7 @@ export function Single() {
 const events = [
   { id: "1", title: "Ada Okafor created the key checkout-web", day: new Date(2027, 0, 12), meta: "12 Jan 2027" },
   { id: "2", title: "Lin Park changed the budget of Checkout assistant", day: new Date(2027, 0, 4), meta: "4 Jan 2027" },
-  { id: "3", title: "Tomás Ruiz added the model claude-haiku-4-5", day: new Date(2026, 11, 30), meta: "30 Dec 2026" },
+  { id: "3", title: "Tomás Ruiz added the model claude-haiku-5-5", day: new Date(2026, 11, 30), meta: "30 Dec 2026" },
   { id: "4", title: "Mira Sato turned off request content", day: new Date(2026, 11, 14), meta: "14 Dec 2026" },
 ];
 export function InABar() {

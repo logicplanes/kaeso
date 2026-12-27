@@ -89,7 +89,7 @@ export const conditions = [
 export function Search() {
   return (
     <div className="w-240">
-      <Input type="search" size="sm" aria-label="Search logs" defaultValue="gpt-5" />
+      <Input type="search" size="sm" aria-label="Search logs" defaultValue="gpt-6.2-sol" />
     </div>
   );
 }
@@ -218,9 +218,9 @@ function SearchStates() {
               type="search"
               size="sm"
               aria-label="Search logs"
-              placeholder="gpt-5, req_01…"
+              placeholder="gpt-6.2-sol, req_01…"
               shortcut={["mod", "k"]}
-              {...(k.id === "filled" ? { defaultValue: "gpt-5" } : {})}
+              {...(k.id === "filled" ? { defaultValue: "gpt-6.2-sol" } : {})}
               {...p}
             />
           </div>
@@ -229,7 +229,7 @@ function SearchStates() {
       <StateSection title="Search sizes">
         <div className="flex w-240 flex-col gap-12">
           {(["sm", "md", "lg", "xl"] as const).map((s) => (
-            <Input type="search" key={s} size={s} aria-label={`Search, ${s}`} placeholder="gpt-5, req_01…" />
+            <Input type="search" key={s} size={s} aria-label={`Search, ${s}`} placeholder="gpt-6.2-sol, req_01…" />
           ))}
         </div>
       </StateSection>
