@@ -231,7 +231,8 @@ test("a Markdown system prompt reads as Markdown, and Show raw shows it as sent"
 
   await sheet.getByRole("switch", { name: "Show raw" }).click();
   await expect(sheet.getByRole("heading", { name: "Harness" })).toBeHidden();
-  await expect(sheet.getByText(/# Harness\\n\s+\\n\s+- Read the order\\n\s+- Answer in `one` line/)).toBeVisible();
+  // After a written \n the line really breaks, which only the row's name says as a space.
+  await expect(sheet.getByRole("treeitem", { name: /# Harness\\n\s+\\n\s+- Read the order\\n\s+- Answer in `one` line/ }).last()).toBeVisible();
 });
 
 test("a session a source only reports can't be stopped, and a stop of a mixed session reaches only Kaeso's requests", async ({ page }) => {

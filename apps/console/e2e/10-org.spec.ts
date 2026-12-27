@@ -93,7 +93,7 @@ test("invites: the dialog opens empty after a cancelled or a sent invitation", a
   await invite.click();
   await emails.fill("fresh@example.com");
   await emails.press("Enter");
-  await expect(dialog.getByText("fresh@example.com")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Change fresh@example.com" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("alertdialog", { name: "Close without saving?" }).getByRole("button", { name: "Close without saving" }).click();
   await expect(dialog).toBeHidden();
@@ -101,7 +101,7 @@ test("invites: the dialog opens empty after a cancelled or a sent invitation", a
   await invite.click();
   await expect(dialog).toBeVisible();
   await expect(emails).toHaveValue("");
-  await expect(dialog.getByText("fresh@example.com")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Change fresh@example.com" })).toHaveCount(0);
   await emails.fill("fresh@example.com");
   await emails.press("Enter");
   await submitSteps(dialog, "Send invitation");
@@ -111,7 +111,7 @@ test("invites: the dialog opens empty after a cancelled or a sent invitation", a
   await invite.click();
   await expect(dialog).toBeVisible();
   await expect(emails).toHaveValue("");
-  await expect(dialog.getByText("fresh@example.com")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Change fresh@example.com" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Send invitation" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
