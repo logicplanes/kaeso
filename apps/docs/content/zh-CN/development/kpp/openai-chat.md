@@ -268,6 +268,7 @@ Chat 服务商自身的流也得到同样的形式，不论服务商把用量放
 | `code` `content_policy_violation`、`content_filter`、`bio_policy`、`cyber_policy`、`misalignment_policy_violation` 或 `image_content_policy_violation` | `ContentFiltered` | 400 `invalid_request_error`，code `content_policy_violation` |
 | `code` `400003`、`400004` 或 `451001`（Tencent TokenHub） | `ContextTooLong`、`NotFound` 或 `ContentFiltered` | 与这些类别相同 |
 | 400、409、422 | `InvalidRequest`（编码时还有 `Unsupported`） | 400 `invalid_request_error` |
+| `code` `missing_scope`, `insufficient_permissions`；401 且没有 `code`，消息以 `You have insufficient permissions for this operation. Missing scopes: ` 开头 | `PermissionDenied` | 403 `request_forbidden` |
 | 401 | `Authentication` | 401 `invalid_request_error` |
 | 402 | `Billing` | 429 `insufficient_quota`，code `insufficient_quota` |
 | 403 | `PermissionDenied` | 403 `request_forbidden` |

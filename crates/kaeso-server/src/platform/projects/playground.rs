@@ -504,9 +504,15 @@ fn from_provider(e: &KppError) -> ApiError {
                 .into(),
             param: e.param.clone(),
         },
-        ErrorKind::Authentication | ErrorKind::PermissionDenied => provider_error(
+        ErrorKind::Authentication => provider_error(
             StatusCode::BAD_GATEWAY,
             "The provider refused the project's provider key; an org admin can replace it.",
+            e,
+        ),
+        // The key works and may not make this request, so another one is not the way out.
+        ErrorKind::PermissionDenied => provider_error(
+            StatusCode::BAD_GATEWAY,
+            "The provider doesn't allow this request with the project's key; an org admin can check it.",
             e,
         ),
         ErrorKind::Billing => provider_error(
@@ -776,6 +782,7 @@ mod tests {
     fn provider_failures_are_provider_errors_with_their_status() {
         let cases = [
             (ErrorKind::Authentication, 502),
+            (ErrorKind::PermissionDenied, 502),
             (ErrorKind::Billing, 502),
             (ErrorKind::RateLimited, 429),
             (ErrorKind::Overloaded, 503),

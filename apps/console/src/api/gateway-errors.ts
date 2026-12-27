@@ -1375,6 +1375,9 @@ const messages = (): Rule[] => [
   rule("errors.providerInvalid", () => t("errors.providerInvalid", "The provider refused the request as invalid; check the model's settings.")),
   rule("errors.providerNotFound", () => t("errors.providerNotFound", "The provider did not find something the request names; check the model and its ids.")),
   rule("errors.providerKeyRefused", () => t("errors.providerKeyRefused", "The provider refused the project's provider key; an org admin can replace it.")),
+  rule("errors.providerKeyNotAllowed", () =>
+    t("errors.providerKeyNotAllowed", "The provider doesn't allow this request with the project's key; an org admin can check it."),
+  ),
   rule("errors.providerBilling", () => t("errors.providerBilling", "The provider refused the request for billing reasons; check the provider account.")),
   rule("errors.providerRateLimited", () => t("errors.providerRateLimited", "The provider is rate limiting the provider key; try again shortly.")),
   rule("errors.providerOverloaded", () => t("errors.providerOverloaded", "The provider is overloaded right now; try again shortly.")),

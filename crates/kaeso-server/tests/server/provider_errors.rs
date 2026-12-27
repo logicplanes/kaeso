@@ -76,6 +76,12 @@ async fn a_refused_provider_key_is_a_provider_error_in_every_format() {
         ("claude-haiku-4-5", "billing", ACCOUNT_REFUSED),
         ("gpt-4o", "invalid-api-key-401", KEY_REFUSED),
         ("gpt-4o", "unsupported-region-403", PERMISSION_REFUSED),
+        ("gpt-4o", "missing-scope-401", PERMISSION_REFUSED),
+        (
+            "gpt-4o",
+            "missing-scope-without-code-401",
+            PERMISSION_REFUSED,
+        ),
         ("gpt-4o", "insufficient-quota-429", ACCOUNT_REFUSED),
     ] {
         for app in APPS {
@@ -115,6 +121,24 @@ async fn the_request_log_keeps_the_providers_answer_without_key_fragments() {
         "{logged}"
     );
     assert!(!logged.contains("Ab1x"), "{logged}");
+}
+
+// OpenAI answers a key without the right for an endpoint with 401, as it does a wrong key. The
+// request log's "Replace it" stands on `authentication`, and another key isn't the way out here.
+#[tokio::test]
+async fn the_request_log_tells_a_missing_right_from_a_refused_key() {
+    let env = env().await;
+    let r = ask(&env, App::Responses, "gpt-4o", "missing-scope-401", false).await;
+    assert_eq!(r.status, StatusCode::BAD_GATEWAY);
+    common::eventually("the request is recorded", || async {
+        !env.capture.all().is_empty()
+    })
+    .await;
+    let o = env.capture.all().pop().unwrap();
+    assert_eq!(o.status, 502);
+    assert_eq!(o.error_kind.as_deref(), Some("permission_denied"));
+    let said = o.error_message.unwrap();
+    assert!(said.contains("Missing scopes: model.request."), "{said}");
 }
 
 #[tokio::test]

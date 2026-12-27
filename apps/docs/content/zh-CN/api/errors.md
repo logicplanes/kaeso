@@ -453,7 +453,7 @@ OpenAI 和 Anthropic 的 SDK，以及基于它们构建的编程智能体，会�
 
 被拒绝的服务商密钥是安装的问题，而不是应用的问题。服务商的 401、402 或 403 会让 SDK 报告 Kaeso 密钥错误。服务商的消息还可能包含服务商密钥的片段或服务商的组织 ID。
 
-因此，应用收到的是一个服务商错误，消息为“The provider refused this project's provider key. Ask an organization admin to check it under Providers.”，或带有“for billing or quota reasons”的同一消息。服务商返回 403 时，密钥本身可用，只是不能发出此请求，消息为“The provider doesn't allow this request with this project's provider key, for example for this model, plan or region. Ask an organization admin to check it under Providers.”组织管理员可在**服务商**下检查该密钥。
+因此，应用收到的是一个服务商错误，消息为“The provider refused this project's provider key. Ask an organization admin to check it under Providers.”，或带有“for billing or quota reasons”的同一消息。密钥可用但不能发出此请求时（服务商返回 403；对于缺少所需权限的受限密钥，OpenAI 返回 401），消息为“The provider doesn't allow this request with this project's provider key, for example for this model, plan or region. Ask an organization admin to check it under Providers.”组织管理员可在**服务商**下检查该密钥。
 
 请求日志会保存服务商自己的消息，其中看起来像密钥、项目 ID 或组织 ID 的内容会替换为 `[redacted]`。只有在项目或别名的某个步骤设置了重试时，Kaeso 才会把请求再次发给其模型；当某个密钥被拒绝、额度用尽或达到速率限制时，请求会转到项目中该服务商的下一个密钥（[回退](../concepts/alias-routes.md#回退)、[服务商密钥](../console/provider-keys.md#选择项目使用的密钥)）。SDK 会在错误允许时自行重试。
 

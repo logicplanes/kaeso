@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use super::DIALECT;
 use super::wire::ErrorResponse;
 use crate::codec::{EncodedError, HeaderList, parse_retry_after};
-use crate::openai_responses::error::{kind_for, wire_for_kind};
+use crate::openai_responses::error::{kind_for, kind_of, wire_for_kind};
 use crate::wire::{Ext, Short};
 
 pub(crate) fn decode_error(status: u16, headers: &HeaderList, body: &[u8]) -> KppError {
@@ -85,10 +85,11 @@ pub(crate) fn decode_body(status: Option<u16>, body: &[u8]) -> KppError {
     let body = &parsed.known.error.known;
     let code = body.code.as_ref().and_then(Value::as_str);
     let ty = body.ty.as_deref();
-    let kind = kind_for(
+    let kind = kind_of(
         status.or_else(|| http_status_code(body.code.as_ref())),
         ty,
         code,
+        body.message.as_deref(),
     );
     let message = body
         .message

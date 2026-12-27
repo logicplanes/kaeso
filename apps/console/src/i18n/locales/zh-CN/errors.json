@@ -363,6 +363,7 @@
   "errors.providerBilling": "服务商因账单原因拒绝了该请求，请检查服务商账户。",
   "errors.providerFailed": "服务商未能响应，请稍后重试。",
   "errors.providerInvalid": "服务商以请求无效为由拒绝了该请求，请检查模型设置。",
+  "errors.providerKeyNotAllowed": "服务商不允许使用项目的密钥发出此请求，组织管理员可以检查该密钥。",
   "errors.providerKeyRefused": "服务商拒绝了项目的服务商密钥，组织管理员可以更换。",
   "errors.providerKeyUnavailable": "Kaeso 暂时无法加载项目的服务商密钥，请稍后重试。",
   "errors.providerIdForm": "`provider` 必须是服务商 ID，例如 `openai`。",

@@ -268,6 +268,7 @@ Der Fehler-Body ist `{error: {message, type, param, code}}`.
 | `code` `content_policy_violation`, `content_filter`, `bio_policy`, `cyber_policy`, `misalignment_policy_violation` oder `image_content_policy_violation` | `ContentFiltered` | 400 `invalid_request_error`, Code `content_policy_violation` |
 | `code` `400003`, `400004` oder `451001` (Tencent TokenHub) | `ContextTooLong`, `NotFound` oder `ContentFiltered` | wie bei diesen Arten |
 | 400, 409, 422 | `InvalidRequest` (und `Unsupported` beim Kodieren) | 400 `invalid_request_error` |
+| `code` `missing_scope`, `insufficient_permissions`; 401 ohne `code`, dessen Meldung mit `You have insufficient permissions for this operation. Missing scopes: ` beginnt | `PermissionDenied` | 403 `request_forbidden` |
 | 401 | `Authentication` | 401 `invalid_request_error` |
 | 402 | `Billing` | 429 `insufficient_quota`, code `insufficient_quota` |
 | 403 | `PermissionDenied` | 403 `request_forbidden` |

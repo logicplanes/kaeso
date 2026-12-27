@@ -43,9 +43,16 @@ const BILLING: &[&str] = &[
     "spend_limit_reached",
 ];
 
+// How OpenAI opens its 401 for a key that works but lacks the right for the endpoint, such as a
+// restricted key without Model capabilities. OpenAI's own CLI reads this opening and the two codes
+// in `kind_for_code` (openai/openai-cli v1.65.0 `internal/app/api_permission_errors.go`).
+const MISSING_SCOPES: &str =
+    "You have insufficient permissions for this operation. Missing scopes: ";
+
 pub(crate) fn kind_for_code(code: &str) -> Option<ErrorKind> {
     Some(match code {
         "context_length_exceeded" => ErrorKind::ContextTooLong,
+        "missing_scope" | "insufficient_permissions" => ErrorKind::PermissionDenied,
         c if BILLING.contains(&c) => ErrorKind::Billing,
         "server_is_overloaded" | "service_unavailable_error" | "engine_overloaded_error" => {
             ErrorKind::Overloaded
@@ -117,6 +124,23 @@ pub(crate) fn kind_for(status: Option<u16>, ty: Option<&str>, code: Option<&str>
     }
 }
 
+/// The kind of an error with a message. The message counts only for OpenAI's 401 for a missing
+/// right where it comes without a code; a code always goes before it.
+pub(crate) fn kind_of(
+    status: Option<u16>,
+    ty: Option<&str>,
+    code: Option<&str>,
+    message: Option<&str>,
+) -> ErrorKind {
+    if status == Some(401)
+        && code.is_none()
+        && message.is_some_and(|m| m.starts_with(MISSING_SCOPES))
+    {
+        return ErrorKind::PermissionDenied;
+    }
+    kind_for(status, ty, code)
+}
+
 pub(crate) fn decode(
     dialect: DialectId,
     status: u16,
@@ -131,7 +155,7 @@ pub(crate) fn decode(
     let mut err = match parsed {
         Some(ErrorResponse { error: e }) => {
             let code = e.code.as_ref().and_then(Value::as_str);
-            let kind = kind_for(Some(status), e.ty.as_deref(), code);
+            let kind = kind_of(Some(status), e.ty.as_deref(), code, e.message.as_deref());
             let message = e.message.filter(|m| !m.is_empty()).unwrap_or_else(|| {
                 format!("The provider returned HTTP {status} without a message.")
             });
@@ -252,7 +276,8 @@ pub(crate) fn encode(err: &KppError) -> EncodedError {
                     Some(Ok(e)) => {
                         let code = e.code.as_ref().and_then(Value::as_str);
                         let status = err.status.unwrap_or(kind_status);
-                        kind_for(Some(status), e.ty.as_deref(), code) == err.kind
+                        kind_of(Some(status), e.ty.as_deref(), code, e.message.as_deref())
+                            == err.kind
                             && e.message.as_deref() == Some(err.message.as_str())
                     }
                     _ => false,
@@ -412,6 +437,63 @@ mod tests {
         assert_eq!(e.kind, ErrorKind::RateLimited);
         let e = decode(D, 401, &HeaderList::new(), b"<html>Unauthorized</html>");
         assert_eq!(e.kind, ErrorKind::Authentication);
+    }
+
+    #[test]
+    fn a_missing_right_is_no_refused_key_and_a_code_goes_before_the_message() {
+        let of = |status: u16, code: Value, message: &str| {
+            let body = json!({"error": {"message": message, "type": "invalid_request_error", "param": null, "code": code}});
+            let body = serde_json::to_vec(&body).unwrap();
+            let e = decode(D, status, &HeaderList::new(), &body);
+            let sent = encode(&e);
+            assert_eq!(
+                (sent.status, sent.body),
+                (status, body),
+                "replayed as it came"
+            );
+            e.kind
+        };
+        let missing = format!("{MISSING_SCOPES}model.request. Check your role.");
+        for (status, code, message, kind) in [
+            (
+                401,
+                json!("missing_scope"),
+                "Any words",
+                ErrorKind::PermissionDenied,
+            ),
+            (
+                401,
+                json!("insufficient_permissions"),
+                "Any words",
+                ErrorKind::PermissionDenied,
+            ),
+            (401, Value::Null, &*missing, ErrorKind::PermissionDenied),
+            (403, Value::Null, &*missing, ErrorKind::PermissionDenied),
+            (
+                401,
+                json!("invalid_api_key"),
+                &*missing,
+                ErrorKind::Authentication,
+            ),
+            (
+                401,
+                Value::Null,
+                "Missing scopes: model.request",
+                ErrorKind::Authentication,
+            ),
+            (
+                401,
+                Value::Null,
+                "Incorrect API key provided: sk-…",
+                ErrorKind::Authentication,
+            ),
+        ] {
+            assert_eq!(
+                of(status, code.clone(), message),
+                kind,
+                "{status} {code} {message}"
+            );
+        }
     }
 
     #[test]

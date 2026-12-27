@@ -48,6 +48,8 @@ export type Mode = PlaygroundModel["mode"];
 
 /** What the gateway says when a provider turned the project's key down. */
 export const KEY_REFUSED = "The provider refused the project's provider key; an org admin can replace it.";
+/** What it says when the key works, but may not make this request. */
+export const KEY_NOT_ALLOWED = "The provider doesn't allow this request with the project's key; an org admin can check it.";
 
 export const newResponse = (startedAt: number): ResponseState => ({
   status: "waiting",
@@ -220,7 +222,7 @@ export function historyItems(turns: readonly Turn[]): InputItem[] {
 /** A reply that failed before it began, or whose connection broke. */
 export const failedWith = (state: ResponseState, e: unknown, now: number): ResponseState =>
   isApiError(e)
-    ? { ...endResponse(state, "failed", now, e.message, e.requestId), ...(e.said === KEY_REFUSED ? { keyRefused: true } : {}) }
+    ? { ...endResponse(state, "failed", now, e.message, e.requestId), ...(e.said === KEY_REFUSED || e.said === KEY_NOT_ALLOWED ? { keyRefused: true } : {}) }
     : endResponse(state, "failed", now, t("playground.connectionClosed", "The connection closed before the reply finished. Try again."));
 
 // Someone who can open the request log gets a link instead of the id in the message.
