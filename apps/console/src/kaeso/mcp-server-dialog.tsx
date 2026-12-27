@@ -6,7 +6,6 @@ import {
   Button,
   Checkbox,
   CheckboxGroup,
-  Code,
   Input,
   KeyValue,
   Link,
@@ -248,7 +247,6 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
           ? t("orgHome.mcp.clientNeeded", "Paste the client id")
           : t("orgHome.mcp.signInFirst", "Sign in first")
         : undefined;
-  const connectedWord = connected ? connectionWord(connected) : null;
   const signInStep: DialogStep = {
     id: "sign-in",
     title: t("orgHome.mcp.signInTitle", "How does Kaeso sign in?"),
@@ -341,8 +339,10 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
                 />
               </>
             )}
-            {connectedWord ? (
-              <Status tone={connectedWord.tone}>{connectedWord.label}</Status>
+            {connected ? (
+              <Status tone="success" icon={icons.success}>
+                {connectionWord(connected).label}
+              </Status>
             ) : (
               <Button
                 leadingIcon={icons.openExternal}
@@ -390,7 +390,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
             items={choices.map((c) => ({
               id: c.name,
               textValue: c.name,
-              title: <Code>{c.name}</Code>,
+              title: <Text mono>{c.name}</Text>,
               subtitle: c.title || c.description || undefined,
               ...(hint(c.annotations, "destructiveHint") ? { meta: <Badge tone="warning">{t("orgHome.mcp.destructive", "Destructive")}</Badge> } : {}),
             }))}

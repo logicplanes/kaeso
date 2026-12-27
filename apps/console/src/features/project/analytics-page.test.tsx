@@ -92,7 +92,7 @@ describe("AnalyticsPage", () => {
         .map((h) => h.textContent),
     ).toEqual(headers);
     expect(within(table).getByText("Claude Sonnet 4.5")).toHaveClass("line-clamp-2");
-    expect(within(table).getByText("claude-sonnet-4-5")).toBeInTheDocument();
+    expect(within(table).queryByText("claude-sonnet-4-5")).toBeNull();
   });
 
   it("gives the model the room the number columns leave, each wide enough for its header and its widest usual value", async () => {
@@ -1361,15 +1361,15 @@ describe("the analytics views", () => {
     expect(["new up down", "down up new"]).toContain(order().join(" "));
   });
 
-  it("on a phone, puts a model's id under its name", async () => {
+  it("on a phone, puts an id that says more than the name under it", async () => {
     onPhone();
     signedIn();
-    projectData({ models: [catalogueModel()] });
-    usage({ model: [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 12 })] });
+    projectData({ models: [catalogueModel({ model_id: "claude-sonnet-4-5-20250929" })] });
+    usage({ model: [usageRow({ key: "anthropic/claude-sonnet-4-5-20250929", requests: 12 })] });
     await renderApp(projectPath(`analytics/models?${PERIOD}`));
     const table = await screen.findByRole("grid", { name: "Models in the period" });
     await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
-    expect(within(table).getByText("claude-sonnet-4-5").parentElement).toBe(within(table).getByText("Claude Sonnet 4.5").parentElement);
+    expect(within(table).getByText("claude-sonnet-4-5-20250929").parentElement).toBe(within(table).getByText("Claude Sonnet 4.5").parentElement);
   });
 
   it("keeps the period and the breakdown's grouping when it moves between views", async () => {

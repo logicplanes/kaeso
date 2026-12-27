@@ -42,6 +42,7 @@ const WITHOUT_REF = new Map([
   ["src/utils/inset.tsx#RaisedContent", "a context provider around its children"],
   ["src/utils/inset.tsx#PlateContent", "a context provider around its children"],
   ["src/utils/portal-context.tsx#PortalContainer", "a context provider; its host element is a mount point after the children, not a root around them"],
+  ["src/components/code/code.tsx#CodeText", "a sentence's words and its code, without an element around them"],
   ["src/components/tooltip/tooltip-provider.tsx#TooltipProvider", "a context provider around its children"],
   ["src/components/app-sidebar/app-sidebar.tsx#Provider", "a context provider around its children"],
   ["src/components/sidebar/sidebar-state.tsx#Provider", "a context provider around its children"],

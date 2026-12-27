@@ -47,7 +47,9 @@ describe("KeysPage", () => {
     expect(within(grid).getByRole("gridcell", { name: /expiring-soon/ })).toHaveTextContent(/Expires in \d d/);
     expect(within(grid).getByRole("gridcell", { name: /expiring-soon/ })).toHaveTextContent(/Grace Hopper|G/);
     expect(within(grid).getByRole("gridcell", { name: /old-key/ })).toHaveTextContent(/Expired/);
-    expect(within(within(grid).getByRole("gridcell", { name: /nightly-batch/ })).getByRole("img", { name: "ci-deploy" })).toBeInTheDocument();
+    const account = within(within(grid).getByRole("gridcell", { name: /nightly-batch/ })).getByRole("img", { name: "ci-deploy" });
+    expect(account).toHaveTextContent("");
+    expect(account.querySelector("svg")).not.toBeNull();
     expect(within(grid).getByRole("gridcell", { name: /nightly-batch/ })).not.toHaveTextContent("Disabled");
   });
 

@@ -20,9 +20,9 @@ describe("Conversation", () => {
         ]}
       />,
     );
-    expect(screen.getByText("Audio audio/mpeg")).toBeInTheDocument();
+    expect(screen.getByText("audio/mpeg")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Video from www\.youtube\.com/ })).toHaveAttribute("href", "https://www.youtube.com/watch?v=UTdfxFyOQTI");
-    expect(screen.getByText("Video video/mp4")).toBeInTheDocument();
+    expect(screen.getByText("video/mp4")).toBeInTheDocument();
     expect(screen.getByText("Video")).toBeInTheDocument();
     expect(screen.getByText("Audio")).toBeInTheDocument();
     expect(screen.getByText("Hi there.")).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe("Conversation", () => {
     expect(screen.getByRole("link", { name: /Image from example\.com/ })).toHaveAttribute("href", "https://example.com/photo.jpg");
     expect(container.querySelectorAll("a[target=_blank]")).toHaveLength(1);
     const user = screen.getByRole("region", { name: "User" });
-    expect(user).toHaveTextContent("Image image/png");
+    expect(user).toHaveTextContent("image/png");
     expect(user).toHaveTextContent("invoice.pdf");
     expect(user).toHaveTextContent("Document");
     expect(container.innerHTML).not.toContain("javascript:");

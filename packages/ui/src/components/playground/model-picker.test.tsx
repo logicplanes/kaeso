@@ -254,7 +254,7 @@ describe("useModelGroups", () => {
     expect(result.current).toHaveLength(1);
     expect(result.current[0]?.label).toBeUndefined();
     const { container } = render(<>{result.current[0]?.items[0]?.render?.({ query: "", active: false, selected: false })}</>);
-    expect(container.querySelector("[aria-label=OpenAI]")).toBeInTheDocument();
+    expect(container.querySelector("[aria-hidden=true]")).toBeInTheDocument();
   });
 });
 

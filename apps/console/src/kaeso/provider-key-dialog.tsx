@@ -59,7 +59,7 @@ function keyHelp(provider: ProviderView | undefined): ReactNode {
     ? tRich("kaeso.providerKey.where", "Create one at {site} under {page}; it starts with {prefix}.", {
         site,
         page: page.label,
-        prefix: <Code className="text-nowrap">{provider.key_prefix}</Code>,
+        prefix: <Code>{provider.key_prefix}</Code>,
       })
     : tRich("kaeso.providerKey.whereSite", "Create one at {site} under {page}.", { site, page: page.label });
 }
@@ -338,11 +338,7 @@ export function ProviderKeyDialog({
     id: "key",
     title: (
       <span className="flex items-center gap-10">
-        {provider && (
-          <span aria-hidden className="flex">
-            <ProviderBadge provider={provider} name={label} size="lg" />
-          </span>
-        )}
+        {provider && <ProviderBadge provider={provider} size="lg" decorative />}
         {replace
           ? t("kaeso.providerKey.pasteNew", "Paste the new {provider} key", { provider: label })
           : t("kaeso.providerKey.paste", "Paste your {provider} API key", { provider: label })}
@@ -413,11 +409,7 @@ export function ProviderKeyDialog({
     id: "service-account",
     title: (
       <span className="flex items-center gap-10">
-        {provider && (
-          <span aria-hidden className="flex">
-            <ProviderBadge provider={provider} name={label} size="lg" />
-          </span>
-        )}
+        {provider && <ProviderBadge provider={provider} size="lg" decorative />}
         {replace ? t("kaeso.providerKey.serviceAccountNew", "Add the new JSON key") : t("kaeso.providerKey.serviceAccountTitle", "Add a service account key")}
       </span>
     ),
@@ -457,11 +449,7 @@ export function ProviderKeyDialog({
     id: "aws",
     title: (
       <span className="flex items-center gap-10">
-        {provider && (
-          <span aria-hidden className="flex">
-            <ProviderBadge provider={provider} name={label} size="lg" />
-          </span>
-        )}
+        {provider && <ProviderBadge provider={provider} size="lg" decorative />}
         {method === "aws_role"
           ? t("kaeso.providerKey.awsRoleTitle", "Sign in as the gateway's AWS identity")
           : replace
@@ -505,11 +493,7 @@ export function ProviderKeyDialog({
     id: "service-principal",
     title: (
       <span className="flex items-center gap-10">
-        {provider && (
-          <span aria-hidden className="flex">
-            <ProviderBadge provider={provider} name={label} size="lg" />
-          </span>
-        )}
+        {provider && <ProviderBadge provider={provider} size="lg" decorative />}
         {replace
           ? t("kaeso.providerKey.entraNew", "Add the new service principal")
           : t("kaeso.providerKey.entraTitle", "Add a Microsoft Entra ID service principal")}

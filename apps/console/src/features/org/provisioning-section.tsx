@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, Code, Dialog, DialogScope, SecretReveal, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, CodeText, Dialog, DialogScope, SecretReveal, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { ScimStatus } from "~/api/generated/types";
@@ -92,8 +92,8 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
         {s?.last_error && (
           <SettingsRow
             title={t("org.scim.lastError", "Last error")}
-            description={s.last_error_at ? formatRelative(s.last_error_at) : undefined}
-            control={<Code>{s.last_error}</Code>}
+            description={<CodeText text={s.last_error} />}
+            value={s.last_error_at ? formatRelative(s.last_error_at) : undefined}
           />
         )}
       </SettingsGroup>

@@ -8,7 +8,6 @@ import {
   Button,
   Checkbox,
   CheckboxGroup,
-  Code,
   DataTable,
   Dialog,
   DialogScope,
@@ -417,7 +416,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         (r: Row) => r,
         (r: Row) => (
           <span className="flex min-w-0 items-center gap-10 sm:gap-12">
-            {r.first ? <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="xl" /> : <span aria-hidden className="w-40 shrink-0" />}
+            {r.first ? <ProviderBadge provider={r.provider} size="xl" decorative /> : <span aria-hidden className="w-40 shrink-0" />}
             <Text
               weight={r.first ? "medium" : undefined}
               tone={r.first ? "default" : "secondary"}
@@ -463,12 +462,12 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
               <span className="flex min-w-0 items-center gap-8">
                 <Text truncate>{r.key.name}</Text>
                 {signsIn(r.key) ? (
-                  <Badge tone="outline" className="hidden sm:inline-flex">
-                    {providers.product(r.provider)}
-                  </Badge>
+                  <Badge className="hidden sm:inline-block">{providers.product(r.provider)}</Badge>
                 ) : (
                   <Tooltip content={t("orgHome.masterKeyId", "Encrypted with the master key {id}", { id: r.key.key_id })}>
-                    <Code className="hidden sm:inline">{`…${r.key.last4}`}</Code>
+                    <Text mono variant="small" tone="secondary" className="hidden sm:inline">
+                      {`…${r.key.last4}`}
+                    </Text>
                   </Tooltip>
                 )}
                 {r.key.refused_at &&
@@ -486,9 +485,12 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                   ))}
                 {r.key.auth_error === "signed_out" && <Badge tone="warning">{t("orgHome.signedOut", "Signed out")}</Badge>}
                 {r.key.auth_error === "no_api_access" && (
-                  <Tooltip content={t("orgHome.noApiAccessHint", "This {product} plan has no API access.", { product: providers.product(r.provider) })}>
-                    <Badge tone="warning">{t("orgHome.noApiAccess", "No API access")}</Badge>
-                  </Tooltip>
+                  <Badge
+                    tone="warning"
+                    hint={t("orgHome.noApiAccessHint", "This {product} plan has no API access.", { product: providers.product(r.provider) })}
+                  >
+                    {t("orgHome.noApiAccess", "No API access")}
+                  </Badge>
                 )}
               </span>
               {under.length > 0 && <PartsLine parts={under} />}
@@ -581,7 +583,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
       all.push({
         id: provider,
         title: providers.name(provider),
-        glyph: <ProviderBadge provider={provider} name={providers.name(provider)} size="sm" />,
+        glyph: <ProviderBadge provider={provider} size="sm" decorative />,
         items: [item],
       });
     return all;

@@ -99,6 +99,7 @@ function ToneIcon({ tone, multi }: { tone: Tone; multi: boolean }) {
   );
 }
 
+// Dark in both themes, so what stands among its words, such as Code, takes the dark theme too.
 const SURFACE = "relative flex min-h-44 max-w-560 items-center gap-10 bg-toast py-8 text-body font-medium text-toast-fg shadow-toast";
 const ACTION =
   "inline-flex h-32 shrink-0 cursor-pointer items-center rounded-pill bg-toast-action px-12 text-body font-medium text-toast-fg transition-control hover:bg-toast-action-hover focus-ring focus-on-toast";
@@ -141,7 +142,7 @@ export const ToastCapsule = forwardRef<HTMLDivElement, ToastCapsuleProps>(functi
         className={cn(SURFACE, multi ? "rounded-toast" : "rounded-pill", tone === "neutral" ? "pl-16" : "pl-14", padEnd(!!action, !!closable))}
       >
         <ToneIcon tone={tone} multi={multi} />
-        <span ref={text} className="min-w-0 text-pretty wrap-break-word">
+        <span ref={text} data-theme="dark" className="min-w-0 text-pretty wrap-break-word">
           {title}
           {description && <span className="font-regular text-toast-fg-secondary"> {description}</span>}
         </span>
@@ -203,7 +204,7 @@ function ToastItem({ item, index, limit, onFront }: { item: ManagedToast; index:
       >
         <div className="k-toast-content flex min-w-0 items-center gap-10">
           <ToneIcon tone={tone} multi={multi} />
-          <span ref={text} className="min-w-0 text-pretty wrap-break-word">
+          <span ref={text} data-theme="dark" className="min-w-0 text-pretty wrap-break-word">
             {reserve ? (
               <SwapText reserve={reserve} align="start">
                 <BaseToast.Title render={<span />} />

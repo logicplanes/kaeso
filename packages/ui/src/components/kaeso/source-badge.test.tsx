@@ -47,9 +47,9 @@ describe("SourceBadge", () => {
 
 describe("SourceBadge sizes", () => {
   it("match a provider tile's", async () => {
-    const { KAESO_IDENTITY_VARIANTS } = await import("./identity.js");
+    const { KAESO_PROVIDER_BADGE_VARIANTS } = await import("./identity.js");
     const { KAESO_SOURCE_BADGE_VARIANTS } = await import("./source-badge.js");
     for (const size of ["sm", "md", "lg", "xl"] as const)
-      expect(KAESO_SOURCE_BADGE_VARIANTS.size[size].classes).toBe(KAESO_IDENTITY_VARIANTS.provider[size].classes);
+      expect(KAESO_SOURCE_BADGE_VARIANTS.size[size].classes).toBe(KAESO_PROVIDER_BADGE_VARIANTS.size[size].classes);
   });
 });

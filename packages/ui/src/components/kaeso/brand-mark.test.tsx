@@ -6,7 +6,7 @@ import { TooltipProvider } from "../tooltip/tooltip-provider.js";
 import { CLIENT_MARK_COLORS, CLIENT_MARKS, ClientButton } from "./client-button.js";
 import { ClientLogo } from "./client-logo.js";
 import { useHasClientLogo, type ClientMark } from "./client-marks.js";
-import { KAESO_IDENTITY_VARIANTS, ProviderBadge } from "./identity.js";
+import { KAESO_PROVIDER_BADGE_VARIANTS, ProviderBadge } from "./identity.js";
 import { SOURCE_MARK_LOOKS, SourceBadge } from "./source-badge.js";
 import { VENDOR_MARKS } from "./vendor-marks.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
@@ -170,8 +170,8 @@ describe("an owner's mark on a provider's tile", () => {
     expect(tile.getAttribute("style")).toMatch(/forced-color-adjust: none/);
   });
 
-  it.each(Object.keys(KAESO_IDENTITY_VARIANTS.provider))("draws no mark smaller than its owner allows on a %s tile", async (name) => {
-    const size = name as keyof typeof KAESO_IDENTITY_VARIANTS.provider;
+  it.each(Object.keys(KAESO_PROVIDER_BADGE_VARIANTS.size))("draws no mark smaller than its owner allows on a %s tile", async (name) => {
+    const size = name as keyof typeof KAESO_PROVIDER_BADGE_VARIANTS.size;
     render(<ProviderBadge provider="small" name="Small" size={size} />);
     await loaded();
     const tile = screen.getByRole("img", { name: "Small" });

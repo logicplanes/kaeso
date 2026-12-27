@@ -2,11 +2,14 @@ import { forwardRef, Fragment, useSyncExternalStore, type HTMLAttributes, type R
 import { cn } from "../../utils/cn.js";
 import { englishText, useUiText, type UiText } from "../../i18n/context.js";
 
+// A cap is filled and has no ring: a ring is for what can be pressed on the screen. The fill is a share of the key's own
+// color, so it shows on every ground, a grey field, an ink button or one that is off.
 export const KAESO_KBD_VARIANTS = {
   tone: {
-    default: { classes: "bg-fill-1 text-fg-secondary shadow-ring", description: "On panels and raised surfaces" },
-    plain: { classes: "min-w-0 bg-transparent px-0 text-current shadow-none", description: "Without a cap, beside the label of a menu's item" },
-    onInk: { classes: "bg-on-ink/15 text-on-ink/80 shadow-none", description: "Inside ink surfaces (toasts, the selection bar)" },
+    default: { classes: "rounded-kbd bg-current/10 text-fg-secondary", description: "On a page, in a list or in a field" },
+    inherit: { classes: "rounded-kbd bg-current/10", description: "In a button or on ink, in the color of the words beside it" },
+    plain: { classes: "min-w-0 px-0", description: "Without a cap, in the color of the row: in a menu, a tooltip or the search window" },
+    onInk: { classes: "rounded-kbd bg-current/10 text-on-ink", description: "Deprecated: goes with the next minor release. Use `inherit`" },
   },
 } as const;
 export const KAESO_KBD_DEFAULT_VARIANTS = { tone: "default" } as const;
@@ -43,8 +46,16 @@ function modifiers(t: UiText): Record<string, [mac: string, other: string, name:
   };
 }
 
+const OTHER_NAME: Record<string, string> = { escape: "esc", return: "enter", control: "ctrl", command: "cmd" };
+
+/** The name a key goes by here, also for the ones a browser gives it, such as `Escape` and `ArrowUp`. */
+export function keyName(key: string): string {
+  const name = key.toLowerCase().replace(/^arrow/, "");
+  return OTHER_NAME[name] ?? name;
+}
+
 export function keyLabel(key: string, t: UiText = englishText, mac: boolean = isMac()): { visual: string; spoken: string } {
-  const m = modifiers(t)[key.toLowerCase()];
+  const m = modifiers(t)[keyName(key)];
   if (!m) return { visual: key.length === 1 ? key.toUpperCase() : key, spoken: key };
   return { visual: mac ? m[0] : m[1], spoken: mac ? m[2] : (m[3] ?? m[2]) };
 }
@@ -63,7 +74,7 @@ function KeyCap({ children, tone, className, ...props }: KbdProps & { ref?: Ref<
   return (
     <kbd
       className={cn(
-        "relative inline-flex h-20 min-w-20 shrink-0 items-center justify-center rounded-kbd px-5 font-sans text-caption font-medium tabular",
+        "relative inline-flex h-20 min-w-20 shrink-0 items-center justify-center px-4 font-sans text-caption font-medium tabular",
         KAESO_KBD_VARIANTS.tone[tone ?? "default"].classes,
         className,
       )}
@@ -97,7 +108,11 @@ export const Kbd = forwardRef<HTMLElement, KbdProps>(function Kbd({ children, ke
     <span ref={ref} className={cn("inline-flex items-center gap-4 align-middle", className)} {...props}>
       {steps.map((chord, i) => (
         <Fragment key={i}>
-          {i > 0 && <span className={cn("text-caption font-medium", tone === "onInk" ? "text-on-ink/70" : "text-fg-secondary")}>{t("kbd.then", "then")}</span>}
+          {i > 0 && (
+            <span className={cn("text-caption font-medium", tone === "onInk" ? "text-on-ink" : tone === "default" && "text-fg-secondary")}>
+              {t("kbd.then", "then")}
+            </span>
+          )}
           <span className={cn("inline-flex items-center", tone === "plain" ? "gap-4" : "gap-2")}>
             {chord.map((k, j) => (
               <KeyCap key={`${k}-${j}`} tone={tone}>

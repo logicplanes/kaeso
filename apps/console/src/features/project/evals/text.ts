@@ -35,8 +35,8 @@ export const shownState = (e: Pick<EvalView, "state" | "cancel_requested_at">): 
 
 export const stateLabel = (state: string): string => STATE_LABELS[state]?.() ?? state;
 
-export const stateTone = (state: string): "info" | "success" | "warning" | "danger" | "neutral" =>
-  state === "running" ? "info" : state === "completed" ? "success" : state === "budget_exhausted" ? "warning" : state === "failed" ? "danger" : "neutral";
+export const stateTone = (state: string): "info" | "warning" | "danger" | "neutral" =>
+  state === "running" ? "info" : state === "budget_exhausted" ? "warning" : state === "failed" ? "danger" : "neutral";
 
 /** How many of the run's calls have ended out of all of them, how many run now, and how many it skipped. */
 export function progress(e: EvalView): { ended: number; total: number; running: number; skipped: number } {

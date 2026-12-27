@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, Text, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { datasetsQuery } from "~/api/queries/datasets";
 import { useProjectRights } from "~/auth/rights";
@@ -50,7 +50,14 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
     textValue: d.name,
     title: d.name,
     subtitle: d.description || t("project.datasets.noDescription", "No description"),
-    meta: <Badge tone={d.item_count === 0 ? "warning" : "neutral"}>{itemCount(d.item_count)}</Badge>,
+    meta:
+      d.item_count === 0 ? (
+        <Badge tone="warning">{itemCount(0)}</Badge>
+      ) : (
+        <Text variant="small" tone="secondary" tabular>
+          {itemCount(d.item_count)}
+        </Text>
+      ),
     date: formatRelative(d.updated_at),
   }));
 

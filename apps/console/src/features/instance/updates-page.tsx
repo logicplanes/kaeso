@@ -563,14 +563,10 @@ function History() {
       (j: UpdateJobView) => j,
       (j: UpdateJobView) => {
         const r = jobResult(j);
-        return r.detail ? (
-          <Tooltip content={r.detail}>
-            <span className="inline-flex">
-              <Status tone={r.tone}>{r.label}</Status>
-            </span>
-          </Tooltip>
-        ) : (
-          <Status tone={r.tone}>{r.label}</Status>
+        return (
+          <Status tone={r.tone} hint={r.detail}>
+            {r.label}
+          </Status>
         );
       },
     ),

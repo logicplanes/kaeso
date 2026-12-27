@@ -58,8 +58,7 @@ export function statusLabel(status: SourceStatus): string {
   }
 }
 
-export function statusTone(status: SourceStatus): "success" | "warning" | "neutral" | "info" {
-  if (status === "connected") return "success";
+export function statusTone(status: SourceStatus): "warning" | "neutral" | "info" {
   if (status === "waiting") return "info";
   if (status === "idle") return "warning";
   return "neutral";

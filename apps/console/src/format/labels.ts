@@ -232,10 +232,10 @@ const INVITE_STATES: Record<string, () => string> = {
 };
 export const inviteStateLabel = (s: string) => INVITE_STATES[s]?.() ?? titled(s);
 
-type ToolTone = "success" | "danger" | "warning";
+type ToolTone = "neutral" | "danger" | "warning";
 export const TOOL_CALL_STATUSES = ["ok", "error", "refused"] as const;
 const TOOL_STATUS: Record<string, { tone: ToolTone; label: () => string }> = {
-  ok: { tone: "success", label: () => t("logs.tools.status.ok", "Called") },
+  ok: { tone: "neutral", label: () => t("logs.tools.status.ok", "Called") },
   error: { tone: "danger", label: () => t("logs.tools.status.error", "Failed") },
   refused: { tone: "warning", label: () => t("logs.tools.status.refused", "Refused") },
 };

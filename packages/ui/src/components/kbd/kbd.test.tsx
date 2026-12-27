@@ -87,4 +87,46 @@ describe("Kbd", () => {
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
   });
+
+  it("knows a key by the name a browser gives it, so no list shows “escape” in the middle of German words", () => {
+    onPlatform("Win32");
+    const shown = (key: string) => {
+      const { container, unmount } = render(<Kbd keys={[key]} />);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    expect(["Escape", "Control", "Return", "ArrowUp"].map(shown)).toEqual(["esc", "ctrl", "enter", "up"].map(shown));
+    onPlatform("MacIntel");
+    expect(shown("escape")).toBe("escEscape");
+    expect(shown("Page down")).toBe("Page down");
+  });
+
+  it("draws one cap on every ground, and none where a row has its own color", () => {
+    const { container } = render(
+      <>
+        <Kbd>k</Kbd>
+        <Kbd tone="inherit">k</Kbd>
+        <Kbd tone="onInk">k</Kbd>
+        <Kbd tone="plain">k</Kbd>
+      </>,
+    );
+    const [page, button, ink, menu] = [...container.querySelectorAll("kbd")];
+    for (const cap of [page, button, ink]) expect(cap).toHaveClass("bg-current/10", "rounded-kbd");
+    expect(menu).not.toHaveClass("rounded-kbd");
+    expect(page).toHaveClass("text-fg-secondary");
+    for (const own of [button, menu]) expect(own?.className).not.toMatch(/(^| )text-(?!caption)/);
+  });
+
+  it("says “then” in the color of the keys beside it", () => {
+    render(
+      <>
+        <Kbd keys={[["g"], ["l"]]} />
+        <Kbd keys={[["g"], ["l"]]} tone="plain" className="text-fg-tertiary" />
+      </>,
+    );
+    const [page, row] = screen.getAllByText("then");
+    expect(page).toHaveClass("text-fg-secondary");
+    expect(row).not.toHaveClass("text-fg-secondary");
+  });
 });

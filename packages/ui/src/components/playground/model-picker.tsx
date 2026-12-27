@@ -148,11 +148,7 @@ function ModelRow({ option, query, look: { columns, providerLabel, covered } }: 
     return {
       name: option.name ?? model,
       id: ownId(option.name, model),
-      badge: providerLabel !== undefined && (
-        <span aria-hidden className="flex">
-          <ProviderBadge provider={option.provider} name={providerLabel} model={model} />
-        </span>
-      ),
+      badge: providerLabel !== undefined && <ProviderBadge provider={option.provider} model={model} decorative />,
       end: (
         <>
           {option.capabilities && option.capabilities.length > 0 && <CapabilityIcons capabilities={option.capabilities} className="hidden @picker:flex" />}
@@ -200,11 +196,7 @@ function modelItem(o: ModelPickerOption, nameOf: (provider: string) => string, l
   };
 }
 
-const providerMark = (id: string, name: string) => (
-  <span aria-hidden className="flex shrink-0">
-    <ProviderBadge provider={id} name={name} size="sm" />
-  </span>
-);
+const providerMark = (id: string) => <ProviderBadge provider={id} size="sm" decorative />;
 
 function modelGroups(
   options: ModelPickerOption[],
@@ -223,7 +215,7 @@ function modelGroups(
   return providerOrder.flatMap((id) => {
     const models = byProvider.get(id);
     if (!models) return [];
-    return [{ id: `provider:${id}`, label: nameOf(id), leading: providerMark(id, nameOf(id)), count: models.length, items: models.map(itemOf) }];
+    return [{ id: `provider:${id}`, label: nameOf(id), leading: providerMark(id), count: models.length, items: models.map(itemOf) }];
   });
 }
 
@@ -352,7 +344,7 @@ function Chips({
     >
       {shown.map((c, i) => (
         <li key={c.key} className={cn(chipClass(size, fixed), c.provider && "pl-6")}>
-          {c.provider && providerMark(c.provider, nameOf(c.provider))}
+          {c.provider && providerMark(c.provider)}
           <TruncatedText className={cn(c.mono && "mono")}>{c.label}</TruncatedText>
           {!fixed && (
             <button
@@ -516,7 +508,7 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
           value: WHOLE + id,
           label: nameOf(id),
           keywords: [id],
-          leading: providerMark(id, nameOf(id)),
+          leading: providerMark(id),
           meta: t("modelPicker.allItsModels", "All its models"),
         })),
       });
@@ -572,7 +564,7 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
               textValue: nameOf(id),
               label: (
                 <span className="flex min-w-0 items-center gap-8">
-                  {providerMark(id, nameOf(id))}
+                  {providerMark(id)}
                   <span className="min-w-0 truncate">{nameOf(id)}</span>
                   <span className="shrink-0 text-fg-secondary tabular">{formatNumber(counts.get(id) ?? 0)}</span>
                 </span>

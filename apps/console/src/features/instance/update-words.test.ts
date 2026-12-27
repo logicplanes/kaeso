@@ -70,7 +70,7 @@ describe("update words", () => {
 
   it("names every result", () => {
     expect(jobResult(updateJob()).label).toBe("Running");
-    expect(jobResult(updateJob({ state: "succeeded" }))).toEqual({ tone: "success", label: "Updated", detail: null });
+    expect(jobResult(updateJob({ state: "succeeded" }))).toEqual({ tone: "neutral", label: "Updated", detail: null });
     expect(jobResult(updateJob({ state: "succeeded", reason: "compose_unwritable" }))).toEqual({
       tone: "warning",
       label: "Updated",

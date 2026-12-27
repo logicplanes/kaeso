@@ -23,7 +23,7 @@ describe("Skeleton", () => {
     vi.useFakeTimers();
     try {
       const delay = (el: Element | null) => (el as HTMLElement).style.getPropertyValue("--k-skeleton-delay");
-      const { container, rerender } = render(<Skeleton key="page" />);
+      const { container, rerender, unmount } = render(<Skeleton key="page" />);
       expect(delay(container.firstElementChild)).toBe("");
       act(() => vi.advanceTimersByTime(150));
       fireEvent.animationStart(container.firstElementChild!);
@@ -33,6 +33,8 @@ describe("Skeleton", () => {
       act(() => vi.advanceTimersByTime(100));
       rerender(<Skeleton key="body" lines={2} />);
       expect(delay(container.firstElementChild), "a third one still counts from the first").toBe("-500ms");
+      // Still by the timers of this test: the next one starts them at nought again.
+      unmount();
     } finally {
       vi.useRealTimers();
     }
@@ -42,7 +44,7 @@ describe("Skeleton", () => {
     vi.useFakeTimers();
     try {
       const delay = (el: Element | null) => (el as HTMLElement).style.getPropertyValue("--k-skeleton-delay");
-      act(() => vi.advanceTimersByTime(1000));
+      act(() => vi.advanceTimersByTime(5000));
       const { container, rerender } = render(<Skeleton key="unseen" />);
       rerender(<Skeleton key="next" />);
       expect(delay(container.firstElementChild)).toBe("");

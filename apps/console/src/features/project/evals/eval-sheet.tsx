@@ -16,6 +16,7 @@ import {
   Section,
   Sheet,
   Skeleton,
+  Status,
   Table,
   Text,
   icons,
@@ -84,7 +85,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
     return isApiError(run.error) && run.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.success}
+        icon={icons.evals}
         title={t("project.evals.notFound", "This eval doesn't exist or was removed.")}
         actions={
           <Button size="sm" onClick={onClose}>
@@ -111,7 +112,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
       )}
       <KeyValue
         items={[
-          { label: t("project.evals.stateLabel", "State"), value: <Badge tone={stateTone(state)}>{stateLabel(state)}</Badge> },
+          { label: t("project.evals.stateLabel", "State"), value: <Status tone={stateTone(state)}>{stateLabel(state)}</Status> },
           {
             label: t("project.evals.dataset", "Dataset"),
             value: <Link href={`/orgs/${org}/projects/${project}/evals?tab=datasets&dataset=${e.dataset_id}`}>{dataset?.name ?? e.dataset_id}</Link>,

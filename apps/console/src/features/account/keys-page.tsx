@@ -91,12 +91,12 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
                 </Menu.Trigger>
                 <Menu.Content align="end">
                   {k.state === "disabled" ? (
-                    <Menu.Item icon={icons.show} onClick={() => act.mutate({ key: k, action: "enable" })}>
+                    <Menu.Item icon={icons.success} onClick={() => act.mutate({ key: k, action: "enable" })}>
                       {t("account.enable", "Enable")}
                     </Menu.Item>
                   ) : (
                     k.state === "active" && (
-                      <Menu.Item icon={icons.hide} onClick={() => act.mutate({ key: k, action: "disable" })}>
+                      <Menu.Item icon={icons.blocked} onClick={() => act.mutate({ key: k, action: "disable" })}>
                         {t("account.disable", "Disable")}
                       </Menu.Item>
                     )

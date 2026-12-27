@@ -1,4 +1,4 @@
-import { Button, Code, CopyButton, Dialog, Link, Text } from "@logicplanes/kaeso-ui";
+import { Button, Code, CodeText, CopyButton, Dialog, Link, Text } from "@logicplanes/kaeso-ui";
 import { Fragment } from "react";
 import { instanceOrigin } from "~/auth/addresses";
 import { docsPage } from "~/format/docs";
@@ -33,7 +33,7 @@ export function ConnectToolsDialog({ org, project, open, onClose }: { org: strin
         <span className="flex min-w-0 items-start gap-8">
           {/* Lines break only between arguments, never inside `--project`. */}
           <Text as="span" className="min-w-0">
-            <Code flow="text">
+            <Code>
               {command.split(" ").map((part, i) => (
                 <Fragment key={i}>
                   {i > 0 && " "}
@@ -45,10 +45,12 @@ export function ConnectToolsDialog({ org, project, open, onClose }: { org: strin
           <CopyButton value={command} label={t("keys.copySetup", "Copy the setup command")} size="xs" />
         </span>
         <Text tone="secondary">
-          {t(
-            "keys.connectToolsWhich",
-            "It sets up Claude Code, Codex, OpenCode and Gemini CLI, keeps a backup of their settings, and puts them back with kaeso setup --undo.",
-          )}
+          <CodeText
+            text={t(
+              "keys.connectToolsWhich",
+              "It sets up Claude Code, Codex, OpenCode and Gemini CLI, keeps a backup of their settings, and puts them back with `kaeso setup --undo`.",
+            )}
+          />
         </Text>
         <span className="flex flex-wrap gap-16">
           <Link variant="action" href={docsPage("/cli/install")} external>

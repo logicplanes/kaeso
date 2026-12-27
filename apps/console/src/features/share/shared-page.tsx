@@ -155,9 +155,7 @@ function SharedBody({ v }: { v: SharedView }) {
           <Text as="h1" variant="title-sm" className="min-w-0">
             {v.title}
           </Text>
-          <Badge tone="outline" className="shrink-0">
-            {v.live ? t("kaeso.share.liveBadge", "Live") : t("kaeso.share.snapshotBadge", "Snapshot")}
-          </Badge>
+          <Badge>{v.live ? t("kaeso.share.liveBadge", "Live") : t("kaeso.share.snapshotBadge", "Snapshot")}</Badge>
         </div>
         <Text tone="secondary">{subtitle(v)}</Text>
       </header>

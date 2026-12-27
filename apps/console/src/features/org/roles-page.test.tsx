@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { ORG, roles, signedIn } from "~/test/fixtures";
 import { member, paged } from "~/test/fixtures/org";
 import { on } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const PATH = `/settings/orgs/${ORG}/members?tab=roles`;
@@ -24,6 +25,16 @@ describe("organization roles", () => {
     expect(lead).toHaveTextContent("Custom");
     expect(lead).toHaveTextContent("8 rights");
     expect(lead).toHaveTextContent("Calls models and reads request logs and usage to help customers");
+  });
+
+  it("parts how many rights a role has from who holds it on a phone, where they share a line", async () => {
+    asPhone();
+    signedIn();
+    on("GET", "orgs/:org/members", paged([member()]));
+    await renderApp(PATH);
+    const orgRoles = await screen.findByRole("grid", { name: "Organization roles" });
+    expect(within(orgRoles).getByText("33 rights, 35 in projects · Held by 1", { exact: false })).toBeInTheDocument();
+    expect(within(orgRoles).getByText("Every right · Held by 1", { exact: false })).toBeInTheDocument();
   });
 
   it("says when the organization has no project roles", async () => {

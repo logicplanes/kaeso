@@ -4,9 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   AlertDialog,
-  Badge,
   Banner,
   Button,
+  Status,
   type DateRange,
   DateRangePicker,
   Empty,
@@ -524,9 +524,9 @@ function Deletions({ org }: { org: string }) {
                   <Table.Cell>{name(j.project_id)}</Table.Cell>
                   <Table.Cell>
                     <span className="flex flex-col gap-4">
-                      <Badge tone={j.state === "done" ? "success" : "neutral"}>
+                      <Status tone={j.state === "done" ? "neutral" : "info"}>
                         {j.state === "done" ? t("org.logging.done", "Done") : t("org.logging.queued", "Queued")}
-                      </Badge>
+                      </Status>
                       {j.last_error && (
                         <Text variant="small" tone="secondary">
                           {t("org.logging.retrying", "Retrying: {error}", { error: j.last_error })}

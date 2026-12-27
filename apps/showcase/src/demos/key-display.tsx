@@ -1,22 +1,17 @@
-import { KeyDisplay, ProviderBadge, ModelLabel, StatusCode, RequestTimeline } from "@logicplanes/kaeso-ui";
-import { keys, models, providerNames } from "~/fixtures/kaeso";
-import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
+import { KeyDisplay, StatusCode, RequestTimeline } from "@logicplanes/kaeso-ui";
+import { keys } from "~/fixtures/kaeso";
+import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "KeyDisplay",
-  description: "Kaeso's identities: a redacted key with its state, a model with its provider and capabilities, an HTTP status, a request's timing.",
+  description: "Kaeso's identities: a redacted key with its state, an HTTP status, a request's timing.",
   group: "Small marks",
   entry: "kaeso",
-  import: "KeyDisplay, ModelLabel, ProviderBadge, StatusCode, RequestTimeline",
-  a11y: [
-    "A provider's tile shows its owner's mark, or an icon of Kaeso's where it shows none; a row about a model names the model's maker. The name is always next to the tile or in its accessible label.",
-    "Capability icons have tooltips and are summarized in an accessible label.",
-    "Status codes carry their phrase for screen readers.",
-  ],
+  import: "KeyDisplay, StatusCode, RequestTimeline",
+  a11y: ["Status codes carry their phrase for screen readers."],
 };
 export const examples = [
   { id: "keys", title: "KeyDisplay", fn: "Keys" },
-  { id: "models", title: "ModelLabel and ProviderBadge", fn: "Models" },
   { id: "status", title: "StatusCode and RequestTimeline", fn: "Status" },
 ];
 export function Keys() {
@@ -26,19 +21,6 @@ export function Keys() {
         <KeyDisplay key={k.id} redacted={k.redacted} state={k.state} access={k.access} />
       ))}
       <KeyDisplay redacted="sk-kso-Rt82Vn…3c1d" access="both" />
-    </div>
-  );
-}
-export function Models() {
-  return (
-    <div className="flex flex-col gap-12">
-      {models.map((m) => (
-        <ModelLabel key={m.id} provider={m.provider} providerName={providerNames[m.provider]} model={m.model} name={m.name} capabilities={m.capabilities} />
-      ))}
-      <div className="flex gap-12">
-        <ProviderBadge provider="openai" name="OpenAI" withName />
-        <ProviderBadge provider="anthropic" name="Anthropic" withName />
-      </div>
     </div>
   );
 }
@@ -54,34 +36,9 @@ export function Status() {
     </div>
   );
 }
-const BADGE_SIZES = ["sm", "md", "lg", "xl", "page"] as const;
-const OTHER_NAMES: Record<string, string> = { ollama: "Ollama", "novita-ai": "Novita AI", cerebras: "Cerebras" };
-const name = (id: string) => providerNames[id] ?? OTHER_NAMES[id] ?? id;
-const MARKS = ["cartesia", "groq", "ollama", "siliconflow", "cerebras", "amazon-bedrock", "novita-ai"].map((id) => ({ id, name: name(id) }));
-
-function MarkMatrix({ title, marks }: { title: string; marks: { id: string; name: string }[] }) {
-  return (
-    <StateMatrix title={title} columns={["sm · 16", "md · 20", "lg · 28", "xl · 40", "page"]}>
-      {marks.map((p) => (
-        <StateRow key={p.id} label={p.name}>
-          {BADGE_SIZES.map((size) => (
-            <StateCell key={size} id={`${p.id}-${size}`}>
-              <ProviderBadge provider={p.id} mark={p.id} name={p.name} size={size} />
-            </StateCell>
-          ))}
-        </StateRow>
-      ))}
-    </StateMatrix>
-  );
-}
-
 export function States() {
   return (
     <>
-      <MarkMatrix title="ProviderBadge with owners' marks, Kaeso's icon for Amazon Bedrock and the provider icon, at every size" marks={MARKS} />
-      <StateSection title="ProviderBadge with a mark whose owner asks for room of its own: the page size gives it">
-        <ProviderBadge provider="docker-model-runner" name="Docker Model Runner" size="page" withName />
-      </StateSection>
       <StateSection title="Keys: every state, access in one outline style">
         <div className="flex flex-col gap-12">
           {(["active", "disabled", "expired", "archived"] as const).map((state) => (
@@ -92,9 +49,6 @@ export function States() {
             <KeyDisplay redacted="sk-kso-AbC123def456ghi789…wxyz" state="expired" access="inference" />
           </div>
         </div>
-      </StateSection>
-      <StateSection title="Models">
-        <Models />
       </StateSection>
       <StateSection title="Status">
         <Status />

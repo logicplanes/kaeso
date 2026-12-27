@@ -80,15 +80,13 @@ describe("ModelsPage", () => {
     expect(cells()).toEqual([
       "Anthropic2",
       "claude-haiku-4-5No longer listed1.5M$1 / $5Oct 2025",
-      "Claude Sonnet 4.5claude-sonnet-4-5Overridden 1fast+2200K$3 / $15Sep 2025",
+      "Claude Sonnet 4.5claude-sonnet-4-5Overridden 1200K$3 / $15Sep 2025",
       "OpenAI2",
       "GPT-5gpt-5——Aug 2025",
       "text-embedding-3Custom—$0.13—",
     ]);
     expect(screen.getByRole("tab", { name: /Catalogue/ })).toHaveTextContent("4");
     expect(await screen.findByRole("tab", { name: /Aliases/ })).toHaveTextContent("1");
-    // Beside the sidebar, a laptop's window leaves the list less room than a tablet's: the aliases wait for a wide one, so a model's name never gives way to them.
-    expect(screen.getByText("fast").closest(".hidden")).toHaveClass("2xl:contents");
   });
 
   it("shows a missing price as a dash", async () => {

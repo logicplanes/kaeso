@@ -19,6 +19,7 @@ import {
   Skeleton,
   Text,
   Tooltip,
+  VisuallyHidden,
   col,
   icons,
   type ListGroup,
@@ -42,6 +43,7 @@ import { cellWidth } from "~/format/text-width";
 import { PhoneFilters, type PhoneFilter } from "~/kaeso/phone-filters";
 import { usePhone } from "~/shell/use-phone";
 import { NameOnItsWay } from "./by-id";
+import { PartyAvatar } from "./party-avatar";
 import { phoneLines } from "./two-lines";
 import { PageFilters } from "~/shell/settings-page";
 
@@ -163,8 +165,8 @@ export function AuditLog({
           const label = partyLabel(v);
           return (
             <span className="flex min-w-0 items-center gap-8">
-              {v.kind === "user" && !label.waits && <Avatar name={label.name} src={label.avatarUrl} size={20} decorative />}
-              {label.waits ? <NameOnItsWay /> : <span className="truncate">{partyText(label)}</span>}
+              {!label.waits && <PartyAvatar kind={v.kind} label={label} />}
+              {label.waits ? <NameOnItsWay /> : <Text truncate>{partyText(label)}</Text>}
             </span>
           );
         },
@@ -420,7 +422,7 @@ function phoneRow(
     // Many actions are too long for one line on a phone, above all in German.
     title: phoneLines(true, title),
     subtitle: [actorText(r.actor, partyLabel), target].filter(Boolean).join(" · "),
-    leading: <Avatar name={label.name} src={label.avatarUrl} size={32} {...(agent ? { agent: agentName(agent) } : { decorative: true })} />,
+    leading: <PartyAvatar kind={r.actor.kind} label={label} size={32} agent={agent ? agentName(agent) : undefined} />,
     date: <time dateTime={r.at}>{clockTime(r.at)}</time>,
   };
 }
@@ -447,8 +449,17 @@ function AgentActor({ agent, label }: { agent: NonNullable<ActorView["agent"]>; 
   return (
     <Tooltip content={text}>
       <span className="flex min-w-0 items-center gap-8">
-        {!label.waits && <Avatar name={label.name} src={label.avatarUrl} agent={shown} size={20} />}
-        {label.waits ? <NameOnItsWay /> : <span className="truncate">{partyText(label)}</span>}
+        {!label.waits && <PartyAvatar kind="user" label={label} agent={shown} />}
+        {label.waits ? (
+          <NameOnItsWay />
+        ) : (
+          <>
+            <VisuallyHidden>{text}</VisuallyHidden>
+            <span className="truncate" aria-hidden>
+              {partyText(label)}
+            </span>
+          </>
+        )}
       </span>
     </Tooltip>
   );

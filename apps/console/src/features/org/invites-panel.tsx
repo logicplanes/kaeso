@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Avatar, Badge, Button, DialogScope, Empty, List, Menu, SelectionAction, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Avatar, Badge, Button, DialogScope, Empty, List, Menu, SelectionAction, Status, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
 import { api, data } from "~/api/client";
@@ -24,9 +24,9 @@ import { NoEmail, copyInviteLinkCommand } from "~/kaeso/no-email";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-export const STATE_TONE: Record<string, "neutral" | "success" | "warning"> = {
+export const STATE_TONE: Record<string, "neutral" | "warning"> = {
   pending: "neutral",
-  accepted: "success",
+  accepted: "neutral",
   expired: "warning",
   revoked: "neutral",
 };
@@ -118,7 +118,11 @@ export function InvitesPanel({ org }: { org: string }) {
       ),
       meta: (
         <>
-          {!pending && <Badge tone={STATE_TONE[i.status] ?? "neutral"}>{inviteStateLabel(i.status)}</Badge>}
+          {!pending && (
+            <Status tone={STATE_TONE[i.status]} size="sm">
+              {inviteStateLabel(i.status)}
+            </Status>
+          )}
           {i.role && <Badge>{i.role.name}</Badge>}
           {shown.map((r) => (
             <Badge key={r.project_id} shrink>{`${projectName(r.project_id)} · ${r.role.name}`}</Badge>

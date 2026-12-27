@@ -1,4 +1,4 @@
-import { Badge, Banner, JsonView, Link, Tag, Separator, Text, Thumbnail, type ConversationMessage } from "@logicplanes/kaeso-ui";
+import { Badge, Banner, JsonView, Link, Tag, Separator, Text, Thumbnail, icons, type ConversationMessage } from "@logicplanes/kaeso-ui";
 import { KeptMedia } from "./kept-media";
 import { leftOutLabel } from "./left-out";
 import type { LogBlock, LogMessage } from "./render";
@@ -51,8 +51,8 @@ function ImageInput({ src, alt, mediaType }: { src: string | undefined; alt: str
       </Link>
     );
   return (
-    <Tag size="sm" className="w-max">
-      {mediaType ? t("logs.conversation.imageType", "Image {type}", { type: mediaType }) : t("logs.conversation.image", "Image")}
+    <Tag icon={icons.vision} className="w-max">
+      {mediaType ?? t("logs.conversation.image", "Image")}
     </Tag>
   );
 }
@@ -66,8 +66,8 @@ function VideoInput({ src, mediaType }: { src: string | undefined; mediaType: st
       </Link>
     );
   return (
-    <Tag size="sm" className="w-max">
-      {mediaType ? t("logs.conversation.videoType", "Video {type}", { type: mediaType }) : t("logs.conversation.video", "Video")}
+    <Tag icon={icons.file} className="w-max">
+      {mediaType ?? t("logs.conversation.video", "Video")}
     </Tag>
   );
 }
@@ -157,15 +157,15 @@ function Blocks({ blocks }: { blocks: LogBlock[] }) {
             return <ImageInput key={i} src={b.src} alt={b.alt} mediaType={b.media_type} />;
           case "document":
             return (
-              <Tag key={i} size="sm" className="w-max">
+              <Tag key={i} icon={/\.pdf$/i.test(b.name ?? "") ? icons.pdf : icons.file} className="w-max">
                 {b.name ?? t("logs.conversation.document", "Document")}
               </Tag>
             );
           case "audio":
             return (
               <div key={i} className="flex flex-col gap-8">
-                <Tag size="sm" className="w-max">
-                  {b.media_type ? t("logs.conversation.audioType", "Audio {type}", { type: b.media_type }) : t("logs.conversation.audio", "Audio")}
+                <Tag icon={icons.audio} className="w-max">
+                  {b.media_type ?? t("logs.conversation.audio", "Audio")}
                 </Tag>
                 {b.transcript && <Markdown text={b.transcript} className="mx-12" />}
               </div>

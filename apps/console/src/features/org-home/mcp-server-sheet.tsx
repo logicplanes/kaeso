@@ -6,7 +6,6 @@ import {
   Button,
   Checkbox,
   CheckboxGroup,
-  Code,
   Dialog,
   DialogScope,
   DiffView,
@@ -122,7 +121,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
     return isApiError(server.error) && server.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.instance}
+        icon={icons.mcpServer}
         title={t("orgHome.mcp.notFound", "This server doesn't exist or was deleted.")}
         actions={
           <Button size="sm" onClick={onClose}>
@@ -205,7 +204,9 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         }
       >
         <div className="flex flex-col gap-12">
-          <Status tone={connection.tone}>{connection.label}</Status>
+          <Status tone={connection.tone} wrap>
+            {connection.label}
+          </Status>
           {s.credential_mode === "per_user" && (
             <Text variant="small" tone="secondary">
               {t("orgHome.mcp.perUserHint", "Each person connects their own account under Account › Connections.")}
@@ -251,10 +252,14 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
             const state = toolStateWord(tool.state);
             return {
               id: tool.id,
-              title: <Code>{tool.exposed_name}</Code>,
+              title: <Text mono>{tool.exposed_name}</Text>,
               textValue: tool.exposed_name,
               subtitle: tool.title || tool.description || undefined,
-              meta: <Status tone={state.tone}>{state.label}</Status>,
+              meta: (
+                <Status tone={state.tone} size="sm">
+                  {state.label}
+                </Status>
+              ),
               ...(tool.state === "changed"
                 ? {
                     actions: (
@@ -290,10 +295,14 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
               const word = changeWord(c, partyName);
               return {
                 id: c.id,
-                title: <Code>{c.exposed_name}</Code>,
+                title: <Text mono>{c.exposed_name}</Text>,
                 textValue: c.exposed_name,
                 subtitle: word.detail,
-                meta: <Status tone={word.tone}>{word.label}</Status>,
+                meta: (
+                  <Status tone={word.tone} size="sm">
+                    {word.label}
+                  </Status>
+                ),
                 date: formatRelative(c.detected_at),
               };
             })}
@@ -343,10 +352,10 @@ function changeWord(c: McpToolChangeEntry, partyName: (p: PartyRef) => string): 
   const by = c.decided_by && c.decided_by.kind !== "system" ? partyName(c.decided_by) : undefined;
   switch (c.outcome) {
     case "auto_approved":
-      return { tone: "success", label: t("orgHome.mcp.change.autoApproved", "Auto-approved"), detail: undefined };
+      return { tone: "neutral", label: t("orgHome.mcp.change.autoApproved", "Auto-approved"), detail: undefined };
     case "approved":
       return {
-        tone: "success",
+        tone: "neutral",
         label: t("orgHome.mcp.change.approved", "Approved"),
         detail: by ? t("orgHome.mcp.change.approvedBy", "Approved by {name}", { name: by }) : undefined,
       };

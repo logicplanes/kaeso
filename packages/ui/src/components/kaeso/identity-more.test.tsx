@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { KeyDisplay, ModelLabel, ProviderBadge, StatusCode, KAESO_IDENTITY_VARIANTS, providerName } from "./identity.js";
+import { CapabilityIcons, KAESO_PROVIDER_BADGE_VARIANTS, KeyDisplay, ModelLabel, ProviderBadge, StatusCode, providerName } from "./identity.js";
 import { providerMark } from "@logicplanes/kaeso-tokens";
 import { OWN_ICONS } from "./own-drawings.js";
 import { MarkGlyph } from "./mark-glyph.js";
@@ -166,7 +166,7 @@ describe("identity parts", () => {
     await act(() => lazyModulesSettled());
     expect(tile).not.toBeEmptyDOMElement();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    hoverWithMouse(tile.parentElement!.parentElement!);
+    hoverWithMouse(tile);
     await act(() => vi.advanceTimersByTimeAsync(600));
     expect([...document.querySelectorAll("[data-side]")].map((el) => el.textContent)).toContain("DeepSeek model on SiliconFlow");
   });
@@ -179,7 +179,7 @@ describe("identity parts", () => {
     expect(screen.getByText("text-embedding-3-large")).toHaveClass("line-clamp-2", "mono");
   });
   it("wrapped and stacked, keeps the id in the name's second line, and lets a long name have it", () => {
-    render(<ModelLabel provider="openai" model="gpt-5.4-mini" name="GPT-5.4 mini" mark={false} wrap stacked />);
+    render(<ModelLabel provider="openai" model="gpt-5.4-mini" name="GPT-5.4 mini" mark={false} wrap stacked keepId />);
     const id = screen.getByText("gpt-5.4-mini");
     const box = screen.getByText("GPT-5.4 mini").parentElement;
     expect(id.parentElement).toBe(box);
@@ -197,6 +197,90 @@ describe("identity parts", () => {
     const id = screen.getByText("gpt-daybreak-blue-latest");
     expect(id.parentElement).toBe(screen.getByText("Daybreak Blue").parentElement);
     expect(id.parentElement).toHaveClass("flex-col");
+  });
+
+  const tips = () => [...document.querySelectorAll("[data-side]")].map((el) => el.textContent);
+
+  it.each([
+    ["Claude Haiku 5.5", "claude-haiku-5-5"],
+    ["GPT-5.4 mini", "gpt-5.4-mini"],
+    ["通义千问 Max", "通义千问-max"],
+  ])("leaves out an id that only repeats the name %s, and says it on hover", async (name, id) => {
+    render(
+      <TooltipProvider>
+        <ModelLabel provider="openai" model={id} name={name} />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByText(id)).toBeNull();
+    expect(screen.getByText(name)).toHaveAccessibleDescription(id);
+    await act(() => lazyModulesSettled());
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    hoverWithMouse(screen.getByText(name));
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(tips()).toContain(id);
+  });
+
+  it("keeps an id that says more than the name, and any id where people look ids up", () => {
+    const { rerender } = render(<ModelLabel provider="amazon-bedrock" model="openai.gpt-6.2-sol" name="GPT-6.2 Sol" />);
+    expect(screen.getByText("openai.gpt-6.2-sol")).toBeInTheDocument();
+    for (const stacked of [false, true]) {
+      rerender(<ModelLabel provider="openai" model="gpt-6.2-sol" name="GPT-6.2 Sol" stacked={stacked} />);
+      expect(screen.queryByText("gpt-6.2-sol")).toBeNull();
+      rerender(<ModelLabel provider="openai" model="gpt-6.2-sol" name="GPT-6.2 Sol" stacked={stacked} keepId />);
+      expect(screen.getByText("gpt-6.2-sol")).toBeInTheDocument();
+    }
+  });
+
+  it("is a stop for the keyboard where it stands alone, never within a button", async () => {
+    render(
+      <>
+        <ModelLabel provider="openai" model="gpt-6.2-sol" name="GPT-6.2 Sol" />
+        <button type="button">
+          <ModelLabel provider="openai" model="gpt-5.4-mini" name="GPT-5.4 mini" />
+        </button>
+      </>,
+    );
+    await userEvent.tab();
+    expect(screen.getByText("GPT-6.2 Sol")).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button")).toHaveFocus();
+    expect(screen.getByRole("button").querySelector("[tabindex]")).toBeNull();
+  });
+
+  it("says the name of a mark that stands alone, and nothing beside the name", async () => {
+    const { container } = render(
+      <TooltipProvider>
+        <ProviderBadge provider="mistral" name="Mistral" />
+        <ProviderBadge provider="groq" name="Groq" decorative />
+        <ProviderBadge provider="cohere" name="Cohere" withName />
+      </TooltipProvider>,
+    );
+    expect(screen.getAllByRole("img")).toEqual([screen.getByRole("img", { name: "Mistral" })]);
+    expect(container.querySelectorAll("[aria-hidden=true].shadow-ring")).toHaveLength(2);
+    await act(() => lazyModulesSettled());
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    hoverWithMouse(screen.getByRole("img"));
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(tips()).toContain("Mistral");
+  });
+
+  it("stands on its name's line, whatever the owner's picture is as high as", () => {
+    render(<ProviderBadge provider="cohere" name="Cohere" size="sm" withName />);
+    expect(screen.getByText("Cohere")).toHaveClass("self-baseline");
+  });
+
+  it("keeps a place for every capability in a column, in one order, also for a model without any", () => {
+    const { container } = render(
+      <>
+        <CapabilityIcons aligned capabilities={["pdf", "tools"]} />
+        <CapabilityIcons aligned capabilities={[]} />
+      </>,
+    );
+    const [some, none] = [...container.children];
+    expect([...some!.children].map((c) => !!c.querySelector("svg"))).toEqual([true, false, false, false, true]);
+    expect(none!.children).toHaveLength(5);
+    expect(none).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getAllByRole("img")).toEqual([some]);
   });
 
   it("names a model's capabilities", () => {
@@ -363,11 +447,11 @@ describe("Kaeso's own icons for providers", () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(12);
   });
 
-  it.each(Object.keys(KAESO_IDENTITY_VARIANTS.provider))("are drawn at the %s size", (size) => {
+  it.each(Object.keys(KAESO_PROVIDER_BADGE_VARIANTS.size))("are drawn at the %s size", (size) => {
     render(
       <>
         {Object.entries(NAMES).map(([id, name]) => (
-          <ProviderBadge key={id} provider={id} name={name} size={size as keyof typeof KAESO_IDENTITY_VARIANTS.provider} />
+          <ProviderBadge key={id} provider={id} name={name} size={size as keyof typeof KAESO_PROVIDER_BADGE_VARIANTS.size} />
         ))}
       </>,
     );

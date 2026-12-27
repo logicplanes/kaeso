@@ -210,6 +210,7 @@ describe("Markdown blocks", () => {
     expect(new Set(sizes.slice(0, 3)).size).toBe(3);
     expect(sizes[3]).toContain("font-medium");
     expect(c.querySelector("ol > li")).toHaveClass("ps-32");
-    expect(screen.getByText("docker compose exec gateway kaeso-instance openapi")).toHaveClass("inline", "box-decoration-clone");
+    expect(c.querySelector("code")).toHaveTextContent("docker compose exec gateway kaeso-instance openapi");
+    expect(c.querySelector("code")).toHaveClass("wrap-anywhere", "box-decoration-clone");
   });
 });

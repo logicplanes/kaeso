@@ -1,6 +1,7 @@
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { CodeText } from "../code/code.js";
 import { ToastCapsule, Toaster, toast } from "./toast.js";
 
 describe("toast tones and promises", () => {
@@ -17,6 +18,15 @@ describe("toast tones and promises", () => {
     act(() => toast.dismiss("created"));
     await waitFor(() => expect(screen.queryByText("Key created")).toBeNull());
     act(() => toast.dismiss());
+  });
+
+  it("gives code among its words the dark theme, as the toast is dark in both", async () => {
+    render(<Toaster />);
+    act(() => {
+      toast.error(<CodeText text="`enabled` must be true." />, { description: <CodeText text="Send `true`." /> });
+    });
+    await waitFor(() => expect(document.querySelectorAll(".k-toast-surface code")).toHaveLength(2));
+    for (const code of document.querySelectorAll(".k-toast-surface code")) expect(code.closest("[data-theme]")).toHaveAttribute("data-theme", "dark");
   });
 
   it("keeps as many toasts in the stack as its limit allows", async () => {

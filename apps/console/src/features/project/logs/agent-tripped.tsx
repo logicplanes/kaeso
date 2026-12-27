@@ -1,4 +1,4 @@
-import { Badge, Tooltip } from "@logicplanes/kaeso-ui";
+import { Badge } from "@logicplanes/kaeso-ui";
 import type { AgentTrippedView } from "~/api/generated/types";
 import { t } from "~/i18n";
 
@@ -32,10 +32,8 @@ export function TrippedBadge({ tripped }: { tripped: AgentTrippedView }) {
         ? t("logs.tripped.slow", "Session slowed")
         : t("logs.tripped.alert", "Session flagged");
   return (
-    <Tooltip content={trippedText(tripped)}>
-      <Badge tone={tripped.action === "stop" ? "danger" : "warning"} tabIndex={0} className="shrink-0">
-        {label}
-      </Badge>
-    </Tooltip>
+    <Badge tone={tripped.action === "stop" ? "danger" : "warning"} hint={trippedText(tripped)}>
+      {label}
+    </Badge>
   );
 }

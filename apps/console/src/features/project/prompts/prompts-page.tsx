@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { promptsQuery } from "~/api/queries/prompts";
 import { useProjectRights } from "~/auth/rights";
@@ -12,6 +12,7 @@ import { ScopeTabs } from "~/kaeso/scope-tabs";
 import { patchSearch, type SearchPatch } from "~/search";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
+import { usePhone } from "~/shell/use-phone";
 import { NewPromptDialog } from "./prompt-dialogs";
 import { PromptSheet } from "./prompt-sheet";
 import { labelText, versionName } from "./text";
@@ -43,22 +44,31 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
         .sort((a, b) => a.name.localeCompare(b.name)),
     [prompts.data, scope],
   );
+  const phone = usePhone();
   const items = list.map((p) => ({
     id: p.id,
     textValue: p.name,
     title: p.name,
     subtitle: p.description || t("project.prompts.noDescription", "No description"),
-    meta: (
+    meta: (!phone || p.labels.length > 0 || p.latest_version === 0) && (
       <span className="flex flex-wrap items-center justify-end gap-8">
         {p.labels.map((l) => (
           <Badge key={l.label} tone={l.label === "production" ? "info" : "neutral"}>
             {labelText(l)}
           </Badge>
         ))}
-        {p.latest_version > 0 ? <Badge>{versionName(p.latest_version)}</Badge> : <Badge tone="warning">{t("project.prompts.noVersions", "No versions")}</Badge>}
+        {p.latest_version > 0 ? (
+          !phone && (
+            <Text variant="small" tone="secondary" tabular>
+              {versionName(p.latest_version)}
+            </Text>
+          )
+        ) : (
+          <Badge tone="warning">{t("project.prompts.noVersions", "No versions")}</Badge>
+        )}
       </span>
     ),
-    date: formatRelative(p.updated_at),
+    date: phone && p.latest_version > 0 ? `${versionName(p.latest_version)}\u00a0· ${formatRelative(p.updated_at)}` : formatRelative(p.updated_at),
   }));
 
   const bare = prompts.isSuccess && list.length === 0 && scope !== "archived";

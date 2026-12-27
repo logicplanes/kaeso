@@ -228,11 +228,25 @@ describe("SwapText", () => {
         <Button shortcut={["mod", "k"]}>Search</Button>
         <Button shortcut={["shift", "enter"]}>Send</Button>
         <Button shortcut={[["g"], ["l"]]}>Logs</Button>
+        <Button shortcut={["Escape"]}>Close</Button>
       </>,
     );
+    expect(screen.getByRole("button", { name: "Close" })).toHaveAttribute("aria-keyshortcuts", "Escape");
     expect(screen.getByRole("button", { name: "Search" })).toHaveAttribute("aria-keyshortcuts", "Meta+K Control+K");
     expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-keyshortcuts", "Shift+Enter");
     expect(screen.getByRole("button", { name: "Logs" })).not.toHaveAttribute("aria-keyshortcuts");
+  });
+
+  it("gives its keys no color of their own, so they pale with the label when it is off", () => {
+    for (const variant of ["primary", "secondary", "danger"] as const) {
+      const { container, unmount } = render(
+        <Button variant={variant} disabled shortcut={["k"]}>
+          Search
+        </Button>,
+      );
+      expect(container.querySelector("kbd")?.className).not.toMatch(/text-(?:fg|on)-/);
+      unmount();
+    }
   });
 
   it("shows a cut label whole in a tooltip", async () => {

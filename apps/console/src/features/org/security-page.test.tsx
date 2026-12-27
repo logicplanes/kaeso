@@ -54,7 +54,8 @@ describe("email domain verification", () => {
     });
     const { user } = await renderApp(PATH);
     const record = await screen.findByText("_kaeso-verify.northwind.test");
-    expect(record).toHaveClass("text-nowrap");
+    // Longer than a phone has room for beside Verify: it breaks at its separators instead of running under the button.
+    expect(record.querySelector("wbr")).not.toBeNull();
     expect(record.parentElement).toHaveTextContent("Add this TXT record at _kaeso-verify.northwind.test, then verify.");
     expect(screen.getByText("Unverified")).toBeInTheDocument();
     expect(screen.getByText("kaeso-verify=northwind-token")).toBeInTheDocument();

@@ -509,18 +509,18 @@ describe("the analytics control room", () => {
 
     await waitFor(() => expect(within(cell("Models by requests")).getAllByRole("button")).toHaveLength(4));
     const [carbon, sonnet, house, oss] = within(cell("Models by requests")).getAllByRole("button");
-    expect(carbon).toHaveTextContent(/Gemini 4 Carbon \(high\)gemini-4-carbon-high/);
-    expect(sonnet).toHaveTextContent(/Claude Sonnet 4\.5claude-sonnet-4-5/);
+    expect(carbon).toHaveTextContent(/Gemini 4 Carbon \(high\)(?!gemini)/);
+    expect(sonnet).toHaveTextContent(/Claude Sonnet 4\.5(?!claude)/);
     expect(sonnet).not.toHaveTextContent("Sonnet as KPMR says");
     expect(house).toHaveTextContent(/^house-model/);
-    expect(oss).toHaveTextContent(/GPT OSS 20Bgpt-oss-20b/);
+    expect(oss).toHaveTextContent(/GPT OSS 20B(?!gpt)/);
     expect(oss?.querySelector("[role=img]")).toBeNull();
 
     await view("Models");
     await waitFor(() => {
       const table = screen.getByLabelText("Models in the period", { selector: "[role=grid], [role=table]" });
       expect(within(table).getByText("Gemini 4 Carbon (high)")).toBeInTheDocument();
-      expect(within(table).getByText("gemini-4-carbon-high")).toBeInTheDocument();
+      expect(within(table).queryByText("gemini-4-carbon-high")).toBeNull();
       expect(within(table).getByText("GPT OSS 20B").closest("[role=row]")?.querySelector("[role=img]")).toBeNull();
     });
   });

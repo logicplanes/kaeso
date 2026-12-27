@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ProviderBadge, SourceBadge, Text, Tooltip } from "@logicplanes/kaeso-ui";
+import { ProviderBadge, SourceBadge, Text } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
 import { useSourceNames } from "./sources/names";
 import { ReportedBy } from "./sources/reported-by";
@@ -157,7 +157,7 @@ export function Breakdown({
     const provider = by === "route" ? r.key.split(":")[2] : undefined;
     return (
       <>
-        {provider && <RouteProvider provider={provider} name={providers.name(provider)} />}
+        {provider && <ProviderBadge provider={provider} name={providers.name(provider)} size="sm" />}
         {by === "client" && r.key && <SourceBadge kind={clientKind(r.key)} size="sm" decorative />}
         <span className="min-w-0 truncate">{by === "route" ? routeFormats(r.key) : labelText(r)}</span>
       </>
@@ -272,21 +272,11 @@ function routeText(route: string, providerName: (id: string) => string): string 
   return ingress && provider ? `${routeFormats(route)} (${providerName(provider)})` : routeFormats(route);
 }
 
-function RouteProvider({ provider, name }: { provider: string; name: string }) {
-  return (
-    <Tooltip content={name}>
-      <span className="flex shrink-0">
-        <ProviderBadge provider={provider} name={name} size="sm" />
-      </span>
-    </Tooltip>
-  );
-}
-
 function RouteLabel({ route, providerName }: { route: string; providerName: (id: string) => string }) {
   const [ingress = "", egress = "", provider = ""] = route.split(":");
   return (
     <span className="flex min-w-0 items-center gap-8">
-      {provider && <RouteProvider provider={provider} name={providerName(provider)} />}
+      {provider && <ProviderBadge provider={provider} name={providerName(provider)} size="sm" />}
       {ingress ? (
         <span className="flex min-w-0 flex-col">
           <Text truncate>{shortDialectLabel(ingress)}</Text>

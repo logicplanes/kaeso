@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, Combobox, Dialog, DialogScope, Empty, List, Menu, Select, Switch, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, Combobox, Dialog, DialogScope, Empty, List, Menu, Select, Switch, Text, icons } from "@logicplanes/kaeso-ui";
 import { api, data, ifMatch } from "~/api/client";
 import type { GroupView, OrgLimitView, ProjectView } from "~/api/generated/types";
 import { groupsQuery } from "~/api/queries/groups";
@@ -8,7 +8,7 @@ import { orgLimitModelsQuery, orgLimitsQuery } from "~/api/queries/org-limits";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
-import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
+import { limitDescription, limitKindLabel } from "~/format/labels";
 import { locale, t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
@@ -16,8 +16,8 @@ import { LimitEditor, draftOf, limitBody, limitProblem, newLimit, sameWindow, ty
 import { LimitPreviewLine, useLimitPreview } from "~/kaeso/limit-preview";
 import { MoreLimits, addEach, extrasProblem, type ExtraLimit } from "~/kaeso/more-limits";
 import { LimitUseCell } from "~/kaeso/limit-use-cell";
-import { ScopeChips, namedModels, sameScope, type ScopeModel } from "~/kaeso/limit-scope";
-import { LimitKindGlyph, limitText } from "~/kaeso/limits-section";
+import { namedModels, sameScope, type ScopeModel } from "~/kaeso/limit-scope";
+import { LimitKindGlyph, LimitLine, limitText } from "~/kaeso/limits-section";
 import { useOrgCurrency } from "~/kaeso/org-money";
 import { useProviders } from "~/kaeso/providers";
 import { usePageCreateAction } from "~/shell/create-action";
@@ -47,13 +47,7 @@ export function groupWords(l: Pick<OrgLimitView, "group" | "each_member">, group
 /** How a row shows one of the organization's limits: what it limits and counts, its use and when it resets. */
 export function orgLimitCells(
   l: OrgLimitView,
-  {
-    org,
-    models,
-    providerName,
-    where,
-    wide,
-  }: { org: string; models: readonly ScopeModel[]; providerName: (id: string) => string; where?: string | undefined; wide?: boolean },
+  { models, providerName, where, wide }: { models: readonly ScopeModel[]; providerName: (id: string) => string; where?: string | undefined; wide?: boolean },
 ) {
   const text = limitText(l, models, providerName);
   return {
@@ -63,33 +57,12 @@ export function orgLimitCells(
         <Text truncate tone="inherit">
           {limitKindLabel(l.kind, l.measure)}
         </Text>
-        <Tooltip
-          content={l.hard ? t("limits.hardHint", "Refuses requests once it is used up.") : t("limits.softHint", "Alerts only; requests continue past it.")}
-        >
-          <Badge tone={l.hard ? "neutral" : "outline"} tabIndex={0} className="shrink-0">
-            {l.hard ? t("limits.hard", "Hard") : t("limits.soft", "Soft")}
-          </Badge>
-        </Tooltip>
-        <span className="hidden min-w-0 shrink-1000 sm:flex">
-          <ScopeChips org={org} models={models} scope={l} />
-        </span>
+        <Badge hint={l.hard ? t("limits.hardHint", "Refuses requests once it is used up.") : t("limits.softHint", "Alerts only; requests continue past it.")}>
+          {l.hard ? t("limits.hard", "Hard") : t("limits.soft", "Soft")}
+        </Badge>
       </span>
     ),
-    subtitle: (
-      <span className="flex min-w-0 items-center gap-8">
-        <span className="min-w-0 truncate">
-          {[
-            windowLabel(l),
-            ...(where ? [where] : []),
-            ...(l.models.length + l.providers.length === 0 ? [text.scope] : []),
-            ...(text.observed ? [t("limits.observedShort", "{amount} reported by sources", { amount: text.observed })] : []),
-          ].join(" · ")}
-        </span>
-        <span className="flex min-w-0 sm:hidden">
-          <ScopeChips org={org} models={models} scope={l} compact />
-        </span>
-      </span>
-    ),
+    subtitle: <LimitLine limit={l} models={models} providerName={providerName} where={where} />,
     meta: <LimitUseCell limit={l} figure={text.value} {...(wide ? { wide } : {})} />,
     date: (
       <Text variant="small" tone="secondary">
@@ -127,7 +100,6 @@ export function OrgLimitsPage({ org }: { org: string }) {
     id: l.id,
     textValue: limitDescription(l),
     ...orgLimitCells(l, {
-      org,
       models,
       providerName,
       where: [groupWords(l, groups.data ?? []), projectsWords(l.projects, projectList)].filter(Boolean).join(" · "),

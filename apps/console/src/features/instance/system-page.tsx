@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, SettingsGroup, SettingsRow, Section, Status, Text, Tooltip } from "@logicplanes/kaeso-ui";
+import { Button, SettingsGroup, SettingsRow, Section, Status, Text } from "@logicplanes/kaeso-ui";
 import { api, data as body } from "~/api/client";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
@@ -36,11 +36,9 @@ function ModelData({ data }: { data: ModelDataView }) {
   });
   const lastSync = data.last_attempt_at ? (
     data.last_error ? (
-      <Tooltip content={data.last_error}>
-        <span className="inline-flex">
-          <Status tone="danger">{t("instance.failed", "Failed")}</Status>
-        </span>
-      </Tooltip>
+      <Status tone="danger" hint={data.last_error}>
+        {t("instance.failed", "Failed")}
+      </Status>
     ) : (
       <Status tone="success">{t("instance.succeeded", "Succeeded")}</Status>
     )

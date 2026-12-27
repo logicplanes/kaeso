@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
   Button,
-  Code,
   CodeBlock,
   CopyButton,
   Dialog,
@@ -86,7 +85,14 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
         description={t("project.tools.addressHint", "Clients add this address and sign in with a Kaeso account.")}
       >
         <SettingsGroup>
-          <SettingsRow title={<Code>{url}</Code>} control={<CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />} />
+          <SettingsRow
+            title={
+              <Text mono className="wrap-anywhere">
+                {url}
+              </Text>
+            }
+            control={<CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />}
+          />
         </SettingsGroup>
       </Section>
       <Section

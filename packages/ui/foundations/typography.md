@@ -8,7 +8,7 @@ Ten steps, each with its own line height and tracking. Larger sizes tighten, as 
 
 | Utility         | Use                                                          |
 | --------------- | ------------------------------------------------------------ |
-| `text-micro`    | Chart ticks, avatar initials                                 |
+| `text-micro`    | Chart ticks, how many more in a group of avatars             |
 | `text-caption`  | Labels over a column or a chart, badges, key caps            |
 | `text-small`    | Descriptions, secondary cells, metadata                      |
 | `text-body`     | The base: labels, rows, controls; popover titles in semibold |
@@ -29,7 +29,7 @@ What one reads is `text` or `text-secondary`, never lighter: two greys on one li
 
 ## Families
 
-Inter for everything people read: "Request logs, keys and usage for every model you run." Geist Mono (`mono`) for what people copy or compare character by character: `req_01JAR2N7`, `sk-kso-AbC123…wxyz`.
+Inter for everything people read: "Request logs, keys and usage for every model you run." Geist Mono (`mono`) for what people copy or compare character by character: `req_01JAR2N7`, `sk-kso-AbC123…wxyz`. Alone in a row or a cell it is `Text mono`, without a plate; `Code` puts one under it only in the middle of a sentence, to part the name from the words.
 
 ## Numbers
 

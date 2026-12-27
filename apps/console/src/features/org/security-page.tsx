@@ -252,7 +252,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
                   key={d.domain}
                   title={domain}
                   hint={tRich("org.sso.domainUnverified", "Add this TXT record at {name}, then verify.", {
-                    name: <Code className="text-nowrap">{d.record_name}</Code>,
+                    name: <Code>{d.record_name}</Code>,
                   })}
                   value={d.record_value}
                   label={t("org.sso.copyRecord", "Copy TXT value")}
@@ -372,7 +372,9 @@ function OwnRedirect({ org, url, canManage }: { org: string; url: string; canMan
 function Address({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex min-w-0 items-center gap-8">
-      <Code>{value}</Code>
+      <Text mono variant="small" className="min-w-0 wrap-anywhere">
+        {value}
+      </Text>
       <CopyButton value={value} label={label} size="xs" />
     </div>
   );

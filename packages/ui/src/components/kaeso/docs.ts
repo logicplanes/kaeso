@@ -1,6 +1,14 @@
 import type { ComponentDocs } from "../../component-docs.js";
 
 export const docs = {
+  CapabilityIcons: {
+    description:
+      "What a model can do as small icons, each with its name as a tooltip: tool calling, reasoning, structured output, image and PDF input. After a model's name, or in a column of a list.",
+    props: {
+      aligned: "Keeps a place for every capability, in the same order in every row, so a column of them compares at a glance.",
+      capabilities: "What the model can do.",
+    },
+  },
   ClientButton: {
     description:
       "Deprecated: the next minor release removes it. Use a round `Button` with `ClientLogo` as its `icon`: an agent client's logo, or its name where Kaeso doesn't show the logo.",
@@ -77,22 +85,25 @@ export const docs = {
   },
   ModelLabel: {
     description:
-      "A model: provider tile, display name, then its id in mono, capability icons with tooltips. Recognition over recall. Never wider than its container: the id gives way first, ending in an ellipsis, and goes when fewer than a few of its characters would show (a short id shows whole or not at all); the name ends in an ellipsis last. On a phone the capability icons give way (the model's sheet lists them), where they were clipped at the row's edge.",
+      "A model: its maker's or provider's tile, its display name, then its id in mono. An id that only repeats the name (`gpt-5.4-mini` beside GPT-5.4 mini) is left out and shows on hover and focus. Never wider than its container: the id gives way first, ending in an ellipsis, and goes when fewer than a few of its characters would show (a short id shows whole or not at all); the name ends in an ellipsis last. What is cut off shows whole on hover and focus. On a phone the capability icons give way (the model's sheet lists them).",
     props: {
-      capabilities: "What the model can do, shown as small marks after its name.",
+      capabilities:
+        "What the model can do, shown as small marks after its name. In a list, `CapabilityIcons` with `aligned` in a column of its own compares better.",
+      keepId: "Keeps the id even when it only repeats the name: in a list where people look up the id their app has to send.",
       mark: "Shows the provider's tile first (default); turn it off in a list grouped under each provider.",
       stacked: "With a name, puts the model id on its own line under it, so neither is cut short; for rows tall enough for two lines.",
       wrap: "Gives the name, or the id without one, a second line before it is cut and leaves the id beside it out; for a phone's narrow columns. With `stacked` the id stands under a name that needs only one of the two lines.",
       model: "The model id, in mono: after the name, quieter, or alone when there's no name.",
       name: "The display name, first.",
       provider: "The provider id, such as `openai` or `anthropic`.",
-      providerName: "The provider's name from the gateway's provider list, which names its tile for screen readers; the id without it.",
+      providerName: "The provider's name from the gateway's provider list, which names its tile; the id without it.",
     },
   },
   ProviderBadge: {
     description:
-      "A provider on a quiet tile: its owner's own mark, which loads by need, or an icon of Kaeso's where it shows none. A mark its owner wants with more room around it, such as Docker's, is drawn only at the `page` size, whose tile grows to fit; every other size shows the provider icon. In a row about one model, the tile names the model's maker, read from the model id (a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows the maker's mark where Kaeso shows one. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama; where its `markOf` answers `null`, no company's logo is shown or loaded, a maker's, a client's and a source's included.",
+      "A provider on a quiet tile, which says its name in a tooltip where it stands alone: its owner's own mark, which loads by need, or an icon of Kaeso's where it shows none. A mark its owner wants with more room around it, such as Docker's, is drawn only at the `page` size, whose tile grows to fit; every other size shows the provider icon. In a row about one model, the tile names the model's maker, read from the model id (a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows the maker's mark where Kaeso shows one. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama; where its `markOf` answers `null`, no company's logo is shown or loaded, a maker's, a client's and a source's included.",
     props: {
+      decorative: "Hides the tile from assistive technology and leaves its tooltip out, where the text beside it already names the provider.",
       icon: "An icon for the tile when there is no mark, instead of the provider icon: for a choice that isn't one provider, such as any other server.",
       mark: "The mark to show instead of the provider id's own or the one `ProviderMarksProvider` names, such as `vllm`.",
       model:
@@ -214,13 +225,13 @@ export const docs = {
   },
   SourceBadge: {
     description:
-      "A source's client, such as Claude Code, Codex or LiteLLM, as a tile the size of a provider's with its owner's mark, or the source icon where Kaeso shows none, and its name beside it.",
+      "A source's client, such as Claude Code, Codex or LiteLLM, on the same tile as a provider, with its owner's mark, or the source icon where Kaeso shows none. Its name stands beside it, or in a tooltip where it stands alone.",
     props: {
       kind: "The source's kind, such as `claude_code`, or a client app's id; one without a mark shows the source icon.",
       name: "The name beside the tile, or the tile's accessible name; the kind's product name by default.",
       size: "The tile's size, as a provider's tile.",
       withName: "Shows the name beside the tile.",
-      decorative: "Hides the tile from assistive technology, where the text beside it already names the client.",
+      decorative: "Hides the tile from assistive technology and leaves its tooltip out, where the text beside it already names the client.",
     },
   },
   StatusCode: {

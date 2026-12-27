@@ -799,7 +799,7 @@ function Overview({
                   {
                     label: t("logs.inspector.tags", "Tags"),
                     value: (
-                      <span className="-my-2 flex flex-wrap gap-4">
+                      <span className="-my-2 flex flex-wrap gap-4 coarse:gap-y-12">
                         {e.tags.map((tag) => (
                           <Tag key={tag} size="sm" onClick={only({ tag })} aria-label={t("logs.inspector.onlyTag", "Show only requests tagged {tag}", { tag })}>
                             {tag}
@@ -1109,11 +1109,7 @@ function ReplyTab({ e, Conversation, Answers }: { e: LogEntryView; Conversation:
   return (
     <div className="mt-24 flex flex-col gap-24">
       <TabHeader control={view && <Switch size="sm" label={t("logs.inspector.showRaw", "Show raw")} checked={raw} onCheckedChange={setRaw} />}>
-        {view && (
-          <Tag size="sm" className="shrink-0">
-            {e.error_kind ? t("logs.inspector.incomplete", "Incomplete") : view.stop}
-          </Tag>
-        )}
+        {view && <Badge>{e.error_kind ? t("logs.inspector.incomplete", "Incomplete") : view.stop}</Badge>}
         <Text variant="small" tone="secondary">
           {e.stream
             ? e.error_kind

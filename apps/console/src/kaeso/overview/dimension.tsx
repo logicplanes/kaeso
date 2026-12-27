@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Badge, CellInset, Dashboard, DashboardCell, RankList, Link, Text, wholeShares, type Change, type RankItem } from "@logicplanes/kaeso-ui";
+import { Badge, CellInset, Dashboard, DashboardCell, RankList, Link, Text, wholeShares, type Change, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
@@ -9,6 +9,7 @@ import { previousPeriod, shiftDay, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { NameOnItsWay } from "~/kaeso/by-id";
+import { PartyAvatar } from "~/kaeso/party-avatar";
 import { totalTokens } from "~/kaeso/tokens";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
@@ -185,7 +186,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
     const { picture, beside } = dim === "member" ? o.memberMore(row.key) : {};
     return (
       <span className="flex min-w-0 items-center gap-8">
-        {picture && <Avatar name={picture.name} size={20} decorative {...(picture.src ? { src: picture.src } : {})} />}
+        {picture && <PartyAvatar {...picture} />}
         <span className={wrap ? "flex min-w-0 flex-col" : "flex min-w-0 items-center gap-8"}>
           <span className={wrap ? TWO_LINES : "max-w-full shrink-0 truncate"}>{name}</span>
           {inTable && beside && (

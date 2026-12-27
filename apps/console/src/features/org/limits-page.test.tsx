@@ -83,12 +83,10 @@ describe("the organization's limits", () => {
     await renderApp(PATH);
     expect(await screen.findByRole("heading", { name: "Limits", level: 1 })).toBeInTheDocument();
     const anthropic = await cell(/^Spend budget/);
-    expect(anthropic).toHaveTextContent(/^Spend budgetHardAnthropic/);
-    expect(anthropic).toHaveTextContent("Per month · All projects");
+    expect(anthropic).toHaveTextContent(/^Spend budgetHardPer month · Anthropic · All projects/);
     expect(anthropic).toHaveTextContent("$50.00 of $200.00");
     const opus = await cell(/^Token budget/);
-    expect(opus).toHaveTextContent(/^Token budgetSoftClaude Opus 5.5/);
-    expect(opus).toHaveTextContent("Per month · Support triage");
+    expect(opus).toHaveTextContent(/^Token budgetSoftPer month · Claude Opus 5\.5 · Support triage/);
   });
 
   it("on a phone, gives a limit's meter the whole row under its name, as on a project's page", async () => {
@@ -119,7 +117,7 @@ describe("the organization's limits", () => {
     ]);
     await renderApp(PATH);
     const session = await cell(/^Spend budget/);
-    expect(session).toHaveTextContent("Per session · All projects");
+    expect(session).toHaveTextContent("Per session · All models · All projects");
     expect(session).toHaveTextContent("$5.00 per session");
     expect(session).toHaveTextContent("Each session on its own");
     expect(screen.queryAllByRole("meter")).toEqual([]);
@@ -167,7 +165,7 @@ describe("the organization's limits", () => {
       orgLimit({ ...(body as Partial<OrgLimitView>), id: "lim_each", description: "monthly spend budget of 10 USD per member" }),
     );
     const { user } = await renderApp(PATH);
-    expect(await cell(/^Spend budget/)).toHaveTextContent("Per month · Group Contractors · All projects");
+    expect(await cell(/^Spend budget/)).toHaveTextContent("Per month · Anthropic · Group Contractors · All projects");
     await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog", { name: "Add limit" });
     await user.click(within(dialog).getByRole("combobox", { name: "Applies to" }));
@@ -189,7 +187,7 @@ describe("the organization's limits", () => {
     stub([orgLimit({ id: "lim_each", group: "grp_gone", each_member: true })]);
     on("GET", "orgs/:org/groups", paged([group("grp_contractors", "Contractors")]));
     const { user } = await renderApp(PATH);
-    expect(await cell(/^Spend budget/)).toHaveTextContent("Per month · Each member of grp_gone · All projects");
+    expect(await cell(/^Spend budget/)).toHaveTextContent("Per month · Anthropic · Each member of grp_gone · All projects");
     await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog", { name: "Add limit" });
     await user.click(within(dialog).getByRole("combobox", { name: "Applies to" }));
@@ -308,10 +306,10 @@ describe("the organization's limits", () => {
     ]);
     await renderApp(PATH);
     const rate = await cell(/^Request rate/);
-    expect(rate).toHaveTextContent("Per minute · All projects");
+    expect(rate).toHaveTextContent("Per minute · DeepSeek · All projects");
     expect(rate).toHaveTextContent("Last minute");
     const seen = await cell(/^Spend budget/);
-    expect(seen).toHaveTextContent("Per month · proj_gone · $3.00 reported by sources");
+    expect(seen).toHaveTextContent("Per month · Anthropic · proj_gone · $3.00 reported by sources");
   });
 
   it("adds a request rate from the keyboard, offering only projects that aren't archived", async () => {
@@ -461,7 +459,7 @@ describe("the organization's limits", () => {
     stub([orgLimit({ period: "day", rolling: 7, description: "spend budget of 200 USD over 7 days", resets_at: null })]);
     await renderApp(PATH);
     const row = await cell(/^Spend budget/);
-    expect(row).toHaveTextContent("Last 7 days · All projects");
+    expect(row).toHaveTextContent("Last 7 days · Anthropic · All projects");
     expect(row).toHaveTextContent("Frees up hour by hour");
   });
 

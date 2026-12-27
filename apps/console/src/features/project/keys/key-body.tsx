@@ -127,12 +127,12 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
             </Menu.Trigger>
             <Menu.Content align="end">
               {k.state === "disabled" ? (
-                <Menu.Item icon={icons.show} onClick={() => toggle.mutate("enable")}>
+                <Menu.Item icon={icons.success} onClick={() => toggle.mutate("enable")}>
                   {t("keys.enable", "Enable")}
                 </Menu.Item>
               ) : (
                 k.state === "active" && (
-                  <Menu.Item icon={icons.hide} onClick={() => toggle.mutate("disable")}>
+                  <Menu.Item icon={icons.blocked} onClick={() => toggle.mutate("disable")}>
                     {t("keys.disable", "Disable")}
                   </Menu.Item>
                 )

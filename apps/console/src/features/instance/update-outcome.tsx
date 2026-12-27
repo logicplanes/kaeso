@@ -1,4 +1,4 @@
-import { Banner, Code } from "@logicplanes/kaeso-ui";
+import { Banner, Text } from "@logicplanes/kaeso-ui";
 import type { UpdateJobView } from "~/api/generated/types";
 import { t } from "~/i18n";
 import { jobResult, reasonText } from "./update-words";
@@ -41,7 +41,11 @@ export function UpdateOutcome({ job: j, retry, className }: { job: UpdateJobView
             )}
           </span>
         )}
-        {j.detail && <Code>{j.detail}</Code>}
+        {j.detail && (
+          <Text mono variant="small" className="wrap-anywhere">
+            {j.detail}
+          </Text>
+        )}
       </span>
     </Banner>
   );

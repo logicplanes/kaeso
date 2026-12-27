@@ -75,14 +75,14 @@ describe("LimitMeter", () => {
       <LimitMeter kind="spend" scope="Production" window="per month" used={400} limit={500} valueLabel="$400.00 of $500.00" resets="Resets 1 Nov" />,
     );
     expect(screen.getByRole("meter", { name: "Production, spend limit" })).toHaveAttribute("aria-valuenow", "80");
-    expect(container).toHaveTextContent("Hard limit");
+    expect(screen.getByText("Hard")).toHaveAccessibleDescription("Refuses requests once it is used up.");
     expect(container).not.toHaveTextContent("Over the limit");
     expect(container).toHaveTextContent("$400.00 of $500.00 · per monthResets 1 Nov");
   });
 
   it("shows a soft limit, and a zero limit as empty", () => {
-    const { container } = render(<LimitMeter kind="tokens" scope="Docs search" window="per day" used={10} limit={0} valueLabel="10 tokens" hard={false} />);
-    expect(container).toHaveTextContent("Soft limit");
+    render(<LimitMeter kind="tokens" scope="Docs search" window="per day" used={10} limit={0} valueLabel="10 tokens" hard={false} />);
+    expect(screen.getByText("Soft")).toHaveAccessibleDescription("Alerts only; requests continue past it.");
     expect(screen.getByRole("meter", { name: "Docs search, tokens limit" })).toHaveAttribute("aria-valuenow", "0");
     render(<LimitMeter kind="requests" scope={<b>All</b>} window="per minute" used={1} limit={10} valueLabel="1" />);
     expect(screen.getByRole("meter", { name: "requests limit" })).toBeInTheDocument();

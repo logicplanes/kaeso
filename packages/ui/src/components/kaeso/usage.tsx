@@ -131,7 +131,13 @@ export const LimitMeter = forwardRef<HTMLDivElement, LimitMeterProps>(function L
       thresholds={alerts}
       leading={<Icon icon={KIND_ICON[kind]} size="sm" className="text-fg-secondary" />}
       label={typeof scope === "string" ? <Text truncate>{scope}</Text> : scope}
-      trailing={<Badge tone={hard ? "neutral" : "outline"}>{hard ? t("limitMeter.hard", "Hard limit") : t("limitMeter.soft", "Soft limit")}</Badge>}
+      trailing={
+        <Badge
+          hint={hard ? t("limitMeter.hardHint", "Refuses requests once it is used up.") : t("limitMeter.softHint", "Alerts only; requests continue past it.")}
+        >
+          {hard ? t("limitMeter.hard", "Hard") : t("limitMeter.soft", "Soft")}
+        </Badge>
+      }
       caption={
         <span className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-2">
           <span>

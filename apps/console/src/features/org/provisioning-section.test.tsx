@@ -73,7 +73,8 @@ describe("provisioning", () => {
     await user.click(within(dialog).getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Ends in WxYz")).toBeInTheDocument();
     expect(screen.getByText(/12 members provisioned/)).toBeInTheDocument();
-    expect(screen.getByText("`active` must be true or false.")).toBeInTheDocument();
+    expect(screen.getByText(/must be true or false/)).toHaveTextContent("active must be true or false.");
+    expect(screen.getByText("active", { selector: "code" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Replace token" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete SCIM token?" });

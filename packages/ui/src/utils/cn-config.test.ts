@@ -86,7 +86,7 @@ const fullConfig = (): Config<string, string> =>
           "material-field",
           "material-selector",
         ],
-        focus: ["focus-ring", "focus-ring-inset"],
+        focus: ["focus-ring", "focus-ring-inset", "focus-ring-outer"],
         motion: ["popup-motion", "dialog-motion", "sheet-motion", "backdrop-motion", "indicator-motion"],
         "min-w": [{ "min-w": ["anchor", "menu-anchor"] }],
         "max-w": [{ "max-w": ["menu", "summary"] }],

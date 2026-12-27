@@ -380,6 +380,7 @@ describe("organization analytics", () => {
         "Service accountsa_lost",
       ]),
     );
+    expect((await within(table).findByText("Nightly bot (service account)")).closest("td, [role=cell]")?.querySelector("svg")).not.toBeNull();
     expect(within(table).getByRole("columnheader", { name: "Members" })).toBeInTheDocument();
     expect(requests("GET", ACCOUNTS).map((r) => r.query.get("ids"))).toEqual(["sa_bot,sa_lost"]);
     expect(requests("GET", "orgs/:org/members").map((r) => r.query.get("ids"))).toEqual(["usr_ada,usr_grace,usr_gone"]);
@@ -524,11 +525,11 @@ describe("organization analytics", () => {
     const top = await screen.findByRole("list", { name: "Models by requests" });
     await waitFor(() => expect(within(top).getAllByRole("listitem")).toHaveLength(5));
     const [high, carbon, house, oss, unnamedProvider] = within(top).getAllByRole("listitem");
-    expect(high).toHaveTextContent(/Gemini 4 Carbon \(high\)gemini-4-carbon-high/);
-    expect(carbon).toHaveTextContent(/Gemini 4 Carbon(?! \()gemini-4-carbon/);
+    expect(high).toHaveTextContent(/Gemini 4 Carbon \(high\)(?!gemini)/);
+    expect(carbon).toHaveTextContent(/Gemini 4 Carbon(?! \(|gemini)/);
     expect(house).toHaveTextContent(/^house-model/);
     expect(oss).toHaveTextContent(/^gpt-oss-120b(?!gpt)/);
-    expect(unnamedProvider).toHaveTextContent(/^GPT OSS 20Bgpt-oss-20b/);
+    expect(unnamedProvider).toHaveTextContent(/^GPT OSS 20B(?!gpt)/);
     expect(unnamedProvider?.querySelector("[role=img]")).toBeNull();
 
     await breakdown();
@@ -536,7 +537,7 @@ describe("organization analytics", () => {
     await waitFor(() => {
       const table = screen.getByLabelText("Models in the period", { selector: "[role=grid], [role=table]" });
       expect(within(table).getByText("Gemini 4 Carbon (high)")).toBeInTheDocument();
-      expect(within(table).getByText("gemini-4-carbon-high")).toBeInTheDocument();
+      expect(within(table).queryByText("gemini-4-carbon-high")).toBeNull();
       expect(within(table).getByText("house-model")).toBeInTheDocument();
       expect(within(table).getAllByText("gpt-oss-120b")).toHaveLength(1);
       expect(within(table).getByText("GPT OSS 20B")).toBeInTheDocument();

@@ -101,7 +101,10 @@ describe("Project › Tools", () => {
     const row = (name: string) => within(grid).getByRole("row", { name: new RegExp(name) });
     expect(row("x__create_post")).toHaveTextContent("Destructive");
     expect(row("x__create_post")).toHaveTextContent("Open world");
-    expect(row("x__create_post")).toHaveTextContent("Off");
+    // On and off are the switch's to say, not a word's beside it.
+    expect(within(row("x__create_post")).getByRole("switch")).not.toBeChecked();
+    expect(within(row("x__get_me")).getByRole("switch")).toBeChecked();
+    expect(within(row("x__create_post")).queryByText("Off")).not.toBeInTheDocument();
     expect(row("x__create_post")).toHaveTextContent("0 calls");
     expect(row("x__get_me")).toHaveTextContent("Read-only");
     expect(row("x__get_me")).toHaveTextContent("3 calls");

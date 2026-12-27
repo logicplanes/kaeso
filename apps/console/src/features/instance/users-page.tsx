@@ -54,7 +54,6 @@ type UserState = (typeof STATES)[number];
 
 export type UsersSearch = { q?: string; state?: UserState; user?: string; invite?: boolean; tab?: "invites" };
 
-const STATE_DOT: Record<string, "warning" | "neutral"> = { deactivated: "warning", deleted: "neutral" };
 const CREATED_WIDTH: Record<Locale, number> = { en: 136, de: 144, "zh-CN": 160 };
 const SIGNED_IN_WIDTH: Record<Locale, number> = { en: 128, de: 144, "zh-CN": 128 };
 
@@ -93,9 +92,9 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
               (u: InstanceUserView) => u.managed_by?.name ?? "",
             ),
             col.custom(
-              { id: "state", header: t("instance.state", "State"), size: 104, priority: 1 },
+              { id: "state", header: t("instance.state", "State"), size: 112, priority: 1 },
               (u: InstanceUserView) => u.state,
-              (v: string) => (STATE_DOT[v] ? <Status tone={STATE_DOT[v]}>{userStateLabel(v)}</Status> : <Text>{userStateLabel(v)}</Text>),
+              (v: string) => <Status tone={v === "deactivated" ? "warning" : "neutral"}>{userStateLabel(v)}</Status>,
             ),
             col.text({ id: "twoFactor", header: t("instance.twoFactor", "Two-factor"), size: 104, priority: 4 }, (u: InstanceUserView) =>
               u.totp_enabled ? t("common.on", "On") : t("common.off", "Off"),

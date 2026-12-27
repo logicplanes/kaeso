@@ -7,12 +7,31 @@ export interface TruncatedTextProps extends Omit<HTMLAttributes<HTMLSpanElement>
   children: ReactNode;
   className?: string | undefined;
   wrap?: boolean | undefined;
+  /** What the text doesn't say itself, such as why. It is shown whether the text is cut off or not, after all of it where it is. */
+  hint?: ReactNode | undefined;
 }
 
-export const TruncatedText = forwardRef<HTMLSpanElement, TruncatedTextProps>(function TruncatedText({ children, className, wrap = false, ...props }, ref) {
-  const { full, stop, ref: watched } = useFullText(children, !wrap, ref);
+export const TruncatedText = forwardRef<HTMLSpanElement, TruncatedTextProps>(function TruncatedText(
+  { children, className, wrap = false, hint, ...props },
+  ref,
+) {
+  const { full, stop, ref: watched } = useFullText(children, !wrap, ref, !!hint);
   return (
-    <Tooltip content={full} shape="multiline" disabled={!full}>
+    <Tooltip
+      content={
+        full && hint ? (
+          <>
+            {full}
+            {" · "}
+            {hint}
+          </>
+        ) : (
+          hint || full
+        )
+      }
+      shape={full ? "multiline" : "pill"}
+      disabled={!full && !hint}
+    >
       <span
         {...props}
         ref={watched}

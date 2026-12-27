@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Button, DialogScope, Empty, Link, List, Status, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { datasetsQuery } from "~/api/queries/datasets";
 import { evalsQuery } from "~/api/queries/evals";
@@ -12,6 +12,7 @@ import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
+import { usePhone } from "~/shell/use-phone";
 import { EvalSheet } from "./eval-sheet";
 import { NewEvalDialog } from "./new-eval-dialog";
 import { progressLabel, shownState, stateLabel, stateTone } from "./text";
@@ -36,6 +37,7 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
     });
   };
   const datasetName = (id: string) => datasets.data?.find((d) => d.id === id)?.name ?? id;
+  const phone = usePhone();
   const items = (evals.data ?? []).map((e) => {
     const state = shownState(e);
     return {
@@ -48,11 +50,17 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
       }),
       meta: (
         <span className="flex flex-wrap items-center justify-end gap-8">
-          <Badge tone={stateTone(state)}>{stateLabel(state)}</Badge>
-          <Badge>{progressLabel(e)}</Badge>
+          <Status tone={stateTone(state)} size="sm">
+            {stateLabel(state)}
+          </Status>
+          {!phone && (
+            <Text variant="small" tone="secondary" tabular>
+              {progressLabel(e)}
+            </Text>
+          )}
         </span>
       ),
-      date: formatRelative(e.created_at),
+      date: phone ? `${progressLabel(e)}\u00a0· ${formatRelative(e.created_at)}` : formatRelative(e.created_at),
     };
   });
   const addButton = canRun ? (

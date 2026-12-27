@@ -103,7 +103,7 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
         {properties && (
           <div className="flex flex-col gap-8 p-16 foot:px-20 not-first:hairline-t">
             <span className="text-small font-medium text-fg-secondary">{t("displayOptions.properties", "Display properties")}</span>
-            <div className="flex flex-wrap gap-6">
+            <div className="flex flex-wrap gap-6 coarse:gap-y-12">
               {properties.options.map((o) => {
                 const on = properties.value.includes(o.value);
                 const out = on && squeezed.includes(o);
@@ -111,7 +111,6 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
                   <Tag
                     key={o.value}
                     size="sm"
-                    variant={on ? "soft" : "outline"}
                     pressed={on}
                     {...(out ? { icon: icons.hide, "aria-description": t("displayOptions.doesNotFit", "Doesn't fit at this width") } : {})}
                     onClick={() => properties.onChange(on ? properties.value.filter((v) => v !== o.value) : [...properties.value, o.value])}

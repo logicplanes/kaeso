@@ -19,11 +19,11 @@ Kaeso Vanguard: pills for everything on one line, cut plates for everything that
 | `rounded-palette`, `rounded-palette-item` | Not used any more; use `rounded-dialog` and `rounded-item`              |
 | `rounded-sidebar`                         | Sidebar rows and the sidebar's icon buttons: full-width rows are plates |
 | `rounded-checkbox`                        | Checkboxes                                                              |
-| `rounded-org`                             | Organization avatars                                                    |
+| `rounded-org`                             | Square avatars from 28px: organizations, projects, service accounts     |
 | `rounded-kbd`                             | Key caps                                                                |
-| `rounded-code`                            | Inline code                                                             |
+| `rounded-code`                            | Code in a sentence, badges                                              |
 | `rounded-bar`, `rounded-cell`             | Bars in charts, heatmap cells                                           |
-| `rounded-avatar`                          | Small square marks                                                      |
+| `rounded-avatar`                          | Small square marks, and square avatars up to 24px                       |
 | `rounded-field`                           | Fields that grow: textareas, tag fields, the prompt box                 |
 | `rounded-textarea`                        | A provider's tile at 40px                                               |
 | `rounded-cell-lg`                         | One-time code cells                                                     |

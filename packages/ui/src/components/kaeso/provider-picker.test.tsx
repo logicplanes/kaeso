@@ -40,8 +40,8 @@ describe("ProviderPicker", () => {
   it("draws the provider icon where a provider has no mark, and names one without a name by its id", () => {
     render(<ProviderPicker providers={[{ id: "acme", name: "Zenith Labs" }, { id: "gemini" }]} aria-label="Provider" />);
     const zenith = screen.getByRole("option", { name: "Zenith Labs" });
-    expect(zenith.querySelector("[aria-hidden] [role='img']")).toHaveTextContent(/^$/);
-    expect(zenith.querySelector("[aria-hidden] [role='img'] svg")).not.toBeNull();
+    expect(zenith.querySelector("[aria-hidden]")).toHaveTextContent(/^$/);
+    expect(zenith.querySelector("[aria-hidden] svg")).not.toBeNull();
     expect(screen.getByRole("option", { name: "gemini" })).toBeInTheDocument();
   });
 

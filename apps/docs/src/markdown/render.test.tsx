@@ -51,10 +51,10 @@ describe("Markdown", () => {
     const cell = (row: number) => within(c).getAllByRole("row")[row + 1]?.firstElementChild as Element;
     await waitFor(() => expect(cell(0).querySelector(`[aria-hidden] ${drawnFor("cartesia")}`)).not.toBeNull());
     // Docker's guidelines leave no room for its symbol in a table, so its row keeps the provider icon.
-    await waitFor(() => expect(cell(1).querySelectorAll("[aria-hidden] [role=img] svg")).toHaveLength(1));
+    await waitFor(() => expect(cell(1).querySelectorAll("[aria-hidden=true].size-20 svg")).toHaveLength(1));
     expect(cell(1).querySelector('img[src*="/brands/docker"]')).toBeNull();
-    expect(cell(2).querySelector("[role=img]")).toBeNull();
-    expect(c.querySelectorAll("[role=img]")).toHaveLength(2);
+    expect(cell(2).querySelector("[aria-hidden=true].size-20")).toBeNull();
+    expect(c.querySelectorAll("[aria-hidden=true].size-20")).toHaveLength(2);
     expect(screen.queryByRole("img")).toBeNull();
   });
 
@@ -71,9 +71,9 @@ describe("Markdown", () => {
         ]),
       },
     ]);
-    expect(c.querySelectorAll("tbody td:first-child [role=img]")).toHaveLength(sites.length);
+    expect(c.querySelectorAll("tbody td:first-child [aria-hidden=true].size-20")).toHaveLength(sites.length);
     const xinference = screen.getByRole("link", { name: /^xinference/ }).closest("td");
-    await waitFor(() => expect(xinference?.querySelector(`[role=img] ${drawnFor("xinference")}`)).not.toBeNull());
+    await waitFor(() => expect(xinference?.querySelector(`[aria-hidden=true].size-20 ${drawnFor("xinference")}`)).not.toBeNull());
   });
 
   it("folds a collapsed fence after eight lines, with a way to show the rest", () => {
@@ -110,16 +110,16 @@ describe("Markdown", () => {
         t: "paragraph",
         c: [
           { t: "code", v: "sampling.max_output_tokens" },
-          { t: "code", v: "Role::SystemMessage" },
-          { t: "code", v: "/v1/chat/completions" },
+          { t: "code", v: "Role::SystemMessageWithTools" },
+          { t: "code", v: "/v1/images/generations/edits" },
         ],
       },
     ]);
     const [field, role, path] = [...c.querySelectorAll("code")];
     expect(field).toHaveTextContent("sampling.max_output_tokens");
     expect([...(field?.childNodes ?? [])].map((n) => (n.nodeName === "WBR" ? "|" : n.textContent)).join("")).toBe("sampling.|max_|output_|tokens");
-    expect([...(role?.childNodes ?? [])].map((n) => (n.nodeName === "WBR" ? "|" : n.textContent)).join("")).toBe("Role::|System|Message");
-    expect([...(path?.childNodes ?? [])].map((n) => (n.nodeName === "WBR" ? "|" : n.textContent)).join("")).toBe("/v1/|chat/|completions");
+    expect([...(role?.childNodes ?? [])].map((n) => (n.nodeName === "WBR" ? "|" : n.textContent)).join("")).toBe("Role::|System|Message|With|Tools");
+    expect([...(path?.childNodes ?? [])].map((n) => (n.nodeName === "WBR" ? "|" : n.textContent)).join("")).toBe("/v1/|images/|generations/|edits");
   });
 
   it("wraps a prose block at every width, and code only on phones", () => {
@@ -306,9 +306,8 @@ describe("Markdown", () => {
     expect(table.getByText("metrics_listen").querySelector("wbr")).toBeNull();
     const long = table.getByText((_, el) => el?.tagName === "CODE" && el.textContent === "KAESO_METRICS_LISTEN");
     expect(long.querySelectorAll("wbr")).toHaveLength(2);
-    expect(long).toHaveClass("inline");
     expect(long).not.toHaveClass("inline-block", "box-decoration-clone");
-    expect(table.getByText("metrics_listen")).toHaveClass("inline", "whitespace-nowrap");
+    expect(table.getByText("metrics_listen")).toHaveClass("whitespace-nowrap");
   });
 
   it("draws a short table of three or more columns again as entries for phones, its first cell naming each, a mostly short column's values beside their header", () => {
@@ -538,9 +537,9 @@ describe("Markdown", () => {
       },
     ]);
     const [long, short] = [...c.querySelectorAll("code")];
-    expect(long).toHaveClass("inline", "box-decoration-clone");
+    expect(long).toHaveClass("box-decoration-clone");
     expect(long).not.toHaveClass("inline-block");
-    expect(short).toHaveClass("inline", "whitespace-nowrap");
+    expect(short).toHaveClass("whitespace-nowrap");
     expect(short).not.toHaveClass("inline-block");
     expect(short?.querySelector("wbr")).toBeNull();
   });

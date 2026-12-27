@@ -247,6 +247,7 @@ describe("FlowCanvas", () => {
           resized.push(cb);
         }
         observe() {}
+        unobserve() {}
         disconnect() {}
       },
     );

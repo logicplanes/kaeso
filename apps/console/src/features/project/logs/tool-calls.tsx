@@ -197,7 +197,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
         : [
             startedColumn<ToolCallView>(spansDays, "wide", timeZone),
             col.mono({ id: "tool", header: t("logs.tools.tool", "Tool"), size: 240, minWidth: 112, priority: 1 }, (r: ToolCallView) => r.tool),
-            col.status({ id: "status", header: common.status(), size: 120, priority: 1 }, (r: ToolCallView) => statusOf(r.status)),
+            col.status({ id: "status", header: common.status(), size: 136, priority: 1 }, (r: ToolCallView) => statusOf(r.status)),
             col.text({ id: "caller", header: t("logs.tools.caller", "Caller"), size: 180, priority: 2 }, (r: ToolCallView) => partyName(r.caller)),
             col.text({ id: "client", header: t("logs.tools.client", "Client"), size: 160, priority: 3 }, (r: ToolCallView) =>
               r.client ? toolClientLabel(r.client) : "—",
@@ -399,11 +399,13 @@ function phoneToolColumns({
       ),
     ),
     col.custom(
-      { id: "status", header: common.status(), size: 104, priority: 1 },
+      { id: "status", header: common.status(), size: 120, priority: 1 },
       (r: ToolCallView) => r.status,
       (_v, r) => (
         <span className="flex min-w-0 flex-col items-end gap-2">
-          <Status tone={statusOf(r.status).tone}>{statusOf(r.status).label}</Status>
+          <Status tone={statusOf(r.status).tone} size="sm">
+            {statusOf(r.status).label}
+          </Status>
           <Text variant="small" tone="secondary" tabular>
             {timeTaken(r.duration_ms)}
           </Text>

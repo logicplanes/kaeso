@@ -227,7 +227,7 @@ function ProvidersCell({ org, className }: CellProps) {
             id: k.id,
             label: (
               <>
-                <ProviderBadge provider={k.provider} name={providers.name(k.provider)} size="sm" />
+                <ProviderBadge provider={k.provider} size="sm" decorative />
                 <span className="min-w-0 truncate">{providers.name(k.provider)}</span>
                 {k.name && (
                   // From no width at all, the key's name gives way before the provider's.
@@ -238,7 +238,9 @@ function ProvidersCell({ org, className }: CellProps) {
               </>
             ),
             secondary: stopped(k) ? (
-              <Status tone="warning">{stopped(k)}</Status>
+              <Status tone="warning" size="sm">
+                {stopped(k)}
+              </Status>
             ) : k.last_used_at ? (
               formatRelative(k.last_used_at)
             ) : (
@@ -294,7 +296,14 @@ function McpCell({ org, className }: CellProps) {
             return {
               id: s.id,
               label: <span className="min-w-0 truncate">{s.name}</span>,
-              secondary: s.status === "ok" && s.last_checked_at ? formatRelative(s.last_checked_at) : <Status tone={word.tone}>{word.label}</Status>,
+              secondary:
+                s.status === "ok" && s.last_checked_at ? (
+                  formatRelative(s.last_checked_at)
+                ) : (
+                  <Status tone={word.tone} size="sm">
+                    {word.label}
+                  </Status>
+                ),
             };
           })}
           rows={ROWS}

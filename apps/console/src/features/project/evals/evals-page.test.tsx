@@ -211,7 +211,7 @@ describe("eval text", () => {
     expect(stateLabel("other")).toBe("other");
     expect(scorerName("json_schema")).toBe("JSON Schema");
     expect(scorerName("other")).toBe("other");
-    expect(["running", "completed", "budget_exhausted", "failed", "queued"].map(stateTone)).toEqual(["info", "success", "warning", "danger", "neutral"]);
+    expect(["running", "completed", "budget_exhausted", "failed", "queued"].map(stateTone)).toEqual(["info", "neutral", "warning", "danger", "neutral"]);
     expect(progress(run())).toEqual({ ended: 4, total: 4, running: 0, skipped: 0 });
     expect(progressLabel(run())).toBe("4 of 4");
     const busy = run({ state: "running", item_count: 4, candidates: [candidate({ done: 1, open: 3, running: 2 })] });

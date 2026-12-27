@@ -60,8 +60,6 @@ export const providerScore = (item: Matchable, query: string, { id, fallback }: 
   Math.max(itemMatch(item, query), calls(id, query) ? SCATTERED + 1 : 0) || (fallback ? 0.1 : 0);
 
 /** Its mark beside its written name, which says it already. */
-export const providerMark = ({ id, name, icon }: ProviderPickerOption, size: "md" | "xl" = "md") => (
-  <span aria-hidden className="flex">
-    <ProviderBadge provider={id} name={name} icon={icon} size={size} />
-  </span>
+export const providerMark = ({ id, icon }: ProviderPickerOption, size: "md" | "xl" = "md") => (
+  <ProviderBadge provider={id} icon={icon} size={size} decorative />
 );

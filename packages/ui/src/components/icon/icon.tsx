@@ -9,11 +9,11 @@ export type IconData = readonly (readonly [tag: string, attrs: Readonly<Record<s
 
 export const KAESO_ICON_VARIANTS = {
   size: {
-    xs: { classes: "size-14", description: "14px: chips, xs controls, inline hints" },
-    sm: { classes: "size-16", description: "16px: the default in controls and menus" },
-    md: { classes: "size-18", description: "18px: sidebar items, lg controls" },
-    lg: { classes: "size-20", description: "20px: xl controls, empty states" },
-    xl: { classes: "size-24", description: "24px: rare, large moments" },
+    xs: { classes: "size-14", description: "14px: in a small mark, in a control of 24px, or after a word" },
+    sm: { classes: "size-16", description: "16px: beside text, so nearly everywhere (default)" },
+    md: { classes: "size-18", description: "18px: in a control of 40px and in tiles" },
+    lg: { classes: "size-20", description: "20px: in a control of 48px, in a phone's menu, and over an empty list" },
+    xl: { classes: "size-24", description: "24px: over an empty page" },
   },
 } as const;
 export const KAESO_ICON_DEFAULT_VARIANTS = { size: "sm" } as const;
@@ -90,7 +90,8 @@ export const Icon = forwardRef<SVGSVGElement, IconProps>(function Icon(
   const [swap, setSwap] = useState<Swap>({ icon, last: null, turn: 0 });
   if (swap.icon !== icon) setSwap({ icon, last: swap.icon, turn: swap.turn + 1 });
   const named = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
-  const box = cn("shrink-0", KAESO_ICON_VARIANTS.size[size].classes, className);
+  // An svg keeps a color class of its own where the system sets the colors, so there it takes the color of the text around it.
+  const box = cn("shrink-0 forced-colors:text-current", KAESO_ICON_VARIANTS.size[size].classes, className);
   if (!swap.last) return glyph(icon, size, filled, { ref, ...props, className: box, ...(label && { ...named, "aria-hidden": undefined }) });
   return (
     <span className={cn("relative inline-flex", box)} {...named}>

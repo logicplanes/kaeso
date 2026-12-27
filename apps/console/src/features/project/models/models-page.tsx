@@ -6,6 +6,7 @@ import {
   AppFrame,
   Badge,
   Button,
+  CapabilityIcons,
   Empty,
   Link,
   List,
@@ -14,7 +15,6 @@ import {
   ProviderPicker,
   Select,
   Tabs,
-  Tag,
   Text,
   Toolbar,
   Tooltip,
@@ -189,20 +189,13 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
     return {
       id: p,
       title: catalog.name(p),
-      glyph: <ProviderBadge provider={p} name={catalog.name(p)} size="sm" />,
+      glyph: <ProviderBadge provider={p} size="sm" decorative />,
       count: items.length,
       items: items.map((m) => ({
         id: m.id,
         textValue: m.model_id,
         title: (phone && ownName(m)) || (
-          <ModelLabel
-            provider={m.provider}
-            providerName={catalog.name(m.provider)}
-            model={m.model_id}
-            mark={false}
-            capabilities={capabilities(m.effective)}
-            name={ownName(m)}
-          />
+          <ModelLabel provider={m.provider} providerName={catalog.name(m.provider)} model={m.model_id} mark={false} name={ownName(m)} keepId />
         ),
         ...(phone && ownName(m)
           ? {
@@ -459,6 +452,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                     title: t("models.heading.model", "Model"),
                     meta: (
                       <span className="flex items-center gap-24">
+                        <span className="hidden w-96 sm:block">{t("models.heading.capabilities", "Capabilities")}</span>
                         {usage.headings}
                         <span className="hidden items-center gap-8 md:flex">
                           <span className="min-w-48 text-right">{t("models.field.context", "Context")}</span>
@@ -573,9 +567,9 @@ function ModelMeta({ m, prices, shutdown, usage }: { m: CatalogueModelView; pric
       <span className="flex items-center gap-8">
         {m.line_target && (
           <span className="hidden md:contents">
-            <Tooltip content={t("models.lines.badgeHint", "A model line; requests go to {model}", { model: m.line_target })}>
-              <Badge tabIndex={0}>{t("models.lines.badge", "Line → {model}", { model: m.line_target })}</Badge>
-            </Tooltip>
+            <Badge hint={t("models.lines.badgeHint", "A model line; requests go to {model}", { model: m.line_target })}>
+              {t("models.lines.badge", "Line → {model}", { model: m.line_target })}
+            </Badge>
           </span>
         )}
         <StatusBadges m={m} shutdown={shutdown} />
@@ -585,19 +579,8 @@ function ModelMeta({ m, prices, shutdown, usage }: { m: CatalogueModelView; pric
           ) : (
             overridden > 0 && <Badge>{t("models.overriddenCount", "Overridden {count}", { count: overridden })}</Badge>
           )}
-          <span className="hidden 2xl:contents">
-            {m.aliases.slice(0, 1).map((a) => (
-              <Tag key={a} size="sm" className="max-w-160">
-                {a}
-              </Tag>
-            ))}
-            {m.aliases.length > 1 && (
-              <Text variant="small" tone="secondary">
-                {t("models.moreAliases", "+{count}", { count: m.aliases.length - 1 })}
-              </Text>
-            )}
-          </span>
         </span>
+        <CapabilityIcons aligned capabilities={capabilities(f)} className="hidden w-96 sm:flex" />
       </span>
       {usage}
       <span className="hidden items-center gap-8 md:flex">
@@ -632,18 +615,17 @@ function StatusBadges({ m, shutdown, urgent = false }: { m: CatalogueModelView; 
       </Badge>
     ),
     stops ? (
-      <Tooltip
+      <Badge
         key="shutdown"
-        content={
+        tone={shutdown.state === "retired" ? "danger" : "warning"}
+        hint={
           shutdown.lifecycle.replacement
             ? t("models.retiring.replaceWith", "Replace with {model}", { model: shutdown.lifecycle.replacement })
             : t("models.retiring.noReplacement", "No replacement named")
         }
       >
-        <Badge tone={shutdown.state === "retired" ? "danger" : "warning"} tabIndex={0}>
-          {stops}
-        </Badge>
-      </Tooltip>
+        {stops}
+      </Badge>
     ) : (
       m.deprecated && (
         <Badge key="deprecated" tone="warning">
@@ -657,6 +639,7 @@ function StatusBadges({ m, shutdown, urgent = false }: { m: CatalogueModelView; 
       </Badge>
     ),
   ].filter(Boolean);
+  if (!badges.length) return null;
   return (
     // In a small tablet's row two of them stand over each other: side by side they push it past the edge in German.
     <span className="flex items-center gap-8 sm:max-md:max-w-160 sm:max-md:flex-wrap sm:max-md:justify-end sm:max-md:gap-y-2">

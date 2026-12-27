@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { LoadFailed } from "~/features/org/load-failed";
-import { Badge, Button, Code, DialogScope, Empty, Link, List, Menu, Text, Tooltip, VisuallyHidden, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Button, Code, DialogScope, Empty, Link, List, Menu, Text, VisuallyHidden, icons } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { modelName } from "~/format/models";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
@@ -94,11 +94,9 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
                 </Text>
               ),
               meta: (
-                <Tooltip content={<CodeText text={unreadableText(a.name)} />}>
-                  <Badge tone="danger" tabIndex={0}>
-                    {t("models.alias.unreadable", "Needs a newer Kaeso")}
-                  </Badge>
-                </Tooltip>
+                <Badge tone="danger" hint={<CodeText text={unreadableText(a.name)} />}>
+                  {t("models.alias.unreadable", "Needs a newer Kaeso")}
+                </Badge>
               ),
               actions: canManage ? (
                 <Menu>
@@ -136,11 +134,9 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
                         <span className="flex items-center gap-6">
                           {(phone ? wrong.slice(0, 1) : wrong).map(({ label, hint }) =>
                             hint ? (
-                              <Tooltip key={label} content={<CodeText text={hint} />}>
-                                <Badge tone="warning" tabIndex={0}>
-                                  {label}
-                                </Badge>
-                              </Tooltip>
+                              <Badge key={label} tone="warning" hint={<CodeText text={hint} />}>
+                                {label}
+                              </Badge>
                             ) : (
                               <Badge key={label} tone="danger">
                                 {label}

@@ -108,7 +108,8 @@ describe("organization MCP servers", () => {
     const github = await row("GitHub");
     expect(github).toHaveTextContent("Sends Authorization");
     expect(github).toHaveTextContent("No project");
-    expect(github).toHaveTextContent("Unreachable");
+    // Why it didn't answer is said by keyboard and to a screen reader too.
+    expect(within(github).getByText("Unreachable")).toHaveAccessibleDescription("Nothing answered.");
     const docs = await row("Docs");
     expect(docs).toHaveTextContent("Not checked yet");
     expect(docs).toHaveTextContent("proj_gone");

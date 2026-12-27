@@ -267,6 +267,14 @@ describe("AuditLog", () => {
     expect(option.querySelector("img")).toBeNull();
   });
 
+  it("marks what acts by itself with an icon, never with a letter as if it were a person", async () => {
+    orgLog([auditEvent({ id: "evt_system", actor: { kind: "system" } })]);
+    await renderApp(PATH);
+    const actor = (await within(await table()).findByText("System")).parentElement;
+    expect(actor?.querySelector("svg")).not.toBeNull();
+    expect(actor).toHaveTextContent(/^System$/);
+  });
+
   it("shows the person behind an agent with the agent's avatar and filters by agents", async () => {
     const byAgent = auditEvent({
       id: "evt_agent",
@@ -282,12 +290,13 @@ describe("AuditLog", () => {
         .slice(1)[0] as HTMLElement;
     await table();
     await waitFor(() => expect(within(row()).getByText("Grace Hopper")).toBeInTheDocument());
-    expect(within(row()).getByRole("img", { name: /Grace Hopper.*Release helper/ })).toBeInTheDocument();
+    expect(within(row()).getByText("Grace Hopper · via Release helper (GPT)")).toBeInTheDocument();
+    expect(row().querySelector("[data-agent-badge]")).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "Agents" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ by_agents: true }));
     await waitFor(() => expect(logQuery()).toContainEqual(expect.objectContaining({ by_agents: "true" })));
     await user.click(row());
-    expect(await screen.findByText("Grace Hopper · via Release helper (GPT)")).toBeInTheDocument();
+    expect(await within(await screen.findByRole("dialog")).findByText("Grace Hopper · via Release helper (GPT)")).toBeInTheDocument();
   });
 
   it("attributes CLI changes to the user and agent without model text", async () => {
@@ -295,15 +304,14 @@ describe("AuditLog", () => {
     orgLog([event]);
     on("GET", "orgs/:org/audit-log/:event", event);
     const { user } = await renderApp(PATH);
-    const avatar = await within(await table()).findByRole("img", { name: "Grace Hopper via Kaeso CLI" });
-    await user.click(avatar);
-    expect(await screen.findByText("Grace Hopper · via Kaeso CLI")).toBeInTheDocument();
+    await user.click(await within(await table()).findByText("Grace Hopper · via Kaeso CLI"));
+    expect(await within(await screen.findByRole("dialog")).findByText("Grace Hopper · via Kaeso CLI")).toBeInTheDocument();
   });
 
   it("names an agent that is gone and turns the agents filter off again", async () => {
     orgLog([auditEvent({ id: "evt_gone", actor: { kind: "agent", id: OTHER_USER, agent: { id: "agt_gone", name: null, model: null } } })]);
     const { user, router } = await renderApp(`${PATH}?by_agents=true`);
-    expect(await within(await table()).findByRole("img", { name: "Grace Hopper via Deleted agent" })).toBeInTheDocument();
+    expect(await within(await table()).findByText("Grace Hopper · via Deleted agent")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Agents" }));
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty("by_agents"));
   });
@@ -432,8 +440,8 @@ describe("AuditLog", () => {
         query.get("after") === "cur_2" ? paged([auditEvent({ id: "evt_3", action: "project.created" })]) : paged([byAgent], "cur_2"),
       );
       const { user } = await renderApp(PATH);
-      expect(await within(await table()).findByRole("img", { name: "Grace Hopper via Kaeso CLI" })).toBeInTheDocument();
-      expect(screen.getByText("Grace Hopper · via Kaeso CLI")).toBeInTheDocument();
+      expect(await within(await table()).findByText("Grace Hopper · via Kaeso CLI")).toBeInTheDocument();
+      expect((await table()).querySelector("[data-agent-badge]")).not.toBeNull();
       await user.click(screen.getByRole("button", { name: "Load more" }));
       expect(await screen.findByText("project.created")).toBeInTheDocument();
     } finally {

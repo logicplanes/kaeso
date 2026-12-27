@@ -48,7 +48,6 @@ const SHORT_COLUMN = 20;
 const MANY_COLUMNS = 5;
 const NARROW_CELLS = 4;
 const LONG_HEADER = 24;
-const WHOLE_CODE = 16;
 const WHOLE_NAME = 30;
 const WIDE = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]/u;
 
@@ -95,13 +94,9 @@ function inline(xs: Inline[], ctx: Ctx): ReactNode[] {
       case "del":
         return <del key={i}>{inline(x.c, ctx)}</del>;
       case "code":
-        return x.v.length <= (ctx.whole ? WHOLE_NAME : WHOLE_CODE) ? (
-          <Code key={i} shape="rounded" flow={ctx.cell ? "cell" : "text"} className="whitespace-nowrap">
+        return (
+          <Code key={i} flow={ctx.cell ? "cell" : "text"} {...(ctx.whole && x.v.length <= WHOLE_NAME ? { whole: true } : {})}>
             {x.v}
-          </Code>
-        ) : (
-          <Code key={i} shape="rounded" flow={ctx.cell ? "cell" : "text"} className={ctx.cell ? undefined : "wrap-anywhere"}>
-            {codeText(x.v)}
           </Code>
         );
       case "br":
@@ -166,9 +161,7 @@ function withTile([first]: Inline[], name: ReactNode): ReactNode {
   if (!id) return name;
   return (
     <span className="flex items-start gap-8">
-      <span aria-hidden className="flex shrink-0">
-        <ProviderBadge provider={id} />
-      </span>
+      <ProviderBadge provider={id} decorative />
       <span className="min-w-0">{name}</span>
     </span>
   );

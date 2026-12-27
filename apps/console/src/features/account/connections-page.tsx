@@ -32,8 +32,8 @@ function wordOf(c: PersonConnectionView): Word {
   const own = c.connection;
   if (!own) return { tone: "neutral", label: t("account.connections.notConnected", "Not connected") };
   if (own.signed_out) return { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
-  if (own.account) return { tone: "success", label: t("orgHome.mcp.connection.account", "Connected as {account}", { account: own.account }) };
-  return { tone: "success", label: t("orgHome.mcp.connection.connected", "Connected") };
+  if (own.account) return { tone: "neutral", label: t("orgHome.mcp.connection.account", "Connected as {account}", { account: own.account }) };
+  return { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") };
 }
 
 export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch }) {
@@ -84,7 +84,9 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
                   title={
                     <span className="flex flex-wrap items-center gap-8">
                       {c.server_name}
-                      <Status tone={word.tone}>{word.label}</Status>
+                      <Status tone={word.tone} wrap>
+                        {word.label}
+                      </Status>
                     </span>
                   }
                   description={

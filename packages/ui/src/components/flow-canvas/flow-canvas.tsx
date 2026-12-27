@@ -548,7 +548,7 @@ export const FlowCanvas = forwardRef<HTMLDivElement, FlowCanvasProps>(function F
               <span className="flex h-16 min-w-0 items-center justify-between gap-8 text-caption font-medium text-fg-tertiary">
                 <span className="truncate">{node.kind}</span>
                 {node.status ? (
-                  <Status tone={node.status.tone} size="sm" className="shrink-0 text-caption">
+                  <Status tone={node.status.tone} size="sm" className="text-caption">
                     {node.status.label}
                   </Status>
                 ) : (

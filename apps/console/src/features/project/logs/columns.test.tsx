@@ -360,7 +360,7 @@ describe("logColumns", () => {
     expect(within(screen.getByRole("cell")).queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("gives a successful Playground request's tag room sooner than a failed one's", () => {
+  it("gives a successful Playground request's badge room sooner than a failed one's", () => {
     const all = logColumns({
       sourceOf: () => undefined,
       spansDays: true,
@@ -376,9 +376,9 @@ describe("logColumns", () => {
         getRowId={(r) => r.id}
       />,
     );
-    const [ok, failed] = screen.getAllByText("Playground").map((e) => e.closest("[class*=':inline-flex']"));
-    expect(ok).toHaveClass("@cell-sm:inline-flex");
-    expect(failed).toHaveClass("@min-[272px]:inline-flex");
+    const [ok, failed] = screen.getAllByText("Playground").map((e) => e.closest("[class*=':inline-block']"));
+    expect(ok).toHaveClass("@cell-sm:inline-block");
+    expect(failed).toHaveClass("@min-[272px]:inline-block");
   });
 
   it("shows what a media request made in place of tokens it didn't count", () => {

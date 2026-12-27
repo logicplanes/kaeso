@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Avatar, Button, Combobox, Empty, icons, KeyDisplay, Link, List, Menu, Select, Text, Toolbar, type ListGroup } from "@logicplanes/kaeso-ui";
+import { AppFrame, Button, Combobox, Empty, icons, KeyDisplay, Link, List, Menu, Select, Text, Toolbar, type ListGroup } from "@logicplanes/kaeso-ui";
 import { allKeysQuery, keyFilter } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { accessLabel, keyStateLabel } from "~/format/labels";
@@ -26,6 +26,7 @@ import { ProvisionedKeys, WaitingKeys } from "~/kaeso/key-provisions";
 import { docsPage } from "~/format/docs";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
 import { NameOnItsWay } from "~/kaeso/by-id";
+import { PartyAvatar } from "~/kaeso/party-avatar";
 
 const CreateKeyDialog = onPress(
   () => import("~/kaeso/create-key-flow"),
@@ -98,7 +99,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
           const expiry = expiryText(k);
           const due = tight ? expiryDue(k) : null;
           const who = partyLabel(k.principal);
-          const picture = who.waits ? <span className="w-20 shrink-0" aria-hidden /> : <Avatar name={who.name} src={who.avatarUrl} size={20} />;
+          const picture = who.waits ? <span className="w-20 shrink-0" aria-hidden /> : <PartyAvatar kind={k.principal.kind} label={who} decorative={owners} />;
           const expires = (
             <Text variant="small" tone={expiry.soon ? "warning" : "secondary"} truncate>
               {expiry.text}

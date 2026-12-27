@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 
@@ -40,18 +40,11 @@ export function iconEntries(names, meanings, words) {
 export function readIcons(root) {
   const read = (path) => readFileSync(join(root, path), "utf8");
   const library = "../../packages/ui/src/icons/";
-  const own = existsSync(join(root, library, "meanings.ts"));
+  const from = `${library}meanings.ts`;
   const names = vocabulary(read(`${library}vocabulary.ts`));
-  const from = own ? `${library}meanings.ts` : "src/lib/icon-meanings.ts";
   const meanings = value(constant(read(from), "iconMeanings"));
   const words = value(constant(read("src/lib/icon-words.ts"), "iconWords"));
-  // Until the library marks them itself: two names for a drawing that another name already has.
-  const twice = own ? [] : ["switcher", "reveal"];
-  const entries = iconEntries(
-    names.filter((name) => !twice.includes(name)),
-    meanings,
-    words,
-  );
+  const entries = iconEntries(names, meanings, words);
   // Where the meanings were read, as the repository names it.
   return { ...entries, from: join("apps/showcase", from) };
 }

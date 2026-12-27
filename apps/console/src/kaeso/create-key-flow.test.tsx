@@ -244,7 +244,7 @@ describe("CreateKeyDialog", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Models" }));
     expect(screen.queryByRole("option", { name: /GPT-5 mini/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("listbox", { name: "Models" }).querySelector('[role="img"][aria-label="Anthropic"]')).not.toBeNull();
+    expect(screen.getByRole("listbox", { name: "Models" }).querySelector('[aria-hidden="true"] img[src*="/brands/anthropic"]')).not.toBeNull();
     await user.click(await screen.findByRole("option", { name: /Sonnet 4.5/ }));
     await user.keyboard("{Escape}");
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));

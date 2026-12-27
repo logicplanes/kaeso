@@ -355,17 +355,11 @@ function RightRow({
       )}
       {readOnly && r.granted && !!r.sources?.length && (
         <span className="flex flex-wrap gap-4 pt-4">
-          {r.sources.map((s) =>
-            s.detail ? (
-              <Tooltip key={s.label} content={s.detail}>
-                <Badge tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-2 focus-ring">
-                  {s.label}
-                </Badge>
-              </Tooltip>
-            ) : (
-              <Badge key={s.label}>{s.label}</Badge>
-            ),
-          )}
+          {r.sources.map((s) => (
+            <Badge key={s.label} hint={s.detail}>
+              {s.label}
+            </Badge>
+          ))}
         </span>
       )}
     </span>

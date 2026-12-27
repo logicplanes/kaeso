@@ -296,8 +296,6 @@
   "kaeso.limitScope.counts": "Counts requests to {list}.",
   "kaeso.limitScope.modelAt": "{model} at {provider}",
   "kaeso.limitScope.more": "{count, plural, one {# more} other {# more}}",
-  "kaeso.limitScope.moreNamed": "{count} more: {names}",
-  "kaeso.limitScope.plus": "+{count}",
   "kaeso.limitSentence.countTo": "Up to {amount} {window} to {list}.",
   "kaeso.limitSentence.minutes": "{count, plural, one {# minute} other {# minutes}}",
   "kaeso.limitSentence.requests": "{count, plural, one {# request} other {# requests}}",

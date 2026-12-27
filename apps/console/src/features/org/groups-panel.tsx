@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Button, Empty, List, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Button, Empty, List, Text, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { GroupView } from "~/api/generated/types";
 import { groupsQuery } from "~/api/queries/groups";
@@ -8,6 +8,7 @@ import { useOrgRights } from "~/auth/session";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
 import { INSIDE_REACH, Reach } from "~/shell/on-press";
+import { usePhone } from "~/shell/use-phone";
 import { GroupBody, GroupSheet } from "./group-sheet";
 import { LoadFailed } from "./load-failed";
 import { CreateGroupDialog } from "./member-parts";
@@ -56,6 +57,7 @@ export function GroupsPanel({
         .sort((a, b) => compareNames(a.name, b.name)),
     [groups.data, words],
   );
+  const phone = usePhone();
   const items = list.map((g) => ({
     id: g.id,
     textValue: g.name,
@@ -64,10 +66,14 @@ export function GroupsPanel({
     meta: (
       <>
         <Badge>{groupSourceLabel(g.source)}</Badge>
-        <Badge tone="outline">{groupMembersLabel(g.members)}</Badge>
+        {!phone && (
+          <Text variant="small" tone="secondary" tabular>
+            {groupMembersLabel(g.members)}
+          </Text>
+        )}
       </>
     ),
-    date: synced(g),
+    date: phone ? `${groupMembersLabel(g.members)}\u00a0· ${synced(g)}` : synced(g),
   }));
 
   return (

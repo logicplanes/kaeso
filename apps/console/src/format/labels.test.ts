@@ -235,7 +235,7 @@ describe("labels", () => {
 describe("tool call labels", () => {
   it("name every status and error type, and keep one they don't know", () => {
     expect(["ok", "error", "refused", "later"].map((s) => toolCallStatus(s))).toEqual([
-      { tone: "success", label: "Called" },
+      { tone: "neutral", label: "Called" },
       { tone: "danger", label: "Failed" },
       { tone: "warning", label: "Refused" },
       { tone: "warning", label: "later" },

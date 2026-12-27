@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Banner, Button, Empty, KeyValue, Link, List, Section, Sheet, Sparkline, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, Empty, KeyValue, Link, List, Section, Sheet, Sparkline, Status, Text } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { Prices } from "~/format/prices";
 import { useOrgPrices } from "~/kaeso/org-prices";
@@ -29,10 +29,16 @@ export function countdown(days: number): string {
   return t("models.retiring.inDays", "{count, plural, one {in # day} other {in # days}}", { count: days });
 }
 
-export function stateBadge(m: Pick<RetiringModelView, "state">) {
-  if (m.state === "retired") return <Badge tone="danger">{t("models.retiring.retired", "Retired")}</Badge>;
-  if (m.state === "deprecated") return <Badge tone="warning">{t("models.deprecated", "Deprecated")}</Badge>;
-  return <Badge>{t("models.retiring.announced", "Retirement announced")}</Badge>;
+function StateOf({ state }: Pick<RetiringModelView, "state">) {
+  return (
+    <Status tone={state === "retired" ? "danger" : state === "deprecated" ? "warning" : "neutral"} size="sm">
+      {state === "retired"
+        ? t("models.retiring.retired", "Retired")
+        : state === "deprecated"
+          ? t("models.deprecated", "Deprecated")
+          : t("models.retiring.announced", "Retirement announced")}
+    </Status>
+  );
 }
 
 /** What the catalogue's row says about a retiring model: when it shuts down, or that it has. */
@@ -133,12 +139,12 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
                   : t("models.retiring.noReplacement", "No replacement named")}
               </Text>
             ),
-            // On a phone the requests that still need a move stand over the day they stop, in the badge's colour.
+            // On a phone the requests that still need a move stand over the day they stop, in the state's colour.
             meta: phone ? (
               m.usage && <Text tabular>{formatNumber(m.usage.requests)}</Text>
             ) : (
               <span className="flex items-center gap-8">
-                {stateBadge(m)}
+                <StateOf state={m.state} />
                 {m.usage && (
                   <Text variant="small" tone="secondary" tabular>
                     {t("models.retiring.requests30", "{count, plural, one {# request in 30 days} other {# requests in 30 days}}", { count: m.usage.requests })}
@@ -148,7 +154,7 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
             ),
             ...(m.days_left === null || m.days_left === undefined
               ? phone
-                ? { date: stateBadge(m) }
+                ? { date: <StateOf state={m.state} /> }
                 : {}
               : {
                   date: phone ? (
@@ -244,7 +250,7 @@ function RetiringBody({
   return (
     <div className="flex flex-col gap-32">
       <div className="flex flex-wrap items-center gap-8">
-        {stateBadge(m)}
+        <StateOf state={m.state} />
         {m.days_left !== null && m.days_left !== undefined && (
           <Text variant="small" tone="secondary">
             {countdown(m.days_left)}

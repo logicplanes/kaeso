@@ -102,7 +102,7 @@ describe("media the log left out", () => {
       />,
     );
     expect(screen.getByText("Image (PNG, 1,024 × 768, 1.2 MB), not kept")).toBeInTheDocument();
-    expect(screen.getByText("Image image/svg+xml")).toBeInTheDocument();
+    expect(screen.getByText("image/svg+xml")).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
   });
 });

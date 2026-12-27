@@ -273,7 +273,7 @@ describe("PlaygroundPage", () => {
     on("GET", MODELS, page([playgroundModel()]));
     on("POST", RESPONSES, apiError(502, "provider_error", said));
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(said);

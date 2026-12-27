@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Banner, Button, Code, Empty, GrantSummary, Input, List, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, Empty, GrantSummary, Input, List, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
@@ -289,7 +289,9 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
               textValue: c.tool,
               title: (
                 <span className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-2">
-                  <Code>{c.tool}</Code>
+                  <Text mono className="wrap-anywhere">
+                    {c.tool}
+                  </Text>
                   {where && (
                     <Text variant="small" tone="secondary" truncate>
                       {where}

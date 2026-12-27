@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Badge } from "./badge.js";
 
 describe("Badge", () => {
@@ -38,6 +39,37 @@ describe("Badge", () => {
   it("keeps an outline in forced colours, where its fill disappears", () => {
     render(<Badge>Owner</Badge>);
     expect(screen.getByText("Owner").closest("span.rounded-code")).toHaveClass("forced-colors:outline");
+  });
+});
+
+describe("Badge with a hint", () => {
+  it("is a stop for the keyboard that shows its reason, and screen readers hear it after the word", async () => {
+    render(<Badge hint="Refuses requests once it is used up.">Hard</Badge>);
+    const badge = screen.getByText("Hard");
+    expect(badge).toHaveAccessibleDescription("Refuses requests once it is used up.");
+    await userEvent.tab();
+    expect(badge).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Refuses requests once it is used up.");
+  });
+  it("draws its ring inside itself, where a row's cell can't cut it off", () => {
+    render(<Badge hint="Refuses requests once it is used up.">Hard</Badge>);
+    expect(screen.getByText("Hard")).toHaveClass("focus-ring-inset");
+    expect(screen.getByText("Hard")).not.toHaveClass("focus-ring");
+  });
+  it("says its whole word before the reason where it is cut off, in one tooltip", async () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    const spy = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+    render(<Badge hint="Kaeso has one of its own.">Replaces Example AI</Badge>);
+    await userEvent.tab();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Replaces Example AI · Kaeso has one of its own.");
+    expect(screen.getAllByRole("tooltip")).toHaveLength(1);
+    spy.mockRestore();
+    vi.unstubAllGlobals();
+  });
+  it("is no stop without one", async () => {
+    render(<Badge>Custom</Badge>);
+    await userEvent.tab();
+    expect(screen.getByText("Custom")).not.toHaveFocus();
   });
 });
 

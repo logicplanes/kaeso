@@ -3,7 +3,6 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Avatar,
-  Badge,
   Button,
   Combobox,
   DataTable,
@@ -13,6 +12,7 @@ import {
   Menu,
   Select,
   Tabs,
+  Status,
   Text,
   Toolbar,
   col,
@@ -38,7 +38,8 @@ import { PageFilters } from "~/shell/settings-page";
 import { useEdited } from "~/kaeso/unsaved";
 
 const STATE_MAX = 208;
-const BADGE_PADDING = 16;
+
+const stateTone = (o: InstanceOrgView) => (o.state === "scheduled_for_deletion" ? "danger" : o.owners === 0 ? "warning" : "neutral");
 
 function stateWord(o: InstanceOrgView): string {
   if (o.state === "scheduled_for_deletion")
@@ -79,14 +80,14 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
     if (deletion !== byDeletion) show({ sort: deletion ? "deletion" : undefined });
   };
 
-  // The state takes the width of its widest word, so on a phone the names keep the rest of the row; a badge adds its own
-  // padding to the cell's.
-  const badged = rows.filter((o) => o.state === "scheduled_for_deletion" || o.owners === 0).map(stateWord);
+  // The state takes the width of its widest word, so on a phone the names keep the rest of the row; one that needs a look
+  // is medium weight, a few percent wider than the regular text the measure assumes.
+  const heavy = rows.filter((o) => stateTone(o) !== "neutral").map(stateWord);
   const stateWidth = Math.min(
     STATE_MAX,
     Math.max(
       columnWidth(t("instance.state", "State"), new Set(rows.map(stateWord)), { min: 104, max: STATE_MAX }),
-      badged.length ? cellWidth(new Set(badged), { min: 0, max: STATE_MAX }) + BADGE_PADDING : 0,
+      heavy.length ? cellWidth(new Set(heavy), { min: 0, max: STATE_MAX }) + 8 : 0,
     ),
   );
   const phone = usePhone();
@@ -108,14 +109,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
             col.custom(
               { id: "state", header: t("instance.state", "State"), size: stateWidth, priority: 1 },
               (o: InstanceOrgView) => (o.state === "scheduled_for_deletion" ? (o.deletion_due_at ?? "") : "~"),
-              (_v, o) =>
-                o.state === "scheduled_for_deletion" ? (
-                  <Badge tone="danger">{stateWord(o)}</Badge>
-                ) : o.owners === 0 ? (
-                  <Badge tone="warning">{stateWord(o)}</Badge>
-                ) : (
-                  <Text>{stateWord(o)}</Text>
-                ),
+              (_v, o) => <Status tone={stateTone(o)}>{stateWord(o)}</Status>,
             ),
             col.text({ id: "signIn", header: t("instance.signIn", "Sign-in"), size: 176, priority: 3 }, (o: InstanceOrgView) => orgSignIn(o)),
             col.custom(
@@ -220,7 +214,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
         rowMenu={(o) =>
           o.state === "scheduled_for_deletion" ? (
             <>
-              <Menu.Item icon={icons.refresh} onClick={() => restore.mutate(o.id)}>
+              <Menu.Item icon={icons.undo} onClick={() => restore.mutate(o.id)}>
                 {t("instance.restoreOrg", "Restore organization")}
               </Menu.Item>
               {session.org_deletion.allowed && (
@@ -270,7 +264,7 @@ function phoneColumns() {
       (o: InstanceOrgView) => o.state,
       (_v, o) => (
         <span className="flex min-w-0 flex-col items-end gap-2">
-          {o.state === "scheduled_for_deletion" ? <Badge tone="danger">{stateWord(o)}</Badge> : o.owners === 0 && <Badge tone="warning">{stateWord(o)}</Badge>}
+          {stateTone(o) !== "neutral" && <Status tone={stateTone(o)}>{stateWord(o)}</Status>}
           <Text variant="small" tone="secondary" tabular>
             {t("instance.memberCount", "{count, plural, one {# member} other {# members}}", { count: o.members })}
           </Text>

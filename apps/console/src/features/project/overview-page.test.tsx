@@ -665,7 +665,7 @@ describe("the project overview", () => {
     expect(within(keys).getAllByRole("button")[0]).toHaveTextContent("checkout-web");
     expect(await screen.findByRole("list", { name: "Members" })).toHaveTextContent("Developer");
     const limits = screen.getByRole("heading", { name: "Limits" }).closest("section") as HTMLElement;
-    expect(screen.getAllByText("Hard limit")).toHaveLength(1);
+    expect(screen.getAllByText("Hard")).toHaveLength(1);
     expect(limits).toHaveTextContent("No other project limits. Keys and members can still have their own.");
     expect(within(limits).getByRole("link", { name: "Add limit" })).toHaveAttribute("href", `${projectPath("limits")}?add=true`);
     expect(screen.getAllByRole("link", { name: "Manage" }).map((l) => l.getAttribute("href"))).toEqual([

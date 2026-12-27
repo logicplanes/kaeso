@@ -161,7 +161,7 @@ function Servers({
           subtitle: hostOf(s.url),
           meta: (
             <span className="flex flex-wrap items-center gap-x-16 gap-y-4">
-              <Status tone={word.tone} className="shrink-0 text-nowrap">
+              <Status tone={word.tone} size="sm">
                 {word.label}
               </Status>
               <span className="flex shrink-0 items-center gap-8">

@@ -23,7 +23,6 @@ import {
   Sheet,
   Text,
   Toolbar,
-  Tooltip,
   icons,
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
@@ -172,7 +171,7 @@ export function PricesTab({
       return {
         id: p,
         title: catalog.name(p),
-        glyph: <ProviderBadge provider={p} name={catalog.name(p)} size="sm" />,
+        glyph: <ProviderBadge provider={p} size="sm" decorative />,
         count: items.length,
         items: items.map((r) => {
           const shown = r.current ?? r.scheduled[0];
@@ -192,11 +191,9 @@ export function PricesTab({
             meta: (
               <span className="flex items-center gap-6">
                 {r.catalogue_changed && (
-                  <Tooltip content={t("models.prices.kpmrMovedHint", "KPMR's price changed since this price was set; the project's price holds.")}>
-                    <Badge tone="warning" tabIndex={0}>
-                      {t("models.prices.kpmrMoved", "KPMR changed")}
-                    </Badge>
-                  </Tooltip>
+                  <Badge tone="warning" hint={t("models.prices.kpmrMovedHint", "KPMR's price changed since this price was set; the project's price holds.")}>
+                    {t("models.prices.kpmrMoved", "KPMR changed")}
+                  </Badge>
                 )}
                 {r.scheduled.length > 0 && (
                   <Badge tone="info">

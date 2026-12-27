@@ -57,7 +57,7 @@ function ToolBody({ org, project, tool }: { org: string; project: string; tool: 
                   value: (
                     <span className="flex flex-wrap gap-6">
                       {hints.map((h) => (
-                        <Badge key={h} tone={h === "destructive" ? "warning" : "outline"}>
+                        <Badge key={h} tone={h === "destructive" ? "warning" : "neutral"}>
                           {hintLabel(h)}
                         </Badge>
                       ))}

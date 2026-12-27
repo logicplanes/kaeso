@@ -4,7 +4,7 @@ import { useLinkComponent, isExternalHref, NewTabNote } from "../../utils/link-p
 import { warnMissingName, warnStylingClassName } from "../../utils/dev.js";
 import { Icon, type IconData, type IconSize } from "../icon/icon.js";
 import { Spinner, useDelayedLoading } from "../loader/loader.js";
-import { Kbd } from "../kbd/kbd.js";
+import { Kbd, keyName } from "../kbd/kbd.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { SwapText } from "../swap-text/swap-text.js";
 import { useTruncated } from "../../hooks/use-truncated.js";
@@ -118,7 +118,7 @@ function ariaKeyShortcuts(keys: string[] | string[][]): string | undefined {
   const chord = (Array.isArray(keys[0]) ? (keys.length === 1 ? keys[0] : []) : keys) as string[];
   if (!chord.length) return undefined;
   const join = (mod: string) =>
-    chord.map((k) => (k.toLowerCase() === "mod" ? mod : (ARIA_KEY[k.toLowerCase()] ?? (k.length === 1 ? k.toUpperCase() : k)))).join("+");
+    chord.map((k) => (k.toLowerCase() === "mod" ? mod : (ARIA_KEY[keyName(k)] ?? (k.length === 1 ? k.toUpperCase() : k)))).join("+");
   return chord.some((k) => k.toLowerCase() === "mod") ? `${join("Meta")} ${join("Control")}` : join("");
 }
 
@@ -297,15 +297,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
           {count}
         </span>
       )}
-      {shortcut && (
-        <Kbd
-          aria-hidden
-          data-shortcut=""
-          keys={shortcut}
-          tone={variant === "primary" || variant === "danger" ? "onInk" : "default"}
-          className={cn(variant === "danger" && "kbd-on-danger")}
-        />
-      )}
+      {shortcut && <Kbd aria-hidden data-shortcut="" keys={shortcut} tone="inherit" />}
       {trailingIcon && <Icon icon={trailingIcon} size={iconSize} />}
       {spinning && spinnerAt === "word" && <Spinner size={spinnerSize} className="absolute inset-0 m-auto" />}
     </>

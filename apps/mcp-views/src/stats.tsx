@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Banner } from "@logicplanes/kaeso-ui/banner";
 import { Button } from "@logicplanes/kaeso-ui/button";
-import { Code } from "@logicplanes/kaeso-ui/code";
+import { CodeText } from "@logicplanes/kaeso-ui/code";
 import { BarChart, TimeseriesChart } from "@logicplanes/kaeso-ui/charts";
 import { RankList, type RankItem } from "@logicplanes/kaeso-ui/dashboard";
 import { Skeleton } from "@logicplanes/kaeso-ui/skeleton";
@@ -188,11 +188,6 @@ function Breakdown({ stats, loading }: { stats: Stats | null; loading: boolean }
   );
 }
 
-// Kaeso's messages name fields and rights as code spans; each part stays text.
-export function Message({ text }: { text: string }) {
-  return <>{text.split("`").map((part, i) => (i % 2 ? <Code key={i}>{part}</Code> : part))}</>;
-}
-
 function Problem({ state, store }: { state: State; store: Store }) {
   const failure = state.failure;
   if (!failure) return null;
@@ -211,13 +206,13 @@ function Problem({ state, store }: { state: State; store: Store }) {
           ) : undefined
         }
       >
-        <Message text={failure.message} />
+        <CodeText text={failure.message} />
       </Banner>
     );
   }
   return (
     <Banner tone="danger">
-      <Message text={failure.message || t("stats.failed", "Kaeso couldn't load the usage; try again.")} />
+      <CodeText text={failure.message || t("stats.failed", "Kaeso couldn't load the usage; try again.")} />
     </Banner>
   );
 }

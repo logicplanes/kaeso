@@ -2,11 +2,9 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
-  Badge,
   Button,
   Checkbox,
   CheckboxGroup,
-  Code,
   Dialog,
   DialogScope,
   Empty,
@@ -19,6 +17,7 @@ import {
   Select,
   Sheet,
   StepDialog,
+  Status,
   type StepDialogResult,
   Text,
   icons,
@@ -69,10 +68,13 @@ const deliveriesQuery = (org: string, webhook: string) => ({
 
 const formatLabel = (f: WebhookFormat): string => (f === "slack" ? t("org.webhooks.formatSlack", "Slack") : t("org.webhooks.formatJson", "JSON"));
 
-function stateBadge(w: WebhookView) {
-  if (w.enabled) return <Badge tone="success">{t("org.webhooks.on", "On")}</Badge>;
-  if (w.disabled_reason === "failures") return <Badge tone="danger">{t("org.webhooks.turnedOff", "Off after failures")}</Badge>;
-  return <Badge>{t("org.webhooks.off", "Off")}</Badge>;
+function stateOf(w: WebhookView, size?: "sm") {
+  const failed = !w.enabled && w.disabled_reason === "failures";
+  return (
+    <Status tone={failed ? "danger" : "neutral"} size={size}>
+      {w.enabled ? t("org.webhooks.on", "On") : failed ? t("org.webhooks.turnedOff", "Off after failures") : t("org.webhooks.off", "Off")}
+    </Status>
+  );
 }
 
 function deliveryStatus(d: WebhookDeliveryView): string {
@@ -110,7 +112,7 @@ export function WebhooksPage({ org }: { org: string }) {
         {w.url}
       </Text>
     ),
-    meta: stateBadge(w),
+    meta: stateOf(w, "sm"),
     date: (
       <Text variant="small" tone={w.last_error ? "danger" : "secondary"}>
         {w.last_attempt_at
@@ -134,7 +136,7 @@ export function WebhooksPage({ org }: { org: string }) {
           >
             {t("org.webhooks.sendTest", "Send test")}
           </Menu.Item>
-          <Menu.Item icon={w.enabled ? icons.hide : icons.show} onClick={() => toggle.mutate(w)}>
+          <Menu.Item icon={w.enabled ? icons.blocked : icons.success} onClick={() => toggle.mutate(w)}>
             {w.enabled ? t("org.webhooks.turnOff", "Turn off") : t("org.webhooks.turnOn", "Turn on")}
           </Menu.Item>
           <Menu.Item icon={icons.key} onClick={() => setRotating(w)}>
@@ -217,7 +219,7 @@ function WebhookDetails({ org, webhook, onClose }: { org: string; webhook: Webho
             items={[
               { label: t("org.webhooks.url", "URL"), value: webhook.url, mono: true, copy: webhook.url },
               { label: t("org.webhooks.format", "Format"), value: formatLabel(webhook.format) },
-              { label: t("org.webhooks.state", "State"), value: stateBadge(webhook) },
+              { label: t("org.webhooks.state", "State"), value: stateOf(webhook) },
               {
                 label: t("org.webhooks.project", "Events of"),
                 value: webhook.project
@@ -249,17 +251,16 @@ function Deliveries({ org, webhook }: { org: string; webhook: string }) {
         items={(list.data ?? []).map((d) => ({
           id: d.id,
           textValue: d.type,
-          title: <Code>{d.type}</Code>,
+          title: <Text mono>{d.type}</Text>,
           subtitle:
             d.last_error ??
             t("org.webhooks.tries", "{count, plural, one {# try} other {# tries}}", {
               count: d.attempts,
             }),
           meta: (
-            <Badge tone={d.status === "delivered" ? "success" : d.status === "failed" ? "danger" : "warning"}>
-              {deliveryStatus(d)}
-              {d.last_status ? ` · ${d.last_status}` : ""}
-            </Badge>
+            <Status tone={d.status === "delivered" ? "neutral" : d.status === "failed" ? "danger" : "warning"} size="sm">
+              {d.last_status ? `${deliveryStatus(d)} · ${d.last_status}` : deliveryStatus(d)}
+            </Status>
           ),
           date: <Text variant="small">{formatDate(d.created_at)}</Text>,
         }))}

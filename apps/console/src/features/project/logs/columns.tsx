@@ -1,6 +1,6 @@
 import { TrippedBadge } from "./agent-tripped";
 import type { ReactNode } from "react";
-import { Badge, Icon, CopyButton, Tag, ProviderBadge, StatusCode, Text, Tooltip, col, icons, useProviderTile } from "@logicplanes/kaeso-ui";
+import { Badge, Icon, CopyButton, ProviderBadge, StatusCode, Text, Tooltip, col, icons, useProviderTile } from "@logicplanes/kaeso-ui";
 import { dateFormatter, formatNumber, formatPercent, formatTimeZone, formatTokens } from "@logicplanes/kaeso-ui/format";
 import { timeTaken } from "~/format/time-taken";
 import type { ExternalSourceView, LogView, Party } from "~/api/generated/types";
@@ -264,12 +264,7 @@ export function logColumns({
     stream: col.custom(
       { id: "stream", header: columnLabel("stream"), size: 104, priority: 4 },
       (r: LiveRow) => r.stream,
-      (v) =>
-        v ? (
-          <Tag size="sm" variant="outline">
-            {t("logs.streamPill", "Stream")}
-          </Tag>
-        ) : null,
+      (v) => (v ? <Badge>{t("logs.streamPill", "Stream")}</Badge> : null),
     ),
     duration: col.custom(
       { id: "duration", header: columnLabel("duration"), size: KEPT_WIDTHS.duration, priority: 2 },
@@ -466,12 +461,14 @@ function ProviderMark({ provider, name, model }: { provider: string; name: strin
   const { label } = useProviderTile({ provider, name, model });
   return (
     <Tooltip content={label}>
-      <Text tabIndex={0} className="flex shrink-0">
-        <ProviderBadge provider={provider} name={name} model={model} size="sm" />
+      <Text tabIndex={0} role="img" aria-label={label} className="flex shrink-0">
+        <ProviderBadge provider={provider} model={model} size="sm" decorative />
       </Text>
     </Tooltip>
   );
 }
+
+const TOLD_SOURCES = new Set(["playground", "eval", "observed", "route"]);
 
 function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessage | null; provider: ReactNode }) {
   const running = row.running && !row.running.ended ? row.running : undefined;
@@ -494,19 +491,12 @@ function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessa
         </Text>
       )}
       {row.error_kind && (
-        <Badge tone={errorTone(row)} className="hidden shrink-0 @cell-sm:inline-flex">
+        <Badge tone={errorTone(row)} className="hidden @cell-sm:inline-block">
           {errorKindLabel(row.error_kind)}
         </Badge>
       )}
-      {row.source === "observed" && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
-          {t("logs.source.observed", "Observed")}
-        </Tag>
-      )}
-      {(row.source === "playground" || row.source === "eval" || row.source === "route") && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
-          {sourceLabel(row.source)}
-        </Tag>
+      {TOLD_SOURCES.has(row.source) && (
+        <Badge className={row.error_kind ? "hidden @min-[272px]:inline-block" : "hidden @cell-sm:inline-block"}>{sourceLabel(row.source)}</Badge>
       )}
       {aliased && (
         <Text mono variant="small" tone="secondary" truncate className="hidden max-w-240 @cell-lg:block">

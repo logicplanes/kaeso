@@ -9,7 +9,6 @@ import {
   Dialog,
   DialogScope,
   Field,
-  Code,
   Link,
   OTPInput,
   QRCode,
@@ -523,7 +522,7 @@ function TwoFactorDialog({
               </Text>
               <Field label={t("account.setupKey", "Setup key")}>
                 <div className="flex items-center gap-8">
-                  <Code>{groupsOfFour(s.secret)}</Code>
+                  <Text mono>{groupsOfFour(s.secret)}</Text>
                   <CopyButton value={s.secret} label={t("account.copySetupKey", "Copy setup key")} size="xs" />
                 </div>
               </Field>

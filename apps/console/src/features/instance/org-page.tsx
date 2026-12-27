@@ -1,3 +1,4 @@
+import { useColorsOf } from "~/kaeso/project-picture";
 import { SummaryFacts, type SummaryFact } from "~/kaeso/summary-facts";
 import { useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -236,6 +237,7 @@ function Members({ org, count }: { org: string; count: number }) {
 function Projects({ org, count }: { org: string; count: number }) {
   const projects = useQuery(instanceOrgProjectsQuery(org));
   const list = projects.data ?? [];
+  const colors = useColorsOf(projects.data);
   const description =
     count > list.length && list.length
       ? t("instance.firstProjects", "The first {shown} of {count, plural, one {# project} other {# projects}}.", {
@@ -255,7 +257,7 @@ function Projects({ org, count }: { org: string; count: number }) {
             id: p.id,
             textValue: p.name,
             title: p.name,
-            leading: <Avatar name={p.name} {...(p.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />,
+            leading: <Avatar name={p.name} src={p.avatar_url ?? undefined} color={colors.get(p.id)} kind="org" size={20} decorative />,
             meta: p.archived_at ? <Badge>{t("common.archived", "Archived")}</Badge> : undefined,
             date: formatDate(p.created_at),
           }))}

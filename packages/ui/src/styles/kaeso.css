@@ -106,11 +106,15 @@
     outline-style: none;
   }
   outline-offset: 2px;
-  :root:not([data-k-pointer]) &:focus-visible,
+  :root:not([data-k-pointer]) &:is(:focus-visible, :has(> .focus-ring-outer:focus-visible)),
   &[data-force~="focus"] {
     outline-color: var(--k-focus);
     outline-style: solid;
   }
+}
+/* The words of a small mark, whose ring goes around the mark. */
+@utility focus-ring-outer {
+  outline: none;
 }
 @utility focus-ring-inset {
   outline: 2px solid transparent;
@@ -279,10 +283,6 @@
     box-shadow: none;
     filter: none;
   }
-}
-
-@utility kbd-on-danger {
-  --k-on-ink: var(--k-on-danger);
 }
 
 @utility controls-on-fill {
@@ -632,6 +632,7 @@
     .material-selector,
     .material-composer,
     .shadow-ring,
+    .rounded-kbd,
     .shadow-frame,
     .shadow-xs,
     .shadow-control,
@@ -664,7 +665,7 @@
       color: GrayText;
     }
   }
-  :root:not([data-k-pointer]) :where(.focus-ring):focus-visible,
+  :root:not([data-k-pointer]) :where(.focus-ring):is(:focus-visible, :has(> .focus-ring-outer:focus-visible)),
   :where(.focus-ring)[data-force~="focus"] {
     outline: 2px solid Highlight;
     outline-offset: 2px;
@@ -1167,6 +1168,14 @@
   font-variant-ligatures: none;
   tab-size: 4;
 }
+/* Code in a sentence: as large beside its words as 13 is beside 14, never under 12, on a plate that leaves the line's
+   height and the lines above and below alone. The plate is seen through where the token for that is there. */
+@utility code-mark {
+  padding-inline: var(--spacing-3);
+  font-size: max(var(--text-caption), calc(13em / 14));
+  line-height: calc(1lh - 2px);
+  background-color: var(--k-fill-over-1, var(--k-fill-1));
+}
 @utility scrollbar-quiet {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
@@ -1195,6 +1204,10 @@
   }
   [data-theme="light"] {
     --k-fill-disabled: initial;
+  }
+  /* In a sentence the caps of two lines keep clear of each other. */
+  p kbd {
+    max-height: 18px;
   }
 
   html {

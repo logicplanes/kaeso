@@ -13,6 +13,7 @@ describe("cn: the components' own merges", () => {
     ["max-w-menu", "max-w-480", "max-w-480"],
     ["material-secondary", "material-ghost", "material-ghost"],
     ["focus-ring", "focus-ring-inset", "focus-ring-inset"],
+    ["focus-ring", "focus-ring-outer", "focus-ring-outer"],
     ["popup-motion", "dialog-motion", "dialog-motion"],
     ["rounded-pill", "rounded-item", "rounded-item"],
     ["shadow-control", "shadow-none", "shadow-none"],

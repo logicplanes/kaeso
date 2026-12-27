@@ -27,17 +27,17 @@ export function connectionWord(s: McpServerView): Word {
   const c = s.connection;
   if (!c) return { tone: "warning", label: t("orgHome.mcp.connection.missing", "Not signed in") };
   if (c.signed_out || s.status === "signed_out") return { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
-  if (c.kind === "header") return { tone: "success", label: t("orgHome.mcp.connection.header", "Sends {header}", { header: c.header_name ?? "" }) };
+  if (c.kind === "header") return { tone: "neutral", label: t("orgHome.mcp.connection.header", "Sends {header}", { header: c.header_name ?? "" }) };
   return c.account
-    ? { tone: "success", label: t("orgHome.mcp.connection.account", "Connected as {account}", { account: c.account }) }
-    : { tone: "success", label: t("orgHome.mcp.connection.connected", "Connected") };
+    ? { tone: "neutral", label: t("orgHome.mcp.connection.account", "Connected as {account}", { account: c.account }) }
+    : { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") };
 }
 
 export function projectServerWord(s: ProjectMcpServerView): Word {
   if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in") };
   if (s.credential_mode === "per_user") return { tone: "neutral", label: t("orgHome.mcp.connection.perUser", "Each person signs in") };
   return s.connected
-    ? { tone: "success", label: t("orgHome.mcp.connection.connected", "Connected") }
+    ? { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") }
     : { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
 }
 
@@ -81,7 +81,7 @@ export function toolStateWord(state: McpToolState): Word {
     case "removed":
       return { tone: "neutral", label: t("orgHome.mcp.tool.removed", "Removed") };
     default:
-      return { tone: "success", label: t("orgHome.mcp.tool.active", "Active") };
+      return { tone: "neutral", label: t("orgHome.mcp.tool.active", "Active") };
   }
 }
 

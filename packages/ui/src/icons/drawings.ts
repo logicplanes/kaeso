@@ -4,7 +4,10 @@ export { ArrowDown } from "./drawings/arrow-down.js";
 export { ArrowRight } from "./drawings/arrow-right.js";
 export { ArrowUp } from "./drawings/arrow-up.js";
 export { ArrowUpRight } from "./drawings/arrow-up-right.js";
-export { Badge } from "./drawings/badge.js";
+export {
+  /** @deprecated It reads as a face at 16px: use ServiceAccount. The next minor release removes it. */
+  Badge,
+} from "./drawings/badge.js";
 export { Bars } from "./drawings/bars.js";
 export { Bell } from "./drawings/bell.js";
 export { Blocked } from "./drawings/blocked.js";
@@ -36,6 +39,7 @@ export { Eye } from "./drawings/eye.js";
 export { EyeClosed } from "./drawings/eye-closed.js";
 export { File } from "./drawings/file.js";
 export { Filter } from "./drawings/filter.js";
+export { Flask } from "./drawings/flask.js";
 export { Folder } from "./drawings/folder.js";
 export { Gateway } from "./drawings/gateway.js";
 export { Gauge } from "./drawings/gauge.js";
@@ -82,6 +86,8 @@ export { Route } from "./drawings/route.js";
 export { Scales } from "./drawings/scales.js";
 export { Search } from "./drawings/search.js";
 export { Server } from "./drawings/server.js";
+export { ServerNetwork } from "./drawings/server-network.js";
+export { ServiceAccount } from "./drawings/service-account.js";
 export { Shield } from "./drawings/shield.js";
 export { SignOut } from "./drawings/sign-out.js";
 export { Sliders } from "./drawings/sliders.js";

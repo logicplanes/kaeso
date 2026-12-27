@@ -2,34 +2,37 @@ import { forwardRef } from "react";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
+import { TruncatedText } from "../text/truncated.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { Badge } from "../badge/badge.js";
 import { CopyButton } from "../copy-button/copy-button.js";
 import { OWN_ICONS } from "./own-drawings.js";
 import type { ProviderMark } from "./provider-marks.js";
 import { modelMaker } from "./model-makers.js";
-import { BrandPicture, fitting, hasBrandMark, tileFor, useBrandMark, type FoundBrandMark } from "./brand-mark.js";
+import { fitting, hasBrandMark, useBrandMark, type FoundBrandMark } from "./brand-mark.js";
+import { MARK_TILE, MarkTile } from "./mark-tile.js";
 import { useProviderMarkOf } from "../../utils/provider-marks.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 
 export { MarkGlyph } from "./mark-glyph.js";
 
-export const KAESO_IDENTITY_VARIANTS = {
-  provider: {
-    sm: { classes: "size-16 rounded-cell", description: "16px, inside table cells" },
-    md: { classes: "size-20 rounded-avatar", description: "20px (default)" },
-    lg: { classes: "size-28 rounded-org", description: "28px" },
-    xl: { classes: "size-40 rounded-textarea", description: "40px: a list of providers" },
-    page: { classes: "size-40 rounded-textarea", description: "40px, or as wide as the owner's clear space asks: a provider's own page or card" },
+export const KAESO_PROVIDER_BADGE_VARIANTS = {
+  size: {
+    sm: { classes: MARK_TILE.sm.classes, description: "16px, inside table cells" },
+    md: { classes: MARK_TILE.md.classes, description: "20px (default)" },
+    lg: { classes: MARK_TILE.lg.classes, description: "28px" },
+    xl: { classes: MARK_TILE.xl.classes, description: "40px: a list of providers" },
+    page: { classes: MARK_TILE.page.classes, description: "40px, or as wide as the owner's clear space asks: a provider's own page or card" },
   },
 } as const;
+export const KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS = { size: "md" } as const;
+/** @deprecated `KAESO_PROVIDER_BADGE_VARIANTS` says the same by the prop's name; goes with the next minor release. */
+export const KAESO_IDENTITY_VARIANTS = { provider: KAESO_PROVIDER_BADGE_VARIANTS.size } as const;
+/** @deprecated `KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS` says the same by the prop's name; goes with the next minor release. */
 export const KAESO_IDENTITY_DEFAULT_VARIANTS = { provider: "md" } as const;
 
 export const providerName = (id: string, name?: string | undefined) => name?.trim() || id;
-
-const TILE = { sm: 16, md: 20, lg: 28, xl: 40, page: 40 } as const;
-const ICON_SIZE = { sm: "size-10", md: "size-12", lg: "size-16", xl: "size-24", page: "size-24" } as const;
 
 export interface ProviderTile {
   mark: ProviderMark | undefined;
@@ -86,80 +89,46 @@ export function useProviderTile(about: Parameters<typeof useTile>[0]): ProviderT
   return { mark, label, pending };
 }
 
-export const ProviderBadge = forwardRef<
-  HTMLSpanElement,
-  {
-    provider: string;
-    name?: string | undefined;
-    mark?: string | null | undefined;
-    model?: string | undefined;
-    icon?: IconData | undefined;
-    size?: keyof typeof KAESO_IDENTITY_VARIANTS.provider | undefined;
-    withName?: boolean | undefined;
-    className?: string | undefined;
-  }
->(function ProviderBadge({ provider, name, mark: chosen, model, icon, size = "md", withName, className }, ref) {
-  const { mark: found, label: tileLabel, pending, room: asked, onError } = useTile({ provider, name, mark: chosen, model });
-  const drawing = found?.d === undefined ? undefined : found;
+export interface ProviderBadgeProps {
+  provider: string;
+  name?: string | undefined;
+  mark?: string | null | undefined;
+  model?: string | undefined;
+  icon?: IconData | undefined;
+  size?: keyof typeof KAESO_PROVIDER_BADGE_VARIANTS.size | undefined;
+  withName?: boolean | undefined;
+  decorative?: boolean | undefined;
+  className?: string | undefined;
+}
+
+export const ProviderBadge = forwardRef<HTMLSpanElement, ProviderBadgeProps>(function ProviderBadge(
+  { provider, name, mark: chosen, model, icon, size = "md", withName, decorative, className },
+  ref,
+) {
+  const { mark: found, label, pending, room: asked, onError } = useTile({ provider, name, mark: chosen, model });
   const picture = found?.image === undefined ? undefined : found;
   const room = size === "page" ? picture?.room : undefined;
-  // A mark its owner wants larger than this tile, or with more room around it, isn't shrunk to fit.
-  const mark = room ? picture : fitting(picture, TILE[size]);
-  const space = size === "page" ? (room?.tile ?? asked) : undefined;
-  const { className: ground, style, ...theme } = tileFor(mark);
-  const label = providerName(provider, name);
-  const tile = (
-    <span
-      aria-hidden={withName || undefined}
-      {...(!withName ? { role: "img", "aria-label": tileLabel } : {})}
-      {...theme}
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center",
-        drawing ? drawing.color : "text-fg-secondary",
-        space ? cn("rounded-textarea shadow-ring", room?.ground ?? "bg-raised") : cn(KAESO_IDENTITY_VARIANTS.provider[size].classes, ground),
-      )}
-      style={{ ...style, ...space }}
-    >
-      {mark ? (
-        <BrandPicture mark={mark} tile={TILE[size]} height={room && 24} onError={onError} />
-      ) : drawing ? (
-        <svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden focusable="false" className={ICON_SIZE[size]}>
-          <path d={drawing.d} />
-        </svg>
-      ) : pending ? null : (
-        <Icon icon={icon ?? icons.provider} className={ICON_SIZE[size]} />
-      )}
-    </span>
-  );
-  if (!withName)
-    return (
-      <span ref={ref} className={cn("inline-flex", className)}>
-        {tile}
-      </span>
-    );
   return (
-    <span
+    <MarkTile
       ref={ref}
-      className={cn("inline-flex max-w-full min-w-0 items-center text-body text-fg", size === "xl" || size === "page" ? "gap-12" : "gap-8", className)}
-    >
-      {tile}
-      <span className="min-w-0 truncate">{label}</span>
-    </span>
+      size={size}
+      label={label}
+      name={withName ? providerName(provider, name) : undefined}
+      decorative={decorative}
+      // A mark its owner wants larger than this tile, or with more room around it, isn't shrunk to fit.
+      mark={room ? picture : fitting(picture, MARK_TILE[size].px)}
+      drawing={found?.d === undefined ? undefined : found}
+      pending={pending}
+      icon={icon ?? icons.provider}
+      space={size === "page" ? (room?.tile ?? asked) : undefined}
+      ground={room?.ground}
+      height={room && 24}
+      onError={onError}
+      className={className}
+    />
   );
 });
 ProviderBadge.displayName = "ProviderBadge";
-
-// Beside a model's name a tile stands for the maker or the provider, which the row may not write out, so a tooltip names it.
-function NamedTile({ provider, name, model }: { provider: string; name: string | undefined; model: string }) {
-  const { label } = useProviderTile({ provider, name, model });
-  return (
-    <Tooltip content={label}>
-      <span className="flex shrink-0">
-        <ProviderBadge provider={provider} name={name} model={model} />
-      </span>
-    </Tooltip>
-  );
-}
 
 export type Capability = "tools" | "reasoning" | "vision" | "pdf" | "structuredOutput";
 const CAP_ICON: Record<Capability, IconData> = {
@@ -181,6 +150,10 @@ function capabilityLabels(t: UiText): Record<Capability, string> {
 
 const SHORT_ID = 14;
 
+const lettersAndDigits = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+/** Whether a model's id says no more than its name: `gpt-5.4-mini` beside "GPT-5.4 mini". */
+const repeatsName = (name: string, model: string) => lettersAndDigits(name) === lettersAndDigits(model);
+
 export interface ModelLabelProps {
   provider: string;
   providerName?: string | undefined;
@@ -190,37 +163,42 @@ export interface ModelLabelProps {
   mark?: boolean | undefined;
   stacked?: boolean | undefined;
   wrap?: boolean | undefined;
+  keepId?: boolean | undefined;
   className?: string | undefined;
 }
 
 export const ModelLabel = forwardRef<HTMLSpanElement, ModelLabelProps>(function ModelLabel(
-  { provider, providerName: providerDisplayName, model, name, capabilities = [], mark = true, stacked = false, wrap = false, className },
+  { provider, providerName: providerDisplayName, model, name, capabilities = [], mark = true, stacked = false, wrap = false, keepId = false, className },
   ref,
 ) {
+  const said = !!name && !keepId && repeatsName(name, model);
+  const id = name && !said ? model : undefined;
+  const under = id !== undefined && stacked && <TruncatedText className="mono text-small font-regular text-fg-secondary">{id}</TruncatedText>;
   return (
     <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center gap-8", className)}>
-      {mark && <NamedTile provider={provider} name={providerDisplayName} model={model} />}
+      {mark && <ProviderBadge provider={provider} name={providerDisplayName} model={model} />}
       {wrap ? (
         // Two lines: the name's, and its id's under it where the name leaves one free. An id alone breaks anywhere, so two hold most.
         <span className="flex min-w-0 flex-col overflow-hidden text-body" style={{ maxHeight: "2lh" }}>
           <span className={cn("line-clamp-2 min-w-0 shrink-0 text-wrap text-fg", name ? "wrap-anywhere" : "mono text-small break-all")}>{name ?? model}</span>
-          {name && stacked && <span className="shrink-0 truncate mono text-caption text-fg-secondary">{model}</span>}
+          {under}
         </span>
-      ) : name && stacked ? (
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-body text-fg">{name}</span>
-          <span className="truncate mono text-caption text-fg-secondary">{model}</span>
-        </span>
-      ) : name ? (
-        <>
-          <span className="min-w-0 truncate text-body text-fg">{name}</span>
-          <span className="flex h-20 min-w-0 flex-1 basis-0 flex-wrap content-start items-center overflow-hidden">
-            <span aria-hidden className="h-20 w-0" />
-            <span className={cn("flex-1 truncate mono text-small text-fg-secondary", model.length <= SHORT_ID ? "min-w-max" : "min-w-96")}>{model}</span>
-          </span>
-        </>
       ) : (
-        <span className="min-w-0 truncate mono text-small text-fg">{model}</span>
+        <span className={cn("flex min-w-0 self-baseline", !name ? "h-20 items-center" : stacked ? "flex-col" : "items-baseline gap-8")}>
+          <TruncatedText hint={said ? model : undefined} className={cn("min-w-0 text-fg", name ? "text-body" : "mono text-small")}>
+            {name || model}
+          </TruncatedText>
+          {under}
+          {id !== undefined && !stacked && (
+            <span className="flex h-18 min-w-0 flex-1 basis-0 flex-wrap content-start items-baseline overflow-hidden mono text-small font-regular text-fg-secondary">
+              {/* Holds the line, and its baseline, when the id goes to the next one, out of sight. */}
+              <span aria-hidden className="h-18 w-0">
+                <br />
+              </span>
+              <TruncatedText className={cn("flex-1", id.length <= SHORT_ID ? "min-w-max" : "min-w-96")}>{id}</TruncatedText>
+            </span>
+          )}
+        </span>
       )}
       {capabilities.length > 0 && <CapabilityIcons capabilities={capabilities} className="hidden sm:flex" />}
     </span>
@@ -228,29 +206,43 @@ export const ModelLabel = forwardRef<HTMLSpanElement, ModelLabelProps>(function 
 });
 ModelLabel.displayName = "ModelLabel";
 
-export const CapabilityIcons = forwardRef<HTMLSpanElement, { capabilities: Capability[]; className?: string | undefined }>(function CapabilityIcons(
-  { capabilities, className },
-  ref,
-) {
+const CAPABILITIES = ["tools", "reasoning", "structuredOutput", "vision", "pdf"] as const satisfies readonly Capability[];
+
+export interface CapabilityIconsProps {
+  capabilities: Capability[];
+  aligned?: boolean | undefined;
+  className?: string | undefined;
+}
+
+export const CapabilityIcons = forwardRef<HTMLSpanElement, CapabilityIconsProps>(function CapabilityIcons({ capabilities, aligned, className }, ref) {
   const t = useUiText();
   const capLabel = capabilityLabels(t);
-  if (capabilities.length === 0) return null;
+  const none = capabilities.length === 0;
+  if (none && !aligned) return null;
   return (
     <span
       ref={ref}
-      role="img"
-      className={cn("flex shrink-0 items-center gap-2", className)}
-      aria-label={t("modelLabel.capabilities", "Capabilities: {list}", {
-        list: capabilities.map((c) => capLabel[c]).join(t("modelLabel.listSeparator", ", ")),
-      })}
+      {...(none
+        ? { "aria-hidden": true }
+        : {
+            role: "img",
+            "aria-label": t("modelLabel.capabilities", "Capabilities: {list}", {
+              list: capabilities.map((c) => capLabel[c]).join(t("modelLabel.listSeparator", ", ")),
+            }),
+          })}
+      className={cn("flex shrink-0 items-center", !aligned && "gap-2", className)}
     >
-      {capabilities.map((c) => (
-        <Tooltip key={c} content={capLabel[c]}>
-          <span className="inline-flex size-20 items-center justify-center rounded-pill text-fg-tertiary hover:text-fg">
-            <Icon icon={CAP_ICON[c]} size="xs" />
-          </span>
-        </Tooltip>
-      ))}
+      {(aligned ? CAPABILITIES : capabilities).map((c) =>
+        capabilities.includes(c) ? (
+          <Tooltip key={c} content={capLabel[c]}>
+            <span className={cn("inline-flex h-20 items-center justify-center text-fg-secondary hover:text-fg", aligned ? "w-18" : "w-20")}>
+              <Icon icon={CAP_ICON[c]} size="xs" />
+            </span>
+          </Tooltip>
+        ) : (
+          <span key={c} className="w-18" />
+        ),
+      )}
     </span>
   );
 });
@@ -297,7 +289,7 @@ export const KeyDisplay = forwardRef<HTMLSpanElement, KeyDisplayProps>(function 
     <span ref={ref} className={cn("group/key inline-flex max-w-full min-w-0 items-center gap-8", className)}>
       <span className={cn("min-w-0 truncate mono text-small", state === "active" ? "text-fg" : "text-fg-secondary")}>{redacted}</span>
       {stateBadge && state !== "active" && <Badge tone={KEY_TONE[state] === "warning" ? "warning" : "neutral"}>{stateLabels(t)[state]}</Badge>}
-      {access && <Badge tone="outline">{accessLabels(t)[access]}</Badge>}
+      {access && <Badge>{accessLabels(t)[access]}</Badge>}
       {copy && (
         <span className="opacity-0 transition-control group-hover/key:opacity-100 coarse:opacity-100 focus-within:opacity-100">
           <CopyButton value={redacted} size="xs" label={t("keyDisplay.copyRedactedKey", "Copy redacted key")} />
@@ -376,8 +368,8 @@ export const RequestTimeline = forwardRef<
       aria-label={t("requestTimeline.label", "Time to first byte {ttfb} of {total} total", { ttfb: fmt(ttfbMs), total: fmt(totalMs) })}
     >
       <div className="flex h-6 w-full gap-2 overflow-hidden rounded-pill">
-        {ratio > 0 && <span className="h-full rounded-l-pill bg-viz-1" style={{ width: `${ratio * 100}%` }} />}
-        {ratio < 1 && <span className="h-full flex-1 rounded-r-pill bg-fill-3" />}
+        {ratio > 0 && <span className="h-full bg-viz-1" style={{ width: `${ratio * 100}%` }} />}
+        {ratio < 1 && <span className="h-full flex-1 bg-fill-3" />}
       </div>
       <div className="flex justify-between gap-8 text-caption font-medium text-fg-tertiary">
         <span className="flex min-w-0 flex-col">

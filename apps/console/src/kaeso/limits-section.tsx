@@ -20,7 +20,7 @@ import { parentConflict, parentFilters, type ParentLimit } from "./limit-checks"
 import { LimitFigure } from "./limit-figure";
 import { useOrgCurrency } from "./org-money";
 import { LimitEditor, alertThresholds, draftOf, limitBody, limitProblem, newLimit, scopeOf, type LimitDraft } from "./limit-editor";
-import { everyRequest, scopeEntries, scopeModels, useScopeNames, type ScopeModel } from "./limit-scope";
+import { ScopeNames, everyRequest, scopeEntries, scopeModels, useScopeNames, type ScopeModel } from "./limit-scope";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
 
@@ -192,6 +192,31 @@ export function limitText(limit: LimitOfAnyLevel, models: readonly ScopeModel[],
               ? t("kaeso.limits.resets", "Resets {when}", { when: formatRelative(limit.resets_at) })
               : t("kaeso.limits.neverResets", "Never resets"),
   };
+}
+
+/** A limit's quiet line in a list: what it limits where the title doesn't say it, its window, what it counts and whose. */
+export function LimitLine({
+  limit,
+  models,
+  providerName,
+  named = false,
+  where,
+}: {
+  limit: LimitOfAnyLevel & Pick<LimitView, "measure">;
+  models: readonly ScopeModel[];
+  providerName: (id: string) => string;
+  named?: boolean;
+  where?: string | undefined;
+}) {
+  const text = limitText(limit, models, providerName);
+  const observed = text.observed && t("limits.observedShort", "{amount} reported by sources", { amount: text.observed });
+  return (
+    <>
+      {[named && limitKindLabel(limit.kind, limit.measure), windowLabel(limit), ""].filter((x) => x !== false).join(" · ")}
+      {everyRequest(limit) ? text.scope : <ScopeNames scope={limit} models={models} providerName={providerName} />}
+      {["", where, observed].filter((x) => x !== undefined).join(" · ")}
+    </>
+  );
 }
 
 function LimitRow({ org, project, limit, canEdit }: { org: string; project: string; limit: LimitView; canEdit: boolean }) {

@@ -143,11 +143,7 @@ function inline(tokens: Token[] | undefined, cell = false): ReactNode[] {
       case "del":
         return <del key={i}>{inline(t.tokens, cell)}</del>;
       case "codespan":
-        return (
-          <Code key={i} flow="text" className="wrap-anywhere">
-            {t.text}
-          </Code>
-        );
+        return <Code key={i}>{t.text}</Code>;
       case "br":
         return <br key={i} />;
       case "link": {
