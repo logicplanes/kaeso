@@ -4,7 +4,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::paths::{CREDENTIALS_FILE, CREDENTIALS_LOCK};
-use crate::{Error, files};
+use crate::{Error, files, keyring};
 
 pub const KEYRING_SERVICE: &str = "app.kaeso.cli";
 
@@ -12,7 +12,7 @@ pub const KEYRING_SERVICE: &str = "app.kaeso.cli";
 // without asking the instance to end it: for a program that removes an instance and has no
 // right to speak for the command there. A store that can't be reached is left as it is.
 pub fn forget(dir: &Path, instance: Uuid) -> Result<(), Error> {
-    if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, &instance.to_string()) {
+    if let Ok(entry) = keyring::entry(&instance.to_string()) {
         let _ = entry.delete_credential();
     }
     let path = dir.join(CREDENTIALS_FILE);

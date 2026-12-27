@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
 
+use kaeso_instances::keyring;
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -252,7 +253,7 @@ impl Vault {
     ) -> Result<T, StoreError> {
         let json = self.json;
         waited(
-            move || call(keyring::Entry::new(KEYRING_SERVICE, &account)?),
+            move || call(keyring::entry(&account)?),
             SAY_AFTER,
             GIVE_UP_AFTER,
             || {

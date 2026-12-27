@@ -2,6 +2,7 @@
 
 pub mod address;
 pub mod files;
+pub mod keyring;
 pub mod list;
 pub mod paths;
 pub mod sign_in;
