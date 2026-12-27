@@ -6,14 +6,12 @@ const NIL = "00000000-0000-0000-0000-000000000000";
 
 // Typical latency per model: time to the first token and tokens per second.
 const MODELS = {
-  "gpt-5.6-luna": { provider: "openai", ttfb: 250, tps: 200 },
-  "gpt-5.4-mini": { provider: "openai", ttfb: 380, tps: 120 },
-  "gpt-5.6": { provider: "openai", ttfb: 950, tps: 70 },
-  "gpt-6-sol": { provider: "openai", ttfb: 1300, tps: 62 },
+  "gpt-6.1-terra": { provider: "openai", ttfb: 300, tps: 160 },
+  "gpt-6.2-sol": { provider: "openai", ttfb: 1300, tps: 62 },
   "claude-haiku-4-5": { provider: "anthropic", ttfb: 470, tps: 105 },
   "claude-haiku-5-5": { provider: "anthropic", ttfb: 380, tps: 140 },
-  "claude-sonnet-5-5": { provider: "anthropic", ttfb: 760, tps: 72 },
-  "claude-opus-5-5": { provider: "anthropic", ttfb: 1350, tps: 44 },
+  "claude-sonnet-5-6": { provider: "anthropic", ttfb: 760, tps: 72 },
+  "claude-opus-5-6": { provider: "anthropic", ttfb: 1350, tps: 44 },
   "text-embedding-3-small": { provider: "openai", ttfb: 150, embedding: true },
   "text-embedding-3-large": { provider: "openai", ttfb: 210, embedding: true },
   "gpt-6-luna": { provider: "openai", ttfb: 120, decision: true },
@@ -214,10 +212,10 @@ function checkoutRoute(next, ctx, at, outage) {
   const down = outage && next() < 0.55;
   if (alias === "fast") return down ? { alias, model: "claude-haiku-5-5", error: ERRORS.overloaded.anthropic } : { alias, model: "claude-haiku-5-5" };
   if (alias === "sturdy" || (alias === "support" && next() < 0.12)) {
-    if (!down) return { alias, model: "claude-sonnet-5-5" };
+    if (!down) return { alias, model: "claude-sonnet-5-6" };
     return {
       alias,
-      model: "gpt-6-sol",
+      model: "gpt-6.2-sol",
       fallbacks: ctx.fallback(alias === "sturdy" ? "sturdy" : "support-then"),
       fallbackMs: Math.round(lognormal(next, 700, 0.4)),
     };
@@ -225,10 +223,10 @@ function checkoutRoute(next, ctx, at, outage) {
   if (alias === "support") {
     const model = ctx.supportBranch;
     if (down && model === "claude-haiku-5-5")
-      return { alias, model: "gpt-5.4-mini", fallbacks: ctx.fallback("support-else"), fallbackMs: Math.round(lognormal(next, 500, 0.4)) };
+      return { alias, model: "gpt-6.1-terra", fallbacks: ctx.fallback("support-else"), fallbackMs: Math.round(lognormal(next, 500, 0.4)) };
     return { alias, model };
   }
-  const model = next() < 0.5 ? "claude-haiku-5-5" : "gpt-6-sol";
+  const model = next() < 0.5 ? "claude-haiku-5-5" : "gpt-6.2-sol";
   return down && model === "claude-haiku-5-5" ? { alias, model, error: ERRORS.overloaded.anthropic } : { alias, model };
 }
 
@@ -261,7 +259,7 @@ function workloads(ctx) {
     const warm = next();
     const cacheRead = anthropic ? (warm < 0.82 ? prefix : 0) : warm < 0.72 ? prefix : 0;
     const cacheWrite = anthropic && warm >= 0.82 && warm < 0.9 ? prefix : 0;
-    const reasoning = model === "gpt-6-sol" ? Math.round(lognormal(next, 120, 0.6)) : 0;
+    const reasoning = model === "gpt-6.2-sol" ? Math.round(lognormal(next, 120, 0.6)) : 0;
     return { input: prefix + conversation - cacheRead - cacheWrite, cacheRead, cacheWrite, output: output + reasoning, reasoning };
   };
   return [
@@ -309,7 +307,7 @@ function workloads(ctx) {
         const prompt = Math.round(lognormal(next, 1150, 0.4));
         const cached = prompt > 1200 && next() < 0.8 ? 1024 : 0;
         return {
-          model: "gpt-5.4-mini",
+          model: "gpt-6.1-terra",
           endpoint: "responses",
           input: prompt - cached,
           cacheRead: cached,
@@ -340,7 +338,7 @@ function workloads(ctx) {
             ip: pick(next, ["203.0.113.40", "203.0.113.41", "203.0.113.42", "203.0.113.43"]),
           };
         return {
-          model: "gpt-5.6-luna",
+          model: "gpt-6.1-terra",
           endpoint: "chat/completions",
           input: Math.round(lognormal(next, 230, 0.25)),
           output: Math.round(lognormal(next, 36, 0.4)),
@@ -395,7 +393,7 @@ function research(next, ctx, dayStart, until, d, weekday) {
   if (!weekend || next() < 0.15) {
     for (const at of sessions(next, dayStart, until, weekend ? 1 : next() < 0.5 ? 2 : 3, 32, 45_000)) {
       const small = next() < 0.28;
-      const model = small ? "claude-haiku-5-5" : "claude-opus-5-5";
+      const model = small ? "claude-haiku-5-5" : "claude-opus-5-6";
       const context = small ? Math.round(lognormal(next, 6000, 0.5)) : Math.round(clamp(lognormal(next, 52_000, 0.55), 9000, 196_000));
       const write = next() < 0.09 ? Math.round(context * 0.12) : 0;
       const read = Math.round((context - write) * (small ? 0.6 : 0.93));
@@ -420,10 +418,10 @@ function research(next, ctx, dayStart, until, d, weekday) {
   if (!weekend) {
     const sol = d <= 30 ? 0.82 : 0;
     for (const at of sessions(next, dayStart, until, next() < 0.6 ? 2 : 1, 26, 60_000)) {
-      const model = next() < sol ? "gpt-6-sol" : "gpt-5.6";
+      const model = next() < sol ? "gpt-6.2-sol" : "gpt-6.1-terra";
       const context = Math.round(clamp(lognormal(next, 38_000, 0.5), 6000, 260_000));
       const cached = Math.floor((context * 0.86) / 128) * 128;
-      const reasoning = Math.round(lognormal(next, model === "gpt-6-sol" ? 900 : 600, 0.8));
+      const reasoning = Math.round(lognormal(next, model === "gpt-6.2-sol" ? 900 : 600, 0.8));
       requests.push({
         key: "mateo-codex",
         at,
@@ -447,7 +445,7 @@ function research(next, ctx, dayStart, until, d, weekday) {
       requests.push({
         key: "research-notebook",
         at,
-        model: "claude-opus-5-5",
+        model: "claude-opus-5-6",
         endpoint: "messages",
         stream: true,
         input: context - read,
@@ -491,7 +489,7 @@ function triage(next, ctx, dayStart, until, d, weekday) {
     }
     if (t.draft) {
       const later = at + 2000 + Math.floor(next() * 5000);
-      if (later < until) requests.push({ ...base, at: later, model: "claude-sonnet-5-5", ...t.draft.shape, content: t.draft });
+      if (later < until) requests.push({ ...base, at: later, model: "claude-sonnet-5-6", ...t.draft.shape, content: t.draft });
     }
     // Since the switch to a decision model, each email's refund and urgency questions go to GPT-6 Luna as well.
     if (d < 21 && next() < 0.6) {
@@ -524,7 +522,7 @@ function ci(next, ctx, dayStart, until, weekday) {
     for (const alias of ["fast", "sturdy", "support", "per-user", "fast", "sturdy", "support", "fast", "support", "sturdy", "fast", "per-user"]) {
       if (at >= until) break;
       const model =
-        alias === "fast" ? "claude-haiku-5-5" : alias === "per-user" ? "claude-haiku-5-5" : alias === "support" ? ctx.supportBranch : "claude-sonnet-5-5";
+        alias === "fast" ? "claude-haiku-5-5" : alias === "per-user" ? "claude-haiku-5-5" : alias === "support" ? ctx.supportBranch : "claude-sonnet-5-6";
       requests.push({
         key: "ci-smoke-tests",
         at,

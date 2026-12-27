@@ -17,7 +17,7 @@ order: 7
 | 回复 | 应用收到的内容 |
 | 原始数据 | Platform API 返回的日志条目原文 |
 
-![在请求日志旁打开的一个请求，耗时、令牌和成本显示在计时和路由上方](images/request.webp "打开的请求：先是结果，然后是时间去向和所走的路由。")
+![在请求日志旁打开的一个请求，耗时、Token 和费用显示在时间线和路由上方](images/request.webp "打开的请求：先是结果，然后是时间去向和所走的路由。")
 
 以 Anthropic Messages、Chat Completions、Responses 或 Gemini 格式发送的请求，其顶部的**在试验场中打开**会在[试验场](playground.md)中重新尝试该请求。它使用作答的模型，带上请求的系统提示词、温度、Top P、最大 Token 数和推理设置。最后一条用户消息的文本会放入输入框。
 
