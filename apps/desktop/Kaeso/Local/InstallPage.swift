@@ -12,6 +12,7 @@ struct InstallPage: View {
     struct Actions {
         var switchInstance: () -> Void
         var showLogs: () -> Void
+        var copy: (String) -> Void
         var showConsole: () -> Void
         var openURL: (URL) -> Void
     }
@@ -63,6 +64,7 @@ struct InstallPage: View {
         case .updateNow: host.update(name, stepsByHandDone: true)
         case .readSteps(let url): act.openURL(url)
         case .showLogs: act.showLogs()
+        case .copyDetails: if let report = host.report(on: name) { act.copy(report) }
         case .giveUp, .notNow: act.showConsole()
         }
     }

@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private lazy var selectorModel = SelectorModel(store: store, locals: locals)
     private var logs: [InstallName: LogsWindowController] = [:]
     private var beforeSetup: UUID?
+    private var looking: Task<Void, Never>?
+    private var waitsForLocals = false
     // The windows exist from applicationDidFinishLaunching on; the Dock can ask for its menu or a reopen before that.
     private var main: MainWindowController?
     private var selector: SelectorWindowController?
@@ -43,15 +45,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if note == nil { main.forgetRelaunch() }
         relaunch = note.flatMap { Relaunch.isUntouched(since: $0.at, at: now, idle: QuietInstaller.secondsSinceInput()) ? $0 : nil }
         let look = relaunch?.look
-        switch store.location {
-        case .instance(let id): open(id, showing: look != .closed, starting: false)
-        case .selector: if look != .closed { showSelector() }
+        let asBefore = { [store] in
+            switch look {
+            case .minimized: (store.current == nil ? selector.window : main.window)?.miniaturize(nil)
+            case .hidden: NSApp.hide(nil)
+            case .shown, .closed, nil: break
+            }
         }
         lookForLocals()
-        switch look {
-        case .minimized: (store.current == nil ? selector.window : main.window)?.miniaturize(nil)
-        case .hidden: NSApp.hide(nil)
-        case .shown, .closed, nil: break
+        switch store.location {
+        case .instance(let id):
+            open(id, showing: look != .closed, starting: false)
+            asBefore()
+        case .selector: if look != .closed { showSelector(then: asBefore) }
         }
         if NSApp.isActive { settleAfterRelaunch() }
     }
@@ -80,8 +86,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func lookForLocals() {
-        guard main != nil else { return }
-        Task { await locals.host.look() }
+        guard main != nil, looking == nil else { return }
+        looking = Task {
+            await locals.host.look()
+            looking = nil
+        }
     }
 
     private func show(_ place: LocalInstances.Place) {
@@ -187,7 +196,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         main.window?.makeKeyAndOrderFront(nil)
     }
 
-    private func showSelector() {
+    // Before the first instance the list asks how to begin. A Kaeso that is on this Mac already answers that, so the question
+    // waits until it is known whether there is one.
+    private func showSelector(then done: @escaping () -> Void = {}) {
+        guard store.instances.isEmpty, !locals.host.hasListed else {
+            presentSelector()
+            return done()
+        }
+        guard !waitsForLocals else { return }
+        waitsForLocals = true
+        Task {
+            await locals.host.firstList()
+            waitsForLocals = false
+            guard main?.isShowingInstance != true else { return }
+            presentSelector()
+            done()
+        }
+    }
+
+    private func presentSelector() {
         guard let main, let selector else { return }
         let from = main.isShowingInstance ? main.window?.frame : nil
         selectorModel.prepare(returnTo: from == nil ? nil : store.current?.id, overWindow: from != nil)

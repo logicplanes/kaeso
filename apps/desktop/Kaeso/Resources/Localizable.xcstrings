@@ -676,6 +676,23 @@
         }
       }
     },
+    "Check that Kaeso answers" : {
+      "comment" : "Step.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen, ob Kaeso antwortet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查 Kaeso 是否响应"
+          }
+        }
+      }
+    },
     "Check the address, or add it anyway." : {
       "comment" : "Selector, below “No Kaeso install answers at this address.”",
       "localizations" : {
@@ -723,6 +740,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请检查此 Mac 的互联网连接，然后重试。\n已下载的内容会保留。"
+          }
+        }
+      }
+    },
+    "Checking that Kaeso answers…" : {
+      "comment" : "What a start is doing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird geprüft, ob Kaeso antwortet …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查 Kaeso 是否响应…"
           }
         }
       }
@@ -897,6 +931,23 @@
         }
       }
     },
+    "Copied" : {
+      "comment" : "“Copy Details” after it copied.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拷贝"
+          }
+        }
+      }
+    },
     "Copy" : {
       "comment" : "Edit menu item.",
       "localizations" : {
@@ -965,6 +1016,23 @@
         }
       }
     },
+    "Copy Details" : {
+      "comment" : "Button; copies what failed, to send it to somebody who can help.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details kopieren"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝详细信息"
+          }
+        }
+      }
+    },
     "Correct Spelling Automatically" : {
       "comment" : "Edit › Spelling and Grammar menu item.",
       "localizations" : {
@@ -978,23 +1046,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自动纠正拼写"
-          }
-        }
-      }
-    },
-    "Create your account and you’re in." : {
-      "comment" : "Under “Kaeso is ready”; the page to create the account follows by itself.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legen Sie Ihr Konto an, und es kann losgehen."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建账户后即可开始使用。"
           }
         }
       }
@@ -1152,13 +1203,13 @@
         }
       }
     },
-    "Do what the release lists, then update.\nNothing has changed yet." : {
+    "Do what the release notes say, then update.\nNothing has changed yet." : {
       "comment" : "On two lines.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tun Sie, was das Release aufführt, und aktualisieren Sie dann.\nNoch hat sich nichts geändert."
+            "value" : "Folgen Sie den Versionshinweisen und aktualisieren Sie dann.\nNoch hat sich nichts geändert."
           }
         },
         "zh-Hans" : {
@@ -1318,6 +1369,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Docker 在您的 Mac 上运行 Kaeso 及其数据库。\n安装以下任意一款后，设置会自动继续。"
+          }
+        }
+      }
+    },
+    "Docker runs on a processor Kaeso isn’t made for." : {
+      "comment" : "Under “Kaeso can't run on this Mac”.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docker läuft auf einem Prozessor, für den es Kaeso nicht gibt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docker 所在的处理器不受 Kaeso 支持。"
           }
         }
       }
@@ -1577,36 +1645,19 @@
         }
       }
     },
-    "Find the release" : {
+    "Find the newest version" : {
       "comment" : "Step.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Release finden"
+            "value" : "Neueste Version suchen"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查找版本"
-          }
-        }
-      }
-    },
-    "Finding the release…" : {
-      "comment" : "What a start is doing.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Release wird gesucht …"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在查找版本…"
+            "value" : "查找最新版本"
           }
         }
       }
@@ -1849,36 +1900,36 @@
         }
       }
     },
-    "It runs in %@ and keeps everything on this Mac.\nThe download takes a few minutes." : {
+    "It runs in %@, and its data stays on this Mac.\nThe download takes a few minutes." : {
       "comment" : "Under the heading of the set-up page, on two lines; %@ is Docker Desktop, OrbStack or Colima.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es läuft in %@ und behält alles auf diesem Mac.\nDas Laden dauert einige Minuten."
+            "value" : "Es läuft in %@, und seine Daten bleiben auf diesem Mac.\nDas Laden dauert einige Minuten."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它在 %@ 中运行，所有内容都保留在此 Mac 上。\n下载需要几分钟。"
+            "value" : "它在 %@ 中运行，数据保留在此 Mac 上。\n下载需要几分钟。"
           }
         }
       }
     },
-    "It runs in Docker and keeps everything on this Mac.\nThe download takes a few minutes." : {
+    "It runs in Docker, and its data stays on this Mac.\nThe download takes a few minutes." : {
       "comment" : "Under the heading of the set-up page, on two lines.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es läuft in Docker und behält alles auf diesem Mac.\nDas Laden dauert einige Minuten."
+            "value" : "Es läuft in Docker, und seine Daten bleiben auf diesem Mac.\nDas Laden dauert einige Minuten."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它在 Docker 中运行，所有内容都保留在此 Mac 上。\n下载需要几分钟。"
+            "value" : "它在 Docker 中运行，数据保留在此 Mac 上。\n下载需要几分钟。"
           }
         }
       }
@@ -1913,23 +1964,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其账户、密钥、设置和日志将被永久删除，使用它的应用将无法继续工作。"
-          }
-        }
-      }
-    },
-    "Its service “%@” didn’t get ready.\nThe logs say why." : {
-      "comment" : "%@ is a service, such as gateway.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Dienst „%@“ wurde nicht bereit.\nDie Protokolle sagen, warum."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "其服务“%@”未能就绪。\n日志中有原因。"
           }
         }
       }
@@ -1985,6 +2019,23 @@
         }
       }
     },
+    "Kaeso didn’t say why." : {
+      "comment" : "Under “That didn't work”, when the command has no message.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaeso hat nicht gesagt, warum."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaeso 未说明原因。"
+          }
+        }
+      }
+    },
     "Kaeso didn’t start" : {
       "comment" : "Heading.",
       "localizations" : {
@@ -2019,13 +2070,13 @@
         }
       }
     },
-    "Kaeso is installing a release right now.\nWait until it is done, then try again." : {
+    "Kaeso is installing a new version right now.\nWait until it is done, then try again." : {
       "comment" : "On two lines.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kaeso installiert gerade ein Release.\nWarten Sie, bis es fertig ist, und versuchen Sie es erneut."
+            "value" : "Kaeso installiert gerade eine neue Version.\nWarten Sie, bis es fertig ist, und versuchen Sie es erneut."
           }
         },
         "zh-Hans" : {
@@ -2117,6 +2168,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GitHub 上的 Kaeso"
+          }
+        }
+      }
+    },
+    "Kaeso reports:" : {
+      "comment" : "Under “That didn't work”; the command's own message follows as a quote.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaeso meldet:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaeso 提示："
           }
         }
       }
@@ -2223,6 +2291,23 @@
         }
       }
     },
+    "Looking for the newest version…" : {
+      "comment" : "What a start is doing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neueste Version wird gesucht …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在查找最新版本…"
+          }
+        }
+      }
+    },
     "Make Lower Case" : {
       "comment" : "Edit › Transformations menu item.",
       "localizations" : {
@@ -2321,6 +2406,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个匹配项"
+          }
+        }
+      }
+    },
+    "Next, you create your account." : {
+      "comment" : "Under “Kaeso is ready”; the page to create the account follows by itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleich legen Sie Ihr Konto an."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下来将创建您的账户。"
           }
         }
       }
@@ -2484,7 +2586,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Gateway für alle Ihre KI-Modelle, auf einem eigenen Rechner."
+            "value" : "Ein Gateway für alle Ihre KI-Modelle, auf Ihrem eigenen Rechner."
           }
         },
         "zh-Hans" : {
@@ -2495,19 +2597,36 @@
         }
       }
     },
-    "One of its services didn’t get ready.\nThe logs say why." : {
+    "One of its parts didn’t get ready.\nThe logs say why." : {
       "comment" : "Under “Kaeso didn't start”.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einer der Dienste wurde nicht bereit.\nDie Protokolle sagen, warum."
+            "value" : "Einer seiner Teile ist nicht angelaufen.\nDie Protokolle sagen, warum."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其中一项服务未能就绪。\n日志中有原因。"
+            "value" : "其中一个部分未能就绪。\n日志中有原因。"
+          }
+        }
+      }
+    },
+    "One of the databases didn’t get ready.\nThe logs say why." : {
+      "comment" : "Under “Kaeso didn't start”.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine der Datenbanken ist nicht angelaufen.\nDie Protokolle sagen, warum."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其中一个数据库未能就绪。\n日志中有原因。"
           }
         }
       }
@@ -4093,6 +4212,23 @@
         }
       }
     },
+    "The console didn’t get ready.\nThe logs say why." : {
+      "comment" : "Under “Kaeso didn't start”.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Konsole ist nicht angelaufen.\nDie Protokolle sagen, warum."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "控制台未能就绪。\n日志中有原因。"
+          }
+        }
+      }
+    },
     "The console opens by itself when it is done." : {
       "comment" : "Under the heading of an update.",
       "localizations" : {
@@ -4140,6 +4276,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下载未完成"
+          }
+        }
+      }
+    },
+    "The gateway didn’t get ready.\nThe logs say why." : {
+      "comment" : "Under “Kaeso didn't start”.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Gateway ist nicht angelaufen.\nDie Protokolle sagen, warum."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网关未能就绪。\n日志中有原因。"
           }
         }
       }
@@ -4242,6 +4395,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaeso 前面的服务器返回了错误 %lld。网关可能正在重启。"
+          }
+        }
+      }
+    },
+    "The web server didn’t get ready.\nThe logs say why." : {
+      "comment" : "Under “Kaeso didn't start”.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Webserver ist nicht angelaufen.\nDie Protokolle sagen, warum."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web 服务器未能就绪。\n日志中有原因。"
           }
         }
       }
@@ -4383,7 +4553,7 @@
       }
     },
     "Type “%@” to confirm:" : {
-      "comment" : "Over the alert's field; %@ is the install's name.",
+      "comment" : "Over the alert's field; %@ is the instance's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4620,23 +4790,6 @@
         }
       }
     },
-    "Wait for the first answer" : {
-      "comment" : "Step.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf die erste Antwort warten"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待首次响应"
-          }
-        }
-      }
-    },
     "Waiting" : {
       "comment" : "VoiceOver value of a step.",
       "localizations" : {
@@ -4667,23 +4820,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待连接…"
-          }
-        }
-      }
-    },
-    "Waiting for the first answer…" : {
-      "comment" : "What a start is doing.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Warten auf die erste Antwort …"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在等待首次响应…"
           }
         }
       }
@@ -4888,6 +5024,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缩小"
+          }
+        }
+      }
+    },
+    "about %lld minutes left" : {
+      "comment" : "How long the download still takes, beside the numbers.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch etwa %lld Minuten"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "约剩 %lld 分钟"
+          }
+        }
+      }
+    },
+    "about a minute left" : {
+      "comment" : "How long the download still takes, beside the numbers.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch etwa eine Minute"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "约剩 1 分钟"
+          }
+        }
+      }
+    },
+    "less than a minute left" : {
+      "comment" : "How long the download still takes, beside the numbers.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch weniger als eine Minute"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余不到 1 分钟"
+          }
+        }
+      }
+    },
+    "over an hour left" : {
+      "comment" : "How long the download still takes, beside the numbers.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch über eine Stunde"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余超过 1 小时"
           }
         }
       }

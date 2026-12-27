@@ -47,6 +47,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private lazy var sidebarButton = TitlebarButton(icon: .sidebar18, label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
     private lazy var backButton = TitlebarButton(icon: .chevronLeft18, label: String(localized: "Back"), shortcut: "⌘[", target: self, action: #selector(goBack(_:)))
     private lazy var forwardButton = TitlebarButton(icon: .chevronRight18, label: String(localized: "Forward"), shortcut: "⌘]", target: self, action: #selector(goForward(_:)))
+    private lazy var controls = [sidebarButton, backButton, forwardButton]
+    private var controlsAlpha: CGFloat = 1
     private var controlPlaces: [(leading: NSLayoutConstraint, center: NSLayoutConstraint)] = []
     private var addressCenter: NSLayoutConstraint!
     private var addressLeading: NSLayoutConstraint!
@@ -169,7 +171,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         root.addSubview(progress)
         root.addSubview(dragBand)
         root.addSubview(address)
-        for button in [sidebarButton, backButton, forwardButton] {
+        for button in controls {
             root.addSubview(button)
             controlPlaces.append((button.leadingAnchor.constraint(equalTo: root.leadingAnchor), button.centerYAnchor.constraint(equalTo: root.topAnchor)))
         }
@@ -305,7 +307,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     // and the buttons on it stand where the console's will. Where the console has no rail, a window without a console shows its
     // page alone, and so does a narrow one, also while nobody knows yet whether it has.
     private var beside: (width: CGFloat, rail: Bool)? {
-        if local != nil { return (railWidth, true) }
+        // The app's own pages have no rail and nothing that leads to one, so their card stands in the window's middle.
+        if local != nil { return (Card.inset, true) }
         guard chromeInput.console else {
             let card = self.card(of: currentPage?.instance.id)
             return card == .always || card == .wide && isWide ? (railWidth, true) : nil
@@ -421,7 +424,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func placePlaceholder() {
         let page = currentPage
         // Beside a rail the console's panel and page are one card, so the whole of it stands there while they load.
-        placeholder.pageFrame = beside?.rail == true ? layout.card(in: root.bounds, beside: railWidth) : pageFrame
+        placeholder.pageFrame = local == nil && beside?.rail == true ? layout.card(in: root.bounds, beside: railWidth) : pageFrame
         placeholder.pageColor = panelColor
         placeholder.look = beside == nil ? .plain : beside?.rail == true ? .card : .parted
         guard waitsForPage || page == nil || page?.mode == .foreign || page?.problem != nil else {
@@ -499,7 +502,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let amount = appearance.transparency
         let rail = beside?.rail == true
         let panel = rail ? Self.ground : panelColor
-        for button in [sidebarButton, backButton, forwardButton] { button.quiet = rail }
+        for button in controls { button.quiet = rail }
         // The desktop shows through the material of a window with a sidebar. One without is the page's own ground alone.
         groundShows = beside != nil
         let through = appearance.effective == .translucent && groundShows
@@ -513,11 +516,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let page = currentPage
         let mode = page?.mode ?? .loading
         let failed = page?.problem != nil
-        // The buttons stay on the title bar whatever the page shows, so it never stands empty; one that has nothing to do is off.
+        // The buttons stay on the title bar whatever page of an instance shows, so it never stands empty; one that has nothing to
+        // do is off.
         sidebarButton.isEnabled = mode == .console && !failed
         let state = MenuState(page: page, findText: false)
         sidebarButton.relabel(state.sidebarTitle)
-        dimControls(page?.mode == .console && page?.shellFrame.covered == true)
+        showControls(local != nil ? 0 : page?.mode == .console && page?.shellFrame.covered == true ? 0.4 : 1)
         backButton.isEnabled = state.canGoBack
         forwardButton.isEnabled = state.canGoForward
         address.isHidden = mode != .foreign && mode != .publicPage
@@ -540,15 +544,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if window?.appearance?.name != look?.name { window?.appearance = look }
     }
 
-    // Under a dialog the buttons on the page's line step back with the page. They still work, as the window's own do.
-    private func dimControls(_ covered: Bool) {
-        let alpha: CGFloat = covered ? 0.4 : 1
-        guard sidebarButton.alphaValue != alpha else { return }
+    // Under a dialog the buttons on the page's line step back with the page. They still work, as the window's own do. On the
+    // app's own pages there is no sidebar and no history yet, so they leave.
+    private func showControls(_ alpha: CGFloat) {
+        guard controlsAlpha != alpha else { return }
+        controlsAlpha = alpha
+        for button in controls where alpha > 0 { button.isHidden = false }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.15 : 0
-            for button in [sidebarButton, backButton, forwardButton] { button.animator().alphaValue = alpha }
+            context.duration = animates ? 0.15 : 0
+            for button in controls { button.animator().alphaValue = alpha }
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.controlsAlpha == 0 else { return }
+                for button in self.controls { button.isHidden = true }
+            }
         }
     }
+
+    private var animates: Bool { window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     func windowDidResize(_ notification: Notification) { placeAll() }
     func windowDidChangeBackingProperties(_ notification: Notification) { placeAll() }
@@ -681,6 +694,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func leaveLocal() {
         guard local != nil else { return }
         local = nil
+        placeholder.glides = animates
         refresh()
         fade(cover, to: 0) { [weak self] in
             guard let self, self.local == nil else { return }
@@ -693,9 +707,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func fade(_ view: NSView, to alpha: CGFloat, then done: @escaping @MainActor () -> Void = {}) {
-        let quick = window?.isVisible != true || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = quick ? 0 : 0.18
+            context.duration = animates ? 0.18 : 0
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             view.animator().alphaValue = alpha
         } completionHandler: {

@@ -13,6 +13,8 @@ final class PagePlaceholder: NSView {
     var pageFrame: NSRect? { didSet { needsLayout = true } }
     var pageColor: NSColor? { didSet { needsDisplay = true } }
     var look = Look.parted { didSet { needsLayout = true } }
+    // For the one layout in which the card moves to its next place instead of standing there at once.
+    var glides = false
 
     enum Look { case plain, parted, card }
 
@@ -52,7 +54,10 @@ final class PagePlaceholder: NSView {
     override func layout() {
         super.layout()
         CATransaction.begin()
-        CATransaction.setDisableActions(true)
+        CATransaction.setDisableActions(!glides)
+        CATransaction.setAnimationDuration(0.22)
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+        glides = false
         page.frame = pageFrame ?? .zero
         page.isHidden = pageFrame == nil || pageColor == nil
         edge.frame = NSRect(x: page.frame.minX - 0.5, y: page.frame.minY, width: 0.5, height: page.frame.height)

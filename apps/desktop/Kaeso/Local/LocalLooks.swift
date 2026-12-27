@@ -10,6 +10,8 @@ struct DockerCheck: Equatable, Sendable, Decodable {
     struct Docker: Equatable, Sendable, Decodable {
         var state: State
         var engine: String?
+        var version: String?
+        var compose: String?
     }
 
     struct Problem: Equatable, Sendable, Decodable {

@@ -52,7 +52,7 @@ private struct Lifted: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let size = content(subviews, bounds.width)
-        let top = max(LocalLayout.margin, min(bounds.height * 0.16, (bounds.height - size.height) / 2)).rounded()
+        let top = max(LocalLayout.margin, min(bounds.height * 0.16, bounds.height - size.height - LocalLayout.margin)).rounded()
         for view in subviews {
             view.place(at: CGPoint(x: bounds.midX, y: bounds.minY + top), anchor: .top, proposal: ProposedViewSize(width: size.width, height: size.height))
         }
@@ -227,6 +227,7 @@ struct StepList: View {
 private struct StepRow: View {
     let line: LocalWork.Line
     let work: LocalWork
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var bar: Double? { line.state == .running ? work.bar : nil }
     private var detail: String? { line.state == .running ? work.detail : nil }
@@ -240,24 +241,37 @@ private struct StepRow: View {
                     .foregroundStyle(line.state == .waiting ? .secondary : .primary)
                     .lineLimit(1)
                 Spacer(minLength: 12)
-                if let detail {
-                    Text(detail)
-                        .font(.system(size: 13).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                if let detail, bar == nil { Text(detail).modifier(Small()) }
             }
             .frame(height: LocalLayout.step)
             if let bar {
-                ProgressTrack(value: bar)
-                    .padding(.leading, 28)
-                    .padding(.top, 2)
-                    .padding(.bottom, 12)
+                VStack(spacing: 6) {
+                    ProgressTrack(value: bar)
+                    HStack(spacing: 12) {
+                        Text(detail ?? "")
+                        Spacer(minLength: 0)
+                        // Nothing tells the page when nothing arrives anymore, so it looks by itself.
+                        TimelineView(.periodic(from: .now, by: 2)) { _ in time }
+                    }
+                    .modifier(Small())
+                }
+                .padding(.leading, 28)
+                .padding(.top, 2)
+                .padding(.bottom, 10)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(line.step.title)
-        .accessibilityValue([line.state.word, detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([line.state.word, detail, remaining].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    private var remaining: String? { bar == nil || work.cancelling ? nil : work.remaining.said(at: .now)?.text }
+
+    private var time: some View {
+        ZStack {
+            if let remaining { Text(verbatim: remaining).transition(.opacity) }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: remaining == nil)
     }
 
     @ViewBuilder
@@ -270,6 +284,15 @@ private struct StepRow: View {
         case .done:
             Image(.check16)
         }
+    }
+}
+
+private struct Small: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 13).monospacedDigit())
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
     }
 }
 

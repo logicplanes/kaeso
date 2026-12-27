@@ -9,7 +9,7 @@ final class LocalEventTests: XCTestCase {
 
     private func work(_ name: String, through last: Int? = nil) -> LocalWork {
         var work = LocalWork(.setUp, .usual)
-        for event in events(name).prefix(last ?? .max) { work.take(event) }
+        for event in events(name).prefix(last ?? .max) { work.take(event, at: .now) }
         return work
     }
 
@@ -72,7 +72,7 @@ final class LocalEventTests: XCTestCase {
         XCTAssertNil(LocalEvent(line: Data(#"{"event":"weather","sun":true}"#.utf8)))
         XCTAssertNil(LocalEvent(line: Data("not json".utf8)))
         var work = work("first-install", through: 3)
-        work.take(.running(.settings, nil))
+        work.take(.running(.settings, nil), at: .now)
         XCTAssertEqual(work.lines.map(\.step), [.docker, .settings, .release, .images, .databases, .gateway, .answer])
     }
 }

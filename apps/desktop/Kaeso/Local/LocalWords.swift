@@ -9,12 +9,12 @@ extension LocalStep {
     var title: String {
         switch self {
         case .docker: String(localized: "Start Docker")
-        case .release: String(localized: "Find the release")
+        case .release: String(localized: "Find the newest version")
         case .images: String(localized: "Download Kaeso")
         case .settings: String(localized: "Check the settings")
         case .databases: String(localized: "Start the databases")
         case .gateway: String(localized: "Start the gateway")
-        case .answer: String(localized: "Wait for the first answer")
+        case .answer: String(localized: "Check that Kaeso answers")
         case .stop: String(localized: "Stop Kaeso")
         case .delete: String(localized: "Delete Kaeso and its data")
         }
@@ -24,12 +24,12 @@ extension LocalStep {
     var doing: String {
         switch self {
         case .docker: String(localized: "Looking for Docker…")
-        case .release: String(localized: "Finding the release…")
+        case .release: String(localized: "Looking for the newest version…")
         case .images: String(localized: "Downloading Kaeso…")
         case .settings: String(localized: "Checking the settings…")
         case .databases: String(localized: "Starting the databases…")
         case .gateway: String(localized: "Starting the gateway…")
-        case .answer: String(localized: "Waiting for the first answer…")
+        case .answer: String(localized: "Checking that Kaeso answers…")
         case .stop: String(localized: "Stopping…")
         case .delete: String(localized: "Deleting…")
         }
@@ -59,6 +59,17 @@ extension LocalAmount {
         let value = Double(bytes)
         guard value >= 999_500_000 else { return "\((value / 1_000_000).formatted(.number.precision(.fractionLength(0)).locale(.app))) MB" }
         return "\((value / 1_000_000_000).formatted(.number.precision(.fractionLength(0...2)).locale(.app))) GB"
+    }
+}
+
+extension RemainingTime.Guess {
+    var text: String {
+        switch self {
+        case .underAMinute: String(localized: "less than a minute left")
+        case .minutes(1): String(localized: "about a minute left")
+        case .minutes(let minutes): String(localized: "about \(minutes) minutes left")
+        case .overAnHour: String(localized: "over an hour left")
+        }
     }
 }
 

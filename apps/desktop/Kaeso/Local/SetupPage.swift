@@ -87,9 +87,9 @@ private struct Start: View {
         if model.stopped { return String(localized: "Stopped. What was downloaded stays,\nand Set Up goes on from there.") }
         if check?.hasLittleMemory == true { return String(localized: "Docker has less than 4 GB of memory, so Kaeso may be slow.\nYou can give it more in Docker’s settings.") }
         if check?.docker.state == .stopped, let engine = check?.engine {
-            return String(localized: "It runs in \(engine.name) and keeps everything on this Mac.\nThe download takes a few minutes.")
+            return String(localized: "It runs in \(engine.name), and its data stays on this Mac.\nThe download takes a few minutes.")
         }
-        return String(localized: "It runs in Docker and keeps everything on this Mac.\nThe download takes a few minutes.")
+        return String(localized: "It runs in Docker, and its data stays on this Mac.\nThe download takes a few minutes.")
     }
 }
 
@@ -220,7 +220,7 @@ private struct Working: View {
 
 private struct Finished: View {
     var body: some View {
-        LocalHead(picture: .app, title: String(localized: "Kaeso is ready"), text: String(localized: "Create your account and you’re in."))
+        LocalHead(picture: .app, title: String(localized: "Kaeso is ready"), text: String(localized: "Next, you create your account."))
         Spinner(size: 18)
             .padding(.top, 28)
     }
@@ -241,9 +241,22 @@ private struct Failed: View {
 struct FailureBody: View {
     let words: FailureWords
     let act: (LocalAction) -> Void
+    @State private var copied = false
 
     var body: some View {
         LocalHead(picture: .icon(words.icon), title: words.title, text: words.text)
+        if let quote = words.quote {
+            Text(verbatim: quote)
+                .font(.system(size: 12.5))
+                .lineSpacing(3)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(Plate(radius: 12))
+                .padding(.top, 16)
+        }
         Button { act(words.action) } label: {
             HStack(spacing: 6) {
                 Text(words.action.title)
@@ -255,8 +268,11 @@ struct FailureBody: View {
         .padding(.top, 28)
         HStack(spacing: 14) {
             ForEach(words.others, id: \.title) { other in
-                Button(other.title) { act(other) }
-                    .buttonStyle(QuietButtonStyle())
+                Button(other == .copyDetails && copied ? String(localized: "Copied") : other.title) {
+                    act(other)
+                    if other == .copyDetails { copied = true }
+                }
+                .buttonStyle(QuietButtonStyle())
             }
         }
         .padding(.top, 12)

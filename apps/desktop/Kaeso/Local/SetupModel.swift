@@ -117,6 +117,7 @@ final class SetupModel: ObservableObject {
         case .readSteps(let url): openURL(url)
         case .giveUp: leave()
         case .showLogs: if let current { showLogs(current) }
+        case .copyDetails: if let report = current.flatMap(host.report) { copy(report) }
         }
     }
 
@@ -139,8 +140,10 @@ final class SetupModel: ObservableObject {
         return "curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain \(domain)"
     }
 
-    func copyServerCommand() {
+    func copyServerCommand() { copy(serverCommand) }
+
+    private func copy(_ text: String) {
         pasteboard.clearContents()
-        pasteboard.setString(serverCommand, forType: .string)
+        pasteboard.setString(text, forType: .string)
     }
 }

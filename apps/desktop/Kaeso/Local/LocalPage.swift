@@ -30,6 +30,7 @@ struct LocalPage: View {
                 InstallPage(title: instance.name, name: name, address: instance.host, host: locals.host, act: .init(
                     switchInstance: switchInstance,
                     showLogs: { locals.showLogs(instance) },
+                    copy: locals.copy,
                     showConsole: {
                         locals.host.forgetTrouble(of: name)
                         locals.show(locals.place(for: id, starting: false))

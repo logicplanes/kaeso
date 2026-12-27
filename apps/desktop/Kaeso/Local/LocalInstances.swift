@@ -163,12 +163,15 @@ final class LocalInstances {
         case .update: host.update(name)
         case .whatsNew(let version): openURL(Self.notes(of: version))
         case .showLogs: showLogs(instance)
-        case .copyAPIAddress:
-            pasteboard.clearContents()
-            pasteboard.setString(instance.url.appending(path: "v1").absoluteString, forType: .string)
+        case .copyAPIAddress: copy(instance.url.appending(path: "v1").absoluteString)
         case .showInFinder: host.reveal(name)
         case .delete: confirmDelete(instance)
         }
+    }
+
+    func copy(_ text: String) {
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
     }
 
     private static let releases = URL(link: "https://github.com/logicplanes/kaeso/releases/tag")

@@ -177,14 +177,32 @@ final class LocalInstancesTests: XCTestCase {
         XCTAssertEqual(places, [.install(id)])
     }
 
+    func testTheFirstListIsWaitedForButNotForever() async {
+        XCTAssertFalse(locals.host.hasListed)
+        await locals.host.firstList(patience: {})
+        XCTAssertTrue(locals.host.hasListed)
+
+        let host = LocalHost(commands: directed.commands)
+        directed.installs = [("local", "running", 8080, nil)]
+        Task { await host.look() }
+        await host.firstList(patience: { try? await Task.sleep(for: .seconds(3600)) })
+        XCTAssertEqual(host.installs.map(\.name), [.usual])
+    }
+
     func testDeletingNeedsTheInstallsName() {
         let prompt = DeletePrompt("Local", name: .usual)
         XCTAssertEqual(prompt.alert.messageText, "Delete “Local” from this Mac?")
         XCTAssertFalse(prompt.alert.buttons[0].isEnabled)
-        for (typed, enabled) in [("Local", false), ("loca", false), ("local", true), ("local ", false)] {
+        for (typed, enabled) in [("", false), ("loca", false), ("local", true), ("Work", false), ("Local", true), (" LOCAL ", true), ("local work", false)] {
             prompt.field.stringValue = typed
             prompt.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
             XCTAssertEqual(prompt.alert.buttons[0].isEnabled, enabled, typed)
+        }
+        let renamed = DeletePrompt("Mein Büro", name: InstallName("work")!)
+        for typed in ["mein büro", "work"] {
+            renamed.field.stringValue = typed
+            renamed.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            XCTAssertTrue(renamed.alert.buttons[0].isEnabled, typed)
         }
     }
 }

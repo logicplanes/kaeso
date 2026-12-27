@@ -14,6 +14,7 @@ struct LocalWork: Equatable, Sendable {
     let name: InstallName
     private(set) var lines: [Line] = []
     private(set) var amount: LocalAmount?
+    private(set) var remaining = RemainingTime()
     private(set) var engine: DockerEngine?
     private(set) var hasLittleMemory = false
     var cancelling = false
@@ -30,16 +31,18 @@ struct LocalWork: Equatable, Sendable {
 
     var isStartingDocker: Bool { engine != nil && step == .docker }
 
-    mutating func take(_ event: LocalEvent) {
+    mutating func take(_ event: LocalEvent, at now: ContinuousClock.Instant) {
         switch event {
         case .hello(let steps):
             lines = steps.map { Line(step: $0, state: .waiting) }
         case .running(let step, let amount):
             set(step, .running)
             self.amount = amount
+            remaining.take(step == .images ? amount : nil, at: now)
         case .finished(let step):
             set(step, .done)
             amount = nil
+            remaining.take(nil, at: now)
         case .note(let note):
             if note.reason == "docker_stopped" { engine = note.engine ?? .engine }
             if note.reason == "memory_low" { hasLittleMemory = true }

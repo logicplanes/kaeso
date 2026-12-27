@@ -4,6 +4,7 @@ import Foundation
 struct LocalTrouble: Equatable, Sendable {
     var kind: LocalWork.Kind
     var failure: LocalFailure
+    var step: LocalStep?
 }
 
 // The Kaeso installs on this Mac and what the app does with them. It asks the `kaeso` command and remembers only its last answers.
@@ -11,6 +12,8 @@ struct LocalTrouble: Equatable, Sendable {
 final class LocalHost: ObservableObject {
     @Published private(set) var check: DockerCheck?
     @Published private(set) var installs: [LocalInstall] = []
+    // Whether it is known which installs there are, or that the command can't tell.
+    @Published private(set) var hasListed = false
     @Published private(set) var works: [InstallName: LocalWork] = [:]
     @Published private(set) var troubles: [InstallName: LocalTrouble] = [:]
 
@@ -19,21 +22,45 @@ final class LocalHost: ObservableObject {
     var stopped: (LocalWork) -> Void = { _ in }
     private let commands: any LocalCommands
     private let pause: @Sendable () async throws -> Void
+    private let now: () -> ContinuousClock.Instant
     private var runs: [InstallName: LocalRun] = [:]
 
-    init(commands: any LocalCommands, pause: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(3)) }) {
+    init(
+        commands: any LocalCommands,
+        pause: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(3)) },
+        now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
         self.commands = commands
         self.pause = pause
+        self.now = now
     }
 
     subscript(name: InstallName) -> LocalInstall? { installs.first { $0.name == name } }
 
+    // The list doesn't wait for Docker, which the check asks and which can take its time.
     func look() async {
         async let check: DockerCheck? = answer(to: .check)
-        async let list: LocalList? = answer(to: .list)
-        let (newCheck, newList) = await (check, list)
+        async let list: Void = list()
+        let newCheck = await check
         if let newCheck, newCheck != self.check { self.check = newCheck }
-        if let newList, newList.installs != installs { installs = newList.installs }
+        await list
+    }
+
+    // Returns once it is known which installs there are. A command that takes longer than it may counts as one that finds none.
+    func firstList(patience: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(4)) }) async {
+        guard !hasListed else { return }
+        let limit = Task {
+            await patience()
+            hasListed = true
+        }
+        for await listed in $hasListed.values where listed { break }
+        limit.cancel()
+    }
+
+    private func list() async {
+        let list: LocalList? = await answer(to: .list)
+        if let list, list.installs != installs { installs = list.installs }
+        hasListed = true
     }
 
     // True once Docker is on this Mac; false when nobody waits for it anymore.
@@ -78,6 +105,10 @@ final class LocalHost: ObservableObject {
 
     func forgetTrouble(of name: InstallName) { troubles[name] = nil }
 
+    func report(on name: InstallName) -> String? {
+        troubles[name].map { LocalReport.text($0, check: check, version: self[name]?.version) }
+    }
+
     private func begin(_ kind: LocalWork.Kind, _ name: InstallName, _ request: HelperRequest) {
         guard works[name] == nil else { return }
         troubles[name] = nil
@@ -95,7 +126,7 @@ final class LocalHost: ObservableObject {
             for try await lines in run.output {
                 for line in lines.split(separator: 0x0A) {
                     guard last == nil, let event = LocalEvent(line: Data(line)) else { continue }
-                    works[name]?.take(event)
+                    works[name]?.take(event, at: now())
                     if event.isLast { last = event }
                 }
             }
@@ -109,8 +140,8 @@ final class LocalHost: ObservableObject {
         switch last {
         case .done(let result): finished(work, result)
         case .failed(let failure) where failure.reason == .cancelled: stopped(work)
-        case .failed(let failure): troubles[name] = LocalTrouble(kind: work.kind, failure: failure)
-        default: troubles[name] = LocalTrouble(kind: work.kind, failure: LocalFailure(.commandLost))
+        case .failed(let failure): troubles[name] = LocalTrouble(kind: work.kind, failure: failure, step: work.step)
+        default: troubles[name] = LocalTrouble(kind: work.kind, failure: LocalFailure(.commandLost), step: work.step)
         }
     }
 

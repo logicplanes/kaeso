@@ -134,6 +134,7 @@ final class SetupModelTests: XCTestCase {
                 XCTAssertFalse(words.title.isEmpty, "\(reason)")
                 XCTAssertFalse(words.text.isEmpty, "\(reason)")
                 XCTAssertFalse(words.text.contains("--"), "\(reason): \(words.text)")
+                XCTAssertFalse(words.text.contains(failure.message), "\(reason): \(words.text)")
                 XCTAssertEqual(words.others.last, isNew ? .giveUp : .notNow, "\(reason)")
             }
         }
@@ -143,9 +144,30 @@ final class SetupModelTests: XCTestCase {
         let line = #"{"event":"failed","error":{"reason":"something_new","message":"The settings can't be read.","hint":"Look at the file.","details":null}}"#
         guard case .failed(let failure) = LocalEvent(line: Data(line.utf8)) else { return XCTFail("not a failure") }
         let words = FailureWords(failure, at: .init(name: "Local", isNew: false, address: "localhost:8080"))
-        XCTAssertEqual(words.text, "The settings can't be read.\nLook at the file.")
-        XCTAssertEqual(words.others, [.showLogs])
-        XCTAssertEqual(FailureWords(failure, at: .init(name: "Local", isNew: true, hasLogs: false, address: "localhost:8080")).others, [.giveUp])
+        XCTAssertEqual(words.text, "Kaeso reports:")
+        XCTAssertEqual(words.quote, "The settings can't be read.\nLook at the file.")
+        XCTAssertEqual(words.others, [.copyDetails, .showLogs])
+        XCTAssertEqual(FailureWords(failure, at: .init(name: "Local", isNew: true, hasLogs: false, address: "localhost:8080")).others, [.copyDetails, .giveUp])
+        XCTAssertEqual(FailureWords(LocalFailure(.other), at: .init(name: "Local", isNew: true, address: "localhost:8080")).text, "Kaeso didn’t say why.")
+    }
+
+    func testTheDetailsToSendAlongNameNobodyAndHoldNoLink() async {
+        await model.prepare()
+        model.setUp()
+        await until("it begins") { directed.requests.last == .up(.usual, port: .first) }
+        directed.say("first-install", through: #""release","state":"running""#)
+        directed.say(line: #"{"event":"failed","error":{"reason":"something_new","message":"Can't read /Users/somebody/Library/x.yaml.","hint":"Open http://localhost:8080/setup#token=abc123 again.","details":null}}"#)
+        directed.end()
+        await until("it fails") { host.works.isEmpty }
+        model.pasteboard = NSPasteboard(name: NSPasteboard.Name("kaeso.tests.\(UUID().uuidString)"))
+        defer { model.pasteboard.releaseGlobally() }
+        model.act(.copyDetails)
+        let text = model.pasteboard.string(forType: .string) ?? ""
+        XCTAssertTrue(text.hasPrefix("Kaeso for Mac "), text)
+        for line in ["Docker: engine, 29.1.0, Compose 2.40.0", "During: setUp, release", "Reason: something_new", "Can't read ~/Library/x.yaml.", "Open http://localhost:8080/setup#token=… again."] {
+            XCTAssertTrue(text.split(separator: "\n").contains(Substring(line)), text)
+        }
+        XCTAssertFalse(text.contains("somebody") || text.contains("abc123"), text)
     }
 
     func testTheServersCommandTakesOnlyADomain() {

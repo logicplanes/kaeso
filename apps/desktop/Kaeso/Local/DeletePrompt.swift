@@ -5,10 +5,10 @@ import AppKit
 final class DeletePrompt: NSObject, NSTextFieldDelegate {
     let alert = NSAlert()
     let field = NSTextField()
-    private let name: InstallName
+    private let answers: [String]
 
     init(_ title: String, name: InstallName) {
-        self.name = name
+        answers = [title, name.text]
         super.init()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Delete “\(title)” from this Mac?")
@@ -17,7 +17,7 @@ final class DeletePrompt: NSObject, NSTextFieldDelegate {
         delete.hasDestructiveAction = true
         delete.isEnabled = false
         alert.addButton(withTitle: String(localized: "Cancel"))
-        let label = NSTextField(labelWithString: String(localized: "Type “\(name.text)” to confirm:"))
+        let label = NSTextField(labelWithString: String(localized: "Type “\(title)” to confirm:"))
         label.font = .systemFont(ofSize: 12)
         label.frame = NSRect(x: -2, y: 32, width: 220, height: 18)
         field.frame = NSRect(x: 0, y: 0, width: 216, height: 26)
@@ -36,14 +36,20 @@ final class DeletePrompt: NSObject, NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        alert.buttons[0].isEnabled = field.stringValue == name.text
+        alert.buttons[0].isEnabled = isConfirmed
+    }
+
+    // The list shows the name with a capital, the command writes it without; both mean the same install.
+    private var isConfirmed: Bool {
+        let typed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return answers.contains { $0.compare(typed, options: [.caseInsensitive, .widthInsensitive]) == .orderedSame }
     }
 
     func ask(over window: NSWindow, then delete: @escaping @MainActor () -> Void) {
         // The alert's window doesn't keep its delegate; the closure does until it is answered.
         alert.beginSheetModal(for: window) { answer in
             MainActor.assumeIsolated {
-                if answer == .alertFirstButtonReturn, self.field.stringValue == self.name.text { delete() }
+                if answer == .alertFirstButtonReturn, self.isConfirmed { delete() }
             }
         }
     }

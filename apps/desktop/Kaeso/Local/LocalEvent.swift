@@ -149,8 +149,16 @@ struct LocalFailure: Error, Equatable, Sendable {
     }
 
     var reason: Reason
+    // The command's name for it, also when the app doesn't know it.
+    var name: String?
     var message: String
     var hint: String?
+
+    // What the command says about it, for a person to read.
+    var said: String? {
+        let lines = [message, hint ?? ""].filter { !$0.isEmpty }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
 
     init(_ reason: Reason, message: String = "", hint: String? = nil) {
         self.reason = reason
@@ -162,7 +170,8 @@ struct LocalFailure: Error, Equatable, Sendable {
         let details = error["details"] as? [String: Any] ?? [:]
         message = error["message"] as? String ?? ""
         hint = error["hint"] as? String
-        reason = switch error["reason"] as? String {
+        name = error["reason"] as? String
+        reason = switch name {
         case "docker_missing": .dockerMissing
         case "docker_stopped": .dockerStopped
         case "docker_not_allowed": .dockerNotAllowed
