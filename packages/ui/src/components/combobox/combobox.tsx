@@ -1,19 +1,25 @@
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
-import { forwardRef, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { Autocomplete as BaseAutocomplete } from "@base-ui/react/autocomplete";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
 import { warnStylingClassName } from "../../utils/dev.js";
-import { useField, useFieldControl, withField, type FieldWrapProps } from "../field/field.js";
+import { useFieldControl, type FieldWrapProps } from "../field/use-field-control.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
-import { INPUT_ICON_SIZE, KAESO_INPUT_GROUP_VARIANTS, LEADING, type InputSize } from "../input/sizes.js";
-import { Tag } from "../tag/tag.js";
+import { END_BUTTON, INPUT_ICON_SIZE, KAESO_INPUT_GROUP_VARIANTS, type InputSize } from "../input/sizes.js";
+import { CHIP_FIELD, CHIP_ROWS, chipClass, chipCross } from "../input/chip.js";
 import { MENU_ICON, MENU_ITEM, MENU_POPUP } from "../menu/styles.js";
+import { Spinner, useDelayedLoading } from "../loader/loader.js";
+import { Tooltip } from "../tooltip/tooltip.js";
+import { TruncatedText } from "../text/truncated.js";
+import { marksIn, searchFor, type Mark, type Search } from "../command-palette/find.js";
+import { resultsOf, type Results } from "./results.js";
 
 import { scrollEdges } from "../../hooks/scroll-edges.js";
 import { listStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
+import { isCut } from "../../hooks/use-truncated.js";
 import { useInDialog } from "../../utils/inset.js";
 import { useUiText } from "../../i18n/context.js";
 
@@ -29,7 +35,7 @@ export const KAESO_COMBOBOX_VARIANTS = {
     },
     lg: {
       classes: KAESO_INPUT_GROUP_VARIANTS.size.lg.classes,
-      description: "40px",
+      description: "40px: for older code only",
     },
     xl: {
       classes: KAESO_INPUT_GROUP_VARIANTS.size.xl.classes,
@@ -59,30 +65,41 @@ export interface HighlightProps {
   query: string;
 }
 
-export const Highlight = forwardRef<HTMLSpanElement, HighlightProps>(function Highlight({ text, query }, ref) {
-  const q = query.trim().toLowerCase();
-  if (!q) return <span ref={ref}>{text}</span>;
-  const i = text.toLowerCase().indexOf(q);
-  if (i < 0)
-    return (
-      <span ref={ref} className="text-fg-secondary group-data-disabled/item:text-fg-disabled">
-        {text}
-      </span>
-    );
+// The letters that were typed at full strength, the rest a step back: by colour alone, or a name would move with every letter.
+const Marked = forwardRef<HTMLSpanElement, { text: string; marks: readonly Mark[] }>(function Marked({ text, marks }, ref) {
+  let at = 0;
   return (
     <span ref={ref} className="text-fg-secondary group-data-disabled/item:text-fg-disabled">
-      {text.slice(0, i)}
-      <span className="text-fg group-data-disabled/item:text-fg-disabled">{text.slice(i, i + q.length)}</span>
-      {text.slice(i + q.length)}
+      {marks.map(([start, end]) => {
+        const before = text.slice(at, start);
+        at = end;
+        return (
+          <Fragment key={start}>
+            {before}
+            <span className="text-fg group-data-disabled/item:text-fg-disabled">{text.slice(start, end)}</span>
+          </Fragment>
+        );
+      })}
+      {text.slice(at)}
     </span>
   );
 });
+Marked.displayName = "Marked";
+
+export const Highlight = forwardRef<HTMLSpanElement, HighlightProps>(function Highlight({ text, query }, ref) {
+  const marks = query.trim() ? marksIn({ label: text }, searchFor(query)) : [];
+  // Found by something else the row says, or by letters far apart: nothing in it is worth more than the rest.
+  return marks.length ? <Marked ref={ref} text={text} marks={marks} /> : <span ref={ref}>{text}</span>;
+});
 Highlight.displayName = "Highlight";
+
+const found = (text: string, search: Search | null) => (search ? <Marked text={text} marks={marksIn({ label: text }, search)} /> : text);
 
 interface BaseProps extends FieldWrapProps {
   options: ComboboxOption[];
   placeholder?: string | undefined;
   size?: InputSize | undefined;
+  leadingIcon?: IconData | undefined;
   emptyText?: ReactNode | undefined;
   loading?: boolean | undefined;
   onInputValueChange?: ((value: string) => void) | undefined;
@@ -90,6 +107,9 @@ interface BaseProps extends FieldWrapProps {
   onCreate?: ((label: string) => void) | undefined;
   createLabel?: ((label: string) => string) | undefined;
   disabled?: boolean | undefined;
+  disabledReason?: string | undefined;
+  readOnly?: boolean | undefined;
+  busy?: boolean | "quiet" | undefined;
   invalid?: boolean | undefined;
   id?: string | undefined;
   name?: string | undefined;
@@ -99,70 +119,97 @@ interface BaseProps extends FieldWrapProps {
 }
 export interface SingleComboboxProps extends BaseProps {
   multiple?: false | undefined;
+  freeText?: false | undefined;
+  clearable?: boolean | undefined;
   value?: string | null | undefined;
   defaultValue?: string | null | undefined;
   onValueChange?: ((value: string | null) => void) | undefined;
 }
 export interface MultiComboboxProps extends BaseProps {
   multiple: true;
+  freeText?: false | undefined;
+  clearable?: undefined;
   value?: string[] | undefined;
   defaultValue?: string[] | undefined;
   onValueChange?: ((value: string[]) => void) | undefined;
 }
-export type ComboboxProps = SingleComboboxProps | MultiComboboxProps;
-
-const SINGLE_END: Record<InputSize, string> = { sm: "pe-2", md: "pe-4", lg: "pe-6", xl: "pe-10" };
-
-const CHIPS: Record<InputSize, { field: string; row: string; chevron: string; empty: string }> = {
-  sm: { field: "min-h-32 p-4 pe-32", row: "h-24", chevron: "end-2 top-2", empty: "px-8" },
-  md: { field: "min-h-36 p-4 pe-36", row: "h-28", chevron: "end-4 top-4", empty: "px-12" },
-  lg: { field: "min-h-40 p-6 pe-36", row: "h-28", chevron: "end-6 top-6", empty: "px-12" },
-  xl: { field: "min-h-48 p-8 pe-40 text-body-lg", row: "h-32", chevron: "end-10 top-10", empty: "px-14" },
-};
-
-const CHEVRON = "inline-flex size-28 shrink-0 items-center justify-center rounded-pill text-fg-tertiary transition-control hover:bg-raised-hover hover:text-fg";
-
-function keepValueOnEscape(e: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler?: (() => void) | undefined }) {
-  if (e.key === "Escape" && e.currentTarget.getAttribute("aria-expanded") !== "true") e.preventBaseUIHandler?.();
+export interface FreeTextComboboxProps extends BaseProps {
+  freeText: true;
+  multiple?: false | undefined;
+  clearable?: undefined;
+  value?: string | undefined;
+  defaultValue?: string | undefined;
+  onValueChange?: ((value: string) => void) | undefined;
 }
+export type ComboboxProps = SingleComboboxProps | MultiComboboxProps | FreeTextComboboxProps;
+
+const START: Record<InputSize, string> = { sm: "ps-10", md: "ps-14", lg: "ps-14", xl: "ps-20" };
+const END: Record<InputSize, string> = { sm: "pe-2", md: "pe-4", lg: "pe-6", xl: "pe-10" };
+
+const CHIPS: Record<InputSize, { end: string; icon: string }> = {
+  sm: { end: "end-2", icon: "" },
+  md: { end: "end-4", icon: "ps-10" },
+  lg: { end: "end-6", icon: "ps-10" },
+  xl: { end: "end-10", icon: "ps-12" },
+};
 
 export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(props, ref) {
   const {
     options,
     placeholder,
     size = "md",
+    leadingIcon,
     emptyText,
     loading,
     onInputValueChange,
     searchDelay = 0,
     onCreate,
     createLabel,
-    disabled,
+    readOnly = false,
+    busy = false,
     invalid,
     id,
     name,
     label,
-    description,
     error,
     optional,
-    required,
-    layout,
     className,
-    multiple,
+    multiple = false,
+    freeText = false,
+    clearable = !!optional,
     "aria-label": ariaLabel,
     "data-force": force,
   } = props;
   warnStylingClassName("Combobox", className);
   const t = useUiText();
-  const field = useField();
+  // Disabled with a reason it stays in the tab order, so the reason can be read.
   const fc = useFieldControl(props);
-  const [query, setQuery] = useState("");
+  const { disabled, reason } = fc;
+  const read = readOnly && !disabled;
+  const still = read || !!busy || !!reason;
+  const spinning = useDelayedLoading(busy === true);
+  const single = !multiple && !freeText;
+  const input = useRef<HTMLInputElement | null>(null);
+  const setInput = useCallback(
+    (el: HTMLInputElement | null) => {
+      input.current = el;
+      if (typeof ref === "function") ref(el);
+      else if (ref) ref.current = el;
+    },
+    [ref],
+  );
   const fieldRef = useRef<HTMLDivElement | null>(null);
+  const [atEnd, setAtEnd] = useState(false);
+  const setField = useCallback((el: HTMLDivElement | null) => {
+    fieldRef.current = el;
+    if (el) setAtEnd(!!el.closest("[data-line-end]"));
+  }, []);
   const fieldWidth = useLayoutWidth(fieldRef);
   const inDialog = useInDialog();
-  const [inner, setInner] = useState<string | null | string[]>(() => props.defaultValue ?? (multiple ? [] : null));
+
+  const [inner, setInner] = useState<string | null | string[]>(() => props.defaultValue ?? (multiple ? [] : freeText ? "" : null));
   const current = props.value !== undefined ? props.value : inner;
-  const chosenKey = (Array.isArray(current) ? current : current == null ? [] : [current]).join("\u0000");
+  const chosenKey = freeText ? "" : (Array.isArray(current) ? current : current == null ? [] : [current]).join("\u0000");
   const seen = useRef(new Map<string, ComboboxOption>());
   const byValue = useMemo(() => {
     const chosen = new Set(chosenKey ? chosenKey.split("\u0000") : []);
@@ -172,19 +219,30 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
     seen.current = next;
     return next;
   }, [options, chosenKey]);
-  const { filtered, hidden } = useMemo(() => {
-    const SHOWN_AT_MOST = 100;
-    const q = query.trim().toLowerCase();
-    const matched = q ? options.filter((o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q)) : options;
-    const list: (ComboboxOption | CreateItem)[] = matched.slice(0, SHOWN_AT_MOST);
-    if (onCreate && q && !options.some((o) => o.label.toLowerCase() === q))
-      list.push({
-        value: `__create__${query}`,
-        label: query.trim(),
-        __create: true,
-      });
-    return { filtered: list, hidden: Math.max(0, matched.length - SHOWN_AT_MOST) };
-  }, [options, query, onCreate]);
+  const chosen = Array.isArray(current) ? current.flatMap((v) => byValue.get(v) ?? []) : null;
+  const picked = single && typeof current === "string" ? (byValue.get(current) ?? null) : null;
+
+  // What is typed until something is chosen or the field is left; without it the field says what is chosen.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [knownKey, setKnownKey] = useState(chosenKey);
+  if (knownKey !== chosenKey) {
+    setKnownKey(chosenKey);
+    if (typed === "") setTyped(null);
+  }
+  const own = freeText ? String(current ?? "") : (picked?.label ?? "");
+  const text = freeText ? own : (typed ?? own);
+  const query = typed ?? "";
+  const [open, setOpen] = useState(false);
+  const results = useMemo(() => resultsOf(options, query, picked), [options, query, picked]);
+  // A list that closes keeps the rows it had: a pick ends the search, and every other option would flash up on its way out.
+  const [leaving, setLeaving] = useState<Results | null>(null);
+  const { shown, hidden, search } = leaving ?? results;
+  const items = useMemo(() => {
+    const q = query.trim();
+    if (!onCreate || !q || options.some((o) => o.label.toLowerCase() === q.toLowerCase())) return shown;
+    return [...shown, { value: `__create__${query}`, label: q, __create: true } satisfies CreateItem];
+  }, [shown, options, query, onCreate]);
+
   const report = useRef(onInputValueChange);
   report.current = onInputValueChange;
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -194,7 +252,10 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
       if (timer.current) clearTimeout(timer.current);
     };
   }, []);
-  const reportInput = (v: string) => {
+  const asked = useRef("");
+  const ask = (v: string) => {
+    if (v === asked.current) return;
+    asked.current = v;
     if (searchDelay <= 0) return report.current?.(v);
     if (pending.current) clearTimeout(pending.current);
     pending.current = setTimeout(() => {
@@ -202,105 +263,172 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
       report.current?.(v);
     }, searchDelay);
   };
-  const rootValue = Array.isArray(current) ? current.flatMap((v) => byValue.get(v) ?? []) : current == null ? null : (byValue.get(current) ?? null);
 
-  const handleChange = (v: unknown) => {
-    const arr = Array.isArray(v) ? (v as (ComboboxOption | CreateItem)[]) : null;
-    const created = (arr ?? [v as ComboboxOption | CreateItem | null]).find((x) => x && "__create" in x) as CreateItem | undefined;
-    if (created) {
-      onCreate?.(created.label);
-      return;
-    }
-    const next = multiple ? (arr ?? []).map((x) => x.value) : ((v as ComboboxOption | null)?.value ?? null);
+  const change = (next: string | null | string[]) => {
+    if (still) return;
     if (props.value === undefined) setInner(next);
-    if (multiple) (props.onValueChange as ((x: string[]) => void) | undefined)?.(next as string[]);
-    else (props.onValueChange as ((x: string | null) => void) | undefined)?.(next as string | null);
+    (props.onValueChange as ((value: unknown) => void) | undefined)?.(next);
+  };
+  const choose = (v: unknown) => {
+    const all = (Array.isArray(v) ? v : v ? [v] : []) as (ComboboxOption | CreateItem)[];
+    const created = all.find((x) => "__create" in x);
+    if (created) onCreate?.(created.label);
+    else change(multiple ? all.map((x) => x.value) : (all[0]?.value ?? null));
+  };
+  const write = (v: string, details: { reason: string; cancel: () => void }) => {
+    if (still) return details.cancel();
+    const typing = details.reason === "input-change";
+    setTyped(typing || (details.reason === "input-clear" && !freeText) ? v : null);
+    ask(typing ? v : "");
+    if (freeText) change(v);
   };
 
+  // A chosen name is looked at or replaced, hardly ever written on: what is typed after opening the list, or on a closed one, stands
+  // in its place. A press puts the cursor somewhere after it has opened the list, so there the whole name is marked with the click.
+  const pressed = useRef(false);
+  const markAll = () => {
+    if (single && picked && document.activeElement === input.current) input.current?.select();
+  };
+  const replaceChosen = () => {
+    const el = input.current;
+    if (el && !open && typed === null && !still && el.selectionStart === el.value.length) markAll();
+  };
+  const openChange = (next: boolean, details: { reason: string; event: Event; cancel: () => void }) => {
+    if (next && still) return details.cancel();
+    setOpen(next);
+    setLeaving(next ? null : results);
+    if (!next || details.reason === "input-change") return;
+    pressed.current = /mouse|pointer|click/.test(details.event.type);
+    markAll();
+  };
+
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    setCut(!!picked && !!input.current && isCut(input.current));
+  }, [picked, text, fieldWidth]);
+  const tip = reason ? (label ? "" : reason) : cut ? (picked?.label ?? "") : "";
+
   const inputEl = (
-    <BaseCombobox.Input
-      ref={ref}
-      placeholder={placeholder}
-      {...(id ? { id } : {})}
-      {...fc.controlProps}
-      {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
-      {...(invalid || error ? { "aria-invalid": true } : {})}
-      onKeyDown={keepValueOnEscape}
-      className="min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-tertiary disabled:cursor-not-allowed disabled:text-fg-disabled"
-    />
+    <Tooltip content={tip} disabled={!tip || open} shape="multiline">
+      <BaseCombobox.Input
+        ref={setInput}
+        placeholder={placeholder}
+        {...(id ? { id } : {})}
+        {...fc.controlProps}
+        {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
+        {...(invalid || error ? { "aria-invalid": true } : {})}
+        {...(reason ? { "aria-disabled": true, inputMode: "none" as const } : {})}
+        {...(busy ? { "aria-busy": true } : {})}
+        onKeyDown={(e: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler?: (() => void) | undefined }) => {
+          // Base UI empties a closed field with Escape, which here gives up the search and never the choice.
+          if (e.key === "Escape" && !open) e.preventBaseUIHandler?.();
+          if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) replaceChosen();
+        }}
+        onPaste={() => replaceChosen()}
+        onBlur={() => !open && setTyped(null)}
+        className={cn(
+          "min-w-0 flex-1 bg-transparent text-ellipsis text-fg outline-none placeholder:text-fg-tertiary disabled:cursor-not-allowed disabled:text-fg-disabled",
+          reason && "cursor-not-allowed text-fg-disabled",
+          busy && "cursor-progress",
+        )}
+      />
+    </Tooltip>
   );
 
-  const control = (
-    <BaseCombobox.Root
-      items={filtered}
-      filteredItems={filtered}
-      value={rootValue}
-      onValueChange={handleChange}
-      onInputValueChange={(v: string, details: { reason: string }) => {
-        // A pick writes the option's label into the field too; filtering by it would hide every other option on the next open.
-        const typed = details.reason === "input-change" ? v : "";
-        if (typed === query) return;
-        setQuery(typed);
-        reportInput(typed);
-      }}
-      autoHighlight
-      itemToStringLabel={(o: ComboboxOption) => o?.label ?? ""}
-      isItemEqualToValue={(a: ComboboxOption, b: ComboboxOption) => a?.value === b?.value}
-      multiple={multiple === true}
-      {...(disabled ? { disabled } : {})}
-      {...(name ? { name } : {})}
-    >
-      {multiple ? (
-        <BaseCombobox.Chips
-          ref={fieldRef}
-          {...(force ? { "data-force": force } : {})}
-          className={cn(
-            "relative flex w-full flex-wrap items-center gap-4 rounded-field material-field transition-control cursor-text",
-            CHIPS[size].field,
-            !(label || description || error) && className,
-          )}
-        >
-          <BaseCombobox.Value>
-            {(value: ComboboxOption[]) => (
-              <>
-                {value.map((o) => (
-                  <BaseCombobox.Chip key={o.value} aria-label={o.label} className="outline-none">
-                    <Tag className="pe-2">
-                      {o.label}
-                      <BaseCombobox.ChipRemove
-                        aria-label={t("combobox.remove", "Remove {label}", { label: o.label })}
-                        className="ms-2 inline-flex size-24 items-center justify-center rounded-pill text-fg-tertiary transition-control hover:bg-fill-2 hover:text-fg"
-                      >
-                        <Icon icon={icons.close} size="xs" />
-                      </BaseCombobox.ChipRemove>
-                    </Tag>
-                  </BaseCombobox.Chip>
-                ))}
-                <span className={cn("flex min-w-64 flex-1 basis-64 items-center", CHIPS[size].row, value.length === 0 ? CHIPS[size].empty : "px-8")}>
-                  {inputEl}
-                </span>
-                <BaseCombobox.Trigger aria-label={t("combobox.showOptions", "Show options")} className={cn(CHEVRON, "absolute", CHIPS[size].chevron)}>
-                  <Icon icon={icons.chevronDown} size="sm" />
-                </BaseCombobox.Trigger>
-              </>
+  // In a form the magnifier says that one can type here; in a bar it would read as one more search of the list under it. What is chosen
+  // shows its own picture in that place. A list that begins empty and only takes what one adds has nothing to search.
+  const picture = picked && (picked.leading ?? (picked.icon && <Icon icon={picked.icon} size={INPUT_ICON_SIZE[size]} className="text-fg-secondary" />));
+  const untouched = !read && !freeText && size !== "sm" && !chosenKey && (options.length > 0 || !onCreate);
+  const startIcon = leadingIcon ?? (picture || untouched ? icons.search : undefined);
+  const start = picture && typed === null ? picture : startIcon && <Icon icon={startIcon} size={INPUT_ICON_SIZE[size]} className="text-fg-tertiary" />;
+
+  const endClass = cn(END_BUTTON, multiple && ["absolute top-1/2 -translate-y-1/2", CHIPS[size].end]);
+  const suggests = !freeText || options.length > 0;
+  const end =
+    read || !suggests ? null : spinning ? (
+      <span className={endClass}>
+        <Spinner size="sm" />
+      </span>
+    ) : single && clearable && current !== null && !disabled ? (
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={t("combobox.clear", "Clear")}
+        className={endClass}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          setTyped(null);
+          ask("");
+          change(null);
+          input.current?.focus();
+        }}
+      >
+        <Icon icon={icons.close} size="sm" />
+      </button>
+    ) : (
+      <BaseCombobox.Trigger aria-label={t("combobox.showOptions", "Show options")} disabled={!!reason} className={endClass}>
+        <Icon icon={icons.chevronDown} size="sm" />
+      </BaseCombobox.Trigger>
+    );
+
+  const group = {
+    ref: setField,
+    ...(force ? { "data-force": force } : {}),
+    ...(reason ? { "data-disabled": "" } : {}),
+    onClick: () => {
+      if (pressed.current && input.current?.selectionStart === input.current?.selectionEnd) markAll();
+      pressed.current = false;
+    },
+  };
+  const groupClass = cn(
+    "relative flex w-full min-w-0 items-center material-field field-reach tap-target transition-control cursor-text",
+    disabled && "cursor-not-allowed",
+    fc.className,
+  );
+  const held = read || disabled;
+
+  const parts = (
+    <>
+      {chosen ? (
+        <BaseCombobox.Chips {...group} className={cn(groupClass, CHIP_ROWS, "rounded-field", CHIP_FIELD[size].field, end && "pe-36")}>
+          {chosen.map((o) => (
+            <BaseCombobox.Chip
+              key={o.value}
+              aria-label={o.label}
+              // Said of the field itself; a chip has no role that may carry it.
+              aria-readonly={undefined}
+              className={cn(chipClass(size, !!held), "focus-ring-inset")}
+            >
+              <TruncatedText>{o.label}</TruncatedText>
+              {!held && (
+                <BaseCombobox.ChipRemove aria-label={t("combobox.remove", "Remove {label}", { label: o.label })} className={chipCross(size)}>
+                  <Icon icon={icons.close} size="xs" />
+                </BaseCombobox.ChipRemove>
+              )}
+            </BaseCombobox.Chip>
+          ))}
+          <span
+            className={cn(
+              "flex flex-1 items-center gap-8",
+              CHIP_FIELD[size].row,
+              // What can't be typed into needs no line of its own under the chips.
+              chosen.length ? (held ? "min-w-0" : "min-w-64 basis-64 px-8") : ["min-w-0", CHIP_FIELD[size].empty],
+              !chosen.length && start && CHIPS[size].icon,
             )}
-          </BaseCombobox.Value>
+          >
+            {!chosen.length && start}
+            {inputEl}
+          </span>
+          {end}
         </BaseCombobox.Chips>
       ) : (
         <BaseCombobox.InputGroup
-          ref={fieldRef}
-          {...(force ? { "data-force": force } : {})}
-          className={cn(
-            "relative flex w-full min-w-0 items-center rounded-pill material-field transition-control cursor-text",
-            KAESO_COMBOBOX_VARIANTS.size[size].classes,
-            SINGLE_END[size],
-            !(label || description || error) && className,
-          )}
+          {...group}
+          className={cn(groupClass, "rounded-pill", KAESO_COMBOBOX_VARIANTS.size[size].classes, start && START[size], end && END[size])}
         >
+          {start}
           {inputEl}
-          <BaseCombobox.Trigger aria-label={t("combobox.showOptions", "Show options")} className={CHEVRON}>
-            <Icon icon={icons.chevronDown} size="sm" />
-          </BaseCombobox.Trigger>
+          {end}
         </BaseCombobox.InputGroup>
       )}
       <BaseCombobox.Portal container={usePortalContainer()}>
@@ -308,24 +436,30 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
           anchor={fieldRef}
           positionMethod="fixed"
           collisionBoundary={pageBoundary()}
-          align="start"
+          align={atEnd ? "end" : "start"}
           sideOffset={6}
           collisionPadding={8}
           className="z-50 outline-none"
         >
-          <BaseCombobox.Popup data-phone-layer="" className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden")} style={listStyle(fieldWidth, inDialog)}>
+          <BaseCombobox.Popup
+            data-phone-layer=""
+            className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", freeText && "data-empty:hidden")}
+            style={listStyle(fieldWidth, inDialog)}
+          >
             {loading && (
               <span aria-hidden className="absolute inset-x-16 top-0 h-2 overflow-hidden rounded-pill show-after-delay reduced:hidden">
                 <span className="block h-full w-1/3 animate-indeterminate rounded-pill bg-fg-tertiary" />
               </span>
             )}
             <BaseCombobox.Status className="sr-only">{loading ? t("combobox.loadingResults", "Loading results") : ""}</BaseCombobox.Status>
-            <BaseCombobox.Empty className="flex h-34 items-center px-10 text-body text-fg-secondary empty:hidden">
-              {loading
-                ? t("combobox.loading", "Loading…")
-                : (emptyText ??
-                  (query.trim() ? t("combobox.noMatch", "No results for “{query}”", { query: query.trim() }) : t("combobox.noResults", "No results")))}
-            </BaseCombobox.Empty>
+            {!freeText && (
+              <BaseCombobox.Empty className="flex h-34 items-center px-10 text-body text-fg-secondary empty:hidden">
+                {loading
+                  ? t("combobox.loading", "Loading…")
+                  : (emptyText ??
+                    (query.trim() ? t("combobox.noMatch", "No results for “{query}”", { query: query.trim() }) : t("combobox.noResults", "No results")))}
+              </BaseCombobox.Empty>
+            )}
             <BaseCombobox.List
               ref={scrollEdges}
               className="-m-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain p-6 outline-none scroll-more scrollbar-quiet"
@@ -344,10 +478,12 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
                       {o.leading}
                       {o.icon && <Icon icon={o.icon} size="sm" className={MENU_ICON} />}
                       <span className={cn("flex min-w-0 flex-1 flex-col", o.description && "gap-2 py-8")}>
-                        <span className="truncate">
-                          <Highlight text={o.label} query={query} />
-                        </span>
-                        {o.description && <span className="text-small font-regular text-fg-secondary">{o.description}</span>}
+                        <span className="truncate">{found(o.label, search)}</span>
+                        {o.description && (
+                          <span className="text-small font-regular text-fg-secondary">
+                            {typeof o.description === "string" ? found(o.description, search) : o.description}
+                          </span>
+                        )}
                       </span>
                       {o.meta && <span className={cn("shrink-0 text-small font-regular text-fg-tertiary", figures(o.meta))}>{o.meta}</span>}
                       <BaseCombobox.ItemIndicator
@@ -372,29 +508,58 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
           </BaseCombobox.Popup>
         </BaseCombobox.Positioner>
       </BaseCombobox.Portal>
+    </>
+  );
+  const root = {
+    onOpenChange: openChange,
+    onOpenChangeComplete: (now: boolean) => {
+      if (now) return;
+      setLeaving(null);
+      if (freeText) setTyped(null);
+    },
+    ...(disabled && !reason ? { disabled } : {}),
+    ...(read ? { readOnly: true } : {}),
+    ...(name ? { name } : {}),
+  };
+  const control = freeText ? (
+    <BaseAutocomplete.Root
+      {...root}
+      items={items}
+      filter={null}
+      openOnInputClick
+      value={text}
+      onValueChange={write}
+      itemToStringValue={(o: ComboboxOption) => o.value}
+    >
+      {parts}
+    </BaseAutocomplete.Root>
+  ) : (
+    <BaseCombobox.Root
+      {...root}
+      items={items}
+      filteredItems={items}
+      value={chosen ?? picked}
+      onValueChange={choose}
+      inputValue={text}
+      onInputValueChange={write}
+      autoHighlight
+      itemToStringLabel={(o: ComboboxOption) => o?.label ?? ""}
+      isItemEqualToValue={(a: ComboboxOption, b: ComboboxOption) => a?.value === b?.value}
+      multiple={multiple}
+    >
+      {parts}
     </BaseCombobox.Root>
   );
-  if (field) return control;
-  return withField(
-    {
-      label,
-      description,
-      error,
-      optional,
-      required,
-      layout,
-      id: fc.wrapId ?? id,
-      disabled,
-      className,
-    },
-    control,
-  );
+  return fc.wrap(control);
 });
 Combobox.displayName = "Combobox";
 
+/** @deprecated The next minor release removes it; a `Combobox` has `KAESO_COMBOBOX_VARIANTS`. */
 export const KAESO_AUTOCOMPLETE_VARIANTS = { size: KAESO_COMBOBOX_VARIANTS.size } as const;
+/** @deprecated The next minor release removes it; a `Combobox` has `KAESO_COMBOBOX_DEFAULT_VARIANTS`. */
 export const KAESO_AUTOCOMPLETE_DEFAULT_VARIANTS = { size: "md" } as const;
 
+/** @deprecated The next minor release removes it with `Autocomplete`; `ComboboxProps`. */
 export interface AutocompleteProps extends FieldWrapProps {
   suggestions: string[];
   value?: string | undefined;
@@ -411,114 +576,9 @@ export interface AutocompleteProps extends FieldWrapProps {
   "data-force"?: string | undefined;
 }
 
-export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(function Autocomplete(props, ref) {
-  const {
-    suggestions,
-    value,
-    defaultValue,
-    onValueChange,
-    placeholder,
-    size = "md",
-    disabled,
-    id,
-    name,
-    leadingIcon,
-    label,
-    description,
-    error,
-    optional,
-    required,
-    layout,
-    className,
-    "aria-label": ariaLabel,
-    "data-force": force,
-  } = props;
-  const field = useField();
-  const fc = useFieldControl(props);
-  const [query, setQuery] = useState(defaultValue ?? "");
-  const fieldRef = useRef<HTMLDivElement | null>(null);
-  const fieldWidth = useLayoutWidth(fieldRef);
-  const inDialog = useInDialog();
-  const current = value ?? query;
-  const control = (
-    <BaseAutocomplete.Root
-      items={suggestions}
-      {...(value !== undefined ? { value } : {})}
-      {...(defaultValue !== undefined ? { defaultValue } : {})}
-      onValueChange={(v: string) => {
-        setQuery(v);
-        onValueChange?.(v);
-      }}
-      {...(disabled ? { disabled } : {})}
-      {...(name ? { name } : {})}
-    >
-      <BaseAutocomplete.InputGroup
-        ref={fieldRef}
-        {...(force ? { "data-force": force } : {})}
-        className={cn(
-          "relative flex w-full min-w-0 items-center rounded-pill material-field transition-control cursor-text",
-          KAESO_AUTOCOMPLETE_VARIANTS.size[size].classes,
-          leadingIcon && LEADING[size],
-          !(label || description || error) && className,
-        )}
-      >
-        {leadingIcon && <Icon icon={leadingIcon} size={INPUT_ICON_SIZE[size]} className="text-fg-tertiary" />}
-        <BaseAutocomplete.Input
-          ref={ref}
-          placeholder={placeholder}
-          {...(id ? { id } : {})}
-          {...fc.controlProps}
-          {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
-          onKeyDown={keepValueOnEscape}
-          className="min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-tertiary disabled:text-fg-disabled"
-        />
-      </BaseAutocomplete.InputGroup>
-      <BaseAutocomplete.Portal container={usePortalContainer()}>
-        <BaseAutocomplete.Positioner
-          anchor={fieldRef}
-          positionMethod="fixed"
-          collisionBoundary={pageBoundary()}
-          align="start"
-          sideOffset={6}
-          collisionPadding={8}
-          className="z-50 outline-none"
-        >
-          <BaseAutocomplete.Popup
-            data-phone-layer=""
-            className={cn(MENU_POPUP, "min-w-anchor overflow-hidden data-empty:hidden")}
-            style={listStyle(fieldWidth, inDialog)}
-          >
-            <BaseAutocomplete.List
-              ref={scrollEdges}
-              className="-m-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain p-6 outline-none scroll-more scrollbar-quiet"
-            >
-              {(s: string) => (
-                <BaseAutocomplete.Item key={s} value={s} className={MENU_ITEM}>
-                  <span className="truncate">
-                    <Highlight text={s} query={current} />
-                  </span>
-                </BaseAutocomplete.Item>
-              )}
-            </BaseAutocomplete.List>
-          </BaseAutocomplete.Popup>
-        </BaseAutocomplete.Positioner>
-      </BaseAutocomplete.Portal>
-    </BaseAutocomplete.Root>
-  );
-  if (field) return control;
-  return withField(
-    {
-      label,
-      description,
-      error,
-      optional,
-      required,
-      layout,
-      id: fc.wrapId ?? id,
-      disabled,
-      className,
-    },
-    control,
-  );
+/** @deprecated The next minor release removes it; `<Combobox freeText options={…}>` is the same field. */
+export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(function Autocomplete({ suggestions, ...props }, ref) {
+  const options = useMemo(() => suggestions.map((value) => ({ value, label: value })), [suggestions]);
+  return <Combobox ref={ref} freeText options={options} {...props} />;
 });
 Autocomplete.displayName = "Autocomplete";

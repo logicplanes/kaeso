@@ -774,6 +774,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
               appearance="grid"
               ordered
               aria-label={t("orgHome.custom.softwareTitle", "What runs the server?")}
+              placeholder={t("orgHome.custom.softwareSearch", "Search server software")}
               providers={[
                 ...servers.map((s) => ({ id: serverMark(s.server) ?? s.server, name: s.name })),
                 {
@@ -781,6 +782,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
                   name: t("orgHome.custom.otherServer", "Other server or proxy"),
                   hint: t("orgHome.custom.otherServerHint", "Kaeso detects the software"),
                   icon: icons.instance,
+                  fallback: true,
                 },
               ]}
               value={software === OTHER ? OTHER : (serverMark(software) ?? null)}

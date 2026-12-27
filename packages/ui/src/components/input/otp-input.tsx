@@ -41,7 +41,7 @@ export const OTPInput = forwardRef<HTMLInputElement, OTPInputProps>(function OTP
     onComplete,
     invalid,
     size = "md",
-    disabled,
+    disabled: off,
     className,
     id,
     "aria-label": ariaLabel,
@@ -56,6 +56,7 @@ export const OTPInput = forwardRef<HTMLInputElement, OTPInputProps>(function OTP
   ref,
 ) {
   const field = useField();
+  const disabled = off ?? field?.disabled;
   const t = useUiText();
   const [inner, setInner] = useState(defaultValue);
   const [focused, setFocused] = useState(false);

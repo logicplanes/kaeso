@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, Select, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { modelLabel } from "~/format/agent";
 import { api, data } from "~/api/client";
@@ -11,6 +11,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSelect } from "~/kaeso/saved-select";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -75,13 +76,15 @@ export function OrgAgents({ org }: { org: string }) {
                 title={t("org.agents.max", "Most an agent may do")}
                 description={cat.data.presets.find((x) => x.id === p.max)?.description}
                 control={
-                  <Select
+                  <SavedSelect
                     aria-label={t("org.agents.max", "Most an agent may do")}
                     size="sm"
-                    disabled={!canManage || save.isPending}
+                    disabled={!canManage}
+                    {...locked}
                     options={cat.data.presets.map((x) => ({ value: x.id, label: x.name, textValue: x.name, description: x.description }))}
                     value={p.max}
-                    onValueChange={(max) => save.mutate({ allowed: p.allowed, max })}
+                    waits={save.isPending}
+                    save={(max) => save.mutateAsync({ allowed: p.allowed, max })}
                   />
                 }
               />

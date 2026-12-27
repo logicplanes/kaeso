@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { Button, Dialog, DialogScope, Select, SettingsGroup, SettingsRow, Section, TagInput } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, DialogScope, SettingsGroup, SettingsRow, Section, TagInput } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { AccountCreation, OrgCreation, SettingsView, SettingsUpdate } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
+import { SavedSelect } from "~/kaeso/saved-select";
 
 const accountOptions = (): { value: AccountCreation; label: string; description: string }[] => [
   {
@@ -99,8 +100,9 @@ export function AccountsSettings({ settings, children }: { settings: SettingsVie
   };
   const choose = (change: { account_creation: AccountCreation } | { org_creation: OrgCreation }) => {
     const uses = "account_creation" in change ? change.account_creation === "allowed_domains" : change.org_creation === "allowed_domains";
-    if (uses && settings.allowed_domains.length === 0) edit(change);
-    else save.mutate(change);
+    if (!uses || settings.allowed_domains.length > 0) return save.mutateAsync(change);
+    edit(change);
+    return undefined;
   };
   const usesDomains = settings.account_creation === "allowed_domains" || settings.org_creation === "allowed_domains";
   return (
@@ -115,13 +117,13 @@ export function AccountsSettings({ settings, children }: { settings: SettingsVie
           }
           control={
             <div className="w-full sm:w-240">
-              <Select
+              <SavedSelect
                 aria-label={t("instance.accountCreation", "Account creation")}
                 size="sm"
                 fullWidth
                 value={settings.account_creation}
-                disabled={save.isPending}
-                onValueChange={(v: string) => v !== settings.account_creation && choose({ account_creation: v as AccountCreation })}
+                waits={save.isPending}
+                save={(v) => choose({ account_creation: v as AccountCreation })}
                 options={accountOptions()}
               />
             </div>
@@ -143,13 +145,13 @@ export function AccountsSettings({ settings, children }: { settings: SettingsVie
           description={t("instance.orgCreationHint", "Instance admins can always create organizations.")}
           control={
             <div className="w-full sm:w-240">
-              <Select
+              <SavedSelect
                 aria-label={t("instance.orgCreation", "Organization creation")}
                 size="sm"
                 fullWidth
                 value={settings.org_creation}
-                disabled={save.isPending}
-                onValueChange={(v: string) => v !== settings.org_creation && choose({ org_creation: v as OrgCreation })}
+                waits={save.isPending}
+                save={(v) => choose({ org_creation: v as OrgCreation })}
                 options={orgOptions()}
               />
             </div>
@@ -186,7 +188,10 @@ function DomainsDialog({
   const save = useSaveSettings(() => onOpenChange(false));
   const adding = pending !== null;
   const onSave = (allowed_domains: string[]) => save.mutate({ ...pending, allowed_domains });
-  const [domains, setDomains] = useState(current);
+  const [added, setAdded] = useState(current);
+  const [typed, setTyped] = useState("");
+  // What stands in the field counts before Enter makes it one of them.
+  const domains = typed && !added.includes(typed) ? [...added, typed] : added;
   const unsaved = useEdited(domains);
   const reason = domains.some((d) => !looksLikeDomain(d))
     ? t("instance.removeNonDomains", "Remove the entries that aren't domains")
@@ -226,9 +231,10 @@ function DomainsDialog({
         label={t("instance.domainsLabel", "Domains")}
         description={t("instance.domainsMany", "One or more, separated by commas or spaces.")}
         placeholder={EXAMPLE_DOMAIN}
-        value={domains}
-        onValueChange={(tags) => setDomains([...new Set(tags.map((tag) => tag.trim()).filter(Boolean))])}
-        separators={[",", " ", ";"]}
+        inputMode="url"
+        value={added}
+        onValueChange={setAdded}
+        onInputValueChange={setTyped}
         validate={(tag) => (looksLikeDomain(tag) ? true : t("instance.notADomain", "Not a domain, like example.com or *.example.com"))}
       />
     </Dialog>

@@ -95,7 +95,7 @@ test("custom days go into the address as days, and an unknown preset is the defa
   const to = popover(page).getByRole("textbox", { name: "End date" });
   await to.fill(today);
   await to.press("Enter");
-  await popover(page).getByRole("button", { name: "Apply" }).click();
+  await expect(popover(page)).toBeHidden();
   await expect.poll(() => [search(page).get("from"), search(page).get("to"), search(page).get("period")]).toEqual([start, today, null]);
   await page.reload();
   expect([search(page).get("from"), search(page).get("to")]).toEqual([start, today]);

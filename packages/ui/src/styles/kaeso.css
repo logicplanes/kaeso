@@ -477,7 +477,7 @@
   /* Rings step by weight, never by blur: 1px at rest, one and a half of ink while the field takes typing. A form opens with
      its first field focused, so this is the first thing people see of it: clear, and not the loudest. */
   &:focus-visible,
-  &:has(:focus-visible),
+  &:has(:is(input, textarea):focus-visible),
   &[data-focused],
   &[data-force~="focus"] {
     box-shadow: inset 0 0 0 1.5px var(--k-ink);
@@ -487,7 +487,7 @@
   &:has([aria-invalid="true"]),
   &[data-force~="invalid"] {
     box-shadow: inset 0 0 0 1px var(--k-danger);
-    &:is(:focus-visible, :has(:focus-visible), [data-focused], [data-force~="focus"]) {
+    &:is(:focus-visible, :has(:is(input, textarea):focus-visible), [data-focused], [data-force~="focus"]) {
       box-shadow: inset 0 0 0 1.5px var(--k-danger);
     }
   }
@@ -499,17 +499,40 @@
     color: var(--k-text-disabled);
     box-shadow: none;
     & :where(*),
-    & ::placeholder,
-    &::placeholder {
+    & ::placeholder {
       color: var(--k-text-disabled);
     }
   }
-  &[readonly],
   &[data-readonly],
-  &:has([readonly]),
-  &[data-force~="readonly"] {
+  &:has([readonly]) {
     background-color: var(--k-fill-1);
     box-shadow: var(--k-shadow-ring);
+  }
+}
+
+/* A one-line field answers a press beside its text as one on it: the input reaches up and down to the edge and, where nothing
+   stands beside it, sideways too, so a drag may start left of the first letter. A finger's 44px lie under it all. Room and
+   margin undo each other: a height of its own would set the text a pixel lower than the words beside it. A button at its end
+   has the keyboard's ring to itself, inside the field's edge. */
+@utility field-reach {
+  isolation: isolate;
+  &::after {
+    z-index: -1;
+  }
+  & > button {
+    outline-offset: -2px;
+  }
+  & > input {
+    margin-block: -6px;
+    padding-block: 6px;
+    &:first-child {
+      margin-inline-start: -12px;
+      padding-inline-start: 12px;
+    }
+    &:last-child {
+      margin-inline-end: -12px;
+      padding-inline-end: 12px;
+    }
   }
 }
 
@@ -621,7 +644,12 @@
     outline: 1px solid CanvasText;
     outline-offset: -1px;
   }
-  :where(.material-field, .material-selector, .material-composer):is(:focus-visible, :has(:focus-visible), [data-focused], [data-force~="focus"]) {
+  :where(.material-field, .material-selector, .material-composer):is(
+    :focus-visible,
+    :has(:is(input, textarea):focus-visible),
+    [data-focused],
+    [data-force~="focus"]
+  ) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -669,10 +697,9 @@
   }
   :where(
     [role^="menuitem"][data-disabled],
-    [role="option"][aria-disabled="true"],
+    [aria-disabled="true"],
     [role="radio"][data-disabled],
     [aria-disabled="true"] > [role="radio"],
-    [role="tab"][aria-disabled="true"],
     [data-choice-row][data-disabled] .text-fg-tertiary
   ) {
     color: GrayText;
@@ -1210,6 +1237,10 @@
   body {
     text-wrap-style: pretty;
   }
+  /* While one types, "pretty" pulls a word down to the next line and, a word later, back up. */
+  textarea {
+    text-wrap-style: auto;
+  }
   :where(button, [role="button"], [role="radio"], [data-choice], a, label, input, select, textarea, summary) {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
@@ -1219,6 +1250,10 @@
      Its vertical place stays, so screen readers' cursors stay on the line. */
   .sr-only {
     inset-inline-start: 0;
+  }
+  /* The browser marks what it filled in by itself with a blue ground, a rectangle in a round field: it stays behind the letters. */
+  input:autofill {
+    background-clip: text;
   }
   input[type="search"]::-webkit-search-cancel-button,
   input[type="search"]::-webkit-search-decoration {
@@ -1246,9 +1281,14 @@
     ),
     textarea,
     select,
-    [contenteditable]:not([contenteditable="false"])
+    [contenteditable]:not([contenteditable="false"]),
+    .field-reach,
+    .material-selector
   ) {
     font-size: max(1rem, 16px);
+  }
+  textarea {
+    line-height: 1.5;
   }
 }
 
@@ -2353,16 +2393,18 @@
     text-align: center;
   }
   @media (pointer: coarse) and (max-width: 639px) {
+    .k-cal {
+      container-type: inline-size;
+    }
     .k-cal td.k-day > button {
-      min-width: 40px;
-      min-height: 40px;
+      --k-day: min(44px, 100cqi / 7);
     }
   }
   .k-cal td.k-day > button {
     display: inline-flex;
     vertical-align: top;
-    width: 36px;
-    height: 36px;
+    width: var(--k-day, 36px);
+    height: var(--k-day, 36px);
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
@@ -2380,7 +2422,7 @@
     .k-cal td.k-day > button:where(:hover) {
       background: var(--k-item-hover);
     }
-    .k-cal td.k-range-middle > button:where(:hover) {
+    .k-cal td:is(.k-range-start, .k-range-middle, .k-range-end) > button:where(:hover) {
       background: var(--k-fill-3);
     }
   }
@@ -2392,7 +2434,7 @@
     font-weight: var(--k-weight-semibold);
   }
   .k-cal td.k-outside > button {
-    color: var(--k-text-tertiary);
+    color: var(--k-text-secondary);
   }
   .k-cal td.k-disabled > button {
     color: var(--k-text-disabled);
@@ -2406,7 +2448,7 @@
     background: linear-gradient(90deg, transparent 50%, var(--k-fill-2) 50%);
   }
   .k-cal td.k-range-end {
-    background: linear-gradient(90deg, var(--k-fill-2) 50%, transparent 50%);
+    background: linear-gradient(270deg, transparent 50%, var(--k-fill-2) 50%);
   }
   /* Where a week or a month cuts the choice, it ends in a row's corners; where the choice itself ends, in the day's round. */
   .k-cal td:is(:first-child, .invisible + td) {
@@ -2433,9 +2475,7 @@
   .k-cal td.k-range-end:is(:first-child, .invisible + td) {
     background: none;
   }
-  .k-cal td.k-selected > button,
-  .k-cal td.k-range-start > button,
-  .k-cal td.k-range-end > button {
+  .k-cal td.k-selected > button {
     background: var(--k-ink);
     color: var(--k-on-ink);
     box-shadow: none;
@@ -2447,16 +2487,15 @@
 }
 
 @media (forced-colors: active) {
-  .forced-checked:is([data-checked], [data-force~="checked"]) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+  .forced-checked[data-checked]:not(:focus-visible) {
+    outline: 1px solid Highlight;
   }
   .material-selector:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]),
   .material-selector:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) * {
     color: GrayText;
     outline-color: GrayText;
   }
-  .k-cal td:is(.k-selected, .k-range-start, .k-range-end) > button {
+  .k-cal td.k-selected > button {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
@@ -2599,7 +2638,6 @@
 @media (pointer: coarse) and (max-width: 639px) {
   [data-phone-layer] :is(.material-field, .material-selector.w-full) {
     min-height: 44px;
-    font-size: 16px;
   }
 }
 /* What lies over the page is one step lighter than the page's own cards in dark, and so is all that stands on it. */

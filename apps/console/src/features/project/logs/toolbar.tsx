@@ -25,7 +25,7 @@ import { timelineQuery } from "~/api/queries/usage";
 import { useProjectRights } from "~/auth/rights";
 import { CLIENT_IDS, clientKind, clientLabel, clientUsage } from "~/format/clients";
 import { dayKey } from "~/format/zone";
-import { pickedDay, pickerDate } from "~/format/picked-day";
+import { DAY_PRESETS, afterToday, pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
 import { holdsKey } from "~/format/key-secret";
@@ -73,14 +73,15 @@ export function RangeControls({ value, onChange }: { value: RangeSearch; onChang
         />
       </div>
       {value.from && value.to && (
-        <div className="w-240 shrink-0">
-          <DateRangePicker
-            aria-label={t("logs.days", "Days")}
-            size="sm"
-            value={{ from: pickerDate(value.from), to: pickerDate(value.to) }}
-            onValueChange={(r) => r?.from && onChange({ from: pickedDay(r.from), to: pickedDay(r.to ?? r.from), range: undefined, utc: undefined })}
-          />
-        </div>
+        <DateRangePicker
+          aria-label={t("logs.days", "Days")}
+          size="sm"
+          className="shrink-0"
+          value={{ from: pickerDate(value.from), to: pickerDate(value.to) }}
+          onValueChange={(r) => r?.from && onChange({ from: pickedDay(r.from), to: pickedDay(r.to ?? r.from), range: undefined, utc: undefined })}
+          presets={DAY_PRESETS}
+          disabledDays={(d) => afterToday(d)}
+        />
       )}
       {value.from && value.to && value.utc && (
         <Text variant="small" tone="secondary" className="shrink-0">

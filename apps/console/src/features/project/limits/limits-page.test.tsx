@@ -615,7 +615,7 @@ describe("LimitsPage", () => {
     expect(within(dialog).queryByText(/^Counts requests to .*\.$/), "the field says it").not.toBeInTheDocument();
     await user.click(scope);
     await user.click(await screen.findByRole("option", { name: /Claude Sonnet 4.5/ }));
-    expect(scope).toHaveTextContent("1 provider or model");
+    expect(scope).toHaveAccessibleDescription(/^Claude Sonnet 4.5/);
     expect(within(dialog).getByText("Counts requests to Claude Sonnet 4.5.")).toBeInTheDocument();
     await user.click(await screen.findByRole("option", { name: "Every provider and model" }));
     expect(scope).toHaveTextContent("Every provider and model");
@@ -1003,7 +1003,7 @@ describe("LimitsPage", () => {
     stubProject({ limits: scoped(), models: models() });
     const { user, router } = await renderApp(projectPath("limits"));
 
-    const picker = await screen.findByRole("button", { description: "Provider" });
+    const picker = await screen.findByRole("combobox", { name: "Provider" });
     expect(picker).toHaveTextContent("All providers");
     const filters = screen.getByRole("toolbar", { name: "Filter limits" });
     expect(filters, "the filters sit in a toolbar under the header, as on every other list").toContainElement(picker);
@@ -1017,7 +1017,7 @@ describe("LimitsPage", () => {
     expect(shown()[1]).toMatch(/^Spend budgetHardAnthropic/);
     expect(shown()[2], "a limit on an Anthropic model counts Anthropic too").toMatch(/^Token budget/);
     expect(requests("GET", LIMITS).map((r) => r.query.get("provider"))).toContain("anthropic");
-    await user.click(screen.getByRole("button", { description: "Provider" }));
+    await user.click(screen.getByRole("combobox", { name: "Provider" }));
     await user.click(await screen.findByRole("option", { name: "All providers" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await waitFor(() => expect(shown()).toHaveLength(4));
@@ -1039,7 +1039,7 @@ describe("LimitsPage", () => {
     on("GET", "orgs/:org/credentials", { data: [credential({ id: "cred_claude", name: "Claude", provider: "anthropic" })] });
     const { user, router } = await renderApp(projectPath("limits"));
 
-    await user.click(await screen.findByRole("button", { description: "Provider" }));
+    await user.click(await screen.findByRole("combobox", { name: "Provider" }));
     await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
     await waitFor(() => expect(router.state.location.search).toEqual({ provider: "anthropic" }));
     await waitFor(() => expect(screen.getAllByRole("gridcell")).toHaveLength(2));
@@ -1071,7 +1071,7 @@ describe("LimitsPage", () => {
     const { user, router } = await renderApp(projectPath("limits?provider=mistral"));
 
     expect(await screen.findByText("No limits count Mistral")).toBeInTheDocument();
-    expect(screen.getByRole("button", { description: "Provider" }), "the picker names the provider the list shows").toHaveTextContent("Mistral");
+    expect(screen.getByRole("combobox", { name: "Provider" }), "the picker names the provider the list shows").toHaveTextContent("Mistral");
     expect(screen.getByText("A limit counts a provider when it names the provider or one of its models.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));

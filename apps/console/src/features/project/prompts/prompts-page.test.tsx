@@ -181,8 +181,8 @@ describe("PromptsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Remove message 2" }));
     await user.click(within(dialog).getByRole("button", { name: "Model and settings As the request says" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Model" }), "claude-haiku-4-5");
-    await user.type(within(dialog).getByRole("textbox", { name: "Temperature" }), "0,5");
-    await user.type(within(dialog).getByRole("textbox", { name: "Maximum output tokens" }), "200");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Temperature" }), "0,5");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Maximum output tokens" }), "200");
     await user.click(within(dialog).getByRole("combobox", { name: "Reasoning effort" }));
     await user.click(await screen.findByRole("option", { name: "low" }));
     await user.type(within(dialog).getByRole("textbox", { name: /^What changed/ }), "First");
@@ -217,12 +217,12 @@ describe("PromptsPage", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "welcome");
     for (const n of [1, 2]) await user.type(within(dialog).getByRole("textbox", { name: `Text of message ${n}` }), "Hi");
     await user.click(within(dialog).getByRole("button", { name: /^Model and settings/ }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Temperature" }), "7");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Temperature" }), "7");
     await user.click(within(dialog).getByRole("button", { name: "Model and settings 1 setting" }));
-    await waitFor(() => expect(within(dialog).queryByRole("textbox", { name: "Temperature" })).not.toBeInTheDocument());
+    await waitFor(() => expect(within(dialog).queryByRole("spinbutton", { name: "Temperature" })).not.toBeInTheDocument());
     await user.click(within(dialog).getByRole("button", { name: "Create prompt" }));
     expect(await within(dialog).findByText("A temperature is from 0 to 2.")).toBeInTheDocument();
-    expect(await within(dialog).findByRole("textbox", { name: "Temperature" })).toHaveValue("7");
+    expect(await within(dialog).findByRole("spinbutton", { name: "Temperature" })).toHaveValue("7");
   });
 
   it("offers no adding or changing a prompt without the right", async () => {
@@ -280,7 +280,7 @@ describe("PromptsPage", () => {
     await user.clear(within(dialog).getByRole("textbox", { name: "Text of message 2" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 2" }), "Shorter");
     await user.click(within(dialog).getByRole("button", { name: "Model and settings claude-haiku-4-5" }));
-    await user.clear(within(dialog).getByRole("textbox", { name: "Temperature" }));
+    await user.clear(within(dialog).getByRole("spinbutton", { name: "Temperature" }));
     on("GET", `${PROMPT}/versions`, page([version({ id: "pver_3", version: 3 }), two, version({ labels: [] })]));
     await user.click(within(dialog).getByRole("button", { name: "Add version" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add version" })).not.toBeInTheDocument());
@@ -419,7 +419,7 @@ describe("PromptsPage", () => {
     dialog = await screen.findByRole("dialog", { name: "Add version" });
     await user.click(within(dialog).getByRole("button", { name: /^Model and settings/ }));
     expect(within(dialog).getByRole("textbox", { name: "Model" })).toHaveValue("");
-    expect(within(dialog).getByRole("textbox", { name: "Maximum output tokens" })).toHaveValue("");
+    expect(within(dialog).getByRole("spinbutton", { name: "Maximum output tokens" })).toHaveValue("");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add version" })).not.toBeInTheDocument());
     await user.click(within(sheet).getByRole("button", { name: "Label v2" }));

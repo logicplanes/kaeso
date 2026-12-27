@@ -73,11 +73,14 @@ describe("notification settings", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("combobox", { name: "Budget alerts" }));
     await user.click(await screen.findByRole("option", { name: "Daily" }));
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Member changes" })).toBeDisabled());
+    const other = screen.getByRole("combobox", { name: "Member changes" });
+    await waitFor(() => expect(other).toHaveAttribute("aria-busy", "true"));
+    await user.click(other);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Budget alerts" })).toHaveTextContent("Daily");
     release();
     expect(await notifications().findByText("Notifications saved")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Member changes" })).toBeEnabled());
+    await waitFor(() => expect(other).not.toHaveAttribute("aria-busy"));
   });
 
   it("has a title and no action beside it, only the choices of each email", async () => {

@@ -174,6 +174,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         aria-label={t("keys.whose", "Whose keys")}
         size={phone ? "md" : "sm"}
         loading={ownersLoading}
+        clearable
         placeholder={t("keys.everyones", "Everyone's keys")}
         options={ownerOptions}
         value={owner ?? null}

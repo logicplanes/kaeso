@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertDialog, Button, Checkbox, Collapsible, Dialog, Input, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Checkbox, Collapsible, Dialog, Input, NumberInput, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { PromptRole, PromptVersionCreate, PromptVersionView, PromptView } from "~/api/generated/types";
@@ -58,7 +58,7 @@ export const draftOf = (v: PromptVersionView): Draft => ({
   production: v.labels.includes("production"),
 });
 
-const number = (s: string) => (s.trim() === "" ? undefined : Number(s.replace(",", ".")));
+const number = (s: string) => (s.trim() === "" ? undefined : Number(s));
 
 export function versionBody(d: Draft): PromptVersionCreate {
   const used = d.messages.flatMap((m) => placeholders(m.content));
@@ -133,6 +133,7 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
               value={m.content}
               onChange={(e) => message(i, { content: e.target.value })}
               placeholder={t("project.prompts.messagePlaceholder", "Text; write variables as {{name}}")}
+              maxRows={16}
               error={err(`messages[${i}].content`)}
             />
           </div>
@@ -178,18 +179,25 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
             onValueChange={(v) => set({ ...draft, effort: v })}
             error={err("settings.reasoning_effort")}
           />
-          <Input
+          <NumberInput
             label={t("project.prompts.temperature", "Temperature")}
-            inputMode="decimal"
+            hideStepper
+            align="start"
+            min="0"
+            step="0.1"
             value={draft.temperature}
-            onChange={(e) => set({ ...draft, temperature: e.target.value })}
+            onValueChange={(temperature) => set({ ...draft, temperature })}
             error={err("settings.temperature")}
           />
-          <Input
+          <NumberInput
             label={t("project.prompts.maxTokens", "Maximum output tokens")}
-            inputMode="numeric"
+            integer
+            hideStepper
+            align="start"
+            min="0"
+            step="1000"
             value={draft.maxTokens}
-            onChange={(e) => set({ ...draft, maxTokens: e.target.value })}
+            onValueChange={(maxTokens) => set({ ...draft, maxTokens })}
             error={err("settings.max_output_tokens")}
           />
         </div>

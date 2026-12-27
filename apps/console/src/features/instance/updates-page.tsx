@@ -10,7 +10,6 @@ import {
   Empty,
   Link,
   Section,
-  Select,
   SettingsGroup,
   SettingsRow,
   Skeleton,
@@ -40,6 +39,7 @@ import { installsByItself, manual, manualText, outcomeShown, skipped, updaterIns
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
 import { showWhatsNew } from "~/shell/whats-new-request";
+import { SavedSelect } from "~/kaeso/saved-select";
 
 export function InstanceUpdatesPage() {
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -409,7 +409,7 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
   });
 
   const plan = (change: Partial<UpdateSchedule>) =>
-    save.mutate({ schedule: { frequency: schedule.frequency, weekday: schedule.weekday, hour: schedule.hour, ...change } });
+    save.mutateAsync({ schedule: { frequency: schedule.frequency, weekday: schedule.weekday, hour: schedule.hour, ...change } });
   return (
     <Section spacing="settings" title={t("common.settings", "Settings")}>
       <SettingsGroup>
@@ -418,13 +418,13 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
           description={t("instance.updates.channelHint", "Which releases this install is offered.")}
           control={
             <div className="w-full sm:w-240">
-              <Select
+              <SavedSelect
                 aria-label={t("instance.updates.channel", "Releases")}
                 size="sm"
                 fullWidth
                 value={s.channel}
-                disabled={save.isPending}
-                onValueChange={(channel) => channel !== s.channel && save.mutate({ channel: channel === "prerelease" ? "prerelease" : "stable" })}
+                waits={save.isPending}
+                save={(channel) => save.mutateAsync({ channel: channel === "prerelease" ? "prerelease" : "stable" })}
                 options={[
                   {
                     value: "stable",
@@ -464,13 +464,13 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
             }
             control={
               <div className="w-full sm:w-240">
-                <Select
+                <SavedSelect
                   aria-label={t("instance.updates.mode", "How updates install")}
                   size="sm"
                   fullWidth
                   value={s.mode}
-                  disabled={save.isPending}
-                  onValueChange={(mode) => mode !== s.mode && save.mutate({ mode: mode === "automatic" ? "automatic" : "manual" })}
+                  waits={save.isPending}
+                  save={(mode) => save.mutateAsync({ mode: mode === "automatic" ? "automatic" : "manual" })}
                   options={[
                     {
                       value: "automatic",
@@ -496,13 +496,13 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
             control={
               <div className="flex flex-wrap items-center gap-8 *:grow sm:min-w-240">
                 <div className="w-120">
-                  <Select
+                  <SavedSelect
                     aria-label={t("instance.updates.frequency", "How often")}
                     size="sm"
                     fullWidth
                     value={schedule.frequency}
-                    disabled={save.isPending}
-                    onValueChange={(f) => f !== schedule.frequency && plan({ frequency: f === "weekly" ? "weekly" : "daily" })}
+                    waits={save.isPending}
+                    save={(f) => plan({ frequency: f === "weekly" ? "weekly" : "daily" })}
                     options={[
                       { value: "daily", label: t("instance.updates.daily", "Daily") },
                       { value: "weekly", label: t("instance.updates.weekly", "Weekly") },
@@ -511,25 +511,25 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
                 </div>
                 {schedule.frequency === "weekly" && (
                   <div className="w-140">
-                    <Select
+                    <SavedSelect
                       aria-label={t("instance.updates.day", "Day")}
                       size="sm"
                       fullWidth
                       value={schedule.weekday}
-                      disabled={save.isPending}
-                      onValueChange={(d) => d !== schedule.weekday && plan({ weekday: d as UpdateWeekday })}
+                      waits={save.isPending}
+                      save={(d) => plan({ weekday: d as UpdateWeekday })}
                       options={WEEKDAYS.map((value, i) => ({ value, label: weekdayName(i) }))}
                     />
                   </div>
                 )}
                 <div className="w-96">
-                  <Select
+                  <SavedSelect
                     aria-label={t("instance.updates.time", "Time")}
                     size="sm"
                     fullWidth
                     value={String(schedule.hour)}
-                    disabled={save.isPending}
-                    onValueChange={(h) => Number(h) !== schedule.hour && plan({ hour: Number(h) })}
+                    waits={save.isPending}
+                    save={(h) => plan({ hour: Number(h) })}
                     options={HOURS.map((h) => ({ value: String(h), label: hourLabel(h) }))}
                   />
                 </div>

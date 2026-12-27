@@ -235,11 +235,14 @@ describe("connecting an identity provider", () => {
     await fill(user, within(dialog).getByLabelText("Client secret"), "s3cret");
     await user.click(next());
     await hoverReason(user, await within(dialog).findByRole("button", { name: "Continue" }), "Add at least one email domain");
-    const domains = within(dialog).getByRole("combobox", { name: "Email domains" });
+    const domains = within(dialog).getByRole("textbox", { name: "Email domains" });
     await fill(user, domains, "Example.com nope");
     await user.keyboard("{Enter}");
-    expect(await notifications().findByText("nope isn't a domain, like example.com")).toBeInTheDocument();
-    expect(await within(dialog).findByText("example.com")).toBeInTheDocument();
+    await waitFor(() => expect(domains).toHaveAccessibleDescription(/^nope isn't a domain, like example\.com/));
+    expect(domains).toHaveAttribute("aria-invalid", "true");
+    await hoverReason(user, next(), "nope isn't a domain, like example.com");
+    await user.click(within(dialog).getByRole("button", { name: "Remove nope" }));
+    expect(within(dialog).getByText("example.com")).toBeInTheDocument();
     await user.click(next());
     expect(await within(dialog).findByText("Can people join without an invitation?")).toBeInTheDocument();
     expect(within(dialog).getByText("Only invited people can join through the provider.")).toBeInTheDocument();
@@ -286,9 +289,14 @@ describe("connecting an identity provider", () => {
     await fill(user, await within(dialog).findByRole("textbox", { name: "Client id" }), "app-1");
     await fill(user, within(dialog).getByLabelText("Client secret"), "s3cret");
     await user.keyboard("{Enter}");
-    await fill(user, await within(dialog).findByRole("combobox", { name: "Email domains" }), "bad,worse");
+    await fill(user, await within(dialog).findByRole("textbox", { name: "Email domains" }), "bad,worse");
     await user.keyboard("{Enter}");
-    expect(await notifications().findByText("bad, worse aren't domains, like example.com")).toBeInTheDocument();
+    expect(await within(dialog).findByText("bad isn't a domain, like example.com")).toBeInTheDocument();
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "bad, worse aren't domains, like example.com");
+    await user.click(within(dialog).getByRole("button", { name: "Change bad" }));
+    await user.keyboard(".example{Enter}");
+    expect(within(dialog).getByText("bad.example")).toBeInTheDocument();
+    expect(await within(dialog).findByText("worse isn't a domain, like example.com")).toBeInTheDocument();
   });
 
   it("edits the provider and keeps the stored secret", async () => {
@@ -303,7 +311,7 @@ describe("connecting an identity provider", () => {
     expect(await within(dialog).findByText("The app's client id; an empty secret keeps the stored one for the same issuer and app.")).toBeInTheDocument();
     expect(within(dialog).getByRole("textbox", { name: "Client id" })).toHaveValue("client-123");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await fill(user, await within(dialog).findByRole("combobox", { name: "Email domains" }), "Northwind.Example");
+    await fill(user, await within(dialog).findByRole("textbox", { name: "Email domains" }), "Northwind.Example");
     await user.keyboard("{Enter}");
     expect(await within(dialog).findByText("northwind.example")).toBeInTheDocument();
     expect(notifications().queryByText(/isn't a domain/)).not.toBeInTheDocument();
@@ -789,8 +797,7 @@ describe("SAML single sign-on", () => {
     await fill(user, within(dialog).getByRole("textbox", { name: "Name attribute" }), "displayName");
     await fill(user, within(dialog).getByRole("textbox", { name: "Groups attribute" }), "groups");
     await user.click(next());
-    await fill(user, await within(dialog).findByRole("combobox", { name: "Email domains" }), "example.com");
-    await user.keyboard("{Enter}");
+    await fill(user, await within(dialog).findByRole("textbox", { name: "Email domains" }), "example.com");
     await user.click(next());
     await user.click(await within(dialog).findByRole("button", { name: "Continue" }));
     expect(await within(dialog).findByText("How does the sign-in page offer it?")).toBeInTheDocument();

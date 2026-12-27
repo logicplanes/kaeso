@@ -204,6 +204,11 @@ describe("PricesTab", () => {
     expect(within(dialog).getByRole("combobox", { name: "Currency" })).toHaveTextContent("USD");
     // KPMR's price, not the project's, beside a price left empty.
     expect(within(dialog).getByRole("spinbutton", { name: /Cache read price/ })).toHaveAttribute("placeholder", expect.stringMatching(/^KPMR: €0\.2/));
+    const field = within(dialog).getByRole("spinbutton", { name: /Cache read price/ }).parentElement;
+    expect(field, "one currency at a time").not.toHaveTextContent("$");
+    await user.type(within(dialog).getByRole("spinbutton", { name: /Cache read price/ }), "0,2");
+    expect(field).toHaveTextContent("$");
+    expect(within(dialog).getByRole("spinbutton", { name: /Cache read price/ })).toHaveFocus();
 
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-haiku-4-5" }));

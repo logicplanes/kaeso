@@ -108,7 +108,7 @@ describe("TestPanel", () => {
     await user.click(await screen.findByRole("option", { name: "No key" }));
     expect(within(panel).getByRole("combobox", { name: "API key" })).toHaveTextContent("No key");
 
-    const tokens = within(panel).getByRole("textbox", { name: "Input tokens" });
+    const tokens = within(panel).getByRole("spinbutton", { name: "Input tokens" });
     await user.clear(tokens);
     expect(tokens).toHaveValue("");
     await user.type(tokens, "150k000");
@@ -465,11 +465,11 @@ describe("A best step in the Test tab", () => {
     expect(await within(panel).findByText("Branch 2 first, 304 ms over 37 requests")).toBeInTheDocument();
 
     answer = ranking(true, [null, 304]);
-    await user.type(within(panel).getByRole("textbox", { name: "Input tokens" }), "5");
+    await user.type(within(panel).getByRole("spinbutton", { name: "Input tokens" }), "5");
     expect(await within(panel).findByText("Tries branch 1 first so it gets measured")).toBeInTheDocument();
 
     answer = ranking(false, [null, null]);
-    await user.type(within(panel).getByRole("textbox", { name: "Input tokens" }), "0");
+    await user.type(within(panel).getByRole("spinbutton", { name: "Input tokens" }), "0");
     expect(await within(panel).findByText("No numbers to compare; takes the branches in order")).toBeInTheDocument();
   });
 

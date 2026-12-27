@@ -59,9 +59,10 @@ describe("model lines", () => {
     await user.click(await screen.findByRole("option", { name: /Delay/ }));
     const days = screen.getByRole("spinbutton", { name: "Days to wait" });
     await user.clear(days);
-    expect(days).toHaveValue(1);
-    await user.tripleClick(days);
-    await user.keyboard("3");
+    await user.tab();
+    expect(days).toHaveValue("7");
+    await user.clear(days);
+    await user.type(days, "3");
     await user.click(screen.getByRole("button", { name: "Add line" }));
     expect(await notifications().findByText("gpt-mini-latest added; it points at gpt-5.4-mini")).toBeInTheDocument();
     expect(requests("POST", LINES).map((r) => r.body)).toEqual([{ provider: "openai", line: "gpt-mini-latest", policy: "delay", delay_days: 3 }]);
@@ -111,6 +112,29 @@ describe("model lines", () => {
     expect(requests("PATCH", `${LINES}/:model`).map((r) => r.body)).toEqual([{ policy: "pin" }]);
     await user.click(within(sheet).getByRole("button", { name: "Move back to gpt-5.4" }));
     expect(await notifications().findByText("gpt-latest is back on gpt-5.4 and pinned")).toBeInTheDocument();
+  });
+
+  it("save the days to wait once they are typed, not at every digit", async () => {
+    setUp([line({ policy: "delay", delay_days: 3 })]);
+    on("PATCH", `${LINES}/:model`, line({ policy: "delay", delay_days: 14 }));
+    const { user } = await renderApp(projectPath(`models?model=${LINE}`));
+    const sheet = await screen.findByRole("dialog", { name: /gpt-latest/ });
+    const days = await within(sheet).findByRole("spinbutton", { name: "Days to wait" });
+    expect(within(sheet).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    await user.clear(days);
+    await user.type(days, "14");
+    expect(requests("PATCH", `${LINES}/:model`)).toEqual([]);
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("Line settings saved")).toBeInTheDocument();
+    expect(days).toHaveFocus();
+    await user.clear(days);
+    await user.type(days, "45{Enter}");
+    await waitFor(() =>
+      expect(requests("PATCH", `${LINES}/:model`).map((r) => r.body)).toEqual([
+        { policy: "delay", delay_days: 14 },
+        { policy: "delay", delay_days: 30 },
+      ]),
+    );
   });
 
   it("offer to move or keep a move that waits, and say why one is held", async () => {

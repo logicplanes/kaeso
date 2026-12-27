@@ -111,7 +111,7 @@ describe("Playground attachments", () => {
     signedIn();
     on("GET", MODELS, page([playgroundModel({ id: "cm_t", model_id: "text-only", model: "text-only", display_name: "Text only" })]));
     await renderApp(PLAYGROUND);
-    await screen.findByText("text-only");
+    await screen.findByText("Text only");
     expect(screen.queryByRole("button", { name: /^Attach/ })).not.toBeInTheDocument();
   });
 

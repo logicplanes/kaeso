@@ -64,7 +64,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
           await page.setViewportSize({ width, height: 900 });
           await nextFrame(page);
         }
-        const triggers = page.locator("main [aria-haspopup='dialog']:visible");
+        const triggers = page.locator("main [aria-haspopup='dialog']:not(:disabled, [aria-disabled=true]):visible");
         const popups = page.locator(":is([role=dialog], [role=alertdialog]):visible");
         const count = Math.min(await triggers.count(), 6);
         for (let i = 0; i < count; i++) {

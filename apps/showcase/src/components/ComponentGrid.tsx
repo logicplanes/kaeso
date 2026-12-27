@@ -7,7 +7,6 @@ import {
   CheckboxGroup,
   Combobox,
   DatePicker,
-  Autocomplete,
   Dialog,
   Status,
   Input,
@@ -165,17 +164,6 @@ function Cells() {
         <Cell slug="number-input">
           <div className="w-full">
             <NumberInput aria-label={t("Monthly budget")} defaultValue="1200" unit="USD" step="50" min="0" />
-          </div>
-        </Cell>
-        <Cell slug="autocomplete">
-          <div className="w-full">
-            <Autocomplete
-              className="w-full"
-              aria-label={t("Endpoint")}
-              leadingIcon={icons.route}
-              suggestions={["/v1/responses", "/v1/chat/completions", "/v1/messages", "/v1/embeddings"]}
-              placeholder="/v1/…"
-            />
           </div>
         </Cell>
         <Cell slug="combobox">

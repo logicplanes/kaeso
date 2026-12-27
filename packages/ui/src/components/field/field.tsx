@@ -1,14 +1,27 @@
-import { createContext, forwardRef, useContext, useId, type FieldsetHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  type FieldsetHTMLAttributes,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
 import { cn } from "../../utils/cn.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
+import { focusRefused, watchPresses } from "../../utils/focus-refused.js";
 import { Label } from "../label/label.js";
 import { useRowDescription } from "../../utils/row-description.js";
 
 export const KAESO_FIELD_VARIANTS = {
   layout: {
-    vertical: { classes: "flex min-w-0 flex-col gap-8", description: "Label above the control (default)" },
+    vertical: { classes: "flex min-w-0 flex-col gap-6", description: "Label above the control (default)" },
     horizontal: {
-      classes: "grid min-w-0 grid-cols-1 gap-8 md:grid-cols-label md:items-baseline md:gap-x-24",
-      description: "Label in a 240px column on the left, from 768px",
+      classes: "flex min-w-0 flex-wrap items-baseline gap-x-24 gap-y-6",
+      description: "Label in a column on the left, where there is room beside it",
     },
   },
 } as const;
@@ -52,6 +65,14 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(function Field(
   const descriptionId = description ? `${controlId}-description` : undefined;
   const errorId = error ? `${controlId}-error` : undefined;
   const invalid = !!invalidProp || !!error;
+  const root = useRef<HTMLDivElement>(null);
+  const refs = useMemo(() => mergeRefs(root, ref), [ref]);
+  const said = useRef(!!error);
+  useEffect(watchPresses, []);
+  useEffect(() => {
+    if (error && !said.current && root.current) focusRefused(root.current, controlId);
+    said.current = !!error;
+  }, [error, controlId]);
   const describedBy = [row, descriptionId, errorId].filter(Boolean).join(" ") || undefined;
   const value: FieldContextValue = {
     controlId,
@@ -68,27 +89,40 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(function Field(
       ...(required ? { "aria-required": true as const } : {}),
     },
   };
+  const { classes } = KAESO_FIELD_VARIANTS.layout[layout];
+  const beside = layout === "horizontal";
+  const parts = (
+    <>
+      {label && (
+        <Label
+          id={labelId}
+          htmlFor={controlId}
+          optional={optional}
+          className={beside ? "w-240 shrink-0 @max-settings-row:basis-full" : undefined}
+          {...(disabled ? { "data-disabled": "" } : {})}
+        >
+          {label}
+        </Label>
+      )}
+      <div className={cn("flex min-w-0 flex-col gap-6 field-notes", beside && "flex-1 @max-settings-row:basis-full")}>
+        {children}
+        {description && (
+          <p id={descriptionId} className="text-small wrap-break-word text-pretty text-fg-secondary">
+            {description}
+          </p>
+        )}
+        {error && (
+          <p id={errorId} className="text-small wrap-break-word text-pretty text-danger-text">
+            {error}
+          </p>
+        )}
+      </div>
+    </>
+  );
   return (
     <FieldContext.Provider value={value}>
-      <div ref={ref} className={cn(KAESO_FIELD_VARIANTS.layout[layout].classes, className)} data-disabled={disabled || undefined} {...props}>
-        {label && (
-          <Label id={labelId} htmlFor={controlId} optional={optional} className="block" {...(disabled ? { "data-disabled": "" } : {})}>
-            {label}
-          </Label>
-        )}
-        <div className="flex min-w-0 flex-col gap-6 field-notes">
-          {children}
-          {description && (
-            <p id={descriptionId} className="text-small text-pretty text-fg-secondary">
-              {description}
-            </p>
-          )}
-          {error && (
-            <p id={errorId} className="text-small text-pretty text-danger-text">
-              {error}
-            </p>
-          )}
-        </div>
+      <div ref={refs} className={cn(beside ? "@container min-w-0" : classes, className)} data-disabled={disabled || undefined} {...props}>
+        {beside ? <div className={classes}>{parts}</div> : parts}
       </div>
     </FieldContext.Provider>
   );
@@ -109,9 +143,9 @@ export const Fieldset = forwardRef<HTMLFieldSetElement, FieldsetProps>(function 
       {...props}
       {...(description ? { "aria-describedby": [props["aria-describedby"], descriptionId].filter(Boolean).join(" ") } : {})}
     >
-      <legend className={cn("float-none w-full p-0 text-title-sm text-fg", description ? "mb-4" : "mb-16 pb-12 hairline-b-strong")}>{legend}</legend>
+      <legend className={cn("float-none w-full p-0 text-body-lg font-semibold text-fg", description ? "mb-2" : "mb-12")}>{legend}</legend>
       {description && (
-        <p id={descriptionId} className="pb-12 text-small text-pretty text-fg-secondary hairline-b-strong">
+        <p id={descriptionId} className="-mb-4 text-small text-pretty text-fg-secondary">
           {description}
         </p>
       )}
@@ -120,67 +154,3 @@ export const Fieldset = forwardRef<HTMLFieldSetElement, FieldsetProps>(function 
   );
 });
 Fieldset.displayName = "Fieldset";
-
-export function useFieldControl(props: {
-  label?: ReactNode | undefined;
-  description?: ReactNode | undefined;
-  error?: ReactNode | undefined;
-  invalid?: boolean | undefined;
-  required?: boolean | undefined;
-  id?: string | undefined;
-}) {
-  const field = useField();
-  const row = useRowDescription();
-  const auto = useId();
-  if (field) return { controlProps: field.controlProps as Record<string, unknown>, wrapId: undefined };
-  const wraps = props.label !== undefined || props.description !== undefined || props.error !== undefined;
-  if (!wraps)
-    return {
-      controlProps: { ...(row ? { "aria-describedby": row } : {}), ...(props.invalid ? { "aria-invalid": true } : {}) } as Record<string, unknown>,
-      wrapId: undefined,
-    };
-  const controlId = props.id ?? `k-field-${auto}`;
-  const describedBy = [row, props.description ? `${controlId}-description` : "", props.error ? `${controlId}-error` : ""].filter(Boolean).join(" ");
-  return {
-    controlProps: {
-      id: controlId,
-      ...(describedBy ? { "aria-describedby": describedBy } : {}),
-      ...(props.error || props.invalid ? { "aria-invalid": true } : {}),
-      ...(props.required ? { "aria-required": true } : {}),
-    } as Record<string, unknown>,
-    wrapId: controlId,
-  };
-}
-
-export interface FieldWrapProps {
-  label?: ReactNode | undefined;
-  description?: ReactNode | undefined;
-  error?: ReactNode | undefined;
-  optional?: boolean | undefined;
-  required?: boolean | undefined;
-  layout?: keyof typeof KAESO_FIELD_VARIANTS.layout | undefined;
-}
-
-export function withField(
-  props: FieldWrapProps & { id?: string | undefined; disabled?: boolean | undefined; invalid?: boolean | undefined; className?: string | undefined },
-  control: ReactNode,
-) {
-  const { label, description, error, optional, required, layout } = props;
-  if (label === undefined && description === undefined && error === undefined) return control;
-  return (
-    <Field
-      label={label}
-      description={description}
-      error={error}
-      invalid={props.invalid}
-      optional={optional}
-      required={required}
-      layout={layout}
-      id={props.id}
-      disabled={props.disabled}
-      className={props.className}
-    >
-      {control}
-    </Field>
-  );
-}

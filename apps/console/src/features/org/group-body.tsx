@@ -363,7 +363,7 @@ function GroupModels({
         size="md"
         fullWidth
         disabled={disabled}
-        placeholder={t("org.group.everyModel", "Every model in the catalogue")}
+        allLabel={t("org.group.everyModel", "Every model in the catalogue")}
         options={keepChosen(options, value)}
         providers={providers}
         value={value}

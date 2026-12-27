@@ -185,7 +185,7 @@ describe("ModelsPage", () => {
     const { user, router } = await renderApp(projectPath("models"));
 
     await screen.findByRole("gridcell", { name: /claude-haiku-4-5/ });
-    expect(screen.queryByRole("button", { description: "Provider" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Provider" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Filters" }));
     const panel = await screen.findByRole("dialog", { name: "Filters" });
     await user.click(within(panel).getByRole("button", { name: "Only overridden" }));
@@ -193,7 +193,7 @@ describe("ModelsPage", () => {
     await user.click(within(panel).getByRole("combobox", { name: "Status" }));
     await user.click(await screen.findByRole("option", { name: "Deprecated" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ overridden: true, status: "deprecated" }));
-    expect(within(panel).getByRole("button", { description: "Provider" })).toHaveTextContent("All providers");
+    expect(within(panel).getByRole("combobox", { name: "Provider" })).toHaveTextContent("All providers");
     // The order hides nothing, so it isn't counted.
     await user.click(within(panel).getByRole("combobox", { name: "Sort" }));
     await user.click(await screen.findByRole("option", { name: "Input price" }));
@@ -231,7 +231,7 @@ describe("ModelsPage", () => {
     const { user, router } = await renderApp(projectPath("models"));
 
     await screen.findByText("gpt-5");
-    const provider = screen.getByRole("button", { description: "Provider" });
+    const provider = screen.getByRole("combobox", { name: "Provider" });
     expect(provider).toHaveTextContent("All providers");
     await user.click(provider);
     await user.click(await screen.findByRole("option", { name: /^OpenAI/ }));

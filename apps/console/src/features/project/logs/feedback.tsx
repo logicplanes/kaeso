@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogScope, Empty, Field, Input, KeyValue, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, DialogScope, Empty, Field, Input, KeyValue, NumberInput, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { FeedbackView, LogEntryView } from "~/api/generated/types";
@@ -116,7 +116,7 @@ function ScoreDialog({
   const [name, setName] = useState(DEFAULT_NAME);
   const [comment, setComment] = useState("");
   const unsaved = useEdited([number, name, comment]);
-  const value = Number(number.replace(",", "."));
+  const value = Number(number);
   const numberOk = number.trim() !== "" && Number.isFinite(value) && value >= 0 && value <= 1;
   const save = useApiMutation({
     mutationFn: async () =>
@@ -189,12 +189,12 @@ function ScoreDialog({
           />
         </Field>
         {verdict === "number" && (
-          <Input
+          <NumberInput
             label={t("logs.feedback.numberLabel", "Score from 0 to 1")}
             value={number}
-            onChange={(e) => setNumber(e.target.value)}
-            inputMode="decimal"
-            autoComplete="off"
+            onValueChange={setNumber}
+            min="0"
+            step="0.1"
             {...(number && numberError ? { error: numberError } : {})}
           />
         )}

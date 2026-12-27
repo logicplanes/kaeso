@@ -103,7 +103,7 @@ describe("Combobox", () => {
   });
   it("pads a leading icon by the field's size", () => {
     const { container } = render(<Autocomplete aria-label="Path" size="sm" leadingIcon={icons.search} suggestions={[]} />);
-    expect(container.querySelector(".material-field")).toHaveClass("pl-10");
+    expect(container.querySelector(".material-field")).toHaveClass("ps-10");
   });
 });
 
@@ -122,7 +122,7 @@ describe("ProviderPicker", () => {
   it("keeps the chosen tile's ink ring under the pointer", () => {
     render(<ProviderPicker appearance="grid" aria-label="Provider" providers={providers} value="mistral" />);
     const chosen = screen.getByRole("radio", { name: /Mistral/ });
-    expect(chosen).toHaveClass("data-checked:ring-step", "hover:not-data-checked:bg-fill-2", "forced-checked");
+    expect(chosen).toHaveClass("data-checked:ring-step", "forced-checked");
   });
 });
 

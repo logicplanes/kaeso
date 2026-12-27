@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setFormatTimeZone } from "../../format/index.js";
@@ -8,6 +8,10 @@ import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { phone, screenOf } from "../../../test/phone.js";
 
 await Promise.all([import("./date-popup.js"), import("./range-popup.js")]);
+
+// A range names its year where it isn't this one.
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 14, 12) }));
+afterEach(() => void vi.useRealTimers());
 
 const popoverLoaded = () => act(() => lazyModulesSettled());
 
@@ -146,7 +150,8 @@ describe("DateRangePicker's popover", () => {
     await userEvent.type(start, "2026-03-02{Enter}");
     const end = screen.getByRole("textbox", { name: "End date" });
     await userEvent.clear(end);
-    await userEvent.type(end, "2026-04-05{Enter}");
+    await userEvent.type(end, "2026-04-05");
+    await userEvent.tab();
     expect(onChange).not.toHaveBeenCalled();
     expect(months()).toEqual(["March 2026", "April 2026"]);
     expect(screen.getByRole("option", { name: "Custom" })).toHaveAttribute("aria-selected", "true");
@@ -200,7 +205,8 @@ describe("DateRangePicker's popover", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("This date can't be chosen. Choose another date.");
     expect(screen.getByRole("textbox", { name: "Start date" })).not.toHaveAttribute("aria-invalid");
     await userEvent.clear(end);
-    await userEvent.type(end, "2026-10-10{Enter}");
+    await userEvent.type(end, "2026-10-10");
+    await userEvent.click(screen.getByRole("dialog"));
     expect(end).not.toHaveAttribute("aria-invalid");
     expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   });
@@ -288,7 +294,7 @@ describe("DatePicker", () => {
     const field = screen.getByRole("textbox", { name: "Date" });
     await userEvent.clear(field);
     await userEvent.type(field, "2026-10-15{Enter}");
-    expect(field).toHaveFocus();
+    expect(screen.getByRole("button", { description: "Expires" })).toHaveFocus();
     await userEvent.tab();
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { description: "Expires" })).toHaveAccessibleName("15 Oct 2026");
@@ -383,13 +389,15 @@ describe("the typed ISO field and the calendar agree", () => {
         const field = screen.getByRole("textbox", { name: "Date" });
         expect(field).toHaveValue("2027-01-01");
         await userEvent.clear(field);
-        await userEvent.type(field, "2027-01-15{Enter}");
+        await userEvent.type(field, "2027-01-15");
+        await userEvent.click(screen.getByRole("dialog"));
         expect(ymd(onChange.mock.lastCall?.[0])).toEqual([2027, 1, 15, 0]);
         expect(field).toHaveValue("2027-01-15");
         expect(screen.getByRole("button", { description: "Expires" })).toHaveAccessibleName("15 Jan 2027");
         expect(screen.getByRole("gridcell", { selected: true })).toHaveTextContent(/^15$/);
         await userEvent.clear(field);
-        await userEvent.type(field, "2027-03-28{Enter}");
+        await userEvent.type(field, "2027-03-28");
+        await userEvent.click(screen.getByRole("dialog"));
         expect(ymd(onChange.mock.lastCall?.[0])).toEqual([2027, 3, 28, 0]);
         expect(field).toHaveValue("2027-03-28");
         expect(screen.getByRole("button", { description: "Expires" })).toHaveAccessibleName("28 Mar 2027");
@@ -432,7 +440,8 @@ describe("the typed ISO field and the calendar agree", () => {
         expect(start).toHaveValue("2026-12-31");
         expect(end).toHaveValue("2027-01-01");
         await userEvent.clear(end);
-        await userEvent.type(end, "2027-01-07{Enter}");
+        await userEvent.type(end, "2027-01-07");
+        await userEvent.click(screen.getByRole("dialog"));
         expect(end).toHaveValue("2027-01-07");
         await userEvent.click(screen.getByRole("button", { name: "Apply" }));
         const range = onChange.mock.lastCall?.[0];

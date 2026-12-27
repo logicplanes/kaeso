@@ -341,7 +341,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                       providers={modelProviders}
                       value={keptModels}
                       onValueChange={setModels}
-                      placeholder={t("kaeso.limits.allModels", "All models")}
+                      allLabel={t("kaeso.limits.allModels", "All models")}
                     />
                     {keptLimits.map((l, i) => (
                       <Section

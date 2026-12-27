@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NumberInput } from "./number-input.js";
 import { LocaleProvider } from "../../i18n/index.js";
@@ -48,13 +48,14 @@ describe("NumberInput", () => {
     expect(input).toHaveValue("3650");
   });
 
-  it("keeps a lone minus sign and steps up from nothing", async () => {
+  it("takes a sign while it is typed, and drops it when nothing follows", async () => {
     const onChange = vi.fn();
     render(<NumberInput aria-label="Offset" min="-5" onValueChange={onChange} />);
     const input = screen.getByRole("spinbutton", { name: "Offset" });
     await userEvent.type(input, "-");
-    fireEvent.blur(input);
     expect(onChange).toHaveBeenLastCalledWith("-");
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenLastCalledWith("");
     fireEvent.change(input, { target: { value: "-9" } });
     fireEvent.blur(input);
     expect(onChange).toHaveBeenLastCalledWith("-5");
@@ -75,11 +76,18 @@ describe("NumberInput", () => {
     expect(onChange).toHaveBeenLastCalledWith("1234.75");
   });
 
-  it("hides its stepper when read-only or asked to", () => {
-    const { rerender } = render(<NumberInput aria-label="Rate" readOnly value="3" />);
-    expect(screen.getByRole("button", { name: "Increase", hidden: true })).toBeDisabled();
-    rerender(<NumberInput aria-label="Rate" hideStepper value="3" align="start" />);
-    expect(screen.queryByRole("button", { name: "Increase", hidden: true })).toBeNull();
+  it("has no stepper when off, read-only or asked to, and read-only the arrows change nothing", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<NumberInput aria-label="Rate" readOnly value="3" onValueChange={onChange} />);
+    expect(screen.queryByRole("button", { hidden: true })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("spinbutton"), { key: "ArrowUp" });
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(<NumberInput aria-label="Rate" disabled value="3" />);
+    expect(screen.queryByRole("button", { hidden: true })).toBeNull();
+    rerender(<NumberInput aria-label="Rate" hideStepper value="3" onValueChange={onChange} />);
+    expect(screen.queryByRole("button", { hidden: true })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("spinbutton"), { key: "ArrowUp" });
+    expect(onChange).toHaveBeenLastCalledWith("4");
   });
 
   it("is a spin button that says its value, unit and limits, with one tab stop", async () => {
@@ -94,5 +102,134 @@ describe("NumberInput", () => {
     expect(input).toHaveFocus();
     await userEvent.tab();
     expect(document.body).toHaveFocus();
+  });
+
+  it("puts a number beside its prefix, and at the end without one", () => {
+    render(
+      <>
+        <NumberInput aria-label="Amount" prefix="$" />
+        <NumberInput aria-label="Days" unit="days" />
+      </>,
+    );
+    expect(screen.getByRole("spinbutton", { name: "Amount" })).not.toHaveClass("text-end");
+    expect(screen.getByRole("spinbutton", { name: "Days" })).toHaveClass("text-end");
+  });
+
+  it("keeps what Tab selected, so the next digits replace the number", async () => {
+    render(<NumberInput aria-label="Budget" defaultValue="12500.50" />);
+    const input = screen.getByRole<HTMLInputElement>("spinbutton");
+    expect(input).toHaveValue("12,500.50");
+    await userEvent.tab();
+    expect(input).toHaveValue("12500.50");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 8]);
+    await userEvent.keyboard("75");
+    expect(input).toHaveValue("75");
+  });
+
+  it("takes a comma as the decimal sign too, and shows it as the page's own afterwards", async () => {
+    const onChange = vi.fn();
+    render(<NumberInput aria-label="Price" onValueChange={onChange} />);
+    const input = screen.getByRole("spinbutton");
+    await userEvent.type(input, "2,5");
+    expect(input).toHaveValue("2,5");
+    expect(onChange).toHaveBeenLastCalledWith("2.5");
+    await userEvent.tab();
+    expect(input).toHaveValue("2.5");
+    await userEvent.clear(input);
+    await userEvent.type(input, "1,250,000");
+    expect(onChange).toHaveBeenLastCalledWith("1250000");
+  });
+
+  it("takes an amount as it was copied", async () => {
+    const onChange = vi.fn();
+    render(<NumberInput aria-label="Price" onValueChange={onChange} />);
+    await userEvent.click(screen.getByRole("spinbutton"));
+    await userEvent.paste("$1,250.50 ");
+    expect(onChange).toHaveBeenLastCalledWith("1250.50");
+    expect(screen.getByRole("spinbutton")).toHaveValue("1250.50");
+  });
+
+  it("refuses a letter, and a sign where the lowest is zero, without moving the cursor", async () => {
+    render(<NumberInput aria-label="Tokens" min="0" defaultValue="1234" />);
+    const input = screen.getByRole<HTMLInputElement>("spinbutton");
+    await userEvent.type(input, "x-", { initialSelectionStart: 2, initialSelectionEnd: 2 });
+    expect(input).toHaveValue("1234");
+    expect(input.selectionStart).toBe(2);
+  });
+
+  it("tidies a half-typed number when it is left", async () => {
+    const onChange = vi.fn();
+    render(<NumberInput aria-label="Price" onValueChange={onChange} />);
+    await userEvent.type(screen.getByRole("spinbutton"), "007.");
+    expect(onChange).toHaveBeenLastCalledWith("007.");
+    await userEvent.tab();
+    expect(onChange).toHaveBeenLastCalledWith("7");
+  });
+
+  it("takes ten steps with Shift or the page keys, and leaves other shortcuts alone", () => {
+    render(<NumberInput aria-label="Days" defaultValue="5" step="0.5" min="0" />);
+    const input = screen.getByRole("spinbutton");
+    fireEvent.keyDown(input, { key: "ArrowUp", shiftKey: true });
+    expect(input).toHaveValue("10.0");
+    fireEvent.keyDown(input, { key: "PageDown" });
+    expect(input).toHaveValue("5.0");
+    fireEvent.keyDown(input, { key: "PageDown" });
+    fireEvent.keyDown(input, { key: "PageDown" });
+    expect(input).toHaveValue("0");
+    expect(fireEvent.keyDown(input, { key: "ArrowUp", metaKey: true })).toBe(true);
+    expect(input).toHaveValue("0");
+  });
+
+  describe("a stepper that is pressed", () => {
+    afterEach(() => vi.useRealTimers());
+
+    const press = (el: HTMLElement, pointerType: string) => fireEvent.pointerDown(el, { button: 0, pointerType });
+
+    it("steps at once under a mouse, goes on while held, stops at the limit, and leaves the cursor in the field", () => {
+      vi.useFakeTimers();
+      const onChange = vi.fn();
+      render(<NumberInput aria-label="Days" defaultValue="26" max="30" onValueChange={onChange} />);
+      const more = screen.getByRole("button", { name: "Increase" });
+      press(more, "mouse");
+      expect(screen.getByRole("spinbutton")).toHaveFocus();
+      expect(onChange.mock.calls).toEqual([["27"]]);
+      act(() => vi.advanceTimersByTime(399));
+      expect(onChange).toHaveBeenCalledTimes(1);
+      for (let i = 0; i < 10; i++) act(() => vi.advanceTimersByTime(60));
+      expect(onChange.mock.calls.flat()).toEqual(["27", "28", "29", "30"]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("steps with a finger's tap once, not where a scroll begins, and brings up no keyboard", () => {
+      vi.useFakeTimers();
+      render(<NumberInput aria-label="Days" defaultValue="26" />);
+      const input = screen.getByRole("spinbutton");
+      const more = screen.getByRole("button", { name: "Increase" });
+      press(more, "touch");
+      fireEvent.pointerCancel(more);
+      act(() => vi.advanceTimersByTime(2000));
+      expect(input).toHaveValue("26");
+      press(more, "touch");
+      fireEvent.pointerUp(more);
+      expect(fireEvent.mouseDown(more)).toBe(false);
+      fireEvent.click(more, { detail: 1 });
+      expect(input).toHaveValue("27");
+      expect(input).not.toHaveFocus();
+      press(more, "touch");
+      act(() => vi.advanceTimersByTime(400));
+      act(() => vi.advanceTimersByTime(60));
+      fireEvent.pointerUp(more);
+      fireEvent.click(more, { detail: 1 });
+      expect(input).toHaveValue("29");
+    });
+
+    it("steps for a click without a press, and not for another button of the mouse", () => {
+      render(<NumberInput aria-label="Days" defaultValue="26" />);
+      const less = screen.getByRole("button", { name: "Decrease" });
+      fireEvent.pointerDown(less, { button: 2, pointerType: "mouse" });
+      expect(screen.getByRole("spinbutton")).toHaveValue("26");
+      fireEvent.click(less, { detail: 0 });
+      expect(screen.getByRole("spinbutton")).toHaveValue("25");
+    });
   });
 });

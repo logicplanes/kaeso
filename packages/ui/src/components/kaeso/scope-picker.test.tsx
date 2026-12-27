@@ -47,7 +47,7 @@ const groupNames = (list: HTMLElement) =>
     .getAllByRole("group")
     .map((g) => document.getElementById(g.getAttribute("aria-labelledby") ?? "")?.textContent ?? "");
 
-describe("ScopePicker", () => {
+describe("ScopePicker, the deprecated name of a ModelPicker with whole providers", () => {
   it("reads every provider and model until something is chosen", () => {
     render(<Controlled />);
     expect(screen.getByRole("button", { name: /Counts requests to/ })).toHaveTextContent("Every provider and model");
@@ -59,7 +59,7 @@ describe("ScopePicker", () => {
     render(<Controlled />);
     const list = await open(user);
     expect(groupNames(list)).toEqual(["Providers", "Anthropic", "DeepSeek", "OpenAI"]);
-    expect(within(list).getByRole("option", { name: /Claude Opus 5.5/ })).toHaveTextContent("claude-opus-5-5");
+    expect(within(list).getByRole("option", { name: "Claude Opus 5.5" })).toBeInTheDocument();
     expect(within(list).queryByRole("option", { name: /GPT-4/ }), "deprecated models stay out until asked for").not.toBeInTheDocument();
     expect(within(list).getByRole("option", { name: "Every provider and model" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("switch", { name: "Show deprecated" }));
@@ -100,10 +100,10 @@ describe("ScopePicker", () => {
         .getAllByRole("listitem")
         .map((c) => c.textContent),
     ).toEqual(["Anthropic", "deepseek-flash"]);
-    expect(screen.getByRole("button", { name: /Counts requests to/ })).toHaveTextContent("2 providers and models");
+    expect(screen.getByRole("button", { name: /Counts requests to/ })).toHaveAccessibleDescription("Anthropic, deepseek-flash");
     await user.click(within(chips).getByRole("button", { name: "Remove Anthropic" }));
     expect(onChange).toHaveBeenLastCalledWith({ providers: [], models: ["m-flash"] });
-    expect(screen.getByRole("button", { name: /Counts requests to/ })).toHaveTextContent("1 provider or model");
+    expect(screen.getByRole("button", { name: /Counts requests to/ })).toHaveAccessibleDescription("deepseek-flash");
   });
 
   it("searches by name, id and provider, and clears the choice with the first option", async () => {

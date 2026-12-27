@@ -106,33 +106,40 @@ export const docs = {
   },
   ModelPicker: {
     description:
-      "A model from a catalogue of any size: a pill showing the chosen model that opens a searchable list, grouped by provider under sticky captions with marks and counts, connected providers first and recent models on top, with a Provider filter that lists only the providers whose models match the search. Each row shows the name, the id, capabilities, context and price; deprecated models wait behind a toggle.",
+      "A model from a catalogue of any size, by its name: a button that opens a searchable list, grouped by provider, connected ones first and recent models on top, with a filter for one provider. Each row shows the name, the id where it says something the name doesn't, what the model can do, its context and its price. With `multiple` the chosen ones stand on the field as chips; with `wholeProviders` a provider can be chosen with every model it has. Deprecated models wait behind a switch, and come by themselves when a search finds nothing else.",
     props: {
-      description: "One sentence of help under the label.",
+      description: "One sentence of help under the control.",
       label: "The visible label.",
       layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
       optional: "Adds “Optional” to the label, for forms where most fields are required.",
       required: "Marks it as required in a form.",
-      allLabel: 'Single only: a first option for no model in particular, such as "All models"; choosing it reports an empty string.',
-      appearance: "A quiet button (`ghost`) or a filled one (`default`).",
+      allLabel:
+        "What no choice stands for, such as \"All models\": the button's text and the list's first option. Choosing it reports an empty string, or an empty list with `multiple`.",
+      appearance: "A quiet button (`ghost`) for a heading, or a field (`default`).",
       "aria-label":
         'What the picker is for ("Model" by default): it names the list and its popover, and the button, named by the model it shows, reads it as its description.',
       defaultValue: "The chosen model, or models with `multiple`, on first render.",
       disabled: "Turns it off: it can't be used, and it looks dimmed.",
-      fullWidth: "Fills the container.",
+      disabledReason: "Why it is off: under the label, or as a tooltip where there is none.",
+      fullWidth: "Fills the container, and the list is as wide as the field. With `multiple` the chosen ones become chips that can be taken out again.",
       groupByProvider: "Groups the list by provider (true by default when there are several).",
       invalid: "Shows it as invalid; pair it with a message that says what to fix.",
+      loading: "The models are on their way: a spinner after a moment, and the list says so.",
       multiple: "Allows choosing several models; `value` is then a list.",
       onOpenChange: "Called when the list opens or closes.",
-      onValueChange: "Called with the chosen model, or the list of models with `multiple`.",
+      onValueChange: "Called with the chosen model, the list of models with `multiple`, or `{ providers, models }` with `wholeProviders`.",
       open: "Whether the list is open, when you control it.",
       options:
         "The models: value, provider, id, name, capabilities, context window, a formatted price, a short note such as why it is disabled, and whether it is deprecated.",
       placeholder: "Text shown while there is no value.",
-      providers: "The providers' names and whether each is connected; connected providers come first.",
+      providers:
+        "The providers' names and whether each is connected; connected providers come first. With `wholeProviders`, `searchOnly` lists one only once the search finds it.",
+      readOnly: "Shows the choice without an arrow, to be read and copied.",
       recent: "Values of recently used models, shown first while the search is empty.",
       size: "The button's height.",
       value: "The chosen model, or models with `multiple`, when you control it.",
+      wholeProviders:
+        "With `multiple`: whole providers can be chosen beside single models, and `value` is `{ providers, models }`. Choosing a provider drops its models, which it already covers.",
     },
     deprecated: {
       error:

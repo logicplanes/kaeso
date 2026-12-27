@@ -42,7 +42,7 @@ describe("ModelPicker", () => {
       within(screen.getByRole("group", { name: "OpenAI" }))
         .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toEqual(["GPT-5gpt-5400K · $1.25 / $10", "GPT-5 minigpt-5-mini"]);
+    ).toEqual(["GPT-5400K$1.25 / $10", "GPT-5 mini"]);
     expect(screen.getByRole("img", { name: "Capabilities: Tool calling, Reasoning" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /Claude Sonnet 4.5/ })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("option", { name: /Claude Sonnet 4.5/ })).toHaveTextContent("No key");
@@ -108,7 +108,7 @@ describe("ModelPicker", () => {
       "OpenAI3",
     ]);
     await user.click(screen.getByRole("option", { name: /^Anthropic/ }));
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Claude Sonnet 4.5claude-sonnet-4-5No key"]);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Claude Sonnet 4.5No key"]);
     await user.click(screen.getByRole("combobox", { name: "Provider" }));
     await user.click(screen.getByRole("option", { name: "All providers" }));
     expect(screen.getAllByRole("option")).toHaveLength(5);
@@ -142,7 +142,7 @@ describe("ModelPicker", () => {
     await open(user);
     await user.click(screen.getByRole("option", { name: /GPT-5 mini/ }));
     expect(onValueChange).toHaveBeenLastCalledWith(["gpt-5", "gpt-5-mini"]);
-    const gpt5 = () => screen.getAllByRole("option").find((o) => o.textContent?.startsWith("GPT-5gpt-5")) as HTMLElement;
+    const gpt5 = () => screen.getAllByRole("option").find((o) => o.textContent?.startsWith("GPT-5400K")) as HTMLElement;
     await user.click(gpt5());
     expect(onValueChange).toHaveBeenLastCalledWith(["gpt-5-mini"]);
     await user.click(gpt5());

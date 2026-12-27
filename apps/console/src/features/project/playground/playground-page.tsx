@@ -426,7 +426,8 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                           options={options}
                           providers={pickerProviders}
                           recent={recentModels(project)}
-                          disabled={catalogue.isPending || catalogue.isError}
+                          loading={catalogue.isPending}
+                          disabled={catalogue.isError}
                         />
                       }
                       onRemove={() => removeColumn(i)}

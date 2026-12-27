@@ -281,7 +281,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
       <ProviderPicker
         appearance="select"
         size="sm"
-        {...(stacked ? { className: "w-full" } : {})}
+        {...(stacked ? { fullWidth: true } : {})}
         aria-label={common.provider()}
         allLabel={t("models.allProviders", "All providers")}
         providers={providers}

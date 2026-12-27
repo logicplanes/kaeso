@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Select, SettingsRow } from "@logicplanes/kaeso-ui";
+import { SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectSearchCapQuery } from "~/api/queries/project-settings";
 import { useApiMutation } from "~/auth/mutation";
@@ -7,6 +7,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { HintAndReason } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
+import { SavedSelect } from "~/kaeso/saved-select";
 
 const CHOICES = [0, 1, 2, 3, 5, 10, 20, 50];
 
@@ -42,13 +43,13 @@ export function SearchCapRow({ org, project, canChange, archived }: { org: strin
       description={<HintAndReason hint={t("project.searchCap.hint", "The cap per request when an app such as Codex sends none.")} reason={locked} />}
       control={
         <div className="sm:w-160">
-          <Select
+          <SavedSelect
             aria-label={t("project.searchCap.title", "Web searches under a spend budget")}
             size="sm"
             fullWidth
             value={current === undefined ? "" : String(current)}
-            disabled={current === undefined || !!locked || save.isPending}
-            onValueChange={(v) => save.mutate(Number(v))}
+            disabled={current === undefined || !!locked}
+            save={(v) => save.mutateAsync(Number(v))}
             options={choices.map((n) => ({ value: String(n), label: searchCapLabel(n) }))}
           />
         </div>

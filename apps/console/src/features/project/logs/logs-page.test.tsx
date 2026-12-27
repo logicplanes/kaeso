@@ -1353,6 +1353,9 @@ describe("LogsPage", () => {
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { description: "Days" }));
     const dialog = await screen.findByRole("dialog", { name: "Choose a date range" });
+    // Whole days: a span of hours is what the list beside it is for, and tomorrow has no requests yet.
+    expect(within(dialog).queryByRole("option", { name: "Last 24 hours" })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("option", { name: "Today" })).toBeInTheDocument();
     const start = within(dialog).getByRole("textbox", { name: "Start date" });
     const end = within(dialog).getByRole("textbox", { name: "End date" });
     await user.clear(start);

@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { createContext, forwardRef, useContext, type HTMLAttributes, type InputHTMLAttributes } from "react";
+import { createContext, forwardRef, useContext, type HTMLAttributes, type InputHTMLAttributes, type MouseEvent } from "react";
 import { cn } from "../../utils/cn.js";
 import { focusInputOnPress } from "../../utils/field-press.js";
 import { Icon, type IconData } from "../icon/icon.js";
@@ -33,7 +33,7 @@ const Root = forwardRef<HTMLDivElement, InputGroupProps>(function InputGroup(
       <div
         ref={ref}
         className={cn(
-          "group/field relative flex w-full min-w-0 items-center rounded-pill material-field transition-control cursor-text",
+          "group/field relative flex w-full min-w-0 items-center rounded-pill material-field field-reach tap-target transition-control cursor-text",
           KAESO_INPUT_GROUP_VARIANTS.size[size].classes,
           leadingIcon && LEADING[size],
           trailingButton && TRAILING_BUTTON[size],
@@ -53,19 +53,24 @@ const Root = forwardRef<HTMLDivElement, InputGroupProps>(function InputGroup(
 });
 Root.displayName = "InputGroup";
 
-export interface InputGroupInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {}
+export interface InputGroupInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
+  "data-mono"?: boolean | "" | undefined;
+}
 
-const Input = forwardRef<HTMLInputElement, InputGroupInputProps>(function InputGroupInput({ className, ...props }, ref) {
+const Input = forwardRef<HTMLInputElement, InputGroupInputProps>(function InputGroupInput({ className, "data-mono": mono, ...props }, ref) {
   const { invalid, disabled } = useContext(Ctx);
+  const code = mono === "" || mono;
   return (
     <input
       ref={ref}
       {...(invalid ? { "aria-invalid": true } : {})}
       {...(disabled ? { disabled: true } : {})}
       className={cn(
-        "min-w-0 flex-1 bg-transparent bidi-plaintext text-inherit text-ellipsis text-fg outline-none placeholder:text-fg-tertiary disabled:cursor-not-allowed disabled:text-fg-disabled read-only:cursor-text data-mono:mono data-mono:text-small",
+        "min-w-0 flex-1 bg-transparent bidi-plaintext text-inherit text-ellipsis text-fg outline-none placeholder:text-fg-tertiary disabled:cursor-not-allowed disabled:text-fg-disabled",
+        code && "mono text-small",
         className,
       )}
+      {...(code ? { "data-mono": true } : {})}
       {...props}
     />
   );
@@ -100,6 +105,9 @@ export interface InputGroupButtonProps {
   className?: string | undefined;
 }
 
+/** A button in a field works on what is typed there: pressed, it leaves the focus, the cursor and a phone's keyboard where they are. */
+const keepFocus = (e: MouseEvent) => e.preventDefault();
+
 const GroupButton = forwardRef<HTMLButtonElement, InputGroupButtonProps>(function InputGroupButton({ icon, className, ...props }, ref) {
   const { size, disabled } = useContext(Ctx);
   return (
@@ -108,9 +116,10 @@ const GroupButton = forwardRef<HTMLButtonElement, InputGroupButtonProps>(functio
       ref={ref as React.Ref<HTMLButtonElement & HTMLAnchorElement>}
       tooltip={false}
       variant="quiet"
-      size={size === "xl" ? "md" : size === "lg" ? "sm" : size === "md" ? "sm" : "xs"}
+      size={size === "xl" ? "md" : size === "sm" ? "xs" : "sm"}
       icon={icon}
       className={className}
+      onMouseDown={keepFocus}
       {...props}
     />
   );

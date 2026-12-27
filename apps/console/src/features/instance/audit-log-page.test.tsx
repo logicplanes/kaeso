@@ -140,7 +140,8 @@ describe("instance audit log", () => {
     const { user } = await renderApp(PATH);
     await waitFor(() => expect(within(row("198.51.100.10")).getByText("Linus Pauling")).toBeInTheDocument());
     await user.type(screen.getByRole("combobox", { name: "Actor" }), "lin");
-    await user.click(await screen.findByRole("option", { name: /linus@example\.com/ }));
+    await waitFor(() => expect(screen.getAllByRole("option")[0]).toHaveTextContent("linus@example.com"));
+    await user.click(screen.getAllByRole("option")[0] as HTMLElement);
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("actor")).toBe("usr_linus"));
     expect(requests("GET", "instance/users").some((r) => r.query.get("search") === "lin")).toBe(true);
   });

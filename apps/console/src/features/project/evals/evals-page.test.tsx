@@ -233,7 +233,7 @@ describe("eval text", () => {
     const name = (id: string) => `p/${id}`;
     const draft = { type: "exact_match" as const, text: "", pattern: "", schema: "", model: "", rubric: "", threshold: "" };
     expect(scorerBody(draft, name)).toEqual({ type: "exact_match" });
-    expect(scorerBody({ ...draft, threshold: "0,5" }, name)).toEqual({ type: "exact_match", threshold: 0.5 });
+    expect(scorerBody({ ...draft, threshold: "0.5" }, name)).toEqual({ type: "exact_match", threshold: 0.5 });
     expect(scorerBody({ ...draft, threshold: "x" }, name)).toBeUndefined();
     expect(scorerBody({ ...draft, type: "contains" }, name)).toEqual({ type: "contains" });
     expect(scorerBody({ ...draft, type: "contains", text: "yes" }, name)).toEqual({ type: "contains", text: "yes" });
@@ -556,7 +556,7 @@ describe("the eval forms and sheets", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "Prompt" }));
     await user.click(await screen.findByRole("option", { name: "unlabelled" }));
     expect(within(dialog).getByRole("combobox", { name: "Version" })).toHaveTextContent("v1");
-    await user.type(within(dialog).getByRole("textbox", { name: "Passes at" }), "0.9");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Passes at" }), "0.9");
     await user.click(within(dialog).getByRole("button", { name: "Add scorer" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Scorer 2" }));
     await user.click(await screen.findByRole("option", { name: "Regular expression" }));
@@ -567,8 +567,8 @@ describe("the eval forms and sheets", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "JSON Schema" }), '{{"type": "object"}');
     await user.click(within(dialog).getByRole("button", { name: "Add scorer" }));
     await user.click(within(dialog).getByRole("button", { name: "Remove scorer 4" }));
-    await user.clear(within(dialog).getByRole("textbox", { name: "Calls at once" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Calls at once" }), "2");
+    await user.clear(within(dialog).getByRole("spinbutton", { name: "Calls at once" }));
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Calls at once" }), "2");
     expect(await within(dialog).findByText("About $0.03 for 3 calls")).toBeInTheDocument();
     await user.keyboard(ctrlEnter);
     expect(await within(dialog).findByText("An eval compares candidates that differ.")).toBeInTheDocument();
@@ -754,8 +754,8 @@ describe("the eval forms and sheets", () => {
     expect(requests("POST", EVALS)).toHaveLength(0);
 
     estimate = { calls: 10000, cost: "640.06", converted_cost: "640.06", currency: "USD", complete: true };
-    await user.clear(within(dialog).getByRole("textbox", { name: "Calls at once" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Calls at once" }), "8");
+    await user.clear(within(dialog).getByRole("spinbutton", { name: "Calls at once" }));
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Calls at once" }), "8");
     await user.click(within(dialog).getByRole("button", { name: "Remove scorer 1" }));
     expect(await within(dialog).findByText("About $640.06 for 10,000 calls")).toBeInTheDocument();
     await user.keyboard(ctrlEnter);

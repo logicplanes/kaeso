@@ -266,7 +266,7 @@ export function SamlMetadata({ draft, onChange }: { draft: SamlDraft; onChange: 
           value={draft.metadataXml}
           onChange={(e) => onChange({ ...draft, metadataXml: e.target.value })}
           rows={6}
-          spellCheck={false}
+          mono
         />
       )}
     </div>

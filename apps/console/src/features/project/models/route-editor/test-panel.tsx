@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Banner, Button, Input, Segmented, Select, StatusCode, Text, Timeline, icons } from "@logicplanes/kaeso-ui";
+import { Banner, Button, Input, NumberInput, Segmented, Select, StatusCode, Text, Timeline, icons } from "@logicplanes/kaeso-ui";
 import { FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
 import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { Composer, ResponseMetrics, ResponseView } from "@logicplanes/kaeso-ui/playground";
@@ -550,15 +550,17 @@ export function TestPanel({
             onValueChange={(v: string) => onRequest((r) => ({ ...r, format: v as RouteFormat }))}
             options={FORMATS.map((f) => ({ value: f, label: dialectLabel(f) }))}
           />
-          <Input
+          <NumberInput
             label={t("models.route.field.inputTokens", "Input tokens")}
-            inputMode="numeric"
+            integer
+            hideStepper
+            align="start"
+            min="0"
+            step="1000"
+            maxLength={8}
             value={request.tokens ? String(request.tokens) : ""}
             placeholder={TOKENS_EXAMPLE}
-            onChange={(e) => {
-              const text = e.target.value.replace(/[^\d]/g, "").slice(0, 8);
-              onRequest((r) => ({ ...r, tokens: text === "" ? 0 : Number(text) }));
-            }}
+            onValueChange={(v) => onRequest((r) => ({ ...r, tokens: Number(v) }))}
           />
           <Select
             label={t("models.route.uses", "Uses")}

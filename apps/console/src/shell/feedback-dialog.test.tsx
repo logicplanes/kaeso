@@ -172,6 +172,18 @@ describe("the feedback dialog", () => {
     expect(await screen.findByRole("dialog", { name: "Send feedback" })).toBeInTheDocument();
   });
 
+  it("keeps the cursor in the message while it is sent with Ctrl+Enter", async () => {
+    signedIn({ session: whoAmI({ feedback: true }) });
+    on("GET", "me/feedback", feedbackInfo());
+    on("POST", "me/feedback", () => new Promise(() => {}));
+    const { user, dialog } = await openDialog();
+    const message = within(dialog).getByRole("textbox", { name: "Message" });
+    await user.type(message, "Hello{Control>}{Enter}{/Control}");
+    await waitFor(() => expect(message).toHaveAttribute("readonly"));
+    expect(message).toBeEnabled();
+    expect(message).toHaveFocus();
+  });
+
   it("shows the gateway's refusal and keeps what was written", async () => {
     signedIn({ session: whoAmI({ feedback: true }) });
     on("GET", "me/feedback", feedbackInfo());

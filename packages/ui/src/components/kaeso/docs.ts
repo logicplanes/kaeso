@@ -105,24 +105,30 @@ export const docs = {
   },
   ProviderPicker: {
     description:
-      "Choosing a provider from any number of them: a search field over every provider, connected ones first with their key counts, then the rest from A to Z, each with its tile. Always open in a dialog step, or a pill that opens it in forms and toolbars.",
+      "Choosing a provider from any number of them, connected ones first with their key counts, then the rest from A to Z, each with its mark. Tiles for a dialog's first step, a pill for forms and toolbars, or a list that is always open. More than nine can be searched, by name, by id and by what else people call them, such as Claude for Anthropic.",
     props: {
-      description: "One sentence of help under the label.",
+      description: "One sentence of help under the control.",
       label: "The visible label.",
       layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
       optional: "Adds “Optional” to the label, for forms where most fields are required.",
       required: "Marks it as required in a form.",
-      allLabel: 'Select only: a first option for no provider in particular, such as "All providers"; choosing it reports `null`.',
+      allLabel:
+        'Select only: a first option for no provider in particular, such as "All providers"; choosing it reports `null`, and so does the cross that stands in the arrow\'s place once a provider is chosen from more than nine.',
       appearance: "An always-open list for a dialog step, tiles with each provider's icon and name for a dialog's first step, or a pill that opens the list.",
       "aria-label":
         "What the picker is for, when there is no visible label: it names the list, and the pill, named by the provider it shows, reads it as its description.",
-      autoFocus: "List only: focuses the search field when it appears.",
+      autoFocus: "List and tiles: focuses the search field when it appears.",
       disabled: "Turns it off: it can't be used, and it looks dimmed.",
+      disabledReason: "Why it is off: under the label, or as a tooltip where there is none.",
+      fullWidth: "Select only: fills the container, and the list is as wide as the field.",
+      loading: "Select only: the providers are on their way; a spinner after a moment.",
+      readOnly: "Select only: shows the choice without an arrow, to be read and copied.",
       onValueChange: "Called with the chosen provider's id, or `null` for `allLabel`.",
-      onChoose: "With `grid`: called when a tile is pressed or clicked, not when the arrow keys move the choice, so a dialog step can continue at once.",
+      onChoose:
+        "With `grid`: called when a tile is pressed, or taken with Enter, there or in the search, not when the arrow keys move the choice, so a dialog step can continue at once.",
       placeholder: "The search field's placeholder; in a pill without `allLabel`, also the text shown while nothing is chosen.",
       providers:
-        "The providers: id, name, whether the organization has connected it, a short hint such as its key count, and an icon for a choice without a mark, such as any other server.",
+        "The providers: id, name, whether the organization has connected it, a short hint such as its key count, an icon for a choice without a mark, and `fallback` for one that fits when nothing else does, such as any other server: it stays last, whatever is searched.",
       ordered: "Keeps the providers in the order given instead of A to Z, for a list whose last entry, such as “Other”, must stay last.",
       size: "Select only: the height of the pill.",
       value: "The chosen provider's id, when you control it.",
@@ -172,9 +178,9 @@ export const docs = {
   },
   ScopePicker: {
     description:
-      "Choosing what something counts: every request, or any mix of providers and models, each model under its provider with its name and id. A searchable list opens from a pill; the choice shows as removable chips with each provider's tile.",
+      "Deprecated: a ModelPicker with `multiple`, `wholeProviders` and `fullWidth` is the same field. Every request, or any mix of providers and models.",
     props: {
-      description: "One sentence of help under the label.",
+      description: "One sentence of help under the control.",
       error: "A message under the control that says what is wrong with the choice.",
       label: "The visible label.",
       layout: "The label above the control (`vertical`) or beside it (`horizontal`).",

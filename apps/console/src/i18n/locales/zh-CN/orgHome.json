@@ -177,6 +177,7 @@
   "orgHome.custom.softwareTitle": "服务器运行的是什么？",
   "orgHome.custom.softwareHint": "Kaeso 按每种服务器软件期望的方式与其通信；代理请选择“其他”。",
   "orgHome.custom.softwareNeeded": "请选择服务器运行的软件",
+  "orgHome.custom.softwareSearch": "搜索服务器软件",
   "orgHome.custom.otherServer": "其他服务器或代理",
   "orgHome.custom.otherServerHint": "Kaeso 会识别软件",
   "orgHome.custom.server": "服务器",

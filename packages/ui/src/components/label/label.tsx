@@ -2,26 +2,23 @@ import { forwardRef, type LabelHTMLAttributes, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { useUiText } from "../../i18n/context.js";
 
-export const KAESO_LABEL_VARIANTS = {
-  size: {
-    md: { classes: "text-small font-medium", description: "13/500, no added tracking: field labels, a step under the 14px value they name" },
-    sm: { classes: "text-caption font-medium", description: "12/500: compact forms" },
-  },
-} as const;
-
 export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> {
-  size?: keyof typeof KAESO_LABEL_VARIANTS.size | undefined;
   optional?: boolean | undefined;
+  "data-disabled"?: "" | undefined;
   children: ReactNode;
 }
 
-export const Label = forwardRef<HTMLLabelElement, LabelProps>(function Label({ size = "md", optional, className, children, ...props }, ref) {
+export const Label = forwardRef<HTMLLabelElement, LabelProps>(function Label({ optional, className, children, ...props }, ref) {
   const t = useUiText();
   return (
-    <label ref={ref} className={cn("text-fg disabled:text-fg-disabled", KAESO_LABEL_VARIANTS.size[size].classes, className)} {...props}>
-      {children}
+    <label
+      ref={ref}
+      className={cn("text-body font-medium text-fg disabled:text-fg-tertiary", optional && "flex items-baseline justify-between gap-16", className)}
+      {...props}
+    >
+      {optional ? <span className="min-w-0">{children}</span> : children}
       {optional && (
-        <span className={cn("ms-6 font-regular whitespace-nowrap text-fg-tertiary", size === "sm" ? "text-caption" : "text-small")}>
+        <span className={cn("shrink-0 text-small font-regular", props["data-disabled"] === undefined && "text-fg-secondary")}>
           {t("label.optional", "Optional")}
         </span>
       )}

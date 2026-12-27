@@ -1,5 +1,8 @@
-import { Select, icons, type SelectOption } from "@logicplanes/kaeso-ui";
+import { useRef, useState } from "react";
+import { List, Select, SettingsGroup, SettingsRow, Toolbar, icons, type SelectOption } from "@logicplanes/kaeso-ui";
+import { members } from "~/fixtures/kaeso";
 import { Matrix, StateSection } from "~/lib/states";
+import { FIELD_STATES, StateGrid } from "~/lib/state-grid";
 
 const retention: SelectOption[] = [
   { value: "7", label: "7 days" },
@@ -7,16 +10,21 @@ const retention: SelectOption[] = [
   { value: "90", label: "90 days" },
   { value: "365", label: "1 year" },
 ];
-const presets: SelectOption[] = [
+const roles: SelectOption[] = [
   { value: "owner", label: "Owner", description: "Everything, including billing and deleting the organization.", group: "Organization" },
   { value: "admin", label: "Admin", description: "Members, projects, provider keys and security.", group: "Organization" },
   { value: "developer", label: "Developer", description: "Keys, models and logs in their projects.", group: "Project" },
   { value: "viewer", label: "Viewer", description: "Read usage and logs without content.", group: "Project" },
 ];
+const delivery: SelectOption[] = [
+  { value: "now", label: "Now" },
+  { value: "daily", label: "Daily" },
+  { value: "off", label: "Off" },
+];
 
 export const meta = {
   title: "Select",
-  description: "A pill that opens a list on the menu surface: a check on the selected item, groups, typeahead.",
+  description: "One of several known answers: a role, a period, a region.",
   group: "Fields",
   entry: "select",
   import: "Select",
@@ -27,52 +35,161 @@ export const meta = {
     ["Escape", "Closes and returns focus"],
   ],
   a11y: [
-    "Takes label, description and error like Input.",
-    'appearance="ghost" is for inline use in settings rows, where the row title is the label: pass aria-label.',
+    "Takes label, description and error like Input; in a settings row or a toolbar pass aria-label.",
+    "While a choice is saved, pass loading instead of disabled: the focus stays where it is.",
+    "disabledReason keeps a disabled select in the tab order, so the reason can be read.",
+    "A value that is cut off, and all that “+2” stands for, are its tooltip and its description.",
+  ],
+  instead: [
+    { when: "Up to five choices that are worth seeing", use: "segmented" },
+    { when: "A list one has to search", use: "combobox" },
+    { when: "Something that is on or off", use: "switch" },
+    { when: "A button that does something", use: "menu" },
   ],
 };
 export const examples = [
-  { id: "basic", title: "Basic", fn: "Basic" },
-  { id: "ghost", title: "Ghost, in a settings row", fn: "Ghost" },
-  { id: "rich", title: "Descriptions and groups", fn: "Rich" },
-  { id: "multiple", title: "Multiple", fn: "Multiple" },
+  { id: "retention", title: "Log retention", fn: "Retention" },
+  { id: "bar", title: "In a toolbar", fn: "InABar" },
+  { id: "row", title: "In a settings row, saved at once", fn: "InARow" },
+  { id: "form", title: "In a form", fn: "InAForm" },
 ];
-export function Basic() {
+export function Retention() {
   return (
     <div className="w-280">
       <Select label="Log retention" options={retention} defaultValue="30" fullWidth />
     </div>
   );
 }
-export function Ghost() {
+export function InABar() {
+  const [role, setRole] = useState("");
+  const rows = members.filter((m) => !role || m.preset === role);
   return (
-    <Select
-      appearance="ghost"
-      size="sm"
-      aria-label="First day of the week"
-      options={[
-        { value: "mon", label: "Monday" },
-        { value: "sun", label: "Sunday" },
-      ]}
-      defaultValue="mon"
-    />
+    <div className="w-full">
+      <Toolbar aria-label="Members">
+        <Select
+          size="sm"
+          aria-label="Role"
+          value={role}
+          onValueChange={setRole}
+          options={[{ value: "", label: "Every role" }, ...["Owner", "Admin", "Developer", "Viewer"].map((name) => ({ value: name, label: name }))]}
+        />
+      </Toolbar>
+      <List aria-label="Members" items={rows.map(({ id, name, preset }) => ({ id, title: name, meta: preset }))} />
+    </div>
   );
 }
-export function Rich() {
-  return <Select aria-label="Preset" options={presets} defaultValue="developer" icon={icons.members} />;
-}
-export function Multiple() {
+export function InARow() {
+  const [value, setValue] = useState("now");
+  const [saving, setSaving] = useState(false);
+  const answer = useRef(0);
+  const save = (next: string) => {
+    setValue(next);
+    setSaving(true);
+    window.clearTimeout(answer.current);
+    answer.current = window.setTimeout(() => setSaving(false), 1200);
+  };
   return (
-    <Select
-      multiple
-      aria-label="Providers"
-      placeholder="All providers"
-      options={[
-        { value: "openai", label: "OpenAI" },
-        { value: "anthropic", label: "Anthropic" },
-      ]}
-      defaultValue={["openai"]}
-    />
+    <div className="w-full">
+      <SettingsGroup>
+        <SettingsRow
+          title="Budget alerts"
+          description="When a budget you're responsible for crosses a threshold."
+          control={<Select size="sm" aria-label="Budget alerts" options={delivery} value={value} loading={saving} onValueChange={save} />}
+        />
+      </SettingsGroup>
+    </div>
+  );
+}
+export function InAForm() {
+  return (
+    <div className="flex w-360 flex-col gap-16">
+      <Select label="Role" options={roles} defaultValue="developer" fullWidth />
+      <Select label="Region" options={regions} placeholder="Choose a region" error="Choose where the logs are kept." fullWidth />
+      <Select label="Expires" optional options={retention} fullWidth />
+    </div>
+  );
+}
+const regions: SelectOption[] = [
+  { value: "eu", label: "Europe" },
+  { value: "us", label: "United States" },
+];
+const providers: SelectOption[] = [
+  { value: "openai", label: "OpenAI" },
+  { value: "anthropic", label: "Anthropic" },
+  { value: "gemini-agent-platform", label: "Gemini Enterprise Agent Platform" },
+];
+export const kinds = [
+  { name: "With a sentence", says: "where a name alone doesn't say enough", fn: "Sentences" },
+  { name: "Several", says: "where more than one may be chosen", fn: "Several" },
+  { name: "Quiet", says: "for words inside a row, darker as the head of a column", fn: "Quiet" },
+];
+export const conditions = [
+  { name: "Nothing chosen", fn: "Unset" },
+  { name: "Wrong", fn: "Wrong" },
+  { name: "Off, with the reason", fn: "Off" },
+  { name: "Read only", fn: "ReadOnly" },
+  { name: "Saving", fn: "Saving" },
+];
+export function Sentences() {
+  return <Select aria-label="Role" options={roles} defaultValue="developer" icon={icons.members} />;
+}
+export function Several() {
+  return (
+    <div className="w-240">
+      <Select multiple aria-label="Providers" placeholder="All providers" options={providers} defaultValue={["openai", "anthropic"]} fullWidth />
+    </div>
+  );
+}
+export function Quiet() {
+  return (
+    <div className="flex items-center gap-8">
+      <Select
+        appearance="ghost"
+        size="sm"
+        aria-label="First day of the week"
+        options={[
+          { value: "mon", label: "Monday" },
+          { value: "sun", label: "Sunday" },
+        ]}
+        defaultValue="mon"
+      />
+      <Select appearance="header" size="sm" aria-label="Model" options={longList.slice(0, 5)} defaultValue="gpt-5" />
+    </div>
+  );
+}
+export function Unset() {
+  return (
+    <div className="w-240">
+      <Select label="Log retention" options={retention} fullWidth />
+    </div>
+  );
+}
+export function Wrong() {
+  return (
+    <div className="w-240">
+      <Select label="Region" options={regions} placeholder="Choose a region" error="Choose where the logs are kept." fullWidth />
+    </div>
+  );
+}
+export function Off() {
+  return (
+    <div className="w-240">
+      <Select label="Log retention" options={retention} defaultValue="30" disabled disabledReason="Set for the whole instance." fullWidth />
+    </div>
+  );
+}
+export function ReadOnly() {
+  return (
+    <div className="w-240">
+      <Select label="Log retention" options={retention} defaultValue="30" readOnly fullWidth />
+    </div>
+  );
+}
+export function Saving() {
+  return (
+    <div className="w-240">
+      <Select label="Log retention" options={retention} defaultValue="30" loading fullWidth />
+    </div>
   );
 }
 const longList: SelectOption[] = [
@@ -98,27 +215,21 @@ export function States() {
           <Select aria-label="Model" options={longList} defaultValue="deepseek-reasoner" open />
         </div>
       </StateSection>
-      <Matrix
-        title="Trigger"
-        rows={[{ label: "default" }, { label: "ghost" }, { label: "header" }]}
-        columns={[
-          { label: "Rest", props: {} },
-          { label: "Hover", props: { "data-force": "hover" } },
-          { label: "Focus", props: { "data-force": "focus" } },
-          { label: "Pressed", props: { "data-force": "pressed" } },
+      <StateGrid
+        title="States"
+        kinds={[
+          { label: "default", id: "default" },
+          { label: "ghost", id: "ghost" },
+          { label: "header", id: "header" },
         ]}
-        render={(r, p) => <Select aria-label="Retention" appearance={r.label as "default"} size="sm" options={retention} defaultValue="7" {...p} />}
-      />
-      <Matrix
-        title="Value"
-        rows={[{ label: "default" }, { label: "ghost" }, { label: "header" }]}
-        columns={[
-          { label: "Open", props: { "data-force": "open" } },
-          { label: "Placeholder", props: { defaultValue: null } },
-          { label: "Invalid", props: { invalid: true } },
-          { label: "Disabled", props: { disabled: true } },
+        states={[
+          ...FIELD_STATES,
+          { label: "Pressed", id: "pressed", props: { "data-force": "pressed" } },
+          { label: "Open", id: "open", props: { "data-force": "open" } },
+          { label: "Saving", id: "saving", props: { loading: true } },
+          { label: "Placeholder", id: "placeholder", props: { defaultValue: null } },
         ]}
-        render={(r, p) => <Select aria-label="Retention" appearance={r.label as "default"} size="sm" options={retention} defaultValue="7" {...p} />}
+        render={(k, p) => <Select aria-label="Retention" appearance={k.id as "default"} size="sm" options={retention} defaultValue="7" {...p} />}
       />
       <Matrix
         title="Sizes"
@@ -135,16 +246,13 @@ export function States() {
               multiple
               aria-label="Providers"
               placeholder="All providers"
-              options={[
-                { value: "openai", label: "OpenAI" },
-                { value: "anthropic", label: "Anthropic" },
-                { value: "gemini-agent-platform", label: "Gemini Enterprise Agent Platform" },
-              ]}
+              options={providers}
               defaultValue={["gemini-agent-platform", "openai", "anthropic"]}
               fullWidth
             />
           </div>
-          <Select aria-label="Model" options={longList} defaultValue="claude-sonnet-4-5" fullWidth />
+          <Select aria-label="Model" options={longList} defaultValue="deepseek-reasoner" fullWidth />
+          <Select aria-label="Model" options={longList} defaultValue="deepseek-reasoner" fullWidth readOnly />
         </div>
       </StateSection>
     </>

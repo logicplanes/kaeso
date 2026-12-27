@@ -14,7 +14,6 @@ import {
   KeyValue,
   SecretReveal,
   Section,
-  Select,
   SettingsGroup,
   SettingsRow,
   Sheet,
@@ -47,6 +46,7 @@ import { toast } from "~/shell/toast";
 import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
 import { KEY_PLACEHOLDER, setupSnippets, sourceKeyQuestion } from "./setup";
+import { SavedSelect } from "~/kaeso/saved-select";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -274,12 +274,14 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
               title={t("project.sources.countsFor", "Counts for")}
               description={t("project.sources.countsForRow", "Whom requests count for when no member matches.")}
               control={
-                <Select
+                <SavedSelect
                   aria-label={t("project.sources.countsFor", "Counts for")}
+                  size="sm"
                   options={owners}
                   value={s.service_account_id ?? s.user_id ?? ""}
                   disabled={!!readOnly}
-                  onValueChange={(v: string) => update.mutate(v.startsWith("sa_") ? { service_account_id: v } : { user_id: v })}
+                  {...(readOnly ? { disabledReason: readOnly } : {})}
+                  save={(v) => update.mutateAsync(v.startsWith("sa_") ? { service_account_id: v } : { user_id: v })}
                 />
               }
             />

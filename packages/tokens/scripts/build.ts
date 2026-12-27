@@ -203,6 +203,8 @@ theme.push(
   `  --container-tooltip: ${t.width.tooltipMax}px;`,
   `  --container-palette: ${t.width.palette}px;`,
   `  --container-banner: ${t.width.banner}px;`,
+  `  --container-picker: ${t.width.picker}px;`,
+  `  --container-tile-pair: ${t.width.tilePair}px;`,
   `  --container-kv: ${t.width.kv}px;`,
   `  --container-settings-row: ${t.width.settingsRow}px;`,
   `  --container-settings-wide: ${t.width.settingsWide}px;`,

@@ -221,10 +221,10 @@ export function ModelForm({
       label={label}
       value={value[key]}
       onValueChange={(v) => set({ [key]: v })}
+      hideStepper
       min="0"
       step="0.01"
       prefix={currencySymbol(value.currency)}
-      align="start"
       unit={t("models.unit.perMillionTokens", "per M tokens")}
       description={inOrgCurrency(value[key], value.currency, orgCurrency, rates)}
     />
@@ -258,16 +258,18 @@ export function ModelForm({
           label={t("models.field.context", "Context")}
           value={value.context_limit}
           onValueChange={(v) => set({ context_limit: v })}
+          hideStepper
           min="0"
-          step="1"
+          step="1000"
           unit={t("models.unit.tokens", "tokens")}
         />
         <NumberInput
           label={t("models.field.outputLimit", "Output limit")}
           value={value.output_limit}
           onValueChange={(v) => set({ output_limit: v })}
+          hideStepper
           min="0"
-          step="1"
+          step="1000"
           unit={t("models.unit.tokens", "tokens")}
         />
       </div>

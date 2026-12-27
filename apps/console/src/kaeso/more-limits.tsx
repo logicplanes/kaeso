@@ -97,9 +97,10 @@ export function MoreLimits({
               label={t("kaeso.limitEditor.amount", "Amount")}
               value={row.amount}
               onValueChange={(amount) => set(i, { amount })}
+              hideStepper
               min="0"
               step={first.kind === "spend_budget" ? "0.01" : "1"}
-              {...(first.kind === "spend_budget" ? { prefix: currencySymbol(currency), align: "start" } : { unit: limitUnit(first.kind, currency) })}
+              {...(first.kind === "spend_budget" ? { prefix: currencySymbol(currency) } : { unit: limitUnit(first.kind, currency) })}
             />
           </div>
           <Button

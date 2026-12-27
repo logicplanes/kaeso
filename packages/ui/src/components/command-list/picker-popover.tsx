@@ -1,4 +1,4 @@
-import { forwardRef, useMemo, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { forwardRef, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { cn } from "../../utils/cn.js";
@@ -9,6 +9,8 @@ import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js"
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
 import { Button } from "../button/button.js";
+import { Spinner, useDelayedLoading } from "../loader/loader.js";
+import { Tooltip } from "../tooltip/tooltip.js";
 import { KAESO_SELECT_VARIANTS } from "../select/select.js";
 import { useUiText } from "../../i18n/context.js";
 import { joinIds, showsText, useHiddenDescription } from "../../utils/hidden-description.js";
@@ -19,6 +21,7 @@ export const KAESO_PICKER_POPOVER_VARIANTS = {
     sm: { classes: "w-320", description: "320px: providers and short lists" },
     md: { classes: "w-400", description: "400px (default)" },
     lg: { classes: "w-560", description: "560px: models with their details" },
+    field: { classes: "w-400 min-w-anchor", description: "As wide as the field it opens from, and at least 400px: a form" },
   },
 } as const;
 
@@ -43,6 +46,9 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
   const refs = useMemo(() => mergeRefs(layer.ref, ref), [layer.ref, ref]);
   // Held here, so one that is open stays open when a turned phone makes a sheet of it or a popover again.
   const [own, setOwn] = useState(false);
+  const [held, setHeld] = useState<number>();
+  const popup = useRef<HTMLDivElement | null>(null);
+  const popupRefs = useMemo(() => mergeRefs(popup, ref), [ref]);
   const state = {
     open: open ?? own,
     onOpenChange: (o: boolean) => {
@@ -76,7 +82,12 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
       </BaseDialog.Root>
     );
   return (
-    <BasePopover.Root {...state} modal={false}>
+    <BasePopover.Root
+      {...state}
+      modal={false}
+      // A list over its field would come down with every letter of a search that leaves fewer rows, and take the search along.
+      onOpenChangeComplete={(o) => setHeld(o && popup.current?.dataset.side === "top" ? popup.current.offsetHeight : undefined)}
+    >
       <BasePopover.Trigger render={trigger} />
       <BasePopover.Portal container={container}>
         <BasePopover.Positioner
@@ -89,8 +100,9 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
           className="z-50 outline-none"
         >
           <BasePopover.Popup
-            ref={ref}
+            ref={popupRefs}
             aria-label={title}
+            {...(held ? { style: { minHeight: held } } : {})}
             className={cn(
               "flex max-w-(--available-width) flex-col overflow-hidden rounded-popover layer-tone bg-raised text-fg shadow-raised outline-none popup-motion away",
               KAESO_PICKER_POPOVER_VARIANTS.width[width].classes,
@@ -110,6 +122,16 @@ export interface PickerTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButton
   size?: keyof typeof KAESO_SELECT_VARIANTS.size | undefined;
   fullWidth?: boolean | undefined;
   invalid?: boolean | undefined;
+  /** Shown to be read and copied, not changed. */
+  readOnly?: boolean | undefined;
+  /** What it lists is on its way; it opens all the same. */
+  loading?: boolean | undefined;
+  /** Why it is off: it stays in the tab order to say so. */
+  disabledReason?: string | undefined;
+  /** What the field leaves out, said under the pointer; the open list says it to everybody. */
+  hint?: string | undefined;
+  /** `false`: something else stands in the arrow's place, such as a cross that takes the choice back. */
+  arrow?: boolean | undefined;
   placeholder?: ReactNode | undefined;
   children?: ReactNode | undefined;
   "aria-label"?: string | undefined;
@@ -122,6 +144,11 @@ export const PickerTrigger = forwardRef<HTMLButtonElement, PickerTriggerProps>(f
     size = "md",
     fullWidth,
     invalid,
+    readOnly = false,
+    loading = false,
+    disabledReason,
+    hint,
+    arrow = true,
     placeholder,
     children,
     className,
@@ -137,60 +164,75 @@ export const PickerTrigger = forwardRef<HTMLButtonElement, PickerTriggerProps>(f
   ref,
 ) {
   const [focused, setFocused] = useState(false);
+  const reason = disabled ? disabledReason : undefined;
   // A natively disabled button that holds focus drops it to <body>; stay focusable until it blurs.
-  const held = !!disabled && focused;
+  const held = !!disabled && (focused || !!reason);
+  const read = readOnly && !disabled;
+  const spinning = useDelayedLoading(loading && !disabled);
   const empty = children === undefined || children === null || children === false;
   const shows = showsText(empty ? placeholder : children);
   const purpose = useHiddenDescription(shows ? ariaLabel : undefined);
-  const descriptions = joinIds(purpose.id, describedBy);
+  // A label names the button in place of its text, so the text says what is chosen.
+  const valueId = useId();
+  const descriptions = joinIds(purpose.id, props.id && !ariaLabel && !empty && valueId, describedBy);
   return (
     <>
-      <button
-        ref={ref}
-        type={type}
-        data-picker=""
-        data-static=""
-        {...props}
-        {...(held ? { "aria-disabled": true, "data-disabled": "" } : { disabled })}
-        onFocus={(e) => {
-          setFocused(true);
-          onFocus?.(e);
-        }}
-        onBlur={(e) => {
-          setFocused(false);
-          onBlur?.(e);
-        }}
-        onClickCapture={(e) => {
-          if (held) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-          onClickCapture?.(e);
-        }}
-        {...(!shows && ariaLabel ? { "aria-label": ariaLabel } : {})}
-        {...(descriptions ? { "aria-describedby": descriptions } : {})}
-        {...(invalid ? { "aria-invalid": true } : {})}
-        className={cn(
-          "group/picker relative inline-flex min-w-0 cursor-pointer items-center justify-between rounded-pill font-medium whitespace-nowrap transition-control tap-target disabled:cursor-not-allowed",
-          KAESO_SELECT_VARIANTS.size[size].classes,
-          KAESO_SELECT_VARIANTS.appearance[appearance].classes,
-          invalid && appearance !== "default" && "ring-invalid",
-          fullWidth && "w-full",
-          className,
-        )}
-      >
-        <span
+      <Tooltip content={reason ?? ""} disabled={!reason} shape="multiline">
+        <button
+          ref={ref}
+          type={type}
+          data-picker=""
+          data-static=""
+          {...props}
+          {...(held ? { "aria-disabled": true, "data-disabled": "" } : { disabled })}
+          {...(read ? { "data-readonly": "", "aria-haspopup": undefined, "aria-expanded": undefined } : {})}
+          {...(loading ? { "aria-busy": true } : {})}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          onClickCapture={(e) => {
+            if (held || read) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+            onClickCapture?.(e);
+          }}
+          {...(!shows && ariaLabel ? { "aria-label": ariaLabel } : {})}
+          {...(descriptions ? { "aria-describedby": descriptions } : {})}
+          {...(invalid ? { "aria-invalid": true } : {})}
           className={cn(
-            "flex min-w-0 flex-1 items-center truncate text-left group-disabled/picker:opacity-40",
-            empty ? "font-regular text-fg-tertiary" : "group-disabled/picker:text-fg",
+            "group/picker relative inline-flex min-w-0 cursor-pointer items-center justify-between rounded-pill font-medium whitespace-nowrap transition-control tap-target disabled:cursor-not-allowed",
+            KAESO_SELECT_VARIANTS.size[size].classes,
+            read ? "material-field cursor-text font-regular select-all" : KAESO_SELECT_VARIANTS.appearance[appearance].classes,
+            invalid && appearance !== "default" && "ring-invalid",
+            fullWidth && "w-full",
+            !arrow && "pr-36",
+            className,
           )}
         >
-          {empty ? placeholder : children}
-        </span>
-        <span className="flex shrink-0 text-fg-tertiary group-disabled/picker:opacity-40">
-          <Icon icon={icons.chevronDown} size="sm" />
-        </span>
-      </button>
+          <Tooltip content={hint ?? ""} disabled={!hint} shape="multiline">
+            <span
+              id={valueId}
+              className={cn(
+                "flex min-w-0 flex-1 items-center truncate text-start group-disabled/picker:opacity-40",
+                empty ? "font-regular text-fg-tertiary" : "group-disabled/picker:text-fg",
+              )}
+            >
+              {empty ? placeholder : children}
+            </span>
+          </Tooltip>
+          {!read && arrow && (
+            <span className="flex shrink-0 text-fg-tertiary group-disabled/picker:opacity-40">
+              {spinning ? <Spinner size="sm" /> : <Icon icon={icons.chevronDown} size="sm" />}
+            </span>
+          )}
+        </button>
+      </Tooltip>
       {purpose.node}
     </>
   );

@@ -9,6 +9,7 @@ import { orgMembersQuery, orgQuery, orgViewKey } from "~/api/queries/orgs";
 import { useApiMutation } from "~/auth/mutation";
 import { useSendsEmail } from "~/auth/sends-email";
 import { useOrgRights, useSession } from "~/auth/session";
+import { SavedCombobox } from "~/kaeso/saved-combobox";
 import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { common } from "~/i18n/common";
 import { t } from "~/i18n";
@@ -180,7 +181,7 @@ function CurrencyRow({ org, currency, canUpdate }: { org: string; currency: stri
       description={t("org.general.currencyHint", "Spend, prices and budgets show in it, at the ECB's rates.")}
       control={
         canUpdate ? (
-          <CurrencySelect value={currency} disabled={save.isPending} onChange={(code) => code !== currency && save.mutate(code)} />
+          <CurrencySelect value={currency} save={(code) => save.mutateAsync(code)} />
         ) : (
           <Text tone="secondary">{t("org.general.currencyValue", "{code} · {name}", { code: currency, name: currencyName(currency) })}</Text>
         )
@@ -223,14 +224,13 @@ function LimitsZoneRow({ org, zone, canUpdate }: { org: string; zone: string | n
       control={
         canUpdate ? (
           <div className="w-full sm:w-240">
-            <Combobox
+            <SavedCombobox
               aria-label={t("org.general.limitsZone", "Time zone for limits")}
               size="sm"
               value={zone ?? INSTANCE_ZONE}
               options={options}
-              disabled={save.isPending}
               emptyText={t("instance.noTimeZone", "No time zone matches")}
-              onValueChange={(v: string | null) => v && v !== (zone ?? INSTANCE_ZONE) && save.mutate(v === INSTANCE_ZONE ? null : v)}
+              save={(v) => save.mutateAsync(v === INSTANCE_ZONE ? null : v)}
             />
           </div>
         ) : (

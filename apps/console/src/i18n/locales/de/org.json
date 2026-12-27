@@ -453,7 +453,6 @@
   "org.sso.signInStep": "Wie bietet die Anmeldeseite ihn an?",
   "org.sso.signInStepHint": "Der Name auf der Schaltfläche, und ob die Anmeldung ohne Klick beim Anbieter beginnt.",
   "org.sso.title": "Single Sign-on",
-  "org.sso.typeDomain": "Domain eingeben",
   "org.sso.uninvited": "Personen ohne Einladung",
   "org.sso.unverified": "Nicht bestätigt",
   "org.sso.verified": "Bestätigt",

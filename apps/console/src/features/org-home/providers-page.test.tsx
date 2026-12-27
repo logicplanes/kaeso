@@ -795,17 +795,17 @@ describe("organization providers", () => {
     expect(within(dialog).getByText("Also uses OpenAI production")).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: /Gone project/ })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: /Support triage/ })).not.toBeChecked();
-    expect(within(dialog).queryByRole("textbox", { name: /^(Priority|Weight) in/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("spinbutton", { name: /^(Priority|Weight) in/ })).not.toBeInTheDocument();
     await user.click(checkout);
     expect(within(dialog).getByText(/^Keys with priority 1 are used first/)).toBeInTheDocument();
-    const priority = within(dialog).getByRole("textbox", { name: "Priority in Checkout assistant" });
+    const priority = within(dialog).getByRole("spinbutton", { name: "Priority in Checkout assistant" });
     expect(priority).toHaveValue("1");
     await user.clear(priority);
     await user.type(priority, "101");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Assign" }), "Give each priority and weight from 1 to 100");
     await user.clear(priority);
     await user.type(priority, "2");
-    const weight = within(dialog).getByRole("textbox", { name: "Weight in Checkout assistant" });
+    const weight = within(dialog).getByRole("spinbutton", { name: "Weight in Checkout assistant" });
     expect(weight).toHaveValue("1");
     await user.clear(weight);
     await hoverReason(user, within(dialog).getByRole("button", { name: "Assign" }), "Give each priority and weight from 1 to 100");
@@ -824,8 +824,8 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
     const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
-    expect(within(dialog).getByRole("textbox", { name: "Priority in Checkout assistant" })).toHaveValue("3");
-    expect(within(dialog).getByRole("textbox", { name: "Weight in Checkout assistant" })).toHaveValue("20");
+    expect(within(dialog).getByRole("spinbutton", { name: "Priority in Checkout assistant" })).toHaveValue("3");
+    expect(within(dialog).getByRole("spinbutton", { name: "Weight in Checkout assistant" })).toHaveValue("20");
     await user.click(within(dialog).getByRole("button", { name: "Assign" }));
     await waitFor(() =>
       expect(requests("PUT", "orgs/:org/credentials/:credential/projects").map((r) => r.body)).toEqual([
@@ -840,13 +840,13 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
     const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
-    const priority = within(dialog).getByRole("textbox", { name: "Priority in Checkout assistant" });
+    const priority = within(dialog).getByRole("spinbutton", { name: "Priority in Checkout assistant" });
     await user.clear(priority);
     await user.type(priority, "2");
     await user.keyboard("{Escape}");
     await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name: "Go back" }));
     expect(
-      within(await screen.findByRole("dialog", { name: "Assign to projects" })).getByRole("textbox", { name: "Priority in Checkout assistant" }),
+      within(await screen.findByRole("dialog", { name: "Assign to projects" })).getByRole("spinbutton", { name: "Priority in Checkout assistant" }),
     ).toHaveValue("2");
   });
 

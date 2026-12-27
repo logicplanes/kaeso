@@ -125,7 +125,7 @@ test.describe("on a phone", () => {
 
   test("a calendar day takes no hover fill, so a tap never leaves one behind", async ({ page }) => {
     await open(page, "/components/date-picker/examples");
-    await page.getByRole("button", { description: "Period", exact: true }).first().tap();
+    await page.getByRole("button", { description: "Days", exact: true }).first().tap();
     const calendar = page.getByRole("dialog", { name: "Choose a date range" });
     await stands(calendar);
     const day = calendar

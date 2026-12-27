@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   Code,
-  Combobox,
   DialogScope,
   Field,
   CopyButton,
@@ -17,6 +16,7 @@ import {
   Section,
   StepDialog,
   Switch,
+  TagInput,
   Text,
 } from "@logicplanes/kaeso-ui";
 import { SettingsLoading } from "~/shell/settings-page";
@@ -454,11 +454,12 @@ function SsoDialog({
   const [clientId, setClientId] = useState(oidcCurrent?.client_id ?? "");
   const [secret, setSecret] = useState("");
   const [domains, setDomains] = useState<string[]>(current?.domains.map((d) => d.domain) ?? []);
+  const [typedDomain, setTypedDomain] = useState("");
   const [role, setRole] = useState(defaultRole ?? INVITE_ONLY);
   const [buttonName, setButtonName] = useState(current?.name ?? "");
   const [autoRedirect, setAutoRedirect] = useState(current?.auto_redirect ?? false);
   const [requireVerified, setRequireVerified] = useState(current?.require_email_verified ?? true);
-  const unsaved = useEdited([protocol, saml, issuer, clientId, secret, domains, role, buttonName, autoRedirect, requireVerified]);
+  const unsaved = useEdited([protocol, saml, issuer, clientId, secret, domains, typedDomain, role, buttonName, autoRedirect, requireVerified]);
   const cat = useCatalogue(org);
   const giver = useOrgGiver(org);
   const roles = rolesOfScope(useRoles(org), "org").filter((r) => r.id !== "owner");
@@ -470,7 +471,7 @@ function SsoDialog({
           params: { path: { org } },
           body: {
             protocol,
-            domains,
+            domains: typedDomains,
             default_role: role === INVITE_ONLY ? null : role,
             name: buttonName.trim(),
             auto_redirect: autoRedirect,
@@ -491,22 +492,19 @@ function SsoDialog({
       onClose();
     },
   });
-  const addDomain = (raw: string) => {
-    const found = raw
-      .toLowerCase()
-      .split(/[\s,;]+/)
-      .filter(Boolean);
-    const bad = found.filter((d) => !looksLikeDomain(d));
-    if (bad.length)
-      toast.warning(
-        t("org.sso.notDomains", "{count, plural, one {{domains} isn't a domain, like example.com} other {{domains} aren't domains, like example.com}}", {
-          count: bad.length,
-          domains: bad.join(", "),
-        }),
-      );
-    const good = found.filter(looksLikeDomain);
-    if (good.length) setDomains((list) => [...new Set([...list, ...good])]);
-  };
+  const notDomains = (bad: string[]) =>
+    t("org.sso.notDomains", "{count, plural, one {{domains} isn't a domain, like example.com} other {{domains} aren't domains, like example.com}}", {
+      count: bad.length,
+      domains: bad.join(", "),
+    });
+  // What stands in the field counts before Enter makes it one of them.
+  const typedDomains = [...new Set([...domains, ...(typedDomain ? [typedDomain.toLowerCase()] : [])])];
+  const wrongDomains = typedDomains.filter((d) => !looksLikeDomain(d));
+  const domainsReason = !typedDomains.length
+    ? t("org.sso.addDomain", "Add at least one email domain")
+    : wrongDomains.length
+      ? notDomains(wrongDomains)
+      : undefined;
   const providerReason = !issuer.trim()
     ? t("org.sso.enterIssuer", "Enter the issuer URL")
     : !/^https?:\/\/\S+$/.test(issuer.trim())
@@ -622,24 +620,23 @@ function SsoDialog({
       title={current ? t("org.sso.edit", "Edit single sign-on") : t("org.sso.connect", "Connect an identity provider")}
       submitLabel={current ? common.save() : t("org.sso.connectShort", "Connect")}
       submitting={save.isPending}
-      onSubmit={() => !blocked && domains.length > 0 && save.mutate()}
+      onSubmit={() => !blocked && !domainsReason && save.mutate()}
       steps={[
         ...(protocol === "saml" ? samlSteps : oidcSteps),
         {
           id: "domains",
           title: t("org.sso.domainsStep", "Which email domains sign in with it?"),
           description: t("org.sso.domainsStepHint", "Your organization's own domains, not public mail; type one and press Enter."),
-          blockedReason: domains.length === 0 ? t("org.sso.addDomain", "Add at least one email domain") : undefined,
+          blockedReason: domainsReason,
           content: (
-            <Combobox
-              multiple
+            <TagInput
               aria-label={t("org.sso.domains", "Email domains")}
               placeholder={t("org.sso.domainExample", "example.com")}
-              options={domains.map((d) => ({ value: d, label: d }))}
+              inputMode="url"
               value={domains}
-              onValueChange={setDomains}
-              onCreate={addDomain}
-              emptyText={t("org.sso.typeDomain", "Type a domain")}
+              onValueChange={(next) => setDomains([...new Set(next.map((d) => d.toLowerCase()))])}
+              onInputValueChange={setTypedDomain}
+              validate={(d) => looksLikeDomain(d) || notDomains([d])}
             />
           ),
         },

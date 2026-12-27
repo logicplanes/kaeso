@@ -1,4 +1,6 @@
-import { Input, icons, type InputSize } from "@logicplanes/kaeso-ui";
+import { useState } from "react";
+import { Button, Input, List, Toolbar, icons, type InputSize } from "@logicplanes/kaeso-ui";
+import { keys } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 import { FIELD_STATES, StateGrid } from "~/lib/state-grid";
 
@@ -18,66 +20,111 @@ export const meta = {
     "Read-only fields stay selectable and focusable.",
     "type=search lets assistive technology announce a search field; its clear button is named “Clear search”, and a shortcut hint hides while the field has focus without moving anything.",
     "A secret or password is masked behind a circle named “Show key” or “Show password”; a revealed key is set in mono, and a password field announces Caps Lock once.",
+    "A press anywhere on the field, its icon and unit included, puts the cursor into it, and a finger has 44px whatever the size.",
+  ],
+  instead: [
+    { when: "An amount, a limit or a price", use: "number-input" },
+    { when: "More than one line", use: "textarea" },
+    { when: "Something out of a list one can search", use: "combobox" },
+    { when: "Several names or addresses in one field", use: "tag-input" },
   ],
 };
 export const examples = [
-  { id: "basic", title: "Basic", fn: "Basic" },
-  {
-    id: "field",
-    title: "With label and help",
-    fn: "WithField",
-    description: "An invalid value gets the danger ring and a message under the field that says what to enter.",
-  },
-  { id: "sizes", title: "Sizes", fn: "Sizes" },
-  { id: "addons", title: "Icon, prefix and suffix", fn: "Addons" },
-  { id: "readonly", title: "Read-only and disabled", fn: "ReadOnly" },
-  {
-    id: "search",
-    title: "Search",
-    fn: "Search",
-    description: '`type="search"`: a leading icon, a clear circle when filled, and a shortcut hint. Escape clears.',
-  },
-  { id: "secret", title: "Provider key", fn: "Secret", description: "`secret`: masked, an eye to reveal, mono when revealed, never autocompleted." },
-  { id: "password", title: "Password", fn: "Password", description: '`type="password"`: the same eye, password managers welcome, and a Caps Lock hint.' },
+  { id: "name", title: "Key name", fn: "Name" },
+  { id: "bar", title: "In a toolbar", fn: "InABar" },
+  { id: "form", title: "In a form", fn: "InAForm" },
+  { id: "sign-in", title: "On a sign-in page", fn: "SignIn" },
 ];
-export function Basic() {
+export function Name() {
   return (
-    <div className="w-320">
-      <Input aria-label="Key name" placeholder="checkout-web" />
+    <div className="w-360">
+      <Input label="Key name" description="Shown in logs and the audit log." defaultValue="checkout-web" />
     </div>
   );
 }
-export function WithField() {
+export function InABar() {
+  const [query, setQuery] = useState("");
+  const rows = keys.filter((key) => key.name.includes(query.trim().toLowerCase())).slice(0, 3);
   return (
-    <div className="flex w-360 flex-col gap-24">
-      <Input label="Key name" description="Shown in logs and the audit log." placeholder="checkout-web" />
-      <Input label="Monthly budget" defaultValue="-20" suffix="USD" align="end" error="Enter an amount of 0 or more." />
+    <div className="w-full">
+      <Toolbar aria-label="Keys">
+        <div className="w-full sm:w-240">
+          <Input type="search" size="sm" aria-label="Search keys" placeholder="Name" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+      </Toolbar>
+      <List aria-label="Keys" items={rows.map(({ id, name }) => ({ id, title: name }))} empty="No key has this name." />
     </div>
   );
 }
-export function Sizes() {
+export function InAForm() {
   return (
-    <div className="flex w-320 flex-col gap-12">
-      {(["sm", "md", "lg", "xl"] as InputSize[]).map((s) => (
-        <Input key={s} size={s} aria-label={`Size ${s}`} placeholder={`Size ${s}`} />
-      ))}
+    <div className="flex w-360 flex-col gap-16">
+      <Input label="Name" defaultValue="Northwind gateway" />
+      <Input label="Address" prefix="https://" defaultValue="kaeso example.com" error="Enter an address without spaces, such as kaeso.example.com." />
+      <Input label="Note" optional placeholder="What this gateway is for" />
     </div>
   );
 }
-export function Addons() {
+export function SignIn() {
   return (
-    <div className="flex w-360 flex-col gap-12">
-      <Input aria-label="Email" leadingIcon={icons.mail} placeholder="ada@northwind.example" />
-      <Input aria-label="Gateway URL" prefix="https://" placeholder="kaeso.example.com" />
-      <Input aria-label="Rate limit" suffix="/ min" defaultValue="600" align="end" />
+    <form className="flex w-360 flex-col gap-16" onSubmit={(e) => e.preventDefault()}>
+      <Input type="email" size="xl" label="Email" autoComplete="username" placeholder="owner@example.com" />
+      <Input type="password" size="xl" label="Password" />
+      <Button type="submit" variant="primary" size="xl" fullWidth>
+        Sign in
+      </Button>
+    </form>
+  );
+}
+export const kinds = [
+  { name: "Search", says: "over a list, with a button that empties it", fn: "Search" },
+  { name: "Secret", says: "for a key, hidden until one asks to see it", fn: "Secret" },
+  { name: "Password", says: "for signing in; it says when Caps Lock is on", fn: "Password" },
+];
+export const conditions = [
+  { name: "Wrong", fn: "Wrong" },
+  { name: "Off", fn: "Off" },
+  { name: "Read only", fn: "ReadOnly" },
+];
+export function Search() {
+  return (
+    <div className="w-240">
+      <Input type="search" size="sm" aria-label="Search logs" defaultValue="gpt-5" />
+    </div>
+  );
+}
+export function Secret() {
+  return (
+    <div className="w-240">
+      <Input secret aria-label="Provider key" defaultValue="sk-ant-api03-Xf7Lq2" />
+    </div>
+  );
+}
+export function Password() {
+  return (
+    <div className="w-240">
+      <Input type="password" aria-label="Password" defaultValue="correct horse battery" />
+    </div>
+  );
+}
+export function Wrong() {
+  return (
+    <div className="w-240">
+      <Input label="Key name" defaultValue="checkout-web" error="Another key has this name." />
+    </div>
+  );
+}
+export function Off() {
+  return (
+    <div className="w-240">
+      <Input label="Key name" disabled defaultValue="checkout-web" />
     </div>
   );
 }
 export function ReadOnly() {
   return (
-    <div className="flex w-320 flex-col gap-12">
-      <Input aria-label="Project id" readOnly defaultValue="proj_01J9Z5A" />
-      <Input aria-label="Disabled" disabled defaultValue="Managed by the organization" />
+    <div className="w-240">
+      <Input label="Project id" readOnly defaultValue="proj_01J9Z5A" />
     </div>
   );
 }
@@ -148,13 +195,6 @@ export function States() {
   );
 }
 
-export function Search() {
-  return (
-    <div className="w-240">
-      <Input type="search" size="sm" aria-label="Search logs" placeholder="gpt-5, req_01…" shortcut={["mod", "k"]} />
-    </div>
-  );
-}
 function SearchSettings() {
   return (
     <div className="w-240">
@@ -197,20 +237,6 @@ function SearchStates() {
   );
 }
 
-export function Secret() {
-  return (
-    <div className="w-400">
-      <Input secret label="Provider key" description="Only the last four characters stay visible after saving." placeholder="sk-ant-…" />
-    </div>
-  );
-}
-export function Password() {
-  return (
-    <div className="w-320">
-      <Input type="password" label="Password" />
-    </div>
-  );
-}
 function MaskedStates() {
   return (
     <>

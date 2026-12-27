@@ -6,6 +6,12 @@ function setLength(el: HTMLElement, name: string, px: number) {
   else el.style.removeProperty(name);
 }
 
+/** Tells `scroll-fade-y` how much text lies above and below what is seen of it. */
+export function markFadeY(el: HTMLElement) {
+  setLength(el, "--scroll-area-overflow-y-start", el.scrollTop);
+  setLength(el, "--scroll-area-overflow-y-end", el.scrollHeight - el.clientHeight - el.scrollTop);
+}
+
 export function useScrollFadeX(ref: RefObject<HTMLElement | null>, content: string, key?: unknown) {
   useEffect(() => {
     const el = ref.current;

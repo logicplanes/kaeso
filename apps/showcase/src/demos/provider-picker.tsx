@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { ProviderPicker, icons, type ProviderPickerOption } from "@logicplanes/kaeso-ui";
+import { Input, List, ProviderPicker, StepDialog, Toolbar, icons, useStepDialog, type ProviderPickerOption } from "@logicplanes/kaeso-ui";
+import { models } from "~/fixtures/kaeso";
+import { FIELD_STATES, StateGrid } from "~/lib/state-grid";
 import { StateSection } from "~/lib/states";
 
 const providers: ProviderPickerOption[] = [
@@ -71,79 +73,264 @@ const servers: ProviderPickerOption[] = [
   { id: "xinference", name: "Xinference" },
   { id: "mlx-lm", name: "MLX LM" },
   { id: "jan", name: "Jan" },
-  { id: "other", name: "Other server or proxy", hint: "Kaeso detects the software", icon: icons.instance },
+  { id: "other", name: "Other server or proxy", hint: "Kaeso detects the software", icon: icons.instance, fallback: true },
 ];
+
+const known = ["openai", "anthropic", "amazon-bedrock", "azure", "cerebras", "deepseek", "google", "groq", "huggingface", "mistral", "openrouter", "xai"];
+const some = known.flatMap((id) => providers.filter((p) => p.id === id));
+const few = some.slice(0, 5);
 
 export const meta = {
   title: "ProviderPicker",
-  description: "Choosing a provider from any number of them: connected ones first with their key counts, then the rest.",
+  description: "Whose key is it, whose models are shown: one provider out of a few or out of all of them, found by its logo or its name.",
   group: "Fields",
   entry: "kaeso",
   import: "ProviderPicker",
   keyboard: [
-    ["A–Z", "Searches by name or id"],
-    ["Up Down", "Moves through providers"],
-    ["Enter", "Chooses the active provider"],
+    ["A–Z", "Searches by name, by id and by what else a provider is called, such as Claude for Anthropic"],
+    ["Up Down", "Moves through providers, between tiles by rows; Down leads from the search to them, Up back to it"],
+    ["Left Right", "Moves between tiles"],
+    ["Enter", "Chooses the provider it is on, or the first that the search found"],
   ],
   a11y: [
-    "A search field over a listbox, with Connected and Other providers as groups; each option reads the provider's name and hint.",
-    "As tiles, a radio group: arrow keys move the choice, and a press or click on a tile calls onChoose, so a dialog step can continue at once.",
+    "Tiles are a radio group under a search field, with Connected and Other providers as groups; a screen reader hears how many the search found.",
+    "The arrow keys only move the choice; a press or Enter also calls onChoose, so a dialog step can continue at once.",
+    "In a form or a bar it is a button that opens a search over a listbox, and with nine providers or fewer a select without a search.",
+  ],
+  instead: [
+    { when: "One of a provider's models, or whole providers beside single models", use: "model-picker" },
+    { when: "A few choices that need a sentence each", use: "radio" },
+    { when: "One of many of something else: members, projects, time zones", use: "combobox" },
   ],
 };
 export const examples = [
-  { id: "grid", title: "Tiles in a dialog's first step", fn: "Grid" },
-  { id: "servers", title: "Server software, with an icon for any other", fn: "Servers" },
-  { id: "list", title: "In a dialog step", fn: "List" },
-  { id: "select", title: "In a toolbar", fn: "Select", minHeight: 420 },
+  { id: "key", title: "The first step of adding a key", fn: "AddKey" },
+  { id: "bar", title: "In a toolbar", fn: "InABar", minHeight: 420 },
 ];
-export function Grid() {
-  const [provider, setProvider] = useState<string | null>(null);
+function Tiles({ value, onChoose }: { value: string | null; onChoose: (id: string) => void }) {
+  const step = useStepDialog();
   return (
-    <div className="w-512 max-w-full">
-      <ProviderPicker appearance="grid" aria-label="Provider" providers={providers} value={provider} onValueChange={setProvider} />
+    <ProviderPicker
+      appearance="grid"
+      aria-label="Provider"
+      providers={some}
+      value={value}
+      onValueChange={(id) => id && onChoose(id)}
+      onChoose={(id) => {
+        onChoose(id);
+        step?.advance();
+      }}
+    />
+  );
+}
+export function AddKey() {
+  const [provider, setProvider] = useState<string | null>(null);
+  const [key, setKey] = useState("");
+  const name = some.find((p) => p.id === provider)?.name ?? "";
+  return (
+    <StepDialog
+      inline
+      size="md"
+      title="Add provider key"
+      submitLabel="Add key"
+      onSubmit={() => setKey("")}
+      steps={[
+        {
+          id: "provider",
+          title: "Which provider is the key for?",
+          blockedReason: provider ? undefined : "Choose a provider",
+          content: <Tiles value={provider} onChoose={setProvider} />,
+        },
+        {
+          id: "key",
+          title: `Paste your ${name} API key`,
+          blockedReason: key ? undefined : "Paste the API key",
+          content: <Input secret label={`${name} API key`} value={key} onChange={(e) => setKey(e.target.value)} />,
+        },
+      ]}
+    />
+  );
+}
+export function InABar() {
+  const [provider, setProvider] = useState<string | null>("anthropic");
+  const rows = models.filter((m) => !provider || m.provider === provider).map((m) => ({ id: m.id, title: m.name }));
+  return (
+    <div className="w-full">
+      <Toolbar aria-label="Models">
+        <ProviderPicker
+          appearance="select"
+          size="sm"
+          aria-label="Provider"
+          allLabel="All providers"
+          providers={some}
+          value={provider}
+          onValueChange={setProvider}
+        />
+      </Toolbar>
+      <List aria-label="Models" items={rows} />
     </div>
   );
 }
+export const kinds = [
+  { name: "Tiles", says: "for a step of its own, large enough to go by the logo", fn: "Servers", wide: true },
+  { name: "A field", says: "of a form, with its label", fn: "One" },
+  { name: "A filter", says: "whose first choice is all of them", fn: "Filter" },
+  { name: "A list", says: "that is always open, in a dialog with nothing else to ask", fn: "Open", wide: true },
+];
+export const conditions = [
+  { name: "Nothing chosen", fn: "Unset" },
+  { name: "A few, without a search", fn: "Few" },
+  { name: "Loading", fn: "Loading" },
+  { name: "Wrong", fn: "Wrong" },
+  { name: "Off, with the reason", fn: "Off" },
+  { name: "Read only", fn: "ReadOnly" },
+  { name: "One chosen, one that can't be", fn: "Chosen" },
+];
 export function Servers() {
-  const [server, setServer] = useState<string | null>(null);
+  const [server, setServer] = useState<string | null>("ollama");
   return (
-    <div className="w-672 max-w-full">
-      <ProviderPicker appearance="grid" ordered aria-label="Server software" providers={servers} value={server} onValueChange={setServer} />
+    <div className="w-560 max-w-full">
+      <ProviderPicker
+        appearance="grid"
+        ordered
+        aria-label="Server software"
+        placeholder="Search server software"
+        providers={servers}
+        value={server}
+        onValueChange={setServer}
+      />
     </div>
   );
 }
-export function List() {
-  const [provider, setProvider] = useState<string | null>("openai");
+export function One() {
+  const [provider, setProvider] = useState<string | null>("mistral");
   return (
-    <div className="w-400 max-w-full">
-      <ProviderPicker aria-label="Provider" providers={providers} value={provider} onValueChange={setProvider} />
+    <div className="w-240">
+      <ProviderPicker appearance="select" fullWidth label="Provider" providers={some} value={provider} onValueChange={setProvider} />
     </div>
   );
 }
-export function Select() {
-  const [provider, setProvider] = useState<string | null>(null);
+export function Filter() {
+  const [provider, setProvider] = useState<string | null>("anthropic");
   return (
     <ProviderPicker
       appearance="select"
       size="sm"
       aria-label="Provider"
       allLabel="All providers"
-      providers={providers}
+      providers={some}
       value={provider}
       onValueChange={setProvider}
     />
   );
 }
+export function Open() {
+  const [provider, setProvider] = useState<string | null>("openai");
+  return (
+    <div className="w-400 max-w-full">
+      <ProviderPicker aria-label="Provider" providers={some} value={provider} onValueChange={setProvider} />
+    </div>
+  );
+}
+export function Unset() {
+  const [provider, setProvider] = useState<string | null>(null);
+  return (
+    <div className="w-240">
+      <ProviderPicker appearance="select" fullWidth label="Provider" providers={some} value={provider} onValueChange={setProvider} />
+    </div>
+  );
+}
+export function Few() {
+  const [provider, setProvider] = useState<string | null>("openai");
+  return (
+    <div className="w-240">
+      <ProviderPicker appearance="select" fullWidth label="Provider" providers={few} value={provider} onValueChange={setProvider} />
+    </div>
+  );
+}
+export function Loading() {
+  return (
+    <div className="w-240">
+      <ProviderPicker appearance="select" fullWidth label="Provider" placeholder="Loading providers" providers={[]} loading />
+    </div>
+  );
+}
+export function Wrong() {
+  const [provider, setProvider] = useState<string | null>(null);
+  return (
+    <div className="w-240">
+      <ProviderPicker
+        appearance="select"
+        fullWidth
+        label="Provider"
+        providers={some}
+        value={provider}
+        onValueChange={setProvider}
+        error={provider ? undefined : "Choose whose price it is."}
+      />
+    </div>
+  );
+}
+export function Off() {
+  return (
+    <div className="w-240">
+      <ProviderPicker appearance="select" fullWidth label="Provider" providers={some} value="openai" disabled disabledReason="Set by the key." />
+    </div>
+  );
+}
+export function ReadOnly() {
+  return (
+    <div className="w-240">
+      <ProviderPicker appearance="select" fullWidth label="Provider" providers={some} value="openai" readOnly />
+    </div>
+  );
+}
+export function Chosen() {
+  const [provider, setProvider] = useState<string | null>("groq");
+  return (
+    <div className="w-320 max-w-full">
+      <ProviderPicker
+        appearance="grid"
+        aria-label="Provider"
+        providers={[...some.slice(6, 9), { id: "togetherai", name: "Together AI", disabled: true, hint: "Not in your region" }]}
+        value={provider}
+        onValueChange={setProvider}
+      />
+    </div>
+  );
+}
+
 export function States() {
   return (
     <>
-      <StateSection title="Nothing connected yet">
-        <div className="w-400 max-w-full">
-          <ProviderPicker aria-label="Provider" providers={providers.map((p) => ({ id: p.id, name: p.name }))} />
-        </div>
-      </StateSection>
-      <StateSection title="Tiles: chosen, hovered, focused and unavailable">
-        <div className="w-480 max-w-full">
+      <StateGrid
+        title="States"
+        kinds={[
+          { label: "filter", id: "filter" },
+          { label: "field", id: "field" },
+          { label: "few", id: "few" },
+        ]}
+        states={[
+          ...FIELD_STATES.slice(0, 2),
+          { label: "Pressed", id: "pressed", props: { "data-force": "pressed" } },
+          ...FIELD_STATES.slice(2).filter((s) => s.id !== "invalid"),
+          { label: "Loading", id: "loading", props: { loading: true } },
+        ]}
+        render={(k, p) => (
+          <div className="w-200">
+            <ProviderPicker
+              appearance="select"
+              aria-label="Provider"
+              providers={k.id === "few" ? few : some}
+              value="openai"
+              {...(k.id === "filter" ? { size: "sm", allLabel: "All providers" } : { fullWidth: true })}
+              {...p}
+            />
+          </div>
+        )}
+      />
+      <StateSection title="Tiles: every provider; chosen, hovered, focused and unavailable">
+        <div className="w-560 max-w-full">
           <ProviderPicker
             appearance="grid"
             aria-label="Provider"
@@ -155,22 +342,25 @@ export function States() {
                   ? { ...p, "data-force": "focus" }
                   : p.id === "togetherai"
                     ? { ...p, disabled: true, hint: "Not offered in your region" }
-                    : p.id === "mistral"
-                      ? { ...p, "data-force": "hover" }
-                      : p,
+                    : p,
             )}
           />
         </div>
       </StateSection>
-      <StateSection title="Turned off">
-        <div className="flex w-480 max-w-full flex-col gap-24">
-          <ProviderPicker appearance="grid" aria-label="Provider" providers={providers.slice(0, 3)} value="openai" disabled />
-          <ProviderPicker appearance="select" label="Provider" providers={providers} value="anthropic" disabled />
+      <StateSection title="Nothing connected yet">
+        <div className="w-400 max-w-full">
+          <ProviderPicker aria-label="Provider" providers={providers.map((p) => ({ id: p.id, name: p.name }))} />
         </div>
       </StateSection>
-      <StateSection title="Chosen, in a form">
-        <div className="w-320">
-          <ProviderPicker appearance="select" label="Provider" providers={providers} value="anthropic" />
+      <StateSection title="Turned off, and too narrow">
+        <div className="flex w-480 max-w-full flex-col gap-24">
+          <ProviderPicker appearance="grid" aria-label="Provider" providers={providers.slice(0, 3)} value="openai" disabled />
+          <div className="w-160">
+            <ProviderPicker appearance="select" fullWidth allLabel="All providers" aria-label="Provider" providers={providers} value="gemini-agent-platform" />
+          </div>
+          <div className="w-160">
+            <ProviderPicker appearance="select" fullWidth aria-label="Provider" providers={providers.slice(7, 13)} value="gemini-agent-platform" />
+          </div>
         </div>
       </StateSection>
     </>

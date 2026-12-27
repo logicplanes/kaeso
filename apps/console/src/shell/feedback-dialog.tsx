@@ -241,7 +241,7 @@ function FeedbackForm({ open, onClose, message, setMessage }: { open: boolean; o
           rows={5}
           maxRows={12}
           autoFocus
-          disabled={send.isPending}
+          readOnly={send.isPending}
           description={
             over > 0 ? undefined : t("shell.feedback.count", "{count} of {max} characters", { count: formatNumber(length), max: formatNumber(i.max_message) })
           }

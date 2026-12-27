@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Autocomplete,
   Badge,
   Banner,
   Button,
+  Combobox,
   DataTable,
   DialogScope,
   Empty,
@@ -210,6 +210,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   const picker = (
     <ProviderPicker
       appearance="select"
+      size="sm"
       aria-label={common.provider()}
       providers={providers}
       value={provider}
@@ -437,12 +438,13 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
     content: (
       <div className="flex flex-col gap-16">
         {ownProvider ? (
-          <Autocomplete
+          <Combobox
+            freeText
             label={t("models.modelId", "Model id")}
             description={<CodeText text={t("models.modelIdHint", "The id {provider} uses, sent as `model`.", { provider: name })} />}
-            suggestions={offeredIds}
+            options={offeredIds.map((id) => ({ value: id, label: id }))}
             value={custom.modelId}
-            onValueChange={(modelId) =>
+            onValueChange={(modelId: string) =>
               setCustom({ ...custom, modelId, checked: !!modelId.trim(), ...(detectedFor(modelId) ? ownDraft(modelId) : { found: false }) })
             }
           />

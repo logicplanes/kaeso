@@ -177,6 +177,7 @@
   "orgHome.custom.softwareTitle": "Was läuft auf dem Server?",
   "orgHome.custom.softwareHint": "Kaeso spricht mit jeder Server-Software so, wie sie es erwartet; für einen Proxy „Anderer“ wählen.",
   "orgHome.custom.softwareNeeded": "Wählen, was auf dem Server läuft",
+  "orgHome.custom.softwareSearch": "Server-Software suchen",
   "orgHome.custom.otherServer": "Anderer Server oder Proxy",
   "orgHome.custom.otherServerHint": "Kaeso erkennt die Software",
   "orgHome.custom.server": "Server",

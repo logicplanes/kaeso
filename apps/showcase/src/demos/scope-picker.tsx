@@ -22,8 +22,11 @@ const models: ScopePickerModel[] = [
 
 export const meta = {
   title: "ScopePicker",
-  description: "Choosing what a limit counts: every request, or any mix of providers and models, shown as removable chips.",
-  group: "Fields",
+  description: "What a limit counts: every request, or any mix of providers and models.",
+  moved: {
+    to: "model-picker",
+    says: "ScopePicker is deprecated: the next minor release removes it. A ModelPicker with multiple, wholeProviders and fullWidth is the same field, with the chosen ones on it.",
+  },
   entry: "kaeso",
   import: "ScopePicker",
   keyboard: [

@@ -145,7 +145,7 @@ describe("route inspector", () => {
     expect(await step(/Doesn't use Tools/)).toBeInTheDocument();
 
     await choose(user, field(), "Input tokens");
-    const tokens = within(p).getByRole("textbox", { name: "Input tokens" });
+    const tokens = within(p).getByRole("spinbutton", { name: "Input tokens" });
     await user.clear(tokens);
     expect(await step(/0 input tokens or more/)).toHaveTextContent("Give a token count");
     await user.type(tokens, "2k000");
@@ -196,7 +196,7 @@ describe("route inspector", () => {
     expect(within(p).getByText("Each key, member or service account stays on one branch, for A/B tests.")).toBeInTheDocument();
     await user.click(within(p).getByRole("radio", { name: "Per request" }));
     await user.click(within(p).getByRole("radio", { name: "Per caller" }));
-    const first = within(p).getByRole("textbox", { name: /Branch 1: Claude Sonnet 4\.5/ });
+    const first = within(p).getByRole("spinbutton", { name: /Branch 1: Claude Sonnet 4\.5/ });
     await user.clear(first);
     await user.type(first, "70");
     expect(within(p).getByText("90%, not 100%")).toBeInTheDocument();
@@ -206,7 +206,7 @@ describe("route inspector", () => {
     await user.click(within(p).getByRole("button", { name: "Add branch" }));
     const weights = () =>
       within(panel())
-        .getAllByRole("textbox", { name: /Branch/ })
+        .getAllByRole("spinbutton", { name: /Branch/ })
         .map((i) => (i as HTMLInputElement).value);
     await waitFor(() => expect(weights()).toEqual(["34", "33", "33"]));
     await user.click(await step(/No model yet/));
@@ -346,7 +346,7 @@ describe("route inspector", () => {
     const { user } = await open(modelRoute("cm_sonnet", modelRoute("cm_haiku")));
     await user.click(await step(/Claude Sonnet 4\.5/));
     const p = panel();
-    const timeout = within(p).getByRole("textbox", { name: /Timeout in seconds/ });
+    const timeout = within(p).getByRole("spinbutton", { name: /Timeout in seconds/ });
     await user.type(timeout, "9000");
     expect(within(p).getByText("Enter 1 to 3600 seconds.")).toBeInTheDocument();
     await user.clear(timeout);
@@ -454,7 +454,7 @@ describe("classify steps in the inspector", () => {
     await user.type(first, "Quick Q");
     expect(first).toHaveValue("quick-q");
     expect(await step(/quick-q or complex/)).toBeInTheDocument();
-    const least = within(p).getAllByRole("textbox", { name: /Least probability/ })[0];
+    const least = within(p).getAllByRole("spinbutton", { name: /Least probability/ })[0];
     if (!least) throw new Error("no probability field");
     await user.type(least, "180");
     expect(least).toHaveValue("18");
@@ -479,7 +479,7 @@ describe("classify steps in the inspector", () => {
     expect(within(panel()).getByText("Everything the user wrote, its start and end kept when it's long.")).toBeInTheDocument();
     await user.click(within(panel()).getByRole("checkbox", { name: /Also read the system prompt/ }));
     await user.click(within(panel()).getByRole("button", { name: "Question and limits" }));
-    const wait = within(panel()).getByRole("textbox", { name: /Wait for the label/ });
+    const wait = within(panel()).getByRole("spinbutton", { name: /Wait for the label/ });
     await user.clear(wait);
     await user.type(wait, "50");
     expect(within(panel()).getByText("Enter 100 to 10,000 ms.")).toBeInTheDocument();
@@ -524,7 +524,7 @@ describe("classify steps in the inspector", () => {
     const p = panel();
     expect(within(p).getByRole("button", { name: /^Decision model/ })).not.toHaveTextContent("GPT-6 Luna");
 
-    const least = within(p).getAllByRole("textbox", { name: /Least probability/ })[0];
+    const least = within(p).getAllByRole("spinbutton", { name: /Least probability/ })[0];
     if (!least) throw new Error("no probability field");
     await user.type(least, "0");
     expect(within(p).getByText("Enter 1 to 99.")).toBeInTheDocument();
@@ -541,7 +541,7 @@ describe("classify steps in the inspector", () => {
     await user.click(within(p).getByRole("textbox", { name: /Question/ }));
     await user.paste("?".repeat(501));
     expect(within(p).getByText("Keep it to 500 characters.")).toBeInTheDocument();
-    const tokens = within(p).getByRole("textbox", { name: /Most text read/ });
+    const tokens = within(p).getByRole("spinbutton", { name: /Most text read/ });
     await user.clear(tokens);
     expect(within(p).getByText("Enter 100 to 32,000 tokens.")).toBeInTheDocument();
     await user.type(tokens, "8000");

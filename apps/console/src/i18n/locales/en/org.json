@@ -839,7 +839,6 @@
   "org.sso.switchHint": "Saving replaces the connection and ends the sessions it signed in.",
   "org.sso.switchRedirect": "Switch",
   "org.sso.title": "Single sign-on",
-  "org.sso.typeDomain": "Type a domain",
   "org.sso.uninvited": "People without an invitation",
   "org.sso.unverified": "Unverified",
   "org.sso.verified": "Verified",

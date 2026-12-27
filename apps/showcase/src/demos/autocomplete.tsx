@@ -4,7 +4,10 @@ import { Matrix, StateSection } from "~/lib/states";
 export const meta = {
   title: "Autocomplete",
   description: "Free text with suggestions.",
-  group: "Fields",
+  moved: {
+    to: "combobox",
+    says: "Autocomplete is deprecated: the next minor release removes it. A Combobox with freeText is the same field: any text is its value, and its list only suggests.",
+  },
   entry: "combobox",
   import: "Autocomplete",
   keyboard: [

@@ -135,7 +135,7 @@ function SliderRow({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-baseline justify-between gap-12">
-        <span className={cn("text-small font-medium", disabled ? "text-fg-disabled" : "text-fg")}>{label}</span>
+        <span className={cn("text-body font-medium", disabled ? "text-fg-tertiary" : "text-fg")}>{label}</span>
         <span className={cn("text-small tabular", unset ? "text-fg-tertiary" : "text-fg-secondary")}>
           {unset ? t("parameterPanel.valueDefault", "{value} (default)", { value: shown }) : shown}
         </span>
@@ -208,8 +208,7 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
       {instructions && (
         <Textarea
           label={t("parameterPanel.systemInstructions", "System instructions")}
-          rows={3}
-          maxRows={8}
+          size="sm"
           placeholder={t("parameterPanel.instructionsPlaceholder", "You are a helpful assistant.")}
           value={value.instructions ?? ""}
           disabled={disabled}
@@ -248,6 +247,7 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
           size="sm"
           placeholder={t("parameterPanel.modelDefault", "Model default")}
           align="start"
+          hideStepper
           min="1"
           {...(maxOutputTokensLimit
             ? {

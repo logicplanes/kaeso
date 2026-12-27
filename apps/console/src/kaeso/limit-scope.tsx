@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ProviderBadge, Tag, Tooltip, type ScopePickerModel } from "@logicplanes/kaeso-ui";
+import { ProviderBadge, Tag, Tooltip } from "@logicplanes/kaeso-ui";
+import type { ModelPickerOption } from "@logicplanes/kaeso-ui/playground";
 import type { CatalogueModelView, OrgLimitModel } from "~/api/generated/types";
 import { catalogueQuery } from "~/api/queries/models";
 import { useProjectRights } from "~/auth/rights";
@@ -19,7 +20,7 @@ export interface LimitScope {
  * provider's model as `provider/model`. `called` is the provider's model a catalogue entry calls.
  */
 /** A model the scope picker offers, with the provider's model id its requests call. */
-export type ScopeModel = ScopePickerModel & { called: string };
+export type ScopeModel = ModelPickerOption & { called: string };
 
 export const everyRequest = (s: LimitScope) => s.models.length === 0 && s.providers.length === 0;
 

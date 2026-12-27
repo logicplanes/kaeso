@@ -233,6 +233,17 @@ describe("CommandList", () => {
     HTMLElement.prototype.scrollIntoView = original;
   });
 
+  it("opens at the chosen option by scrolling itself, never the page it stands in", () => {
+    const scroll = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scroll;
+    const items = Array.from({ length: 30 }, (_, i) => ({ value: `m${i}`, label: `Model ${i}` }));
+    render(<CommandList groups={[{ id: "all", items }]} aria-label="Models" height="inline" value="m20" />);
+    expect(screen.getByRole("listbox").scrollTop).toBeGreaterThan(600);
+    expect(scroll).not.toHaveBeenCalled();
+    HTMLElement.prototype.scrollIntoView = original;
+  });
+
   it("keeps the highlight on the same one of two options with one value", () => {
     const list = (first: string[]) => (
       <CommandList

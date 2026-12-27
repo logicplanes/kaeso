@@ -278,6 +278,7 @@ export function AuditLog({
         <Combobox
           aria-label={t("kaeso.audit.actor", "Actor")}
           size="sm"
+          clearable
           placeholder={t("kaeso.audit.anyActor", "Any actor")}
           options={actors.map((a) => ({
             value: a.id,
@@ -297,6 +298,7 @@ export function AuditLog({
           <Combobox
             aria-label={t("kaeso.audit.action", "Action")}
             size="sm"
+            clearable
             placeholder={t("kaeso.audit.anyAction", "Any action")}
             options={auditActionOptions()}
             value={filters.action ?? null}
@@ -316,7 +318,8 @@ export function AuditLog({
       </Button>
       <DateRangePicker
         size="sm"
-        {...(phone ? { className: "*:flex-1" } : {})}
+        fullWidth={phone}
+        clearable
         aria-label={t("kaeso.audit.days", "Days")}
         placeholder={t("kaeso.audit.anyDay", "Any day")}
         value={filters.from && filters.to ? { from: pickerDate(filters.from), to: pickerDate(filters.to) } : null}

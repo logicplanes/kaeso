@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Calendar: {
     description:
-      "The calendar: 36px day circles, today ringed, ranges as a continuous strip with ink ends. Always six weeks, so paging never changes its height; with two months side by side, each shows only its own days.",
+      "The days of a month to press, one or a range: the first press begins a range, the second ends it. Always six weeks, so paging never changes its height; with two months side by side, each shows only its own days.",
     props: {
       defaultMonth: "The month shown first when `month` isn't controlled; the arrows move from there.",
       disabled: "Returns `true` for days that can't be chosen.",

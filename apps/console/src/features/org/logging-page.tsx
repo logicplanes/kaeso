@@ -601,6 +601,7 @@ function DeleteLogsDialog({ org, onClose }: { org: string; onClose: () => void }
               >
                 <DateRangePicker
                   aria-label={t("org.logging.period", "Period")}
+                  fullWidth
                   value={range}
                   onValueChange={setRange}
                   presets={UTC_DAY_PRESETS}

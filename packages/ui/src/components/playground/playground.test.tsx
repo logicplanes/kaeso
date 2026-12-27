@@ -555,7 +555,7 @@ describe("ModelPicker", () => {
       />,
     );
     const trigger = screen.getByRole("button", { description: "Model" });
-    expect(trigger).toHaveAccessibleName("openai GPT-5 gpt-5");
+    expect(trigger).toHaveAccessibleName("openai GPT-5");
   });
 
   it("never scales its trigger on a press: a header-wide control would visibly shrink", () => {

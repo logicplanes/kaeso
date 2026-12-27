@@ -109,7 +109,7 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
             appearance="default"
             size="md"
             fullWidth
-            placeholder={above}
+            allLabel={above}
             options={keepChosen(options, editing)}
             providers={providers}
             value={editing}

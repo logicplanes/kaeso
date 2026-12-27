@@ -1,10 +1,11 @@
 import { useMemo } from "react";
-import { Button, Combobox, SettingsRow } from "@logicplanes/kaeso-ui";
+import { Button, SettingsRow } from "@logicplanes/kaeso-ui";
 import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { browserTimeZone, clockIn, offsetOf, timeZoneNames } from "~/format/time-zones";
+import { SavedCombobox } from "~/kaeso/saved-combobox";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
 
@@ -23,7 +24,6 @@ export function TimeZoneRows({ settings }: { settings: SettingsView }) {
       toast.success(t("instance.timeZoneSaved", "Times now show in {zone}", { zone: s.timezone }));
     },
   });
-  const choose = (next: string | null) => next && next !== zone && save.mutate(next);
   return (
     <>
       <SettingsRow
@@ -31,14 +31,14 @@ export function TimeZoneRows({ settings }: { settings: SettingsView }) {
         description={t("instance.timeZoneNow", "For everyone on this install; it is {clock} there.", { clock: clockIn(zone) })}
         control={
           <div className="w-full sm:w-240">
-            <Combobox
+            <SavedCombobox
               aria-label={t("instance.timeZone", "Time zone")}
               size="sm"
               value={zone}
               options={options}
-              disabled={save.isPending}
               emptyText={t("instance.noTimeZone", "No time zone matches")}
-              onValueChange={choose}
+              save={save.mutateAsync}
+              waits={save.isPending}
             />
           </div>
         }
@@ -48,7 +48,7 @@ export function TimeZoneRows({ settings }: { settings: SettingsView }) {
           title={t("instance.browserZone", "Your browser's time zone")}
           description={t("instance.browserZoneHint", "{zone}, {offset}", { zone: browser, offset: offsetOf(browser) })}
           control={
-            <Button size="sm" loading={save.isPending} onClick={() => choose(browser)}>
+            <Button size="sm" loading={save.isPending} onClick={() => save.mutate(browser)}>
               {t("instance.useBrowserZone", "Use this zone")}
             </Button>
           }

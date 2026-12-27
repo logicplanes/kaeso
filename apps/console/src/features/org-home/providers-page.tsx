@@ -14,6 +14,7 @@ import {
   DialogScope,
   Empty,
   Input,
+  NumberInput,
   Link,
   List,
   Menu,
@@ -991,17 +992,21 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
             .filter((o) => pooled.includes(o.id))
             .map((o) => (
               <Fragment key={o.id}>
-                <Input
+                <NumberInput
                   label={t("orgHome.keyPriority", "Priority in {project}", { project: o.name })}
-                  inputMode="numeric"
+                  integer
+                  min="1"
+                  max="100"
                   value={priorities[o.id] ?? "1"}
-                  onChange={(e) => setPriorities({ ...priorities, [o.id]: e.target.value.replace(/[^\d]/g, "") })}
+                  onValueChange={(v) => setPriorities({ ...priorities, [o.id]: v })}
                 />
-                <Input
+                <NumberInput
                   label={t("orgHome.keyWeight", "Weight in {project}", { project: o.name })}
-                  inputMode="numeric"
+                  integer
+                  min="1"
+                  max="100"
                   value={weights[o.id] ?? "1"}
-                  onChange={(e) => setWeights({ ...weights, [o.id]: e.target.value.replace(/[^\d]/g, "") })}
+                  onValueChange={(v) => setWeights({ ...weights, [o.id]: v })}
                 />
               </Fragment>
             ))}

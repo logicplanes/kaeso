@@ -144,6 +144,7 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
                 <TagInput
                   label={t("org.invite.emails", "Email addresses")}
                   placeholder={t("org.invite.emailExample", "name@example.com")}
+                  inputMode="email"
                   value={emails}
                   onValueChange={(next) => setEmails([...new Set(next.map((e) => e.toLowerCase()))])}
                   onInputValueChange={setDraft}

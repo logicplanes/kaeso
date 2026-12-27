@@ -453,7 +453,6 @@
   "org.sso.signInStep": "登录页如何提供它？",
   "org.sso.signInStepHint": "按钮上的名称，以及是否无需点击即在身份提供商处开始登录。",
   "org.sso.title": "单点登录",
-  "org.sso.typeDomain": "请输入域名",
   "org.sso.uninvited": "未受邀的人员",
   "org.sso.unverified": "未验证",
   "org.sso.verified": "已验证",

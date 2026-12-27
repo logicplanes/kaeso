@@ -464,8 +464,8 @@ test.describe("with reduced motion", () => {
 });
 
 for (const { place, example, filter } of [
-  { place: "above", example: "create", filter: "checkout" },
-  { place: "below", example: "single", filter: "claude-haiku" },
+  { place: "above", example: "row", filter: "berlin" },
+  { place: "below", example: "member", filter: "ada" },
 ] as const) {
   test(`an anchored list that shrinks while it filters stays against its field ${place} it`, async ({ page }) => {
     await open(page, "/components/combobox/examples");

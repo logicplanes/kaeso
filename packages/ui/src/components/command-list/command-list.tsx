@@ -29,7 +29,7 @@ import { itemMatch } from "./match.js";
 
 export const KAESO_COMMAND_LIST_VARIANTS = {
   height: {
-    popover: { classes: "picker-limits", description: "At most 480px or 70% of the window, shrinking to its rows: a popover (default)" },
+    popover: { classes: "picker-limits flex-auto", description: "At most 480px or 70% of the window, shrinking to its rows: a popover (default)" },
     inline: {
       classes: "max-h-360 rounded-group bg-raised shadow-xs",
       description: "Its rows' height up to 360px, kept while searching: on a dialog's own plate from edge to edge, elsewhere in a raised frame",
@@ -109,6 +109,8 @@ export interface CommandListProps {
   /** In the place of the search's icon. */
   searchLead?: ReactNode | undefined;
   searchPrefix?: ReactNode | undefined;
+  /** At the end of the search's line, such as what it searches in. */
+  searchEnd?: ReactNode | undefined;
   loading?: boolean | undefined;
   onInputKeyDown?: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
   size?: keyof typeof KAESO_COMMAND_LIST_VARIANTS.size | undefined;
@@ -228,6 +230,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     footer,
     searchLead,
     searchPrefix,
+    searchEnd,
     loading,
     onInputKeyDown,
     size = "md",
@@ -344,9 +347,14 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   }, [rowHeight, virtualizer, virtual]);
   const reveal = (row: number, align: "auto" | "center") => {
     if (virtual) return virtualizer.scrollToIndex(row, { align });
+    const el = scroller.current;
+    if (align === "center") {
+      // Nobody asked for the row: the list goes to it, never the page the list stands in.
+      if (el) el.scrollTop = (offsets[row] ?? 0) - (el.clientHeight - sizeOf(rows[row], heights)) / 2;
+      return;
+    }
     const option = options.find((o) => o.row === row);
-    const el = option ? document.getElementById(optionId(options.indexOf(option))) : null;
-    el?.scrollIntoView?.({ block: align === "auto" ? "nearest" : "center" });
+    if (option) document.getElementById(optionId(options.indexOf(option)))?.scrollIntoView?.({ block: "nearest" });
   };
   useEffect(() => {
     const row = options[active]?.row;
@@ -579,6 +587,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
           onKeyDown={onKeyDown}
           className={cn("min-w-0 flex-1 bg-transparent text-ellipsis text-fg outline-none placeholder:text-fg-tertiary", look.input)}
         />
+        {searchEnd}
       </div>
       {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-8 px-4 py-6 hairline-b-strong foot:px-8">{toolbar}</div>}
       <div
@@ -592,7 +601,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         onScroll={(e) => markEdges(e.currentTarget)}
         // Its fade begins under the group's name, which stays in sight.
         style={{ ["--k-more-top" as string]: labelled ? `${HEADER}px` : "0px", ["--k-more-start" as string]: labelled ? `${HEADER}px` : "0px" }}
-        className={cn("min-h-0 overflow-y-auto overscroll-contain scroll-more scrollbar-quiet", height === "popover" ? "flex-initial" : "flex-1")}
+        className={cn("@container min-h-0 overflow-y-auto overscroll-contain scroll-more scrollbar-quiet", height === "popover" ? "flex-auto" : "flex-1")}
       >
         {empty ? (
           <div

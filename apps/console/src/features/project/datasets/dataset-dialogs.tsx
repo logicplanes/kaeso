@@ -307,7 +307,7 @@ export function AddItemDialog({
               value={variables}
               onChange={(e) => setVariables(e.target.value)}
               error={err("variables") ?? (vars ? undefined : notAnObject())}
-              spellCheck={false}
+              mono
             />
           </div>
         </Collapsible>
@@ -416,7 +416,7 @@ export function ItemDialog({
             onChange={(e) => setVariables(e.target.value)}
             error={fieldError(save.error, "variables") ?? (vars ? undefined : notAnObject())}
             readOnly={!canManage}
-            spellCheck={false}
+            mono
           />
           {metadata && <CodeBlock title={t("project.datasets.metadata", "Metadata")} lang="json" code={metadata} />}
         </div>

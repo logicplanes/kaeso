@@ -17,6 +17,7 @@ import {
   ModelLabel,
   NumberInput,
   ProviderBadge,
+  ProviderPicker,
   Section,
   Select,
   Sheet,
@@ -527,6 +528,7 @@ function StartsField({
       {value === "date" && (
         <DatePicker
           label={t("models.prices.day", "Day")}
+          fullWidth
           value={day}
           onValueChange={onDayChange}
           disabledDays={(d: Date) => !afterToday(d) || d.getTime() > LATEST()}
@@ -646,18 +648,21 @@ function PriceDialog({
   // KPMR's own prices: the list's catalogue column, or the model's values when no project price changes them.
   const kpmr: Partial<Fields> | null | undefined = existing?.catalogue ?? (entry?.price_source === "project" ? null : entry?.effective);
   const symbol = currencySymbol(draft.currency);
+  const kpmrHint = (k: PriceKey) => (kpmr?.[k] && !existing?.current?.prices?.[k] ? kpmrPlaceholder(kpmr[k] as string, prices) : undefined);
   const priceInput = (k: PriceKey) => (
     <NumberInput
       key={k}
       label={priceFieldLabel(k)}
       value={draft[k]}
       onValueChange={(v) => set({ [k]: v } as Partial<Draft>)}
+      hideStepper
       min="0"
       step="0.01"
-      prefix={symbol}
       align="start"
+      // KPMR's price brings its own currency, which can be another one.
+      prefix={draft[k] || !kpmrHint(k) ? symbol : undefined}
       unit={t("models.unit.perMillionTokens", "per M tokens")}
-      placeholder={kpmr?.[k] && !existing?.current?.prices?.[k] ? kpmrPlaceholder(kpmr[k] as string, prices) : undefined}
+      placeholder={kpmrHint(k)}
       error={err(k)}
     />
   );
@@ -690,12 +695,13 @@ function PriceDialog({
     >
       <div className="flex flex-col gap-16">
         <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
-          <Select
+          <ProviderPicker
+            appearance="select"
             label={common.provider()}
             fullWidth
             value={provider || null}
-            onValueChange={(v) => choose(v, "")}
-            options={providers.map((p) => ({ value: p, label: catalog.name(p) }))}
+            onValueChange={(v) => v && choose(v, "")}
+            providers={providers.map((id) => ({ id, name: catalog.name(id) }))}
             error={err("provider")}
           />
           <Select

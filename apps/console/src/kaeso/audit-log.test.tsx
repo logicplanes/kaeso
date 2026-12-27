@@ -345,6 +345,12 @@ describe("AuditLog", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
     const { from, to } = router.state.location.search as { from: string; to: string };
     expect(to).toBe(from);
+
+    const days = screen.getByRole("button", { description: "Days" }).parentElement ?? document.body;
+    await user.click(within(days).getByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("from"));
+    expect(router.state.location.search).not.toHaveProperty("to");
+    expect(screen.getByRole("button", { name: "Any day", description: "Days" })).toHaveFocus();
   });
 
   it("reads the picked days, and today, in the install's time zone", async () => {

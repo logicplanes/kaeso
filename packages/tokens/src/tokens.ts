@@ -504,6 +504,9 @@ export const width = {
   fieldLabel: 240,
   aside: 320,
   banner: 480,
+  picker: 480,
+  // From here two tiles beside each other hold a name such as OpenRouter in one piece.
+  tilePair: 288,
   kv: 480,
   /** The column of labels beside values. A share of the width, so every list in a sheet has the same one. */
   kvLabel: "clamp(112px, 27%, 160px)",
