@@ -219,7 +219,6 @@ export const docs = {
       live: "A response is arriving: Total counts up from `startedAt`, and an unknown cost isn't called Unknown yet.",
       outputTokens: "The tokens received, once known.",
       reasoningTokens: "Of the output tokens, those spent reasoning. Shown when the provider reported them.",
-      size: "The text size.",
       startedAt:
         "When the request was sent (Date.now()): while live, Total counts up quietly, in tenths of a second and in whole seconds past ten, until `duration` arrives.",
       timeToFirstToken: "Milliseconds from sending to the first token.",
