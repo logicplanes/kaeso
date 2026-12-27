@@ -2757,3 +2757,84 @@ async fn decisions_settings_kaeso_would_send_elsewhere_are_refused_with_the_fiel
         .unwrap();
     assert_eq!(created["after"]["decisions"]["media"], "root", "{created}");
 }
+
+#[tokio::test]
+async fn metrics_count_a_custom_provider_without_its_id_when_a_step_is_retried_falls_back_or_is_skipped()
+ {
+    // Only this thread's recorder: the other tests of this binary can run in the same process.
+    let recorder = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();
+    let handle = recorder.handle();
+    let _recording = metrics::set_default_local_recorder(&recorder);
+    let env = env().await;
+    let (app, owner) = (&env.app, &env.owner);
+    let base = env.mock.base_url.clone();
+    provider(
+        app,
+        owner,
+        "acme-vllm",
+        &base,
+        "anthropic_messages",
+        "x_api_key",
+    )
+    .await;
+    key(app, owner, "acme-vllm", LAB_SECRET).await;
+    let own = add_model(
+        app,
+        owner,
+        &env.project,
+        custom_model("acme-vllm", "house-model", "anthropic_messages"),
+    )
+    .await;
+    assert_eq!(own.status, StatusCode::CREATED, "{:?}", own.body);
+    let project = format!("/orgs/{}/projects/{}", owner.org_id, env.project);
+    let models = app.get(&format!("{project}/models"), &owner.cookie).await;
+    let gpt = models.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["model_id"] == "gpt-4o")
+        .unwrap()["id"]
+        .clone();
+    let route = json!({
+        "type": "model",
+        "model": own.body["id"],
+        "retries": 1,
+        "fallback": { "type": "model", "model": gpt },
+    });
+    let alias = app
+        .post(
+            &format!("{project}/aliases"),
+            json!({ "name": "sturdy", "route": route }),
+            Some(&owner.cookie),
+        )
+        .await;
+    assert_eq!(alias.status, StatusCode::CREATED, "{:?}", alias.body);
+
+    for (text, answered_by) in [
+        ("Hi [mock:flaky=own 1 overloaded]", "house-model"),
+        ("Hi [mock:fail=house-model overloaded]", "gpt-4o"),
+        ("Hi, while the first step is skipped", "gpt-4o"),
+    ] {
+        let r = call(
+            &env,
+            "/v1/messages",
+            Some(&env.key),
+            true,
+            Some(messages("sturdy", text)),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{text}: {}", r.text());
+        assert_eq!(r.header("kaeso-model"), Some(answered_by), "{text}");
+    }
+    let text = handle.render();
+    let own_name: Vec<&str> = text.lines().filter(|l| l.contains("acme-vllm")).collect();
+    assert_eq!(own_name, [""; 0]);
+    let counted = |metric: &str| -> u64 {
+        text.lines()
+            .filter(|l| l.starts_with(metric) && l.contains("provider=\"custom\""))
+            .map(|l| l.rsplit(' ').next().unwrap().parse::<u64>().unwrap())
+            .sum()
+    };
+    assert_eq!(counted("kaeso_upstream_retries_total{"), 2, "{text}");
+    assert_eq!(counted("kaeso_alias_fallbacks_total{"), 2, "{text}");
+}

@@ -19,6 +19,16 @@ impl std::fmt::Debug for ProviderSeries {
     }
 }
 
+/// A provider as a label. An organization's own provider ids would make the series unbounded and
+/// show one tenant's names to whoever scrapes the metrics.
+pub fn provider_label(id: &str) -> &'static str {
+    match kaeso_core::provider::provider(id) {
+        Some(p) => p.id,
+        None if id.is_empty() => "",
+        None => kaeso_core::providers::METRIC_LABEL,
+    }
+}
+
 const TOKEN_KINDS: [&str; 5] = ["input", "output", "cache_read", "cache_write", "reasoning"];
 
 #[derive(Default)]
