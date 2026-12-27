@@ -16,6 +16,8 @@ Do not open a public issue for a security problem. Report it privately through G
 
 https://github.com/logicplanes/kaeso/security/advisories/new
 
+If you can't use GitHub, write to [mail@logicplanes.com](mailto:mail@logicplanes.com), Kaeso's security contact.
+
 Please include:
 
 - a description of the problem and its impact;

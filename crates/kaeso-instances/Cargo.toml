@@ -16,7 +16,17 @@ url.workspace = true
 uuid.workspace = true
 time.workspace = true
 thiserror.workspace = true
-keyring = "4.2"
+# Its stores directly: keyring 4.2, which wraps them, still takes zbus 5 (RUSTSEC-2026-0724).
+keyring-core = "1.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = "1.1"
+
+[target.'cfg(not(any(target_os = "macos", windows)))'.dependencies]
+zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
 
 [lints]
 workspace = true
