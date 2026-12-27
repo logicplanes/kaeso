@@ -233,7 +233,7 @@ pub struct McpServerView {
         tool until someone approves the change."]
     pub auto_approve_tool_changes: bool,
     #[doc = "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` when on and\n\
-        `hold` when off."]
+        `hold` when off. Goes with 0.13.0."]
     #[schema(deprecated)]
     pub change_policy: McpChangePolicy,
     #[doc = "How the last check went."]
@@ -829,7 +829,7 @@ pub struct McpServerCreate {
     #[serde(default)]
     pub auto_approve_tool_changes: Option<bool>,
     #[doc = "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` for `true` and\n\
-        `hold` for `false`."]
+        `hold` for `false`. Goes with 0.13.0."]
     #[serde(default)]
     #[schema(deprecated)]
     pub change_policy: Option<McpChangePolicy>,
@@ -970,7 +970,7 @@ pub struct McpServerUpdate {
         approves the changes held for review now."]
     pub auto_approve_tool_changes: Option<bool>,
     #[doc = "Deprecated: `auto_approve_tool_changes` as 0.7.0 named it, `accept` for `true` and\n\
-        `hold` for `false`."]
+        `hold` for `false`. Goes with 0.13.0."]
     #[schema(deprecated)]
     pub change_policy: Option<McpChangePolicy>,
     #[doc = "The projects that use it, replacing the list; projects left out stop offering its\n\
@@ -1305,7 +1305,7 @@ pub struct McpRefreshView {
     #[doc = "Tools whose changed definition was approved as Kaeso found it, on a server that\n\
         auto-approves tool changes."]
     pub auto_approved: Vec<String>,
-    #[doc = "Deprecated: `auto_approved` as 0.7.0 named it."]
+    #[doc = "Deprecated: `auto_approved` as 0.7.0 named it. Goes with 0.13.0."]
     #[schema(deprecated)]
     pub accepted: Vec<String>,
     #[doc = "How many tools the server no longer lists."]

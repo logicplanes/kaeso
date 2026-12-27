@@ -164,7 +164,7 @@ pub struct SecurityView {
         every address."]
     pub allowed_networks: Vec<String>,
     #[doc = "Deprecated: the built-in org role of SSO users without an invite,\n\
-        `custom` for a custom role; `null`: invite only."]
+        `custom` for a custom role; `null`: invite only. Goes with 0.13.0."]
     #[schema(deprecated)]
     pub sso_default_preset: Option<String>,
     #[doc = "The org role of SSO users without an invite; `null`: invite only."]
@@ -301,7 +301,7 @@ pub struct SsoRequest {
         only. Only a role whose rights the caller holds can be chosen."]
     #[schema(example = "developer")]
     pub default_role: Option<String>,
-    #[doc = "Deprecated: the built-in role; send `default_role` instead."]
+    #[doc = "Deprecated: the built-in role; send `default_role` instead. Goes with 0.13.0."]
     #[schema(deprecated)]
     pub default_preset: Option<String>,
     #[doc = "The name on the sign-in button, 1 to 50 characters, such as `Acme ID`.\n\

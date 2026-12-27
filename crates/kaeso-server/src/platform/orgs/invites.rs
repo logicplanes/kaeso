@@ -38,7 +38,7 @@ pub struct InviteProjectRole {
     pub project_id: ProjectId,
     #[doc = "The project role."]
     pub role: RoleRef,
-    #[doc = "Deprecated: the built-in role's name, `custom` for a custom role."]
+    #[doc = "Deprecated: the built-in role's name, `custom` for a custom role. Goes with 0.13.0."]
     #[schema(example = "developer", deprecated)]
     pub preset: String,
 }
@@ -53,7 +53,7 @@ pub struct InviteView {
     pub email: String,
     #[doc = "The org role they get."]
     pub role: Option<RoleRef>,
-    #[doc = "Deprecated: the org role's built-in name, `custom` for a custom role."]
+    #[doc = "Deprecated: the org role's built-in name, `custom` for a custom role. Goes with 0.13.0."]
     #[schema(example = "developer", deprecated)]
     pub preset: Option<String>,
     #[doc = "The projects they join besides the default project, with roles."]
@@ -138,7 +138,7 @@ pub struct InviteProjectRequest {
         role's id."]
     #[schema(example = "developer")]
     pub role: Option<String>,
-    #[doc = "Deprecated: the built-in project role; send `role` instead."]
+    #[doc = "Deprecated: the built-in project role; send `role` instead. Goes with 0.13.0."]
     #[schema(deprecated)]
     pub preset: Option<String>,
 }
@@ -155,7 +155,7 @@ pub struct InviteRequest {
         role whose rights the inviter holds; only owners invite owners."]
     #[schema(example = "developer")]
     pub role: Option<String>,
-    #[doc = "Deprecated: the built-in org role; send `role` instead."]
+    #[doc = "Deprecated: the built-in org role; send `role` instead. Goes with 0.13.0."]
     #[schema(deprecated)]
     pub preset: Option<String>,
     #[doc = "Projects to join, with project roles."]

@@ -225,7 +225,7 @@ Every organization member has one organization role, and every project member an
 | `GET orgs/{org}/rights/{right}/grantors` | `members.view` | Up to 10 active members who hold the right and may change rights, owners first. |
 | `GET orgs/{org}/projects/{project}/rights/{right}/grantors` | `project.members.view` | The same, for a right in this project. |
 
-Send a grant as `{"role": "developer", "rights_added": [], "rights_removed": []}`. `role` is a built-in role's name or a custom role's id; `preset` is its deprecated name. The answer carries `role` as `{id, kind, name}`, the effective `rights` and, for organization grants, `project_rights`. Invitations take `role` and `project_roles: [{project_id, role}]`, and the single sign-on setup takes `default_role`.
+Send a grant as `{"role": "developer", "rights_added": [], "rights_removed": []}`. `role` is a built-in role's name or a custom role's id; `preset` is its deprecated name, which 0.13.0 removes. The answer carries `role` as `{id, kind, name}`, the effective `rights` and, for organization grants, `project_rights`. Invitations take `role` and `project_roles: [{project_id, role}]`, and the single sign-on setup takes `default_role`.
 
 Every change of rights follows the [grant rules](../concepts/rights.md#grant-rules):
 

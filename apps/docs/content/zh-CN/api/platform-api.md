@@ -225,7 +225,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 | `GET orgs/{org}/rights/{right}/grantors` | `members.view` | 最多 10 位拥有该权限且可以更改权限的有效成员，所有者优先。 |
 | `GET orgs/{org}/projects/{project}/rights/{right}/grantors` | `project.members.view` | 同上，针对此项目中的权限。 |
 
-授权以 `{"role": "developer", "rights_added": [], "rights_removed": []}` 发送。`role` 是内置角色的名称或自定义角色的 ID；`preset` 是它已弃用的名称。响应包含 `{id, kind, name}` 形式的 `role`、有效的 `rights`，组织授权还包含 `project_rights`。邀请接受 `role` 和 `project_roles: [{project_id, role}]`，单点登录设置接受 `default_role`。
+授权以 `{"role": "developer", "rights_added": [], "rights_removed": []}` 发送。`role` 是内置角色的名称或自定义角色的 ID；`preset` 是它已弃用的名称，0.13.0 将移除它。响应包含 `{id, kind, name}` 形式的 `role`、有效的 `rights`，组织授权还包含 `project_rights`。邀请接受 `role` 和 `project_roles: [{project_id, role}]`，单点登录设置接受 `default_role`。
 
 每次更改权限都遵循[授权规则](../concepts/rights.md#授权规则)：
 
