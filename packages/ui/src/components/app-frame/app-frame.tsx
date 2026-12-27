@@ -60,7 +60,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneLead, phoneActions, band, bandStart = 0, phoneScreen, className },
   ref,
 ) {
-  const wide = useWide();
+  const wide = useWide(fill === "parent");
   const { railed, collapsed, setCollapsed, overlaid, peeking } = useSidebar();
   const card = useRef<HTMLElement | null>(null);
   const [navOpen, setNavOpen] = useState(false);
@@ -130,7 +130,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
       >
         <SkipLink target={mainId} />
         {/* In a small window the sheet draws it when asked, so a phone neither renders nor loads what it would hide. */}
-        {wide && <div className={cn("h-full", railed ? "flex" : "hidden lg:flex")}>{sidebar}</div>}
+        {wide && <div className={cn("h-full", railed ? "flex" : "hidden beside:flex")}>{sidebar}</div>}
         <PhoneBar
           banner={fill === "screen"}
           wordmark={wordmark}
@@ -249,7 +249,7 @@ function PhoneBar({
     </>
   );
   return (
-    <Bar data-phone-bar="" className={cn("shrink-0 bg-panel safe-area-bar", railed ? wide && "hidden" : "lg:hidden")}>
+    <Bar data-phone-bar="" className={cn("shrink-0 bg-panel safe-area-bar", railed ? wide && "hidden" : "beside:hidden")}>
       {band ? (
         // A desktop app's tabs take the bar's room; the organization's switcher stays in the navigation sheet.
         <div className={cn("mt-8 flex h-52 items-center px-gutter", wordmark ? "justify-between" : "justify-end")}>
@@ -457,7 +457,7 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
         }
       }}
       // In the bar its picture, not its box, stands on the gutter.
-      className={cn("max-lg:-ml-8", railed ? wide && !collapsed && "hidden" : cn("lg:hidden", collapsed && "lg:inline-flex"), className)}
+      className={cn("bar:-ml-8", railed ? wide && !collapsed && "hidden" : cn("beside:hidden", collapsed && "beside:inline-flex"), className)}
     />
   );
 });

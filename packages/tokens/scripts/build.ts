@@ -215,7 +215,7 @@ theme.push(
   "  --breakpoint-*: initial;",
   "  --breakpoint-sm: 640px;",
   "  --breakpoint-md: 768px;",
-  `  --breakpoint-lg: ${t.breakpoint.sidebar}px;`,
+  "  --breakpoint-lg: 1024px;",
   "  --breakpoint-xl: 1280px;",
 );
 theme.push("  --default-transition-duration: 120ms;", "  --default-transition-timing-function: var(--k-ease-standard);");

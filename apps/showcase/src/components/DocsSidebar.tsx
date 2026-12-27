@@ -1,11 +1,12 @@
 import type * as React from "react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import {
   useSidebar,
   Button,
   PortalContainer,
   Toaster,
+  PhoneNavPending,
   Sidebar,
   Segmented,
   ThemeProvider,
@@ -18,17 +19,24 @@ import {
   cn,
 } from "@logicplanes/kaeso-ui";
 import { useUiText } from "@logicplanes/kaeso-ui/i18n";
+import { useMediaQuery, usePhone } from "@logicplanes/kaeso-ui/utils";
+import { BESIDE } from "@kaeso-ui-src/hooks/use-compact";
 import { NavSheet } from "@kaeso-ui-src/components/app-frame/nav-sheet";
+import { watchKeyboard } from "@kaeso-ui-src/utils/keyboard";
+import { whenIdle } from "@kaeso-ui-src/utils/when-idle";
 import type { NavSection } from "~/lib/nav";
 import { DocsSearch } from "./DocsSearch";
 import { DocsLanguageMenu, DocsLocale, docsText, useDocsLang } from "~/lib/locale";
 import { localizedPath, pageOfPath } from "~/lib/languages";
 import { closedByHand, groupId, listPlaces, showCurrent, SIDEBAR_STORAGE_KEY, type ListKind } from "~/lib/places";
 
+// Only a phone loads it, before it is asked for. Without a network the list takes its place.
+const PhoneMenu = lazy(() => import("./PhoneMenu").catch(() => ({ default: (props: Omit<DocsNavProps, "kind">) => <DocsNav kind="sheet" {...props} /> })));
+
 const pageOf = (address: string) => pageOfPath(address).path;
 
 /** What the list shows of the page one is on. */
-interface Here {
+export interface Here {
   /** Without its language, so that changing it leaves everything where it is. */
   page: string;
   /** Counts the pages come to from outside the list, whose row then has to be in sight. */
@@ -73,12 +81,15 @@ export default function DocsSidebar({ sections, path }: { sections: NavSection[]
     let places: [Element, number][] = [];
     const onLeave = (e: DocumentEventMap["astro:before-swap"]) => {
       pressed = !!e.sourceElement?.closest("[data-docs-list]");
-      places = [...document.querySelectorAll("[data-docs-list]")].map((list) => [list, list.scrollTop]);
+      places = [...document.querySelectorAll("[data-docs-list], [data-site-nav-list]")].map((list) => [list, list.scrollTop]);
     };
     const onSwap = () => {
       for (const [list, top] of places) list.scrollTop = top;
       // At once, so that the row changes with the page and not a moment after it.
       flushSync(() => moved.current(pressed));
+      // The menu that stays open over another language gives the focus back to the button of the page it now stands over.
+      if (opener.current) opener.current = document.querySelector<HTMLElement>("[data-open-nav]");
+      opener.current?.setAttribute("aria-expanded", String(!!document.querySelector("[data-nav-sheet][role=dialog]")));
     };
     const onOpen = (e?: Event) => {
       e?.preventDefault();
@@ -118,10 +129,19 @@ export default function DocsSidebar({ sections, path }: { sections: NavSection[]
         <PortalContainer>
           <TooltipProvider>
             <Sidebar.Provider storageKey={SIDEBAR_STORAGE_KEY}>
-              <div className="hidden h-full lg:flex">
+              <div className="hidden h-full beside:flex">
                 <DocsNav kind="beside" {...list} />
               </div>
-              <DocsSheet navOpen={navOpen} setNavOpen={setNavOpen} returnFocus={opener}>
+              <DocsSheet
+                navOpen={navOpen}
+                setNavOpen={setNavOpen}
+                returnFocus={opener}
+                menu={
+                  <Suspense fallback={<MenuPending />}>
+                    <PhoneMenu {...list} foot={<Foot />} />
+                  </Suspense>
+                }
+              >
                 <DocsNav kind="sheet" {...list} />
               </DocsSheet>
               <Toaster />
@@ -136,7 +156,7 @@ export default function DocsSidebar({ sections, path }: { sections: NavSection[]
   );
 }
 
-interface DocsNavProps {
+export interface DocsNavProps {
   kind: ListKind;
   sections: NavSection[];
   here: Here;
@@ -184,8 +204,7 @@ function DocsNav({ kind, sections, here, onToggle, onSearch }: DocsNavProps) {
         ))}
       </Sidebar.Content>
       <Sidebar.Footer className="justify-between gap-8">
-        <ThemeSwitch />
-        <DocsLanguageMenu />
+        <Foot />
       </Sidebar.Footer>
     </Sidebar>
   );
@@ -251,6 +270,18 @@ function useListPlace(kind: ListKind, { page, arrivals }: Here) {
   }, [page, arrivals]);
   return ref;
 }
+
+function MenuPending() {
+  const { lang } = useDocsLang();
+  return <PhoneNavPending aria-label={docsText(lang, "Documentation")} brandHref={localizedPath(lang, "/")} brandLabel={docsText(lang, "Kaeso UI home")} />;
+}
+
+const Foot = () => (
+  <>
+    <ThemeSwitch />
+    <DocsLanguageMenu />
+  </>
+);
 
 function ThemeSwitch() {
   const t = useUiText();
@@ -321,7 +352,7 @@ function ExpandToggle() {
         }}
         className={cn(
           "k-expand fixed top-18 left-12 z-20 hidden size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
-          collapsed && "lg:inline-flex",
+          collapsed && "beside:inline-flex",
         )}
       >
         <Icon icon={icons.sidebar} size="sm" />
@@ -334,19 +365,36 @@ function DocsSheet({
   navOpen,
   setNavOpen,
   returnFocus,
+  menu,
   children,
 }: {
   navOpen: boolean;
   setNavOpen: (o: boolean) => void;
   returnFocus: React.RefObject<HTMLElement | null>;
+  /** What a phone shows in place of the sidebar. */
+  menu: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { peeking, setPeeking } = useSidebar();
+  const phone = usePhone();
+  // Known until it has closed, since only then the focus goes back: to the button that opened it, and nowhere after a peek.
+  const [asked, setAsked] = useState(false);
+  if ((navOpen || peeking) && asked !== navOpen) setAsked(navOpen);
+  // A window that becomes wide has the sidebar itself.
+  const beside = useMediaQuery(BESIDE);
+  useEffect(() => {
+    if (beside) setNavOpen(false);
+  }, [beside, setNavOpen]);
+  const [built, setBuilt] = useState(false);
+  useEffect(() => (phone ? whenIdle(() => setBuilt(true)) : undefined), [phone]);
+  useEffect(() => (phone ? watchKeyboard() : undefined), [phone]);
   return (
     <NavSheet
+      screen={phone}
+      built={phone && built}
       open={navOpen || peeking}
       peek={peeking && !navOpen}
-      {...(navOpen ? { returnFocus } : {})}
+      {...(asked ? { returnFocus } : {})}
       onOpenChange={(o) => {
         if (!o) {
           setNavOpen(false);
@@ -354,7 +402,7 @@ function DocsSheet({
         }
       }}
     >
-      {children}
+      {phone ? menu : children}
     </NavSheet>
   );
 }

@@ -25,6 +25,7 @@ export default defineConfig({
         "list-place.spec.ts",
         "nav-sheet.spec.ts",
         "open-parts.spec.ts",
+        "phone-menu.spec.ts",
         "phone-surfaces.spec.ts",
         "sidebar-collapse.spec.ts",
       ],

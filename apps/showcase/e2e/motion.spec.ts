@@ -18,7 +18,7 @@ test("the phone navigation follows a finger toward its edge, stays when the fing
   await open(page, "/");
   const toggle = page.locator("[data-open-nav]").first();
   await toggle.tap();
-  const sheet = page.locator("[data-nav-sheet]");
+  const sheet = page.locator("[data-nav-sheet][role=dialog]");
   await stands(sheet);
   const touch = await finger(page);
 

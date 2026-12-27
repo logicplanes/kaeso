@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "@tanstack/react-router";
 import { AppFrame, Sidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
+import { usePhone } from "@logicplanes/kaeso-ui/utils";
 import { homePath, type Locale } from "~/i18n/locales";
 import { useText } from "~/i18n/text";
 import type { NavGroup, SearchEntry } from "~/markdown/ast";
@@ -16,6 +17,7 @@ const SEARCH_PRELOAD_DELAY = 1500;
 
 export function DocsShell({ locale, nav, stars }: { locale: Locale; nav: NavGroup[]; stars: number | null }) {
   const t = useText();
+  const phone = usePhone();
   const searchOpen = useSearchOpen();
   const place = useListPlace(nav, useLocation({ select: (l) => l.pathname }));
   useEffect(() => {
@@ -46,7 +48,8 @@ export function DocsShell({ locale, nav, stars }: { locale: Locale; nav: NavGrou
     <TooltipProvider>
       <Sidebar.Provider storageKey={SIDEBAR_STORAGE_KEY}>
         <AppFrame
-          sidebar={<DocsSidebar nav={nav} stars={stars} place={place} />}
+          sidebar={<DocsSidebar nav={nav} stars={stars} place={place} phone={phone} />}
+          phoneScreen={phone}
           brandHref={homePath(locale)}
           brandLabel={t("site.home")}
           phoneActions={<SearchButton tooltip={false} />}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Avatar, PhoneNav, PhoneNavPending, icons, type IconData } from "@logicplanes/kaeso-ui";
+import { Avatar, Button, PhoneNav, PhoneNavPending, SiteNav, icons, type IconData, type SiteNavFamily } from "@logicplanes/kaeso-ui";
 import { members, org, projects } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
@@ -9,12 +9,12 @@ export const meta = {
     "An app's navigation on a phone, filling the screen: where one is, a search field, the pages of an area and, in the thumb's reach, the areas. The console uses it.",
   group: "Frame",
   entry: "phone-nav",
-  import: "PhoneNav, PhoneNavPending",
+  import: "PhoneNav, PhoneNavPending, SiteNav",
   keyboard: [["Escape", "Empties the search field, then closes the menu"]],
   a11y: [
     "The page one is on has aria-current=page; the area shown has aria-pressed.",
     "Every area keeps its name for screen readers where only its picture fits.",
-    "Rows, tiles and areas are at least 44px high.",
+    "Rows, tiles and areas are at least 44px high, the pages of a site 40px.",
   ],
 };
 
@@ -157,7 +157,42 @@ export const examples = [
     fn: "Pages",
     minHeight: 640,
   },
+  {
+    id: "site",
+    title: "On a site with many pages",
+    description: "The families fold, with the one of the current page open, and the field finds a page by its name in place. This site and the documentation use it.",
+    fn: "Site",
+    minHeight: 640,
+  },
 ];
+
+const pageNamed = (title: string) => ({ id: title, title, href: "#" });
+const pagesOf: SiteNavFamily[] = [
+  { id: "start", pages: ["Overview", "Installation", "Theming", "Changelog"].map(pageNamed) },
+  { id: "fields", title: "Fields", pages: ["Combobox", "DatePicker", "Input", "ModelPicker", "Select", "Slider", "Textarea"].map(pageNamed) },
+  { id: "tables", title: "Rows and tables", pages: ["DataTable", "KeyValue", "List", "Pagination"].map(pageNamed) },
+  { id: "layers", title: "Layers", pages: ["Dialog", "Menu", "Popover", "Sheet", "Tooltip"].map(pageNamed) },
+  { id: "messages", title: "Messages", pages: ["Banner", "Empty", "Toast"].map(pageNamed) },
+];
+
+export function Site() {
+  return (
+    <div className="h-560 w-360 max-w-full overflow-hidden rounded-frame shadow-frame">
+      <SiteNav
+        aria-label="Documentation"
+        brandHref="#"
+        search="Find a component"
+        families={pagesOf}
+        current="Select"
+        foot={
+          <Button variant="ghost" size="sm" leadingIcon={icons.language}>
+            English
+          </Button>
+        }
+      />
+    </div>
+  );
+}
 
 export function Pages() {
   return (
@@ -170,6 +205,29 @@ export function Pages() {
 export function States() {
   return (
     <>
+      <StateSection title="A site's pages as titles in one column">
+        <div className="h-560 w-320 overflow-hidden rounded-frame shadow-frame">
+          <SiteNav
+            aria-label="Guides"
+            pages="titles"
+            search="Find a page"
+            current="keys"
+            families={[
+              { id: "start", pages: [pageNamed("Introduction"), { ...pageNamed("Changelog"), external: true }] },
+              {
+                id: "guides",
+                title: "Guides",
+                pages: [
+                  pageNamed("Send your first request"),
+                  { ...pageNamed("Rotate a provider's key without losing a single request"), id: "keys" },
+                  { ...pageNamed("Limits per key"), depth: 1 },
+                ],
+              },
+              { id: "api", title: "API", pages: [pageNamed("Errors")] },
+            ]}
+          />
+        </div>
+      </StateSection>
       <StateSection title="Places as rows, long German names, and loading">
         <div className="flex flex-wrap items-start gap-24">
           <div className="h-560 w-320 overflow-hidden rounded-frame shadow-frame">

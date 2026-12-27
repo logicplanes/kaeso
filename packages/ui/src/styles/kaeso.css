@@ -37,13 +37,20 @@
 /* A phone held upright, where menus, pickers and dialogs rise from the foot of the screen; elsewhere they are the ordinary ones. */
 @custom-variant foot (@media (pointer: coarse) and (max-width: 639px));
 /* What stands beside the page: its sidebar (`beside`), or nothing, and then its header is the bar that opens the navigation
-   (`bar`). A frame whose sidebar has a rail says so itself (`data-frame-nav`); any other goes by its window's width. */
+   (`bar`). A frame whose sidebar has a rail says so itself (`data-frame-nav`); any other goes by its window's
+   width, and on a phone held sideways it stands beside nothing (BESIDE in hooks/use-compact.ts).
+   A frame that is only a part of the page (`parent`) has less room than its window, and needs 1024px of that. */
 @custom-variant bar {
   &:where([data-frame-nav="phone"], [data-frame-nav="phone"] *) {
     @slot;
   }
+  @media (width < 48rem), (height < 480px) and (pointer: coarse), (height < 480px) and (pointer: none) {
+    &:where(:not([data-frame-nav], [data-frame-nav] *, [data-app-frame="parent"], [data-app-frame="parent"] *)) {
+      @slot;
+    }
+  }
   @media (width < 64rem) {
-    &:where(:not([data-frame-nav], [data-frame-nav] *)) {
+    &:where([data-app-frame="parent"], [data-app-frame="parent"] *):where(:not([data-frame-nav], [data-frame-nav] *)) {
       @slot;
     }
   }
@@ -52,8 +59,13 @@
   &:where([data-frame-nav="sidebar"], [data-frame-nav="sidebar"] *) {
     @slot;
   }
+  @media (width >= 48rem) and (height >= 480px), (width >= 48rem) and (pointer: fine) {
+    &:where(:not([data-frame-nav], [data-frame-nav] *, [data-app-frame="parent"], [data-app-frame="parent"] *)) {
+      @slot;
+    }
+  }
   @media (width >= 64rem) {
-    &:where(:not([data-frame-nav], [data-frame-nav] *)) {
+    &:where([data-app-frame="parent"], [data-app-frame="parent"] *):where(:not([data-frame-nav], [data-frame-nav] *)) {
       @slot;
     }
   }
@@ -677,7 +689,7 @@
   forced-color-adjust: none;
 }
 
-/* A page's header: one 52px line. Under 1024px it is the page's one bar, 48px: the title over the place it belongs to. */
+/* A page's header: one 52px line. Without a sidebar beside it, it is the page's one bar, 48px: the title over the place it belongs to. */
 @utility page-head {
   @apply h-52 min-h-48 gap-12;
   @variant bar {
@@ -1442,7 +1454,7 @@
     border-radius: var(--k-radius-panel);
     box-shadow: var(--k-shadow-panel);
   }
-  @media (width >= 64rem) {
+  @variant beside {
     [data-app-frame]:not(:has(.sidebar-motion:not([data-collapsed]))) > & {
       margin-left: 8px;
     }
@@ -2870,6 +2882,11 @@
   &[data-ending-style] {
     transform: translateX(-100%);
     box-shadow: none;
+  }
+  /* A site's menu has names enough for the whole width of a phone held sideways, too. */
+  &:has([data-site-nav]) {
+    max-width: none;
+    padding-right: env(safe-area-inset-right, 0px);
   }
   /* The keyboard leaves it the part of the screen above, and the search's results need all of that. */
   :root[data-k-keyboard] & {

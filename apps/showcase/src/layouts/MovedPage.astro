@@ -13,7 +13,7 @@ const href = localizedPath(lang, target ? `/components/${target.slug}` : "/");
 ---
 
 <Shell title={page.title} description={page.moved?.says} path={`/components/${page.slug}`} movedTo={href}>
-  <article class="mx-auto flex w-full max-w-960 flex-col gap-12 px-24 pt-48 pb-96 md:px-40">
+  <article class="mx-auto flex w-full max-w-960 flex-col gap-12 px-gutter pt-48 pb-96 md:px-40">
     <h1 class="text-title-lg font-semibold text-fg text-balance">{page.title}</h1>
     <p class="max-w-prose text-body-lg font-regular text-fg-secondary text-pretty">{docsText(lang, page.moved?.says ?? "")}</p>
     <p class="text-body">

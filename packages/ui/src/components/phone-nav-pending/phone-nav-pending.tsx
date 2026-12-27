@@ -1,6 +1,6 @@
 import { forwardRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { PhoneNavHead, PhoneNavLoading } from "../phone-nav/phone-nav-head.js";
+import { PhoneNavHead, PhoneNavLoading, SiteNavHead } from "../phone-nav/phone-nav-head.js";
 
 // A component of its own, so it is there before the menu's code is, or when that can't be loaded.
 export const KAESO_PHONE_NAV_PENDING_VARIANTS = {
@@ -12,20 +12,27 @@ export interface PhoneNavPendingProps {
   "aria-label": string;
   /** Why there is no menu, once it couldn't be loaded; rows that load stand there until then. */
   children?: ReactNode | undefined;
+  /** In place of a `SiteNav`: where its wordmark leads. */
+  brandHref?: string | undefined;
+  brandLabel?: string | undefined;
   className?: string | undefined;
 }
 
 /** What a phone's navigation shows while its `PhoneNav` loads, with the button that closes it. */
-export const PhoneNavPending = forwardRef<HTMLElement, PhoneNavPendingProps>(function PhoneNavPending({ children, className, ...props }, ref) {
+export const PhoneNavPending = forwardRef<HTMLElement, PhoneNavPendingProps>(function PhoneNavPending(
+  { children, brandHref, brandLabel, className, ...props },
+  ref,
+) {
   return (
     <nav
       ref={ref}
       data-phone-nav=""
+      {...(brandHref ? { "data-site-nav": "" } : {})}
       data-sidebar-root=""
       className={cn("flex flex-col bg-panel text-fg", KAESO_PHONE_NAV_PENDING_VARIANTS.size.md.classes, className)}
       {...props}
     >
-      <PhoneNavHead />
+      {brandHref ? <SiteNavHead href={brandHref} label={brandLabel} /> : <PhoneNavHead />}
       {children ? (
         <p role="alert" className="px-16 py-12 text-body-lg text-fg-secondary">
           {children}

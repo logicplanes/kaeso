@@ -516,4 +516,4 @@ export const dashboard = {
   figures: 640,
 } as const;
 
-export const breakpoint = { sidebar: 1024 } as const;
+export const breakpoint = { sidebar: 768 } as const;

@@ -178,7 +178,7 @@ test.describe("peek", () => {
 });
 
 test.describe("narrow layout", () => {
-  test.use({ viewport: { width: 900, height: 800 } });
+  test.use({ viewport: { width: 760, height: 800 } });
 
   test("with the sidebar collapsed, the menu button is there and opens the navigation", async ({ page }) => {
     await page.addInitScript((key) => localStorage.setItem(key, "true"), STORED);

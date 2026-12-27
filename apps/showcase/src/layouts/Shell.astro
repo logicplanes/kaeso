@@ -3,7 +3,8 @@ import Base from "./Base.astro";
 import DocsSidebar from "~/components/DocsSidebar";
 import LegalLinks from "~/components/LegalLinks";
 import { sections } from "~/lib/nav";
-import { Icon, icons, Logo } from "@logicplanes/kaeso-ui";
+import { Icon, icons } from "@logicplanes/kaeso-ui";
+import { BrandWordmark } from "@kaeso-ui-src/components/sidebar/sidebar-state";
 import { docsText } from "~/lib/locale";
 import { docsLangOf, localizedPath } from "~/lib/languages";
 import { listPlaceScript, readingPlaceScript } from "~/lib/places";
@@ -15,7 +16,6 @@ interface Props {
   movedTo?: string;
 }
 const { title, description, path, notFound = false, movedTo } = Astro.props;
-const NavWordmark = Logo.Wordmark;
 const lang = docsLangOf(Astro.params.lang);
 const t = (s: string) => docsText(lang, s);
 const nav = sections(lang);
@@ -23,15 +23,13 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
 ---
 
 <Base title={title} description={description} path={path} notFound={notFound} movedTo={movedTo}>
-  <div class="isolate flex h-dvh w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row">
+  <div class="isolate flex h-dvh w-full flex-col overflow-hidden bg-panel text-fg beside:flex-row">
     <DocsSidebar client:load transition:persist="docs-sidebar" sections={nav} path={here} />
     <script is:inline set:html={listPlaceScript(nav.map((s) => s.title))} />
-    <header class="shrink-0 bg-panel safe-area-bar lg:hidden">
-      <div class="mt-8 flex h-52 items-center justify-between pr-20 pl-28">
-        <a href={localizedPath(lang, "/")} aria-label={t("Kaeso UI home")} class="-mx-4 flex h-32 items-center rounded-code px-4 text-fg focus-ring">
-          <NavWordmark size="nav" decorative />
-        </a>
-        <span class="flex items-center">
+    <header class="shrink-0 bg-panel safe-area-bar beside:hidden">
+      <div class="phone-bar-line">
+        <BrandWordmark href={localizedPath(lang, "/")} label={t("Kaeso UI home")} />
+        <span>
           <button
             type="button"
             data-open-search
@@ -49,16 +47,16 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
             aria-expanded="false"
             class="inline-flex size-32 cursor-pointer items-center justify-center rounded-pill material-ghost transition-control focus-ring"
           >
-            <Icon icon={icons.sidebar} size="sm" />
+            <Icon icon={icons.menu} size="sm" />
           </button>
         </span>
       </div>
     </header>
-    <main data-sidebar-follows class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel safe-area-panel lg:pt-8">
+    <main data-sidebar-follows class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel safe-area-panel beside:pt-8">
       <div id="k-panel" class="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet">
         <div class="flex min-h-full flex-col">
           <slot />
-          <footer class="mt-auto px-24 pt-64 pb-24">
+          <footer class="mt-auto px-gutter pt-64 pb-24">
             <LegalLinks />
           </footer>
         </div>

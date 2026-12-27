@@ -75,7 +75,7 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
       data-sidebar-root=""
       className={cn(
         "relative flex h-full shrink-0 flex-col text-fg",
-        floating ? "bg-panel" : "bg-panel lg:bg-chrome",
+        floating ? "bg-panel" : "bg-panel beside:bg-chrome",
         rail ? KAESO_SIDEBAR_VARIANTS.mode.rail.classes : KAESO_SIDEBAR_VARIANTS.mode.expanded.classes,
         className,
       )}
@@ -357,7 +357,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
       <Collapsible.Trigger
         className={cn(
           DISCLOSURE_TRIGGER,
-          "h-32 rounded-sidebar px-16 text-caption font-medium text-fg-tertiary hover:bg-fill-2 hover:text-fg active:bg-fill-3 coarse:h-44",
+          "h-32 rounded-sidebar px-16 text-caption font-medium text-fg-tertiary hover:bg-fill-2 hover:text-fg active:bg-fill-3 coarse:h-36",
         )}
       >
         <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -402,7 +402,7 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
     if (sheet && !sheet.peek && !href && !e.defaultPrevented) sheet.close();
   };
   const classes = cn(
-    "group/si flex h-32 w-full min-w-0 cursor-pointer items-center gap-10 rounded-sidebar px-16 text-left text-small font-medium transition-control focus-ring-inset coarse:h-44",
+    "group/si flex h-32 w-full min-w-0 cursor-pointer items-center gap-10 rounded-sidebar px-16 text-left text-small font-medium transition-control focus-ring-inset coarse:h-36",
     active ? KAESO_SIDEBAR_VARIANTS.item.active.classes : KAESO_SIDEBAR_VARIANTS.item.default.classes,
     !rail && DEPTH[depth],
     rail && "justify-center px-0",
@@ -457,7 +457,7 @@ const Loading = forwardRef<HTMLDivElement, { rows?: number | undefined }>(functi
   return (
     <div ref={ref} role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy className="flex flex-col gap-1">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-32 items-center gap-10 px-16 coarse:h-44">
+        <div key={i} className="flex h-32 items-center gap-10 px-16 coarse:h-36">
           <Skeleton className="size-16 rounded-pill" />
           <Skeleton className="h-12 rounded-pill" style={{ width: `${48 + ((i * 37) % 40)}%` }} />
         </div>

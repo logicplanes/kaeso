@@ -23,7 +23,7 @@ export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage
   return (
     <AppFrame.Body ref={body} className="relative">
       <AppFrame.MenuButton className="absolute top-10 left-12 z-10" />
-      <div className="mx-24 mt-24 mb-96 flex justify-center gap-64 md:mx-40 lg:mt-64">
+      <div className="mx-16 mt-24 mb-96 flex justify-center gap-64 sm:mx-24 md:mx-40 beside:mt-64">
         <article className="max-w-640 min-w-0 flex-1">
           <header className="flex flex-col gap-12">
             <Text as="h1" variant="display" weight="semibold" className="text-balance wrap-break-word">

@@ -3,6 +3,8 @@ import { useUiText } from "../../i18n/context.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
 import { SidebarSheetContext, useNavigationSheet } from "../sidebar/sidebar-context.js";
+import { Button } from "../button/button.js";
+import { BrandWordmark, type BrandWordmarkProps } from "../sidebar/sidebar-state.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 
 /** The menu's first line: what closes it, where the button that opened it stands, and the place beside it. */
@@ -25,6 +27,29 @@ export const PhoneNavHead = forwardRef<HTMLElement, { children?: ReactNode | und
   );
 });
 PhoneNavHead.displayName = "PhoneNavHead";
+
+/** A site's: the page's own bar, so that the cross stands where the button was that opened the menu. */
+export const SiteNavHead = forwardRef<HTMLElement, BrandWordmarkProps>(function SiteNavHead(brand, ref) {
+  const t = useUiText();
+  const sheet = useNavigationSheet();
+  return (
+    <header ref={ref} className="phone-bar-line shrink-0">
+      <BrandWordmark {...brand} />
+      <span>
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={icons.close}
+          aria-label={t("sidebar.closeNavigation", "Close navigation")}
+          tooltip={false}
+          data-sidebar-collapse=""
+          onClick={sheet.close}
+        />
+      </span>
+    </header>
+  );
+});
+SiteNavHead.displayName = "SiteNavHead";
 
 export const PhoneNavLoading = forwardRef<HTMLLIElement, { rows: number }>(function PhoneNavLoading({ rows }, ref) {
   const t = useUiText();

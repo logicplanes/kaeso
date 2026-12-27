@@ -11,7 +11,7 @@ const { title, description, toc, wide = false } = Astro.props;
 const lang = docsLangOf(Astro.params.lang);
 ---
 
-<div class="mx-auto flex w-full max-w-docs gap-48 px-24 pt-40 pb-96 md:px-40">
+<div class="mx-auto flex w-full max-w-docs gap-48 px-gutter pt-40 pb-96 md:px-40">
   <article class="min-w-0 flex-1">
     <header class="flex flex-col gap-12">
       <h1 class="text-title-lg font-semibold text-fg text-balance">{title}</h1>

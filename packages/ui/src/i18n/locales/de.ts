@@ -496,6 +496,7 @@ const de: Readonly<Record<string, string>> = {
   "sidebar.rowMenu": "Mehr zu {name}",
   "sidebar.switchOrOpenSettings": "Wechseln oder Einstellungen öffnen",
   "sidebar.switchPlace": "Projekt wechseln",
+  "siteNav.nothing": "Keine Seite mit diesem Namen",
   "skeleton.loading": "Wird geladen",
   "slider.rangeEnd": "Bereichsende: {value}",
   "slider.rangeStart": "Bereichsanfang: {value}",

@@ -3,6 +3,7 @@ export const en = {
   "site.home": "Kaeso documentation home",
   "site.navigation": "Documentation",
   "nav.introduction": "Introduction",
+  "nav.find": "Find a page",
   "nav.changelog": "Changelog",
   "nav.star": "Star on GitHub",
   "nav.overview": "Overview",

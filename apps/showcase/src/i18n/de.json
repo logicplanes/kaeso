@@ -1307,5 +1307,7 @@
   "ClientButton is deprecated: the next minor release removes it. A client's logo stands in an ordinary round Button, with its name in the tooltip.": "ClientButton ist veraltet: Das nächste Minor-Release entfernt die Komponente. Das Logo eines Clients steht in einem gewöhnlichen runden Button, sein Name im Tooltip.",
   "DialogScope draws nothing. It stands around the component that holds a Dialog, so that every opening starts afresh.": "DialogScope zeichnet nichts. Es steht um die Komponente, die einen Dialog hält, damit jedes Öffnen von vorn beginnt.",
   "ScrollArea is a helper inside other components, for a box with a height of its own. A wide table scrolls sideways by itself.": "ScrollArea ist ein Helfer in anderen Komponenten, für einen Kasten mit eigener Höhe. Eine breite Tabelle scrollt von selbst seitwärts.",
-  "A key shown once; the next opening starts afresh": "Ein Schlüssel, einmal gezeigt; das nächste Öffnen beginnt von vorn"
+  "A key shown once; the next opening starts afresh": "Ein Schlüssel, einmal gezeigt; das nächste Öffnen beginnt von vorn",
+  "On a site with many pages": "Auf einer Website mit vielen Seiten",
+  "The families fold, with the one of the current page open, and the field finds a page by its name in place. This site and the documentation use it.": "Die Gruppen lassen sich zuklappen, die der aktuellen Seite ist offen, und das Feld findet eine Seite an Ort und Stelle nach ihrem Namen. Diese Website und die Dokumentation verwenden es."
 }

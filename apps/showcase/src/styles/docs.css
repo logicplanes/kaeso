@@ -133,8 +133,8 @@
   }
 }
 
-@media (min-width: 1024px) {
-  html[data-sidebar-collapsed] .k-bar {
+html[data-sidebar-collapsed] .k-bar {
+  @variant beside {
     padding-left: 56px;
   }
 }

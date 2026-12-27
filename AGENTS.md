@@ -163,7 +163,7 @@ By area, the check and what proves it:
 Every pull request that changes what people see, in the console, the UI library, the docs site, the apps or emails, carries a table of pictures before and after:
 
 - light and dark;
-- phone (390 × 844) and desktop (1440 × 900), and 1024 × 768, where the sidebar appears, when the layout changes there;
+- phone (390 × 844) and desktop (1440 × 900), and 768 × 1024, where the sidebar appears, when the layout changes there;
 - English, and German and Simplified Chinese wherever words change or length matters;
 - WebKit, the engine of the app for Mac, and Chromium too where layout or motion differs.
 
