@@ -14,7 +14,6 @@ export * from "./components/visually-hidden/index.js";
 export * from "./components/scroll-area/index.js";
 export * from "./components/loader/index.js";
 export * from "./components/button/index.js";
-export * from "./components/button-group/index.js";
 export * from "./components/copy-button/index.js";
 export { useCopy } from "./hooks/use-copy.js";
 export { useTruncated } from "./hooks/use-truncated.js";
