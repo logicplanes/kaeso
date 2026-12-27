@@ -26,16 +26,6 @@ export const docs = {
       client: "Which client it is; `cursor` is Grok Build, formerly Cursor.",
     },
   },
-  ConversationView: {
-    description:
-      "Deprecated: the next minor release removes it. A model conversation from a request log: role captions, prose, tool calls and results, reasoning, images, refusals. Inline images show; remote ones are links, so viewing a log never fetches them.",
-    props: {
-      density: "How much room each message gets.",
-      footer: "Content after the last message, such as a composer.",
-      markdown: "Draws text, reasoning and prose tool results as Markdown (safe: raw HTML stays text). The renderer loads the first time it is needed.",
-      messages: "The conversation, message by message.",
-    },
-  },
   EffectiveAccess: {
     description:
       'What someone can do, at a glance: a row per group with the granted rights in words ("Every right", "None", or their names) and how many of the group\'s rights that is, under the roles it comes from; groups with nothing granted share one "No rights" row. A role chip with more to say has a dotted underline and says it in a tooltip. The detail, with a source per right, is RightsMatrix in read-only mode.',

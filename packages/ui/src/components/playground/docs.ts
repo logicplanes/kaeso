@@ -207,7 +207,7 @@ export const docs = {
   },
   Reasoning: {
     description:
-      "Used inside Kaeso; no component to choose. A model's reasoning behind a quiet disclosure, closed by default: “Thought for 4.2 s” when it is done, or “Thinking” with the latest line beside it while it streams. The Playground and the request log (ConversationView) show reasoning with it.",
+      "Used inside Kaeso; no component to choose. A model's reasoning behind a quiet disclosure, closed by default: “Thought for 4.2 s” when it is done, or “Thinking” with the latest line beside it while it streams. The Playground and the request log show reasoning with it.",
     props: {
       children: "What the open disclosure shows in place of `text`, such as why the reasoning can't be shown.",
       defaultOpen: "Whether it starts open.",

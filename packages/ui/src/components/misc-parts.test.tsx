@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { Label } from "./label/label.js";
 import { Heading } from "./heading/heading.js";
 import { Timeline } from "./timeline/timeline.js";
 import { ScrollArea } from "./scroll-area/scroll-area.js";
 import { Skeleton } from "./skeleton/skeleton.js";
-import { ConversationView } from "./kaeso/conversation.js";
 import { devWarn, warnControlled, warnMissingName, warnStylingClassName } from "../utils/dev.js";
 import { resolveVariant } from "../utils/variants.js";
 
@@ -49,53 +48,6 @@ describe("small parts", () => {
     expect(screen.getByTestId("lines").children).toHaveLength(3);
     expect(screen.getByTestId("lines").lastElementChild).toHaveClass("w-3/5");
     expect(screen.getByTestId("one").firstElementChild).toHaveClass("w-full");
-  });
-});
-
-describe("ConversationView blocks", () => {
-  it("shows every kind of block", async () => {
-    render(
-      <ConversationView
-        markdown
-        messages={[
-          { role: "system", content: "You are the checkout assistant." },
-          {
-            role: "assistant",
-            content: [
-              { type: "reasoning", text: "Thinking about **refunds**." },
-              { type: "reasoning", text: "", redacted: true },
-              { type: "tool_call", id: "call_1", name: "lookup_order", arguments: { id: "o_42" } },
-              { type: "tool_result", tool_call_id: "call_1", content: '{"status":"shipped"}' },
-              { type: "tool_result", content: "Plain **markdown** result", is_error: true },
-              { type: "tool_result", content: [{ type: "text", text: "Nested" }] },
-              { type: "image", src: "https://kaeso.app/receipt.png", alt: "Receipt" },
-              { type: "image", src: "data:image/png;base64,AAAA" },
-              { type: "image", media_type: "image/png" },
-              { type: "image", src: "javascript:alert(1)" },
-              { type: "document", name: "invoice.pdf" },
-              { type: "document" },
-              { type: "refusal", text: "I can't share card numbers." },
-            ],
-          },
-        ]}
-      />,
-    );
-    expect(screen.getByText("lookup_order")).toBeInTheDocument();
-    expect(screen.getByText('"shipped"')).toBeInTheDocument();
-    expect(screen.getByText("Error")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Image from kaeso\.app/ })).toHaveAttribute("href", "https://kaeso.app/receipt.png");
-    expect(screen.queryByRole("img", { name: "Receipt" })).toBeNull();
-    expect(screen.getByRole("img", { name: "Image input" })).toBeInTheDocument();
-    expect(screen.getByText("invoice.pdf")).toBeInTheDocument();
-    expect(screen.getByText("Document")).toBeInTheDocument();
-    expect(screen.getByText("The model refused.")).toBeInTheDocument();
-    expect(screen.getByText("Redacted by the provider")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText("Nested")).toBeInTheDocument());
-  });
-
-  it("shows tool results as text without markdown", () => {
-    render(<ConversationView messages={[{ role: "tool", content: [{ type: "tool_result", content: "not json [" }] }]} />);
-    expect(screen.getByText("not json [").tagName).toBe("PRE");
   });
 });
 

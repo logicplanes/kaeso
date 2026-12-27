@@ -28,7 +28,7 @@ for (const file of readdirSync(resolve(src, "icons/drawings"))) entries[`icons/$
 for (const name of dirs(resolve(src, "components"))) {
   if (existsSync(resolve(src, "components", name, "index.ts"))) entries[`components/${name}`] = resolve(src, "components", name, "index.ts");
 }
-for (const file of ["identity", "moments", "usage", "conversation", "rights"]) {
+for (const file of ["identity", "moments", "usage", "rights"]) {
   entries[`components/kaeso/${file}`] = resolve(src, "components/kaeso", `${file}.tsx`);
 }
 entries["components/kaeso/brands"] = resolve(src, "components/kaeso/brands.ts");

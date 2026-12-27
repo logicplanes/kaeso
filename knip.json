@@ -14,7 +14,7 @@
     "packages/ui": {
       "entry": [
         "src/components/*/index.ts",
-        "src/components/kaeso/{identity,moments,usage,conversation,rights}.tsx",
+        "src/components/kaeso/{identity,moments,usage,rights}.tsx",
         "src/components/charts/{timeseries,bar,sparkline,donut,heatmap,gauge,sankey}.tsx",
         "scripts/*.mjs",
         "src/component-docs.ts",

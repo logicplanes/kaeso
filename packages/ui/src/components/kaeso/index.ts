@@ -33,8 +33,7 @@ export {
   UsageBreakdown,
 } from "./usage.js";
 export type { LimitKind, LimitMeterProps } from "./usage.js";
-export { ConversationView, KAESO_CONVERSATION_DEFAULT_VARIANTS, KAESO_CONVERSATION_VARIANTS } from "./conversation.js";
-export type { ContentBlock, ConversationMessage, ConversationViewProps } from "./conversation.js";
+export type { ContentBlock, ConversationMessage } from "./conversation.js";
 export { KAESO_RIGHTS_MATRIX_DEFAULT_VARIANTS, KAESO_RIGHTS_MATRIX_VARIANTS, RightsMatrix } from "./rights.js";
 export type { Right, RightSource, RightsGroup, RightsMatrixProps } from "./rights.js";
 export type { RightChange } from "./rights-logic.js";

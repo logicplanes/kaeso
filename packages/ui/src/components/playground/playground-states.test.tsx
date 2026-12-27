@@ -8,7 +8,6 @@ import { ResponseView, UserMessage, type ResponseStatus } from "./response-view.
 import { ResponseMetrics } from "./response-metrics.js";
 import { Reasoning } from "./reasoning.js";
 import { ParameterPanel } from "./parameter-panel.js";
-import { ConversationView } from "../kaeso/conversation.js";
 
 function Chat({ onStop }: { onStop?: () => void }) {
   const [streaming, setStreaming] = useState(false);
@@ -303,7 +302,7 @@ describe("ResponseMetrics room and money", () => {
   });
 });
 
-describe("Reasoning and the request log share one disclosure", () => {
+describe("Reasoning's disclosure", () => {
   it("shows the latest line without its Markdown marks, and leaves every other sign in it", () => {
     const { rerender } = render(<Reasoning live text={"**Plan**\n\nOrder #4471 hit `max_output_tokens`, *twice*."} />);
     const row = () => screen.getByRole("button").textContent;
@@ -319,21 +318,6 @@ describe("Reasoning and the request log share one disclosure", () => {
     const trigger = screen.getByRole("button", { name: /Thought for 4\.2 s/ });
     expect(trigger.firstElementChild?.tagName.toLowerCase()).toBe("svg");
     expect(trigger).toHaveClass("h-32", "coarse:h-44", "rounded-pill");
-  });
-
-  it("draws the request log's reasoning with the same trigger", async () => {
-    render(<ConversationView messages={[{ role: "assistant", content: [{ type: "reasoning", text: "", redacted: true }] }]} />);
-    const trigger = screen.getByRole("button", { name: /Reasoning/ });
-    expect(trigger).toHaveClass("h-32", "coarse:h-44", "rounded-pill");
-    expect(trigger).toHaveTextContent("ReasoningRedacted by the provider");
-    await userEvent.click(trigger);
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("The provider returned this reasoning in encrypted form.")).toBeVisible();
-  });
-
-  it("says when a request has no messages", () => {
-    render(<ConversationView messages={[]} />);
-    expect(screen.getByText("This request has no messages.")).toBeInTheDocument();
   });
 });
 
