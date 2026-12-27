@@ -124,7 +124,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
       }
     >
       <Tabs
-        className="mt-16"
+        className="beside:mt-16"
         value={search.tab ?? "users"}
         onValueChange={(next) => void navigate({ to: "/settings/instance/users", search: next === "invites" ? { tab: "invites" } : {}, replace: true })}
       >

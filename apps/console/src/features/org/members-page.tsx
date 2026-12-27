@@ -73,7 +73,7 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
       }
     >
       <Tabs
-        className="mt-16"
+        className="beside:mt-16"
         value={tab}
         onValueChange={(next) =>
           void navigate({

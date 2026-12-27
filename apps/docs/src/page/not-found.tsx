@@ -9,8 +9,8 @@ export function NotFound() {
   const locale = useSiteLocale();
   usePageTitle(t("notFound.title"));
   return (
-    <AppFrame.Body className="relative flex flex-col">
-      <AppFrame.MenuButton className="absolute top-10 left-12 z-10" />
+    <AppFrame.Body className="flex flex-col">
+      <AppFrame.MenuButton floating />
       <VisuallyHidden>
         <h1>{t("notFound.title")}</h1>
       </VisuallyHidden>

@@ -162,6 +162,10 @@ html[data-sidebar-collapsed] .k-bar {
   @variant beside {
     padding-left: 56px;
   }
+  /* The page stands 8px inside the window on this side too, as in an AppFrame. */
+  html[data-sidebar-collapsed] .frame-ground > .frame-panel {
+    margin-left: 8px;
+  }
 }
 
 /* An icon the arrow keys lead to keeps room over and under it, away from the page's edge. */

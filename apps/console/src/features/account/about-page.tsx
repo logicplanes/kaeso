@@ -79,21 +79,23 @@ export function AboutPage() {
     // AppFrame.Settings' header would stand above the wordmark; beside the sidebar the page keeps its h1 for assistive technology only.
     <>
       {bar && <PageHeader start={<AppFrame.MenuButton />} title={title} />}
-      <AppFrame.Body padding="page" className="relative">
-        {!bar && <AppFrame.MenuButton className="absolute top-10 left-gutter z-10" />}
+      <AppFrame.Body>
+        {!bar && <AppFrame.MenuButton floating />}
         {!bar && <h1 className="sr-only">{title}</h1>}
-        <div className="mx-auto mb-48 flex w-full max-w-560 flex-col">
-          <Identity news={answered ? news.data : undefined} />
-          {!answered ? (
-            <Skeleton shape="line" announce className="mx-auto mt-56 w-120" />
-          ) : (
-            <>
-              {!news.data && <Failed query={news} title={t("account.about.failed", "The running version couldn't load")} />}
-              <Details news={news.data} installedWith={admin ? (updates.data?.installed_with ?? null) : undefined} />
-              {admin && <Updates query={updates} />}
-              <Colophon />
-            </>
-          )}
+        <div className="mx-gutter mt-16 mb-96">
+          <div className="mx-auto flex w-full max-w-560 flex-col">
+            <Identity news={answered ? news.data : undefined} />
+            {!answered ? (
+              <Skeleton shape="line" announce className="mx-auto mt-56 w-120" />
+            ) : (
+              <>
+                {!news.data && <Failed query={news} title={t("account.about.failed", "The running version couldn't load")} />}
+                <Details news={news.data} installedWith={admin ? (updates.data?.installed_with ?? null) : undefined} />
+                {admin && <Updates query={updates} />}
+                <Colophon />
+              </>
+            )}
+          </div>
         </div>
       </AppFrame.Body>
     </>

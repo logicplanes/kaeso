@@ -21,8 +21,8 @@ export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage
   const examples = useMemo(() => usesAddress(content.blocks), [content.blocks]);
   const blocks = useMemo(() => (address && examples ? withAddress(content.blocks, address) : content.blocks), [content.blocks, address, examples]);
   return (
-    <AppFrame.Body ref={body} className="relative">
-      <AppFrame.MenuButton className="absolute top-10 left-12 z-10" />
+    <AppFrame.Body ref={body}>
+      <AppFrame.MenuButton floating />
       <div className="mx-16 mt-24 mb-96 flex justify-center gap-64 sm:mx-24 md:mx-40 beside:mt-64">
         <article className="max-w-640 min-w-0 flex-1">
           <header className="flex flex-col gap-12">

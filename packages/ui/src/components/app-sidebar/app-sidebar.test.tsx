@@ -327,6 +327,9 @@ describe("AppSidebar's rail and panel", () => {
       expect(panel()).toHaveTextContent("Its settings");
       expect(panelWidth()).toBe(248);
       expect(within(nav()).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "true");
+      // Whose pages these are is marked as under the pointer; where the page is, one step more.
+      expect(within(nav()).getByRole("link", { name: "Settings" })).toHaveClass("bg-fill-2");
+      expect(within(nav()).getByRole("link", { name: "Home" })).toHaveClass("bg-fill-3");
       send(within(nav()).getByRole("link", { name: "Home" }), "pointermove");
       act(() => vi.advanceTimersByTime(130));
       expect(panel()).toHaveTextContent("Northwind Labs");

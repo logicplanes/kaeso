@@ -1,4 +1,4 @@
-import { forwardRef, useMemo, useState } from "react";
+import { forwardRef, useMemo, useState, type ReactNode } from "react";
 import {
   AppFrame,
   AppSidebar,
@@ -6,20 +6,23 @@ import {
   AppSidebarSectionAction,
   Avatar,
   Badge,
+  Empty,
   LinkProvider,
+  List,
   Menu,
   PageHeader,
   icons,
+  useSidebar,
   type IconData,
   type LinkComponentProps,
 } from "@logicplanes/kaeso-ui";
-import { members, org, projects } from "~/fixtures/kaeso";
+import { auditEvents, keys, makeLogs, members, models, org, projects } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "App sidebar",
   description:
-    "An app's navigation in two parts: a narrow rail of its areas that always stays, and beside it the panel of the area shown, one card with the page. The console uses it.",
+    "The navigation of an app with several areas, such as Kaeso's console: a rail of the areas that is always there, and beside it the pages of the one people are in.",
   group: "Frame",
   entry: "app-sidebar",
   import: "AppSidebar, AppSidebarFilter, AppSidebarSectionAction",
@@ -30,9 +33,14 @@ export const meta = {
     ["Escape", "Closes a panel that came over the page"],
   ],
   a11y: [
-    "The area shown has aria-current=true, the current page aria-current=page.",
+    "The area the page is in has aria-current=true, the page aria-current=page.",
     "Every tile of the rail is named in words; its tooltip shows the same name and its shortcut.",
     "A hidden panel is inert, so its links leave the tab order; the rail stays in it.",
+  ],
+  instead: [
+    { when: "A site or an app with one area, such as documentation", use: "sidebar" },
+    { when: "The same navigation on a phone", use: "phone-nav" },
+    { when: "The views of one page", use: "tabs" },
   ],
 };
 
@@ -53,6 +61,14 @@ const settings: Page[] = [
   { id: "general", label: "General", icon: icons.settings },
 ];
 const all = [...daily, ...gateway, ...settings];
+const rows: Record<string, { id: string; title: string; subtitle?: string }[]> = {
+  home: projects.map((p) => ({ id: p.id, title: p.name, subtitle: `${p.keys} keys, ${p.models} models` })),
+  logs: makeLogs(8).map((l) => ({ id: l.id, title: l.model, subtitle: l.key })),
+  keys: keys.slice(0, 5).map((k) => ({ id: k.id, title: k.name, subtitle: k.owner })),
+  models: models.slice(0, 6).map((m) => ({ id: m.id, title: m.name, subtitle: m.model })),
+  members: members.map((m) => ({ id: m.id, title: m.name, subtitle: m.email })),
+  "audit-log": auditEvents.map((e) => ({ id: e.id, title: e.title })),
+};
 
 function Pages({ pages, current }: { pages: Page[]; current: string }) {
   return pages.map((p) => (
@@ -97,7 +113,8 @@ function Rail({ force }: { force?: string }) {
   );
 }
 
-function ProjectPanel({ current, project, onProject }: { current: string; project: string; onProject: (id: string) => void }) {
+function ProjectPanel({ current = "keys" }: { current?: string }) {
+  const [project, setProject] = useState(projects[0]!.id);
   return (
     <>
       <AppSidebar.Title
@@ -107,7 +124,7 @@ function ProjectPanel({ current, project, onProject }: { current: string; projec
           placeholder: "Search projects",
           options: projects.map((p) => ({ value: p.id, label: p.name, leading: <Avatar name={p.name} kind="org" size={20} decorative /> })),
           value: project,
-          onValueChange: onProject,
+          onValueChange: setProject,
         }}
       >
         {projects.find((p) => p.id === project)!.name}
@@ -128,7 +145,7 @@ function ProjectPanel({ current, project, onProject }: { current: string; projec
           <Pages pages={gateway} current={current} />
         </AppSidebar.Section>
         <AppSidebar.Section label="Recent" id="recent">
-          <AppSidebar.Item icon={icons.key} href="#keys">
+          <AppSidebar.Item icon={icons.key} href="#keys" menu={<Menu.Item icon={icons.copy}>Copy link</Menu.Item>}>
             checkout-web
           </AppSidebar.Item>
         </AppSidebar.Section>
@@ -137,7 +154,7 @@ function ProjectPanel({ current, project, onProject }: { current: string; projec
   );
 }
 
-function HomePanel() {
+function HomePanel({ current }: { current: string }) {
   return (
     <>
       <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{org.name}</AppSidebar.Title>
@@ -148,7 +165,7 @@ function HomePanel() {
               {p.name}
             </AppSidebar.Item>
           ))}
-          <AppSidebar.Item quiet href="#home" active>
+          <AppSidebar.Item quiet href="#home" active={current === "home"}>
             All projects
           </AppSidebar.Item>
         </AppSidebar.Section>
@@ -157,7 +174,7 @@ function HomePanel() {
   );
 }
 
-function SettingsPanel({ current }: { current: string }) {
+function SettingsPanel({ current = "members" }: { current?: string }) {
   const [query, setQuery] = useState("");
   const found = settings.filter((p) => p.label.toLowerCase().includes(query.trim().toLowerCase()));
   return (
@@ -175,9 +192,8 @@ function SettingsPanel({ current }: { current: string }) {
 }
 
 // The demo has no pages to go to: its links only move the current one.
-function Console({ start = "logs" }: { start?: string }) {
+function useDemoPages(start: string) {
   const [current, setCurrent] = useState(start);
-  const [project, setProject] = useState(projects[0]!.id);
   const Link = useMemo(
     () =>
       forwardRef<HTMLAnchorElement, LinkComponentProps>(function DemoLink({ href, onClick, ...props }, ref) {
@@ -197,31 +213,28 @@ function Console({ start = "logs" }: { start?: string }) {
     [],
   );
   const area = current === "home" ? "home" : settings.some((p) => p.id === current) ? "settings" : "project";
+  return { current, area, Link, title: all.find((p) => p.id === current)?.label ?? "Projects" };
+}
+
+const panelOf = (current: string) => (shown: string) =>
+  shown === "home" ? <HomePanel current={current} /> : shown === "settings" ? <SettingsPanel current={current} /> : <ProjectPanel current={current} />;
+
+function Rows({ current, title }: { current: string; title: string }) {
+  return rows[current] ? <List aria-label={title} items={rows[current]} /> : <Empty size="compact" title="This page is not part of the example" />;
+}
+
+export const examples = [{ id: "console", title: "In the console", fn: "Expanded", minHeight: 600 }];
+export function Expanded() {
+  const { current, area, Link, title } = useDemoPages("logs");
   return (
     <div className="h-560 w-full overflow-hidden rounded-frame shadow-frame">
       <LinkProvider component={Link}>
         <AppSidebar.Provider shortcut={false}>
-          <AppFrame
-            fill="parent"
-            sidebar={
-              <AppSidebar
-                aria-label="Console"
-                area={area}
-                rail={<Rail />}
-                panel={(shown) =>
-                  shown === "home" ? (
-                    <HomePanel />
-                  ) : shown === "settings" ? (
-                    <SettingsPanel current={current} />
-                  ) : (
-                    <ProjectPanel current={current} project={project} onProject={setProject} />
-                  )
-                }
-              />
-            }
-          >
-            <PageHeader start={<AppFrame.MenuButton />} title={all.find((p) => p.id === current)?.label ?? "Projects"} />
-            <AppFrame.Body />
+          <AppFrame fill="parent" sidebar={<AppSidebar aria-label="Console" area={area} page={current} rail={<Rail />} panel={panelOf(current)} />}>
+            <PageHeader start={<AppFrame.MenuButton />} title={title} />
+            <AppFrame.Body padding="list" tabIndex={0} role="region" aria-label={title}>
+              <Rows current={current} title={title} />
+            </AppFrame.Body>
           </AppFrame>
         </AppSidebar.Provider>
       </LinkProvider>
@@ -229,24 +242,94 @@ function Console({ start = "logs" }: { start?: string }) {
   );
 }
 
-export const examples = [
-  {
-    id: "console",
-    title: "In the console",
-    description:
-      "Choose an area in the rail and a page in the panel. Press the area you are in to hide the panel: the rail stays, and resting on an area brings its pages over the page.",
-    fn: "Expanded",
-    minHeight: 600,
-  },
+export const kinds = [
+  { name: "A name that opens a list", says: "where people switch between places of one kind, such as projects", fn: "Places" },
+  { name: "A name with a filter", says: "for an area with many pages, such as the settings", fn: "Filtered" },
+  { name: "The rail alone", says: "once people put the panel away; an area's pages then come over the page", fn: "PutAway", wide: true },
 ];
-export function Expanded() {
-  return <Console />;
+export const conditions = [
+  { name: "Something waits there", fn: "Waits" },
+  { name: "Loading", fn: "Loading" },
+];
+
+// Without a page beside it, and there in a small window too.
+function Picture({ start, children }: { start: string; children?: ReactNode }) {
+  const { current, area, Link } = useDemoPages(start);
+  return (
+    <div className="h-400 overflow-hidden rounded-frame bg-chrome shadow-frame">
+      <LinkProvider component={Link}>
+        <AppSidebar.Provider shortcut={false} hideBelow={0}>
+          <AppSidebar aria-label="Console" area={area} resizable={false} rail={<Rail />} panel={children ? () => children : panelOf(current)} />
+        </AppSidebar.Provider>
+      </LinkProvider>
+    </div>
+  );
+}
+export function Places() {
+  return <Picture start="keys" />;
+}
+export function Filtered() {
+  return <Picture start="members" />;
+}
+function BringBack() {
+  return useSidebar().collapsed ? <AppSidebar.CollapseToggle /> : null;
+}
+export function PutAway() {
+  const { current, area, Link, title } = useDemoPages("logs");
+  return (
+    <div className="flex h-360 w-full overflow-hidden rounded-frame bg-chrome shadow-frame">
+      <LinkProvider component={Link}>
+        <AppSidebar.Provider shortcut={false} hideBelow={10_000}>
+          <AppSidebar aria-label="Console" area={area} page={current} rail={<Rail />} panel={panelOf(current)} />
+          <div className="my-8 me-8 min-w-0 flex-1 overflow-hidden rounded-panel bg-panel shadow-panel">
+            <PageHeader start={<BringBack />} title={title} />
+            <Rows current={current} title={title} />
+          </div>
+        </AppSidebar.Provider>
+      </LinkProvider>
+    </div>
+  );
+}
+export function Waits() {
+  return (
+    <Picture start="keys">
+      <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{projects[0]!.name}</AppSidebar.Title>
+      <AppSidebar.Content>
+        <AppSidebar.Section label="Gateway">
+          <AppSidebar.Item icon={icons.key} href="#keys" mark="a key expires soon">
+            API keys
+          </AppSidebar.Item>
+          <AppSidebar.Item icon={icons.model} href="#models" active>
+            Models
+          </AppSidebar.Item>
+          <AppSidebar.Item icon={icons.update} href="#updates" trailing={<Badge tone="info">New</Badge>}>
+            Updates
+          </AppSidebar.Item>
+        </AppSidebar.Section>
+        <AppSidebar.Section label="Recent">
+          <AppSidebar.Note>Nothing opened yet</AppSidebar.Note>
+        </AppSidebar.Section>
+      </AppSidebar.Content>
+    </Picture>
+  );
+}
+export function Loading() {
+  return (
+    <Picture start="keys">
+      <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{undefined}</AppSidebar.Title>
+      <AppSidebar.Content>
+        <AppSidebar.Section>
+          <AppSidebar.Loading rows={5} />
+        </AppSidebar.Section>
+      </AppSidebar.Content>
+    </Picture>
+  );
 }
 
 function Still({ loading = false, german = false, force }: { loading?: boolean; german?: boolean; force?: string }) {
   return (
     <div className="h-480 overflow-hidden rounded-frame bg-chrome shadow-frame">
-      <AppSidebar.Provider shortcut={false}>
+      <AppSidebar.Provider shortcut={false} hideBelow={0}>
         <AppSidebar
           aria-label="Console"
           area={loading ? "home" : "project"}

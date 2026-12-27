@@ -9,14 +9,16 @@ One edge per page. The components bring their own insets, so a page composed of 
 | Collections, tables, logs, dashboards, the playground (`PageHeader` over `AppFrame.Body`) | The panel's gutter. They fill the panel beside the sidebar at every width.                                                                                                             |
 | Settings and forms (`AppFrame.Settings`)                                                  | The gutter of a 760px column centred in the panel beside the sidebar, open or collapsed. The title and every section move with the column, so the page keeps one left edge, inside it. |
 
-The column centres in the panel, never in the window, and only beside the sidebar: where the sidebar gives way to the page's bar, it fills the panel on the panel's gutter, as a full-width page does. A settings page or a form never sits under a `PageHeader`: the header's title would stay on the panel's gutter while the form moves away from it, and the page would have two edges.
+A page to read, such as documentation, has no header: its title stands in its text, and `AppFrame.MenuButton floating` keeps the way back to a hidden sidebar at the panel's corner while the page scrolls.
+
+The settings column centres in the panel, never in the window, and only beside the sidebar: where the sidebar gives way to the page's bar, it fills the panel on the panel's gutter, as a full-width page does. A settings page or a form never sits under a `PageHeader`: the header's title would stay on the panel's gutter while the form moves away from it, and the page would have two edges.
 
 ## The gutter
 
 | Where                                         | Gutter                                                                                                                                            |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The content panel                             | 24px, and 16px below 640px: page header, toolbar, page body, lists, tables, the bar                                                               |
-| The sidebar                                   | 16px; its items pad their content 12px, so icons and the wordmark sit 28px in                                                                     |
+| The sidebar                                   | 8px; its rows and headings pad their content 8px, so icons, headings and the wordmark share one line 16px in                                      |
 | The app sidebar                               | The rail's 36px tiles sit 8px in; the panel 8px, its rows, headings and title pad their content 8px, so icons and headings share one line 16px in |
 | Settings groups, inset lists and inset tables | 20px inside the group                                                                                                                             |
 | Dialogs, sheets and popovers                  | 20px at every width                                                                                                                               |
@@ -60,7 +62,8 @@ A phone is a finger, and a screen narrower than 640px or, held sideways, lower t
 
 On a phone held upright a page has one vertical line, the 16px gutter, and everything starts on it: the menu button's drawing, a section's heading, a chart, the text of a row.
 
-- **One bar.** `PageHeader` is 48px high, as in any frame whose sidebar gives way: the menu button (a page that another one opened has its way back there, `AppFrame.BackButton`), the title over the project or area it belongs to, and at most two controls. Nothing repeats the title below it. Tabs, filters and what stands as `top` over the content start 8px under it and scroll away with the page; the bar stays, with a hairline once something is under it.
+- **The navigation fills the screen,** as a `PhoneNav`. A `Sidebar` that has none opens over the page as a sheet 320px wide, its first line on the line of the bar it covers, its pages named in words and a cross at its end.
+- **One bar.** `PageHeader` is 48px high, as in any frame whose sidebar gives way: the menu button (a page that another one opened has its way back there, `AppFrame.BackButton`), the title over the project or area it belongs to, and at most two controls. Nothing repeats the title below it. Tabs, filters and what stands as `top` over the content start 8px under it and scroll away with the page; the bar stays, with a hairline once something is under it. A settings page's first section or filters start 16px under it.
 - **Lists run from edge to edge everywhere,** on settings pages too; only a settings' rows keep their card.
 - **No line starts with a separator.** Where facts joined by " · " may wrap, a no-break space ties the dot to the word before it.
 - **No box in a box.** A section gives up its frame and its padding; room parts it from the next one. Rows run from edge to edge, so a press fills the screen's width, and their rule starts with their text.
@@ -79,7 +82,7 @@ The components do this by themselves; a page chooses what goes into a row and wh
 - **Controls inside a box on the gutter.** Inside a box that already sits on the gutter, such as a table's header cell, a settings group's header or a banner, a control may use that box's own padding and keep its label on the box's text line: a column's sort button keeps its label on the column's edge.
 - **A quiet button at the end of a heading's line.** Its word ends on the line's edge, where everything under it ends, and only its hover fill reaches 12px beyond (`PageHeader`'s and `Section`'s `actions`, a dashboard card's, a settings row's control). A quiet icon there ends on it with its drawing.
 - **Pane dividers.** Hairlines that split the panel into panes, such as the playground's columns, run from edge to edge; each pane keeps the gutter inside it.
-- **The wordmark** sits 28px in and 28px down in the sidebar and on sign-in screens, on the sidebar's content line. On the phone bar it sits on the page's 16px gutter (an app with places gives that spot to the sidebar's switcher, `AppFrame`'s `phoneLead`, whose avatar stands on the gutter, its box reaching 12px beyond), and on a sign-in screen narrower than 640px on the form's 16px gutter, like everything under it.
+- **The wordmark** sits 16px in on the sidebar's content line, and 28px in and down on sign-in screens. On the phone bar it sits on the page's 16px gutter, so it stays on its line when the navigation opens over it (an app with places gives that spot to the sidebar's switcher, `AppFrame`'s `phoneLead`, whose avatar stands on the gutter, its box reaching 12px beyond), and on a sign-in screen narrower than 640px on the form's 16px gutter, like everything under it.
 
 ## Vertical rhythm
 

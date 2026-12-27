@@ -259,7 +259,7 @@ function Edge({ follow }: { follow: (width: number) => void }) {
 }
 Edge.displayName = "AppSidebar.Edge";
 
-const STOPS = "a[href], button:not([disabled], .row-menu)";
+const STOPS = "a[href], button:not([disabled], [data-row-menu])";
 const seen = (part: Element | null | undefined) =>
   part ? [...part.querySelectorAll<HTMLElement>(STOPS)].filter((el) => el.checkVisibility?.({ visibilityProperty: true }) ?? true) : [];
 // The console's own single keys keep working from a row: go to, create, search the page, the shortcut sheet, hide the sidebar.

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { createRef, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -10,6 +8,7 @@ import { useAppFrame } from "./frame-context.js";
 import { NavSheet } from "./nav-sheet.js";
 import { PageHeader } from "../page-header/page-header.js";
 import { Sidebar } from "../sidebar/sidebar.js";
+import { AppSidebar } from "../app-sidebar/app-sidebar.js";
 import { Button } from "../button/button.js";
 import { Banner } from "../banner/banner.js";
 import { Menu } from "../menu/menu.js";
@@ -39,9 +38,6 @@ function Page({ children = <p>Rows</p>, ...props }: { description?: string; plac
     </Sidebar.Provider>
   );
 }
-
-const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
-const settingsColumn = css.match(/@utility settings-column \{[\s\S]+?\n\}/)![0];
 
 describe("AppFrame.Settings", () => {
   it("scrolls the page in its body, marked as the page's scroller", () => {
@@ -126,10 +122,33 @@ describe("AppFrame.Settings", () => {
     expect(screen.getByRole("grid", { name: "Members" })).not.toHaveClass("rounded-group");
   });
   it("without the sidebar, spans the panel on the phone bar's gutter, and beside it centres a column of its own", () => {
+    const column = () => screen.getByText("Rows").closest(".settings-column");
+    const { unmount } = render(<Page />);
+    expect(column()).toHaveClass("w-full", "px-gutter", "mx-auto", "max-w-settings");
+    unmount();
+    phone();
     render(<Page />);
-    const column = screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement!;
-    expect(column).toHaveClass("w-full", "px-gutter", "settings-column");
-    expect(settingsColumn).toMatch(/@variant lg \{\s*margin-inline: auto;\s*max-width: var\(--container-settings\);/);
+    expect(column()).toHaveClass("w-full", "px-gutter");
+    expect(column()).not.toHaveClass("max-w-settings");
+  });
+  it("centres its column beside an app sidebar's rail too, in a window where any other sidebar would have given way", () => {
+    setViewport(900);
+    render(
+      <AppSidebar.Provider shortcut={false}>
+        <AppFrame.Settings title="Members">Rows</AppFrame.Settings>
+      </AppSidebar.Provider>,
+    );
+    expect(document.querySelector(".settings-column")).toHaveClass("mx-auto", "max-w-settings");
+  });
+  it("leaves the page around a frame that stands in it its only h1", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <AppFrame fill="parent" sidebar={null}>
+          <AppFrame.Settings title="Members">Rows</AppFrame.Settings>
+        </AppFrame>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("heading", { name: "Members" })).toHaveProperty("tagName", "H2");
   });
 });
 
@@ -286,7 +305,7 @@ describe("AppFrame's phone bar", () => {
     render(<Shell wordmark={false} phoneLead={<OrgSwitcher name={long} />} />);
     const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
     const button = within(bar).getByRole("button", { name: long });
-    expect(button).toHaveClass("max-w-full", "min-w-0", "pl-12");
+    expect(button).toHaveClass("max-w-full", "min-w-0", "ps-12");
     expect(button).not.toHaveClass("w-full");
     expect(button).not.toHaveClass("pl-16");
     const name = within(button).getByText(long);
@@ -303,7 +322,7 @@ describe("AppFrame's phone bar", () => {
       </Sidebar.Provider>,
     );
     const button = screen.getByRole("button", { name: "Northwind Labs" });
-    expect(button).toHaveClass("w-full", "pl-16");
+    expect(button).toHaveClass("w-full", "ps-8");
     expect(within(button).getByText("Northwind Labs")).toHaveClass("flex-1");
     await userEvent.click(button);
     expect((await screen.findByRole("menu")).closest("[data-side]")).toHaveAttribute("data-side", "top");
@@ -462,6 +481,117 @@ describe("AppFrame's skip link", () => {
   });
 });
 
+describe("the keys that scroll", () => {
+  const Reading = ({ fill }: { fill?: "parent" }) => (
+    <Sidebar.Provider shortcut={false}>
+      <AppFrame
+        fill={fill}
+        sidebar={
+          <Sidebar aria-label="Console">
+            <Sidebar.Content>
+              <Sidebar.Item href="#limits">Limits</Sidebar.Item>
+            </Sidebar.Content>
+          </Sidebar>
+        }
+      >
+        <AppFrame.Body>
+          <button type="button">Copy page</button>
+        </AppFrame.Body>
+      </AppFrame>
+    </Sidebar.Provider>
+  );
+  const page = () => document.querySelector<HTMLElement>("[data-frame-body]")!;
+  const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
+
+  // Which element a key scrolls is the browser's own: the one with the focus (frame.spec.ts of the docs).
+  it("reach the page while nothing in it has the focus, and leave no stop for Tab behind", () => {
+    render(<Reading />);
+    press("a");
+    expect(document.body).toHaveFocus();
+    press("PageDown");
+    expect(page()).toHaveFocus();
+    act(() => screen.getByRole("button", { name: "Copy page" }).focus());
+    expect(page()).not.toHaveAttribute("tabindex");
+  });
+  it("reach the page from the panel that Skip to content led to", () => {
+    render(<Reading />);
+    act(() => screen.getByRole("link", { name: "Skip to content" }).click());
+    expect(screen.getByRole("main")).toHaveFocus();
+    press(" ");
+    expect(page()).toHaveFocus();
+  });
+  it("reach the page from a link that was clicked in the navigation, and stay with one reached by keyboard", () => {
+    render(<Reading />);
+    const link = screen.getByRole("link", { name: "Limits" });
+    act(() => link.focus());
+    press("ArrowDown");
+    expect(link).toHaveFocus();
+    fireEvent.click(link, { detail: 1 });
+    press("ArrowDown");
+    expect(page()).toHaveFocus();
+    act(() => link.focus());
+    fireEvent.click(link, { detail: 1 });
+    press("Tab");
+    press("ArrowDown");
+    expect(link).toHaveFocus();
+  });
+  it("stay with a control, with whoever answered them, behind an open layer and beside a frame that stands in a page", () => {
+    const { unmount } = render(<Reading />);
+    const copy = screen.getByRole("button", { name: "Copy page" });
+    act(() => copy.focus());
+    press(" ");
+    expect(copy).toHaveFocus();
+    act(() => copy.blur());
+    const answered = (e: KeyboardEvent) => e.preventDefault();
+    document.body.addEventListener("keydown", answered);
+    press("ArrowDown");
+    document.body.removeEventListener("keydown", answered);
+    expect(document.body).toHaveFocus();
+    const backdrop = document.body.appendChild(document.createElement("div"));
+    backdrop.dataset.backdrop = "";
+    press("ArrowDown");
+    backdrop.remove();
+    expect(document.body).toHaveFocus();
+    unmount();
+    render(<Reading fill="parent" />);
+    press("ArrowDown");
+    expect(document.body).toHaveFocus();
+  });
+});
+
+describe("the navigation over the page", () => {
+  it("names its pages where the sidebar beside the page shows icons alone, and has no switch for that", async () => {
+    setViewport(390);
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <AppFrame
+          sidebar={
+            <Sidebar aria-label="Console">
+              <Sidebar.Brand>
+                <Sidebar.RailToggle />
+                <Sidebar.CollapseToggle />
+              </Sidebar.Brand>
+              <Sidebar.Content>
+                <Sidebar.Item icon={icons.limit} href="#limits">
+                  Limits
+                </Sidebar.Item>
+              </Sidebar.Content>
+            </Sidebar>
+          }
+        >
+          <PageHeader start={<AppFrame.MenuButton />} title="Limits" />
+        </AppFrame>
+      </Sidebar.Provider>,
+    );
+    await userEvent.click(screen.getAllByRole("button", { name: "Open navigation" })[0]!);
+    const sheet = await screen.findByRole("dialog", { name: "Navigation" });
+    expect(within(sheet).getByText("Limits")).not.toHaveClass("sr-only");
+    expect(within(sheet).queryByRole("button", { name: "Icons only" })).toBeNull();
+    expect(within(sheet).getByRole("button", { name: "Close navigation" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("navigation")).toHaveClass("w-full");
+  });
+});
+
 describe("AppFrame's refs", () => {
   it("forwards MenuButton's ref to its button", () => {
     const ref = createRef<HTMLButtonElement>();
@@ -583,7 +713,7 @@ describe("AppFrame's panel", () => {
     expect(main).toHaveClass("bg-panel", "frame-panel");
     expect(main.closest("[data-app-frame]")).toHaveClass("frame-ground");
     const sidebar = screen.getByRole("navigation", { name: "Console" });
-    expect(sidebar).toHaveClass("bg-panel", "beside:bg-chrome");
+    expect(sidebar).toHaveClass("bg-chrome");
     expect(sidebar).not.toHaveClass("divider-r");
   });
 });

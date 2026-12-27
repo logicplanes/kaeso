@@ -6,7 +6,7 @@ import { useUiText } from "../../i18n/context.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
 import { Tooltip } from "../tooltip/tooltip.js";
-import { BarCtx, LazyMenu, useCut, useLayout } from "./sidebar-state.js";
+import { BarCtx, LazyMenu, SIDEBAR_ROW, useCut, useLayout } from "./sidebar-state.js";
 
 export const KAESO_SIDEBAR_VARIANTS = {
   mode: {
@@ -14,11 +14,12 @@ export const KAESO_SIDEBAR_VARIANTS = {
     rail: { classes: "w-60", description: "60px: icons only, labels in tooltips" },
   },
   item: {
-    default: {
+    default: { classes: "text-fg hover:bg-fill-2 active:bg-fill-3", description: "A page: a 30px row, with its icon on the column of the headings" },
+    word: {
       classes: "text-fg-secondary hover:bg-fill-2 hover:text-fg active:bg-fill-3",
-      description: "A navigation item: a quiet rounded row that darkens and fills under the pointer",
+      description: "A page without an icon under a heading: grey, so that the heading leads",
     },
-    active: { classes: "bg-fill-3 text-fg forced-line", description: "The current page, filled one step more than a row under the pointer" },
+    active: { classes: "bg-fill-3 text-fg", description: "The current page: the row and its icon filled, one step more than under the pointer" },
   },
   caption: {
     secondary: { classes: "text-fg-secondary", description: "A quiet second line under the switcher's label (default)" },
@@ -80,14 +81,14 @@ export const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(func
             {...(named ? { "aria-describedby": purpose.id } : { "aria-label": hint })}
             {...(force ? { "data-force": force } : {})}
             className={cn(
-              "group/sw flex h-36 min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 text-left text-body font-medium text-fg transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-2 focus-ring-inset coarse:h-44",
-              bar ? "max-w-full pl-12" : "w-full pl-16",
+              "group/sw flex h-36 min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pe-8 text-start text-body font-medium text-fg transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-2 focus-ring-inset coarse:h-44",
+              bar ? "max-w-full ps-12" : "w-full ps-8",
               hasCaption && !rail && "h-44",
               rail && "justify-center px-0",
               className,
             )}
           >
-            <span className="relative flex size-18 shrink-0 items-center justify-center">
+            <span className="relative flex size-16 shrink-0 items-center justify-center">
               {avatar}
               {rail && hasCaption && captionTone === "danger" && (
                 <Icon icon={icons.warning} size="xs" className="absolute -right-6 -bottom-6 rounded-pill bg-panel text-danger-text" />
@@ -181,9 +182,10 @@ export const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?:
         ref={ref}
         href={href}
         className={cn(
-          "group/back flex h-32 min-w-0 items-center gap-10 rounded-sidebar text-small font-medium transition-control focus-ring-inset coarse:h-44",
-          bar ? "max-w-full px-12" : "w-full flex-1 px-16",
-          KAESO_SIDEBAR_VARIANTS.item.default.classes,
+          "group/back",
+          SIDEBAR_ROW,
+          bar ? "max-w-full px-12" : "w-full",
+          KAESO_SIDEBAR_VARIANTS.item.word.classes,
           rail && "justify-center px-0",
           className,
         )}

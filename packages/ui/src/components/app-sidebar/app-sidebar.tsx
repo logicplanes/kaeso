@@ -31,7 +31,7 @@ import { icons } from "../../icons/vocabulary.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { SidebarFloatingContext, SidebarSheetContext } from "../sidebar/sidebar-context.js";
-import { SidebarState, SlideCtx, useCut, useSidebar, type SidebarProviderProps } from "../sidebar/sidebar-state.js";
+import { SIDEBAR_ROW, SidebarState, SlideCtx, useCut, useShowsCurrent, useSidebar, type SidebarProviderProps } from "../sidebar/sidebar-state.js";
 import { MenuButton } from "../sidebar/sidebar-menu-button.js";
 import { CollapseToggle as Toggle } from "../sidebar/sidebar-toggle.js";
 
@@ -41,13 +41,14 @@ export const KAESO_APP_SIDEBAR_VARIANTS = {
       classes: "text-fg-tertiary hover:bg-fill-2 hover:text-fg active:bg-fill-3 open:bg-fill-2 open:text-fg",
       description: "An area in the rail: a quiet 36px tile",
     },
-    shown: { classes: "bg-fill-1 text-fg", description: "An area whose pages the panel shows while the pointer rests there" },
-    active: { classes: "bg-fill-2 text-fg", description: "The area the panel shows: the tile and its icon filled" },
+    shown: { classes: "bg-fill-2 text-fg active:bg-fill-3", description: "An area whose pages the panel shows while the pointer rests there" },
+    active: { classes: "bg-fill-3 text-fg", description: "The area the page is in: its icon filled, the tile one step darker than under the pointer" },
+    pictured: { classes: "bg-fill-2 text-fg", description: "A picture whose own pages are open: a step lighter, so that initials stand out from it" },
   },
   item: {
     default: { classes: "text-fg hover:bg-fill-1 active:bg-fill-2", description: "A destination: a 30px row, its 16px icon on the panel's one column" },
-    active: { classes: "bg-fill-2 text-fg", description: "The current page: the row and its icon filled, across the panel's width" },
-    quiet: { classes: "text-fg-tertiary hover:bg-fill-1 hover:text-fg active:bg-fill-2", description: "A row that closes a list, such as “All projects”" },
+    active: { classes: "bg-fill-2 text-fg hover:bg-fill-3", description: "The current page: the row and its icon filled, across the panel's width" },
+    quiet: { classes: "text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2", description: "A row that closes a list, such as “All projects”" },
   },
 } as const;
 export const KAESO_APP_SIDEBAR_DEFAULT_VARIANTS = { area: "default", item: "default" } as const;
@@ -169,7 +170,7 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
         ref={navRef}
         aria-label={ariaLabel ?? t("sidebar.main", "Main")}
         data-sidebar-root=""
-        className={cn("relative flex h-full bg-chrome text-fg", !floating && "w-full", className)}
+        className={cn("relative flex h-full w-full bg-chrome text-fg", className)}
         style={{ ["--k-sidebar-width" as string]: `${width}px`, ...style } as CSSProperties}
         onKeyDownCapture={mod?.onSidebarKey}
         {...props}
@@ -177,7 +178,7 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
         {rail}
         {/* Sections, not divs: older apps for Mac pad the div that holds the collapse button. */}
         {floating ? (
-          <section className="relative isolate flex h-full w-(--k-sidebar-width) min-w-0 flex-col bg-side">{pages}</section>
+          <section className="relative isolate flex h-full min-w-0 flex-1 flex-col bg-side">{pages}</section>
         ) : (
           <section
             className="app-sidebar-panel relative my-8 flex min-w-0 flex-1"
@@ -317,7 +318,7 @@ const RailItem = forwardRef<HTMLElement, AppSidebarRailItemProps>(function AppSi
     <>
       <Icon icon={icon} size="sm" filled={chosen} />
       <span className="sr-only">{says}</span>
-      {mark && <span aria-hidden className="absolute top-8 right-8 size-6 rounded-pill bg-info" />}
+      {mark && <span aria-hidden className="absolute top-8 right-8 size-6 rounded-pill bg-info forced-line" />}
       {external && <NewTabNote />}
     </>
   );
@@ -424,7 +425,7 @@ const RailSwitcher = forwardRef<HTMLButtonElement, AppSidebarRailSwitcherProps>(
           aria-describedby={purpose.id}
           {...(active ? { "aria-current": "true" as const } : {})}
           {...(force ? { "data-force": force } : {})}
-          className={cn("group/place", TILE, KAESO_APP_SIDEBAR_VARIANTS.area[active ? "active" : "default"].classes, className)}
+          className={cn("group/place", TILE, KAESO_APP_SIDEBAR_VARIANTS.area[active ? "pictured" : "default"].classes, className)}
         >
           {/* Read instead of an `aria-label`, which would hide the initials a picture may consist of from people who speak to it. */}
           <span className="sr-only">{says}</span>
@@ -448,8 +449,6 @@ const RailSwitcher = forwardRef<HTMLButtonElement, AppSidebarRailSwitcherProps>(
   );
 });
 RailSwitcher.displayName = "AppSidebar.RailSwitcher";
-
-const ROW = "flex h-30 min-w-0 items-center gap-8 rounded-sidebar px-8 text-left text-body transition-control focus-ring-inset coarse:h-44";
 
 const picker = lazyModule(() => import("./app-sidebar-picker.js"), { base: () => import.meta.url });
 
@@ -713,17 +712,11 @@ const Item = forwardRef<HTMLAnchorElement, AppSidebarItemProps>(function AppSide
   const look = active ? "active" : quiet ? "quiet" : "default";
   const words = name ?? (typeof children === "string" ? children : "");
   const says = mark && t("sidebar.marked", "{name}: {mark}", { name: words, mark });
-  // A page opened by its address, a key or the palette may have its row outside the list's view.
-  useEffect(() => {
-    const list = active && row.current?.closest<HTMLElement>("[data-sidebar-list]");
-    if (!list || !row.current) return;
-    const [box, own] = [list.getBoundingClientRect(), row.current.getBoundingClientRect()];
-    if (own.top < box.top || own.bottom > box.bottom) list.scrollTop += own.top - box.top - (box.height - own.height) / 2;
-  }, [active]);
+  useShowsCurrent(row, active);
   return (
     <li
       ref={row}
-      className="relative flex"
+      className={cn("relative flex", menu && "row-menu")}
       {...(menu
         ? {
             onContextMenu: (e: MouseEvent<HTMLElement>) => {
@@ -740,23 +733,20 @@ const Item = forwardRef<HTMLAnchorElement, AppSidebarItemProps>(function AppSide
           {...(says || name ? { "aria-label": says ?? name } : {})}
           {...(active ? { "aria-current": "page" as const } : {})}
           {...(force ? { "data-force": force } : {})}
-          className={cn("group/si w-full", ROW, KAESO_APP_SIDEBAR_VARIANTS.item[look].classes, menu && "row-menu-room", className)}
+          className={cn("group/si w-full", SIDEBAR_ROW, "coarse:h-44", KAESO_APP_SIDEBAR_VARIANTS.item[look].classes, className)}
         >
-          <span className="flex size-16 shrink-0 items-center justify-center">
-            {leading ??
-              (icon && (
-                <Icon
-                  icon={icon}
-                  size="sm"
-                  filled={active}
-                  className={cn("transition-control group-hover/si:text-fg", active ? "text-fg" : "text-fg-tertiary")}
-                />
-              ))}
+          <span
+            className={cn(
+              "flex size-16 shrink-0 items-center justify-center transition-control group-hover/si:text-fg",
+              active ? "text-fg" : "text-fg-tertiary",
+            )}
+          >
+            {leading ?? (icon && <Icon icon={icon} size="sm" filled={active} />)}
           </span>
           <span ref={label} className="min-w-0 flex-1 truncate">
             {children}
           </span>
-          {mark && <span aria-hidden className="mx-4 size-6 shrink-0 rounded-pill bg-warning" />}
+          {mark && <span aria-hidden className="mx-4 size-6 shrink-0 rounded-pill bg-warning forced-line" />}
           {trailing}
         </LinkComp>
       </Tooltip>
@@ -767,7 +757,8 @@ const Item = forwardRef<HTMLAnchorElement, AppSidebarItemProps>(function AppSide
           menu={menu}
           onOpenChange={noop}
           aria-label={t("sidebar.rowMenu", "More for {name}", { name: words })}
-          className="row-menu absolute inset-y-0 right-0 inline-flex w-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-tertiary transition-control hover:text-fg open:text-fg focus-ring-inset"
+          data-row-menu=""
+          className="absolute inset-y-0 end-0 inline-flex w-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-tertiary transition-control hover:text-fg open:text-fg focus-ring-inset coarse:size-44"
         >
           <Icon icon={icons.more} size="sm" />
         </MenuButton>
@@ -779,7 +770,7 @@ Item.displayName = "AppSidebar.Item";
 
 const Note = forwardRef<HTMLLIElement, { children: ReactNode; className?: string | undefined }>(function AppSidebarNote({ children, className }, ref) {
   return (
-    <li ref={ref} className={cn("flex h-30 items-center px-8 text-body text-fg-tertiary", className)}>
+    <li ref={ref} className={cn("flex h-30 items-center px-8 text-body text-fg-secondary", className)}>
       <span className="truncate">{children}</span>
     </li>
   );

@@ -112,7 +112,7 @@ test("an icon button reached with Tab shows its tooltip and keeps its own fill",
 });
 
 test("a pressed toggle darkens under the pointer instead of turning lighter", async ({ page }) => {
-  await open(page, "/components/sidebar/examples");
+  await open(page, "/components/sidebar");
   const pressed = page.getByRole("button", { name: "Icons only", pressed: true }).first();
   await pressed.scrollIntoViewIfNeeded();
   const rest = await look(pressed);

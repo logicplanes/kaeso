@@ -53,7 +53,7 @@ describe("Sidebar", () => {
     );
     const content = screen.getByTestId("content");
     const footer = screen.getByTestId("footer");
-    expect(footer).toHaveClass("data-rows-under:hairline-t-strong", "py-8");
+    expect(footer).toHaveClass("data-rows-under:hairline-t-strong", "p-8");
     expect(footer).not.toHaveAttribute("data-rows-under");
     Object.defineProperty(content, "scrollHeight", { configurable: true, value: 900 });
     Object.defineProperty(content, "clientHeight", { configurable: true, value: 600 });
@@ -271,6 +271,58 @@ describe("Sidebar", () => {
     );
     expect(screen.getByRole("link", { name: "Request logs" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Usage" })).not.toHaveAttribute("aria-current");
+  });
+  it("lets a heading lead the names under it, while names with an icon or without a heading are as strong as anything else", () => {
+    render(
+      <Sidebar.Provider>
+        <Sidebar.Group>
+          <Sidebar.Item href="/">Introduction</Sidebar.Item>
+        </Sidebar.Group>
+        <Sidebar.Group label="Guides">
+          <Sidebar.Item href="/keys">Keys</Sidebar.Item>
+          <Sidebar.Item href="/limits" active>
+            Limits
+          </Sidebar.Item>
+          <Sidebar.Item href="/models" icon={icons.model}>
+            Models
+          </Sidebar.Item>
+        </Sidebar.Group>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("button", { name: "Guides" })).toHaveClass("font-medium", "text-fg");
+    expect(screen.getByRole("link", { name: "Keys" })).toHaveClass("text-fg-secondary");
+    for (const name of ["Introduction", "Limits", "Models"]) expect(screen.getByRole("link", { name })).toHaveClass("text-fg");
+  });
+  it("brings the current page's row into view when the page changes, and leaves the list alone when it is in view already", () => {
+    const tops: Record<string, number> = { "/first": 60, "/last": 2000 };
+    let scrolled = 0;
+    const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const href = this.querySelector("a")?.getAttribute("href");
+      return this.tagName === "LI" && href ? new DOMRect(0, tops[href]! - scrolled, 200, 30) : new DOMRect(0, 50, 200, 600);
+    });
+    const pages = (here: string) => (
+      <Sidebar.Provider>
+        <Sidebar.Content data-testid="list">
+          <Sidebar.Group>
+            {Object.keys(tops).map((href) => (
+              <Sidebar.Item key={href} href={href} active={here === href}>
+                {href}
+              </Sidebar.Item>
+            ))}
+          </Sidebar.Group>
+        </Sidebar.Content>
+      </Sidebar.Provider>
+    );
+    const { rerender } = render(pages("/first"));
+    const list = screen.getByTestId("list");
+    expect(list.scrollTop).toBe(0);
+    rerender(pages("/last"));
+    // Its row now stands in the middle: 285 from the top of a list of 600 with a row of 30.
+    expect(list.scrollTop).toBe(2000 - 50 - 285);
+    scrolled = list.scrollTop;
+    rerender(pages("/last"));
+    expect(list.scrollTop).toBe(scrolled);
+    box.mockRestore();
   });
   it("opens the group that holds the current page from its first paint, whatever was remembered, and lets the person close it", () => {
     localStorage.setItem("kaeso:docs-test:group:api", "false");
@@ -497,9 +549,9 @@ describe("Sidebar", () => {
       </Sidebar.Provider>,
     );
     const place = screen.getByRole("button", { name: "Checkout assistant", description: "Switch project" });
-    expect(place).toHaveClass("h-36", "px-16", "gap-8", "font-medium", "text-fg");
-    expect(screen.getByTestId("picture").parentElement).toHaveClass("size-18");
-    expect(screen.getByRole("link", { name: "Northwind Labs" })).toHaveClass("px-16", "gap-10");
+    expect(place).toHaveClass("h-36", "px-8", "gap-8", "font-medium", "text-fg");
+    expect(screen.getByTestId("picture").parentElement).toHaveClass("size-16");
+    expect(screen.getByRole("link", { name: "Northwind Labs" })).toHaveClass("px-8", "gap-8");
     fireEvent.click(place);
     await waitFor(() => expect(screen.getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveAttribute("aria-checked", "true"));
     expect(screen.getByTestId("menu-picture").parentElement).toHaveClass("size-16");
@@ -633,9 +685,9 @@ describe("Sidebar head and links", () => {
     );
     const head = screen.getByRole("button", { name: "Search ranking Northwind Labs" });
     const item = screen.getByRole("link", { name: "Overview" });
-    expect(head).toHaveClass("pl-16", "gap-8", "h-44");
-    expect(item).toHaveClass("px-16", "gap-10");
-    expect(screen.getByTestId("head").parentElement).toHaveClass("size-18");
+    expect(head).toHaveClass("ps-8", "gap-8", "h-44");
+    expect(item).toHaveClass("px-8", "gap-8");
+    expect(screen.getByTestId("head").parentElement).toHaveClass("size-16");
   });
 
   it("centres the head's picture in the rail", () => {
@@ -676,7 +728,7 @@ describe("Sidebar head and links", () => {
     );
     const link = screen.getByRole("link", { name: "All projects" });
     const item = screen.getByRole("link", { name: "Overview" });
-    for (const shared of ["h-32", "px-16", "gap-10", "text-small", "font-medium", "text-fg-secondary", "hover:bg-fill-2"]) {
+    for (const shared of ["h-30", "px-8", "gap-8", "text-body", "hover:bg-fill-2"]) {
       expect(link).toHaveClass(shared);
       expect(item).toHaveClass(shared);
     }

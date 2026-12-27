@@ -19,14 +19,15 @@ Focus rings are 2px, follow the control's shape, and appear for keyboard focus o
 
 Each component's keys are in the registry and on its page. Across the library:
 
-| Key            | Action                                                                    |
-| -------------- | ------------------------------------------------------------------------- |
-| Tab, Shift Tab | Move between controls                                                     |
-| Arrow keys     | Move within a group: menu items, tabs, segments, list rows, toolbar items |
-| Enter, Space   | Activate                                                                  |
-| Escape         | Close the overlay, clear the selection                                    |
-| ⌘K             | Command palette                                                           |
-| [              | Collapse or expand the sidebar                                            |
+| Key                   | Action                                                                    |
+| --------------------- | ------------------------------------------------------------------------- |
+| Tab, Shift Tab        | Move between controls                                                     |
+| Arrow keys            | Move within a group: menu items, tabs, segments, list rows, toolbar items |
+| Enter, Space          | Activate                                                                  |
+| Escape                | Close the overlay, clear the selection                                    |
+| ⌘K                    | Command palette                                                           |
+| [                     | Collapse or expand the sidebar                                            |
+| Space, Page Down, End | Scroll the page, while nothing in it has the focus                        |
 
 ## Screen readers
 

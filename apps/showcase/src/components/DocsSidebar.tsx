@@ -176,6 +176,8 @@ function DocsNav({ kind, sections, here, onToggle, onSearch }: DocsNavProps) {
       <Sidebar.Content
         ref={list}
         data-docs-list=""
+        // It shows the page one is on by itself (`showCurrent`), and otherwise stays where the reader left it.
+        data-sidebar-list={undefined}
         onClickCapture={(e) => {
           const heading = (e.target as Element).closest("button[aria-expanded]");
           const section = heading && sections[[...e.currentTarget.children].findIndex((group) => group.contains(heading))];

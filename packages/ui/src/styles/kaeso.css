@@ -647,8 +647,10 @@
     .shadow-raised,
     .shadow-dialog,
     .shadow-toast,
-    .bg-line > *
+    .bg-line > *,
+    :is(a, button)[aria-current]
   ) {
+    /* Where one is stands fainter than where the focus is. */
     outline: 1px solid CanvasText;
     outline-offset: -1px;
   }
@@ -682,7 +684,7 @@
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
-  :where([aria-selected="true"], [aria-current="page"], [aria-current="location"], [aria-pressed="true"], [data-selected]) {
+  :where([aria-selected="true"], [aria-pressed="true"], [data-selected]) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -1516,9 +1518,10 @@
   }
 }
 @utility frame-panel {
+  /* Its edge with forced colors, and no ring when the keyboard skips to it. */
+  outline: 1px solid transparent;
   @variant beside {
-    margin-block: 8px;
-    margin-right: 8px;
+    margin: 8px 8px 8px 0;
     border-radius: var(--k-radius-panel);
     box-shadow: var(--k-shadow-panel);
   }
@@ -1530,6 +1533,21 @@
   [data-frame-nav="sidebar"]:has([data-sidebar-panel]:not([data-panel-hidden])) > & {
     border-start-start-radius: 0 !important;
     border-end-start-radius: 0 !important;
+  }
+}
+/* On paper the page stands alone and runs over as many sheets as it fills. */
+@media print {
+  [data-app-frame="screen"] {
+    &,
+    & > [data-sidebar-follows],
+    & > * > [data-frame-body] {
+      display: block;
+      height: auto;
+      overflow: visible;
+    }
+    & > :not([data-sidebar-follows]) {
+      display: none;
+    }
   }
 }
 @utility divider-r {
@@ -1838,13 +1856,6 @@
 
 @utility grid-cols-label {
   grid-template-columns: var(--k-width-field-label) minmax(0, 1fr);
-}
-/* A settings page's column. The app for Mac finds the page's title by it. */
-@utility settings-column {
-  @variant lg {
-    margin-inline: auto;
-    max-width: var(--container-settings);
-  }
 }
 /* Deprecated, goes with the next minor release: a settings section's heading beside its rows. The library's headings stand above them. */
 @utility section-beside {
@@ -3105,9 +3116,8 @@
 @utility area-over {
   border-radius: inherit;
   background-color: inherit;
-  animation: k-area-over var(--k-duration-fast) var(--k-ease-standard);
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: k-area-over var(--k-duration-fast) var(--k-ease-standard);
   }
 }
 @keyframes k-area-over {
@@ -3123,33 +3133,37 @@
     }
   }
 }
-/* A row's own menu stands at its end under the pointer, in focus and while it is open, and on a touch screen always. */
+/* A row's own menu stands at its end under the pointer, in focus by keyboard and while it is open, when the row stays marked
+   too; on a touch screen always. */
 @utility row-menu {
-  opacity: 0;
-  :where(li:focus-within) > &,
-  &[aria-expanded="true"] {
-    opacity: 1;
+  &:has([aria-expanded="true"]) > a:not([aria-current]) {
+    background-color: var(--k-fill-1);
+  }
+  @media (pointer: coarse) {
+    & > a {
+      padding-inline-end: 44px;
+    }
+  }
+  @media not (pointer: coarse) {
+    :where(&) > [data-row-menu] {
+      opacity: 0;
+    }
+    &:has(:focus-visible, [aria-expanded="true"]) {
+      & > button {
+        opacity: 1;
+      }
+      & > a {
+        padding-inline-end: 32px;
+      }
+    }
   }
   @media (hover: hover) and (pointer: fine) {
-    :where(li:hover) > & {
+    :where(&:hover) > [data-row-menu] {
       opacity: 1;
     }
-  }
-  @media (pointer: coarse) {
-    opacity: 1;
-  }
-}
-@utility row-menu-room {
-  :where(li:focus-within) > & {
-    padding-right: 32px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :where(li:hover) > & {
-      padding-right: 32px;
+    :where(&:hover) > a[href] {
+      padding-inline-end: 32px;
     }
-  }
-  @media (pointer: coarse) {
-    padding-right: 44px;
   }
 }
 /* The sidebar's foot mirrors its head; when the row is tight the last control (a language name) truncates first. */

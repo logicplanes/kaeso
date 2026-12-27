@@ -24,7 +24,7 @@ export const FilterField = forwardRef<HTMLInputElement, FilterFieldProps>(functi
     <div
       onMouseDown={focusInputOnPress}
       className={cn(
-        "flex h-32 w-full min-w-0 cursor-text items-center gap-10 rounded-sidebar pr-6 pl-16 text-small bg-fill-1 shadow-ring text-fg-secondary transition-control hover:bg-fill-2 has-focus-visible:bg-fill-2 has-focus-visible:text-fg has-focus-visible:shadow-control-selected coarse:h-44",
+        "flex h-32 w-full min-w-0 cursor-text items-center gap-8 rounded-sidebar ps-8 pe-6 text-body bg-fill-1 shadow-ring text-fg-secondary transition-control hover:bg-fill-2 has-focus-visible:bg-fill-2 has-focus-visible:shadow-control-selected coarse:h-44",
         className,
       )}
     >
@@ -44,7 +44,7 @@ export const FilterField = forwardRef<HTMLInputElement, FilterFieldProps>(functi
           }
           onKeyDown?.(e);
         }}
-        className="min-w-0 flex-1 bg-transparent font-medium text-ellipsis text-fg outline-none placeholder:text-fg-secondary"
+        className="min-w-0 flex-1 bg-transparent text-ellipsis text-fg outline-none placeholder:text-fg-secondary"
         {...props}
       />
       {filled && onClear && (

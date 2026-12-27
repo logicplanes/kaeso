@@ -42,8 +42,8 @@ function PageErrorContent({ reset, centered = false }: { reset: () => void; cent
 
 export function PageError({ reset }: { reset: () => void }) {
   return (
-    <AppFrame.Body className="relative flex flex-col">
-      <AppFrame.MenuButton className="absolute top-10 left-12 z-10" />
+    <AppFrame.Body className="flex flex-col">
+      <AppFrame.MenuButton floating />
       <PageErrorContent reset={reset} />
     </AppFrame.Body>
   );

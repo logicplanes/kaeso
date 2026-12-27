@@ -96,7 +96,7 @@ function LoggingTabs({ org, shown, canStorage }: { org: string; shown: LoggingTa
   const navigate = useNavigate();
   return (
     <Tabs
-      className="mt-16"
+      className="beside:mt-16"
       value={shown}
       onValueChange={(next) =>
         void navigate({
