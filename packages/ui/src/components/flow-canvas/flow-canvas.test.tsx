@@ -274,6 +274,17 @@ describe("FlowCanvas", () => {
     vi.unstubAllGlobals();
   });
 
+  it("stands the zoom buttons upright beside the steps of a narrow view, and in a line in a wide one", () => {
+    const bar = () => screen.getByRole("button", { name: "Zoom in" }).closest("[data-flow-interactive]");
+    size(358, 268);
+    const { unmount } = render(<FlowCanvas root={route} aria-label="Route" />);
+    expect(bar()).toHaveClass("flex-col");
+    unmount();
+    size(1200, 900);
+    render(<FlowCanvas root={route} aria-label="Route" />);
+    expect(bar()).not.toHaveClass("flex-col");
+  });
+
   it("zooms with the buttons and keys between 25% and 150%, and fits again", async () => {
     size(1200, 900);
     render(<FlowCanvas root={route} aria-label="Route" />);

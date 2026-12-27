@@ -149,7 +149,7 @@ export const RankList = forwardRef<
             <>
               {item.share !== undefined && max > 0 && (
                 // It ends before the figures, so the largest row reads as a bar, not as the chosen one.
-                <span aria-hidden className="absolute inset-y-4 start-4 -z-1 w-3/5">
+                <span aria-hidden className={cn("absolute inset-y-4 start-4 -z-1", changes && item.secondary !== undefined ? "w-1/2" : "w-3/5")}>
                   <span
                     className="block h-full rounded-bar bar-track width-motion"
                     style={{ width: `${item.share > 0 ? Math.max(1, (item.share / max) * 100) : 0}%` }}

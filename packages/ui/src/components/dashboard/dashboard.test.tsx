@@ -419,6 +419,11 @@ describe("RankList", () => {
     expect(screen.getByRole("listitem")).toHaveClass("flex-1", "max-h-56");
     expect(container.children).toHaveLength(1);
   });
+  it("ends the bars earlier in a list that says each row's share, change and value after its name", () => {
+    const rows = items.map((i) => ({ ...i, change: "New" }));
+    render(<RankList aria-label="Models by requests" items={rows} />);
+    expect(screen.getByRole("list").querySelector(".width-motion")!.parentElement).toHaveClass("w-1/2");
+  });
   it("draws each row's share of the largest behind its name, ending before the figures, and opens a row", () => {
     const open = vi.fn();
     render(<RankList aria-label="Models by requests" items={items} onOpen={open} />);

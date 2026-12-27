@@ -400,5 +400,6 @@
   "orgHome.costUnknown": "费用未知",
   "orgHome.assign": "分配",
   "orgHome.projectNameExample": "结账助手",
-  "orgHome.costIn30Days": "30 天内 {cost}"
+  "orgHome.costIn30Days": "30 天内 {cost}",
+  "orgHome.home.addKey": "添加密钥"
 }

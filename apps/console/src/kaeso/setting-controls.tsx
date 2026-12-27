@@ -39,7 +39,7 @@ export function SavedField({
   saveLabel?: string | undefined;
   onSave: () => void;
   onReset: () => void;
-  /** A number needs less room than a name. */
+  /** A number needs less room than a name; with a finger its steppers take more of it. */
   number?: boolean;
   children: ReactNode;
 }) {
@@ -59,7 +59,7 @@ export function SavedField({
   return (
     <Field error={error ? <CodeText text={error} /> : undefined}>
       <div ref={box} role="presentation" className="flex w-full min-w-0 items-center gap-8 sm:flex-row-reverse" onKeyDown={onKeyDown}>
-        <div className={`min-w-0 flex-1 sm:flex-none ${number ? "sm:w-160" : "sm:w-240"}`}>{children}</div>
+        <div className={`min-w-0 flex-1 sm:flex-none ${number ? "sm:w-160 sm:coarse:w-200" : "sm:w-240"}`}>{children}</div>
         {shown && (
           <Button
             size="sm"

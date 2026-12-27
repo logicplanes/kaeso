@@ -201,7 +201,7 @@ describe("the organization overview", () => {
     const cellOf = (name: string) => screen.getByRole("heading", { name }).closest("section") as HTMLElement;
     await waitFor(() => expect(cellOf("Provider keys")).toHaveTextContent("No provider key yet; Kaeso needs one to call models"));
     expect(cellOf("Provider keys").querySelector("[aria-hidden]:not(svg)")).toBeNull();
-    expect(within(cellOf("Provider keys")).getByRole("link", { name: "Add provider key" })).toHaveAttribute("href", `/orgs/${ORG}/providers?add=true`);
+    expect(within(cellOf("Provider keys")).getByRole("link", { name: "Add key" })).toHaveAttribute("href", `/orgs/${ORG}/providers?add=true`);
     expect(within(cellOf("Provider keys")).queryByRole("link", { name: /^(All|See all)/ })).not.toBeInTheDocument();
     expect(await within(cellOf("MCP servers")).findByRole("button", { name: "Try again" })).toBeInTheDocument();
     // The line under a figure keeps its height while its numbers load, so its cell doesn't grow when they arrive.
@@ -218,7 +218,7 @@ describe("the organization overview", () => {
     expect(await screen.findByText("No MCP server yet; one gives your apps tools to call")).toBeInTheDocument();
     expect(screen.getByText("No provider key yet; Kaeso needs one to call models")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Add MCP server" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Add provider key" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add key" })).not.toBeInTheDocument();
   });
 
   it("shows a dash, not zero, for figures that couldn't load", async () => {

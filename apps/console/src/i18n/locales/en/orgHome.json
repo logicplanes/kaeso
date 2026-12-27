@@ -139,6 +139,7 @@
   "orgHome.foldedLabel": "{label}:",
   "orgHome.formerMember": "Former member",
   "orgHome.gateway": "Gateway",
+  "orgHome.home.addKey": "Add key",
   "orgHome.home.addMcp": "Add MCP server",
   "orgHome.home.noMcp": "No MCP server yet; one gives your apps tools to call",
   "orgHome.home.noProviderKeys": "No provider key yet; Kaeso needs one to call models",

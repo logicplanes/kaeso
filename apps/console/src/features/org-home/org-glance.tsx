@@ -197,7 +197,7 @@ function ProvidersCell({ org, className }: CellProps) {
         ) : (
           rights.has("provider_credentials.create") && (
             <Button size="sm" variant="quiet" href={`${orgPath(org)}/providers?add=true`}>
-              {t("orgHome.addProviderKey", "Add provider key")}
+              {t("orgHome.home.addKey", "Add key")}
             </Button>
           )
         )

@@ -46,7 +46,7 @@ export function SettingsPage({
 // The room a row's control takes; a field drops under the text on a phone.
 const CONTROLS = {
   field: "h-32 w-240",
-  number: "h-32 w-240 sm:w-160",
+  number: "h-32 w-240 sm:w-160 sm:coarse:w-200",
   select: "h-32 w-240",
   button: "h-32 w-64",
   switch: "h-20 w-36",

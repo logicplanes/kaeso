@@ -802,7 +802,11 @@ const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function FlowCanvasSurfac
       </div>
       <div
         data-flow-interactive=""
-        className="absolute start-16 bottom-16 flex h-32 cursor-default items-center gap-2 rounded-pill bg-raised px-4 shadow-control sm:start-24 sm:bottom-24 coarse:h-44 coarse:gap-20 coarse:px-12"
+        className={cn(
+          "absolute start-16 bottom-16 flex cursor-default items-center gap-2 rounded-pill bg-raised shadow-control sm:start-24 sm:bottom-24 coarse:gap-20",
+          // Beside the steps of a narrow view, which run down its middle, instead of over the last one.
+          size.w > 0 && size.w < PHONE ? "w-32 flex-col py-4 coarse:w-44 coarse:py-12" : "h-32 px-4 coarse:h-44 coarse:px-12",
+        )}
       >
         <Button
           size="xs"
