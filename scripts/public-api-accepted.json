@@ -23,5 +23,1015 @@
     "package": "@logicplanes/kaeso-ui",
     "what": "icons.serviceAccount.0.1.rx removed",
     "reason": "The icon is drawn anew. Its name stays, and what an icon is drawn of was never for an app to read."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "@logicplanes/kaeso-ui/button-group",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "@logicplanes/kaeso-ui/theme-menu",
+    "reason": "System, light and dark are a Segmented with useTheme."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "@logicplanes/kaeso-ui/window-tabs",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "@logicplanes/kaeso-ui/kaeso/conversation",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "keyLabel from @logicplanes/kaeso-ui",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ButtonGroup from @logicplanes/kaeso-ui",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BUTTON_GROUP_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BUTTON_GROUP_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ButtonGroupItemProps from @logicplanes/kaeso-ui",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ButtonGroupProps from @logicplanes/kaeso-ui",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_WINDOW_TABS_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_WINDOW_TABS_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "WindowTabs from @logicplanes/kaeso-ui",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "WindowTab from @logicplanes/kaeso-ui",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "WindowTabsProps from @logicplanes/kaeso-ui",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AppFrame: `band` removed",
+    "reason": "Only WindowTabs stood in it; the page's header is the window's title bar."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AppFrame: `bandStart` removed",
+    "reason": "Only WindowTabs stood in it; the page's header is the window's title bar."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AppFrame.Settings: `description` removed",
+    "reason": "A settings page begins with its content; a sentence stands beside the section it is about."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_THEME_MENU_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "System, light and dark are a Segmented with useTheme."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_THEME_MENU_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "System, light and dark are a Segmented with useTheme."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ThemeMenu from @logicplanes/kaeso-ui",
+    "reason": "System, light and dark are a Segmented with useTheme."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ThemeMenuProps from @logicplanes/kaeso-ui",
+    "reason": "System, light and dark are a Segmented with useTheme."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "DEFAULT_RANGE_PRESETS from @logicplanes/kaeso-ui",
+    "reason": "DateRangePicker has its presets by itself, in the reader's language."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TIME_INPUT_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TIME_INPUT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TimeInput from @logicplanes/kaeso-ui",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TimeInputProps from @logicplanes/kaeso-ui",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "Dialog: `anchor` removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_DIALOG_DEFAULT_VARIANTS.anchor removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_DIALOG_VARIANTS.anchor removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_DEFAULT_VARIANTS.anchor removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_VARIANTS.anchor removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "LayerDialog: `anchor` removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "initials from @logicplanes/kaeso-ui",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AGENT_MODELS from @logicplanes/kaeso-ui",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "RELEASE_ART_STYLES from @logicplanes/kaeso-ui",
+    "reason": "The styles are RELEASE_ART_FLAT_STYLES and glow; the list of both is the library's own."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "randomReleaseArt from @logicplanes/kaeso-ui",
+    "reason": "A new release takes its artwork from nextReleaseArt, always a glow."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "waterfallGuides from @logicplanes/kaeso-ui",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "waterfallStep from @logicplanes/kaeso-ui",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ModelCard from @logicplanes/kaeso-ui",
+    "reason": "A model stands as a ModelLabel in a list or a table."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ModelCardProps from @logicplanes/kaeso-ui",
+    "reason": "A model stands as a ModelLabel in a list or a table."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PROVIDER_MARKS from @logicplanes/kaeso-ui",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "MODEL_MAKERS from @logicplanes/kaeso-ui",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "VENDOR_MARK_KEYS from @logicplanes/kaeso-ui",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ConversationView from @logicplanes/kaeso-ui",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONVERSATION_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONVERSATION_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ConversationViewProps from @logicplanes/kaeso-ui",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CLIENT_MARKS from @logicplanes/kaeso-ui",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ClientButton from @logicplanes/kaeso-ui",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CLIENT_BUTTON_DEFAULT_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CLIENT_BUTTON_VARIANTS from @logicplanes/kaeso-ui",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "SOURCE_MARKS from @logicplanes/kaeso-ui",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ClientButtonProps from @logicplanes/kaeso-ui",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "initials from @logicplanes/kaeso-ui/avatar",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AGENT_MODELS from @logicplanes/kaeso-ui/avatar",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ModelCard from @logicplanes/kaeso-ui/dashboard",
+    "reason": "A model stands as a ModelLabel in a list or a table."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ModelCardProps from @logicplanes/kaeso-ui/dashboard",
+    "reason": "A model stands as a ModelLabel in a list or a table."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "DEFAULT_RANGE_PRESETS from @logicplanes/kaeso-ui/date-picker",
+    "reason": "DateRangePicker has its presets by itself, in the reader's language."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TIME_INPUT_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/date-picker",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TIME_INPUT_VARIANTS from @logicplanes/kaeso-ui/date-picker",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TimeInput from @logicplanes/kaeso-ui/date-picker",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TimeInputProps from @logicplanes/kaeso-ui/date-picker",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PROVIDER_MARKS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "MODEL_MAKERS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "VENDOR_MARK_KEYS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ConversationView from @logicplanes/kaeso-ui/kaeso",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONVERSATION_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONVERSATION_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ConversationViewProps from @logicplanes/kaeso-ui/kaeso",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CLIENT_MARKS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ClientButton from @logicplanes/kaeso-ui/kaeso",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CLIENT_BUTTON_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CLIENT_BUTTON_VARIANTS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "SOURCE_MARKS from @logicplanes/kaeso-ui/kaeso",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ClientButtonProps from @logicplanes/kaeso-ui/kaeso",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "keyLabel from @logicplanes/kaeso-ui/kbd",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "extendMarkdown from @logicplanes/kaeso-ui/markdown",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "previewMarkdown from @logicplanes/kaeso-ui/markdown",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "formatLatency from @logicplanes/kaeso-ui/playground",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "RELEASE_ART_STYLES from @logicplanes/kaeso-ui/release-art",
+    "reason": "The styles are RELEASE_ART_FLAT_STYLES and glow; the list of both is the library's own."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "randomReleaseArt from @logicplanes/kaeso-ui/release-art",
+    "reason": "A new release takes its artwork from nextReleaseArt, always a glow."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "waterfallGuides from @logicplanes/kaeso-ui/waterfall",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "waterfallStep from @logicplanes/kaeso-ui/waterfall",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "MarkGlyph from @logicplanes/kaeso-ui/kaeso/identity",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "groupSmall from @logicplanes/kaeso-ui/charts/donut",
+    "reason": "wholeShares stands in the package's root; Donut groups small parts itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "shareLabel from @logicplanes/kaeso-ui/charts/donut",
+    "reason": "wholeShares stands in the package's root; Donut groups small parts itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "wholeShares from @logicplanes/kaeso-ui/charts/donut",
+    "reason": "wholeShares stands in the package's root; Donut groups small parts itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AGENT_MODELS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ButtonGroup from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CLIENT_MARKS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ClientButton from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ConversationView from @logicplanes/kaeso-ui, as it runs",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "DEFAULT_RANGE_PRESETS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "DateRangePicker has its presets by itself, in the reader's language."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BUTTON_GROUP_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_BUTTON_GROUP_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CLIENT_BUTTON_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CLIENT_BUTTON_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONVERSATION_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONVERSATION_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_DIALOG_VARIANTS.anchor.center.classes removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_DIALOG_VARIANTS.anchor.top.classes removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_VARIANTS.anchor.center.classes removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_LAYER_DIALOG_VARIANTS.anchor.top.classes removed",
+    "reason": "Every dialog stands in the middle of the window."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_THEME_MENU_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "System, light and dark are a Segmented with useTheme."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_THEME_MENU_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "System, light and dark are a Segmented with useTheme."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TIME_INPUT_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TIME_INPUT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_WINDOW_TABS_DEFAULT_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_WINDOW_TABS_VARIANTS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "MODEL_MAKERS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ModelCard from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A model stands as a ModelLabel in a list or a table."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PROVIDER_MARKS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "RELEASE_ART_STYLES from @logicplanes/kaeso-ui, as it runs",
+    "reason": "The styles are RELEASE_ART_FLAT_STYLES and glow; the list of both is the library's own."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "SOURCE_MARKS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ThemeMenu from @logicplanes/kaeso-ui, as it runs",
+    "reason": "System, light and dark are a Segmented with useTheme."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TimeInput from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "VENDOR_MARK_KEYS from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "WindowTabs from @logicplanes/kaeso-ui, as it runs",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "initials from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "keyLabel from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "randomReleaseArt from @logicplanes/kaeso-ui, as it runs",
+    "reason": "A new release takes its artwork from nextReleaseArt, always a glow."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "waterfallGuides from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "waterfallStep from @logicplanes/kaeso-ui, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "AGENT_MODELS from @logicplanes/kaeso-ui/avatar, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "initials from @logicplanes/kaeso-ui/avatar, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ModelCard from @logicplanes/kaeso-ui/dashboard, as it runs",
+    "reason": "A model stands as a ModelLabel in a list or a table."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "DEFAULT_RANGE_PRESETS from @logicplanes/kaeso-ui/date-picker, as it runs",
+    "reason": "DateRangePicker has its presets by itself, in the reader's language."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TIME_INPUT_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/date-picker, as it runs",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_TIME_INPUT_VARIANTS from @logicplanes/kaeso-ui/date-picker, as it runs",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "TimeInput from @logicplanes/kaeso-ui/date-picker, as it runs",
+    "reason": "A time is an Input with type=\"time\"."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "CLIENT_MARKS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ClientButton from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "ConversationView from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CLIENT_BUTTON_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CLIENT_BUTTON_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "A client's logo is a ClientLogo in an ordinary Button."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONVERSATION_DEFAULT_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "KAESO_CONVERSATION_VARIANTS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "MODEL_MAKERS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "PROVIDER_MARKS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "SOURCE_MARKS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "VENDOR_MARK_KEYS from @logicplanes/kaeso-ui/kaeso, as it runs",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "keyLabel from @logicplanes/kaeso-ui/kbd, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "extendMarkdown from @logicplanes/kaeso-ui/markdown, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "previewMarkdown from @logicplanes/kaeso-ui/markdown, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "formatLatency from @logicplanes/kaeso-ui/playground, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "RELEASE_ART_STYLES from @logicplanes/kaeso-ui/release-art, as it runs",
+    "reason": "The styles are RELEASE_ART_FLAT_STYLES and glow; the list of both is the library's own."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "randomReleaseArt from @logicplanes/kaeso-ui/release-art, as it runs",
+    "reason": "A new release takes its artwork from nextReleaseArt, always a glow."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "waterfallGuides from @logicplanes/kaeso-ui/waterfall, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "waterfallStep from @logicplanes/kaeso-ui/waterfall, as it runs",
+    "reason": "Only the library's own component needs it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "MarkGlyph from @logicplanes/kaeso-ui/kaeso/identity, as it runs",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "groupSmall from @logicplanes/kaeso-ui/charts/donut, as it runs",
+    "reason": "wholeShares stands in the package's root; Donut groups small parts itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "shareLabel from @logicplanes/kaeso-ui/charts/donut, as it runs",
+    "reason": "wholeShares stands in the package's root; Donut groups small parts itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "wholeShares from @logicplanes/kaeso-ui/charts/donut, as it runs",
+    "reason": "wholeShares stands in the package's root; Donut groups small parts itself."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.opentelemetry-blue.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.opentelemetry-blue.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.opentelemetry-orange.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.opentelemetry-orange.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.cartesia.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.cartesia.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.docker-model-runner.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.docker-model-runner.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.siliconflow.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.siliconflow.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.standardcompute.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.standardcompute.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.xinference-orange.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.xinference-orange.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.xinference-pink.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.xinference-pink.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.xinference-violet.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.xinference-violet.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.xinference-lilac.light removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "providerMark.xinference-lilac.dark removed",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "width.settingsWide removed",
+    "reason": "Settings pages have one width, width.settings."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "width.settingsSplit removed",
+    "reason": "Settings pages have one width, width.settings."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-opentelemetry-blue gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-opentelemetry-orange gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-cartesia gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-docker-model-runner gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-siliconflow gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-standardcompute gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-xinference-orange gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-xinference-pink gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-xinference-violet gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--color-mark-xinference-lilac gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--container-settings-wide gone from the stylesheet",
+    "reason": "Settings pages have one width, width.settings."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--container-settings-split gone from the stylesheet",
+    "reason": "Settings pages have one width, width.settings."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-opentelemetry-blue gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-opentelemetry-orange gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-cartesia gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-docker-model-runner gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-siliconflow gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-standardcompute gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-xinference-orange gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-xinference-pink gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-xinference-violet gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-tokens",
+    "what": "--k-mark-xinference-lilac gone from the stylesheet",
+    "reason": "Every tile shows its owner's own file; ProviderBadge, SourceBadge and useProviderTile show it."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "dist/components/button-group.js",
+    "reason": "A choice of one is a Segmented; two actions are two buttons."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "dist/components/kaeso/conversation.js",
+    "reason": "ResponseView draws a thread, Markdown and JsonView a logged request; the types stay in the package's root."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "dist/components/theme-menu.js",
+    "reason": "System, light and dark are a Segmented with useTheme."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "dist/components/window-tabs.js",
+    "reason": "An app's pages stand in its sidebar, a page's views in Tabs."
   }
 ]
