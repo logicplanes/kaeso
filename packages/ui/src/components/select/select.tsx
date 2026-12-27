@@ -191,7 +191,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
       itemToStringLabel={(v: unknown) => textOf(String(v))}
       modal={phone}
     >
-      <Tooltip content={tip} disabled={!tip} shape="multiline">
+      <Tooltip content={tip} disabled={!tip}>
         <BaseSelect.Trigger
           ref={setTrigger}
           {...(id ? { id } : {})}

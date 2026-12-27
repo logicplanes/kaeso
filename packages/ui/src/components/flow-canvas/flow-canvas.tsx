@@ -213,7 +213,7 @@ function Step({ node, off, at, register, className, children, ...props }: StepPr
     </>
   );
   return (
-    <Tooltip content={whole} disabled={!titleCut && !moreCut} shape="multiline">
+    <Tooltip content={whole} disabled={!titleCut && !moreCut}>
       <div ref={register} className={cn(box(node, off, props["aria-selected"] === true), className)} style={placed(at)} {...props}>
         <StepWords node={node} off={off} actions={children} titleRef={titleRef} moreRef={moreRef} />
       </div>
@@ -347,7 +347,11 @@ const Drawing = forwardRef<HTMLDivElement, CanvasProps>(function FlowCanvasDrawi
       aria-busy={busy || undefined}
       data-flow-canvas=""
       {...(cut ? { tabIndex: 0 } : {})}
-      className={cn("flex w-full overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-group scroll-fade-x scrollbar-quiet focus-ring-inset", ground, className)}
+      className={cn(
+        "flex w-full overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-group scroll-fade-x scrollbar-quiet focus-ring-inset",
+        ground,
+        className,
+      )}
     >
       <div data-flow-drawing="" className="m-auto shrink-0" style={{ padding: pad }}>
         <div className="relative" style={{ width: maxX - minX, height: maxY }}>

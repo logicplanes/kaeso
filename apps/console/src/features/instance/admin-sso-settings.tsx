@@ -39,17 +39,15 @@ export function AdminSsoRow({ settings }: { settings: SettingsView }) {
       title={t("instance.adminSso.label", "Single sign-on for instance admins")}
       description={description}
       control={
-        <div className="w-full sm:w-240">
-          <SavedSelect
-            aria-label={t("instance.adminSso.label", "Single sign-on for instance admins")}
-            size="sm"
-            fullWidth
-            value={current?.org ?? NONE}
-            disabled={orgs.isPending}
-            save={(v) => save.mutateAsync(v === NONE ? null : v)}
-            options={options}
-          />
-        </div>
+        <SavedSelect
+          aria-label={t("instance.adminSso.label", "Single sign-on for instance admins")}
+          size="sm"
+          fullWidth
+          value={current?.org ?? NONE}
+          disabled={orgs.isPending}
+          save={(v) => save.mutateAsync(v === NONE ? null : v)}
+          options={options}
+        />
       }
     />
   );

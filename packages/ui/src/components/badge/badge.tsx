@@ -5,7 +5,7 @@ import { TruncatedText } from "../text/truncated.js";
 
 export const KAESO_BADGE_VARIANTS = {
   tone: {
-    neutral: { classes: "bg-fill-2 mark-fill text-fg-secondary", description: "What kind it is, or whose (default)" },
+    neutral: { classes: "bg-fill-over-2 text-fg-secondary", description: "What kind it is, or whose (default)" },
     success: { classes: "bg-success-tint text-success-text", description: "It worked, or it is on" },
     warning: { classes: "bg-warning-tint text-warning-text", description: "Look at it soon" },
     danger: { classes: "bg-danger-tint text-danger-text", description: "It failed, or it is lost" },

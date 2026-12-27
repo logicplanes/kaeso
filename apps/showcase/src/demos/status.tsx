@@ -9,7 +9,7 @@ export const meta = {
   import: "Status",
   a11y: [
     "Its color never says anything its word doesn't.",
-    "With a hint it is a stop for the keyboard, and screen readers hear the hint after the word. A finger can't open it: what matters there has to stand elsewhere too.",
+    "With a hint it is a stop for the keyboard, screen readers hear the hint after the word, and a finger opens it with a tap.",
   ],
   instead: [
     { when: "A word only some rows have, to set them apart", use: "badge" },

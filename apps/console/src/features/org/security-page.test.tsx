@@ -742,8 +742,8 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("No expiry date given.")).toBeInTheDocument();
     const expired = screen.getByText("Expired");
     const soon = screen.getByText("Expires soon");
-    expect(expired).toHaveClass("bg-fill-2");
-    expect(soon).toHaveClass("bg-fill-2");
+    expect(expired).toHaveClass("bg-fill-over-2");
+    expect(soon).toHaveClass("bg-fill-over-2");
   });
 
   it("flags a certificate about to expire when no other one outlives it", async () => {

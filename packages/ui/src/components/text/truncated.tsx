@@ -29,7 +29,6 @@ export const TruncatedText = forwardRef<HTMLSpanElement, TruncatedTextProps>(fun
           hint || full
         )
       }
-      shape={full ? "multiline" : "pill"}
       disabled={!full && !hint}
     >
       <span

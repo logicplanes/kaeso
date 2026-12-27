@@ -98,7 +98,7 @@ export const Banner = forwardRef<HTMLDivElement, BannerProps>(function Banner(
             icon={icons.close}
             aria-label={t("banner.dismiss", "Dismiss")}
             size="xs"
-            className="-my-2 -me-6 hover:bg-fill-2 active:bg-fill-3"
+            className="-my-2 -me-6"
             onClick={() => {
               setHidden(true);
               onDismiss?.();

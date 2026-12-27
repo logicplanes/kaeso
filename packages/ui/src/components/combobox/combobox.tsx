@@ -309,7 +309,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
   const tip = reason ? (label ? "" : reason) : cut ? (picked?.label ?? "") : "";
 
   const inputEl = (
-    <Tooltip content={tip} disabled={!tip || open} shape="multiline">
+    <Tooltip content={tip} disabled={!tip || open}>
       <BaseCombobox.Input
         ref={setInput}
         placeholder={placeholder}

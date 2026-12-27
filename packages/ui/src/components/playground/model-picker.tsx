@@ -293,7 +293,6 @@ function Chips({
   open,
   fixed,
   label,
-  nameOf,
   onRemove,
   toField,
   listRef,
@@ -303,7 +302,6 @@ function Chips({
   open: boolean;
   fixed: boolean;
   label: string;
-  nameOf: (provider: string) => string;
   onRemove: (key: string) => void;
   toField: () => void;
   listRef: { current: HTMLUListElement | null };
@@ -690,7 +688,6 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
         open={open}
         fixed={still}
         label={whole ? t("modelPicker.chosenBoth", "Chosen providers and models") : t("modelPicker.chosen", "Chosen models")}
-        nameOf={nameOf}
         onRemove={pick}
         toField={() => trigger.current?.focus()}
         listRef={list}

@@ -271,7 +271,7 @@ function useRow(
     <>
       {leading || icon ? (
         <span data-menu-glyph="" className={cn(glyph, description && "self-start mt-10")}>
-          {leading || (icon && <Icon icon={icon} size="sm" className={danger ? "text-danger-text forced-colors:text-current" : MENU_ICON} />)}
+          {leading || (icon && <Icon icon={icon} size="sm" className={danger ? "text-danger-text" : MENU_ICON} />)}
         </span>
       ) : (
         <span aria-hidden className="hidden size-16 shrink-0 group-has-data-menu-glyph/menu:block" />

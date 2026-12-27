@@ -91,7 +91,6 @@ export const Tag = forwardRef<HTMLElement, TagProps>(function Tag(
           (hint ?? children)
         )
       }
-      shape={cut ? "multiline" : "pill"}
       disabled={!hint && !cut}
     >
       {button}

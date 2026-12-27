@@ -97,10 +97,6 @@ export const Text = forwardRef<HTMLElement, TextProps>(function Text(
     </Comp>
   );
   if (!full) return el;
-  return (
-    <Tooltip content={full} shape="multiline">
-      {el}
-    </Tooltip>
-  );
+  return <Tooltip content={full}>{el}</Tooltip>;
 });
 Text.displayName = "Text";

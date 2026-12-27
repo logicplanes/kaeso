@@ -186,7 +186,6 @@ export const Group = forwardRef<HTMLDivElement, AvatarGroupProps>(function Avata
               .slice(max)
               .map((p) => p.name)
               .join(t("avatarGroup.listSeparator", ", "))}
-            shape="multiline"
           >
             <span
               tabIndex={0}

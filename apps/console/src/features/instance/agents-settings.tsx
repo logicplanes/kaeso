@@ -38,17 +38,15 @@ export function AgentsSettings() {
             title={t("instance.agents.max", "Most on the instance")}
             description={t("instance.agents.maxHint", "Applies to every agent, within its user's own rights.")}
             control={
-              <div className="w-full sm:w-240">
-                <SavedSelect
-                  aria-label={t("instance.agents.max", "Most on the instance")}
-                  size="sm"
-                  fullWidth
-                  options={cat.data.instance_presets.map((x) => ({ value: x.id, label: x.name, description: x.description }))}
-                  value={p.max}
-                  waits={save.isPending}
-                  save={(max) => save.mutateAsync({ allowed: p.allowed, max })}
-                />
-              </div>
+              <SavedSelect
+                aria-label={t("instance.agents.max", "Most on the instance")}
+                size="sm"
+                fullWidth
+                options={cat.data.instance_presets.map((x) => ({ value: x.id, label: x.name, description: x.description }))}
+                value={p.max}
+                waits={save.isPending}
+                save={(max) => save.mutateAsync({ allowed: p.allowed, max })}
+              />
             }
           />
         )}

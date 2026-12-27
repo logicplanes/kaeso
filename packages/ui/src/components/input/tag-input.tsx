@@ -85,7 +85,7 @@ function Chip({
         </>
       ) : (
         <>
-          <Tooltip content={wrong ? (cut ? `${tag} · ${message}` : message) : tag} disabled={!wrong && !cut} shape="multiline">
+          <Tooltip content={wrong ? (cut ? `${tag} · ${message}` : message) : tag} disabled={!wrong && !cut}>
             <button
               type="button"
               tabIndex={-1}
@@ -320,7 +320,7 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
             {draft}
           </span>
         )}
-        <Tooltip content={reason} disabled={!reason || !!label} shape="multiline">
+        <Tooltip content={reason} disabled={!reason || !!label}>
           <input
             ref={setInput}
             autoComplete="off"

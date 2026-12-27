@@ -42,17 +42,15 @@ export function SearchCapRow({ org, project, canChange, archived }: { org: strin
       title={t("project.searchCap.title", "Web searches under a spend budget")}
       description={<HintAndReason hint={t("project.searchCap.hint", "The cap per request when an app such as Codex sends none.")} reason={locked} />}
       control={
-        <div className="sm:w-160">
-          <SavedSelect
-            aria-label={t("project.searchCap.title", "Web searches under a spend budget")}
-            size="sm"
-            fullWidth
-            value={current === undefined ? "" : String(current)}
-            disabled={current === undefined || !!locked}
-            save={(v) => save.mutateAsync(Number(v))}
-            options={choices.map((n) => ({ value: String(n), label: searchCapLabel(n) }))}
-          />
-        </div>
+        <SavedSelect
+          aria-label={t("project.searchCap.title", "Web searches under a spend budget")}
+          size="sm"
+          fullWidth
+          value={current === undefined ? "" : String(current)}
+          disabled={current === undefined || !!locked}
+          save={(v) => save.mutateAsync(Number(v))}
+          options={choices.map((n) => ({ value: String(n), label: searchCapLabel(n) }))}
+        />
       }
     />
   );

@@ -150,11 +150,7 @@ function PartsLine({ parts }: { parts: readonly Part[] }) {
     const says = part.whole ?? part.value;
     return typeof says === "string" ? [[part.label && folded(part.label), says].filter(Boolean).join(" ")] : [];
   });
-  return (
-    <Tooltip content={whole.join(t("orgHome.partSeparator", " · "))} shape="multiline">
-      {line}
-    </Tooltip>
-  );
+  return <Tooltip content={whole.join(t("orgHome.partSeparator", " · "))}>{line}</Tooltip>;
 }
 
 const KEY_WIDTH = 236;

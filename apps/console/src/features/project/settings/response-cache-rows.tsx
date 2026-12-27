@@ -84,18 +84,16 @@ export function ResponseCacheRows({ org, project, canChange, archived }: { org: 
             title={t("project.responseCache.ttl", "Keep replies for")}
             description={t("project.responseCache.ttlHint", "Applies to replies stored from now on.")}
             control={
-              <div className="sm:w-160">
-                <SavedSelect
-                  aria-label={t("project.responseCache.ttl", "Keep replies for")}
-                  size="sm"
-                  fullWidth
-                  value={String(s.ttl_seconds)}
-                  disabled={!!locked}
-                  {...(locked ? { disabledReason: locked } : {})}
-                  save={(v) => save.mutateAsync({ ttl_seconds: Number(v) })}
-                  options={ttls.map((v) => ({ value: String(v), label: ttlLabel(v) }))}
-                />
-              </div>
+              <SavedSelect
+                aria-label={t("project.responseCache.ttl", "Keep replies for")}
+                size="sm"
+                fullWidth
+                value={String(s.ttl_seconds)}
+                disabled={!!locked}
+                {...(locked ? { disabledReason: locked } : {})}
+                save={(v) => save.mutateAsync({ ttl_seconds: Number(v) })}
+                options={ttls.map((v) => ({ value: String(v), label: ttlLabel(v) }))}
+              />
             }
           />
           <SettingsRow

@@ -116,7 +116,7 @@ export const MetricTabs = forwardRef<
                     ? t("metricTabs.change", "{change}: {about}", { change: changeLabel(item.change, t, locale), about: item.about })
                     : item.about;
               return (
-                <Tooltip key={item.id} content={about} shape="multiline" side="bottom" disabled={!about}>
+                <Tooltip key={item.id} content={about} side="bottom" disabled={!about}>
                   <button
                     {...tab(item, i)}
                     className="group relative my-4 flex min-w-0 cursor-pointer flex-col items-start rounded-cell-lg px-12 py-10 text-left text-fg-tertiary transition-control focus-ring-inset active:text-fg"

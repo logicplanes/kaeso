@@ -38,17 +38,15 @@ export function RetriesRow({
       title={t("project.retries.title", "Retries")}
       description={<HintAndReason hint={t("project.retries.tryAgainHint", "After a dropped connection, a 5xx or an overload.")} reason={locked} />}
       control={
-        <div className="sm:w-160">
-          <SavedSelect
-            aria-label={t("project.retries.title", "Retries")}
-            size="sm"
-            fullWidth
-            value={String(retries)}
-            disabled={!!locked}
-            save={(v) => save.mutateAsync(Number(v))}
-            options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: retriesLabel(n) }))}
-          />
-        </div>
+        <SavedSelect
+          aria-label={t("project.retries.title", "Retries")}
+          size="sm"
+          fullWidth
+          value={String(retries)}
+          disabled={!!locked}
+          save={(v) => save.mutateAsync(Number(v))}
+          options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: retriesLabel(n) }))}
+        />
       }
     />
   );

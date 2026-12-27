@@ -146,7 +146,7 @@ const TriggerButton = forwardRef<HTMLButtonElement, TriggerButtonProps>(function
   const describedBy = joinIds(purpose.id, labelled && !labelledBy && valueId, control["aria-describedby"]);
   return (
     <>
-      <Tooltip content={tip} disabled={!tip} shape="multiline">
+      <Tooltip content={tip} disabled={!tip}>
         <button
           ref={setRef}
           type="button"

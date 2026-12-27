@@ -542,7 +542,7 @@ describe("the organization overview", () => {
     usage();
     on("GET", "orgs/:org/projects", apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly."));
     await renderApp(`/orgs/${ORG}`);
-    expect((await screen.findAllByRole("heading", { name: "Couldn't load these rows" })).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Couldn't load these rows")).length).toBeGreaterThan(0);
     expect(screen.queryByText("No projects yet")).not.toBeInTheDocument();
     expect(screen.queryByText("No projects you can see")).not.toBeInTheDocument();
   });

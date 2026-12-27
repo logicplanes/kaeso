@@ -60,7 +60,7 @@ describe("an organization seen from the instance", () => {
     expect(within(members).getByText("Grace Hopper")).toBeInTheDocument();
     expect(within(members).getByText("grace@example.com")).toBeInTheDocument();
     expect(within(members).getByText("Owner")).toBeInTheDocument();
-    expect(within(members).getByText("Owner")).toHaveClass("bg-fill-2");
+    expect(within(members).getByText("Owner")).toHaveClass("bg-fill-over-2");
     expect(within(members).getAllByText("Member")).toHaveLength(2);
     expect(within(members).getByText("Deactivated")).toBeInTheDocument();
     const projects = await screen.findByRole("grid", { name: "Projects" });

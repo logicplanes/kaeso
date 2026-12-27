@@ -10,7 +10,7 @@ export const meta = {
   import: "Avatar",
   a11y: [
     "Beside the name it is decorative; pass it so, or the name is read twice.",
-    "Alone it is a picture with the name as its text, and says it to the pointer in a tooltip. A finger can't open that: where the name matters, write it.",
+    "Alone it is a picture with the name as its text, and shows the name in a tooltip, to a finger with a tap. Where the name matters, write it.",
     "A person acting through an agent is one picture named after both, in the page's language.",
     "Every agent looks the same; write its model family with useModelName where it matters.",
   ],

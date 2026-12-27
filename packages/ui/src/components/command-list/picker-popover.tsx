@@ -177,7 +177,7 @@ export const PickerTrigger = forwardRef<HTMLButtonElement, PickerTriggerProps>(f
   const descriptions = joinIds(purpose.id, props.id && !ariaLabel && !empty && valueId, describedBy);
   return (
     <>
-      <Tooltip content={reason ?? ""} disabled={!reason} shape="multiline">
+      <Tooltip content={reason ?? ""} disabled={!reason}>
         <button
           ref={ref}
           type={type}
@@ -215,7 +215,7 @@ export const PickerTrigger = forwardRef<HTMLButtonElement, PickerTriggerProps>(f
             className,
           )}
         >
-          <Tooltip content={hint ?? ""} disabled={!hint} shape="multiline">
+          <Tooltip content={hint ?? ""} disabled={!hint}>
             <span
               id={valueId}
               className={cn(

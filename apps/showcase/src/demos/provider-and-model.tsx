@@ -10,7 +10,7 @@ export const meta = {
   import: "ProviderBadge, ModelLabel, CapabilityIcons, SourceBadge",
   a11y: [
     "Beside its name a mark is decorative; pass it so, or the name is read twice.",
-    "Alone it is a picture with the name as its text, and says it to the pointer in a tooltip. A finger can't open that: where the name matters, write it.",
+    "Alone it is a picture with the name as its text, and shows the name in a tooltip, to a finger with a tap. Where the name matters, write it.",
     "A model from another maker's platform is named after both: OpenAI model on Amazon Bedrock.",
     "Capabilities are read as one list; each icon says its name to the pointer.",
   ],

@@ -116,17 +116,15 @@ export function AccountsSettings({ settings, children }: { settings: SettingsVie
               : t("instance.accountCreationHint", "Invited people can always create their account.")
           }
           control={
-            <div className="w-full sm:w-240">
-              <SavedSelect
-                aria-label={t("instance.accountCreation", "Account creation")}
-                size="sm"
-                fullWidth
-                value={settings.account_creation}
-                waits={save.isPending}
-                save={(v) => choose({ account_creation: v as AccountCreation })}
-                options={accountOptions()}
-              />
-            </div>
+            <SavedSelect
+              aria-label={t("instance.accountCreation", "Account creation")}
+              size="sm"
+              fullWidth
+              value={settings.account_creation}
+              waits={save.isPending}
+              save={(v) => choose({ account_creation: v as AccountCreation })}
+              options={accountOptions()}
+            />
           }
         />
         {usesDomains && (
@@ -144,17 +142,15 @@ export function AccountsSettings({ settings, children }: { settings: SettingsVie
           title={t("instance.orgCreation", "Organization creation")}
           description={t("instance.orgCreationHint", "Instance admins can always create organizations.")}
           control={
-            <div className="w-full sm:w-240">
-              <SavedSelect
-                aria-label={t("instance.orgCreation", "Organization creation")}
-                size="sm"
-                fullWidth
-                value={settings.org_creation}
-                waits={save.isPending}
-                save={(v) => choose({ org_creation: v as OrgCreation })}
-                options={orgOptions()}
-              />
-            </div>
+            <SavedSelect
+              aria-label={t("instance.orgCreation", "Organization creation")}
+              size="sm"
+              fullWidth
+              value={settings.org_creation}
+              waits={save.isPending}
+              save={(v) => choose({ org_creation: v as OrgCreation })}
+              options={orgOptions()}
+            />
           }
         />
         {children}

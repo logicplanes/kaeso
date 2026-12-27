@@ -30,17 +30,15 @@ export function TimeZoneRows({ settings }: { settings: SettingsView }) {
         title={t("instance.timeZone", "Time zone")}
         description={t("instance.timeZoneNow", "For everyone on this install; it is {clock} there.", { clock: clockIn(zone) })}
         control={
-          <div className="w-full sm:w-240">
-            <SavedCombobox
-              aria-label={t("instance.timeZone", "Time zone")}
-              size="sm"
-              value={zone}
-              options={options}
-              emptyText={t("instance.noTimeZone", "No time zone matches")}
-              save={save.mutateAsync}
-              waits={save.isPending}
-            />
-          </div>
+          <SavedCombobox
+            aria-label={t("instance.timeZone", "Time zone")}
+            size="sm"
+            value={zone}
+            options={options}
+            emptyText={t("instance.noTimeZone", "No time zone matches")}
+            save={save.mutateAsync}
+            waits={save.isPending}
+          />
         }
       />
       {browser !== zone && (

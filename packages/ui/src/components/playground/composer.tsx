@@ -15,9 +15,12 @@ import {
 } from "react";
 import { useUiText } from "../../i18n/context.js";
 import { cn } from "../../utils/cn.js";
-import { observeResize } from "../../utils/observe-resize.js";
+import { holdDefault } from "../../utils/held-default.js";
+
+import { nextFrame, observeResize } from "../../utils/observe-resize.js";
 import { useControllable } from "../../utils/use-controllable.js";
 import { scrollEdges } from "../../hooks/scroll-edges.js";
+import { markFadeY } from "../../hooks/use-scroll-fade.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
@@ -117,12 +120,6 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
   const stopToSend = t("composer.stopToSend", "Stop the response to send this");
 
   const box = useRef<HTMLTextAreaElement | null>(null);
-  const fade = useCallback(() => {
-    const el = box.current;
-    if (!el) return;
-    el.style.setProperty("--scroll-area-overflow-y-start", `${Math.max(0, el.scrollTop)}px`);
-    el.style.setProperty("--scroll-area-overflow-y-end", `${Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop)}px`);
-  }, []);
   const grow = useCallback(() => {
     const el = box.current;
     if (!el) return;
@@ -131,9 +128,10 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
     // Hidden, such as in a closed tab, it measures nothing; its rows hold until it shows.
     if (el.scrollHeight)
       el.style.height = `${Math.min(el.scrollHeight, maxRows * parseFloat(lineHeight) + parseFloat(paddingTop) + parseFloat(paddingBottom))}px`;
-    fade();
-  }, [maxRows, fade]);
+    markFadeY(el);
+  }, [maxRows]);
   useLayoutEffect(grow, [grow, text]);
+  useLayoutEffect(() => (box.current ? holdDefault(box.current, () => nextFrame(grow)) : undefined), [grow]);
   // Another width breaks the lines anew.
   useEffect(() => (box.current ? observeResize([box.current], grow) : undefined), [grow]);
 
@@ -248,7 +246,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
-        onScroll={fade}
+        onScroll={(e) => markFadeY(e.currentTarget)}
         disabled={disabled}
         placeholder={placeholder}
         aria-label={ariaLabel}

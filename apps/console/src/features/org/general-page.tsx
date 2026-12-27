@@ -223,16 +223,14 @@ function LimitsZoneRow({ org, zone, canUpdate }: { org: string; zone: string | n
       description={t("org.general.limitsZoneHint", "Daily, weekly and monthly limits start over in it.")}
       control={
         canUpdate ? (
-          <div className="w-full sm:w-240">
-            <SavedCombobox
-              aria-label={t("org.general.limitsZone", "Time zone for limits")}
-              size="sm"
-              value={zone ?? INSTANCE_ZONE}
-              options={options}
-              emptyText={t("instance.noTimeZone", "No time zone matches")}
-              save={(v) => save.mutateAsync(v === INSTANCE_ZONE ? null : v)}
-            />
-          </div>
+          <SavedCombobox
+            aria-label={t("org.general.limitsZone", "Time zone for limits")}
+            size="sm"
+            value={zone ?? INSTANCE_ZONE}
+            options={options}
+            emptyText={t("instance.noTimeZone", "No time zone matches")}
+            save={(v) => save.mutateAsync(v === INSTANCE_ZONE ? null : v)}
+          />
         ) : (
           <Text tone="secondary">{zone ?? followInstance}</Text>
         )

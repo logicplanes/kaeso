@@ -417,28 +417,26 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
           title={t("instance.updates.channel", "Releases")}
           description={t("instance.updates.channelHint", "Which releases this install is offered.")}
           control={
-            <div className="w-full sm:w-240">
-              <SavedSelect
-                aria-label={t("instance.updates.channel", "Releases")}
-                size="sm"
-                fullWidth
-                value={s.channel}
-                waits={save.isPending}
-                save={(channel) => save.mutateAsync({ channel: channel === "prerelease" ? "prerelease" : "stable" })}
-                options={[
-                  {
-                    value: "stable",
-                    label: t("instance.updates.stable", "Stable releases"),
-                    description: t("instance.updates.stableHint", "Tested releases; the right choice for almost every install."),
-                  },
-                  {
-                    value: "prerelease",
-                    label: t("instance.updates.withPre", "Stable and pre-releases"),
-                    description: t("instance.updates.withPreHint", "Also release candidates, a few days before each release."),
-                  },
-                ]}
-              />
-            </div>
+            <SavedSelect
+              aria-label={t("instance.updates.channel", "Releases")}
+              size="sm"
+              fullWidth
+              value={s.channel}
+              waits={save.isPending}
+              save={(channel) => save.mutateAsync({ channel: channel === "prerelease" ? "prerelease" : "stable" })}
+              options={[
+                {
+                  value: "stable",
+                  label: t("instance.updates.stable", "Stable releases"),
+                  description: t("instance.updates.stableHint", "Tested releases; the right choice for almost every install."),
+                },
+                {
+                  value: "prerelease",
+                  label: t("instance.updates.withPre", "Stable and pre-releases"),
+                  description: t("instance.updates.withPreHint", "Also release candidates, a few days before each release."),
+                },
+              ]}
+            />
           }
         />
         <SettingsRow
@@ -463,29 +461,27 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
                 : t("instance.updates.manualHint", "You start each update on this page once one is out.")
             }
             control={
-              <div className="w-full sm:w-240">
-                <SavedSelect
-                  aria-label={t("instance.updates.mode", "How updates install")}
-                  size="sm"
-                  fullWidth
-                  value={s.mode}
-                  waits={save.isPending}
-                  save={(mode) => save.mutateAsync({ mode: mode === "automatic" ? "automatic" : "manual" })}
-                  options={[
-                    {
-                      value: "automatic",
-                      label: t("instance.updates.automatic", "Automatically"),
-                      description: t("instance.updates.automaticOption", "Kaeso installs new releases in the update window."),
-                      disabled: s.mode !== "automatic" && u.updater.state === "not_installed",
-                    },
-                    {
-                      value: "manual",
-                      label: t("instance.updates.manual", "Manually"),
-                      description: t("instance.updates.manualOption", "Nothing installs until an admin presses Update now."),
-                    },
-                  ]}
-                />
-              </div>
+              <SavedSelect
+                aria-label={t("instance.updates.mode", "How updates install")}
+                size="sm"
+                fullWidth
+                value={s.mode}
+                waits={save.isPending}
+                save={(mode) => save.mutateAsync({ mode: mode === "automatic" ? "automatic" : "manual" })}
+                options={[
+                  {
+                    value: "automatic",
+                    label: t("instance.updates.automatic", "Automatically"),
+                    description: t("instance.updates.automaticOption", "Kaeso installs new releases in the update window."),
+                    disabled: s.mode !== "automatic" && u.updater.state === "not_installed",
+                  },
+                  {
+                    value: "manual",
+                    label: t("instance.updates.manual", "Manually"),
+                    description: t("instance.updates.manualOption", "Nothing installs until an admin presses Update now."),
+                  },
+                ]}
+              />
             }
           />
         )}
