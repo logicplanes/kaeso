@@ -174,10 +174,20 @@ const footHeld = ({ samples }: Motion) => {
   return samples.every((s) => Math.abs(s.top + s.h - foot) <= 1);
 };
 
-/** `top` is where the dialog's top edge stays; null on a phone, where its foot does. */
+const DESKTOP = { width: 1440, height: 900 };
+/** How near a dialog comes to the window's foot: one that grows further moves its top edge up instead. */
+const EDGE = 24;
+
+/** `top` is where the dialog's top edge stays while there is room under it; null on a phone, where its foot does. */
 function expectAnchoredAndSmooth(motion: Motion, top: number | null, key: "h" | "w" = "h") {
   if (top === null) expect(footHeld(motion)).toBe(true);
-  else for (const s of motion.samples) expect(Math.abs(s.top - top)).toBeLessThanOrEqual(1);
+  else {
+    const last = Math.min(top, DESKTOP.height - EDGE - (motion.samples.at(-1)?.h ?? 0));
+    for (const s of motion.samples) {
+      expect(s.top).toBeLessThanOrEqual(top + 1);
+      expect(s.top).toBeGreaterThanOrEqual(last - 1);
+    }
+  }
   expectSmooth(motion, key);
 }
 
@@ -207,7 +217,7 @@ const moved = ({ samples }: Motion) => Math.abs((samples.at(-1)?.h ?? 0) - (samp
 const footerButton = (dialog: Locator, name: string) => dialog.locator("[data-dialog-footer]").getByRole("button", { name, exact: true });
 
 for (const viewport of [
-  { name: "desktop", width: 1440, height: 900 },
+  { name: "desktop", ...DESKTOP },
   { name: "phone", width: 375, height: 812 },
 ]) {
   for (const colorScheme of ["light", "dark"] as const) {
