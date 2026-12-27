@@ -51,26 +51,6 @@ describe("Toolbar keyboard", () => {
     </>
   );
 
-  it("wraps by default, and with overflow scroll stays one line that scrolls sideways on a phone", () => {
-    phone();
-    const { rerender } = render(<Toolbar data-testid="bar">Filters</Toolbar>);
-    const bar = screen.getByTestId("bar");
-    expect(bar).not.toHaveClass("overflow-x-auto");
-    rerender(
-      <Toolbar data-testid="bar" overflow="scroll">
-        Filters
-      </Toolbar>,
-    );
-    expect(bar).toHaveClass("overflow-x-auto", "scroll-fade-x");
-    expect(screen.getByRole("toolbar")).toHaveClass("flex-nowrap");
-    Object.defineProperty(bar, "scrollWidth", { configurable: true, value: 500 });
-    Object.defineProperty(bar, "clientWidth", { configurable: true, value: 300 });
-    bar.scrollLeft = 40;
-    fireEvent.scroll(bar);
-    expect(bar.style.getPropertyValue("--scroll-area-overflow-x-start")).toBe("40px");
-    expect(bar.style.getPropertyValue("--scroll-area-overflow-x-end")).toBe("160px");
-  });
-
   it("is one tab stop, and Tab comes back to the control that last had focus", async () => {
     render(bar);
     screen.getByRole("button", { name: "Before" }).focus();

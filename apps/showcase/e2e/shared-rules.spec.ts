@@ -20,7 +20,7 @@ const right = async (el: Locator) => {
 };
 
 const inBar = async (page: Page) => {
-  await open(page, "/components/filter-row/examples");
+  await open(page, "/components/toolbar/examples");
   return page.getByRole("toolbar").getByRole("combobox").first();
 };
 
@@ -92,7 +92,7 @@ test("on a phone a short action stays on the line of a long heading", async ({ p
 
 test("a phone's soft fill wins over the quiet ring on one element, and a light region on a dark card has its own switched-off fill", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await open(page, "/components/filter-row/examples");
+  await open(page, "/components/toolbar/examples");
   const read = () =>
     page.evaluate(() => {
       const of = (cls: string, name: string) => {

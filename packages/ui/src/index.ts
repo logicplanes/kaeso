@@ -56,7 +56,6 @@ export * from "./components/toast/index.js";
 export * from "./components/pagination/index.js";
 export * from "./components/toc/index.js";
 export * from "./components/toolbar/index.js";
-export * from "./components/filter-row/index.js";
 export * from "./components/page-header/index.js";
 export * from "./components/banner/index.js";
 export * from "./components/empty/index.js";

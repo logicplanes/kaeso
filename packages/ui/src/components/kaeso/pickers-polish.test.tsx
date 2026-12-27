@@ -7,7 +7,7 @@ import { RolePicker } from "./role-picker.js";
 import { Select } from "../select/select.js";
 import { Combobox, Autocomplete } from "../combobox/combobox.js";
 import { FilterChip } from "../filter-chip/filter-chip.js";
-import { FilterRow } from "../filter-row/filter-row.js";
+import { Toolbar } from "../toolbar/toolbar.js";
 import { DisplayOptions } from "../display-options/display-options.js";
 import { Segmented } from "../segmented/segmented.js";
 import { Slider } from "../slider/slider.js";
@@ -160,10 +160,10 @@ describe("FilterChip", () => {
   });
 });
 
-describe("FilterRow", () => {
+describe("Toolbar", () => {
   it("moves through every part of its chips with the arrows", async () => {
     render(
-      <FilterRow>
+      <Toolbar>
         <FilterChip
           property="Model"
           operator="is"
@@ -173,7 +173,7 @@ describe("FilterRow", () => {
           onRemove={() => {}}
         />
         <FilterChip property="Key" operator="is" value="checkout" values={[{ value: "checkout", label: "checkout" }]} />
-      </FilterRow>,
+      </Toolbar>,
     );
     screen.getByRole("button", { name: "is" }).focus();
     await userEvent.keyboard("{ArrowRight}");
