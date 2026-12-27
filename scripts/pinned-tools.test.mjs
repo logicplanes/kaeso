@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parse } from "yaml";
-import { COOLDOWN_DAYS, cratesReleases, githubReleases, HELD, look, newest, pinned, pinsOfTheRepository, report } from "./pinned-tools.mjs";
+import { COOLDOWN_DAYS, cratesReleases, githubReleases, HELD, look, newest, pinned, pinsOfTheRepository, renewed, report } from "./pinned-tools.mjs";
 
 const NOW = Date.parse("2026-12-24T06:00:00Z");
 const daysAgo = (days) => new Date(NOW - days * 24 * 60 * 60 * 1000).toISOString();
@@ -14,6 +14,7 @@ const said = (file, text) => pinned(file, text).map(({ tool, version, line }) =>
 test("a version is read from every way a tool is pinned, at the line that says it", () => {
   const cases = [
     ["ci.yml", 'a: 1\nrun: curl -o x "https://github.com/opentofu/opentofu/releases/download/v40.13.9/tofu.zip"\n', "2 opentofu/opentofu 40.13.9"],
+    ["a.Dockerfile", "RUN curl https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-40.9.154/${file}\n", "1 nextest-rs/nextest 40.9.154"],
     ["a.Dockerfile", "ADD https://raw.githubusercontent.com/docker/compose/v40.6.1/LICENSE /x", "1 docker/compose 40.6.1"],
     ["ci.yml", "x https://get.helm.sh/helm-v40.3.2-linux-amd64.tar.gz", "1 helm/helm 40.3.2"],
     ["ci.yml", "x https://dl.k8s.io/release/v40.37.2/bin/linux/amd64/kubectl", "1 kubernetes/kubernetes 40.37.2"],
@@ -48,6 +49,8 @@ test("a pin that can't be read stops the check, so that none goes unseen", () =>
     ["ci.yml", "https://github.com/a/b/releases/download/$TAG/b.zip"],
     ["ci.yml", "https://github.com/a/b/releases/download/v40.2.3-rc.1/b.zip"],
     ["ci.yml", "https://github.com/a/b/releases/download/b-v40.2.3/b.zip"],
+    ["ci.yml", "https://github.com/nextest-rs/nextest/releases/download/nextest-runner-40.131.0/b.zip"],
+    ["ci.yml", "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-40.9.152-b.1/b.zip"],
     ["ci.yml", "https://github.com/a/b/releases/download/v${{ env.V }}/b.zip"],
     ["ci.yml", "https://github.com/a/b/releases/download/${{ format('v{0}', env.V || 'a/b') }}/b.zip"],
     ["ci.yml", "https://get.helm.sh/helm-v$V-linux-amd64.tar.gz"],
@@ -105,6 +108,58 @@ test("the newest release is the highest stable version that is old enough", () =
   assert.equal(newest("a/b", "1.0.0", [release("v1.1.0", 1)], NOW), undefined, "nothing is old enough yet");
 });
 
+test("of a repository that releases several packages, only the pinned one's tags count", () => {
+  const releases = [
+    release("nextest-runner-0.131.0", 10),
+    release("nextest-metadata-0.15.3", 10),
+    release("cargo-nextest-0.9.155", COOLDOWN_DAYS - 1),
+    release("cargo-nextest-0.9.154", 10),
+    release("cargo-nextest-0.9.152-b.1", 41),
+    release("cargo-nextest-0.9.99", 200),
+  ];
+  assert.equal(newest("nextest-rs/nextest", "0.9.99", releases, NOW).version, "0.9.154");
+  assert.throws(() => newest("nextest-rs/nextest", "0.9.154", releases.slice(0, 2), NOW), /none of the 2 newest releases of nextest-rs\/nextest/);
+});
+
+test("a newer cargo-nextest is written with the checksum of each platform, and nothing else changes", async () => {
+  const [amd, arm] = ["a".repeat(64), "b".repeat(64)];
+  const file = (version, first, second) =>
+    [
+      `amd64) triple=x86_64-unknown-linux-gnu; sha=${first} ;;`,
+      `arm64) triple=aarch64-unknown-linux-gnu; sha=${second} ;;`,
+      `nextest="cargo-nextest-${version}-\${triple}.tar.gz"`,
+      `curl "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${version}/\${nextest}"`,
+      `other 0.9.154 sha=${"c".repeat(64)}`,
+    ].join("\n");
+  const sums = { "x86_64-unknown-linux-gnu": amd, "aarch64-unknown-linux-gnu": arm };
+  const pin = { tool: "nextest-rs/nextest", version: "0.9.154", to: "0.9.155" };
+  const before = file("0.9.154", "1".repeat(64), "2".repeat(64));
+  assert.match(report([{ ...pin, file: "a", line: 1, state: "behind", latest: { version: pin.to, published: "2026-12-20" } }]), /--renew` writes it/);
+  assert.equal(await renewed(before, pin, async (triple) => `${sums[triple]}  cargo-nextest-0.9.155-${triple}.tar.gz\n`), file("0.9.155", amd, arm));
+  await assert.rejects(
+    renewed(before, pin, async () => "Not Found"),
+    /no checksum for x86_64-unknown-linux-gnu/,
+  );
+  await assert.rejects(
+    renewed(before.replaceAll("sha=", "sum="), pin, async () => amd),
+    /can't find cargo-nextest-0\.9\.154 and its checksums/,
+  );
+});
+
+test("the repository names one version of cargo-nextest, and --renew can read where it stands", async () => {
+  const lines = execFileSync("git", ["grep", "-hoE", "cargo-nextest[-@ ]v?[0-9]+\\.[0-9]+\\.[0-9]+", "--", ".", ":!scripts/pinned-tools.test.mjs"], {
+    encoding: "utf8",
+  });
+  const pins = pinsOfTheRepository().filter((pin) => pin.tool === "nextest-rs/nextest");
+  assert.deepEqual([...new Set(lines.match(/\d+\.\d+\.\d+/g))], [pins[0].version]);
+  for (const pin of pins) {
+    const text = readFileSync(pin.file, "utf8");
+    const asked = [];
+    await renewed(text, { ...pin, to: "40.0.0" }, async (triple) => (asked.push(triple), "a".repeat(64)));
+    assert.deepEqual(asked, ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"], pin.file);
+  }
+});
+
 test("a tool whose releases can't be compared stops the check instead of looking up to date", () => {
   assert.throws(() => newest("a/b", "1.0.0", [], NOW), /none of the 0 newest releases of a\/b/);
   assert.throws(() => newest("a/b", "1.0.0", [release("b-2.0.0", 20)], NOW), /can be compared with 1\.0\.0/);
@@ -143,12 +198,12 @@ test("the repository's pins are found, and only tools it pins are held", () => {
   const known = [
     "crate cargo-chef",
     "crate cargo-fuzz",
-    "crate cargo-nextest",
     "docker/compose",
     "google/osv-scanner",
     "helm/helm",
     "kubernetes-sigs/kind",
     "kubernetes/kubernetes",
+    "nextest-rs/nextest",
     "nodejs/node",
     "opentofu/opentofu",
     "pnpm/pnpm",
