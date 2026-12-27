@@ -668,8 +668,14 @@ pub(crate) fn arguments_to_raw(text: &str) -> (RawJson, Option<Value>) {
 
 pub(crate) fn arguments_text(call: &ToolCallBlock) -> String {
     if call.extras.is_from(DIALECT) {
+        // The literal the app wrote stands for the arguments it was read as, not for ones a
+        // guardrail has rewritten since.
         return match call.extras.form_str(DIALECT, FORM_ARGUMENTS) {
-            Some(literal) => literal.to_owned(),
+            Some(literal) if arguments_to_raw(literal).0 == call.arguments => literal.to_owned(),
+            Some(_) => call
+                .arguments
+                .parse::<String>()
+                .unwrap_or_else(|_| call.arguments.get().to_owned()),
             None => call.arguments.get().to_owned(),
         };
     }

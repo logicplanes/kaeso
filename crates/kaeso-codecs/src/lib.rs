@@ -24,6 +24,7 @@ mod neutral;
 mod openai_models;
 mod output_schema;
 pub mod passthrough;
+pub mod raw_text;
 mod scan;
 pub mod sse;
 mod strict_tools;

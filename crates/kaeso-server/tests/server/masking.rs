@@ -111,6 +111,74 @@ async fn a_provider_key_in_a_prompt_reaches_the_provider_and_the_log_as_a_placeh
     assert!(!logged.contains(KEY), "{logged}");
 }
 
+// Codex writes a thread's goal, its patches' results and its agents' messages as items Kaeso keeps
+// as they were sent.
+fn codex(text: &str, model: &str) -> Value {
+    json!({
+        "model": model,
+        "input": [
+            { "type": "function_call_output", "id": "fco_1", "name": "goal_objective", "namespace": "agent", "output": format!("Use {text} for the goal") },
+            { "type": "custom_tool_call", "id": "ctc_1", "call_id": "call_1", "name": "apply_patch", "input": format!("+key {text}") },
+            { "type": "custom_tool_call_output", "call_id": "call_1", "output": [{ "type": "input_text", "text": format!("wrote {text}") }] },
+            { "type": "agent_message", "author": "/root/check", "recipient": "/root", "content": [{ "type": "encrypted_content", "encrypted_content": format!("found {text} there") }] },
+            { "role": "user", "content": "Go on." },
+        ],
+        "tools": [{ "type": "custom", "name": "apply_patch", "description": "Edits files." }],
+    })
+}
+
+async fn ask_codex(env: &Env, model: &str) -> Answer {
+    let a = call(
+        env,
+        "/v1/responses",
+        Some(&env.key),
+        false,
+        Some(codex(KEY, model)),
+    )
+    .await;
+    env.app.state.in_flight.settled().await;
+    a
+}
+
+#[tokio::test]
+async fn a_key_in_an_item_only_codex_writes_is_masked_for_every_provider_and_the_log() {
+    let env = env().await;
+    rules(&env, json!({ "detectors": { "secrets": "mask" } })).await;
+    for model in ["claude-haiku-4-5", "gpt-4o"] {
+        let a = ask_codex(&env, model).await;
+        assert_eq!(a.status, StatusCode::OK, "{model}: {}", a.text());
+        let body = sent(&env);
+        for masked in [
+            "Use [API_KEY_1] for the goal",
+            "+key [API_KEY_1]",
+            "wrote [API_KEY_1]",
+            "found [API_KEY_1] there",
+        ] {
+            assert!(body.contains(masked), "{model}: {masked}: {body}");
+        }
+        assert!(!body.contains(KEY), "{model}: {body}");
+        let e = entry(&env, &a).await;
+        assert_eq!(
+            e["guardrails"][0]["found"],
+            json!({ "api_key": 4 }),
+            "{model}"
+        );
+        let logged = e["content"]["request"].to_string();
+        assert!(logged.contains("Use [API_KEY_1] for the goal"), "{logged}");
+        assert!(!logged.contains(KEY), "{model}: {logged}");
+    }
+}
+
+#[tokio::test]
+async fn a_key_in_an_item_only_codex_writes_is_blocked_before_any_provider() {
+    let env = env().await;
+    rules(&env, json!({ "detectors": { "secrets": "block" } })).await;
+    let a = ask_codex(&env, "gpt-4o").await;
+    assert_eq!(a.status, StatusCode::BAD_REQUEST, "{}", a.text());
+    assert!(a.text().contains("it contains an API key"), "{}", a.text());
+    assert!(env.mock.last().is_none(), "nothing was sent");
+}
+
 // So long a body is read for the log while the request is still decoded, before it is masked.
 #[tokio::test]
 async fn the_log_of_a_long_request_keeps_no_masked_value() {

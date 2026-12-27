@@ -1,7 +1,9 @@
-use kaeso_kpp::{Block, GenerateRequest, Message, RawJson, Response, Role, Source};
+use kaeso_codecs::raw_text::Piece;
+use kaeso_core::assembler::Replaced;
+use kaeso_kpp::{Block, Extras, GenerateRequest, Message, RawJson, Response, Role, Source};
 use serde::{Deserialize, Serialize};
 
-use super::Phase;
+use super::{Phase, passed_on};
 
 /// What Kaeso posts to a guardrail.
 #[derive(Clone, Debug, Serialize)]
@@ -152,7 +154,7 @@ fn size(source: &Source) -> (Option<String>, Option<u64>) {
     }
 }
 
-pub fn part(block: &Block) -> Part {
+fn part(block: &Block) -> Part {
     match block {
         Block::Text(t) => Part::Text {
             text: t.text.clone(),
@@ -168,7 +170,7 @@ pub fn part(block: &Block) -> Part {
         Block::ToolResult(r) => Part::ToolResult {
             call_id: r.call_id.clone(),
             is_error: r.is_error,
-            content: r.content.iter().map(part).collect(),
+            content: parts(&r.content),
         },
         Block::Image(i) => {
             let (media_type, size) = size(&i.source);
@@ -194,6 +196,30 @@ pub fn part(block: &Block) -> Part {
     }
 }
 
+fn as_parts(texts: Vec<String>) -> impl Iterator<Item = Part> {
+    texts.into_iter().map(|text| Part::Text { text })
+}
+
+// A block Kaeso has no form for is its texts, and any other its form with the texts beside it.
+fn own_part(block: &Block, texts: usize) -> Option<Part> {
+    (texts == 0 || !matches!(block, Block::Unknown(_))).then(|| part(block))
+}
+
+pub(super) fn parts(blocks: &[Block]) -> Vec<Part> {
+    let mut out = Vec::with_capacity(blocks.len());
+    for block in blocks {
+        let texts = passed_on::block_texts(block);
+        out.extend(own_part(block, texts.len()));
+        out.extend(as_parts(texts));
+    }
+    out
+}
+
+pub(super) fn part_count(block: &Block) -> usize {
+    let texts = passed_on::block_texts(block).len();
+    texts + usize::from(own_part(block, texts).is_some())
+}
+
 fn role(r: Role) -> &'static str {
     match r {
         Role::User => "user",
@@ -202,27 +228,41 @@ fn role(r: Role) -> &'static str {
     }
 }
 
-/// The conversation of a request: its system prompt as a first `system` message, then its
-/// messages.
+/// The conversation of a request: its system prompt as a first `system` message, its messages,
+/// and as a last `user` message the text in fields beside them, such as a predicted output.
 pub fn conversation(g: &GenerateRequest) -> Vec<Said> {
-    let system = (!g.system.is_empty()).then(|| Said {
-        role: "system".to_owned(),
-        content: g.system.iter().map(part).collect(),
-    });
+    let said = |role: &str, content: Vec<Part>| Said {
+        role: role.to_owned(),
+        content,
+    };
+    let system = (!g.system.is_empty()).then(|| said("system", parts(&g.system)));
+    let beside: Vec<Part> = as_parts(passed_on::root_texts(&g.extras)).collect();
     system
         .into_iter()
-        .chain(g.messages.iter().map(|m: &Message| Said {
-            role: role(m.role).to_owned(),
-            content: m.blocks.iter().map(part).collect(),
+        .chain(g.messages.iter().map(|m: &Message| {
+            let mut content = parts(&m.blocks);
+            content.extend(as_parts(passed_on::message_texts(&m.extras)));
+            said(role(m.role), content)
         }))
+        .chain((!beside.is_empty()).then(|| said("user", beside)))
         .collect()
 }
 
 pub fn reply(r: &Response) -> Said {
+    let mut content = parts(&r.blocks);
+    content.extend(as_parts(passed_on::root_texts(&r.extras)));
     Said {
         role: "assistant".to_owned(),
-        content: r.blocks.iter().map(part).collect(),
+        content,
     }
+}
+
+/// A held stream's reply, with what later chunks replaced of it.
+pub fn held_reply(r: &Response, replaced: &Replaced) -> Said {
+    let mut said = reply(r);
+    said.content
+        .extend(as_parts(passed_on::replaced_texts(replaced)));
+    said
 }
 
 // Writes a replacement's text back into a block of the same kind; everything a guardrail can't
@@ -246,14 +286,52 @@ fn write(block: &mut Block, with: &Part) -> Result<(), Misshapen> {
     Ok(())
 }
 
-pub(super) fn write_all(blocks: &mut [Block], parts: &[Part]) -> Result<(), Misshapen> {
-    if blocks.len() != parts.len() {
-        return Err(Misshapen);
+// Writes texts back where `rewrite` visits them; arguments written as text have to stay JSON.
+pub(super) fn write_texts(
+    with: &[Part],
+    rewrite: impl FnOnce(passed_on::Visit<'_>) -> bool,
+) -> Result<(), Misshapen> {
+    let mut texts = with.iter();
+    let mut fits = true;
+    rewrite(&mut |piece| {
+        let (was, json) = match piece {
+            Piece::Text(t) => (t, false),
+            Piece::Json(t) => (t, true),
+            _ => return None,
+        };
+        let Some(Part::Text { text }) = texts.next() else {
+            fits = false;
+            return None;
+        };
+        fits &= !json || RawJson::from_string(text.clone()).is_ok();
+        (text != was).then(|| text.clone())
+    });
+    if fits && texts.next().is_none() {
+        Ok(())
+    } else {
+        Err(Misshapen)
     }
-    for (block, with) in blocks.iter_mut().zip(parts) {
-        write(block, with)?;
+}
+
+pub(super) fn write_all(blocks: &mut [Block], with: &[Part]) -> Result<(), Misshapen> {
+    let rest = write_blocks(blocks, with)?;
+    rest.is_empty().then_some(()).ok_or(Misshapen)
+}
+
+fn write_blocks<'w>(blocks: &mut [Block], with: &'w [Part]) -> Result<&'w [Part], Misshapen> {
+    let mut rest = with;
+    for block in blocks {
+        let texts = passed_on::block_texts(block).len();
+        if own_part(block, texts).is_some() {
+            let (own, after) = rest.split_first().ok_or(Misshapen)?;
+            write(block, own)?;
+            rest = after;
+        }
+        let (own, after) = rest.split_at_checked(texts).ok_or(Misshapen)?;
+        write_texts(own, |visit| passed_on::rewrite_block(block, visit))?;
+        rest = after;
     }
-    Ok(())
+    Ok(rest)
 }
 
 impl Part {
@@ -273,20 +351,35 @@ pub fn replace_request(g: &mut GenerateRequest, with: &[Said]) -> Result<(), Mis
         }
         write_all(&mut g.system, &first.content)?;
     }
-    let rest: Vec<&Said> = with.collect();
-    if rest.len() != g.messages.len() {
-        return Err(Misshapen);
-    }
-    for (m, said) in g.messages.iter_mut().zip(rest) {
+    for m in &mut g.messages {
+        let said = with.next().ok_or(Misshapen)?;
         if said.role != role(m.role) {
             return Err(Misshapen);
         }
-        write_all(&mut m.blocks, &said.content)?;
+        let beside = write_blocks(&mut m.blocks, &said.content)?;
+        write_texts(beside, |visit| {
+            passed_on::rewrite_message(&mut m.extras, visit)
+        })?;
     }
-    Ok(())
+    if !passed_on::root_texts(&g.extras).is_empty() {
+        let said = with.next().filter(|s| s.role == "user").ok_or(Misshapen)?;
+        write_texts(&said.content, |visit| {
+            passed_on::rewrite_root(&mut g.extras, visit)
+        })?;
+    }
+    with.next().is_none().then_some(()).ok_or(Misshapen)
 }
 
-/// Applies a `replace` to a reply: one `assistant` message with the reply's parts.
+const TOKENS: &[&str] = &["logprobs", "logprobsResult", "reasoning_logprobs"];
+
+fn without_tokens(extras: &mut Extras) {
+    extras
+        .fields
+        .retain(|path, _| !path.split('.').any(|key| TOKENS.contains(&key)));
+}
+
+/// Applies a `replace` to a reply: one `assistant` message with the reply's parts. A rewritten
+/// reply loses the probabilities of its tokens, which spell out the text it had.
 pub fn replace_reply(r: &mut Response, with: &[Said]) -> Result<(), Misshapen> {
     let [said] = with else {
         return Err(Misshapen);
@@ -294,7 +387,21 @@ pub fn replace_reply(r: &mut Response, with: &[Said]) -> Result<(), Misshapen> {
     if said.role != "assistant" {
         return Err(Misshapen);
     }
-    write_all(&mut r.blocks, &said.content)
+    let mut rewritten = r.clone();
+    let beside = write_blocks(&mut rewritten.blocks, &said.content)?;
+    write_texts(beside, |visit| {
+        passed_on::rewrite_root(&mut rewritten.extras, visit)
+    })?;
+    if reply(&rewritten) != reply(r) {
+        without_tokens(&mut rewritten.extras);
+        for block in &mut rewritten.blocks {
+            if let Block::Text(t) = block {
+                without_tokens(&mut t.extras);
+            }
+        }
+    }
+    *r = rewritten;
+    Ok(())
 }
 
 fn clean(text: &str, max: usize) -> Option<String> {
@@ -401,6 +508,181 @@ mod tests {
         replace_request(&mut g, &with).unwrap();
         assert_eq!(conversation(&g), with);
         assert!(matches!(&g.messages[0].blocks[1], Block::Image(_)));
+    }
+
+    fn responses(body: &str) -> GenerateRequest {
+        let decoded = kaeso_codecs::dispatch::decode_request(
+            kaeso_kpp::DialectId::OpenAiResponses,
+            kaeso_kpp::RequestKind::Generate,
+            body.as_bytes(),
+            &kaeso_codecs::HeaderList::new(),
+        );
+        let Ok(kaeso_kpp::Request::Generate(g)) = decoded else {
+            panic!("{decoded:?}")
+        };
+        g
+    }
+
+    fn text(t: &str) -> Part {
+        Part::Text { text: t.to_owned() }
+    }
+
+    #[test]
+    fn what_is_passed_on_has_a_text_part_for_each_of_its_texts_and_keeps_every_other_byte() {
+        let goal = r#"{"type":"function_call_output","id":"fco_1","name":"goal_objective","output":[{"type":"input_text","text":"Mail ada@example.com"},{"type":"input_text","text":"today"}]}"#;
+        let mut g = responses(&format!(
+            r#"{{"model":"m","input":[{goal},{{"type":"item_reference","id":"ws_1"}}],"x_note":"for ada@example.com","metadata":{{"team":"a"}}}}"#
+        ));
+        let mut with = conversation(&g);
+        assert_eq!(
+            with[0].content,
+            [text("Mail ada@example.com"), text("today")]
+        );
+        assert_eq!(with[1].content, [Part::Other {}]);
+        assert_eq!(with[2].role, "user");
+        assert_eq!(with[2].content, [text("for ada@example.com")]);
+
+        with[0].content[0] = text("Mail [EMAIL]");
+        with[2].content[0] = text("for [EMAIL]");
+        replace_request(&mut g, &with).unwrap();
+        assert_eq!(conversation(&g), with);
+        let Block::Unknown(item) = &g.messages[0].blocks[0] else {
+            panic!()
+        };
+        assert_eq!(item.raw.get(), goal.replace("ada@example.com", "[EMAIL]"));
+
+        for odd in [
+            vec![text("Mail [EMAIL]")],
+            vec![text("a"), text("b"), text("c")],
+            vec![text("a"), Part::Other {}],
+            vec![Part::Other {}, text("b")],
+        ] {
+            let mut changed = with.clone();
+            changed[0].content = odd;
+            assert_eq!(replace_request(&mut g.clone(), &changed), Err(Misshapen));
+        }
+        let mut changed = with.clone();
+        changed[1].content = vec![text("a")];
+        assert_eq!(replace_request(&mut g.clone(), &changed), Err(Misshapen));
+        assert_eq!(replace_request(&mut g.clone(), &with[..2]), Err(Misshapen));
+        with.push(with[2].clone());
+        assert_eq!(replace_request(&mut g, &with), Err(Misshapen));
+    }
+
+    #[test]
+    fn arguments_written_as_text_stay_json() {
+        let decoded = kaeso_codecs::dispatch::decode_request(
+            kaeso_kpp::DialectId::OpenAiChat,
+            kaeso_kpp::RequestKind::Generate,
+            br#"{"model":"m","messages":[{"role":"assistant","content":null,"function_call":{"name":"f","arguments":"{\"city\":\"Oslo\"}"}}]}"#,
+            &kaeso_codecs::HeaderList::new(),
+        );
+        let Ok(kaeso_kpp::Request::Generate(mut g)) = decoded else {
+            panic!("{decoded:?}")
+        };
+        let mut with = conversation(&g);
+        assert_eq!(with[0].content, [text(r#"{"city":"Oslo"}"#)]);
+        with[0].content[0] = text("Oslo");
+        assert_eq!(replace_request(&mut g.clone(), &with), Err(Misshapen));
+        with[0].content[0] = text(r#"{"city":"[CITY]"}"#);
+        replace_request(&mut g, &with).unwrap();
+        assert_eq!(conversation(&g), with);
+    }
+
+    #[test]
+    fn a_rewritten_reply_loses_the_probabilities_of_its_tokens() {
+        let decoded = kaeso_codecs::dispatch::decode_response(
+            kaeso_kpp::DialectId::OpenAiChat,
+            200,
+            &kaeso_codecs::HeaderList::new(),
+            br#"{"id":"c","object":"chat.completion","created":1,"model":"m","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Oslo"},"logprobs":{"content":[{"token":"Oslo","logprob":-0.1,"bytes":[79],"top_logprobs":[]}]}}]}"#,
+            &kaeso_codecs::EgressCtx::new(&kaeso_kpp::Request::Generate(GenerateRequest::new("m"))),
+        );
+        let Ok(kaeso_kpp::Reply::Generate(r)) = decoded else {
+            panic!("{decoded:?}")
+        };
+        let mut same = r.clone();
+        replace_reply(&mut same, &[reply(&r)]).unwrap();
+        assert_eq!(same, r, "an unchanged reply keeps them");
+
+        let mut changed = r.clone();
+        let mut with = reply(&r);
+        with.content[0] = text("[CITY]");
+        let mut longer = with.clone();
+        longer.content.push(text("more"));
+        assert_eq!(replace_reply(&mut changed, &[longer]), Err(Misshapen));
+        assert_eq!(changed, r, "one that doesn't fit changes nothing");
+        replace_reply(&mut changed, &[with]).unwrap();
+        let kept = serde_json::to_string(&changed).unwrap();
+        assert!(
+            !kept.contains("Oslo") && !kept.contains("logprobs"),
+            "{kept}"
+        );
+    }
+
+    #[test]
+    fn a_rewritten_gemini_reply_loses_the_probabilities_of_its_tokens() {
+        let decoded = kaeso_codecs::dispatch::decode_response(
+            kaeso_kpp::DialectId::Gemini,
+            200,
+            &kaeso_codecs::HeaderList::new(),
+            br#"{"candidates":[{"content":{"role":"model","parts":[{"text":"Oslo"}]},"finishReason":"STOP","logprobsResult":{"chosenCandidates":[{"token":"Oslo","tokenId":7,"logProbability":-0.1}]}}],"modelVersion":"m"}"#,
+            &kaeso_codecs::EgressCtx::new(&kaeso_kpp::Request::Generate(GenerateRequest::new("m"))),
+        );
+        let Ok(kaeso_kpp::Reply::Generate(mut r)) = decoded else {
+            panic!("{decoded:?}")
+        };
+        let mut with = reply(&r);
+        assert_eq!(
+            with.content,
+            [text("Oslo")],
+            "its tokens are no text beside it"
+        );
+        with.content[0] = text("[CITY]");
+        replace_reply(&mut r, &[with]).unwrap();
+        let kept = serde_json::to_string(&r).unwrap();
+        assert!(!kept.contains("Oslo"), "{kept}");
+    }
+
+    #[test]
+    fn a_documents_title_and_context_are_read_and_rewritten() {
+        let decoded = kaeso_codecs::dispatch::decode_request(
+            kaeso_kpp::DialectId::AnthropicMessages,
+            kaeso_kpp::RequestKind::Generate,
+            br#"{"model":"m","max_tokens":9,"messages":[{"role":"user","content":[{"type":"document","source":{"type":"url","url":"https://example.com/a.pdf"},"title":"Oslo","context":"A trip"}]}]}"#,
+            &kaeso_codecs::HeaderList::new(),
+        );
+        let Ok(kaeso_kpp::Request::Generate(mut g)) = decoded else {
+            panic!("{decoded:?}")
+        };
+        let mut with = conversation(&g);
+        assert_eq!(with[0].content[1..], [text("Oslo"), text("A trip")]);
+        with[0].content[1] = text("[CITY]");
+        replace_request(&mut g, &with).unwrap();
+        let kept = serde_json::to_string(&g).unwrap();
+        assert!(kept.contains("[CITY]") && !kept.contains("Oslo"), "{kept}");
+    }
+
+    #[test]
+    fn a_forwarded_header_is_no_text() {
+        let mut headers = kaeso_codecs::HeaderList::new();
+        headers.push("anthropic-beta", "some-beta-2026-01-01");
+        let decoded = kaeso_codecs::dispatch::decode_request(
+            kaeso_kpp::DialectId::AnthropicMessages,
+            kaeso_kpp::RequestKind::Generate,
+            br#"{"model":"m","max_tokens":9,"messages":[{"role":"user","content":"Hi"}]}"#,
+            &headers,
+        );
+        let Ok(kaeso_kpp::Request::Generate(g)) = decoded else {
+            panic!("{decoded:?}")
+        };
+        assert!(
+            serde_json::to_string(&g).unwrap().contains("some-beta"),
+            "the header is in the request"
+        );
+        let said = conversation(&g);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert_eq!(said[0].content, [text("Hi")]);
     }
 
     #[test]

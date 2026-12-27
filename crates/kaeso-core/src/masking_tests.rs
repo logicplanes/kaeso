@@ -413,6 +413,29 @@ fn a_value_written_as_a_json_number_is_masked_as_a_string() {
 }
 
 #[test]
+fn json_strings_with_escapes_are_masked_as_what_they_say() {
+    let scanner = rules(&[(Detector::Email, RuleAction::Mask)])
+        .compile()
+        .unwrap();
+    let mut m = scanner.masker();
+    let masked = m
+        .json(r#"{"a":"Reach me:\nada@example.com \ud83d","b":"ada\u0040example.com","c":"ada@example.com","d":"x\ty"}"#)
+        .unwrap();
+    assert_eq!(
+        masked,
+        "{\"a\":\"Reach me:\\n[EMAIL_1] \u{fffd}\",\"b\":\"[EMAIL_1]\",\"c\":\"[EMAIL_1]\",\"d\":\"x\\ty\"}"
+    );
+    assert!(serde_json::from_str::<serde_json::Value>(&masked).is_ok());
+    assert_eq!(m.logged().len(), 1, "one value, however it is written");
+    assert_eq!(
+        m.found.values().map(|f| f.count).sum::<u32>(),
+        3,
+        "each place counts once"
+    );
+    assert_eq!(m.json(r#"{"d":"x\ty"}"#), None);
+}
+
+#[test]
 fn a_value_masked_as_a_json_number_goes_back_into_json_as_a_number() {
     let restoring = |text: &str, other: &str| {
         let mut r = rules(&[(Detector::Card, RuleAction::Mask)]);

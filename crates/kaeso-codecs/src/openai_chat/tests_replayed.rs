@@ -280,3 +280,37 @@ fn a_message_breakpoint_claude_cant_read_is_still_refused() {
         assert!(sent(C, &req).is_ok(), "{i}: a Chat provider gets it as sent");
     }
 }
+
+#[test]
+fn arguments_rewritten_since_they_were_read_are_sent_as_rewritten() {
+    for literal in [" {\"q\":\"ada\"}\n", "ada, cut off"] {
+        let body = json!({"model": "m", "messages": [
+            {"role": "user", "content": "Look her up."},
+            {"role": "assistant", "content": null, "tool_calls": [
+                {"id": "call_1", "type": "function", "function": {"name": "find", "arguments": literal}}
+            ]},
+            {"role": "tool", "tool_call_id": "call_1", "content": "found"},
+        ]});
+        let mut req = decoded(body.to_string().as_bytes());
+        let (out, _) = sent(C, &req).unwrap();
+        let written = |out: &serde_json::Value| {
+            out["messages"][1]["tool_calls"][0]["function"]["arguments"].clone()
+        };
+        assert_eq!(written(&out), literal, "as the app wrote them");
+
+        let kaeso_kpp::Request::Generate(g) = &mut req else {
+            panic!()
+        };
+        let kaeso_kpp::Block::ToolCall(call) = &mut g.messages[1].blocks[0] else {
+            panic!()
+        };
+        let rewritten = call.arguments.get().replace("ada", "[NAME]");
+        call.arguments = kaeso_kpp::RawJson::from_string(rewritten).unwrap();
+        let (out, _) = sent(C, &req).unwrap();
+        assert_eq!(
+            written(&out),
+            literal.trim().replace("ada", "[NAME]"),
+            "{literal}"
+        );
+    }
+}
