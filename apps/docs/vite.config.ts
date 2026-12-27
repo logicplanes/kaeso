@@ -210,10 +210,20 @@ export default defineConfig({
     manifest: true,
     modulePreload: { polyfill: false },
     rolldownOptions: {
+      // The library reads its tables of classes while it loads; that does nothing, so what nobody uses of them goes.
+      treeshake: { propertyReadSideEffects: false },
       output: {
         chunkFileNames: (chunk) => (chunk.isDynamicEntry || chunk.name === "framework" ? "assets/[name]-[hash:7].js" : "assets/[hash:7].js"),
         codeSplitting: {
-          groups: [{ name: "framework", test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]/, tags: ["$initial"] }],
+          groups: [
+            { name: "framework", test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]/, tags: ["$initial"] },
+            // Only a page with a provider's tile needs it; left alone, it goes into the frame every page loads.
+            {
+              name: "provider-tile",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](identity|badge|mark-tile)-[\w-]+\.js$/,
+              includeDependenciesRecursively: false,
+            },
+          ],
         },
       },
     },

@@ -83,7 +83,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   const mainId = `k-main-${useId().replace(/[^\w-]/g, "")}`;
   const Main = fill === "screen" ? "main" : "div";
   useEffect(() => (wide || fill === "parent" ? undefined : watchKeyboard()), [wide, fill]);
-  useEffect(() => (fill === "parent" ? undefined : scrollWithKeys(card)), [fill]);
+  useScrollKeys(card, fill !== "parent");
   const [tops] = useState(createTops);
   const left = useRef(0);
   const frame = useMemo(
@@ -194,32 +194,28 @@ function lendFocus(el: HTMLElement) {
   el.focus({ preventScroll: true });
 }
 
-const SCROLLS = new Set([" ", "PageDown", "PageUp", "End", "Home", "ArrowDown", "ArrowUp"]);
+// The page is drawn first; what the keys do comes once it is idle.
+const frameKeys = lazyModule(() => import("./frame-keys.js"), { base: () => import.meta.url });
 
-// A key scrolls what holds the focus, and this page scrolls in its body instead of the window: with nothing focused, on the panel
-// after "Skip to content" or on the link just clicked in the navigation, it would scroll nothing.
-function scrollWithKeys(card: RefObject<HTMLElement | null>) {
-  // Until the next key: from then on a link has the focus because the keyboard brought it there. Chrome calls it
-  // `:focus-visible` with that key already.
-  let clicked: Element | null = null;
-  const onClick = (e: MouseEvent) => {
-    clicked = e.detail > 0 ? (e.target as Element).closest("[data-sidebar-root] a[href]") : null;
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    const link = clicked;
-    clicked = null;
-    if (!SCROLLS.has(e.key) || e.defaultPrevented) return;
-    const at = document.activeElement;
-    if (at && at !== document.body && at !== card.current && at !== link) return;
-    const body = card.current?.querySelector<HTMLElement>("[data-frame-body]");
-    if (body && !document.querySelector("[data-backdrop]")) lendFocus(body);
-  };
-  document.addEventListener("click", onClick, true);
-  document.addEventListener("keydown", onKeyDown);
-  return () => {
-    document.removeEventListener("click", onClick, true);
-    document.removeEventListener("keydown", onKeyDown);
-  };
+function useScrollKeys(card: RefObject<HTMLElement | null>, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    const idle = whenIdle(() =>
+      frameKeys.load().then(
+        (keys) => {
+          if (!gone) stop = keys.scrollWithKeys(card, lendFocus);
+        },
+        () => undefined,
+      ),
+    );
+    return () => {
+      gone = true;
+      idle();
+      stop?.();
+    };
+  }, [card, enabled]);
 }
 
 function SkipLink({ target }: { target: string }) {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { whenIdle } from "../../utils/when-idle.js";
 import { AppFrame } from "./app-frame.js";
 import { useAppFrame } from "./frame-context.js";
 import { NavSheet } from "./nav-sheet.js";
@@ -503,9 +504,13 @@ describe("the keys that scroll", () => {
   const page = () => document.querySelector<HTMLElement>("[data-frame-body]")!;
   const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
 
+  // They come once the page is idle.
+  const loaded = () => act(() => new Promise<void>((done) => whenIdle(() => void import("./frame-keys.js").then(() => setTimeout(done)))));
+
   // Which element a key scrolls is the browser's own: the one with the focus (frame.spec.ts of the docs).
-  it("reach the page while nothing in it has the focus, and leave no stop for Tab behind", () => {
+  it("reach the page while nothing in it has the focus, and leave no stop for Tab behind", async () => {
     render(<Reading />);
+    await loaded();
     press("a");
     expect(document.body).toHaveFocus();
     press("PageDown");
@@ -513,15 +518,17 @@ describe("the keys that scroll", () => {
     act(() => screen.getByRole("button", { name: "Copy page" }).focus());
     expect(page()).not.toHaveAttribute("tabindex");
   });
-  it("reach the page from the panel that Skip to content led to", () => {
+  it("reach the page from the panel that Skip to content led to", async () => {
     render(<Reading />);
+    await loaded();
     act(() => screen.getByRole("link", { name: "Skip to content" }).click());
     expect(screen.getByRole("main")).toHaveFocus();
     press(" ");
     expect(page()).toHaveFocus();
   });
-  it("reach the page from a link that was clicked in the navigation, and stay with one reached by keyboard", () => {
+  it("reach the page from a link that was clicked in the navigation, and stay with one reached by keyboard", async () => {
     render(<Reading />);
+    await loaded();
     const link = screen.getByRole("link", { name: "Limits" });
     act(() => link.focus());
     press("ArrowDown");
@@ -535,8 +542,9 @@ describe("the keys that scroll", () => {
     press("ArrowDown");
     expect(link).toHaveFocus();
   });
-  it("stay with a control, with whoever answered them, behind an open layer and beside a frame that stands in a page", () => {
+  it("stay with a control, with whoever answered them, behind an open layer and beside a frame that stands in a page", async () => {
     const { unmount } = render(<Reading />);
+    await loaded();
     const copy = screen.getByRole("button", { name: "Copy page" });
     act(() => copy.focus());
     press(" ");
@@ -554,6 +562,7 @@ describe("the keys that scroll", () => {
     expect(document.body).toHaveFocus();
     unmount();
     render(<Reading fill="parent" />);
+    await loaded();
     press("ArrowDown");
     expect(document.body).toHaveFocus();
   });

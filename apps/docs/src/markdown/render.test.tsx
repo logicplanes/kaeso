@@ -71,7 +71,7 @@ describe("Markdown", () => {
         ]),
       },
     ]);
-    expect(c.querySelectorAll("tbody td:first-child [aria-hidden=true].size-20")).toHaveLength(sites.length);
+    await waitFor(() => expect(c.querySelectorAll("tbody td:first-child [aria-hidden=true].size-20")).toHaveLength(sites.length));
     const xinference = screen.getByRole("link", { name: /^xinference/ }).closest("td");
     await waitFor(() => expect(xinference?.querySelector(`[aria-hidden=true].size-20 ${drawnFor("xinference")}`)).not.toBeNull());
   });

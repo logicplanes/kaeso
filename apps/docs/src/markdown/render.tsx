@@ -1,4 +1,4 @@
-import { Fragment, useId, useRef, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useId, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import {
   Banner,
@@ -8,7 +8,6 @@ import {
   Figure,
   Link,
   MODEL_SERVER_SITES,
-  ProviderBadge,
   ScrollArea,
   Separator,
   Table,
@@ -154,6 +153,9 @@ const PROVIDER_PAGE = /^https:\/\/kpmr\.kaeso\.app\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)
 const withoutSlash = (href: string) => href.replace(/\/$/, "");
 const SERVER_AT = new Map(Object.entries(MODEL_SERVER_SITES).map(([id, site]) => [withoutSlash(site), id]));
 
+// Few pages list providers, and the makers' names and marks behind a tile are as much as all other text parts together.
+const ProviderTile = lazy(() => import("./provider-tile"));
+
 // A row that opens with the link to a provider or a model server shows its tile before the name, as the console does. A long
 // name wraps beside the tile, never under it.
 function withTile([first]: Inline[], name: ReactNode): ReactNode {
@@ -161,7 +163,9 @@ function withTile([first]: Inline[], name: ReactNode): ReactNode {
   if (!id) return name;
   return (
     <span className="flex items-start gap-8">
-      <ProviderBadge provider={id} decorative />
+      <Suspense fallback={<span className="size-20 shrink-0" />}>
+        <ProviderTile provider={id} />
+      </Suspense>
       <span className="min-w-0">{name}</span>
     </span>
   );
