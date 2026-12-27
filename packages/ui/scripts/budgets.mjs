@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(packageRoot, "dist");
 const budgets = { "components/button.js": 4, "components/menu.js": 9, "components/data-table.js": 22 };
-const cssBudget = 31.8;
+const cssBudget = 30.8;
 
 function closure(file, seen = new Set()) {
   if (seen.has(file)) return seen;
@@ -27,7 +27,7 @@ const entries = readdirSync(join(dist, "components"))
 const uses = new Map();
 for (const e of entries) for (const f of closure(e)) if (f.includes("/chunks/")) uses.set(f, (uses.get(f) ?? 0) + 1);
 const foundation = new Set([...uses].filter(([, n]) => n >= entries.length * 0.4).map(([f]) => f));
-const foundationBudget = 11.5;
+const foundationBudget = 11;
 const failures = [];
 const lines = [];
 const fsize = gz(foundation);
