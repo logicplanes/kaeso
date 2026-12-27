@@ -47,10 +47,9 @@ export { KAESO_SCOPE_PICKER_DEFAULT_VARIANTS, KAESO_SCOPE_PICKER_VARIANTS, Scope
 export type { ScopePickerModel, ScopePickerProps, ScopePickerProvider, ScopePickerValue } from "./scope-picker.js";
 export { GrantSummary, KAESO_GRANT_SUMMARY_DEFAULT_VARIANTS, KAESO_GRANT_SUMMARY_VARIANTS } from "./grant-summary.js";
 export type { GrantSummaryProps } from "./grant-summary.js";
-export { CLIENT_MARKS, ClientButton, KAESO_CLIENT_BUTTON_DEFAULT_VARIANTS, KAESO_CLIENT_BUTTON_VARIANTS } from "./client-button.js";
 export { ClientLogo, KAESO_CLIENT_LOGO_DEFAULT_VARIANTS, KAESO_CLIENT_LOGO_VARIANTS } from "./client-logo.js";
 export { useHasClientLogo } from "./client-marks.js";
 export type { ClientLogoProps } from "./client-logo.js";
 export { KAESO_SOURCE_BADGE_DEFAULT_VARIANTS, KAESO_SOURCE_BADGE_VARIANTS, SOURCE_MARKS, SOURCE_NAMES, SourceBadge } from "./source-badge.js";
 export type { SourceBadgeProps } from "./source-badge.js";
-export type { ClientButtonProps, ClientMark } from "./client-button.js";
+export type { ClientMark } from "./client-marks.js";

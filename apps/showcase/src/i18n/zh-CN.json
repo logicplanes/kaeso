@@ -1179,7 +1179,6 @@
   "Off": "停用",
   "While the parts load: the bar and its legend in their shape, so nothing under them moves when they arrive.": "各部分加载期间：横条和图例保持原有形状，数据到达时下方内容不会移动。",
   "The parts of the whole, each with an `id`, a `label`, a `value` and an optional `color`.": "整体的各个部分，每个包含 `id`、`label`、`value` 和可选的 `color`。",
-  "ClientButton is deprecated: the next minor release removes it. A client's logo stands in an ordinary round Button, with its name in the tooltip.": "ClientButton 已弃用：下一个次要版本将移除它。客户端的徽标放在普通的圆形 Button 中，名称显示在提示框里。",
   "DialogScope draws nothing. It stands around the component that holds a Dialog, so that every opening starts afresh.": "DialogScope 本身不显示任何内容。它包住包含 Dialog 的组件，让每次打开都从头开始。",
   "ScrollArea is a helper inside other components, for a box with a height of its own. A wide table scrolls sideways by itself.": "ScrollArea 是其他组件内部的辅助件，用于高度固定的区域。较宽的表格会自行横向滚动。",
   "On a site with many pages": "在页面众多的网站上",

@@ -9,16 +9,6 @@ export const docs = {
       capabilities: "What the model can do.",
     },
   },
-  ClientButton: {
-    description:
-      "Deprecated: the next minor release removes it. Use a round `Button` with `ClientLogo` as its `icon`: an agent client's logo, or its name where Kaeso doesn't show the logo.",
-    props: {
-      "aria-label": "What the button does for the client, such as Add to Claude; it holds the visible name.",
-      client: "Which client it is; `cursor` is Grok Build, formerly Cursor.",
-      name: "The client's name, shown in place of a logo Kaeso doesn't show.",
-      onClick: "Opens how to connect the client.",
-    },
-  },
   ClientLogo: {
     description:
       "An agent client's own logo, such as Claude's, Grok Build's (formerly Cursor), GitHub Copilot's or ChatGPT's, for the `icon` of a round `Button`. The button's `aria-label` names the client, so the logo itself is silent; where `useHasClientLogo` says there is none, write the name instead.",

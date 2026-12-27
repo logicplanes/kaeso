@@ -1179,7 +1179,6 @@
   "Off": "Aus",
   "While the parts load: the bar and its legend in their shape, so nothing under them moves when they arrive.": "Während die Teile laden: Balken und Legende in ihrer Form, sodass sich darunter nichts bewegt, wenn sie eintreffen.",
   "The parts of the whole, each with an `id`, a `label`, a `value` and an optional `color`.": "Die Teile des Ganzen, jeweils mit `id`, `label`, `value` und optional `color`.",
-  "ClientButton is deprecated: the next minor release removes it. A client's logo stands in an ordinary round Button, with its name in the tooltip.": "ClientButton ist veraltet: Das nächste Minor-Release entfernt die Komponente. Das Logo eines Clients steht in einem gewöhnlichen runden Button, sein Name im Tooltip.",
   "DialogScope draws nothing. It stands around the component that holds a Dialog, so that every opening starts afresh.": "DialogScope zeichnet nichts. Es steht um die Komponente, die einen Dialog hält, damit jedes Öffnen von vorn beginnt.",
   "ScrollArea is a helper inside other components, for a box with a height of its own. A wide table scrolls sideways by itself.": "ScrollArea ist ein Helfer in anderen Komponenten, für einen Kasten mit eigener Höhe. Eine breite Tabelle scrollt von selbst seitwärts.",
   "On a site with many pages": "Auf einer Website mit vielen Seiten",
