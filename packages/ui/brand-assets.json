@@ -3741,30 +3741,17 @@
       },
       "files": {
         "light": {
-          "file": "brands/spacex/light.svg",
-          "sha256": "d9e1339d67d2e685a29b98a09a667c3668b0c254e8f5973b8242434ec5f74b68",
-          "size": [128, 57.9, -22, 5.6],
+          "file": "brands/spacex/light.png",
+          "sha256": "7312bb15119adbe2bbd41f180381984ed588eeea538a8f9820213793bd28ac32",
           "from": {
-            "url": "https://spacexsi.com/images/brand/spacex-logos-svg.zip",
-            "page": "https://spacexsi.com/legal/brand-guidelines",
-            "retrieved": "2026-12-26",
-            "sha256": "d9e1339d67d2e685a29b98a09a667c3668b0c254e8f5973b8242434ec5f74b68"
-          }
-        },
-        "dark": {
-          "file": "brands/spacex/dark.svg",
-          "sha256": "3067edfa5f0143c908d219c8132661f4d44f6e57978de679fd133d564e013b7e",
-          "size": [128, 57.9, -22, 5.6],
-          "from": {
-            "url": "https://spacexsi.com/images/brand/spacex-logos-svg.zip",
-            "page": "https://spacexsi.com/legal/brand-guidelines",
-            "retrieved": "2026-12-26",
-            "sha256": "3067edfa5f0143c908d219c8132661f4d44f6e57978de679fd133d564e013b7e"
+            "url": "https://spacexsi.com/icon.png",
+            "page": "https://spacexsi.com/",
+            "retrieved": "2026-12-27",
+            "sha256": "7312bb15119adbe2bbd41f180381984ed588eeea538a8f9820213793bd28ac32"
           }
         }
       },
-      "fit": "mark",
-      "asIs": true,
+      "fit": "tile",
       "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
       "guidelines": "https://spacexsi.com/legal/brand-guidelines",
       "conditions": [
