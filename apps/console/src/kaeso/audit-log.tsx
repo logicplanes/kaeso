@@ -30,7 +30,7 @@ import { modelLabel } from "~/format/agent";
 import { isApiError } from "~/api/errors";
 import type { ActorView, AuditEventView } from "~/api/generated/types";
 import { auditEventQuery, auditLogQuery, auditParams, type AuditFilters, type AuditScope, type AuditSearch } from "~/api/queries/audit";
-import { auditActionLabel, auditActionLabels, auditActionOptions, rightsChangeSummary, snapshotName, targetKindLabel } from "~/format/audit";
+import { auditActionLabel, auditActionOptions, rightsChangeSummary, snapshotName, targetKindLabel } from "~/format/audit";
 import { rightName, useCatalogue } from "./catalogue";
 import { partyText, type PartyLabel, type PartyRef } from "./party";
 import { stableJson } from "~/format/stable-json";
@@ -54,22 +54,17 @@ const FILTER_FIELD = "min-w-0 flex-1 basis-140 sm:w-160 sm:flex-none sm:basis-au
 const TIME_MAX = 176;
 // The first column keeps the 20px gutter on its start instead of a cell's 12px.
 const FIRST_COLUMN_GUTTER = 8;
-const ACTION_MIN = 152;
-const ACTION_MAX = 264;
 // An earlier year's event shows its date alone, so its year never needs a wider column; its sheet has the whole time.
 const eventTime = (v: string) => (yearOf(new Date(v)) === yearOf(new Date()) ? shortTime(v) : formatDate(v));
 const clockTime = (v: string) => dateFormatter({ hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...inZone() }, locale())(v);
-// Sized by every label and time the columns can show, not by the rows loaded so far: the columns keep their widths while the
-// first page arrives and when Load more brings longer ones.
-const widths = new Map<Locale, { action: number; time: number }>();
-function columnWidths(lang: Locale): { action: number; time: number } {
-  let known = widths.get(lang);
-  if (!known) {
-    known = {
-      action: cellWidth(new Set(auditActionLabels()), { min: ACTION_MIN, max: ACTION_MAX }),
-      time: cellWidth(new Set(widestTimes().map(eventTime)), { min: 0, max: TIME_MAX - FIRST_COLUMN_GUTTER, tabular: true }) + FIRST_COLUMN_GUTTER,
-    };
-    widths.set(lang, known);
+// Sized by every time the column can show, not by the rows loaded so far: the columns keep their widths while the first page
+// arrives and when Load more brings longer ones.
+const timeWidths = new Map<Locale, number>();
+function timeWidthIn(lang: Locale): number {
+  let known = timeWidths.get(lang);
+  if (known === undefined) {
+    known = cellWidth(new Set(widestTimes().map(eventTime)), { min: 0, max: TIME_MAX - FIRST_COLUMN_GUTTER, tabular: true }) + FIRST_COLUMN_GUTTER;
+    timeWidths.set(lang, known);
   }
   return known;
 }
@@ -141,13 +136,12 @@ export function AuditLog({
   const lang = locale();
   const phone = usePhone();
   const columns = useMemo(() => {
-    const { action: actionWidth, time: timeWidth } = columnWidths(lang);
     return [
       col.custom(
         {
           id: "time",
           header: t("kaeso.audit.timeIn", "Time ({zone})", { zone: zoneName(new Date()) }),
-          size: timeWidth,
+          size: timeWidthIn(lang),
           priority: 1,
         },
         (r: AuditEventView) => r.at,
@@ -171,8 +165,9 @@ export function AuditLog({
           );
         },
       ),
+      // What was done and to what share the room left: a few long actions would otherwise take it from every target.
       col.custom(
-        { id: "action", header: t("kaeso.audit.action", "Action"), size: actionWidth, priority: 1 },
+        { id: "action", header: t("kaeso.audit.action", "Action"), size: 200, minWidth: 152, priority: 1, grow: true },
         (r: AuditEventView) => r.action,
         (v: string) => <Text truncate>{auditActionLabel(v)}</Text>,
       ),
@@ -180,7 +175,7 @@ export function AuditLog({
         ? []
         : [
             col.custom(
-              { id: "target", header: t("kaeso.audit.target", "Target"), size: 152, minWidth: 104, priority: 1, grow: true },
+              { id: "target", header: t("kaeso.audit.target", "Target"), size: 168, minWidth: 104, priority: 1, grow: true },
               (r: AuditEventView) => r.target_id ?? "",
               (_v, r) => <TargetCell kind={r.target_kind} id={r.target_id} href={targetHref} name={nameOf} bare />,
             ),
@@ -229,7 +224,7 @@ export function AuditLog({
   );
 
   const targetField = !about && (
-    <div className={FILTER_FIELD}>
+    <div className="min-w-0 flex-1 basis-140 sm:w-128 sm:flex-none sm:basis-auto">
       <Input
         type="search"
         aria-label={t("kaeso.audit.targetId", "Target id")}

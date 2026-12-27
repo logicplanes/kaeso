@@ -21,6 +21,8 @@ export function VirtualRows({ count, estimateSize, getScrollElement, scrollTo, r
     overscan: 12,
     scrollMargin,
     indexAttribute: "data-v-index",
+    // A row taller than estimated changes the body's height; within the observer's own turn the browser reports that as a loop.
+    useAnimationFrameWithResizeObserver: true,
     // A list that grows past virtualizeAbove is often scrolled already: start from there, not from the top.
     initialOffset: () => getScrollElement()?.scrollTop ?? 0,
   });
