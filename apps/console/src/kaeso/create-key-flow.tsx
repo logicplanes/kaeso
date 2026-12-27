@@ -275,11 +275,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                 {forStep}
                 {forMember ? (
                   <Field label={t("kaeso.createKey.delivery", "Who sees the secret")}>
-                    <RadioGroup
-                      aria-label={t("kaeso.createKey.delivery", "Who sees the secret")}
-                      value={delivery}
-                      onValueChange={(v) => setDelivery(v === "direct" ? "direct" : "claim")}
-                    >
+                    <RadioGroup value={delivery} onValueChange={(v) => setDelivery(v === "direct" ? "direct" : "claim")}>
                       <Radio
                         value="claim"
                         label={t("kaeso.createKey.deliveryClaim", "Only the member")}

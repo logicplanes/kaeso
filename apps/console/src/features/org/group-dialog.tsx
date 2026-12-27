@@ -67,7 +67,7 @@ export function CreateGroupDialog({ org, onClose, onCreated }: { org: string; on
           autoFocus
         />
         <Field label={t("org.groups.whoSets", "Who sets its members")}>
-          <RadioGroup aria-label={t("org.groups.whoSets", "Who sets its members")} value={kind} onValueChange={(v) => setKind(v as Kind)}>
+          <RadioGroup value={kind} onValueChange={(v) => setKind(v as Kind)}>
             <Radio value="manual" label={t("org.groups.byHand", "You, by hand")} />
             <Radio
               value="sso"

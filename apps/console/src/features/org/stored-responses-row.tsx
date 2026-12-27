@@ -36,13 +36,15 @@ export function OrgStoredResponsesRow({ org }: { org: string }) {
           : t("org.storedResponses.forbiddenHint", "Apps must send each conversation whole.")
       }
       control={
-        <SavedSwitch
-          aria-label={t("org.storedResponses.title", "Stored responses")}
-          checked={!!p?.allowed}
-          disabled={!p || !!reason}
-          {...(reason ? { disabledReason: reason } : {})}
-          save={(on) => save.mutateAsync(on)}
-        />
+        p && (
+          <SavedSwitch
+            aria-label={t("org.storedResponses.title", "Stored responses")}
+            checked={p.allowed}
+            disabled={!!reason}
+            {...(reason ? { disabledReason: reason } : {})}
+            save={(on) => save.mutateAsync(on)}
+          />
+        )
       }
     />
   );

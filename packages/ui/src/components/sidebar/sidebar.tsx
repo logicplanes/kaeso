@@ -18,6 +18,7 @@ import {
 import { Collapsible } from "@base-ui/react/collapsible";
 import { DISCLOSURE_TRIGGER, DisclosureChevron } from "../collapsible/disclosure.js";
 import { cn } from "../../utils/cn.js";
+import { RaisedContent } from "../../utils/inset.js";
 import { observeResize } from "../../utils/observe-resize.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import { showsText, useHiddenDescription } from "../../utils/hidden-description.js";
@@ -299,16 +300,18 @@ Content.displayName = "Sidebar.Content";
 const Footer = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarFooter({ className, ...props }, ref) {
   const { rail } = useLayout();
   return (
-    <div
-      ref={ref}
-      className={cn(
-        "mb-8 flex min-h-52 shrink-0 items-center gap-8 py-8 sidebar-foot",
-        EDGE_BELOW_LIST,
-        rail ? "flex-col-reverse justify-center gap-4 px-8" : "px-12",
-        className,
-      )}
-      {...props}
-    />
+    <RaisedContent>
+      <div
+        ref={ref}
+        className={cn(
+          "mb-8 flex min-h-52 shrink-0 items-center gap-8 py-8 sidebar-foot",
+          EDGE_BELOW_LIST,
+          rail ? "flex-col-reverse justify-center gap-4 px-8" : "px-12",
+          className,
+        )}
+        {...props}
+      />
+    </RaisedContent>
   );
 });
 Footer.displayName = "Sidebar.Footer";

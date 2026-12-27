@@ -257,8 +257,7 @@ describe("log settings", () => {
       expect(row).toHaveTextContent(hint);
       expect(row).toHaveTextContent("You need Manage log settings; ask an owner or admin for it.");
     }
-    expect(screen.queryByRole("tab", { name: "Storage" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Deletions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/logs/storage")).toHaveLength(0);
   });
 

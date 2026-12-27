@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Input, Radio, RadioGroup, RightsMatrix, Select, StepDialog, Textarea } from "@logicplanes/kaeso-ui";
+import { Field, Input, Radio, RadioGroup, RightsMatrix, Select, StepDialog, Textarea } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { RoleView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
@@ -79,26 +79,27 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
             maxLength={200}
             onChange={(e) => setRole({ ...role, description: e.target.value })}
           />
-          <RadioGroup
-            variant="cards"
-            aria-label={t("org.role.scope", "Where it applies")}
-            value={role.scope}
-            onValueChange={(scope) => {
-              setRole({ ...role, scope: scope === "org" ? "org" : "project", rights: [], project_rights: [] });
-              setStart("none");
-            }}
-          >
-            <Radio
-              value="project"
-              label={t("org.role.projectRole", "Project role")}
-              description={t("org.role.projectRoleHint", "Given to members and service accounts in a project.")}
-            />
-            <Radio
-              value="org"
-              label={t("org.role.orgRole", "Organization role")}
-              description={t("org.role.orgRoleHint", "Given to members of the organization; may reach every project.")}
-            />
-          </RadioGroup>
+          <Field label={t("org.role.scope", "Where it applies")}>
+            <RadioGroup
+              variant="cards"
+              value={role.scope}
+              onValueChange={(scope) => {
+                setRole({ ...role, scope: scope === "org" ? "org" : "project", rights: [], project_rights: [] });
+                setStart("none");
+              }}
+            >
+              <Radio
+                value="project"
+                label={t("org.role.projectRole", "Project role")}
+                description={t("org.role.projectRoleHint", "Given to members and service accounts in a project.")}
+              />
+              <Radio
+                value="org"
+                label={t("org.role.orgRole", "Organization role")}
+                description={t("org.role.orgRoleHint", "Given to members of the organization; may reach every project.")}
+              />
+            </RadioGroup>
+          </Field>
         </div>
       ),
     },

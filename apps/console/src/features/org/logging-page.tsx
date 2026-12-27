@@ -107,11 +107,13 @@ function LoggingTabs({ org, shown, canStorage }: { org: string; shown: LoggingTa
         })
       }
     >
-      <Tabs.List aria-label={t("org.logging.title", "Logging")}>
-        <Tabs.Tab value="settings">{common.settings()}</Tabs.Tab>
-        {canStorage && <Tabs.Tab value="storage">{t("org.logging.storage", "Storage")}</Tabs.Tab>}
-        {canStorage && <Tabs.Tab value="deletions">{t("org.logging.deletions", "Deletions")}</Tabs.Tab>}
-      </Tabs.List>
+      {canStorage && (
+        <Tabs.List aria-label={t("org.logging.title", "Logging")}>
+          <Tabs.Tab value="settings">{common.settings()}</Tabs.Tab>
+          <Tabs.Tab value="storage">{t("org.logging.storage", "Storage")}</Tabs.Tab>
+          <Tabs.Tab value="deletions">{t("org.logging.deletions", "Deletions")}</Tabs.Tab>
+        </Tabs.List>
+      )}
       <Tabs.Panel value="settings">
         <LogSettings org={org} />
         <RequestPolicies org={org} />

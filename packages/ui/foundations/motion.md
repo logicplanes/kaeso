@@ -20,7 +20,7 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 | `--k-duration-dialog`, `--k-duration-close-dialog`   | Dialogs opening, closing                                              |
 | `--k-duration-sheet`, `--k-duration-close-sheet`     | Sheets opening, closing; the sidebar sliding in and out               |
 | `--k-duration-toast-in`, `--k-duration-toast-out`    | A toast arriving, leaving                                             |
-| `--k-duration-indicator`                             | Tab and segment indicators, the switch thumb                          |
+| `--k-duration-indicator`                             | Tab and segment indicators, the switch thumb; from the keyboard 0     |
 | `--k-duration-disclosure`                            | A collapsible opening; it closes in four fifths of it                 |
 | `--k-duration-chart`                                 | Chart values changing                                                 |
 | `--k-duration-roll`                                  | A number's digits rolling to a new value                              |

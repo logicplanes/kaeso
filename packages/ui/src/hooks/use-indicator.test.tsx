@@ -1,7 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { useRef } from "react";
 import { useIndicator } from "./use-indicator.js";
+
+function Choice({ chosen }: { chosen: string }) {
+  const track = useRef<HTMLDivElement | null>(null);
+  const ind = useIndicator(track, "[data-checked]", chosen);
+  return (
+    <div ref={track}>
+      {["day", "week"].map((v) => (
+        <span key={v} {...(v === chosen ? { "data-checked": "" } : {})} />
+      ))}
+      <output>{!ind.ready ? "hidden" : ind.animate ? "moves" : "stands"}</output>
+    </div>
+  );
+}
 
 function Probe({ layout }: { layout: string }) {
   const track = useRef<HTMLDivElement | null>(null);
@@ -39,5 +52,17 @@ describe("useIndicator", () => {
       if (fonts) Object.defineProperty(document, "fonts", fonts);
       else Reflect.deleteProperty(document, "fonts");
     }
+  });
+
+  it("moves from one choice to the next, but appears in its place after none was chosen", async () => {
+    const { rerender } = render(<Choice chosen="day" />);
+    const mark = screen.getByRole("status");
+    await waitFor(() => expect(mark).toHaveTextContent("moves"));
+    rerender(<Choice chosen="week" />);
+    expect(mark).toHaveTextContent("moves");
+    rerender(<Choice chosen="" />);
+    expect(mark).toHaveTextContent("hidden");
+    rerender(<Choice chosen="day" />);
+    expect(mark).toHaveTextContent("stands");
   });
 });

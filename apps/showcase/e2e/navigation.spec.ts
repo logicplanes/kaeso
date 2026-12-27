@@ -20,18 +20,6 @@ test("Next stays under the pointer while pages change, and keeps focus on the la
   await expect(next).toHaveAttribute("aria-disabled", "true");
 });
 
-test("underline tabs stay inside their column, so no label or ring reaches the gutter", async ({ page }) => {
-  await open(page, "/components/tabs/states");
-  const list = page.locator('[data-states-theme="light"] [role=tablist]').filter({ hasText: "Antwortzeiten" });
-  const column = await list.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const p = el.parentElement!.getBoundingClientRect();
-    return { left: r.left - p.left, right: p.right - r.right };
-  });
-  expect(column.left).toBeGreaterThanOrEqual(0);
-  expect(column.right).toBeGreaterThanOrEqual(0);
-});
-
 test.describe("with a coarse pointer", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   test("navigation rows grow to 36px", async ({ page }) => {

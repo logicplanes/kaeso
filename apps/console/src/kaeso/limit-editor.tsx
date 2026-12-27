@@ -395,7 +395,6 @@ export function LimitEditor({
                     description={t("kaeso.limitEditor.windowHint", "A calendar period starts afresh; a rolling one counts the last hours or days.")}
                   >
                     <Segmented
-                      aria-label={t("kaeso.limitEditor.window", "Window")}
                       value={rolling ? "rolling" : "calendar"}
                       onValueChange={(w) => set({ rolling: w === "rolling" ? (value.period === "hour" ? 24 : 7) : null })}
                       options={[

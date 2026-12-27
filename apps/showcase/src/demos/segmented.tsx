@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Input, List, Segmented, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { Field, Input, List, NumberInput, Section, Segmented, Stat, StatGroup, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { keys, members } from "~/fixtures/kaeso";
 import { Matrix, StateSection } from "~/lib/states";
 
@@ -10,7 +10,11 @@ export const meta = {
   entry: "segmented",
   import: "Segmented",
   keyboard: [["Left Right", "Moves and selects"]],
-  a11y: ["A radio group: one stop in the tab order, arrows choose.", "Icon-only options need an aria-label, shown as a tooltip."],
+  a11y: [
+    "A radio group: one stop in the tab order, arrows choose.",
+    "Icon-only options need an aria-label, shown as a tooltip.",
+    "In a Field the label names the group and the description or the error is read with it; a press on the label leads to the chosen option.",
+  ],
   instead: [
     { when: "More than five choices, or no room for all of them", use: "select" },
     { when: "The views of a page, each with its own content", use: "tabs" },
@@ -21,8 +25,42 @@ export const meta = {
 export const examples = [
   { id: "period", title: "Period", fn: "Period" },
   { id: "bar", title: "In a toolbar", fn: "InABar" },
+  { id: "form", title: "In a form", fn: "InAForm" },
 ];
+const usage = {
+  "7d": { requests: "12,480", cost: "$41.70" },
+  "30d": { requests: "60,959", cost: "$184.20" },
+  "90d": { requests: "171,302", cost: "$527.90" },
+};
 export function Period() {
+  const [days, setDays] = useState<keyof typeof usage>("30d");
+  return (
+    <div className="w-400 max-w-full">
+      <Section
+        title="Usage"
+        actions={
+          <Segmented
+            aria-label="Period"
+            size="sm"
+            value={days}
+            onValueChange={(value) => setDays(value as keyof typeof usage)}
+            options={[
+              { value: "7d", label: "7d" },
+              { value: "30d", label: "30d" },
+              { value: "90d", label: "90d" },
+            ]}
+          />
+        }
+      >
+        <StatGroup variant="row">
+          <Stat value={usage[days].requests} unit="requests" />
+          <Stat value={usage[days].cost} unit="cost" />
+        </StatGroup>
+      </Section>
+    </div>
+  );
+}
+export function Words() {
   return (
     <Segmented
       aria-label="Period"
@@ -61,6 +99,25 @@ export function InABar() {
     </div>
   );
 }
+export function InAForm() {
+  const [kind, setKind] = useState("calendar");
+  return (
+    <div className="flex w-360 max-w-full flex-col gap-16">
+      <NumberInput label="Amount" prefix="$" defaultValue="90" />
+      <Field label="Window" description={kind === "calendar" ? "Starts afresh on the first of the month." : "Counts the last 30 days, freeing up day by day."}>
+        <Segmented
+          fullWidth
+          value={kind}
+          onValueChange={setKind}
+          options={[
+            { value: "calendar", label: "Calendar" },
+            { value: "rolling", label: "Rolling" },
+          ]}
+        />
+      </Field>
+    </div>
+  );
+}
 export function View() {
   return (
     <Segmented
@@ -75,15 +132,16 @@ export function View() {
   );
 }
 export const kinds = [
-  { name: "Words", says: "for a few short choices", fn: "Period" },
+  { name: "Words", says: "for a few short choices", fn: "Words" },
   { name: "Words with icons", says: "where a picture is quicker than the word", fn: "View" },
   { name: "Icons alone", says: "in a bar without room; each has its name as a tooltip", fn: "Icons" },
   { name: "Full width", says: "as a field of a form", fn: "Wide", wide: true },
 ];
 export const conditions = [
-  { name: "Chosen", fn: "Period" },
   { name: "One choice off", fn: "OneOff" },
-  { name: "Off", fn: "Off" },
+  { name: "Off, with its reason", fn: "Off" },
+  { name: "Read only", fn: "ReadOnly" },
+  { name: "Wrong", fn: "Wrong" },
 ];
 export function Icons() {
   return (
@@ -101,16 +159,17 @@ export function Icons() {
 export function Wide() {
   return (
     <div className="w-400 max-w-full">
-      <Segmented
-        aria-label="Applies to"
-        fullWidth
-        defaultValue="project"
-        options={[
-          { value: "project", label: "Project" },
-          { value: "member", label: "Member" },
-          { value: "key", label: "Key" },
-        ]}
-      />
+      <Field label="Applies to">
+        <Segmented
+          fullWidth
+          defaultValue="project"
+          options={[
+            { value: "project", label: "Project" },
+            { value: "member", label: "Member" },
+            { value: "key", label: "Key" },
+          ]}
+        />
+      </Field>
     </div>
   );
 }
@@ -118,7 +177,24 @@ export function OneOff() {
   return <Segmented aria-label="Period" defaultValue="7d" options={[...period, { value: "90d", label: "90d", disabled: true }]} />;
 }
 export function Off() {
-  return <Segmented aria-label="Period" disabled defaultValue="7d" options={period} />;
+  return <Segmented aria-label="Period" disabled disabledReason="Only an admin can change the period." defaultValue="7d" options={period} />;
+}
+export function ReadOnly() {
+  return <Segmented aria-label="Period" readOnly defaultValue="7d" options={period} />;
+}
+export function Wrong() {
+  return (
+    <Field label="Score" error="Say whether the answer helped.">
+      <Segmented
+        fullWidth
+        value=""
+        options={[
+          { value: "yes", label: "Yes" },
+          { value: "no", label: "No" },
+        ]}
+      />
+    </Field>
+  );
 }
 const period = [
   { value: "7d", label: "7d" },
@@ -171,7 +247,7 @@ export function States() {
       />
       <StateSection title="Sizes and content">
         <div className="flex flex-col items-start gap-16">
-          <Period />
+          <Words />
           <View />
           <Segmented
             aria-label="Icons only"
@@ -182,15 +258,13 @@ export function States() {
               { value: "board", icon: icons.board, "aria-label": "Board" },
             ]}
           />
-          <Segmented
-            aria-label="Disabled"
-            disabled
-            defaultValue="a"
-            options={[
-              { value: "a", label: "OpenAI" },
-              { value: "b", label: "Anthropic" },
-            ]}
-          />
+          <Segmented aria-label="Disabled" disabled defaultValue="7d" options={period} />
+          <Off />
+          <ReadOnly />
+          <Wrong />
+          <div className="w-160">
+            <Words />
+          </div>
           <Segmented
             aria-label="Retention"
             defaultValue="30"

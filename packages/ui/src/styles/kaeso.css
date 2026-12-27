@@ -642,6 +642,13 @@
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+  /* Fainter than the focus, which stands on the chosen tab first; an underlined one has its line. */
+  :where([role="tab"][aria-selected="true"]) {
+    outline: 1px solid CanvasText;
+  }
+  .tab-rule > [role="tab"] {
+    outline: none;
+  }
   :where([data-highlighted], [data-force~="highlighted"]) {
     background-color: Highlight;
     color: HighlightText;
@@ -652,10 +659,17 @@
     color: inherit;
     background-color: transparent;
   }
-  :where([role^="menuitem"][data-disabled], [role="option"][aria-disabled="true"]) {
+  :where(
+    [role^="menuitem"][data-disabled],
+    [role="option"][aria-disabled="true"],
+    [role="radio"][data-disabled],
+    [aria-disabled="true"] > [role="radio"],
+    [role="tab"][aria-disabled="true"],
+    [data-choice-row][data-disabled] .text-fg-tertiary
+  ) {
     color: GrayText;
   }
-  :where(.hairline-b, .hairline-b-strong, .row-rule, .row-rule-pinned) {
+  :where(.hairline-b, .hairline-b-strong, .row-rule, .row-rule-pinned, .tab-rule) {
     border-bottom: 1px solid CanvasText;
   }
   :where(.hairline-t, .hairline-t-strong, .not-first\:hairline-t:not(:first-child)) {
@@ -1181,7 +1195,7 @@
   body {
     text-wrap-style: pretty;
   }
-  :where(button, [role="button"], a, label, input, select, textarea, summary) {
+  :where(button, [role="button"], [role="radio"], [data-choice], a, label, input, select, textarea, summary) {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
@@ -1407,8 +1421,11 @@
 @utility tab-line-pressed {
   box-shadow: inset 0 -2px 0 var(--k-line-strong);
 }
-/* Underline tabs: the list reaches 8px past the content edge on both sides so the first and last tab's focus ring isn't
-   clipped by its scroller; the hairline stays on the content edge. */
+/* Underline tabs: the list reaches 8px past the content edge on both sides, so its scroller cuts neither the first and last
+   tab's focus ring nor what a finger hits; the hairline stays on the content edge, as the words do. */
+@utility tab-rule {
+  background: linear-gradient(var(--k-line) 0 0) bottom / 100% 1px no-repeat content-box;
+}
 @utility hairline-t-strong {
   box-shadow: inset 0 1px 0 var(--k-line);
 }
@@ -1888,8 +1905,9 @@
   --choice-on-pressed: var(--k-ink-pressed);
   --choice-glyph: var(--k-on-ink);
   --choice-center: var(--k-bg-panel);
-  --choice-off-disabled: var(--k-fill-1);
-  --choice-ring-disabled: inset 0 0 0 1px var(--k-line);
+  --choice-off-disabled: var(--k-fill-disabled, var(--k-fill-1));
+  --choice-ring-disabled: none;
+  --choice-ring-read: var(--k-shadow-ring);
   --choice-on-disabled: var(--k-text-disabled);
   --choice-glyph-disabled: var(--k-bg-panel);
   --choice-invalid: inset 0 0 0 1px var(--k-danger);
@@ -1921,11 +1939,26 @@
     --choice-center: Canvas;
     --choice-off-disabled: Canvas;
     --choice-ring-disabled: inset 0 0 0 1px GrayText;
+    --choice-ring-read: inset 0 0 0 1px CanvasText;
     --choice-on-disabled: GrayText;
     --choice-glyph-disabled: Canvas;
     --choice-invalid: inset 0 0 0 2px CanvasText;
     --choice-invalid-hover: inset 0 0 0 2px CanvasText;
     --choice-focus: Highlight;
+  }
+  :where([data-choice][aria-invalid="true"], [role="radiogroup"][aria-invalid="true"] [data-choice]) > & {
+    --choice-ring: var(--choice-invalid);
+    --choice-ring-hover: var(--choice-invalid-hover);
+    --choice-edge: var(--choice-invalid);
+  }
+  /* Only read: a field's ground without a control's ring, and what is chosen lies on it in ink. */
+  :where([data-choice][data-readonly]:not([aria-disabled="true"])) > & {
+    --choice-off: var(--choice-off-disabled);
+    --choice-tone: var(--choice-off-disabled);
+    --choice-ring: var(--choice-ring-read);
+    --choice-edge: var(--choice-ring-read);
+    --choice-center: var(--choice-on);
+    --choice-glyph: var(--choice-on);
   }
   @media (hover: hover) and (pointer: fine) {
     :where([data-choice]:not([data-disabled], [data-readonly]):hover) > &,
@@ -1948,31 +1981,21 @@
       scale: 0.9;
     }
   }
-  :where([data-choice][aria-invalid="true"]) > & {
-    box-shadow: var(--choice-invalid);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :where([data-choice][aria-invalid="true"]:not([data-disabled], [data-readonly]):hover) > &,
-    :where([data-choice-row]:hover) :where([data-choice][aria-invalid="true"]:not([data-disabled], [data-readonly])) > & {
-      box-shadow: var(--choice-invalid-hover);
-    }
-  }
-  :where([data-choice][aria-invalid="true"]:is([data-force~="hover"], [data-force~="pressed"])) > & {
-    box-shadow: var(--choice-invalid-hover);
-  }
-  :where([data-choice]:is([data-disabled], [data-force~="disabled"])) > & {
+  :where([data-choice]:is([aria-disabled="true"], [data-force~="disabled"])) > & {
     background-color: var(--choice-off-disabled);
     box-shadow: var(--choice-ring-disabled);
     color: var(--choice-glyph-disabled);
     --choice-tone: var(--choice-on-disabled);
   }
-  :where([data-choice]:is([data-checked], [data-indeterminate], [data-force~="checked"])) > & {
+  :where([data-choice]:is([data-checked], [data-indeterminate])) > & {
     background-color: var(--choice-tone);
-    box-shadow: none;
+    box-shadow: var(--choice-edge, inset 0 0 transparent);
   }
-  :where([data-choice]:is([data-checked], [data-force~="checked"])) > &[data-shape="dot"] {
+  :where([data-choice][data-checked]) > &[data-shape="dot"] {
     background-color: var(--choice-center);
-    box-shadow: inset 0 0 0 6px var(--choice-tone);
+    box-shadow:
+      var(--choice-edge, inset 0 0 transparent),
+      inset 0 0 0 6px var(--choice-tone);
   }
   :where(:root:not([data-k-pointer]) [data-choice]:focus-visible, [data-choice][data-force~="focus"]) > & {
     outline-style: solid;
@@ -2004,12 +2027,31 @@
   --thumb-off: var(--k-line-field);
   --thumb-off-hover: var(--k-line-field-hover);
   --thumb-on: var(--k-on-ink);
-  --thumb-shadow: none;
   background-color: var(--track-off);
   box-shadow: var(--track-ring);
-  transition-property: background-color, box-shadow, outline-color, opacity;
+  transition-property: background-color, box-shadow, outline-color;
   transition-duration: var(--k-duration-fast);
   transition-timing-function: var(--k-ease-standard);
+  &[aria-invalid="true"] {
+    --track-ring: inset 0 0 0 1px var(--k-danger);
+    --track-ring-hover: inset 0 0 0 2px var(--k-danger);
+    --track-ring-on: var(--track-ring-hover);
+  }
+  /* Only read: no control to press, so the track is a field's that can't be typed in, and the thumb alone says on. */
+  &[data-readonly]:not([aria-busy], [aria-disabled="true"]) {
+    --track-off: var(--k-fill-1);
+    --track-on: var(--k-fill-1);
+    --track-ring: var(--k-shadow-ring);
+    --track-ring-on: var(--k-shadow-ring);
+    --thumb-on: var(--k-ink);
+  }
+  &:is([data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
+    --track-off: var(--k-fill-disabled, var(--k-fill-1));
+    --track-ring: none;
+    --track-on: var(--k-text-disabled);
+    --thumb-off: var(--k-text-disabled);
+    --thumb-on: var(--k-bg-panel);
+  }
   @media (forced-colors: active) {
     forced-color-adjust: none;
     --track-off: Canvas;
@@ -2022,8 +2064,15 @@
     --thumb-off: CanvasText;
     --thumb-off-hover: CanvasText;
     --thumb-on: HighlightText;
-    --thumb-shadow: none;
+    &[data-readonly]:not([aria-busy], [aria-disabled="true"]) {
+      --track-off: Canvas;
+      --track-on: Canvas;
+      --track-ring: inset 0 0 0 1px CanvasText;
+      --track-ring-on: var(--track-ring);
+      --thumb-on: CanvasText;
+    }
     &:is([data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
+      --track-off: Canvas;
       --track-ring: inset 0 0 0 1px GrayText;
       --track-on: GrayText;
       --thumb-off: GrayText;
@@ -2052,51 +2101,41 @@
     --track-on: var(--track-on-pressed);
     --thumb-off: var(--thumb-off-hover);
   }
-  &:is([data-checked], [data-force~="checked"]) {
+  &[data-checked] {
+    --thumb: var(--thumb-on);
+    --thumb-at: 1;
     background-color: var(--track-on);
-    box-shadow: none;
+    box-shadow: var(--track-ring-on, none);
   }
   /* A state that is being saved is neither on nor off: only the thumb has gone there. */
   &[data-saving] {
+    --thumb: var(--thumb-off);
+    --thumb-at: 0;
     background-color: var(--track-saving);
     box-shadow: var(--track-ring);
+  }
+  &[data-saving="on"] {
+    --thumb-at: 1;
   }
 }
 
 @utility choice-thumb {
-  background-color: var(--thumb-off);
-  box-shadow: var(--thumb-shadow);
-  transition-property: translate, transform, scale;
-  transition-duration: var(--k-duration-indicator), var(--k-duration-indicator), var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-move), var(--k-ease-move), var(--k-ease-standard);
+  background-color: var(--thumb, var(--thumb-off));
+  /* Through Tailwind's registered --tw-translate-x, Safari slid an on thumb back to the start and forward again whenever
+     the track's hover style changed. An unregistered property keeps it still. */
+  translate: calc(var(--thumb-at, 0) * var(--k-thumb-travel)) 0;
+  transition-property: translate, scale;
+  transition-duration: var(--k-duration-indicator), var(--k-duration-fast);
+  transition-timing-function: var(--k-ease-move), var(--k-ease-standard);
+  &:dir(rtl) {
+    translate: calc(var(--thumb-at, 0) * var(--k-thumb-travel) * -1) 0;
+  }
   @media (prefers-reduced-motion: no-preference) {
     :where([data-choice]:not([data-disabled], [data-readonly]):active) > &,
     :where([data-choice-row]:active) :where([data-choice]:not([data-disabled], [data-readonly])) > &,
     :where([data-choice][data-force~="pressed"]) > & {
       scale: 0.85;
     }
-  }
-  :where([data-checked], [data-force~="checked"]) > & {
-    background-color: var(--thumb-on);
-    box-shadow: none;
-  }
-  /* Through Tailwind's registered --tw-translate-x, Safari slid an on thumb back to the start and forward again whenever
-     the track's hover style changed. An unregistered property keeps it still. */
-  &:where([data-checked]) {
-    translate: var(--k-thumb-travel) 0;
-  }
-  &:where([data-checked]:dir(rtl)) {
-    translate: calc(var(--k-thumb-travel) * -1) 0;
-  }
-  :where([data-saving]) > & {
-    translate: none;
-    background-color: var(--thumb-off);
-  }
-  :where([data-saving="on"]) > & {
-    translate: var(--k-thumb-travel) 0;
-  }
-  :where([data-saving="on"]:dir(rtl)) > & {
-    translate: calc(var(--k-thumb-travel) * -1) 0;
   }
 }
 
@@ -2265,6 +2304,7 @@
 }
 :root:not([data-k-pointer]) {
   --k-duration-disclosure: 0s;
+  --k-duration-indicator: 0s;
 }
 /* Text stands under the title it belongs to, past the arrow; fields share the edge of the form around them. */
 @utility collapse-body {
@@ -2556,6 +2596,10 @@
     --k-fill-3: #363636;
     --k-line: #303030;
     --k-line-strong: #454545;
+    --k-control-on-fill: #404040;
+    --k-control-on-fill-hover: #4a4a4a;
+    --k-shadow-segment: inset 0 0 0 1px #505050;
+    --k-shadow-control-on-fill: var(--k-shadow-segment);
     --k-danger-tint: #351d1c;
   }
 }

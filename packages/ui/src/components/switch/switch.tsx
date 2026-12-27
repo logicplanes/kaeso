@@ -5,13 +5,14 @@ import { useRowDescription } from "../../utils/row-description.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { Spinner, useDelayedLoading } from "../loader/loader.js";
 import { labelled } from "../radio/labelled.js";
+import { useField } from "../field/field.js";
 import { COMPACT_ROW_CONTROL } from "../../utils/row-control.js";
 
 export const KAESO_SWITCH_VARIANTS = {
   size: {
-    sm: { classes: "h-16 w-28 p-3", description: "28×16, 10px thumb" },
+    sm: { classes: "h-16 w-28 p-3", description: "28×16, 10px thumb: in a bar or a table's row" },
     md: { classes: "h-20 w-36 p-3", description: "36×20, 14px thumb (default)" },
-    lg: { classes: "h-24 w-44 p-3", description: "44×24, 18px thumb" },
+    lg: { classes: "h-24 w-44 p-3", description: "44×24, 18px thumb: for older code only" },
   },
 } as const;
 export const KAESO_SWITCH_DEFAULT_VARIANTS = { size: "md" } as const;
@@ -51,6 +52,7 @@ export interface SwitchProps {
   size?: keyof typeof KAESO_SWITCH_VARIANTS.size | undefined;
   label?: ReactNode | undefined;
   description?: ReactNode | undefined;
+  error?: ReactNode | undefined;
   id?: string | undefined;
   "aria-label"?: string | undefined;
   "aria-labelledby"?: string | undefined;
@@ -63,7 +65,7 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
     checked,
     defaultChecked,
     onCheckedChange,
-    disabled,
+    disabled: disabledProp,
     disabledReason,
     readOnly,
     loading,
@@ -72,6 +74,7 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
     size = "md",
     label,
     description,
+    error,
     id,
     className,
     "data-force": force,
@@ -80,14 +83,23 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
   ref,
 ) {
   const auto = useId();
-  const sid = id ?? `k-switch-${auto}`;
+  const field = useField();
+  // A lone switch in a Field is named by the field's label; one with a name of its own only takes its state and its notes.
+  const lone = field && !label && !aria["aria-label"] && !aria["aria-labelledby"];
+  const sid = id ?? (lone ? field.controlId : `k-switch-${auto}`);
+  const disabled = disabledProp ?? (field?.disabled || undefined);
   const soft = !!disabledReason && !!disabled;
   const going = saving === undefined ? undefined : saving ? "on" : "off";
   const busy = !!loading || !!going;
   const rowDescription = useRowDescription();
   const spinning = useDelayedLoading(busy);
   const reason = soft && label ? disabledReason : undefined;
-  const named = labelled(sid, label, label ? (description ?? reason) : undefined, aria);
+  const notes = label ? (description ?? reason ?? error) : undefined;
+  const named = labelled(sid, label, notes, {
+    ...aria,
+    ...(field?.controlProps["aria-describedby"] ? { "aria-describedby": field.controlProps["aria-describedby"] } : {}),
+  });
+  const cursor = disabled ? "cursor-not-allowed" : readOnly ? "cursor-default" : "cursor-pointer";
   const switchEl = (
     <BaseSwitch.Root
       ref={ref}
@@ -102,14 +114,15 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
       {...(busy ? { "aria-busy": true } : {})}
       {...(going ? { "data-saving": going } : {})}
       {...(force ? { "data-force": force } : {})}
+      {...(error || field?.invalid ? { "aria-invalid": true } : {})}
+      {...(lone && field.labelId ? { "aria-labelledby": field.labelId } : {})}
       {...aria}
       {...named.aria}
       {...(rowDescription && !named.aria["aria-describedby"] ? { "aria-describedby": rowDescription } : {})}
       data-choice=""
       className={cn(
-        "group/sw relative inline-flex shrink-0 cursor-pointer items-center rounded-pill choice-track focus-ring tap-target",
-        "disabled:cursor-not-allowed disabled:opacity-40",
-        soft && "cursor-not-allowed opacity-40",
+        "group/sw relative inline-flex shrink-0 items-center rounded-pill choice-track focus-ring tap-target",
+        cursor,
         KAESO_SWITCH_VARIANTS.size[size].classes,
         !label && className,
       )}
@@ -128,19 +141,16 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
   );
   if (!label) return control;
   return (
-    <label
-      htmlFor={sid}
-      data-choice-row=""
-      className={cn("flex min-h-32 cursor-pointer items-center justify-between gap-16 coarse:min-h-44", disabled && "cursor-not-allowed", className)}
-    >
-      <span className="flex min-w-0 flex-col">
-        <span id={named.labelId} className={cn("text-body text-fg", disabled && "text-fg-disabled")}>
+    <label htmlFor={sid} data-choice-row="" className={cn("flex min-h-32 items-center justify-between gap-16 select-none coarse:min-h-44", cursor, className)}>
+      <span className="flex min-w-0 flex-col wrap-anywhere">
+        <span id={named.labelId} className={cn("text-body", disabled ? "text-fg-tertiary" : "text-fg")}>
           {label}
         </span>
-        {(description ?? reason) && (
+        {notes && (
           <span id={named.descriptionId} className="flex flex-col text-small text-pretty">
             {description && <span className={disabled ? "text-fg-tertiary" : "text-fg-secondary"}>{description}</span>}
             {reason && <span className="text-fg-secondary">{reason}</span>}
+            {error && <span className="text-danger-text">{error}</span>}
           </span>
         )}
       </span>

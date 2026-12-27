@@ -295,6 +295,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
         {method !== "none" && (
           <Segmented
             aria-label={t("orgHome.mcp.whoseAccount", "Whose account")}
+            fullWidth
             value={mode}
             disabled={!!created}
             onValueChange={(v) => setMode(v === "per_user" ? "per_user" : "shared")}

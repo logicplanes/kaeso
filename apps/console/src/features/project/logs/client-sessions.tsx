@@ -307,7 +307,6 @@ export function SessionSummary({
         <SessionStats all={all} prompts={prompts.data?.filter((g) => g.id).length} agents={agents.data?.length} />
         <div className="flex flex-col gap-8">
           <Segmented
-            className="self-start"
             size="sm"
             aria-label={t("logs.session.groupBy", "Group the session's requests")}
             value={by}

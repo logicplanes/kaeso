@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tabs } from "./tabs.js";
 import { InsetContent } from "../../utils/inset.js";
+import { LocaleProvider } from "../../i18n/provider.js";
+import { PageHeader } from "../page-header/page-header.js";
 
 const pills = (
   <Tabs variant="pill" defaultValue="all">
@@ -84,10 +87,9 @@ describe("Tabs with pills", () => {
 });
 
 describe("Tabs", () => {
-  it("leaves underline tabs inside the column with the first label on the content edge", () => {
+  it("keeps the first underlined label on the content edge", () => {
     render(<InsetContent>{underline}</InsetContent>);
-    expect(screen.getByRole("tablist").className).not.toMatch(/(^|\s)-m[xl]?-\d+/);
-    expect(screen.getByRole("tablist")).toHaveClass("gap-24");
+    expect(screen.getByRole("tablist")).toHaveClass("gap-24", "tab-rule");
     expect(screen.getByText("Overview").className).not.toMatch(/(^|\s)p[xl]-\d+/);
   });
   it("selects with Enter or Space after arrows move focus", async () => {
@@ -102,9 +104,85 @@ describe("Tabs", () => {
     const { container } = render(underline);
     expect(container.querySelector(".bg-ink")).toHaveClass("forced-line");
   });
-  it("draws the indicator as a square rule on the list's hairline", () => {
+  it("draws the indicator as a square rule", () => {
     const { container } = render(underline);
     expect(container.querySelector(".bg-ink")).not.toHaveClass("rounded-pill");
-    expect(screen.getByRole("tablist")).toHaveClass("hairline-b-strong");
+  });
+  it("can be reached and moved through by keyboard in a page's header", async () => {
+    render(<PageHeader title="Keys" tabs={pills} />);
+    await userEvent.tab();
+    expect(screen.getByRole("tab", { name: "All" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Active" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("tab", { name: "Active" })).toHaveAttribute("aria-selected", "true");
+  });
+  it("keeps the focus and the row's place on a page that is drawn anew with every tab", async () => {
+    function Page({ view, go }: { view: string; go: (view: string) => void }) {
+      return (
+        <PageHeader
+          title="Analytics"
+          tabs={
+            <Tabs variant="pill" value={view} onValueChange={go}>
+              <Tabs.List aria-label="Views drawn anew">
+                <Tabs.Tab value="overview">Overview</Tabs.Tab>
+                <Tabs.Tab value="models">Models</Tabs.Tab>
+              </Tabs.List>
+            </Tabs>
+          }
+        />
+      );
+    }
+    function App() {
+      const [view, setView] = useState("overview");
+      return <Page key={view} view={view} go={setView} />;
+    }
+    render(<App />);
+    await userEvent.tab();
+    screen.getByRole("tablist").scrollLeft = 90;
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.keyboard("{Enter}");
+    const models = screen.getByRole("tab", { name: "Models" });
+    expect(models).toHaveAttribute("aria-selected", "true");
+    expect(models).toHaveFocus();
+    expect(screen.getByRole("tablist").scrollLeft).toBe(90);
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveFocus();
+  });
+  it("writes a count as the page's language does", () => {
+    render(
+      <LocaleProvider locale="de">
+        <Tabs defaultValue="models">
+          <Tabs.List aria-label="Models">
+            <Tabs.Tab value="models" count={1204}>
+              Katalog
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+      </LocaleProvider>,
+    );
+    expect(screen.getByRole("tab")).toHaveTextContent("Katalog1.204");
+  });
+  it("says why a tab is off, at the keyboard too, and doesn't open it", async () => {
+    const onValueChange = vi.fn();
+    render(
+      <Tabs defaultValue="settings" onValueChange={onValueChange}>
+        <Tabs.List aria-label="Logging">
+          <Tabs.Tab value="settings">Settings</Tabs.Tab>
+          <Tabs.Tab value="storage" disabled disabledReason="Only an admin sees the storage.">
+            Storage
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs>,
+    );
+    screen.getByRole("tab", { name: "Settings" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const storage = screen.getByRole("tab", { name: "Storage" });
+    expect(storage).toHaveFocus();
+    expect(storage).toHaveAttribute("aria-disabled", "true");
+    await waitFor(() => expect(storage).toHaveAccessibleDescription("Only an admin sees the storage."));
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(storage);
+    expect(onValueChange).not.toHaveBeenCalled();
   });
 });

@@ -36,7 +36,7 @@ test("an on switch darkens under the pointer and keeps its fill without the off 
 });
 
 test("an on switch's thumb stays at the end of its track under the pointer, in every size and right to left", async ({ page }) => {
-  await open(page, "/components/switch/examples");
+  await open(page, "/components/switch/states");
   const gaps = (el: Locator) =>
     el.evaluate((node) => {
       const track = node.getBoundingClientRect();
@@ -44,7 +44,7 @@ test("an on switch's thumb stays at the end of its track under the pointer, in e
       return { start: Math.round(thumb.left - track.left), end: Math.round(track.right - thumb.right) };
     });
   for (const name of ["Small", "Medium", "Large"]) {
-    const on = page.getByRole("switch", { name, checked: true });
+    const on = page.getByRole("switch", { name, checked: true, exact: true }).first();
     await pointAt(page, on);
     await settled(on.locator(":scope > *"));
     expect(await on.locator(":scope > *").evaluate((thumb) => thumb.getAnimations().length)).toBe(0);
@@ -52,7 +52,7 @@ test("an on switch's thumb stays at the end of its track under the pointer, in e
   }
   await page.evaluate(() => (document.documentElement.dir = "rtl"));
   for (const name of ["Small", "Medium", "Large"]) {
-    expect((await gaps(page.getByRole("switch", { name, checked: true }))).start).toBe(3);
+    expect((await gaps(page.getByRole("switch", { name, checked: true, exact: true }).first())).start).toBe(3);
   }
 });
 

@@ -598,14 +598,16 @@ function SettingsFields({
       <div className="flex flex-col gap-12">
         <Switch
           label={t("orgHome.custom.embeddings", "Also serves embeddings")}
-          description={fieldError(error, "embeddings") ?? t("orgHome.custom.embeddingsHint", "In the OpenAI Embeddings format, at /v1/embeddings.")}
+          description={t("orgHome.custom.embeddingsHint", "In the OpenAI Embeddings format, at /v1/embeddings.")}
+          error={fieldError(error, "embeddings")}
           checked={draft.embeddings}
           onCheckedChange={(v) => set({ embeddings: v })}
         />
         {counts && (
           <Switch
             label={t("orgHome.custom.countTokens", "Counts tokens")}
-            description={fieldError(error, "count_tokens") ?? t("orgHome.custom.countTokensHint", "Apps can ask it to count a request's input tokens.")}
+            description={t("orgHome.custom.countTokensHint", "Apps can ask it to count a request's input tokens.")}
+            error={fieldError(error, "count_tokens")}
             checked={draft.count_tokens}
             onCheckedChange={(v) => set({ count_tokens: v })}
           />
@@ -621,7 +623,8 @@ function SettingsFields({
         ))}
         <Switch
           label={mediaLabel("decisions")}
-          description={fieldError(error, "decisions") ?? mediaHint("decisions")}
+          description={mediaHint("decisions")}
+          error={fieldError(error, "decisions")}
           checked={draft.media.includes("decisions")}
           onCheckedChange={(v) => set({ media: toggled(draft.media, "decisions", v) })}
         />

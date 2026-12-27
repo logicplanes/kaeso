@@ -96,11 +96,7 @@ function HowFields({ draft, set, error }: { draft: Draft; set: (d: Partial<Draft
       </Field>
       {draft.phases.includes("reply") && (
         <Field label={t("org.guardrails.streams", "Streamed replies")}>
-          <RadioGroup
-            aria-label={t("org.guardrails.streams", "Streamed replies")}
-            value={draft.streams}
-            onValueChange={(v) => set({ streams: v as GuardrailStreams })}
-          >
+          <RadioGroup value={draft.streams} onValueChange={(v) => set({ streams: v as GuardrailStreams })}>
             <Radio value="skip" label={t("org.guardrails.streams.skip", "Stream unchecked")} />
             <Radio
               value="hold"
@@ -120,11 +116,7 @@ function HowFields({ draft, set, error }: { draft: Draft; set: (d: Partial<Draft
         error={fieldError(error, "timeout_ms") ?? timeoutProblem(draft.timeout)}
       />
       <Field label={t("org.guardrails.onError", "When it fails")}>
-        <RadioGroup
-          aria-label={t("org.guardrails.onError", "When it fails")}
-          value={draft.onError}
-          onValueChange={(v) => set({ onError: v as GuardrailOnError })}
-        >
+        <RadioGroup value={draft.onError} onValueChange={(v) => set({ onError: v as GuardrailOnError })}>
           <Radio
             value="block"
             label={t("org.guardrails.onError.block", "Refuse the request")}

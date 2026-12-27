@@ -2,6 +2,7 @@ import { forwardRef, type ReactElement } from "react";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
+import { Field } from "../field/field.js";
 import { Input } from "../input/input.js";
 import { NumberInput } from "../input/number-input.js";
 import { Textarea } from "../input/textarea.js";
@@ -274,15 +275,10 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
             options={[{ value: "default", label: t("parameterPanel.modelDefault", "Model default") }, ...shownEfforts]}
             onValueChange={(v: string) => set({ reasoningEffort: v === "default" ? undefined : (v as ReasoningEffort) })}
           />
-          <div className="flex flex-col gap-8">
-            <span className={cn("text-small font-medium", disabled ? "text-fg-disabled" : "text-fg")}>
-              {t("parameterPanel.reasoningSummary", "Reasoning summary")}
-            </span>
+          <Field label={t("parameterPanel.reasoningSummary", "Reasoning summary")} disabled={disabled}>
             <Segmented
-              aria-label={t("parameterPanel.reasoningSummary", "Reasoning summary")}
               size="sm"
               fullWidth
-              disabled={disabled}
               value={value.reasoningSummary ?? "auto"}
               options={[
                 { value: "auto", label: t("parameterPanel.summaryAuto", "Auto") },
@@ -292,7 +288,7 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
               ]}
               onValueChange={(v) => set({ reasoningSummary: v === "auto" ? undefined : (v as ReasoningSummary) })}
             />
-          </div>
+          </Field>
         </>
       )}
       {image?.sizes && (
@@ -365,13 +361,10 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
         />
       )}
       {translate && (
-        <div className="flex flex-col gap-8">
-          <span className={cn("text-small font-medium", disabled ? "text-fg-disabled" : "text-fg")}>{t("parameterPanel.transcript", "Transcript")}</span>
+        <Field label={t("parameterPanel.transcript", "Transcript")} disabled={disabled}>
           <Segmented
-            aria-label={t("parameterPanel.transcript", "Transcript")}
             size="sm"
             fullWidth
-            disabled={disabled}
             value={value.translate ? "english" : "spoken"}
             options={[
               { value: "spoken", label: t("parameterPanel.transcriptSpoken", "As spoken") },
@@ -379,7 +372,7 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
             ]}
             onValueChange={(v) => set({ translate: v === "english" ? true : undefined })}
           />
-        </div>
+        </Field>
       )}
       <div data-line-end="" className="flex justify-end">
         <Button

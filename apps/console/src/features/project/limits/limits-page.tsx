@@ -596,7 +596,6 @@ function AddLimitDialog({
               {!copy && (
                 <Field label={t("limits.appliesTo", "Applies to")}>
                   <Segmented
-                    aria-label={t("limits.appliesTo", "Applies to")}
                     value={level}
                     onValueChange={(v) => {
                       setLevel(v as Level);

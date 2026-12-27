@@ -718,6 +718,23 @@ describe("custom providers", () => {
     });
   });
 
+  it("says a refused option's reason under it, beside what it is for", async () => {
+    signedIn();
+    withCustom([customProvider()]);
+    on("PATCH", ONE, apiError(400, "invalid_request", "The server answers no embeddings.", { param: "embeddings" }));
+    const { user } = await renderApp(PATH);
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Research vLLM" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Research vLLM" });
+    const option = within(dialog).getByRole("switch", { name: "Also serves embeddings" });
+    expect(option).not.toHaveAttribute("aria-invalid");
+    await user.click(option);
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(option).toHaveAttribute("aria-invalid", "true"));
+    expect(option).toHaveAccessibleDescription("In the OpenAI Embeddings format, at /v1/embeddings. The server answers no embeddings.");
+  });
+
   it("keeps an edit's refusal beside its field until the field changes, and closes on Cancel", async () => {
     signedIn();
     withCustom([customProvider()]);

@@ -97,6 +97,7 @@ export function GuardrailTestDialog({ org, guardrail, onClose }: { org: string; 
         {guardrail.phases.length > 1 && (
           <Segmented
             aria-label={t("org.guardrails.phases", "Checks")}
+            fullWidth
             value={phase}
             onValueChange={(v) => setPhase(v as GuardrailPhase)}
             options={[

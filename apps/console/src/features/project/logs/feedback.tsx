@@ -178,7 +178,6 @@ function ScoreDialog({
         />
         <Field label={t("logs.feedback.score", "Score")}>
           <Segmented
-            aria-label={t("logs.feedback.score", "Score")}
             value={verdict}
             onValueChange={(v) => setVerdict(v as Verdict)}
             fullWidth

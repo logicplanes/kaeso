@@ -283,7 +283,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
                 onValueChange={(v) => setKind(v as SourceKindView)}
               >
                 {SOURCE_KINDS.map((k) => (
-                  <Radio key={k} value={k} label={<SourceBadge kind={k} withName />} description={kindHint(k)} />
+                  <Radio key={k} value={k} label={<SourceBadge kind={k} withName className="align-top" />} description={kindHint(k)} />
                 ))}
               </RadioGroup>
             ),
