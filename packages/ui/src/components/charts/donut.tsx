@@ -86,7 +86,6 @@ function useFittedSize(text: string, room: number, first: number) {
   return [ref, TOTAL_SIZES[current.at]!] as const;
 }
 
-/** @deprecated The next minor release removes it; `ShareBar` shows the same split. */
 export const Donut = forwardRef<
   HTMLDivElement,
   {

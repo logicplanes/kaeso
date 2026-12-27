@@ -11,18 +11,59 @@ const values = days.map((_, d) =>
 
 export const meta = {
   title: "Heatmap",
-  description: "Hour by weekday on a five-step ramp from fill to series 1; never a rainbow.",
-  moved: {
-    to: "bar-chart",
-    says: "Heatmap is deprecated: the next minor release removes it. When something happens is shown by a BarChart over the hours or days.",
-  },
+  description: "Shows when something happens: at which hours, and on which days of the week, the requests come.",
+  group: "Charts and numbers",
   entry: "charts",
   import: "Heatmap",
+  keyboard: [
+    ["Tab", "Moves to the grid and shows the first cell"],
+    ["← → ↑ ↓", "Moves from cell to cell and shows each value"],
+    ["Home End", "Jumps to the first or last cell of the row"],
+    ["Escape", "Hides the value"],
+  ],
+  a11y: [
+    "A hidden data table carries every value; “View as table” shows it.",
+    "The grid is one tab stop, and the value of the cell the arrow keys reach is announced politely.",
+    "One color from light to strong, so the pattern reads without telling hues apart.",
+  ],
+  instead: [
+    { when: "How much each hour or day had, to compare exactly", use: "bar-chart" },
+    { when: "How it went over the period", use: "timeseries-chart" },
+  ],
 };
 export const examples = [{ id: "week", title: "Requests by hour", fn: "Week" }];
 export function Week() {
   return <Heatmap aria-label="Requests by hour and weekday" rows={days} columns={hours} values={values} />;
 }
+
+export const kinds = [
+  { name: "Hours and weekdays", says: "for when people work with it", fn: "Week", wide: true },
+  { name: "Weekdays and weeks", says: "for busy and quiet days over half a year", fn: "HalfYear", wide: true },
+];
+export const conditions = [
+  { name: "Nothing at any hour", fn: "Zero" },
+  { name: "No data", fn: "Nothing" },
+  { name: "Little room", fn: "LittleRoom" },
+];
+const weeks = Array.from({ length: 26 }, (_, w) => `W${w + 15}`);
+const daily = days.map((_, d) => weeks.map((_, w) => Math.round((d < 5 ? 1 : 0.15) * (900 + w * 60) * (0.5 + r() * 0.6))));
+export function HalfYear() {
+  return <Heatmap aria-label="Requests by weekday and week" rows={days} columns={weeks} values={daily} columnLabelEvery={4} />;
+}
+export function Zero() {
+  return <Heatmap aria-label="Errors by hour and weekday" rows={days} columns={hours} values={days.map(() => hours.map(() => 0))} />;
+}
+export function Nothing() {
+  return <Heatmap aria-label="Requests by hour and weekday" rows={[]} columns={[]} values={[]} />;
+}
+export function LittleRoom() {
+  return (
+    <div className="w-full max-w-240">
+      <Heatmap aria-label="Requests by hour and weekday" rows={days} columns={hours} values={values} />
+    </div>
+  );
+}
+
 const longDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export function States() {
