@@ -95,19 +95,6 @@ export const docs = {
       rows: "How many lines the list holds room for: the loading state shows that many, and while it can load (`loading` is passed) a short or empty list keeps that room, so nothing under it moves.",
     },
   },
-  ModelCard: {
-    description:
-      "A model worth a look, as a cell of a `Dashboard`: its provider's tile, name and id, a line about it, a few facts such as context and price, and one action.",
-    props: {
-      action: 'One button: "Add to this project", "Open in models".',
-      badge: 'A status beside the tile, such as "New".',
-      detail: "One line about the model, such as when it was released.",
-      facts: "Two to four label and value pairs: context, price per million tokens.",
-      model: "The model's id, in mono.",
-      name: "The model's name.",
-      mark: "The provider's tile: a `ProviderBadge` at size `lg`.",
-    },
-  },
   AboutHeader: {
     description:
       "The head of an About page, centred and monochrome: the wordmark set large, a tagline, then the running version as a figure under its quiet label, its badge and date, and the actions.",
