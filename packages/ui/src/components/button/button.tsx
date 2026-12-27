@@ -18,11 +18,6 @@ export const KAESO_BUTTON_VARIANTS = {
       classes: "material-ghost text-fg-secondary hover:text-fg active:text-fg open:text-fg",
       description: "A ghost in secondary text that darkens on hover: actions inside a field (clear, reveal, copy)",
     },
-    /** @deprecated The next minor release removes it; `ghost` with `pressed` for what is on, `secondary` for an action. */
-    soft: {
-      classes: "material-soft",
-      description: "Deprecated: goes with the next minor release. A fill without a ring",
-    },
     selector: {
       classes: "material-selector font-regular text-fg-secondary hover:text-fg active:text-fg",
       description: "With `pressed`, a box to tick in a select's pill: an on-or-off filter in a row of selects",
@@ -39,11 +34,6 @@ export const KAESO_BUTTON_VARIANTS = {
     xs: { classes: "h-24 px-10 gap-4 text-caption font-medium ghost-end:-mr-10 ghost-start:-ml-10", description: "24px: inside rows and tables only" },
     sm: { classes: "h-32 px-12 gap-6 text-body font-medium ghost-end:-mr-12 ghost-start:-ml-12", description: "32px: pages, toolbars, headers, settings rows" },
     md: { classes: "h-36 px-16 gap-6 text-body font-medium ghost-end:-mr-16 ghost-start:-ml-16", description: "36px: forms and dialogs. The default" },
-    /** @deprecated The next minor release removes it; `md` in a form, `xl` on a page of its own. */
-    lg: {
-      classes: "h-40 px-18 gap-8 text-body font-medium ghost-end:-mr-18 ghost-start:-ml-18",
-      description: "40px. Deprecated: goes with the next minor release",
-    },
     xl: {
       classes: "h-48 px-22 gap-8 text-body-lg font-medium ghost-end:-mr-22 ghost-start:-ml-22",
       description: "48px: sign-in and setup forms, empty-state actions",
@@ -63,19 +53,18 @@ export type ButtonVariant = keyof typeof KAESO_BUTTON_VARIANTS.variant;
 export type ButtonSize = keyof typeof KAESO_BUTTON_VARIANTS.size;
 export type ButtonShape = keyof typeof KAESO_BUTTON_VARIANTS.shape;
 
-const LEADING_ICON_PADDING: Record<ButtonSize, string> = { xs: "pl-8", sm: "pl-10", md: "pl-14", lg: "pl-16", xl: "pl-20" };
-const TRAILING_ICON_PADDING: Record<ButtonSize, string> = { xs: "pr-8", sm: "pr-10", md: "pr-14", lg: "pr-16", xl: "pr-20" };
+const LEADING_ICON_PADDING: Record<ButtonSize, string> = { xs: "pl-8", sm: "pl-10", md: "pl-14", xl: "pl-20" };
+const TRAILING_ICON_PADDING: Record<ButtonSize, string> = { xs: "pr-8", sm: "pr-10", md: "pr-14", xl: "pr-20" };
 // At a line's end the drawing stands on the edge, as a label does, not the empty circle around it.
 const CIRCLE: Record<ButtonSize, string> = {
   xs: "size-24 ghost-end:-mr-5 ghost-start:-ml-5",
   sm: "size-32 ghost-end:-mr-8 ghost-start:-ml-8",
   md: "size-36 ghost-end:-mr-10 ghost-start:-ml-10",
-  lg: "size-40 ghost-end:-mr-10 ghost-start:-ml-10",
   xl: "size-48 ghost-end:-mr-12 ghost-start:-ml-12",
 };
 // The spinner and its gap, taken back, so the word of a full-width button stays where it was.
-const SPINNER_BESIDE: Record<ButtonSize, number> = { xs: -18, sm: -22, md: -22, lg: -28, xl: -28 };
-export const BUTTON_ICON_SIZE: Record<ButtonSize, IconSize> = { xs: "xs", sm: "sm", md: "sm", lg: "md", xl: "lg" };
+const SPINNER_BESIDE: Record<ButtonSize, number> = { xs: -18, sm: -22, md: -22, xl: -28 };
+export const BUTTON_ICON_SIZE: Record<ButtonSize, IconSize> = { xs: "xs", sm: "sm", md: "sm", xl: "lg" };
 
 const ARIA_KEY: Record<string, string> = {
   cmd: "Meta",

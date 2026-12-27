@@ -56,7 +56,7 @@ export function States() {
     <>
       <StateSection title="Field sizes and a cut value">
         <div className="flex w-400 flex-col gap-12">
-          {(["sm", "md", "lg"] as const).map((s) => (
+          {(["sm", "md", "xl"] as const).map((s) => (
             <CopyButton display="field" key={s} size={s} value="https://kaeso.example.com/v1" label="Copy base URL" />
           ))}
           <CopyButton display="field" size="md" value={LONG_URL} label="Copy project URL" />
