@@ -341,26 +341,10 @@ describe("AppFrame's phone bar", () => {
     const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
     expect(within(bar).getByRole("button", { name: long })).toHaveAccessibleDescription(description);
   });
-  it("shows the switcher's name and a back link's words while the sidebar is a rail", () => {
-    render(
-      <Shell
-        rail
-        wordmark={false}
-        phoneLead={
-          <>
-            <OrgSwitcher name="Northwind Labs" />
-            <Sidebar.BackLink href="/">Back to app</Sidebar.BackLink>
-          </>
-        }
-      />,
-    );
+  it("shows the switcher's name while the sidebar is a rail", () => {
+    render(<Shell rail wordmark={false} phoneLead={<OrgSwitcher name="Northwind Labs" />} />);
     const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
     expect(within(within(bar).getByRole("button", { name: "Northwind Labs" })).getByText("Northwind Labs")).not.toHaveClass("sr-only");
-    const back = within(bar).getByRole("link", { name: "Back to app" });
-    expect(within(back).getByText("Back to app")).not.toHaveClass("sr-only");
-    expect(back).toHaveClass("max-w-full", "px-12");
-    expect(back).not.toHaveClass("w-full");
-    expect(back).not.toHaveClass("flex-1");
   });
   it("opens the sidebar sheet, says so, and gives the focus back to the toggle when it closes", async () => {
     render(<Shell brandHref="/" />);

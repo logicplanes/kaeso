@@ -1,12 +1,11 @@
 import { forwardRef, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { useLinkComponent } from "../../utils/link-provider.js";
 import { showsText, useHiddenDescription } from "../../utils/hidden-description.js";
 import { useUiText } from "../../i18n/context.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
 import { Tooltip } from "../tooltip/tooltip.js";
-import { BarCtx, LazyMenu, SIDEBAR_ROW, useCut, useLayout } from "./sidebar-state.js";
+import { BarCtx, LazyMenu, useCut, useLayout } from "./sidebar-state.js";
 
 export const KAESO_SIDEBAR_VARIANTS = {
   mode: {
@@ -169,38 +168,3 @@ function SwitcherName({
     </Tooltip>
   );
 }
-
-export const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?: ReactNode | undefined; className?: string | undefined }>(
-  function SidebarBackLink({ href, children, className }, ref) {
-    const { rail } = useLayout();
-    const bar = useContext(BarCtx);
-    const LinkComp = useLinkComponent();
-    const t = useUiText();
-    const label = children ?? t("sidebar.backToApp", "Back to app");
-    const link = (
-      <LinkComp
-        ref={ref}
-        href={href}
-        className={cn(
-          "group/back",
-          SIDEBAR_ROW,
-          bar ? "max-w-full px-12" : "w-full",
-          KAESO_SIDEBAR_VARIANTS.item.word.classes,
-          rail && "justify-center px-0",
-          className,
-        )}
-      >
-        <Icon icon={icons.chevronLeft} size="sm" className="text-fg-secondary transition-control group-hover/back:text-fg" />
-        <span className={rail ? "sr-only" : "min-w-0 truncate"}>{label}</span>
-      </LinkComp>
-    );
-    return rail ? (
-      <Tooltip content={label} side="right">
-        {link}
-      </Tooltip>
-    ) : (
-      link
-    );
-  },
-);
-BackLink.displayName = "SidebarBackLink";

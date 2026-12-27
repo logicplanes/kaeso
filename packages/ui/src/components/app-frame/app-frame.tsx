@@ -58,6 +58,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
 ) {
   const wide = useWide(fill === "parent");
   const { railed, collapsed, setCollapsed, overlaid, peeking } = useSidebar();
+  const card = useRef<HTMLElement | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   // A window that becomes wide has the sidebar itself.
   if (wide && navOpen) setNavOpen(false);
@@ -141,6 +142,9 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         />
         <Main
           id={mainId}
+          ref={(el: HTMLElement | null) => {
+            card.current = el;
+          }}
           data-sidebar-follows=""
           className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel safe-area-panel frame-panel"
         >
@@ -595,10 +599,7 @@ export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   actions?: ReactNode | undefined;
 }
 
-export const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings(
-  { title, place, actions, className, children, ...props },
-  ref,
-) {
+export const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings({ title, place, actions, className, children, ...props }, ref) {
   const phone = usePhoneSheet();
   const wide = useWide();
   const Heading = useAppFrame().embedded ? "h2" : "h1";
