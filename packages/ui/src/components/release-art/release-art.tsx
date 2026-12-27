@@ -19,7 +19,6 @@ export {
   nextReleaseArt,
   releaseArtGlowName,
   releaseArtGlowText,
-  randomReleaseArt,
   releaseArtFor,
   releaseArtHue,
   type ReleaseArtSpec,

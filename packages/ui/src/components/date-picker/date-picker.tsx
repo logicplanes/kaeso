@@ -16,7 +16,7 @@ import { Tooltip } from "../tooltip/tooltip.js";
 import type { Formatters } from "../../format/index.js";
 import { lazyModule, preload, type LazyModule } from "../../utils/lazy-module.js";
 import { whenIdle } from "../../utils/when-idle.js";
-import { englishText, useUiText, type UiText } from "../../i18n/context.js";
+import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import { joinIds, useHiddenDescription } from "../../utils/hidden-description.js";
 
@@ -367,7 +367,7 @@ export interface DateRangePreset {
 
 const day = 86_400_000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-function rangePresets(t: UiText): DateRangePreset[] {
+export function rangePresets(t: UiText): DateRangePreset[] {
   return [
     { id: "Last 24 hours", label: t("datePicker.last24Hours", "Last 24 hours"), range: () => ({ from: new Date(Date.now() - day), to: new Date() }) },
     { id: "Last 7 days", label: t("datePicker.last7Days", "Last 7 days"), range: () => ({ from: startOfDay(new Date(Date.now() - 6 * day)), to: new Date() }) },
@@ -391,7 +391,6 @@ function rangePresets(t: UiText): DateRangePreset[] {
     },
   ];
 }
-export const DEFAULT_RANGE_PRESETS: DateRangePreset[] = rangePresets(englishText);
 const presetId = (p: DateRangePreset) => p.id ?? p.label;
 const presetIdOf = (p: DateRangePreset | undefined) => (p ? presetId(p) : null);
 

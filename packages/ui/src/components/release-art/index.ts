@@ -6,7 +6,6 @@ export {
   ReleaseArt,
   isReleaseArtSpec,
   nextReleaseArt,
-  randomReleaseArt,
   releaseArtFor,
   releaseArtHue,
   releaseArtGlowName,

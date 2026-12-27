@@ -95,7 +95,7 @@ function directIcons() {
 }
 
 const PURE_REACT = ["forwardRef", "memo", "createContext", "lazy"];
-const PURE_FACTORIES = ["lazyModule", "makeRoot", "makeSvg", "rangePresets", "themeScriptFor", "BaseToast\\.createToastManager"];
+const PURE_FACTORIES = ["lazyModule", "makeRoot", "makeSvg", "themeScriptFor", "BaseToast\\.createToastManager"];
 function treeShakeable() {
   return {
     name: "kaeso-tree-shakeable",
