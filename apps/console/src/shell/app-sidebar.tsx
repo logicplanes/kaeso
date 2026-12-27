@@ -105,7 +105,12 @@ interface RailProps {
 function Rail({ area, none, org, project, update, left }: RailProps & { area: Area }) {
   return (
     <AppSidebar.Rail
-      head={org && <OrgSwitcher org={org} />}
+      head={
+        <>
+          {org && <OrgSwitcher org={org} />}
+          <AppSidebar.RailItem icon={icons.search} label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
+        </>
+      }
       foot={
         <>
           <AppSidebar.RailItem icon={icons.help} label={t("account.about.docs", "Documentation")} href={docsPage("/")} external />
@@ -126,17 +131,20 @@ function Areas({ org = "", project, update, left, none }: RailProps) {
   const settings = org ? ORG_SETTINGS_RIGHTS.find(([, right]) => rights.has(right))?.[0] : undefined;
   return (
     <>
-      {org && <AppSidebar.RailItem area="home" icon={icons.home} label={t("shell.area.home", "Home")} href={left.home ?? orgPath(org)} {...areaKey("1")} />}
-      <AppSidebar.RailItem icon={icons.search} label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
-      {/* Without a project it makes the first one, and is left out for people who may not. */}
-      {org && (!none || rights.has("projects.create")) && (
-        <AppSidebar.RailItem
-          area="project"
-          icon={icons.project}
-          label={t("common.project", "Project")}
-          href={left.project ?? (project ? projectPath(org, project) : `${orgPath(org)}/projects${none ? "?create=true" : ""}`)}
-          {...areaKey("2")}
-        />
+      {org && (
+        <>
+          <AppSidebar.RailItem area="home" icon={icons.home} label={t("shell.area.home", "Home")} href={left.home ?? orgPath(org)} {...areaKey("1")} />
+          {/* Without a project it makes the first one, and is left out for people who may not. */}
+          {(!none || rights.has("projects.create")) && (
+            <AppSidebar.RailItem
+              area="project"
+              icon={icons.project}
+              label={t("common.project", "Project")}
+              href={left.project ?? (project ? projectPath(org, project) : `${orgPath(org)}/projects${none ? "?create=true" : ""}`)}
+              {...areaKey("2")}
+            />
+          )}
+        </>
       )}
       {(settings || session.user.is_instance_admin) && (
         <AppSidebar.RailItem
