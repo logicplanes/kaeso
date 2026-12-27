@@ -234,7 +234,7 @@ final class LocalInstancesTests: XCTestCase {
 
     func testADeletedOneLeavesTheApp() async {
         await found(("local", "running", 8080, nil))
-        locals.host.remove(.usual)
+        locals.host.remove(locals.host.installs[0])
         await asked(.remove(.usual))
         directed.installs = []
         directed.say("remove")
@@ -285,11 +285,80 @@ final class LocalInstancesTests: XCTestCase {
         await until("it is deleted") { removals() == 1 }
     }
 
+    func testADeletionTriedAgainTakesOnlyThatInstallToo() async throws {
+        var refused: [String] = []
+        locals.nothingDeleted = { refused.append($0.name) }
+        await found(("local", "running", 8080, nil))
+        let id = store.instances[0].id
+        shown = id
+        locals.halted = { id }
+        let removals = { [directed] in directed.requests.filter { $0 == .remove(.usual) }.count }
+        locals.host.remove(locals.host.installs[0])
+        for time in 1...2 {
+            await until("it is asked for") { removals() == time }
+            directed.say("did-not-start")
+            await until("it fails") { locals.host.troubles[.usual] != nil }
+            if time == 1 { locals.host.again(.usual) }
+        }
+        await found(("local", "running", 9090, nil))
+        locals.host.again(.usual)
+        await until("it says so") { refused == ["Local"] }
+        XCTAssertEqual(removals(), 2)
+        XCTAssertNil(locals.host.troubles[.usual])
+        XCTAssertEqual(places.last, .console(id, nil))
+    }
+
+    func testAnAutomaticUpdateThatChangedNothingGivesTheConsoleBack() async throws {
+        await found(("local", "running", 8080, "2.0.0"))
+        let id = store.instances[0].id
+        for (time, showing) in [id, UUID()].enumerated() {
+            shown = showing
+            places = []
+            locals.host.update(.usual, automatic: true)
+            await until("it is asked for") { directed.requests.filter { $0 == .update(.usual, stepsByHandDone: false) }.count == time + 1 }
+            directed.say("steps-by-hand")
+            await until("it ends") { locals.host.works.isEmpty }
+            XCTAssertNil(locals.host.troubles[.usual])
+            XCTAssertEqual(places, showing == id ? [.install(id), .console(id, nil)] : [])
+        }
+    }
+
+    func testAStopCountsAlthoughDockerHangs() async {
+        locals = LocalInstances(store: store, host: LocalHost(commands: directed.commands, pause: { throw CancellationError() }, patience: { _ in }))
+        await found(("local", "running", 8080, nil))
+        locals.host.stop(.usual)
+        await asked(.down(.usual))
+        directed.hangs = true
+        directed.say("down")
+        await until("it ends") { locals.host.works.isEmpty }
+        XCTAssertEqual(InstallPage.Stage(of: .usual, in: locals.host), .stopped)
+    }
+
+    func testCancellingTheWayToASetupLinkIsNotTheStartOfTheNextOne() async {
+        await found(("local", "running", 8080, nil))
+        let id = store.instances[0].id
+        shown = id
+        let starts = { [directed] in directed.requests.filter { $0 == .up(.usual, port: nil) }.count }
+        locals.needsSetupLink(id)
+        await until("it asks") { starts() == 1 }
+        directed.say("cancelled")
+        await until("the console is back") { places.last == .console(id, nil) }
+        locals.needsSetupLink(id)
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(starts(), 1)
+        locals.host.restart(.usual)
+        await asked(.restart(.usual))
+        directed.say("start-without-account")
+        await until("a start brings one") { if case .console(id, .some) = places.last { true } else { false } }
+        locals.needsSetupLink(id)
+        await until("and it is asked for again") { starts() == 2 }
+    }
+
     func testAStartThatFailsMayBringTheSetupLinkNextTime() async {
         await found(("local", "running", 8080, nil))
         let id = store.instances[0].id
         let starts = { [directed] in directed.requests.filter { $0 == .up(.usual, port: nil) }.count }
-        for (time, ending) in ["did-not-start", "cancelled", "second-start"].enumerated() {
+        for (time, ending) in ["did-not-start", "did-not-start", "second-start"].enumerated() {
             locals.needsSetupLink(id)
             await until("it asks") { starts() == time + 1 }
             directed.say(ending)

@@ -111,6 +111,9 @@ final class QuittingTests: XCTestCase {
     private let waits = OSAllocatedUnfairLock(initialState: [Duration]())
     private var overdue = AsyncStream.makeStream(of: Void.self)
     private var questions: [LocalWork.Kind] = []
+    private let install = try! JSONDecoder().decode(LocalInstall.self, from: Data(#"{"name":"local","state":"running","url":"http://localhost:8080","port":8080}"#.utf8))
+
+    override func setUp() async throws { directed.installs = [("local", "running", 8080, nil)] }
 
     private func until(_ what: String, _ condition: () -> Bool) async {
         for _ in 0..<10_000 where !condition() { await Task.yield() }
@@ -127,7 +130,7 @@ final class QuittingTests: XCTestCase {
         })
         let before = directed.requests.count
         begin(host)
-        await until("it begins") { directed.requests.count > before }
+        await until("it begins") { directed.requests.dropFirst(before).contains { ![.check, .list].contains($0) } }
         if let last {
             directed.say(recording, through: last)
             await until("it is there") { host.works[.usual]?.lines.isEmpty == false }
@@ -143,7 +146,7 @@ final class QuittingTests: XCTestCase {
     }
 
     func testWhatWouldLeaveAnInstallHalfwayEndsFirst() async {
-        let cases: [(LocalHost) -> Void] = [{ $0.remove(.usual) }, { $0.stop(.usual) }, { $0.restart(.usual) }, { $0.start(.usual) }]
+        let cases: [(LocalHost) -> Void] = [{ [install] in $0.remove(install) }, { $0.stop(.usual) }, { $0.restart(.usual) }, { $0.start(.usual) }]
         for (begin, recording) in zip(cases, ["remove", "down", "second-start", "second-start"]) {
             let host = await host(begin, through: #""docker","state":"done""#, of: recording)
             let answer = quit(host)
@@ -177,9 +180,42 @@ final class QuittingTests: XCTestCase {
         }
     }
 
+    // One wait of AppKit takes one reply.
+    func testQuittingTwiceIsAnsweredOnce() async {
+        let host = await host({ $0.stop(.usual) }, through: #""docker","state":"done""#, of: "down")
+        let quitting = Quitting(host: host) { [unowned self] in questions.append($0.work.kind); return true }
+        var replies: [Bool] = []
+        XCTAssertEqual(quitting.answer { replies.append($0) }, .terminateLater)
+        XCTAssertTrue(quitting.isUnderWay)
+        XCTAssertEqual(quitting.answer { replies.append($0) }, .terminateCancel)
+        directed.say("down", from: #""docker","state":"done""#)
+        await until("it answers") { !replies.isEmpty }
+        for _ in 0..<100 { await Task.yield() }
+        XCTAssertEqual(replies, [true])
+        XCTAssertEqual(questions, [])
+    }
+
+    func testWhatGoesOnLaterIsAskedAboutBeforeItEnds() async {
+        for agrees in [false, true] {
+            let before = directed.cancelled
+            let host = await host({ $0.setUp(.usual, port: .first) }, through: #""done":293601280"#, of: "first-install")
+            let quitting = Quitting(host: host) { [unowned self] in questions.append($0.work.kind); return agrees }
+            var replies: [Bool] = []
+            questions = []
+            XCTAssertEqual(quitting.answer { replies.append($0) }, agrees ? .terminateLater : .terminateCancel)
+            XCTAssertEqual(quitting.isUnderWay, agrees)
+            XCTAssertEqual(questions, [.setUp])
+            if agrees { await until("it is cancelled") { directed.cancelled == before + 1 } }
+            directed.say("cancelled")
+            await until("it ends") { host.works.isEmpty && replies == (agrees ? [true] : []) }
+        }
+        let idle = Quitting(host: LocalHost(commands: directed.commands)) { _ in XCTFail("nothing to ask"); return false }
+        XCTAssertEqual(idle.answer { _ in XCTFail("no reply to an answer given at once") }, .terminateNow)
+    }
+
     func testAfterAMinuteItAsks() async {
         for anyway in [false, true] {
-            let host = await host({ $0.remove(.usual) }, through: #""delete","state":"running""#, of: "remove")
+            let host = await host({ [install] in $0.remove(install) }, through: #""delete","state":"running""#, of: "remove")
             questions = []
             let answer = quit(host, anyway: anyway)
             await until("it waits") { waits.withLock { $0.last } == .seconds(60) }

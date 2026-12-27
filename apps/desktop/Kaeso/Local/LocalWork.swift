@@ -15,6 +15,8 @@ struct LocalWork: Equatable, Sendable {
     let name: InstallName
     // The app began it by itself, so nobody waits for it.
     var isAutomatic = false
+    // Which install a deletion was agreed to for.
+    var install: LocalInstall?
     private(set) var lines: [Line] = []
     private(set) var amount: LocalAmount?
     private(set) var remaining = RemainingTime()

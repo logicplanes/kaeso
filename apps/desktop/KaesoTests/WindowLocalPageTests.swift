@@ -14,6 +14,26 @@ final class WindowLocalPageTests: XCTestCase {
         root.subviews.flatMap { ([$0 as? View].compactMap { $0 }) + views(type, in: $0) }
     }
 
+    func testWhatOpensBehindTheListIsNotWhereTheAppBeginsNextTime() throws {
+        let store = InstanceStore(defaults: suite.defaults)
+        let locals = LocalInstances(store: store, host: LocalHost(commands: DirectedCommands().commands, pause: { throw CancellationError() }))
+        let controller = MainWindowController(store: store, appearance: AppearanceSettings(defaults: suite.defaults, reduceTransparency: { false }), defaults: suite.defaults)
+        controller.locals = locals
+        store.join(.usual, at: try XCTUnwrap(URL(string: "http://localhost:1")))
+        let id = store.instances[0].id
+        store.showSelector()
+        for remembered in [false, true] {
+            controller.show(.install(id), remembered: remembered)
+            XCTAssertEqual(store.location, remembered ? .instance(id) : .selector)
+            XCTAssertEqual(InstanceStore(defaults: suite.defaults).location, store.location)
+        }
+        store.showSelector()
+        controller.show(id, remembered: false)
+        XCTAssertEqual(controller.shownInstance, id)
+        XCTAssertEqual(InstanceStore(defaults: suite.defaults).location, .selector)
+        XCTAssertNotNil(store.instances[0].lastOpenedAt)
+    }
+
     func testAPageOfTheAppsOwnStandsInTheMiddleWithoutAConsolesButtons() throws {
         let store = InstanceStore(defaults: suite.defaults)
         let locals = LocalInstances(store: store, host: LocalHost(commands: DirectedCommands().commands, pause: { throw CancellationError() }))

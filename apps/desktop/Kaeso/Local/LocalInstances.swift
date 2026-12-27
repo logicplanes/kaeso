@@ -75,6 +75,7 @@ final class LocalInstances {
         host.finished = { [weak self] work, result in self?.finished(work, result) }
         host.stopped = { [weak self] work in self?.stopped(work) }
         host.failed = { [weak self] work, failure in self?.failed(work, failure) }
+        host.notRemoved = { [weak self] install in self?.notRemoved(install) }
         subscription = host.$installs.dropFirst().sink { [weak self] installs in self?.join(installs) }
     }
 
@@ -147,18 +148,31 @@ final class LocalInstances {
         linkless.remove(work.name)
         if work.kind == .setUp { setup.ended(work) }
         // An update that began by itself and changed nothing asks nobody anything; the list still says that there is one.
-        if work.isAutomatic, !failure.reason.leavesAnInstallChanged { return host.forgetTrouble(of: work.name) }
+        if work.isAutomatic, !failure.reason.leavesAnInstallChanged {
+            host.forgetTrouble(of: work.name)
+            return goBack(from: work)
+        }
         let instance = store.instance(of: work.name)
         let place = FailureWords.Place(name: instance?.name ?? work.name.title, isNew: work.kind == .setUp, address: instance?.host ?? "localhost", engine: host.check?.engine)
         notices?.failed(work, FailureWords(failure, at: place))
     }
 
-    // Someone cancelled it: the window goes back to what is there now.
+    // Someone cancelled it. Its page may ask for a setup link again at once, and that would begin what was just cancelled.
     private func stopped(_ work: LocalWork) {
-        linkless.remove(work.name)
         if work.kind == .setUp { return setup.wasStopped(work) }
+        goBack(from: work)
+    }
+
+    // Its work took the place of the console, so the window goes back to what is there now.
+    private func goBack(from work: LocalWork) {
         guard let instance = store.instance(of: work.name), shown() == instance.id else { return }
         show(place(for: instance.id, starting: false))
+    }
+
+    private func notRemoved(_ install: LocalInstall) {
+        guard let instance = store.instance(of: install.name) ?? store.instance(for: install.url) else { return }
+        nothingDeleted(instance)
+        if halted() == instance.id { show(place(for: instance.id, starting: false)) }
     }
 
     func status(of name: InstallName) -> LocalStatus {
@@ -212,14 +226,8 @@ final class LocalInstances {
         case .showInFinder: host.reveal(name)
         case .delete:
             guard let install = host[name] else { return }
-            confirmDelete(instance) { [weak self] in Task { await self?.delete(install, of: instance) } }
+            confirmDelete(instance) { [weak self] in self?.host.remove(install) }
         }
-    }
-
-    // The question can stand open for long, and by then its name can mean another install.
-    private func delete(_ install: LocalInstall, of instance: Instance) async {
-        guard await host.stillHas(install) else { return nothingDeleted(instance) }
-        host.remove(install.name)
     }
 
     func copy(_ text: String) {

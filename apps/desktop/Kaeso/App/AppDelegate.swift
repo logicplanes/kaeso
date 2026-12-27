@@ -12,7 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let notifications = NotificationCentre()
     private var dock: AnyCancellable?
     private lazy var logs = LogWindows(host: locals.host)
-    private var isQuitting = false
+    private lazy var quitting = Quitting(host: locals.host) { [store] question in
+        let name = question.work.name
+        return question.alert(called: store.instance(of: name)?.name ?? name.title).runModal() == .alertFirstButtonReturn
+    }
     private var beforeSetup: UUID?
     private var looking: Task<Void, Never>?
     private var waitsForLocals = false
@@ -80,7 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func joinLocals() {
-        locals.show = { [weak self] place in self?.show(place) }
+        // Behind the instance list a console can open without anybody choosing it, and the next launch still begins with the list.
+        locals.show = { [weak self] place in self?.show(place, remembered: self?.selector?.isShown != true) }
         locals.shown = { [weak self] in self?.main?.shownInstance }
         locals.showsSetup = { [weak self] in self?.main?.local == .setUp }
         locals.halted = { [weak self] in self?.main?.haltedInstall }
@@ -113,12 +117,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
-    private func show(_ place: LocalInstances.Place) {
+    private func show(_ place: LocalInstances.Place, remembered: Bool = true) {
         guard let main else { return }
         switch place {
         case .setUp: main.show(.setUp)
-        case .install(let id): main.show(.install(id))
-        case .console(let id, let setup): main.show(id, setup: setup)
+        case .install(let id): main.show(.install(id), remembered: remembered)
+        case .console(let id, let setup): main.show(id, setup: setup, remembered: remembered)
         }
     }
 
@@ -170,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let shown = main?.shownInstance == instance.id
         instance.install.map(logs.close)
         selectorModel.remove(instance)
-        guard shown, !isQuitting else { return }
+        guard shown, !quitting.isUnderWay else { return }
         main?.window?.orderOut(nil)
         showSelector()
     }
@@ -219,20 +223,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     // Without the app nothing goes on: its helper ends with it, and the command with the helper.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        let works = locals.host.works.values
-        guard !works.isEmpty else { return .terminateNow }
-        if let work = works.first(where: { $0.goesOnLater && !$0.isAutomatic }) {
-            guard QuitQuestion.alert(for: work, called: title(of: work)).runModal() == .alertFirstButtonReturn else { return .terminateCancel }
-        }
-        isQuitting = true
-        Task {
-            isQuitting = await locals.host.windUp { QuitQuestion.alert(forLate: $0, called: title(of: $0)).runModal() == .alertFirstButtonReturn }
-            sender.reply(toApplicationShouldTerminate: isQuitting)
-        }
-        return .terminateLater
+        quitting.answer { sender.reply(toApplicationShouldTerminate: $0) }
     }
-
-    private func title(of work: LocalWork) -> String { store.instance(of: work.name)?.name ?? work.name.title }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 

@@ -5,6 +5,7 @@ struct LocalTrouble: Equatable, Sendable {
     var kind: LocalWork.Kind
     var failure: LocalFailure
     var step: LocalStep?
+    var install: LocalInstall?
 }
 
 // The Kaeso installs on this Mac and what the app does with them. It asks the `kaeso` command and remembers only its last answers.
@@ -21,6 +22,8 @@ final class LocalHost: ObservableObject {
     var finished: (LocalWork, LocalResult) -> Void = { _, _ in }
     var stopped: (LocalWork) -> Void = { _ in }
     var failed: (LocalWork, LocalFailure) -> Void = { _, _ in }
+    // The install someone agreed to delete isn't the one that is there now.
+    var notRemoved: (LocalInstall) -> Void = { _ in }
     private let commands: any LocalCommands
     private let pause: @Sendable () async throws -> Void
     private let patience: @Sendable (Duration) async -> Void
@@ -68,7 +71,7 @@ final class LocalHost: ObservableObject {
     }
 
     // Whether the command still knows this very install, by its name and its address.
-    func stillHas(_ install: LocalInstall) async -> Bool {
+    private func stillHas(_ install: LocalInstall) async -> Bool {
         let list: LocalList? = await answer(to: .list)
         return list?.installs.contains { $0.name == install.name && $0.url == install.url } == true
     }
@@ -91,14 +94,25 @@ final class LocalHost: ObservableObject {
     func update(_ name: InstallName, stepsByHandDone: Bool = false, automatic: Bool = false) {
         begin(.update, name, .update(name, stepsByHandDone: stepsByHandDone), automatic: automatic)
     }
-    func remove(_ name: InstallName) { begin(.remove, name, .remove(name)) }
+
+    // The question before it can stand open for long, and so can the page after a deletion that failed. By then the name can
+    // mean another install.
+    func remove(_ install: LocalInstall) {
+        Task {
+            guard await stillHas(install) else {
+                troubles[install.name] = nil
+                return notRemoved(install)
+            }
+            begin(.remove, install.name, .remove(install.name), of: install)
+        }
+    }
 
     func again(_ name: InstallName) {
         switch troubles[name]?.kind {
         case .stop: stop(name)
         case .restart: restart(name)
         case .update: update(name)
-        case .remove: remove(name)
+        case .remove: troubles[name]?.install.map(remove)
         case .setUp, .start, .open, nil: start(name)
         }
     }
@@ -147,11 +161,12 @@ final class LocalHost: ObservableObject {
         troubles[name].map { LocalReport.text($0, check: check, version: self[name]?.version) }
     }
 
-    private func begin(_ kind: LocalWork.Kind, _ name: InstallName, _ request: HelperRequest, automatic: Bool = false) {
+    private func begin(_ kind: LocalWork.Kind, _ name: InstallName, _ request: HelperRequest, automatic: Bool = false, of install: LocalInstall? = nil) {
         guard works[name] == nil else { return }
         troubles[name] = nil
         var work = LocalWork(kind, name)
         work.isAutomatic = automatic
+        work.install = install
         works[name] = work
         let run = commands.start(request)
         runs[name] = run
@@ -175,6 +190,8 @@ final class LocalHost: ObservableObject {
         }
         runs[name] = nil
         await lookBriefly()
+        // The command's word counts where the list didn't come in time.
+        if case .done = last, works[name]?.kind == .stop, let index = installs.firstIndex(where: { $0.name == name && $0.state.answers }) { installs[index].state = .stopped }
         guard let work = works.removeValue(forKey: name) else { return }
         switch last {
         case .done(let result): finished(work, result)
@@ -201,7 +218,7 @@ final class LocalHost: ObservableObject {
     }
 
     private func fail(_ work: LocalWork, _ failure: LocalFailure) {
-        troubles[work.name] = LocalTrouble(kind: work.kind, failure: failure, step: work.step)
+        troubles[work.name] = LocalTrouble(kind: work.kind, failure: failure, step: work.step, install: work.install)
         failed(work, failure)
     }
 

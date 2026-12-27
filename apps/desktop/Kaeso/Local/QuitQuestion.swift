@@ -1,8 +1,55 @@
 import AppKit
 
+// Without the app nothing goes on, so what is under way settles whether it may quit.
+@MainActor
+final class Quitting {
+    private(set) var isUnderWay = false
+    private let host: LocalHost
+    private let agrees: (QuitQuestion) -> Bool
+
+    init(host: LocalHost, agrees: @escaping (QuitQuestion) -> Bool) {
+        self.host = host
+        self.agrees = agrees
+    }
+
+    func answer(then reply: @escaping (Bool) -> Void) -> NSApplication.TerminateReply {
+        // AppKit gets one reply for one wait. Asked again meanwhile, it goes on with the first.
+        guard !isUnderWay else { return .terminateCancel }
+        let works = host.works.values
+        guard !works.isEmpty else { return .terminateNow }
+        if let work = works.first(where: { $0.goesOnLater && !$0.isAutomatic }) {
+            guard agrees(.ends(work)) else { return .terminateCancel }
+        }
+        isUnderWay = true
+        Task {
+            isUnderWay = await host.windUp { agrees(.late($0)) }
+            reply(isUnderWay)
+        }
+        return .terminateLater
+    }
+}
+
 enum QuitQuestion {
+    case ends(LocalWork)
+    // For what is waited for, once that takes too long.
+    case late(LocalWork)
+
+    var work: LocalWork {
+        switch self {
+        case .ends(let work), .late(let work): work
+        }
+    }
+
     @MainActor
-    static func alert(for work: LocalWork, called title: String) -> NSAlert {
+    func alert(called title: String) -> NSAlert {
+        switch self {
+        case .ends(let work): Self.alert(for: work, called: title)
+        case .late(let work): Self.alert(forLate: work, called: title)
+        }
+    }
+
+    @MainActor
+    private static func alert(for work: LocalWork, called title: String) -> NSAlert {
         let alert = NSAlert()
         switch work.kind {
         case .setUp:
@@ -18,9 +65,8 @@ enum QuitQuestion {
         return withButtons(alert)
     }
 
-    // For what is waited for, once that takes too long.
     @MainActor
-    static func alert(forLate work: LocalWork, called title: String) -> NSAlert {
+    private static func alert(forLate work: LocalWork, called title: String) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = String(localized: "Quit although “\(title)” isn’t done yet?")
         alert.informativeText = switch work.kind {

@@ -643,9 +643,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         return false
     }
 
-    func show(_ id: UUID, setup: SetupLink? = nil) {
+    func show(_ id: UUID, setup: SetupLink? = nil, remembered: Bool = true) {
         guard let instance = store[id] else { return }
-        store.open(id)
+        if remembered { store.open(id) }
         currentSnapshot = memory[id]
         if setup != nil { discard(id) }
         let page = pages[id] ?? makePage(instance, start: setup?.url)
@@ -658,10 +658,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         root.layoutSubtreeIfNeeded()
     }
 
-    func show(_ subject: LocalPage.Subject) {
+    func show(_ subject: LocalPage.Subject, remembered: Bool = true) {
         guard let locals else { return }
         if case .install(let id) = subject {
-            store.open(id)
+            if remembered { store.open(id) }
             currentSnapshot = memory[id]
             discard(id)
         } else {

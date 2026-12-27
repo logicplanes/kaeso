@@ -99,14 +99,20 @@ final class LogsWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private func read() async {
         do {
             for try await piece in run.output {
-                let new = await Task.detached { piece.lines.split(separator: 0x0A).compactMap { LogLine(Data($0)) } }.value
-                guard !Task.isCancelled else { return }
-                add(new)
-                piece.used()
+                guard await take(piece) else { return }
             }
         } catch {}
         hasEnded = true
         showCount()
+    }
+
+    // False once nobody reads them anymore.
+    func take(_ piece: LocalPiece) async -> Bool {
+        defer { piece.used() }
+        let new = await Task.detached { piece.lines.split(separator: 0x0A).compactMap { LogLine(Data($0)) } }.value
+        guard !Task.isCancelled else { return false }
+        add(new)
+        return true
     }
 
     private(set) var hasEnded = false
@@ -128,11 +134,12 @@ final class LogsWindowController: NSWindowController, NSWindowDelegate, NSToolba
         (service == nil || line.service == service) && (query.isEmpty || line.raw.localizedCaseInsensitiveContains(query) || line.text.localizedCaseInsensitiveContains(query))
     }
 
+    // The chosen one stays even when none of its lines is left: what shows must not change without anybody choosing it.
     private func fillServices() {
         let chosen = service
         services.removeAllItems()
         services.addItem(withTitle: String(localized: "All Services"))
-        for name in Set(lines.map(\.service)).subtracting([""]).sorted() {
+        for name in Set(lines.map(\.service) + [chosen].compactMap(\.self)).subtracting([""]).sorted() {
             services.addItem(withTitle: name)
             services.lastItem?.representedObject = name
         }
@@ -142,7 +149,7 @@ final class LogsWindowController: NSWindowController, NSWindowDelegate, NSToolba
 
     private func dropOldest(_ count: Int) {
         let length = lines.prefix(count).lazy.filter(isShown).reduce(0) { $0 + Self.words(of: $1).utf16.count }
-        text.textStorage?.deleteCharacters(in: NSRange(location: 0, length: length))
+        if let storage = text.textStorage { storage.deleteCharacters(in: NSRange(location: 0, length: min(length, storage.length))) }
         lines.removeFirst(count)
     }
 
