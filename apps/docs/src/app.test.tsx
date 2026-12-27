@@ -1,5 +1,5 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { highlight, LinkProvider, ThemeProvider } from "@logicplanes/kaeso-ui";
@@ -103,6 +103,39 @@ describe("the site", () => {
     const steps = screen.getByRole("navigation", { name: "Previous and next page" });
     expect(within(steps).getByRole("link", { name: "Next: Provider keys" })).toHaveAttribute("href", "/guides/provider-keys");
     await waitFor(() => expect(document.title).toBe("Keys and limits · Kaeso documentation"));
+  });
+
+  it("keeps the group one leaves open while pages are chosen from the list, and closes it again by its heading", async () => {
+    const user = userEvent.setup();
+    const router = app("/guides/keys-and-limits");
+    const nav = within(await screen.findByRole("navigation", { name: "Documentation" }));
+    await user.click(nav.getByRole("button", { name: "Reference" }));
+    await user.click(await nav.findByRole("link", { name: "Models" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/reference/models"));
+    expect(nav.getByRole("link", { name: "Models" })).toHaveAttribute("aria-current", "page");
+    expect(nav.getByRole("button", { name: "Guides" })).toHaveAttribute("aria-expanded", "true");
+    await user.click(nav.getByRole("button", { name: "Guides" }));
+    expect(nav.getByRole("button", { name: "Guides" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("leads back to where a page had been read, also where the address names a heading", async () => {
+    history.replaceState(null, "", "#limits");
+    onTestFinished(() => history.replaceState(null, "", "/"));
+    const router = app("/guides/keys-and-limits#limits");
+    const read = () => document.querySelector("[data-frame-body]") as HTMLElement;
+    await screen.findByRole("heading", { level: 1, name: "Keys and limits" });
+    read().scrollTop = 320;
+    fireEvent.scroll(read());
+    await router.navigate({ to: "/guides/provider-keys" });
+    await screen.findByRole("heading", { level: 1, name: "Provider keys" });
+    expect(read().scrollTop).toBe(0);
+    const shown = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      read().scrollTop = 900;
+    });
+    onTestFinished(() => shown.mockRestore());
+    router.history.back();
+    await screen.findByRole("heading", { level: 1, name: "Keys and limits" });
+    await waitFor(() => expect(read().scrollTop).toBe(320));
   });
 
   // Two whole pages and two menus, where most tests here draw one page: on a runner six times slower than usual that alone takes close to the usual

@@ -1,12 +1,12 @@
-import { Suspense, lazy, useEffect, useState } from "react";
-import { useLocation } from "@tanstack/react-router";
+import { Suspense, lazy, useRef, useState } from "react";
 import { Icon, Button, Sidebar, Text, icons } from "@logicplanes/kaeso-ui";
 import { useFormatters } from "@logicplanes/kaeso-ui/i18n";
-import { homePath, type Locale } from "~/i18n/locales";
+import { homePath, localizedPath, type Locale } from "~/i18n/locales";
 import { useSiteLocale, useText } from "~/i18n/text";
 import type { NavGroup, NavItem } from "~/markdown/ast";
 import { useHydrating } from "./hydrating";
 import { LanguageButton } from "./language-button";
+import { openedByHand, useKeptPlace, type useListPlace } from "./list-place";
 import { ThemeSwitch } from "./theme-switch";
 import { prefetchSearch } from "./search-load";
 import { openSearch } from "./search-store";
@@ -55,8 +55,9 @@ function StarCount({ stars }: { stars: number | null }) {
   );
 }
 
-// A page's sub-pages show around the page you're on; elsewhere they fold under it, which a chevron beside it says.
-export function foldNav(items: NavItem[], path: string): { item: NavItem; folded: boolean }[] {
+// A page's sub-pages show around the page you're on, and stay while you choose others from the list; elsewhere they fold
+// under it, which a chevron beside it says.
+export function foldNav(items: NavItem[], paths: string[]): { item: NavItem; folded: boolean }[] {
   const out: { item: NavItem; folded: boolean }[] = [];
   const end = (k: number) => {
     let j = k + 1;
@@ -69,7 +70,7 @@ export function foldNav(items: NavItem[], path: string): { item: NavItem; folded
       const e = end(k);
       if (!item) break;
       const parent = e > k + 1;
-      const open = parent && items.slice(k, e).some((i) => i.path === path);
+      const open = parent && items.slice(k, e).some((i) => paths.includes(i.path));
       out.push({ item, folded: parent && !open });
       if (open) walk(k + 1, e);
       k = e;
@@ -79,36 +80,50 @@ export function foldNav(items: NavItem[], path: string): { item: NavItem; folded
   return out;
 }
 
-export function DocsSidebar({ nav, stars }: { nav: NavGroup[]; stars: number | null }) {
+export function DocsSidebar({ nav, stars, place }: { nav: NavGroup[]; stars: number | null; place: ReturnType<typeof useListPlace> }) {
   const t = useText();
   const [opening, setOpening] = useState(false);
   const hydrating = useHydrating();
   const languageButton = <LanguageButton onClick={() => setOpening(true)} />;
   const locale = useSiteLocale();
-  const pathname = useLocation({ select: (l) => l.pathname.replace(/\/+$/, "") || "/" });
-  useEffect(() => {
-    document.querySelector('[data-docs-nav] [aria-current="page"]')?.scrollIntoView({ block: "nearest" });
-  }, []);
+  const list = useRef<HTMLDivElement>(null);
+  useKeptPlace(list, place, hydrating);
+  const [opened] = useState(() => nav.filter((group) => openedByHand(group.id)).map((group) => group.id));
+  // The build knows no groups that somebody opened. Drawn anew they are open at once, instead of unfolding on every visit.
+  const turn = (id: string) => `${!hydrating && opened.includes(id) ? "opened" : "built"}:${place.turns[id] ?? 0}`;
+  const current = localizedPath(place.page, locale);
+  const around = [current, ...place.held.map((page) => localizedPath(page, locale))];
   return (
     <Sidebar aria-label={t("site.navigation")} data-docs-nav="">
       <Sidebar.Brand href={homePath(locale)} label={t("site.home")}>
         <SearchButton />
         <Sidebar.CollapseToggle />
       </Sidebar.Brand>
-      <Sidebar.Content>
+      <Sidebar.Content
+        ref={list}
+        data-docs-list=""
+        onClickCapture={(e) => {
+          const pressed = (e.target as Element).closest("a, button[aria-expanded]");
+          const group = nav[[...e.currentTarget.children].findIndex((child) => child.contains(pressed))];
+          const elsewhere = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+          if (pressed instanceof HTMLAnchorElement) {
+            if (!elsewhere) place.press(pressed.pathname);
+          } else if (pressed && group) place.toggle(group);
+        }}
+      >
         {nav.map((group, i) => (
           <Sidebar.Group
-            key={group.id}
+            key={`${group.id}:${turn(group.id)}`}
             id={group.id}
             {...(group.label ? { label: group.label } : {})}
             defaultOpen={false}
-            current={group.items.some((item) => item.path === pathname)}
+            current={group.items.some((item) => around.includes(item.path))}
           >
-            {foldNav(group.items, pathname).map(({ item, folded }) => (
+            {foldNav(group.items, around).map(({ item, folded }) => (
               <Sidebar.Item
                 key={item.path}
                 href={item.path}
-                active={pathname === item.path}
+                active={current === item.path}
                 depth={item.depth}
                 {...(folded ? { trailing: <Icon icon={icons.chevronRight} size="xs" /> } : {})}
               >

@@ -24,7 +24,9 @@ describe("TableOfContents", () => {
     const { container } = render(<TableOfContents items={items} active="usage" />);
     const rows = screen.getAllByRole("listitem");
     for (const row of rows) expect(row).toHaveClass("hairline-b-strong");
-    expect(screen.getByRole("list")).toHaveClass("hairline-t-strong");
+    const over = [...container.querySelectorAll(".bg-line")];
+    expect(over).toHaveLength(1);
+    expect(rows[0]).toContainElement(over[0] as HTMLElement);
     const lines = [...container.querySelectorAll(".bg-ink")];
     expect(lines).toHaveLength(items.length);
     expect(lines.filter((l) => !l.classList.contains("opacity-0"))).toEqual([rows[1]!.querySelector(".bg-ink")]);

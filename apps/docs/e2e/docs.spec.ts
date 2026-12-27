@@ -104,7 +104,7 @@ test("the sidebar opens pages in place, with their title and contents", async ({
   await expect(page.getByRole("heading", { name: "Keys and limits" })).toHaveCount(1);
 });
 
-test("the sidebar opens the group of the page you're on and keeps the others closed", async ({ page }) => {
+test("the sidebar opens the group of the page you're on, and closes the one you left once you come from elsewhere", async ({ page }) => {
   await page.goto("/reference/models");
   const nav = page.getByRole("navigation", { name: "Documentation" });
   await expect(nav.getByRole("button", { name: "Reference" })).toHaveAttribute("aria-expanded", "true");
@@ -112,6 +112,9 @@ test("the sidebar opens the group of the page you're on and keeps the others clo
   await nav.getByRole("button", { name: "Guides" }).click();
   await nav.getByRole("link", { name: "Keys and limits" }).click();
   await expect(page).toHaveURL("/guides/keys-and-limits");
+  await expect(nav.getByRole("button", { name: "Reference" })).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("link", { name: /^Next: / }).click();
+  await expect(page).toHaveURL("/guides/provider-keys");
   await expect(nav.getByRole("button", { name: "Reference" })).toHaveAttribute("aria-expanded", "false");
   await page.reload();
   await expect(nav.getByRole("button", { name: "Guides" })).toHaveAttribute("aria-expanded", "true");

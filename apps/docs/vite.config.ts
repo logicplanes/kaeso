@@ -12,6 +12,7 @@ import { githubStars } from "./scripts/content/github.ts";
 import { kaesoDocs } from "./scripts/content/plugin.ts";
 import { uiEntries, uiImports, unusedUiParts } from "./scripts/ui-parts.ts";
 import { localeScript } from "./src/i18n/preference.ts";
+import { placesScript } from "./src/places.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const contentDir = process.env.KAESO_DOCS_CONTENT ?? "content";
@@ -19,10 +20,10 @@ const editBase = "https://github.com/logicplanes/kaeso/edit/dev/apps/docs/";
 const siteUrl = "https://docs.kaeso.app";
 const port = Number(process.env.KAESO_DOCS_PORT ?? 4480);
 
-// The theme and the reader's language are settled before the first paint, from a file: the policy allows no inline script.
+// The theme, the reader's language and where the page stands are settled before the first paint, from a file: the policy allows no inline script.
 function headScript(): Plugin {
   const file = "head.js";
-  const source = `${themeScript}\n${localeScript}\n`;
+  const source = `${themeScript}\n${localeScript}\n${placesScript}\n`;
   return {
     name: "kaeso-head-script",
     applyToEnvironment: (environment) => environment.name === "client",

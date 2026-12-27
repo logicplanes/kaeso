@@ -32,6 +32,7 @@
         "src/components/Preview.astro",
         "src/demos/*.tsx",
         "src/guides/code/*.{ts,tsx}",
+        "src/lib/places.ts",
         "scripts/*.mjs"
       ],
       "project": ["src/**/*.{ts,tsx,astro,mdx,css}", "scripts/**/*.mjs", "e2e/**/*.ts"]

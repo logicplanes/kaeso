@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { atRest } from "../../../packages/ui/test/stands";
 import { expect, test } from "./support";
 
 const GUIDE = "/guides/keys-and-limits";
@@ -176,3 +177,36 @@ test.describe("on a narrow phone", () => {
     await expect.poll(() => inView(tabs.first())).toBe(true);
   });
 });
+
+for (const [where, width] of [
+  ["folded under its title", 700],
+  ["beside the text", 1440],
+] as const) {
+  test(`a page's headings show their whole focus ring, ${where}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/guides/keys-and-limits");
+    const headings = page.getByRole("navigation", { name: "On this page" }).filter({ visible: true });
+    if (width < 1280) await headings.getByRole("button", { name: "On this page" }).click();
+    await page.keyboard.press("Tab");
+    for (const link of [headings.getByRole("link").first(), headings.getByRole("link").last()]) {
+      await link.focus();
+      await atRest(page);
+      const cut = await link.evaluate((el) => {
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(el);
+        const reach = outlineStyle === "none" ? NaN : parseFloat(outlineWidth) + parseFloat(outlineOffset);
+        const own = el.getBoundingClientRect();
+        const sides: string[] = Number.isNaN(reach) ? ["no ring"] : [];
+        for (let box = el.parentElement; box && box.tagName !== "ARTICLE" && box.tagName !== "MAIN"; box = box.parentElement) {
+          const { overflowX, overflowY } = getComputedStyle(box);
+          const edge = box.getBoundingClientRect();
+          if (overflowX !== "visible" && own.left - reach < edge.left - 0.5) sides.push("left");
+          if (overflowX !== "visible" && own.right + reach > edge.right + 0.5) sides.push("right");
+          if (overflowY !== "visible" && own.top - reach < edge.top - 0.5) sides.push("top");
+          if (overflowY !== "visible" && own.bottom + reach > edge.bottom + 0.5) sides.push("bottom");
+        }
+        return sides;
+      });
+      expect(cut, (await link.textContent()) ?? "").toEqual([]);
+    }
+  });
+}
