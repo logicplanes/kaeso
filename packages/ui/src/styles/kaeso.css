@@ -1579,6 +1579,13 @@
     }
   }
 }
+/* A strong line over a figure or a step, for pages built with the library. */
+@utility rule-t {
+  box-shadow: inset 0 1px 0 var(--k-line-strong);
+  @media (forced-colors: active) {
+    border-block-start: 1px solid CanvasText;
+  }
+}
 /* A list or table row's hairline at its foot, from box edge to box edge, the same length as the head's rule above it.
    A background image, so it is drawn over the row's own hover and selected fill rather than under it, and a border
    would change the row's height. The row stays square: a radius would clip the line short at both ends. */
