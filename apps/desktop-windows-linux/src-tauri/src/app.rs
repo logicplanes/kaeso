@@ -15,9 +15,7 @@ use tauri::{
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_dialog::{
-    DialogExt, MessageDialogBuilder, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
-};
+use tauri_plugin_dialog::{DialogExt, MessageDialogBuilder, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -29,6 +27,7 @@ use crate::instances::{Instance, InstanceStore, Refused, Seen, Trouble};
 use crate::menu::{self, Command, Showing};
 use crate::policy::{self, Navigation, NewWindow};
 use crate::probe::{self, Problem};
+use crate::question::{self, Question};
 use crate::settings::{Settings, WindowFrame, zoom_step};
 use crate::shell::{self, Platform, ShellMessage, ShellUpdates, Theme};
 use crate::sign_in::{Attempt, Outcome};
@@ -132,27 +131,19 @@ fn ask_before_opening(app: &AppHandle, window: &str, url: &Url) {
         return;
     }
     let locale = state(app).locale;
-    let (open, cancel) = (
-        locale.text("link.other_app.open"),
-        locale.text("link.other_app.cancel"),
-    );
-    let dialog = app.dialog().message(url.to_string());
-    let dialog = match app.get_window(window) {
-        Some(parent) => dialog.parent(&parent),
-        None => dialog,
+    let question = Question {
+        title: locale.text("link.other_app.title"),
+        body: url.to_string(),
+        stay: locale.text("link.other_app.cancel"),
+        act: locale.text("link.other_app.open"),
     };
-    let (opener, url, window) = (app.clone(), url.clone(), window.to_owned());
-    // Windows' task dialog makes its first button the default and tauri-plugin-dialog can't choose another, so
-    // Cancel goes first for Enter to press it; only the answer that names Open opens anything.
-    dialog
-        .title(locale.text("link.other_app.title"))
-        .buttons(MessageDialogButtons::OkCancelCustom(cancel, open.clone()))
-        .show_with_result(move |answer| {
-            lock(&state(&opener).asking).end(&window);
-            if matches!(answer, MessageDialogResult::Custom(pressed) if pressed == open) {
-                open_url(&opener, &url);
-            }
-        });
+    let (opener, url, asked_in) = (app.clone(), url.clone(), window.to_owned());
+    question::ask(app, window, question, move |opens| {
+        lock(&state(&opener).asking).end(&asked_in);
+        if opens {
+            open_url(&opener, &url);
+        }
+    });
 }
 
 #[derive(Serialize)]

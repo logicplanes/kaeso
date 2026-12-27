@@ -50,6 +50,7 @@ The Release workflow's **App for Windows and Linux** job builds and signs the NS
 | `src/`                                       | The app's own page: the instance selector, the problem screen, and their words in `locales/`                    |
 | `src-tauri/src/app.rs`                       | The window, the web views, the commands the page calls, downloads and the app's state                           |
 | `src-tauri/src/instances.rs`                 | The instances, kept in the list shared with `kaeso` (`crates/kaeso-instances`); nothing else reads or writes it |
+| `src-tauri/src/question.rs`                  | Questions with two answers, where a dismissed one is always a no                                                |
 | `src-tauri/src/probe.rs`                     | The check that an address is Kaeso; `kaeso-instances` reads the address (`https`, `http` only for local ones)   |
 | `src-tauri/src/policy.rs`                    | Which navigations and new windows stay in the app, open in the browser or start a sign-in                       |
 | `src-tauri/src/shell.rs`, `shell.js`         | The bridge with the console                                                                                     |
