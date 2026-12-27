@@ -592,36 +592,30 @@ Body.displayName = "AppFrame.Body";
 export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   title: ReactNode;
   place?: ReactNode | undefined;
-  /** @deprecated The next minor release removes it; begin with the content and say it beside the section it is about, or in the empty state. */
-  description?: ReactNode | undefined;
   actions?: ReactNode | undefined;
 }
 
 export const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings(
-  { title, place, description, actions, className, children, ...props },
+  { title, place, actions, className, children, ...props },
   ref,
 ) {
   const phone = usePhoneSheet();
   const wide = useWide();
   const Heading = useAppFrame().embedded ? "h2" : "h1";
-  const about = description && <p className={cn("basis-full text-fg-secondary", wide ? "text-body-lg font-regular" : "text-body")}>{description}</p>;
   const page = (
     <Body ref={ref}>
       {wide && <MenuButton floating />}
       {/* The app for Mac finds the page's title by `settings-column`, which draws nothing. */}
-      <div className={cn("settings-column w-full px-gutter pb-96", wide ? "mx-auto max-w-settings pt-56" : about && "pt-8", className)} {...props}>
-        {wide ? (
+      <div className={cn("settings-column w-full px-gutter pb-96", wide && "mx-auto max-w-settings pt-56", className)} {...props}>
+        {wide && (
           <header data-settings-head="" className="flex flex-wrap items-start gap-x-16 gap-y-8">
             <Heading className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</Heading>
             {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
-            {about}
           </header>
-        ) : (
-          about
         )}
-        <div className={about ? (wide ? "mt-24" : "mt-8") : wide ? "pt-16" : undefined}>
+        <div className={wide ? "pt-16" : undefined}>
           {/* On a phone a list runs from edge to edge here too; a settings' rows keep their card. */}
-          <InsetContent inset={!phone} starts={!about}>
+          <InsetContent inset={!phone} starts>
             <GutterContent>{children}</GutterContent>
           </InsetContent>
         </div>

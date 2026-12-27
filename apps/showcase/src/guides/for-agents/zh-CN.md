@@ -96,7 +96,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 | 工作                       | 使用                                                                                                                                               |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 应用布局                   | `AppFrame` 搭配 `Sidebar`、`PageHeader`、`AppFrame.Body`                                                                                           |
-| 设置页面或表单             | `AppFrame.Settings`（在侧边栏旁居中的一栏；其 `description` 已弃用：下一个次要版本将移除它，因此请直接从内容开始）、`SettingsGroup`、`SettingsRow` |
+| 设置页面或表单             | `AppFrame.Settings`（在侧边栏旁居中的一栏；请直接从内容开始，需要说明的话写在相关的 `Section` 旁边，而不是标题下）、`SettingsGroup`、`SettingsRow` |
 | 需要浏览并操作的集合       | 带分组标题的 `List`                                                                                                                                |
 | 需要按列比较的集合         | `DataTable`（虚拟化、可排序）                                                                                                                      |
 | 集合上方的筛选             | `Toolbar` 搭配 `Toolbar.Search` 和 `FilterChip`；排序和 `DisplayOptions` 用 `end`，添加内容的操作用 `action`                                       |

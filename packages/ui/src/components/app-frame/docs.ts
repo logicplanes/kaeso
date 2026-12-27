@@ -36,10 +36,6 @@ export const docs = {
       place: "What the page belongs to, such as the organization: a small line under the title where the title stands in the bar.",
       actions: "The one thing the page is for doing, on the title's line. What adds to a list stands over that list instead (`Toolbar`, `Section`).",
     },
-    deprecated: {
-      description:
-        "A sentence under the title. The next minor release removes it; begin with the content, and say what someone needs to know beside the section it is about or in the empty state.",
-    },
   },
   "AppFrame.MenuButton": {
     description:
