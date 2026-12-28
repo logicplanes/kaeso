@@ -4,6 +4,73 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-28
+
+Kaeso 0.12.0 lets the apps for Mac, Windows and Linux set up and run Kaeso on your own computer, and `kaeso up`, `kaeso restart` and `kaeso update` start Docker when it isn't running. Shared links can be copied again and changed, account, organization and instance settings are one list behind one Settings button, and guardrails read more of a conversation. Two changes need action when you upgrade: scripts that reach an install by an instance's name with `--events` or `kaeso local remove --yes`, and code that uses UI library parts that were removed.
+
+- **Breaking:** With `--events`, and for `kaeso local remove --yes`, the name of an instance in your list no longer stands for the install at its address. A script that deletes by the instance's name must use the install's name, which `kaeso local list` shows; with the question, the instance's name keeps working. ([#2350](https://github.com/logicplanes/kaeso/pull/2350))
+- **Breaking:** `@logicplanes/kaeso-ui` and `@logicplanes/kaeso-tokens` drop components, props, helpers and tokens that doubled another part or had no user. TypeScript names every place that still uses one, and the Moving up page on the library's site lists what to write instead. ([#2353](https://github.com/logicplanes/kaeso/pull/2353))
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.11.9...v0.12.0](https://github.com/logicplanes/kaeso/compare/v0.11.9...v0.12.0)
+
+### Added
+
+- `kaeso up`, `kaeso restart` and `kaeso update` start Docker when it isn't running: the Docker the current context names, otherwise OrbStack, Colima or Docker Desktop, and on Linux your own services first, then Docker Engine. It never installs Docker and never uses sudo. On a terminal the download shows numbers such as `312 MB of 447 MB`, `kaeso local check` says which Docker is on the machine and whether Kaeso can run in it, and `kaeso --json --events` prints one JSON line per step of `up`, `down`, `restart`, `update` and `local remove` for programs such as the desktop apps. ([#2344](https://github.com/logicplanes/kaeso/pull/2344))
+- The app for Windows and Linux sets up Kaeso on the person's own computer without a terminal, with Run Kaeso on this PC (this computer on Linux) beside connecting to a Kaeso that already runs. Each step shows with the bytes downloaded and the time left, and Kaeso can be started, stopped, restarted, updated, shown in logs in a window of their own, or deleted with all data after typing its name; when Docker is missing the app names the ways to get it, and it never asks for administrator rights. It runs the `kaeso` command of its own release, so the terminal and the app show the same installs, and packages grow by about 6 MB. ([#2348](https://github.com/logicplanes/kaeso/pull/2348))
+- The app for Mac sets up and runs a Kaeso on this Mac in Docker, without a terminal: Run Kaeso on this Mac, Set Up, and the page for the first account. It starts Docker if it isn't running and shows each step and how long the download still takes; start, stop, restart, update, logs and delete are in the selector's menu and the Instance menu. Updates by themselves are a choice, off at first, and never install a release that asks for steps by hand; the app runs the `kaeso` command this release publishes, so an install made here is one `kaeso` knows, and the other way round. ([#2349](https://github.com/logicplanes/kaeso/pull/2349))
+
+#### UI library
+
+- The UI library's site has a page for the icons at `/icons`, in English, German and Chinese. A field finds an icon by what it means, not only by its name, and a chosen icon shows its name, JSX and SVG to copy. Deprecated icons and provider logos are not listed. ([#2342](https://github.com/logicplanes/kaeso/pull/2342))
+
+### Changed
+
+- The security policy names an email address for people who can't report a security problem through GitHub. Private vulnerability reporting on GitHub stays the first way to report. ([#2339](https://github.com/logicplanes/kaeso/pull/2339))
+- On a phone, the console's menu is there in the frame of the tap and gone in the frame after a press (the cross, a page, Escape or Back), without sliding, and the page behind it no longer moves or darkens. A swipe still takes the menu away, following the finger, and the sidebar on a computer, sheets, windows and the other menus keep their motion. `--k-duration-screen` and `--k-duration-close-screen` have no user left and are deprecated. ([#2340](https://github.com/logicplanes/kaeso/pull/2340))
+- On a phone, the UI library's site and the documentation site open one menu that fills the screen instead of the computer's 248px sidebar, with a field that finds a page by its name, the few pages first and the families folded. A tablet and a small computer window keep the sidebar, which now stands beside the page from 768px instead of 1024px. In the UI library a sidebar without a rail follows the same 768px and its tablet rows are 36px high instead of 44px, `breakpoint.sidebar` says 768 while `lg:` stays at 1024px, a frame with `fill="parent"` keeps 1024px, `AppSidebar` stays as it was, and `SiteNav` is new; nobody has to change code for this. ([#2341](https://github.com/logicplanes/kaeso/pull/2341))
+- The Platform API now says Removed in 0.13.0 on the deprecated fields that 0.13.0 removes; nothing works differently in this release. Use `role` for `preset` (grants, invitations and their projects, memberships and the member filter), `default_role` and `sso_default_role` for `default_preset` and `sso_default_preset`, `auto_approve_tool_changes` for `change_policy`, and `auto_approved` for `accepted` in the answer to refreshing an MCP server's tools. An agent's `preset` is something else and stays. ([#2347](https://github.com/logicplanes/kaeso/pull/2347))
+- Where nobody is asked, `kaeso` reaches an install only by its own name: with `--events`, and for `kaeso local remove --yes`, the name of an instance in your list no longer stands for the install at its address. A script that deletes by the instance's name must use the install's name, which `kaeso local list` shows; with the question, the instance's name keeps working. `kaeso logs` now ends Docker's command with it, on SIGTERM, on SIGINT and as soon as nobody reads its output, and the first instance of an empty list becomes the current one, also with `--no-use`. ([#2350](https://github.com/logicplanes/kaeso/pull/2350))
+- `@logicplanes/kaeso-ui` and `@logicplanes/kaeso-tokens` drop what they had in two ways or nobody uses, such as `Attachments`, `Autocomplete`, `ButtonGroup`, `ContextMenu`, `Pagination`, `Stat` and `ThemeMenu`, along with props, helpers and tokens. TypeScript names every place that still uses one, and the Moving up page on the library's site lists the replacements. Kaeso itself works as before; in the app for Windows and Linux the address field and the main button of each page are now 36px high instead of 40, and on the library's site an icon's details fill a phone's screen. ([#2353](https://github.com/logicplanes/kaeso/pull/2353))
+- Sharing a page takes one press: the Share window draws the page the other person gets, and one press makes the link and copies it. A link's address can be copied again, and its title, names, costs, days, audience and end can be changed without a new address, while one that reached the wrong person gets a new address; a link that expired or was revoked now says so to whoever has its address, where before both answered like an address that never existed. A link can leave out the organization's name and picture, and all gateways of an install should be on the new version before somebody uses that, because while an update runs an older gateway still shows the name. ([#2354](https://github.com/logicplanes/kaeso/pull/2354))
+- Account, organization and instance settings are one list behind one Settings button: the menu of one's picture has a single Settings entry, and the gear in the sidebar, `g` `s`, the shortcut sheet and the search window lead to the same list. People see only the groups that hold a page for them, a settings page says beside its title whose it is, and on a phone the menu has one Settings button with the same groups. Addresses didn't change, so links and the desktop apps' Settings… open what they did, and in the library `AppFrame.Settings` shows its `place` beside the title. ([#2356](https://github.com/logicplanes/kaeso/pull/2356))
+- Forms, tables, dashboards, dialogs and navigation in the console, the documentation and the UI library's site are reworked on 49 components for keyboard, touch and screen reader use. Prices and budgets take both ways of writing, where a comma typed in the English console made a number ten times as large (2,5 became 25), and a price pasted from a page in another language stays that price. A refused form shows its wrong field and puts the cursor there, the tabs in every console page header work by keyboard again, 7:45 no longer becomes 23:05, and a list whose models have all left the catalogue says No model where saving it unchanged gave every model. ([#2357](https://github.com/logicplanes/kaeso/pull/2357))
+- The pictures in the documentation and the two recordings in the README show Kaeso 0.12.0 as it is now, in English, German and Chinese, light and dark. The sample data uses the newest models, and the pictures of the app for Mac show the one Settings list. ([#2359](https://github.com/logicplanes/kaeso/pull/2359))
+
+#### Console
+
+- In the Share window, choosing Anyone with the link opens Title, names and more, so whoever makes a page public sees at once which names it gives away: the organization's, projects', members' and keys'. A link for anyone that is changed opens it too, with the names first. Closing the part keeps it closed, nothing is hidden by itself, and the defaults stay the same. ([#2361](https://github.com/logicplanes/kaeso/pull/2361))
+
+#### Desktop
+
+- The app for Linux is built with field-offset 0.3.8, which GTK's bindings use, since versions 0.3.2 to 0.3.7 were withdrawn. Nothing changes in use. ([#2351](https://github.com/logicplanes/kaeso/pull/2351))
+
+#### UI library
+
+- `Donut`, `Heatmap` and `Sankey` stay in the UI library; the mark that they would leave with the next minor release is gone, so an editor no longer strikes them through. Their pages return to the family Charts and numbers on the library's site, and their old addresses no longer lead to `ShareBar`, `BarChart` and `Dashboard`. How the three charts look and behave doesn't change. ([#2337](https://github.com/logicplanes/kaeso/pull/2337))
+- The UI library's site opens with what the library is, a small place of Kaeso built from the components, a row of icons and the grid of components. Long pages show their contents beside them, every heading of a guide and of a component's page is a link, and the search also finds an icon by what it means and a guide heading by the text and code under it. The installation guide shows its command for npm, pnpm, yarn and bun, and the copy button on code is always there under a finger. ([#2343](https://github.com/logicplanes/kaeso/pull/2343))
+
+### Fixed
+
+- On the UI library's site and the documentation site, the list of pages stays where it is when one of its rows is pressed; browsers that can't move a part of the page whole, Safari among them, threw the library's list back to its top. The page one is on has its row in sight from the first frame when opened by address, reload, link, search or going back, a closed group stays closed on the next page and after a reload unless one comes to one of its pages from elsewhere, and going back leads to where one had been reading. Focus rings at the edge of parts that open, such as the headings of a page, are whole. ([#2335](https://github.com/logicplanes/kaeso/pull/2335))
+- Codex 0.180 writes text it doesn't trust, such as a thread's goal, as a `function_call_output` without a `call_id`; OpenAI takes it, but SpaceX answered 422 and Claude, Chat Completions, Gemini and Bedrock models answered 400, so the conversation was stuck. Kaeso now sends the item to every other provider as a user message that keeps the text marked as coming from outside, and sends OpenAI the item unchanged, byte for byte. Encrypted output from a session hook can still be read only at OpenAI, so another provider's request is refused before it is sent, and the Decisions API still refuses such an item. ([#2346](https://github.com/logicplanes/kaeso/pull/2346))
+- Guardrails, built-in rules and a service of your own, now read everything a conversation says in every chat format, including parts Kaeso has no form for and passes on as written, such as Codex patches, goals, messages between agents and shell commands, and from any app search results, citations, code a provider runs and fields Kaeso doesn't know, in requests and replies. Only the text changes; every other byte of such a part stays as sent. A guardrail service gets each of these texts as a `text` part where it got `other` or nothing before, and a rewritten reply goes out without `logprobs`. ([#2355](https://github.com/logicplanes/kaeso/pull/2355))
+
+#### Desktop
+
+- The apps for Windows and Linux open an address a page asks to open in another app only when Open is pressed. Escape, the dialog's close button and Cancel all leave it closed. ([#2352](https://github.com/logicplanes/kaeso/pull/2352))
+- In the app for Mac the fine line between the list and the page stays when another area opens; before, it went away with Settings… from the overview, with a click on another area and while the pointer rested on one, and came back once the page was loaded again. ([#2358](https://github.com/logicplanes/kaeso/pull/2358))
+
+#### UI library
+
+- SpaceX is shown with its website's icon again; the symbol that stood there is 2.6 times as wide as high, so in a square tile it was a thin line. ([#2336](https://github.com/logicplanes/kaeso/pull/2336))
+- Going back on the UI library's site leads to the last place somebody had read to; before, what was scrolled in the last moment before the page changed was lost, and so was everything scrolled after going back while the next page was still on its way. ([#2360](https://github.com/logicplanes/kaeso/pull/2360))
+
+### Security
+
+- On Linux the `kaeso` command reaches the Secret Service through zbus 6.9.0, which closes `RUSTSEC-2026-0724`: a D-Bus message with a header field or flag zbus doesn't know made zbus stop reading, so later calls on that connection went unanswered. Nothing changes in use: sign-ins stay in the same Secret Service items and items stored by earlier releases are still read. The app for Windows and Linux keeps zbus 5.19.0 beside 6.9.0 because two Tauri plugins need zbus 5; it names the advisory as an exception, since both plugins use zbus on the session bus of the person signed in, where only that person's own programs can send such a message. ([#2338](https://github.com/logicplanes/kaeso/pull/2338))
+
 ## [0.11.9] - 2026-12-27
 
 Kaeso 0.11.9 stops a gateway's memory from growing when nothing reads `/metrics`, shows a refused provider key in its row, and no longer reads OpenAI's missing-permission answer as a wrong key. Two metrics now label an organization's own provider as `custom`, which matters to charts or alerts that named its id. The console, the app for Mac and the UI library get visual and first-setup refinements. Nothing in this release is labelled breaking.
@@ -3162,7 +3229,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.9...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.0
 [0.11.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.9
 [0.11.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.8
 [0.11.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.7

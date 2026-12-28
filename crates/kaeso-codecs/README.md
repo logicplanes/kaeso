@@ -36,8 +36,8 @@ Every dialect also reads and writes its own errors, and the chat and embeddings 
 
 ```toml
 [dependencies]
-kaeso-kpp = "0.11"
-kaeso-codecs = "0.11"
+kaeso-kpp = "0.12"
+kaeso-codecs = "0.12"
 ```
 
 An app sent an Anthropic Messages request, and the model is served through OpenAI Chat Completions:
