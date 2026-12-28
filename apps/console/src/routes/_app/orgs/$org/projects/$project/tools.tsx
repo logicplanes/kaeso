@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { portalGrantsQuery, projectServersQuery, projectToolsQuery } from "~/api/queries/tools";
-import { ToolBody } from "~/features/project/tools/tool-sheet";
-import { ConnectTab, ToolsPage, type ToolsSearch } from "~/features/project/tools/tools-page";
+import { ToolsPage, type ToolsSearch } from "~/features/project/tools/tools-page";
 
 const one = <T extends string>(v: unknown, allowed: readonly T[]): T | undefined => allowed.find((a) => a === v);
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
@@ -27,16 +26,12 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/tools")(
   validateSearch: toolsSearch,
   // Every tab's count is in the header, so the page waits for all three lists whichever tab is open: a count arriving after
   // the first frame widens its tab and moves the ones after it.
-  loader: ({ context: { queryClient }, params: { org, project }, location }) => {
-    const { tab, tool } = toolsSearch(location.search);
-    if (tool) void ToolBody.preload();
-    return Promise.all([
+  loader: ({ context: { queryClient }, params: { org, project } }) =>
+    Promise.all([
       queryClient.prefetchQuery(projectToolsQuery(org, project)),
       queryClient.prefetchQuery(projectServersQuery(org, project)),
       queryClient.prefetchQuery(portalGrantsQuery(org, project)),
-      tab === "connect" && ConnectTab.preload(),
-    ]);
-  },
+    ]),
   component: Tools,
 });
 
