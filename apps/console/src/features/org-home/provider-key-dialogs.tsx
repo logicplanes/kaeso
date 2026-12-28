@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Checkbox, CheckboxGroup, Dialog, Input, NumberInput, Select, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Checkbox, CheckboxGroup, Dialog, Input, Loader, NumberInput, Select, Text } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { CredentialView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
@@ -248,7 +248,7 @@ export function AssignKeyDialog({ org, credential, keys, onClose }: { org: strin
       blockedReason={badPool ? t("orgHome.keyPoolBlocked", "Give each priority and weight from 1 to 100") : null}
     >
       {projects.isPending ? (
-        <Text tone="secondary">{t("orgHome.loadingProjects", "Loading projects…")}</Text>
+        <Loader label={t("orgHome.loadingProjects", "Loading projects…")} />
       ) : (
         <CheckboxGroup aria-label={t("common.projects", "Projects")} value={chosen} onValueChange={setChosen}>
           {options.map((p) => {

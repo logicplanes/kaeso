@@ -360,7 +360,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
             )}
             {signIn.waiting && <Loader label={t("orgHome.mcp.waitingForSignIn", "Waiting for the sign-in in the new tab…")} />}
             {signIn.link && (
-              <Link href={signIn.link} external>
+              <Link variant="action" href={signIn.link} external>
                 {t("orgHome.mcp.openSignIn", "Open the sign-in page")}
               </Link>
             )}
