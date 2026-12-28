@@ -14,7 +14,8 @@ import {
 } from "react";
 import { cn } from "../../utils/cn.js";
 import { observeResize } from "../../utils/observe-resize.js";
-import { NewTabNote, useLinkComponent } from "../../utils/link-provider.js";
+import { useLinkComponent } from "../../utils/link-provider.js";
+import { NewTabNote } from "../../utils/new-tab-note.js";
 import { PhoneNavHead, PhoneNavLoading } from "./phone-nav-head.js";
 import { SidebarSheetContext } from "../sidebar/sidebar-context.js";
 import { FilterField } from "../sidebar/sidebar-filter.js";

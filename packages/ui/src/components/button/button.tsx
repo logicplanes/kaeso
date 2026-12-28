@@ -1,6 +1,7 @@
 import { forwardRef, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type MouseEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { cn } from "../../utils/cn.js";
-import { useLinkComponent, isExternalHref, NewTabNote } from "../../utils/link-provider.js";
+import { useLinkComponent, isExternalHref } from "../../utils/link-provider.js";
+import { NewTabNote } from "../../utils/new-tab-note.js";
 import { warnMissingName, warnStylingClassName } from "../../utils/dev.js";
 import { Icon, type IconData, type IconSize } from "../icon/icon.js";
 import { Spinner, useDelayedLoading } from "../loader/loader.js";

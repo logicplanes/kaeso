@@ -12,7 +12,8 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "../../utils/cn.js";
-import { NewTabNote, useLinkComponent } from "../../utils/link-provider.js";
+import { useLinkComponent } from "../../utils/link-provider.js";
+import { NewTabNote } from "../../utils/new-tab-note.js";
 import { observeResize } from "../../utils/observe-resize.js";
 import { useUiText } from "../../i18n/context.js";
 import { icons } from "../../icons/vocabulary.js";
