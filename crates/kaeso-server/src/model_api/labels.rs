@@ -5,6 +5,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::IntoResponse;
 use futures::future::join_all;
 use kaeso_codecs::{EgressCtx, HeaderList, dispatch};
+use kaeso_core::catalogue::Entry;
 use kaeso_core::catalogue::classify::{self, Answer};
 use kaeso_core::catalogue::resolve::Alias;
 use kaeso_core::catalogue::route::{self, ClassifyStep, Labels, Unclassified};
@@ -173,10 +174,11 @@ async fn decide(
         provider: &provider,
         model: entry.id,
     };
+    let free = || pipeline::is_free(state, &asking.models.providers, entry);
     if state
         .cooldowns
         .memory()
-        .held(&at, state.clock.now())
+        .held(&at, state.clock.now(), free)
         .is_some()
     {
         return Err(Unclassified::Held);
@@ -184,7 +186,7 @@ async fn decide(
     let name = service::request_name(entry, &asking.models.catalogue);
     let id = RequestId::new();
     classified.request_id = Some(id.uuid());
-    let answer = ask(asking, step, entry.id, &at, name, text, id).await?;
+    let answer = ask(asking, step, entry, &at, name, text, id).await?;
     if let Some(key) = &key {
         keep(state, key, &answer, ttl).await;
     }
@@ -194,7 +196,7 @@ async fn decide(
 async fn ask(
     asking: &Asking<'_>,
     step: &ClassifyStep,
-    model: uuid::Uuid,
+    entry: &Entry,
     at: &cooldowns::Step<'_>,
     name: String,
     text: String,
@@ -240,7 +242,7 @@ async fn ask(
         generation: None,
         eval_run: None,
         classifying: Some(Classifying {
-            model,
+            model: entry.id,
             routed_for: asking.request_id,
             log_masks: asking.log_masks.clone(),
         }),
@@ -268,7 +270,8 @@ async fn ask(
     let failure = refused.lock().ok().and_then(|mut slot| slot.take());
     if let Some(f) = failure {
         let status = f.err.status.unwrap_or(500);
-        let _ = pipeline::hold(state, at, &f, status).await;
+        let free = || pipeline::is_free(state, &asking.models.providers, entry);
+        let _ = pipeline::hold(state, at, &f, status, free).await;
         return Err(unanswered(&f));
     }
     let status = resp.status().as_u16();

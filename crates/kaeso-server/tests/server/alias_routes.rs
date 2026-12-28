@@ -429,6 +429,124 @@ async fn an_empty_balance_skips_every_model_of_the_provider_at_once() {
     assert_eq!(r.header("kaeso-model"), Some("claude-haiku-4-5"));
 }
 
+// Adds a model and sets every price of it to 0, as a provider's free models have them.
+async fn free_model(env: &Env, provider: &str, model: &str) -> String {
+    let zero = json!({
+        "input_price": "0", "output_price": "0", "cache_read_price": "0",
+        "cache_write_price": "0", "cache_write_1h_price": "0",
+    });
+    let added = env
+        .app
+        .post(
+            &format!("{}/models", base(env)),
+            json!({ "provider": provider, "model_id": model, "overrides": zero }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
+    model_id(env, model).await
+}
+
+#[tokio::test]
+async fn an_empty_balance_leaves_the_providers_free_models_in_use_and_they_do_not_end_its_wait() {
+    let env = env().await;
+    let sonnet = free_model(&env, "anthropic", "claude-sonnet-4-5").await;
+    let haiku = model_id(&env, "claude-haiku-4-5").await;
+    let gpt = model_id(&env, "gpt-4o").await;
+    alias(
+        &env,
+        "thrifty",
+        with_fallback(&haiku, with_fallback(&sonnet, model_step(&gpt))),
+    )
+    .await;
+    let r = ask(
+        &env,
+        App::Messages,
+        "thrifty",
+        "Hi [mock:fail=claude-haiku-4-5 billing-credit-balance]",
+        false,
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(
+        asked_models(&env),
+        ["claude-haiku-4-5", "claude-sonnet-4-5"],
+        "the free model answers"
+    );
+    for _ in 0..2 {
+        let r = ask(&env, App::Messages, "thrifty", "Hi again", false).await;
+        assert_eq!(r.header("kaeso-model"), Some("claude-sonnet-4-5"));
+    }
+    assert_eq!(
+        asked_models(&env)[2..],
+        ["claude-sonnet-4-5", "claude-sonnet-4-5"],
+        "a free answer doesn't say the account has credit again"
+    );
+    env.app.clock.advance(time::Duration::minutes(5));
+    let r = ask(&env, App::Messages, "thrifty", "Topped up", false).await;
+    assert_eq!(r.header("kaeso-model"), Some("claude-haiku-4-5"));
+}
+
+#[tokio::test]
+async fn a_free_models_used_up_allowance_holds_only_that_model() {
+    let env = env().await;
+    let sonnet = free_model(&env, "anthropic", "claude-sonnet-4-5").await;
+    let haiku = model_id(&env, "claude-haiku-4-5").await;
+    alias(
+        &env,
+        "free-first",
+        with_fallback(&sonnet, model_step(&haiku)),
+    )
+    .await;
+    for (text, asked) in [
+        (
+            "Hi [mock:fail=claude-sonnet-4-5 billing-credit-balance]",
+            &["claude-sonnet-4-5", "claude-haiku-4-5"][..],
+        ),
+        ("Hi again", &["claude-haiku-4-5"][..]),
+    ] {
+        let before = asked_models(&env).len();
+        let r = ask(&env, App::Messages, "free-first", text, false).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        assert_eq!(asked_models(&env)[before..], *asked, "{text}");
+    }
+}
+
+#[tokio::test]
+async fn a_refused_key_holds_free_models_too_and_a_free_answer_ends_its_wait() {
+    let env = env().await;
+    let sonnet = free_model(&env, "anthropic", "claude-sonnet-4-5").await;
+    let haiku = model_id(&env, "claude-haiku-4-5").await;
+    let gpt = model_id(&env, "gpt-4o").await;
+    alias(
+        &env,
+        "refused",
+        with_fallback(&sonnet, with_fallback(&haiku, model_step(&gpt))),
+    )
+    .await;
+    alias(&env, "free-only", model_step(&sonnet)).await;
+    for text in [
+        "Hi [mock:fail=claude-sonnet-4-5 authentication]",
+        "Hi again",
+    ] {
+        let r = ask(&env, App::Messages, "refused", text, false).await;
+        assert_eq!(r.header("kaeso-model"), Some("gpt-4o"), "{text}");
+    }
+    assert_eq!(
+        asked_models(&env),
+        ["claude-sonnet-4-5", "gpt-4o", "gpt-4o"],
+        "a refused key serves neither model"
+    );
+    let r = ask(&env, App::Messages, "free-only", "Fixed", false).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let r = ask(&env, App::Messages, "refused", "And now", false).await;
+    assert_eq!(
+        r.header("kaeso-model"),
+        Some("claude-sonnet-4-5"),
+        "the key works again, a free model shows it"
+    );
+}
+
 #[tokio::test]
 async fn a_step_held_by_one_gateway_is_skipped_by_every_other_until_one_sees_it_answer() {
     let env = env().await;

@@ -775,6 +775,7 @@ mod tests {
             dropped: false,
             not_found_in_request: false,
             renewed: false,
+            account: false,
         }
     }
 

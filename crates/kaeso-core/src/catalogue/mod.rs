@@ -1210,6 +1210,42 @@ pub struct Entry {
     pub prices: Option<prices::PriceSchedule>,
 }
 
+impl Fields {
+    /// Whether every price these fields name is 0, and they name one: a free model. A model
+    /// without prices costs an unknown amount instead.
+    pub fn is_free(&self) -> bool {
+        let tiers = self.price_tiers.iter().flatten().flat_map(|t| {
+            [
+                t.input_price,
+                t.output_price,
+                t.cache_read_price,
+                t.cache_write_price,
+                t.cache_write_1h_price,
+            ]
+        });
+        let mut named = [
+            self.input_price,
+            self.output_price,
+            self.cache_read_price,
+            self.cache_write_price,
+            self.cache_write_1h_price,
+            self.input_image_price,
+            self.output_image_price,
+            self.cache_read_image_price,
+            self.input_audio_price,
+            self.output_audio_price,
+            self.cache_read_audio_price,
+            self.reasoning_price,
+        ]
+        .into_iter()
+        .chain(tiers)
+        .flatten()
+        .chain(self.unit_prices.iter().flatten().map(|u| u.usd))
+        .peekable();
+        named.peek().is_some() && named.all(|price| price.is_zero())
+    }
+}
+
 impl Entry {
     /// The provider's model a request to this entry goes to: a line's target, else the model.
     pub fn called(&self) -> &str {

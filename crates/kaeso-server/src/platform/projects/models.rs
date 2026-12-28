@@ -691,24 +691,34 @@ pub async fn offered(
         .await
         .map_err(|e| match e {
             Unlisted::Unreached(e) => unlisted(StatusCode::BAD_GATEWAY, e.message),
-            Unlisted::Answered(e) => match e.kind {
-                ErrorKind::Authentication | ErrorKind::PermissionDenied | ErrorKind::Billing => {
-                    unlisted(
-                        StatusCode::BAD_GATEWAY,
-                        format!("The custom provider `{id}` refused this project's key; check it under Providers."),
-                    )
-                }
+            Unlisted::Answered(e) => {
+                tracing::info!(provider = id, kind = e.kind.as_str(), error = %Said(&e.message), "a custom provider did not list its models");
+                match e.kind {
+                ErrorKind::Authentication if credential.is_keyless() => unlisted(
+                    StatusCode::BAD_GATEWAY,
+                    format!("The custom provider `{id}` asks for a key; set how it signs in under Providers."),
+                ),
+                ErrorKind::Authentication => unlisted(
+                    StatusCode::BAD_GATEWAY,
+                    format!("The custom provider `{id}` refused this project's key; check it under Providers."),
+                ),
+                ErrorKind::PermissionDenied if !credential.is_keyless() => unlisted(
+                    StatusCode::BAD_GATEWAY,
+                    format!("The custom provider `{id}` doesn't let this project's key list models; type the model id."),
+                ),
+                ErrorKind::Billing => unlisted(
+                    StatusCode::BAD_GATEWAY,
+                    format!("The custom provider `{id}` did not list its models for billing reasons; check its account."),
+                ),
                 ErrorKind::NotFound => ApiError::NotFound(format!(
                     "The custom provider `{id}` has no model listing; type the model id instead."
                 )),
-                _ => {
-                    tracing::info!(provider = id, kind = e.kind.as_str(), error = %Said(&e.message), "a custom provider did not list its models");
-                    unlisted(
-                        StatusCode::BAD_GATEWAY,
-                        format!("The custom provider `{id}` did not list its models; type the model id instead."),
-                    )
+                _ => unlisted(
+                    StatusCode::BAD_GATEWAY,
+                    format!("The custom provider `{id}` did not list its models; type the model id instead."),
+                ),
                 }
-            },
+            }
         })?;
     let rows = catalogue::list(&state.pg, project.id).await?;
     let loaded = state.kpmr.current();

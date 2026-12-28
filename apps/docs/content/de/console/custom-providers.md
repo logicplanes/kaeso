@@ -28,7 +28,7 @@ Kaeso findet die Einstellungen mit Anfragen, die nichts kosten. Es fragt die Mod
 | Einstellung | Wie Kaeso sie findet |
 | --- | --- |
 | Schlüssel | Die Art, die die Modellliste annimmt; eine Liste in der Form von Anthropic bevorzugt `x-api-key`. Ohne Schlüssel **Kein Schlüssel**. |
-| API-Format | Die Form der Liste und der Pfad, der antwortet: `/v1/chat/completions`, `/v1/responses` oder `/v1/messages`. Ein Server mit Chat Completions erhält es, auch wenn er auch Responses hat. |
+| API-Format | Die Form der Liste und der Pfad, der antwortet: `/v1/chat/completions`, `/v1/responses` oder `/v1/messages`. Ein Server mit Chat Completions erhält es, auch wenn er auch Responses hat. Ein Server, der seine Modelle in der Form von Anthropic auflistet, erhält Messages. Er erhält Chat Completions, wenn dieser Pfad antwortet und seine Liste in der Form von OpenAI in `supported_endpoint_types` sagt, dass einige der Modelle nur Chat Completions annehmen und keines nur Messages. |
 | Liefert auch Embeddings | Ob `/v1/embeddings` antwortet. |
 | Zählt Tokens | Ob `/v1/responses/input_tokens` oder `/v1/messages/count_tokens` antwortet, für Responses und Messages. |
 | Server | Nur bei **Anderer Server oder Proxy**: der Besitzer, den die Modellliste nennt, etwa `vllm` oder `sglang`, der `server`-Header, etwa der von llama.cpp, oder ein kostenloses GET an einen Endpunkt der Software selbst: `/api/version` bei Ollama, `/info` bei Text Generation Inference und `/version` bei LocalAI. Ohne Treffer **Anderer Server oder Proxy**. |
@@ -45,6 +45,8 @@ Kaeso wählt das Format, das es erkennt. Wenn Sie es ändern, wählen Sie das Fo
 | vLLM, Ollama, LM Studio, TGI, SGLang und die meisten OpenAI-kompatiblen Server | OpenAI Chat Completions |
 | Ein Server oder Proxy mit OpenAIs `POST /v1/responses` | OpenAI Responses |
 | Ein Server oder Proxy mit Anthropics `POST /v1/messages` | Anthropic Messages |
+
+Ein eigener Anbieter hat ein API-Format für die Generierung, und Kaeso ruft alle seine Modelle darin auf. Ein Gateway, das mehrere Formate bedient, fügen Sie für jedes Format, das Sie brauchen, einmal hinzu, mit derselben Basis-URL und demselben Schlüssel. Fügen Sie es etwa einmal mit Anthropic Messages für seine Claude-Modelle und einmal mit OpenAI Chat Completions für die übrigen hinzu.
 
 - **Liefert auch Embeddings.** An, wenn der Server `POST /v1/embeddings` im Format von OpenAI beantwortet. Seine Embedding-Modelle bedienen dann `/v1/embeddings`.
 - **Zählt Tokens.** Nur Responses und Messages haben einen Endpunkt für Token-Zählungen, `/v1/responses/input_tokens` und `/v1/messages/count_tokens`. Lassen Sie es nur an, wenn Ihr Server ihn beantwortet. Sonst beantwortet Kaeso Zählanfragen für seine Modelle mit einer eigenen Schätzung ([Token-Zählung](../concepts/providers.md)).

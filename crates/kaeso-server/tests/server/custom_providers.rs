@@ -882,6 +882,125 @@ async fn a_custom_provider_that_cannot_be_reached_refuses_the_key_or_answers_unr
 }
 
 #[tokio::test]
+async fn a_custom_provider_that_refuses_says_whether_it_is_the_key_the_permission_or_the_account() {
+    let env = env().await;
+    let (app, owner) = (&env.app, &env.owner);
+    let body = |code: &str, said: &str| {
+        json!({ "error": { "message": said, "type": code, "code": code } }).to_string()
+    };
+    let (key_line, sign_in) = (
+        "ask an organization admin to check it under Providers.",
+        "an organization admin sets how it signs in under Providers.",
+    );
+    let account = "refused this request for billing or quota reasons; ask an organization admin to check the account there.".to_owned();
+    let not_listed = "did not list its models for billing reasons; check its account.";
+    for (id, status, code, said, keyed, keyless, listing, keyless_listing) in [
+        (
+            "login",
+            "401 Unauthorized",
+            "invalid_api_key",
+            "Upstream says no such key",
+            format!("refused this project's key; {key_line}"),
+            format!("asks for a key; {sign_in}"),
+            "refused this project's key; check it under Providers.",
+            "asks for a key; set how it signs in under Providers.",
+        ),
+        (
+            "permission",
+            "403 Forbidden",
+            "permission_denied",
+            "Upstream says not on this plan",
+            format!(
+                "doesn't allow this request with this project's key, for example for this model, plan or region; {key_line}"
+            ),
+            format!(
+                "doesn't allow this request, for example for this model or without a key; {sign_in}"
+            ),
+            "doesn't let this project's key list models; type the model id.",
+            "did not list its models; type the model id instead.",
+        ),
+        (
+            "credit",
+            "402 Payment Required",
+            "insufficient_credit",
+            "Upstream says you're out of credits",
+            account.clone(),
+            account.clone(),
+            not_listed,
+            not_listed,
+        ),
+        (
+            "quota",
+            "429 Too Many Requests",
+            "insufficient_quota",
+            "Upstream says the quota is used up",
+            account.clone(),
+            account.clone(),
+            not_listed,
+            not_listed,
+        ),
+    ] {
+        let (base, _) = serve(http_json(status, &body(code, said))).await;
+        for (auth, answer, offered) in [
+            ("bearer", &keyed, listing),
+            ("none", &keyless, keyless_listing),
+        ] {
+            let id = format!("{id}-{auth}");
+            provider(app, owner, &id, &base, "openai_chat", auth).await;
+            if auth == "bearer" {
+                key(app, owner, &id, LAB_SECRET).await;
+            }
+            add_model(
+                app,
+                owner,
+                &env.project,
+                custom_model(&id, "m", "openai_chat"),
+            )
+            .await
+            .expect_status(StatusCode::CREATED);
+            let model = format!("{id}/m");
+            for (path, anthropic, sent) in [
+                ("/v1/chat/completions", false, chat(&model, "hi")),
+                ("/v1/messages", true, messages(&model, "hi")),
+            ] {
+                let r = call(&env, path, Some(&env.key), anthropic, Some(sent)).await;
+                assert_eq!(
+                    r.status,
+                    StatusCode::BAD_GATEWAY,
+                    "{id} {path}: {}",
+                    r.text()
+                );
+                assert_eq!(
+                    error_message(&r),
+                    format!("The custom provider `{id}` {answer}"),
+                    "{path}"
+                );
+                assert!(!r.text().contains("Upstream says"), "{id}: {}", r.text());
+                let logged = env.outcomes().await.pop().unwrap();
+                assert!(
+                    format!("{:?}", logged.error_message).contains(said),
+                    "the request log keeps the provider's own words: {logged:?}"
+                );
+            }
+            let r = app
+                .get(
+                    &format!(
+                        "/orgs/{}/projects/{}/models/offered?provider={id}",
+                        owner.org_id, env.project
+                    ),
+                    &owner.cookie,
+                )
+                .await;
+            assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{id}: {:?}", r.body);
+            assert_eq!(
+                r.body["error"]["message"],
+                format!("The custom provider `{id}` {offered}")
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn another_organization_can_neither_see_nor_call_a_custom_provider_and_may_use_the_same_id() {
     let s = TestServices::start().await;
     let mock = MockProvider::start().await;
@@ -1410,6 +1529,8 @@ async fn a_custom_providers_model_listing_offers_model_ids_to_add() {
 enum Shape {
     OpenAi,
     Anthropic,
+    // Anthropic's form for a request with its headers, this listing in OpenAI's for any other.
+    Both(&'static str),
     Unlisted,
     Page,
 }
@@ -1440,6 +1561,13 @@ const OPENAI_MODELS: &str = r#"{"object":"list","data":[
 const ANTHROPIC_MODELS: &str = r#"{"data":[
     {"id":"lab-sonnet","type":"model","display_name":"Lab Sonnet","created_at":"2025-05-14T00:00:00Z","max_input_tokens":200000,"max_tokens":64000}],
     "has_more":false,"first_id":"lab-sonnet","last_id":"lab-sonnet"}"#;
+
+const BOTH_MODELS: &str = r#"{"data":[
+    {"id":"lab-chat","type":"model","display_name":"Lab Chat","created_at":"2025-05-14T00:00:00Z"},
+    {"id":"lab-embed","type":"model","display_name":"Lab Embed","created_at":"2025-05-14T00:00:00Z"},
+    {"id":"lab-image","type":"model","display_name":"Lab Image","created_at":"2025-05-14T00:00:00Z"},
+    {"id":"lab-sonnet","type":"model","display_name":"Lab Sonnet","created_at":"2025-05-14T00:00:00Z","max_input_tokens":200000,"max_tokens":64000}],
+    "has_more":false,"first_id":"lab-chat","last_id":"lab-sonnet"}"#;
 
 async fn lab_answer(
     lab: Lab,
@@ -1483,6 +1611,10 @@ async fn lab_answer(
         (M::GET, "/v1/models") => match lab.shape {
             Shape::OpenAi => (StatusCode::OK, json, OPENAI_MODELS.into()),
             Shape::Anthropic => (StatusCode::OK, json, ANTHROPIC_MODELS.into()),
+            Shape::Both(_) if headers.contains_key("anthropic-version") => {
+                (StatusCode::OK, json, BOTH_MODELS.into())
+            }
+            Shape::Both(openai) => (StatusCode::OK, json, openai.into()),
             Shape::Unlisted | Shape::Page => (StatusCode::NOT_FOUND, json, "{}".into()),
         },
         (M::POST, p) if lab.routes.contains(&p) => (
@@ -1665,6 +1797,100 @@ async fn kaeso_detects_anthropic_and_responses_servers_and_their_token_counting(
     assert_eq!(found.body["generation"], "openai_responses");
     assert_eq!(found.body["count_tokens"], "openai_responses");
     assert_eq!(found.body["embeddings"], Value::Null);
+}
+
+#[tokio::test]
+async fn a_gateway_that_lists_in_both_forms_gets_messages_unless_it_says_a_model_takes_only_chat() {
+    const SAYS_ONLY_CHAT: &str = r#"{"object":"list","data":[
+        {"id":"lab-chat","object":"model","created":1,"owned_by":"lab","context_length":400000,"supported_endpoint_types":["openai","openai-response"]},
+        {"id":"lab-embed","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["embeddings"]},
+        {"id":"lab-sonnet","object":"model","created":1,"owned_by":"lab","context_length":1,"supported_endpoint_types":["anthropic","openai"]}]}"#;
+    const SAYS_BOTH: &str = r#"{"object":"list","data":[
+        {"id":"lab-chat","object":"model","created":1,"owned_by":"lab","context_length":400000,"supported_endpoint_types":["anthropic","openai"]},
+        {"id":"lab-embed","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["openai"]},
+        {"id":"lab-image","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["image-generation","openai"]},
+        {"id":"lab-unlisted","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["openai"]}]}"#;
+    const SAYS_NOTHING: &str = r#"{"object":"list","data":[
+        {"id":"lab-chat","object":"model","created":1,"owned_by":"lab","context_length":400000}]}"#;
+    const SAYS_EITHER: &str = r#"{"object":"list","data":[
+        {"id":"lab-chat","object":"model","created":1,"owned_by":"lab","context_length":400000,"supported_endpoint_types":["openai"]},
+        {"id":"lab-sonnet","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["anthropic"]}]}"#;
+    const BOTH_ROUTES: &[&str] = &["/v1/chat/completions", "/v1/messages"];
+    let s = TestServices::start().await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+
+    for (case, openai, routes, fixed, generation, auth) in [
+        (
+            "one takes only chat",
+            SAYS_ONLY_CHAT,
+            BOTH_ROUTES,
+            None,
+            "openai_chat",
+            "bearer",
+        ),
+        (
+            "all take both",
+            SAYS_BOTH,
+            BOTH_ROUTES,
+            None,
+            "anthropic_messages",
+            "x_api_key",
+        ),
+        (
+            "it doesn't say",
+            SAYS_NOTHING,
+            BOTH_ROUTES,
+            None,
+            "anthropic_messages",
+            "x_api_key",
+        ),
+        (
+            "no format fits all",
+            SAYS_EITHER,
+            BOTH_ROUTES,
+            None,
+            "anthropic_messages",
+            "x_api_key",
+        ),
+        (
+            "it has no chat",
+            SAYS_ONLY_CHAT,
+            &["/v1/messages"],
+            None,
+            "anthropic_messages",
+            "x_api_key",
+        ),
+        (
+            "the format is given",
+            SAYS_ONLY_CHAT,
+            BOTH_ROUTES,
+            Some("anthropic_messages"),
+            "anthropic_messages",
+            "x_api_key",
+        ),
+    ] {
+        let (host, _) = lab(Shape::Both(openai), Takes::Either, routes).await;
+        let mut body = json!({ "base_url": format!("http://{host}"), "key": LAB_SECRET });
+        if let Some(g) = fixed {
+            body["generation"] = json!(g);
+        }
+        let found = detect(&app, &owner, body)
+            .await
+            .expect_status(StatusCode::OK);
+        assert_eq!(found.body["generation"], generation, "{case}");
+        assert_eq!(found.body["auth"], auth, "{case}");
+        assert_eq!(
+            found.body["models"],
+            json!([
+                { "model_id": "lab-chat", "context_limit": 400000, "output_limit": null },
+                { "model_id": "lab-embed", "context_limit": null, "output_limit": null },
+                { "model_id": "lab-image", "context_limit": null, "output_limit": null },
+                { "model_id": "lab-sonnet", "context_limit": 200000, "output_limit": 64000 },
+            ]),
+            "{case}: each limit from the form that names it, Anthropic's first"
+        );
+    }
 }
 
 #[tokio::test]
