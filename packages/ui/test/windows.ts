@@ -1,10 +1,13 @@
+/** The function of the page that hears of a window off its place; a test puts it there. */
+export const OFF_PLACE = "kaesoWindowOffPlace";
+
 // A string, so that browser tests which compile without the DOM's types can share it.
 /**
- * Looks at every dialog, question, step and search a page opens and calls `tell` (the name of a function of the page) with one
- * that is more than a pixel off its place: the middle of the window, or on a phone the foot of the screen. Until somebody
- * presses or types in it: from then on its head holds still while it grows.
+ * Looks at every dialog, question, step and search a page opens and tells `OFF_PLACE` of one that is more than a pixel off its
+ * place: the middle of the window, or on a phone the foot of the screen. Until somebody presses or types in it: from then on
+ * its head holds still while it grows.
  */
-export const watchWindows = (tell: string): string => `(() => {
+export const WATCH_WINDOWS = `(() => {
   const WINDOWS = ".dialog-limits[data-open], .palette-room[data-open]";
   const phone = matchMedia("(pointer: coarse) and (max-width: 639px)");
   const inUse = new WeakSet();
@@ -28,7 +31,7 @@ export const watchWindows = (tell: string): string => `(() => {
       if (off && before.get(el) === at) {
         inUse.add(el);
         const name = document.getElementById(el.getAttribute("aria-labelledby") ?? "")?.textContent ?? el.getAttribute("aria-label");
-        globalThis[${JSON.stringify(tell)}]?.("the window “" + name + "” is " + x + "px beside the middle and " + (phone.matches ? under + "px over the foot" : y + "px below the middle") + " of " + innerWidth + " × " + innerHeight);
+        globalThis.${OFF_PLACE}?.("the window “" + name + "” is " + x + "px beside the middle and " + (phone.matches ? under + "px over the foot" : y + "px below the middle") + " of " + innerWidth + " × " + innerHeight);
       }
       before.set(el, at);
     }

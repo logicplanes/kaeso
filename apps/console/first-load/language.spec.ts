@@ -64,7 +64,11 @@ async function visit(browser: Browser, answers: Answers, { locale, known, files 
 
 // The browser's language changes while the console is open.
 const changeTo = (tab: Page, locale: string) =>
-  tab.evaluate(`Object.defineProperty(navigator, "languages", { configurable: true, get: () => ["${locale}"] }); dispatchEvent(new Event("languagechange"));`);
+  tab.evaluate((to) => {
+    const page = globalThis as unknown as { navigator: object; dispatchEvent(event: Event): boolean };
+    Object.defineProperty(page.navigator, "languages", { configurable: true, get: () => [to] });
+    page.dispatchEvent(new Event("languagechange"));
+  }, locale);
 const press = (tab: Page, name: string) => tab.locator(`a[href="${org}/${name}"]`).first().click();
 // A pair stays in the list, so waiting for the last one lets no wrong one pass.
 const pairs = (tab: Page) => tab.evaluate<string[]>("window.pairs");
