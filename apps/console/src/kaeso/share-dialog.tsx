@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, CopyButton, Dialog, List, Section, StepDialog, icons } from "@logicplanes/kaeso-ui";
+import { Button, CopyButton, Dialog, List, Section, StepDialog, Text, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SharedLinkSecret, SharedLinkUpdate, SharedLinkView, SharedView } from "~/api/generated/types";
 import { sharedLinksKey, sharedLinksQuery, sharePreviewQuery } from "~/api/queries/shared-links";
@@ -44,6 +44,7 @@ export default function ShareDialog({
 }) {
   const session = useSession();
   const phone = usePhone();
+  const readOnly = useId();
   const picture = useMembership(org)?.org_avatar_url ?? undefined;
   const days = Math.min(LONGEST, daysBetween(target.from, target.to).length);
   const about = {
@@ -91,7 +92,7 @@ export default function ShareDialog({
   });
   // The same choices are the same link: pressing again, or sending it after copying it, makes no second one.
   const address = () => (made?.of === now ? Promise.resolve(made.url) : create.mutateAsync().then((r) => r.url));
-  const ready = !!title.trim() && !create.isPending;
+  const ready = !session.demo && !!title.trim() && !create.isPending;
   const copy = () => {
     const url = address();
     void copyLater(url).then(
@@ -211,16 +212,22 @@ export default function ShareDialog({
                 )}
               </div>
             ),
-            footerStart: (
-              <>
-                <Button variant="quiet" leadingIcon={icons.mail} disabled={!ready} onClick={mail}>
-                  {t("kaeso.share.mail", "Email")}
-                </Button>
-                {typeof navigator.share === "function" && (
-                  <Button variant="quiet" icon={icons.upload} aria-label={t("kaeso.share.send", "Send with another app")} disabled={!ready} onClick={send} />
-                )}
-              </>
-            ),
+            footerStart:
+              // A demo makes no links: it says so where the ways to send one would stand.
+              session.demo ? (
+                <Text variant="small" tone="secondary" id={readOnly} className="min-w-0 text-balance">
+                  {t("kaeso.share.demo", "This demo is read-only; install Kaeso to share a page")}
+                </Text>
+              ) : (
+                <>
+                  <Button variant="quiet" leadingIcon={icons.mail} disabled={!ready} onClick={mail}>
+                    {t("kaeso.share.mail", "Email")}
+                  </Button>
+                  {typeof navigator.share === "function" && (
+                    <Button variant="quiet" icon={icons.upload} aria-label={t("kaeso.share.send", "Send with another app")} disabled={!ready} onClick={send} />
+                  )}
+                </>
+              ),
             actions: (
               // Behind the empty place the dialog keeps for its own two answers, which would push it from the edge.
               <Button
@@ -228,8 +235,9 @@ export default function ShareDialog({
                 variant="primary"
                 leadingIcon={copied ? icons.check : icons.alias}
                 loading={create.isPending}
-                disabled={!title.trim()}
-                {...(title.trim() ? {} : { disabledReason: t("kaeso.share.nameIt", "Give the link a title") })}
+                disabled={session.demo || !title.trim()}
+                aria-describedby={session.demo ? readOnly : undefined}
+                {...(session.demo || title.trim() ? {} : { disabledReason: t("kaeso.share.nameIt", "Give the link a title") })}
                 reserveLabels={[t("kaeso.share.copy", "Copy link"), t("kaeso.share.linkCopied", "Link copied")]}
                 onClick={copy}
               >

@@ -631,6 +631,7 @@
   "kaeso.share.csv": "Download as CSV",
   "kaeso.share.dark": "Show it in the dark",
   "kaeso.share.dearestDay": "The most was spent on {day}: {amount}.",
+  "kaeso.share.demo": "This demo is read-only; install Kaeso to share a page",
   "kaeso.share.edit": "Change",
   "kaeso.share.expired": "This link has expired",
   "kaeso.share.expiredHint": "It worked for a set time, which is over. Ask whoever sent it to you for a new one.",

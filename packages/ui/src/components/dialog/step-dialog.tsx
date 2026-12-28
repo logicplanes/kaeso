@@ -1,6 +1,6 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../button/button.js";
-import { Dialog, DialogPage, KAESO_DIALOG_VARIANTS, PageSlots, QuietTitle, type UnsavedQuestion } from "./dialog.js";
+import { DIALOG_LG, DIALOG_MD, DIALOG_SM, Dialog, DialogPage, type KAESO_DIALOG_VARIANTS, PageSlots, QuietTitle, type UnsavedQuestion } from "./dialog.js";
 import { pageSlot, usePages } from "./pages.js";
 import { focusDialogSection } from "./focus.js";
 import { DIALOG_ANSWERS, refusal, useRefused } from "./foot.js";
@@ -9,9 +9,9 @@ import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_STEP_DIALOG_VARIANTS = {
   size: {
-    sm: { classes: KAESO_DIALOG_VARIANTS.size.sm.classes, description: "440px: most tasks in a few steps (default)" },
-    md: { classes: KAESO_DIALOG_VARIANTS.size.md.classes, description: "560px: steps with longer forms" },
-    lg: { classes: KAESO_DIALOG_VARIANTS.size.lg.classes, description: "720px: steps with two columns or previews" },
+    sm: { classes: DIALOG_SM, description: "440px: most tasks in a few steps (default)" },
+    md: { classes: DIALOG_MD, description: "560px: steps with longer forms" },
+    lg: { classes: DIALOG_LG, description: "720px: steps with two columns or previews" },
   },
   tone: {
     default: { classes: "", description: "The last step's button is primary (default)" },

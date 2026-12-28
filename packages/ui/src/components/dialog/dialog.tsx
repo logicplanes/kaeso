@@ -38,11 +38,16 @@ import { useArrives } from "../../hooks/use-arrives.js";
 import { useLastLook } from "../../utils/last-look.js";
 import { usePhoneLayer } from "../../utils/phone-layer.js";
 
+// By name, as a table that reads another table's classes keeps both in every bundle, used or not.
+export const DIALOG_SM = "w-440";
+export const DIALOG_MD = "w-560";
+export const DIALOG_LG = "w-720";
+
 export const KAESO_DIALOG_VARIANTS = {
   size: {
-    sm: { classes: "w-440", description: "440px: confirmations, short forms" },
-    md: { classes: "w-560", description: "560px: forms (default)" },
-    lg: { classes: "w-720", description: "720px: two columns, previews" },
+    sm: { classes: DIALOG_SM, description: "440px: confirmations, short forms" },
+    md: { classes: DIALOG_MD, description: "560px: forms (default)" },
+    lg: { classes: DIALOG_LG, description: "720px: two columns, previews" },
   },
   tone: {
     default: { classes: "", description: "The button that `submitLabel` names is primary (default)" },
