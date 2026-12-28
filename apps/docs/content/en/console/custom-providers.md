@@ -4,7 +4,7 @@ description: Add a server of your own, such as a self-hosted vLLM or an internal
 order: 18
 ---
 
-A custom provider is a server your organization adds itself, such as a self-hosted vLLM, Ollama, LM Studio, TGI or SGLang, or an internal proxy. Kaeso calls it in an API format it already translates. Apps reach its models like those of any [supported provider](../concepts/supported-providers.md), from any format and with the same rules.
+A custom provider is a server your organization adds itself, such as a self-hosted vLLM, Ollama, LM Studio, TGI or SGLang, or an internal proxy. Kaeso calls it in the API formats it already translates. Apps reach its models like those of any [supported provider](../concepts/supported-providers.md), from any format and with the same rules.
 
 ## Add a custom provider
 
@@ -12,7 +12,7 @@ A custom provider is a server your organization adds itself, such as a self-host
 2. Choose what runs the server, such as **vLLM**, **Ollama** or **LM Studio** ([server software](model-servers.md#server-software)), or **Other server or proxy**.
 3. Enter the server's **Base URL**, such as `https://vllm.example.com/v1`, and its **API key**. Leave the key empty for a server that takes none.
 4. Choose **Detect settings**. Kaeso asks the server how to call it ([what Kaeso detects](#what-kaeso-detects)).
-5. Check what Kaeso found: the **Name**, the **Id**, the **Base URL**, the **Server**, the **API format**, whether it **Also serves embeddings** or **Counts tokens**, and how it takes its **Key**. Change anything that's wrong.
+5. Check what Kaeso found: the **Name**, the **Id**, the **Base URL**, the **Server**, the **API format** and **Other API formats**, whether it **Also serves embeddings** or **Counts tokens**, and how it takes its **Key**. Change anything that's wrong.
 6. Choose **Add custom provider**. Kaeso checks the settings you changed with the server, then adds the provider and saves the key as its provider key.
 
 Without the right **Add provider keys**, Kaeso uses the key only to detect the settings; someone with the right adds it under **Provider keys** ([provider keys](provider-keys.md)). Last, add the provider's models to a project ([add its models](#add-its-models)).
@@ -29,6 +29,7 @@ Kaeso finds the settings with requests that cost nothing. It asks the server's m
 | --- | --- |
 | Key | The style the model listing accepts; a listing in Anthropic's form prefers `x-api-key`. Without a key, **No key**. |
 | API format | The listing's form and the path that answers: `/v1/chat/completions`, `/v1/responses` or `/v1/messages`. A server with Chat Completions gets it, even when it also has Responses. A server that lists its models in Anthropic's form gets Messages. It gets Chat Completions when that path answers and its listing in OpenAI's form says, in `supported_endpoint_types`, that some of the models take only Chat Completions and none only Messages. |
+| Other API formats | Which of the other paths answer with the same key. When some refuse `x-api-key` and more of them take `Authorization: Bearer`, Kaeso uses that for all. |
 | Also serves embeddings | Whether `/v1/embeddings` answers. |
 | Counts tokens | Whether `/v1/responses/input_tokens` or `/v1/messages/count_tokens` answers, for Responses and Messages. |
 | Server | Only for **Other server or proxy**: the owner the model listing names, such as `vllm` or `sglang`, the `server` header, such as llama.cpp's, or a GET that costs nothing to an endpoint of the software's own: `/api/version` for Ollama, `/info` for Text Generation Inference and `/version` for LocalAI. Without a match, **Other server or proxy**. |
@@ -46,12 +47,22 @@ Kaeso picks the format it detects. When you change it, choose the format your se
 | A server or proxy with OpenAI's `POST /v1/responses` | OpenAI Responses |
 | A server or proxy with Anthropic's `POST /v1/messages` | Anthropic Messages |
 
-A custom provider has one API format for generation, and all its models are called in it. Add a gateway that serves several formats once for each format you need, with the same base URL and key. For example, add one with Anthropic Messages for its Claude models and one with OpenAI Chat Completions for the others.
+A server can answer in more than one format ([a gateway with several formats](#a-gateway-with-several-formats)). Besides the formats, you say what else it serves:
 
 - **Also serves embeddings.** On when the server answers `POST /v1/embeddings` in OpenAI's format. Its embeddings models then serve `/v1/embeddings`.
-- **Counts tokens.** Only Responses and Messages have an endpoint for token counts, `/v1/responses/input_tokens` and `/v1/messages/count_tokens`. Keep it on only when your server answers it. Otherwise Kaeso answers count requests for its models with its own estimate ([token counts](../concepts/providers.md)).
+- **Counts tokens.** Only Responses and Messages have an endpoint for token counts, `/v1/responses/input_tokens` and `/v1/messages/count_tokens`. Keep it on only when your server answers it. With several formats, each has a switch of its own. While it's off, Kaeso answers count requests for its models with its own estimate ([token counts](../concepts/providers.md)).
 
 For **Other server or proxy**, Kaeso speaks the plain format. It knows how each built-in provider differs from its format, such as fields Mistral refuses, but it can't know that of your server. A field your server doesn't take comes back as your server's own error. For the software Kaeso knows, it adapts requests as it does for a built-in provider ([server software](model-servers.md#server-software)). A field the format can't carry is refused as for any provider ([what Kaeso refuses](../concepts/format-translation.md#what-kaeso-refuses)).
+
+### A gateway with several formats
+
+A gateway often answers in more than one format, such as Anthropic Messages for its Claude models and OpenAI Chat Completions for the others. Tick the others under **Other API formats**. All formats share the base URL and the way the key is sent, so a server that takes its key in another way for one of them needs a second custom provider for that one.
+
+Each model says under **Sends as** which format Kaeso sends it in, whatever format the app uses. A model you add starts with the provider's **API format**. When the provider's list says in `supported_endpoint_types` which formats a model takes, it starts with one of those: Claude models with Anthropic Messages, the others with the first the provider has.
+
+When you choose another **API format**, the models that were sent in the old one move to the new one, in every project, and the audit log says how many. If the new one was ticked under **Other API formats**, the old one takes its place there and no model moves.
+
+To turn off one of the **Other API formats**, first change the models that are sent in it. Until then, Kaeso refuses the change and names one of them.
 
 ## Media APIs
 
@@ -198,7 +209,7 @@ Adding a provider at such an address fails with "`base_url` points to an address
 
 ## Change or delete a custom provider
 
-Choose a provider to open its sheet: its server, base URL, API format, how its key is sent, what else it serves and how many keys and models it has. A provider's menu has **Edit** and **Delete**. Editing changes everything but the id. A new base URL, key style or format resets the [availability](models-and-aliases.md#availability) of its models to **Not checked**. Before a provider can take **No key**, delete its keys.
+Choose a provider to open its sheet: its server, base URL, API formats, how its key is sent, what else it serves and how many keys and models it has. A provider's menu has **Edit** and **Delete**. Editing changes everything but the id. A new base URL, key style or format resets the [availability](models-and-aliases.md#availability) of its models to **Not checked**. Before a provider can take **No key**, delete its keys.
 
 Deleting a provider also deletes its provider keys and its models in every project's catalogue, with their aliases. Requests for those models fail from then on. The dialog says how many keys and models in how many projects go, and the audit log keeps what was removed.
 

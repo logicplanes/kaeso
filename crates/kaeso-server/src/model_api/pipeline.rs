@@ -5721,6 +5721,7 @@ mod tests {
                 generation: DialectId::OpenAiChat,
                 embeddings: None,
                 count_tokens: None,
+                more_formats: Vec::new(),
                 server: None,
                 media: vec![MediaApi::Decisions],
                 decisions: Some(DecisionsApi {
@@ -5884,6 +5885,7 @@ mod tests {
                 generation: DialectId::OpenAiChat,
                 embeddings: None,
                 count_tokens: None,
+                more_formats: Vec::new(),
                 server: None,
                 media: Vec::new(),
                 decisions: None,

@@ -4,7 +4,7 @@ description: 将您自己的服务器，例如自托管的 vLLM 或内部代理�
 order: 18
 ---
 
-自定义服务商是组织自行添加的服务器，例如自托管的 vLLM、Ollama、LM Studio、TGI 或 SGLang，或者内部代理。Kaeso 以它已支持翻译的某种 API 格式调用该服务器。应用调用其模型的方式与调用任何[支持的服务商](../concepts/supported-providers.md)相同，可使用任意格式，并遵循相同的规则。
+自定义服务商是组织自行添加的服务器，例如自托管的 vLLM、Ollama、LM Studio、TGI 或 SGLang，或者内部代理。Kaeso 以它已支持翻译的 API 格式调用该服务器。应用调用其模型的方式与调用任何[支持的服务商](../concepts/supported-providers.md)相同，可使用任意格式，并遵循相同的规则。
 
 ## 添加自定义服务商
 
@@ -12,7 +12,7 @@ order: 18
 2. 选择服务器运行的软件，例如 **vLLM**、**Ollama** 或 **LM Studio**（[服务器软件](model-servers.md#服务器软件)），或选择**其他服务器或代理**。
 3. 填写服务器的**基础 URL**，例如 `https://vllm.example.com/v1`，以及它的 **API 密钥**。服务器不使用密钥时，请将密钥留空。
 4. 选择**检测设置**。Kaeso 会向服务器询问如何调用它（[Kaeso 检测的内容](#kaeso-检测的内容)）。
-5. 检查 Kaeso 检测到的内容：**名称**、**ID**、**基础 URL**、**服务器**、**API 格式**、它是否**同时提供嵌入**或**支持 Token 计数**，以及它接收**密钥**的方式。修改不正确的内容。
+5. 检查 Kaeso 检测到的内容：**名称**、**ID**、**基础 URL**、**服务器**、**API 格式**和**其他 API 格式**、它是否**同时提供嵌入**或**支持 Token 计数**，以及它接收**密钥**的方式。修改不正确的内容。
 6. 选择**添加自定义服务商**。Kaeso 会先向服务器核实您修改过的设置，然后添加该服务商，并将密钥保存为它的服务商密钥。
 
 如果没有**添加服务商密钥**权限，Kaeso 只用该密钥检测设置；拥有该权限的人可以在**服务商密钥**中添加它（[服务商密钥](provider-keys.md)）。最后将该服务商的模型添加到项目中（[添加其模型](#添加其模型)）。
@@ -29,6 +29,7 @@ Kaeso 使用不产生费用的请求来查找设置。它查询服务器的模�
 | --- | --- |
 | 密钥 | 模型列表接受的方式；Anthropic 形式的列表优先使用 `x-api-key`。没有密钥时为**不使用密钥**。 |
 | API 格式 | 列表的形式以及有响应的路径：`/v1/chat/completions`、`/v1/responses` 或 `/v1/messages`。提供 Chat Completions 的服务器会使用它，即使它也提供 Responses。以 Anthropic 形式列出模型的服务器使用 Messages。如果 Chat Completions 的路径有响应，且它的 OpenAI 形式列表在 `supported_endpoint_types` 中表明部分模型只接受 Chat Completions、没有模型只接受 Messages，则使用 Chat Completions。 |
+| 其他 API 格式 | 其余路径中哪些以同一密钥有响应。如果其中一些拒绝 `x-api-key`，而接受 `Authorization: Bearer` 的更多，则 Kaeso 对所有格式都使用后者。 |
 | 同时提供嵌入 | `/v1/embeddings` 是否有响应。 |
 | 支持 Token 计数 | 对于 Responses 和 Messages，`/v1/responses/input_tokens` 或 `/v1/messages/count_tokens` 是否有响应。 |
 | 服务器 | 仅限**其他服务器或代理**：模型列表给出的所有者，例如 `vllm` 或 `sglang`；`server` 响应头，例如 llama.cpp 的；或对软件自身端点发送的免费 GET 请求：Ollama 为 `/api/version`，Text Generation Inference 为 `/info`，LocalAI 为 `/version`。没有匹配时为**其他服务器或代理**。 |
@@ -46,12 +47,22 @@ Kaeso 会选择它检测到的格式。如需修改，请选择您的服务器�
 | 提供 OpenAI `POST /v1/responses` 的服务器或代理 | OpenAI Responses |
 | 提供 Anthropic `POST /v1/messages` 的服务器或代理 | Anthropic Messages |
 
-一个自定义服务商只有一种生成用的 API 格式，它的所有模型都以该格式调用。对于提供多种格式的网关，请为所需的每种格式各添加一次，使用相同的基础 URL 和密钥：例如一个用 Anthropic Messages 调用其 Claude 模型，另一个用 OpenAI Chat Completions 调用其余模型。
+服务器可以支持不止一种格式（[提供多种格式的网关](#提供多种格式的网关)）。除格式外，您还需指定它提供的其他功能：
 
 - **同时提供嵌入。** 当服务器以 OpenAI 的格式响应 `POST /v1/embeddings` 时开启。它的嵌入模型随后为 `/v1/embeddings` 提供服务。
-- **支持 Token 计数。** 只有 Responses 和 Messages 提供 Token 计数端点，即 `/v1/responses/input_tokens` 和 `/v1/messages/count_tokens`。仅当您的服务器能响应该端点时才保持开启。否则 Kaeso 会以自己的估算回答其模型的计数请求（[Token 计数](../concepts/providers.md)）。
+- **支持 Token 计数。** 只有 Responses 和 Messages 提供 Token 计数端点，即 `/v1/responses/input_tokens` 和 `/v1/messages/count_tokens`。仅当您的服务器能响应该端点时才保持开启。提供多种格式时，每种格式都有自己的开关。关闭时，Kaeso 会以自己的估算回答其模型的计数请求（[Token 计数](../concepts/providers.md)）。
 
 对于**其他服务器或代理**，Kaeso 使用原样的格式通信。它知道每个内置服务商与其格式的差异，例如 Mistral 拒绝哪些字段，但无法得知您的服务器的差异。您的服务器不接受的字段，会以您的服务器自己的错误返回。对于 Kaeso 了解的软件，它会像对内置服务商一样调整请求（[服务器软件](model-servers.md#服务器软件)）。格式无法承载的字段，Kaeso 会像对任何服务商一样拒绝（[Kaeso 拒绝的内容](../concepts/format-translation.md#kaeso-拒绝的内容)）。
+
+### 提供多种格式的网关
+
+网关通常支持不止一种格式，例如以 Anthropic Messages 提供 Claude 模型，以 OpenAI Chat Completions 提供其余模型。请在**其他 API 格式**下勾选其余格式。所有格式共用基础 URL 和密钥发送方式，因此如果服务器对其中一种格式以不同方式接收密钥，则需要为该格式另外添加一个自定义服务商。
+
+每个模型在**发送格式**下指定 Kaeso 以哪种格式发送它，与应用使用的格式无关。您添加的模型默认使用服务商的 **API 格式**。如果服务商的列表在 `supported_endpoint_types` 中说明了模型接受哪些格式，则默认使用其中一种：Claude 模型使用 Anthropic Messages，其余模型使用服务商所具有的第一种。
+
+选择另一种 **API 格式**时，所有项目中以旧格式发送的模型都会改用新格式，审计日志会记录其数量。如果新格式之前已在**其他 API 格式**下勾选，则旧格式会取代它的位置，模型不会改动。
+
+要关闭**其他 API 格式**中的某一种，请先更改以该格式发送的模型；在此之前，Kaeso 会拒绝更改，并指出其中一个模型。
 
 ## 媒体 API
 
@@ -198,7 +209,7 @@ Kaeso 会在 DNS 解析之后检查每一次连接自定义服务商的地址，
 
 ## 修改或删除自定义服务商
 
-选择一个服务商即可打开其侧滑面板：其服务器、基础 URL、API 格式、密钥的发送方式、其他提供的功能，以及它有多少个密钥和模型。服务商的菜单中有**编辑**和**删除**。编辑可以修改 ID 之外的所有内容。新的基础 URL、密钥方式或格式会将其模型的[可用性](models-and-aliases.md#可用性)重置为**未检查**。要让服务商改为**不使用密钥**，请先删除它的密钥。
+选择一个服务商即可打开其侧滑面板：其服务器、基础 URL、各 API 格式、密钥的发送方式、其他提供的功能，以及它有多少个密钥和模型。服务商的菜单中有**编辑**和**删除**。编辑可以修改 ID 之外的所有内容。新的基础 URL、密钥方式或格式会将其模型的[可用性](models-and-aliases.md#可用性)重置为**未检查**。要让服务商改为**不使用密钥**，请先删除它的密钥。
 
 删除服务商也会删除它的服务商密钥，以及它在每个项目目录中的模型及其别名。此后对这些模型的请求都会失败。对话框会说明将删除多少个项目中的多少个密钥和模型，审计日志会保留被删除的内容。
 

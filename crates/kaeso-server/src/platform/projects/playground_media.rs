@@ -1019,6 +1019,7 @@ mod tests {
                     generation: DialectId::OpenAiChat,
                     embeddings: None,
                     count_tokens: None,
+                    more_formats: Vec::new(),
                     server: None,
                     media,
                     decisions,

@@ -30,6 +30,7 @@ function detected(overrides: Partial<CustomProviderDetection> = {}): CustomProvi
     id: "gpus-example-com",
     auth: "x_api_key",
     generation: "anthropic_messages",
+    more_formats: [],
     embeddings: null,
     count_tokens: "anthropic_messages",
     server: null,
@@ -46,6 +47,7 @@ function customProvider(overrides: Partial<CustomProviderView> = {}): CustomProv
     base_url: "https://vllm.example.com/",
     auth: "bearer",
     generation: "openai_chat",
+    more_formats: [],
     embeddings: null,
     count_tokens: null,
     server: null,
@@ -70,7 +72,7 @@ function listed(p: CustomProviderView): ProviderView {
     hides_built_in: p.hides_built_in ?? null,
     key_page: null,
     key_prefix: null,
-    dialects: [p.generation, ...(p.embeddings ? [p.embeddings] : [])],
+    dialects: [p.generation, ...p.more_formats.map((m) => m.format), ...(p.embeddings ? [p.embeddings] : [])],
     count_tokens: p.count_tokens ?? null,
     embeddings: p.embeddings ?? null,
     account: null,
@@ -490,6 +492,7 @@ describe("custom providers", () => {
         base_url: "https://gpus.example.com/",
         auth: "x_api_key",
         generation: "anthropic_messages",
+        more_formats: [],
         embeddings: null,
         count_tokens: "anthropic_messages",
         server: null,
@@ -534,6 +537,7 @@ describe("custom providers", () => {
       key: LAB_KEY,
       auth: "bearer",
       generation: "openai_responses",
+      more_formats: [],
       embeddings: "openai_embeddings",
       count_tokens: null,
       server: null,
@@ -546,6 +550,65 @@ describe("custom providers", () => {
     expect(await notifications().findByText("gpus.example.com added")).toBeInTheDocument();
     expect(requests("POST", DETECT)).toHaveLength(2);
     expect(requests("POST", LIST)[0]?.body).toMatchObject({ auth: "bearer", generation: "openai_chat", embeddings: "openai_embeddings" });
+  });
+
+  it("ticks every format the server answers, counts tokens per format and keeps the old one when the first changes", async () => {
+    signedIn();
+    withCustom([]);
+    const more_formats = [
+      { format: "openai_responses" as const, count_tokens: false },
+      { format: "anthropic_messages" as const, count_tokens: true },
+    ];
+    on("POST", DETECT, detected({ auth: "bearer", generation: "openai_chat", more_formats, count_tokens: null }));
+    on("POST", LIST, customProvider({ id: "gpus-example-com", name: "gpus.example.com" }));
+    on("POST", KEYS, {});
+    const { user } = await renderApp(PATH);
+
+    await user.click(await screen.findByRole("button", { name: "Add custom provider" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add custom provider" });
+    await pickSoftware(user, dialog);
+    await fill(user, within(dialog).getByRole("textbox", { name: "Base URL" }), "https://gpus.example.com");
+    await fill(user, within(dialog).getByLabelText("API key"), LAB_KEY);
+    await user.click(within(dialog).getByRole("button", { name: "Detect settings" }));
+
+    const others = within(await within(dialog).findByRole("group", { name: "Other API formats" }));
+    expect(others.getByRole("checkbox", { name: "OpenAI Responses" })).toBeChecked();
+    expect(others.getByRole("checkbox", { name: "Anthropic Messages" })).toBeChecked();
+    expect(within(dialog).getByRole("switch", { name: "Counts tokens in OpenAI Responses" })).not.toBeChecked();
+    expect(within(dialog).getByRole("switch", { name: "Counts tokens in Anthropic Messages" })).toBeChecked();
+    await user.click(others.getByRole("checkbox", { name: "OpenAI Responses" }));
+    expect(within(dialog).queryByRole("switch", { name: "Counts tokens in OpenAI Responses" })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("combobox", { name: "API format" }));
+    await user.click(await screen.findByRole("option", { name: "Anthropic Messages" }));
+    expect(others.getByRole("checkbox", { name: "OpenAI Chat Completions" })).toBeChecked();
+    expect(others.queryByRole("checkbox", { name: "Anthropic Messages" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Add custom provider" }));
+
+    expect(await notifications().findByText("gpus.example.com added")).toBeInTheDocument();
+    const sent = { generation: "anthropic_messages", count_tokens: "anthropic_messages", more_formats: [{ format: "openai_chat", count_tokens: false }] };
+    expect(requests("POST", DETECT).at(-1)?.body).toMatchObject(sent);
+    expect(requests("POST", LIST)[0]?.body).toMatchObject(sent);
+  });
+
+  it("names a provider's other formats in its sheet and says beside them which model still needs one", async () => {
+    signedIn();
+    withCustom([customProvider({ more_formats: [{ format: "anthropic_messages", count_tokens: true }] })]);
+    const refusal = "Keep `anthropic_messages`: 2 models are sent in it, such as `lab-sonnet`.";
+    on("PATCH", ONE, apiError(400, "invalid_request", refusal, { param: "more_formats" }));
+    const { user } = await renderApp(PATH);
+
+    await user.click(await within(await table()).findByText("Research vLLM"));
+    const sheet = await screen.findByRole("dialog", { name: "Research vLLM" });
+    expect(sheet).toHaveTextContent("Other API formatsAnthropic Messages");
+    expect(sheet).toHaveTextContent("Counts tokens");
+    await user.click(within(sheet).getByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Research vLLM" });
+    const others = within(dialog).getByRole("group", { name: "Other API formats" });
+    await user.click(within(others).getByRole("checkbox", { name: "Anthropic Messages" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(others).toHaveAccessibleDescription(/2 models are sent in it, such as `lab-sonnet`/));
+    expect(requests("PATCH", ONE)[0]?.body).toMatchObject({ generation: "openai_chat", more_formats: [], count_tokens: null });
   });
 
   it("lists the first models it found and takes a corrected address and token counting before adding", async () => {
@@ -578,6 +641,7 @@ describe("custom providers", () => {
       key: LAB_KEY,
       auth: "x_api_key",
       generation: "anthropic_messages",
+      more_formats: [],
       embeddings: null,
       count_tokens: null,
       server: null,
@@ -723,6 +787,7 @@ describe("custom providers", () => {
       base_url: "https://vllm.example.com/",
       auth: "bearer",
       generation: "openai_chat",
+      more_formats: [],
       embeddings: "openai_embeddings",
       count_tokens: null,
       server: null,
@@ -1196,6 +1261,37 @@ describe("a custom provider's models", () => {
       expect.objectContaining({ provider: "research-vllm", model_id: "lab/chat" }),
     ]);
     expect(requests("POST", "orgs/:org/projects/:project/models/batch")).toEqual([]);
+  });
+
+  it("starts a model in the format its list names, and one whose list says nothing in the provider's first", async () => {
+    signedIn();
+    projectData();
+    modelsApi({ models: [] });
+    const research = customProvider({ more_formats: [{ format: "anthropic_messages", count_tokens: false }] });
+    on("GET", "orgs/:org/providers", page([...providers, listed(research)]));
+    const offered = { catalogue_model_id: null, from_listing: [], prices_left_out: [] };
+    on("GET", "orgs/:org/projects/:project/models/offered", {
+      data: [
+        { ...offered, model_id: "lab/claude", detected: { egress_dialect: "anthropic_messages" } },
+        { ...offered, model_id: "lab/embed", detected: { egress_dialect: "openai_embeddings" } },
+      ],
+    });
+    const { user } = await renderApp(projectPath("models?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: /Add models/ });
+    await user.click(within(dialog).getByRole("button", { description: "Provider" }));
+    expect((await screen.findAllByRole("option"))[0]).toHaveAttribute("aria-posinset", "1");
+    await user.keyboard("Research vLLM");
+    await user.click(await screen.findByRole("option", { name: /^Research vLLM/ }));
+    await user.click(await within(dialog).findByRole("gridcell", { name: /lab\/claude/ }));
+
+    const custom = await findStep(/Add a model from Research vLLM/);
+    const format = () => within(custom).getByRole("combobox", { name: "Sends as" });
+    expect(format()).toHaveTextContent("Anthropic Messages");
+    const modelId = within(custom).getByRole("combobox", { name: "Model id" });
+    await user.clear(modelId);
+    // The provider serves no embeddings, so the format KPMR knows for the name isn't one it takes.
+    await user.type(modelId, "lab/embed");
+    expect(format()).toHaveTextContent("OpenAI Chat Completions");
   });
 
   it("falls back to typing an id when the provider lists nothing", async () => {

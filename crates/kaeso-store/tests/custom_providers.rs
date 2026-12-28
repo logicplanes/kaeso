@@ -37,6 +37,7 @@ async fn add_provider(pg: &sqlx::PgPool, org: Uuid, base_url: &str) -> bool {
                 generation: "openai_chat",
                 embeddings: None,
                 count_tokens: None,
+                more_formats: serde_json::json!([]),
                 server: None,
                 media: vec!["speech".into()],
                 decisions: None,
@@ -182,6 +183,40 @@ async fn the_table_refuses_what_the_gateway_would_never_write() {
 }
 
 #[tokio::test]
+async fn the_further_formats_of_a_custom_provider_are_stored_only_as_kaeso_writes_them() {
+    let s = TestServices::start().await;
+    kaeso_store::pg::migrate(&s.pg).await.unwrap();
+    let (org, _) = org_with_project(&s.pg, "Acme").await;
+    for (n, (more, stored)) in [
+        ("[]", true),
+        (
+            r#"[{"format":"openai_responses","count_tokens":true},{"format":"anthropic_messages","count_tokens":false}]"#,
+            true,
+        ),
+        (r#"[{"format":"openai_chat","count_tokens":true}]"#, false),
+        (r#"[{"format":"openai_embeddings","count_tokens":false}]"#, false),
+        (r#"{"format":"openai_chat","count_tokens":false}"#, false),
+        ("null", false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let r = sqlx::query(
+            "INSERT INTO custom_providers (id, org_id, provider, name, base_url, auth, generation, more_formats, created_by_kind) \
+             VALUES ($1, $2, $3, 'Lab', 'https://x.example.com', 'bearer', 'openai_chat', $4::jsonb, 'system')",
+        )
+        .bind(Uuid::now_v7())
+        .bind(org)
+        .bind(format!("lab-{n}"))
+        .bind(more)
+        .execute(&s.pg)
+        .await;
+        assert_eq!(r.is_ok(), stored, "{more}");
+    }
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn a_custom_providers_decisions_api_is_stored_and_read_back_only_in_a_shape_kaeso_writes() {
     use kaeso_core::providers::{DecisionsApi, DecisionsFormat, ImagePlacement, MediaApi};
     let s = TestServices::start().await;
@@ -202,6 +237,7 @@ async fn a_custom_providers_decisions_api_is_stored_and_read_back_only_in_a_shap
                     generation: "openai_chat",
                     embeddings: None,
                     count_tokens: None,
+                    more_formats: serde_json::json!([]),
                     server: None,
                     media: vec!["decisions".into()],
                     decisions: Some(decisions),

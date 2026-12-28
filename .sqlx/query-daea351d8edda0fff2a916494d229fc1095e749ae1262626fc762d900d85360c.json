@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, provider, name, base_url, auth, generation, embeddings, count_tokens, server, media, decisions, created_by_kind, created_by_id, created_at, updated_at, revision FROM custom_providers WHERE org_id = $1 ORDER BY provider",
+  "query": "SELECT c.id, c.org_id, c.provider, c.name, c.base_url, c.auth, c.generation, c.embeddings, c.count_tokens, c.more_formats, c.server, c.media, c.decisions, c.created_by_kind, c.created_by_id, c.created_at, c.updated_at, c.revision FROM custom_providers c JOIN projects p ON p.org_id = c.org_id WHERE p.id = $1 ORDER BY c.provider",
   "describe": {
     "columns": [
       {
@@ -104,6 +104,17 @@
       },
       {
         "ordinal": 9,
+        "name": "more_formats",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "custom_providers",
+            "name": "more_formats"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
         "name": "server",
         "type_info": "Text",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "media",
         "type_info": "TextArray",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "decisions",
         "type_info": "Jsonb",
         "origin": {
@@ -136,7 +147,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "created_by_kind",
         "type_info": "Text",
         "origin": {
@@ -147,7 +158,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "created_by_id",
         "type_info": "Uuid",
         "origin": {
@@ -158,7 +169,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -169,7 +180,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -180,7 +191,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "revision",
         "type_info": "Int8",
         "origin": {
@@ -206,6 +217,7 @@
       false,
       true,
       true,
+      false,
       true,
       false,
       true,
@@ -216,5 +228,5 @@
       false
     ]
   },
-  "hash": "b391bf3fb08eb6fb34f7339ca53fe5e44517693f53228a53803a44e4d40a2ad3"
+  "hash": "daea351d8edda0fff2a916494d229fc1095e749ae1262626fc762d900d85360c"
 }

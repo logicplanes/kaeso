@@ -267,9 +267,20 @@ pub enum Problem {
     Generation,
     Embeddings,
     CountTokens,
+    MoreFormats,
+    MoreFormatsCount,
     DecisionsPath,
     DecisionsMedia,
     DecisionsOff,
+}
+
+/// A format a custom provider generates in besides its `generation` one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MoreFormat {
+    pub format: DialectId,
+    /// Whether the provider counts tokens in it.
+    pub count_tokens: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -282,6 +293,8 @@ pub struct Draft {
     pub generation: DialectId,
     pub embeddings: Option<DialectId>,
     pub count_tokens: Option<DialectId>,
+    /// Formats a model can name as its own besides `generation`, which the others are sent in.
+    pub more_formats: Vec<MoreFormat>,
     pub server: Option<ServerKind>,
     pub media: Vec<MediaApi>,
     /// How the server takes decision requests, once `media` names [`MediaApi::Decisions`];
@@ -300,6 +313,7 @@ pub struct CustomProvider {
     generation: DialectId,
     embeddings: Option<DialectId>,
     count_tokens: Option<DialectId>,
+    more_formats: Vec<MoreFormat>,
     server: Option<ServerKind>,
     media: Vec<MediaApi>,
     decisions: Option<DecisionsApi>,
@@ -332,7 +346,11 @@ impl CustomProvider {
         {
             return Err(Problem::CountTokens);
         }
-        let dialects = std::iter::once(d.generation).chain(d.embeddings).collect();
+        let more_formats = more_formats(Some(d.generation), d.more_formats)?;
+        let dialects = std::iter::once(d.generation)
+            .chain(more_formats.iter().map(|m| m.format))
+            .chain(d.embeddings)
+            .collect();
         let mut media = d.media;
         media.sort_unstable();
         media.dedup();
@@ -354,6 +372,7 @@ impl CustomProvider {
             generation: d.generation,
             embeddings: d.embeddings,
             count_tokens: d.count_tokens,
+            more_formats,
             server: d.server,
             media,
             decisions,
@@ -393,6 +412,16 @@ impl CustomProvider {
         self.count_tokens
     }
 
+    /// The formats it generates in besides `generation`, in a fixed order.
+    pub fn more_formats(&self) -> &[MoreFormat] {
+        &self.more_formats
+    }
+
+    /// Every format it generates in, the one models without their own are sent in first.
+    pub fn generation_formats(&self) -> impl Iterator<Item = DialectId> + '_ {
+        std::iter::once(self.generation).chain(self.more_formats.iter().map(|m| m.format))
+    }
+
     pub fn dialects(&self) -> &[DialectId] {
         &self.dialects
     }
@@ -425,6 +454,7 @@ impl CustomProvider {
             generation: self.generation,
             embeddings: self.embeddings,
             count_tokens: self.count_tokens,
+            more_formats: self.more_formats.clone(),
             server: self.server,
             media: self.media.clone(),
             decisions: self.decisions.clone(),
@@ -449,7 +479,8 @@ impl From<CustomProvider> for Draft {
 impl Serialize for Draft {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
-        let mut out = s.serialize_struct("CustomProvider", 11)?;
+        let more = !self.more_formats.is_empty();
+        let mut out = s.serialize_struct("CustomProvider", if more { 12 } else { 11 })?;
         out.serialize_field("uuid", &self.uuid)?;
         out.serialize_field("id", &self.id)?;
         out.serialize_field("name", &self.name)?;
@@ -458,6 +489,12 @@ impl Serialize for Draft {
         out.serialize_field("generation", &self.generation)?;
         out.serialize_field("embeddings", &self.embeddings)?;
         out.serialize_field("count_tokens", &self.count_tokens)?;
+        // A release before this field refuses the whole value, so it only sees it where it's used.
+        if more {
+            out.serialize_field("more_formats", &self.more_formats)?;
+        } else {
+            out.skip_field("more_formats")?;
+        }
         out.serialize_field("server", &self.server)?;
         out.serialize_field("media", &self.media)?;
         out.serialize_field("decisions", &self.decisions)?;
@@ -479,6 +516,8 @@ impl<'de> Deserialize<'de> for Draft {
             embeddings: Option<DialectId>,
             count_tokens: Option<DialectId>,
             #[serde(default)]
+            more_formats: Vec<MoreFormat>,
+            #[serde(default)]
             server: Option<ServerKind>,
             #[serde(default)]
             media: Vec<MediaApi>,
@@ -495,11 +534,37 @@ impl<'de> Deserialize<'de> for Draft {
             generation: s.generation,
             embeddings: s.embeddings,
             count_tokens: s.count_tokens,
+            more_formats: s.more_formats,
             server: s.server,
             media: s.media,
             decisions: s.decisions,
         })
     }
+}
+
+/// The formats besides `generation`, each once and in one order. `generation` drops out instead of
+/// being refused, so changing it to one of them is a single change.
+pub fn more_formats(
+    generation: Option<DialectId>,
+    given: Vec<MoreFormat>,
+) -> Result<Vec<MoreFormat>, Problem> {
+    if given
+        .iter()
+        .any(|m| !GENERATION_DIALECTS.contains(&m.format))
+    {
+        return Err(Problem::MoreFormats);
+    }
+    if given
+        .iter()
+        .any(|m| m.count_tokens && !COUNTING_DIALECTS.contains(&m.format))
+    {
+        return Err(Problem::MoreFormatsCount);
+    }
+    Ok(GENERATION_DIALECTS
+        .iter()
+        .filter(|d| Some(**d) != generation)
+        .filter_map(|d| given.iter().find(|m| m.format == *d).copied())
+        .collect())
 }
 
 const API_PATHS: [&str; 9] = [
@@ -757,7 +822,7 @@ impl ProviderRef {
     }
 
     /// The built-in provider's own API for `dialect`, when it serves `model` there besides its
-    /// `generation` dialect; custom providers speak one generation dialect.
+    /// `generation` dialect; a custom provider's model is sent in the format its entry names.
     pub fn native(
         &self,
         dialect: DialectId,
@@ -792,6 +857,12 @@ impl ProviderRef {
     // and in a native dialect only where that dialect counts them; the others count in their
     // one format whatever a model is sent as.
     pub fn count_tokens_for(&self, dialect: DialectId) -> Option<DialectId> {
+        if let Some(more) = self
+            .custom()
+            .and_then(|c| c.more_formats.iter().find(|m| m.format == dialect))
+        {
+            return more.count_tokens.then_some(dialect);
+        }
         let built_in = self.built_in();
         if let Some(native) = built_in.and_then(|p| p.native.iter().find(|n| n.dialect == dialect))
         {
@@ -940,10 +1011,70 @@ mod tests {
             generation: DialectId::OpenAiChat,
             embeddings: None,
             count_tokens: None,
+            more_formats: Vec::new(),
             server: None,
             media: Vec::new(),
             decisions: None,
         }
+    }
+
+    #[test]
+    fn a_custom_provider_can_generate_in_more_formats_than_one_and_counts_tokens_in_each_that_does()
+    {
+        use DialectId::{AnthropicMessages, OpenAiChat, OpenAiEmbeddings, OpenAiResponses};
+        let more = |format, count_tokens| MoreFormat {
+            format,
+            count_tokens,
+        };
+        let mut d = draft("my-gateway", "https://gateway.example.com");
+        d.embeddings = Some(OpenAiEmbeddings);
+        d.more_formats = vec![
+            more(AnthropicMessages, true),
+            more(OpenAiResponses, false),
+            more(OpenAiChat, false),
+            more(AnthropicMessages, false),
+        ];
+        let p = CustomProvider::new(d.clone()).unwrap();
+        assert_eq!(
+            p.more_formats(),
+            [more(OpenAiResponses, false), more(AnthropicMessages, true)],
+            "each once, in one order, without `generation`"
+        );
+        assert_eq!(
+            p.dialects(),
+            [
+                OpenAiChat,
+                OpenAiResponses,
+                AnthropicMessages,
+                OpenAiEmbeddings
+            ]
+        );
+        let json = serde_json::to_value(&p).unwrap();
+        assert_eq!(serde_json::from_value::<CustomProvider>(json).unwrap(), p);
+        let r = ProviderRef::Custom(Arc::new(p));
+        assert_eq!(r.dialect_for("any"), OpenAiChat);
+        assert_eq!(r.count_tokens_for(OpenAiChat), None);
+        assert_eq!(r.count_tokens_for(OpenAiResponses), None);
+        assert_eq!(
+            r.count_tokens_for(AnthropicMessages),
+            Some(AnthropicMessages)
+        );
+
+        d.more_formats = vec![more(OpenAiChat, true)];
+        assert_eq!(
+            CustomProvider::new(d.clone()).unwrap_err(),
+            Problem::MoreFormatsCount
+        );
+        d.more_formats = vec![more(OpenAiEmbeddings, false)];
+        assert_eq!(CustomProvider::new(d).unwrap_err(), Problem::MoreFormats);
+
+        let one = CustomProvider::new(draft("my-vllm", "https://vllm.example.com")).unwrap();
+        let json = serde_json::to_value(&one).unwrap();
+        assert!(
+            json.get("more_formats").is_none(),
+            "an older release still reads a provider with one format"
+        );
+        assert_eq!(serde_json::from_value::<CustomProvider>(json).unwrap(), one);
     }
 
     #[test]

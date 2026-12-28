@@ -775,6 +775,14 @@ const messages = (): Rule[] => [
   rule("errors.customProvider.countTokens", () =>
     t("errors.customProvider.countTokens", "`count_tokens` must be `null` or the `generation` format, which must count tokens."),
   ),
+  rule("errors.customProvider.moreFormats", () =>
+    t("errors.customProvider.moreFormats", "`more_formats` can hold `openai_chat`, `openai_responses` and `anthropic_messages`."),
+  ),
+  rule("errors.customProvider.chatCounts", () => t("errors.customProvider.chatCounts", "`openai_chat` counts no tokens; set its `count_tokens` to `false`.")),
+  rule("errors.customProvider.formatUsedOnce", (v) => t("errors.customProvider.formatUsedOnce", "Keep `{format}`: the model `{model}` is sent in it.", v)),
+  rule("errors.customProvider.formatUsed", (v) =>
+    t("errors.customProvider.formatUsed", "Keep `{format}`: {models} models are sent in it, such as `{model}`.", v),
+  ),
   rule("errors.customProvider.decisionsPath", () =>
     t("errors.customProvider.decisionsPath", "`decisions.path` must be a path such as `/v1/systemone`, without a query or `..`."),
   ),
@@ -994,6 +1002,7 @@ const messages = (): Rule[] => [
     t("errors.customProvider.answered", "The server answered with status {status}; check that it runs and try again.", v),
   ),
   rule("errors.customProvider.noRoute", (v) => t("errors.customProvider.noRoute", "The server has no `{path}`; choose another API format.", v)),
+  rule("errors.customProvider.noMoreFormat", (v) => t("errors.customProvider.noMoreFormat", "The server has no `{path}`; turn that API format off.", v)),
   rule("errors.customProvider.noEmbeddings", () => t("errors.customProvider.noEmbeddings", "The server has no `/v1/embeddings`; turn embeddings off.")),
   rule("errors.customProvider.noCounting", (v) => t("errors.customProvider.noCounting", "The server has no `{path}`; turn token counting off.", v)),
   rule("errors.accountSignedOut", (v) => t("errors.accountSignedOut", "The {product} account of this project's provider key is signed out; sign in again.", v)),

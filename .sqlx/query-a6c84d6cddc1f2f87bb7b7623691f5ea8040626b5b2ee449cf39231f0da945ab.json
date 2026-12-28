@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE catalogue_models SET overrides = jsonb_set(overrides, '{egress_dialect}', to_jsonb($4::text)), availability = NULL, availability_checked_at = NULL, revision = revision + 1, updated_at = now() WHERE org_id = $1 AND provider = $2 AND overrides ->> 'egress_dialect' = $3 RETURNING project_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "catalogue_models",
+            "name": "project_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a6c84d6cddc1f2f87bb7b7623691f5ea8040626b5b2ee449cf39231f0da945ab"
+}

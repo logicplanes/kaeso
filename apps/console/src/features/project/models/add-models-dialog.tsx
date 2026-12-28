@@ -211,7 +211,8 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
 
   const ownDraft = (modelId: string) => {
     const m = detectedFor(modelId);
-    const draft = { ...start(m?.detected ?? {}), egress_dialect: dialects[0] ?? "" };
+    const format = dialects.find((d) => d === m?.detected.egress_dialect) ?? dialects[0] ?? "";
+    const draft = { ...start(m?.detected ?? {}), egress_dialect: format };
     return { draft, found: m && { names: m.from_listing ?? [], leftOut: m.prices_left_out ?? [], base: m.detected, start: draft } };
   };
   const typeOwn = (modelId: string) => {
