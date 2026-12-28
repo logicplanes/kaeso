@@ -146,6 +146,7 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
             aria-label={t("project.sources.title", "Sources")}
             items={items}
             loading={sources.isPending}
+            activeRowId={search.source}
             onOpen={(item) => setSearch({ source: item.id })}
             ghost={{ leading: true, meta: 1 }}
             empty={
@@ -161,7 +162,7 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
                   actions={
                     <>
                       {canAdd && (
-                        <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                        <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
                           {t("project.sources.add", "Add source")}
                         </Button>
                       )}
@@ -236,7 +237,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
     ? {
         size: "lg",
         title: t("project.sources.connect", "Connect {name}", { name: created.source.name }),
-        description: t("project.sources.connectHint", "Copy the key now, it's shown once; put these lines where they go, then use the client."),
+        description: t("project.sources.connectHint", "Put these lines where they go; the key is already in them."),
         footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: (
           <div className="flex flex-col gap-24">
@@ -283,7 +284,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
                 onValueChange={(v) => setKind(v as SourceKindView)}
               >
                 {SOURCE_KINDS.map((k) => (
-                  <Radio key={k} value={k} label={<SourceBadge kind={k} withName />} description={kindHint(k)} />
+                  <Radio key={k} value={k} label={<SourceBadge kind={k} withName className="align-top" />} description={kindHint(k)} />
                 ))}
               </RadioGroup>
             ),

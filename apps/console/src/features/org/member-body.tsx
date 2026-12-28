@@ -84,7 +84,11 @@ export function MemberBody({ org, userId, onClose }: { org: string; userId: stri
         size="md"
         icon={icons.members}
         title={gone ? t("org.member.gone", "This member doesn't exist or was removed.") : t("org.member.unavailable", "This member can't be shown right now.")}
-        actions={<Button onClick={onClose}>{t("org.member.back", "Back to members")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("org.member.back", "Back to members")}
+          </Button>
+        }
       />
     );
   }

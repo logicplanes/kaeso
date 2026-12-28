@@ -9,16 +9,18 @@ import {
   Code,
   Collapsible,
   Combobox,
+  Field,
   Input,
   KeyValue,
   Menu,
+  NumberInput,
   Segmented,
   Select,
   Text,
   Textarea,
   icons,
 } from "@logicplanes/kaeso-ui";
-import { FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
+import { FlowCanvas } from "@logicplanes/kaeso-ui/flow-canvas";
 import { retriesLabel } from "../../settings/retries-row";
 import { ModelPicker, type ModelPickerOption, type ModelPickerProvider } from "@logicplanes/kaeso-ui/playground";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
@@ -226,7 +228,7 @@ function RemoveMenu({ ctx, step }: { ctx: InspectorContext; step: DraftStep }) {
 export function ModelPanel({ ctx, step }: { ctx: InspectorContext; step: DraftModel }) {
   const set = (change: Partial<DraftModel>, coalesce?: string) => update(ctx, step, (s) => ({ ...s, ...change }), coalesce);
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.model()}
       description={t("models.route.modelHint", "Calls a model; when it fails as checked below, its fallback takes over.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -245,28 +247,30 @@ export function ModelPanel({ ctx, step }: { ctx: InspectorContext; step: DraftMo
         disabled={ctx.readOnly}
         error={fieldError(ctx, step.id, "model")}
       />
-      <CheckboxGroup
-        aria-label={t("models.route.fallsBackWhen", "Falls back when")}
-        value={step.fall_back_on}
-        disabled={ctx.readOnly}
-        onValueChange={(v) => set({ fall_back_on: FAILURES.filter((f) => v.includes(f)) })}
-      >
-        <Text variant="small" weight="medium">
-          {t("models.route.fallsBackWhen", "Falls back when")}
-        </Text>
-        {FAILURES.map((f: RouteFailure) => (
-          <Checkbox key={f} value={f} label={failureLabel[f]()} description={failureHint[f]()} disabled={ctx.readOnly} />
-        ))}
-      </CheckboxGroup>
+      <Field label={t("models.route.fallsBackWhen", "Falls back when")}>
+        <CheckboxGroup
+          aria-label={t("models.route.fallsBackWhen", "Falls back when")}
+          value={step.fall_back_on}
+          disabled={ctx.readOnly}
+          onValueChange={(v) => set({ fall_back_on: FAILURES.filter((f) => v.includes(f)) })}
+        >
+          {FAILURES.map((f: RouteFailure) => (
+            <Checkbox key={f} value={f} label={failureLabel[f]()} description={failureHint[f]()} disabled={ctx.readOnly} />
+          ))}
+        </CheckboxGroup>
+      </Field>
       {!step.fallback && !ctx.readOnly && (
         <Button variant="secondary" leadingIcon={icons.add} onClick={() => ctx.onAddFallback(step.id)}>
           {t("models.route.addFallbackModel", "Add a fallback model")}
         </Button>
       )}
-      <Input
+      <NumberInput
         label={t("models.route.timeout", "Timeout in seconds")}
         description={t("models.route.timeoutHint", "How long to wait for the first byte before falling back; empty uses the model's.")}
-        inputMode="numeric"
+        integer
+        hideStepper
+        align="start"
+        min="0"
         optional
         disabled={ctx.readOnly}
         value={step.timeout_seconds === null ? "" : String(step.timeout_seconds)}
@@ -277,10 +281,7 @@ export function ModelPanel({ ctx, step }: { ctx: InspectorContext; step: DraftMo
             ? t("models.route.timeoutRange", "Enter 1 to 3600 seconds.")
             : undefined)
         }
-        onChange={(e) => {
-          const text = e.target.value.replace(/[^\d]/g, "");
-          set({ timeout_seconds: text === "" ? null : Number(text) }, `timeout:${step.id}`);
-        }}
+        onValueChange={(v) => set({ timeout_seconds: v === "" ? null : Number(v) }, `timeout:${step.id}`)}
       />
       <Select
         label={t("models.route.retries", "Try again")}
@@ -295,7 +296,7 @@ export function ModelPanel({ ctx, step }: { ctx: InspectorContext; step: DraftMo
           ...[0, 1, 2, 3].map((n) => ({ value: String(n), label: retriesLabel(n) })),
         ]}
       />
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
 
@@ -413,17 +414,18 @@ function RuleValue({ ctx, step, rule }: { ctx: InspectorContext; step: DraftCond
               { value: "below", label: t("models.route.op.below", "Fewer than") },
             ]}
           />
-          <Input
+          <NumberInput
             aria-label={fieldLabel.input_tokens()}
             className={WIDE}
-            inputMode="numeric"
+            integer
+            hideStepper
+            align="start"
+            min="0"
+            step="1000"
             disabled={disabled}
             value={rule.value ? String(rule.value) : ""}
             placeholder="100000"
-            onChange={(e) => {
-              const text = e.target.value.replace(/[^\d]/g, "");
-              set({ ...rule, value: text === "" ? 0 : Number(text) }, `tokens:${rule.id}`);
-            }}
+            onValueChange={(v) => set({ ...rule, value: Number(v) }, `tokens:${rule.id}`)}
           />
         </>
       );
@@ -486,7 +488,7 @@ function blankRule(field: RouteRule["field"], id: string): DraftRule {
 export function ConditionPanel({ ctx, step }: { ctx: InspectorContext; step: DraftCondition }) {
   const set = (change: (s: DraftCondition) => DraftCondition) => update(ctx, step, change);
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.condition()}
       description={t("models.route.conditionHint", "Requests that match the rules take Then; every other request takes Else.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -508,7 +510,7 @@ export function ConditionPanel({ ctx, step }: { ctx: InspectorContext; step: Dra
       {step.rules.map((rule, i) => (
         <section key={rule.id} aria-labelledby={`${rule.id}-label`} className="flex flex-col gap-8">
           <div className="flex items-center justify-between gap-8">
-            <Text id={`${rule.id}-label`} variant="small" weight="medium">
+            <Text id={`${rule.id}-label`} variant="body-lg" weight="semibold">
               {t("models.route.ruleN", "Rule {n}", { n: formatNumber(i + 1) })}
             </Text>
             {!ctx.readOnly && step.rules.length > 1 && (
@@ -541,7 +543,7 @@ export function ConditionPanel({ ctx, step }: { ctx: InspectorContext; step: Dra
           {t("models.route.addRule", "Add rule")}
         </Button>
       )}
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
 
@@ -550,7 +552,7 @@ export function SplitPanel({ ctx, step }: { ctx: InspectorContext; step: DraftSp
   const total = step.branches.reduce((n, b) => n + b.weight, 0);
   const headerIssue = step.header.trim() ? headerProblem(step.header) : undefined;
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.split()}
       description={t("models.route.splitHint", "Sends each request down one branch, by the branches' weights.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -588,17 +590,17 @@ export function SplitPanel({ ctx, step }: { ctx: InspectorContext; step: DraftSp
       )}
       {step.branches.map((b, i) => (
         <div key={b.id} className="flex items-end gap-8">
-          <Input
+          <NumberInput
             label={t("models.route.branchN", "Branch {n}: {name}", { n: formatNumber(i + 1), name: ctx.stepName(b.step) })}
-            inputMode="numeric"
+            integer
+            min="0"
+            max="99"
+            maxLength={2}
             className="min-w-0 flex-1"
             disabled={ctx.readOnly}
             value={String(b.weight)}
-            suffix="%"
-            onChange={(e) => {
-              const text = e.target.value.replace(/[^\d]/g, "").slice(0, 2);
-              set((s) => ({ ...s, branches: s.branches.map((x) => (x.id === b.id ? { ...x, weight: text === "" ? 0 : Number(text) } : x)) }), `weight:${b.id}`);
-            }}
+            unit="%"
+            onValueChange={(v) => set((s) => ({ ...s, branches: s.branches.map((x) => (x.id === b.id ? { ...x, weight: Number(v) } : x)) }), `weight:${b.id}`)}
           />
           {!ctx.readOnly && step.branches.length > 2 && (
             <Button
@@ -637,7 +639,7 @@ export function SplitPanel({ ctx, step }: { ctx: InspectorContext; step: DraftSp
           )}
         </div>
       )}
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
 
@@ -649,7 +651,7 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
   const current = numbers?.by === step.by ? numbers : undefined;
   const sampled = SAMPLED.has(step.by);
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.best()}
       description={t("models.route.bestHint", "Sends each request down the branch that is best right now.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -669,25 +671,19 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
       <KeyValue
         items={step.branches.map((b, i) => ({
           label: t("models.route.branchN", "Branch {n}: {name}", { n: formatNumber(i + 1), name: ctx.stepName(b.step) }),
-          value: (
-            <span className="flex items-center gap-8">
-              <Text variant="small">
-                {current?.branches[i]
-                  ? bestNumber(step.by, current.branches[i])
-                  : ctx.numbersShown
-                    ? bestValue(step.by, null)
-                    : t("models.route.best.afterSave", "Shown once the route is valid")}
-              </Text>
-              {!ctx.readOnly && step.branches.length > 2 && (
-                <Button
-                  size="sm"
-                  icon={icons.close}
-                  variant="ghost"
-                  aria-label={t("models.route.removeBranchN", "Remove branch {n}", { n: formatNumber(i + 1) })}
-                  onClick={() => ctx.onRemove(b.step.id, { kind: "branch" })}
-                />
-              )}
-            </span>
+          value: current?.branches[i]
+            ? bestNumber(step.by, current.branches[i])
+            : ctx.numbersShown
+              ? bestValue(step.by, null)
+              : t("models.route.best.afterSave", "Shown once the route is valid"),
+          action: !ctx.readOnly && step.branches.length > 2 && (
+            <Button
+              size="xs"
+              icon={icons.close}
+              variant="ghost"
+              aria-label={t("models.route.removeBranchN", "Remove branch {n}", { n: formatNumber(i + 1) })}
+              onClick={() => ctx.onRemove(b.step.id, { kind: "branch" })}
+            />
           ),
         }))}
       />
@@ -706,19 +702,18 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
           {t("models.route.best.exploreHint", "A branch with under 5 recent requests gets a small share of requests so it is measured.")}
         </Text>
       )}
-      <CheckboxGroup
-        aria-label={t("models.route.nextBranchWhen", "Tries the next branch when")}
-        value={step.fall_back_on}
-        disabled={ctx.readOnly}
-        onValueChange={(v) => set((s) => ({ ...s, fall_back_on: FAILURES.filter((f) => v.includes(f)) }))}
-      >
-        <Text variant="small" weight="medium">
-          {t("models.route.nextBranchWhen", "Tries the next branch when")}
-        </Text>
-        {FAILURES.map((f: RouteFailure) => (
-          <Checkbox key={f} value={f} label={failureLabel[f]()} description={failureHint[f]()} disabled={ctx.readOnly} />
-        ))}
-      </CheckboxGroup>
+      <Field label={t("models.route.nextBranchWhen", "Tries the next branch when")}>
+        <CheckboxGroup
+          aria-label={t("models.route.nextBranchWhen", "Tries the next branch when")}
+          value={step.fall_back_on}
+          disabled={ctx.readOnly}
+          onValueChange={(v) => set((s) => ({ ...s, fall_back_on: FAILURES.filter((f) => v.includes(f)) }))}
+        >
+          {FAILURES.map((f: RouteFailure) => (
+            <Checkbox key={f} value={f} label={failureLabel[f]()} description={failureHint[f]()} disabled={ctx.readOnly} />
+          ))}
+        </CheckboxGroup>
+      </Field>
       {!ctx.readOnly && (
         <div className="flex flex-wrap gap-8">
           {step.branches.length < MAX_BRANCHES && (
@@ -737,11 +732,9 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
           )}
         </div>
       )}
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
-
-const digits = (text: string, most: number) => text.replace(/[^\d]/g, "").slice(0, most);
 
 export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: DraftClassify }) {
   const set = (change: (s: DraftClassify) => DraftClassify, coalesce?: string) => update(ctx, step, change, coalesce);
@@ -753,7 +746,7 @@ export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: Draf
   const timeoutOff = step.timeout_ms < CLASSIFY_TIMEOUT.min || step.timeout_ms > CLASSIFY_TIMEOUT.max;
   const tokensOff = step.max_input_tokens < CLASSIFY_TOKENS.min || step.max_input_tokens > CLASSIFY_TOKENS.max;
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={kindLabel.classify()}
       description={t("models.route.classifyHint", "Asks a decision model which label fits each request and takes that label's branch.")}
       actions={<StepActions ctx={ctx} step={step} />}
@@ -785,7 +778,7 @@ export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: Draf
         return (
           <section key={b.id} aria-labelledby={`${b.id}-label`} className="flex flex-col gap-8">
             <div className="flex items-center justify-between gap-8">
-              <Text id={`${b.id}-label`} variant="small" weight="medium">
+              <Text id={`${b.id}-label`} variant="body-lg" weight="semibold">
                 {t("models.route.classify.labelN", "Label {n}: {name}", { n: formatNumber(i + 1), name: ctx.stepName(b.step) })}
               </Text>
               {!ctx.readOnly && step.branches.length > MIN_BRANCHES && (
@@ -808,19 +801,19 @@ export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: Draf
                 error={named ? problemLabel(named) : undefined}
                 onChange={(e) => setLabel(b.id, { label: e.target.value.toLowerCase().replace(/\s/g, "-") }, `label:${b.id}`)}
               />
-              <Input
+              <NumberInput
                 label={t("models.route.classify.minProbability", "Least probability")}
                 optional
-                inputMode="numeric"
-                suffix="%"
+                integer
+                hideStepper
+                min="0"
+                maxLength={2}
+                unit="%"
                 placeholder={t("models.route.classify.anyProbability", "Any")}
                 value={b.min_probability === null ? "" : String(b.min_probability)}
                 disabled={ctx.readOnly}
                 error={off ? t("models.route.classify.probabilityRange", "Enter 1 to 99.") : undefined}
-                onChange={(e) => {
-                  const text = digits(e.target.value, 2);
-                  setLabel(b.id, { min_probability: text === "" ? null : Number(text) }, `probability:${b.id}`);
-                }}
+                onValueChange={(v) => setLabel(b.id, { min_probability: v === "" ? null : Number(v) }, `probability:${b.id}`)}
               />
             </div>
             <Textarea
@@ -881,39 +874,41 @@ export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: Draf
             }
             onChange={(e) => set((s) => ({ ...s, question: e.target.value }), `question:${step.id}`)}
           />
-          <Input
+          <NumberInput
             label={t("models.route.classify.timeout", "Wait for the label")}
             description={t("models.route.classify.timeoutHint", "After this, the request takes Else and goes on.")}
-            inputMode="numeric"
-            suffix={t("models.route.classify.ms", "ms")}
+            integer
+            hideStepper
+            min="0"
+            step="100"
+            maxLength={5}
+            unit={t("models.route.classify.ms", "ms")}
             value={String(step.timeout_ms)}
             disabled={ctx.readOnly}
             error={fieldError(ctx, step.id, "timeout_ms") ?? (timeoutOff ? t("models.route.classify.timeoutRange", "Enter 100 to 10,000 ms.") : undefined)}
-            onChange={(e) => {
-              const text = digits(e.target.value, 5);
-              set((s) => ({ ...s, timeout_ms: text === "" ? 0 : Number(text) }), `wait:${step.id}`);
-            }}
+            onValueChange={(v) => set((s) => ({ ...s, timeout_ms: Number(v) }), `wait:${step.id}`)}
           />
-          <Input
+          <NumberInput
             label={t("models.route.classify.tokens", "Most text read, in tokens")}
             description={t("models.route.classify.tokensHint", "A longer text keeps its start and its end.")}
-            inputMode="numeric"
+            integer
+            hideStepper
+            min="0"
+            step="100"
+            maxLength={5}
             value={String(step.max_input_tokens)}
             disabled={ctx.readOnly}
             error={
               fieldError(ctx, step.id, "max_input_tokens") ?? (tokensOff ? t("models.route.classify.tokensRange", "Enter 100 to 32,000 tokens.") : undefined)
             }
-            onChange={(e) => {
-              const text = digits(e.target.value, 5);
-              set((s) => ({ ...s, max_input_tokens: text === "" ? 0 : Number(text) }), `tokens:${step.id}`);
-            }}
+            onValueChange={(v) => set((s) => ({ ...s, max_input_tokens: Number(v) }), `tokens:${step.id}`)}
           />
         </div>
       </Collapsible>
       <Text variant="small" tone="secondary">
         {t("models.route.classify.cacheHint", "A request with the same text reuses its label for a while without asking again.")}
       </Text>
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }
 
@@ -954,7 +949,7 @@ export function AliasPanel({
     },
   ];
   return (
-    <FlowWorkspace.Panel
+    <FlowCanvas.Panel
       title={t("models.route.alias", "Alias")}
       description={t("models.route.aliasHint", "Apps send its name as model, and the route picks the model that answers.")}
     >
@@ -988,7 +983,7 @@ export function AliasPanel({
         </Banner>
       )}
       <div className="flex flex-col gap-8">
-        <Text variant="small" weight="medium">
+        <Text variant="body-lg" weight="semibold">
           {t("models.route.callIt", "Call it")}
         </Text>
         <Text variant="small" tone="secondary">
@@ -996,6 +991,6 @@ export function AliasPanel({
         </Text>
         <CodeBlock tabs={tabs} collapseAfter={0} wrap="phone" />
       </div>
-    </FlowWorkspace.Panel>
+    </FlowCanvas.Panel>
   );
 }

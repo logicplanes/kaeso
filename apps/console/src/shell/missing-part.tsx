@@ -53,7 +53,7 @@ export function MissingPart({ again, cell, size = cell ? "sm" : "lg" }: { again:
           reload
         ) : (
           <>
-            <Button leadingIcon={icons.retry} loading={asking} onClick={ask}>
+            <Button size="sm" leadingIcon={icons.retry} loading={asking} onClick={ask}>
               {t("common.tryAgain", "Try again")}
             </Button>
             {reload}

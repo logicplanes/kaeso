@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { AlertDialog, Dialog, LayerDialog } from "./dialog.js";
 import { StepDialog, useStepDialog } from "./step-dialog.js";
 import { Button } from "../button/button.js";
+import { icons } from "../../icons/vocabulary.js";
 import { List } from "../list/list.js";
 import { TagInput } from "../input/tag-input.js";
 import { Combobox } from "../combobox/combobox.js";
@@ -538,6 +539,133 @@ describe("Dialog content that changes", () => {
     await frames();
     await userEvent.click(screen.getByRole("button", { name: "Add projects" }));
     expect(screen.getByRole("button", { name: "Add projects" })).toHaveFocus();
+  });
+});
+
+describe("where the focus goes when a dialog opens", () => {
+  const field = <input aria-label="Name" />;
+  it("stays in the one that takes another's place, and goes back to what opened the first", async () => {
+    function Limits() {
+      const [shown, setShown] = useState<"no" | "loading" | "form">("no");
+      return (
+        <>
+          <Button onClick={() => setShown("loading")}>Agent protection</Button>
+          <button type="button" data-testid="loaded" onClick={() => setShown("form")} />
+          {shown !== "no" && (
+            <Dialog key={shown} open onOpenChange={() => setShown("no")} title="Agent protection" footer={shown === "form" && <Button>Save</Button>}>
+              {shown === "form" && field}
+            </Dialog>
+          )}
+        </>
+      );
+    }
+    render(<Limits />);
+    await userEvent.click(screen.getByRole("button", { name: "Agent protection" }));
+    await frames();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    fireEvent.click(screen.getByTestId("loaded"));
+    await frames();
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Agent protection" })).toHaveFocus();
+  });
+  it("follows to the first field once it has loaded, unless somebody has pressed a key by then", async () => {
+    const dialog = (loaded: boolean) => (
+      <Dialog open title="Choose guardrails" submitLabel="Save" onSubmit={() => undefined}>
+        {loaded && field}
+      </Dialog>
+    );
+    const { rerender, unmount } = render(dialog(false));
+    await frames();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
+    rerender(dialog(true));
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+    unmount();
+    const second = render(dialog(false));
+    await frames();
+    await userEvent.tab({ shift: true });
+    await userEvent.tab();
+    second.rerender(dialog(true));
+    expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
+  });
+});
+
+it("opens on a button without its tooltip, so one Escape closes it", async () => {
+  function ToRead() {
+    const [open, setOpen] = useState(true);
+    return (
+      <Dialog open={open} onOpenChange={setOpen} title="Connect a coding tool">
+        <Button icon={icons.copy} aria-label="Copy the command" />
+      </Dialog>
+    );
+  }
+  render(<ToRead />);
+  await frames();
+  expect(screen.getByRole("button", { name: "Copy the command" })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await frames();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+describe("a dialog that sends one thing", () => {
+  it("has Cancel and the button that names it, with Enter for the same, and closes at once with Cancel", async () => {
+    const onSubmit = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog open title="Remove price?" tone="danger" submitLabel="Remove price" onSubmit={onSubmit} onOpenChange={onOpenChange} unsaved={QUESTION}>
+        <input aria-label="Starts" />
+      </Dialog>,
+    );
+    await frames();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Remove price" }));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "Remove price" })).toHaveClass("material-danger");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+  it("says at its foot what is missing when Enter is pressed too early, and leaves the focus in the field", async () => {
+    const onSubmit = vi.fn();
+    function CreateProject() {
+      const [name, setName] = useState("");
+      return (
+        <Dialog open title="Create project" submitLabel="Create project" blockedReason={name ? null : "Give the project a name"} onSubmit={onSubmit}>
+          <input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Dialog>
+      );
+    }
+    render(<CreateProject />);
+    await frames();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Create project" })).toHaveAccessibleDescription("Give the project a name");
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("Give the project a name");
+    expect(screen.getByRole("alert").closest("[data-dialog-footer]")).not.toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    await userEvent.keyboard("Search");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.keyboard("{Enter}");
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+  it("puts what else can be done before the two, and waits while it is busy", async () => {
+    render(
+      <Dialog
+        open
+        busy
+        title="Edit limit"
+        submitLabel="Save"
+        onSubmit={() => undefined}
+        footerStart={<Button variant="danger-secondary">Remove limit</Button>}
+      />,
+    );
+    await frames();
+    const footer = screen.getByRole("button", { name: "Save" }).closest("[data-dialog-footer]") as HTMLElement;
+    expect([...footer.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Remove limit", "Cancel", "Save"]);
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-busy", "true");
   });
 });
 
@@ -1337,7 +1465,7 @@ describe("dialog refs", () => {
 });
 
 describe("dialog toolbar and footer start", () => {
-  it("keeps the toolbar outside the scrolling body, focuses its search first and puts the footer start before the actions", () => {
+  it("keeps the toolbar outside the scrolling body, focuses its search first and puts the footer start before the actions", async () => {
     render(
       <Dialog
         open
@@ -1349,6 +1477,7 @@ describe("dialog toolbar and footer start", () => {
         <input aria-label="Notes" />
       </Dialog>,
     );
+    await frames();
     const search = screen.getByRole("textbox", { name: "Search models" });
     expect(search.closest("[data-dialog-toolbar]")).not.toBeNull();
     expect(search.closest("[data-dialog-body]")).toBeNull();
@@ -1588,10 +1717,10 @@ describe("StepDialog when a step is blocked", () => {
     );
     await frames();
     const field = screen.getByRole("textbox", { name: "Name" });
-    expect(screen.queryByText("Enter a name", { selector: "[data-step-refused]" })).toBeNull();
+    expect(screen.queryByText("Enter a name", { selector: "[data-dialog-refused]" })).toBeNull();
     fireEvent.keyDown(field, { key: "Enter" });
-    expect(screen.getByText("Enter a name", { selector: "[data-step-refused]" })).toBeInTheDocument();
-    expect(screen.getByText("Enter a name", { selector: "[aria-live]" })).toBeInTheDocument();
+    expect(screen.getByText("Enter a name", { selector: "[data-dialog-refused]" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a name");
     expect(screen.getByRole("heading", { name: "What is it for?" })).toBeInTheDocument();
   });
 });
@@ -1741,5 +1870,63 @@ describe("what leaves and what stays", () => {
     expect(screen.getByText("Step 1 of 2")).toHaveClass("whitespace-nowrap");
     expect(dialog.querySelector("[data-dialog-header]")).not.toHaveClass("flex-wrap");
     expect(screen.getByRole("heading", { name: "What should it limit?" })).toHaveClass("text-title-sm");
+  });
+});
+
+describe("a dialog under another one", () => {
+  function SignInOver() {
+    const [over, setOver] = useState(false);
+    const [renders, setRenders] = useState(0);
+    return (
+      <>
+        <Dialog open title="Create key">
+          <input aria-label="Name" />
+          <span>{renders}</span>
+        </Dialog>
+        <Dialog open={over} onOpenChange={setOver} title="Sign in again">
+          <input aria-label="Password" type="password" />
+        </Dialog>
+        <button type="button" data-testid="ask" onClick={() => setOver(true)} />
+        <button type="button" data-testid="again" onClick={() => setRenders((n) => n + 1)} />
+      </>
+    );
+  }
+  // Pressed by a script: the pointer never leaves the dialog, as when an answer from the server draws the lower one again.
+  const press = (id: string) => act(() => screen.getByTestId(id).click());
+
+  it("leaves the focus above when it draws again, also while nothing has it, so a password never lands in it", async () => {
+    render(<SignInOver />);
+    await frames();
+    expect(screen.getByLabelText("Name")).toHaveFocus();
+    press("ask");
+    await frames();
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveFocus();
+    press("again");
+    await frames();
+    expect(password).toHaveFocus();
+    act(() => password.blur());
+    press("again");
+    await frames();
+    expect(screen.getByLabelText("Name")).not.toHaveFocus();
+  });
+
+  it("isn't saved by Enter in a layer that was opened from it", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <Dialog open title="Add key" onSubmit={onSubmit} submitLabel="Add">
+        <Combobox
+          label="Owner"
+          options={[
+            { value: "ada", label: "Ada" },
+            { value: "lin", label: "Lin" },
+          ]}
+        />
+      </Dialog>,
+    );
+    await frames();
+    await userEvent.type(screen.getByRole("combobox", { name: "Owner" }), "li");
+    await userEvent.keyboard("{ArrowDown}{Control>}{Enter}{/Control}");
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

@@ -22,7 +22,7 @@ describe("setting up Kaeso", () => {
     await renderApp("/setup");
     expect(await screen.findByText("This page needs the setup link")).toBeInTheDocument();
     expect(screen.getByText("The gateway's command line prints the setup link; it ends with #token=…")).toBeInTheDocument();
-    expect(screen.getByText("kaeso-instance setup-link")).toBeInTheDocument();
+    expect(screen.getByText(/where the gateway runs to print a new link/)).toHaveTextContent("Run kaeso-instance setup-link where");
     expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
   });
 
@@ -72,7 +72,7 @@ describe("setting up Kaeso", () => {
     const { user } = await renderApp("/setup#token=stp_1");
     expect(await screen.findByText("Create the first user, an instance admin, and the organization they own; passwords are off here.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
-    expect(screen.getByText("kaeso-instance user sign-in-link")).toBeInTheDocument();
+    expect(screen.getByText(/prints a sign-in link for you/)).toHaveTextContent("kaeso-instance user sign-in-link prints");
     await user.type(screen.getByRole("textbox", { name: "Name" }), "Ada Okafor");
     await user.type(screen.getByRole("textbox", { name: "Email" }), "owner@example.com");
     await user.type(screen.getByRole("textbox", { name: "Organization name" }), "Northwind Labs");

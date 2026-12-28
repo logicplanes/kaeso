@@ -14,12 +14,12 @@ import {
   KeyValue,
   Link,
   List,
-  Pagination,
   Section,
   Sheet,
   Skeleton,
   Text,
   Tooltip,
+  VisuallyHidden,
   col,
   icons,
   type ListGroup,
@@ -30,7 +30,7 @@ import { modelLabel } from "~/format/agent";
 import { isApiError } from "~/api/errors";
 import type { ActorView, AuditEventView } from "~/api/generated/types";
 import { auditEventQuery, auditLogQuery, auditParams, type AuditFilters, type AuditScope, type AuditSearch } from "~/api/queries/audit";
-import { auditActionLabel, auditActionLabels, auditActionOptions, rightsChangeSummary, snapshotName, targetKindLabel } from "~/format/audit";
+import { auditActionLabel, auditActionOptions, rightsChangeSummary, snapshotName, targetKindLabel } from "~/format/audit";
 import { rightName, useCatalogue } from "./catalogue";
 import { partyText, type PartyLabel, type PartyRef } from "./party";
 import { stableJson } from "~/format/stable-json";
@@ -43,6 +43,7 @@ import { cellWidth } from "~/format/text-width";
 import { PhoneFilters, type PhoneFilter } from "~/kaeso/phone-filters";
 import { usePhone } from "~/shell/use-phone";
 import { NameOnItsWay } from "./by-id";
+import { PartyAvatar } from "./party-avatar";
 import { phoneLines } from "./two-lines";
 import { PageFilters } from "~/shell/settings-page";
 
@@ -53,22 +54,17 @@ const FILTER_FIELD = "min-w-0 flex-1 basis-140 sm:w-160 sm:flex-none sm:basis-au
 const TIME_MAX = 176;
 // The first column keeps the 20px gutter on its start instead of a cell's 12px.
 const FIRST_COLUMN_GUTTER = 8;
-const ACTION_MIN = 152;
-const ACTION_MAX = 264;
 // An earlier year's event shows its date alone, so its year never needs a wider column; its sheet has the whole time.
 const eventTime = (v: string) => (yearOf(new Date(v)) === yearOf(new Date()) ? shortTime(v) : formatDate(v));
 const clockTime = (v: string) => dateFormatter({ hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...inZone() }, locale())(v);
-// Sized by every label and time the columns can show, not by the rows loaded so far: the columns keep their widths while the
-// first page arrives and when Load more brings longer ones.
-const widths = new Map<Locale, { action: number; time: number }>();
-function columnWidths(lang: Locale): { action: number; time: number } {
-  let known = widths.get(lang);
-  if (!known) {
-    known = {
-      action: cellWidth(new Set(auditActionLabels()), { min: ACTION_MIN, max: ACTION_MAX }),
-      time: cellWidth(new Set(widestTimes().map(eventTime)), { min: 0, max: TIME_MAX - FIRST_COLUMN_GUTTER, tabular: true }) + FIRST_COLUMN_GUTTER,
-    };
-    widths.set(lang, known);
+// Sized by every time the column can show, not by the rows loaded so far: the columns keep their widths while the first page
+// arrives and when Load more brings longer ones.
+const timeWidths = new Map<Locale, number>();
+function timeWidthIn(lang: Locale): number {
+  let known = timeWidths.get(lang);
+  if (known === undefined) {
+    known = cellWidth(new Set(widestTimes().map(eventTime)), { min: 0, max: TIME_MAX - FIRST_COLUMN_GUTTER, tabular: true }) + FIRST_COLUMN_GUTTER;
+    timeWidths.set(lang, known);
   }
   return known;
 }
@@ -140,13 +136,12 @@ export function AuditLog({
   const lang = locale();
   const phone = usePhone();
   const columns = useMemo(() => {
-    const { action: actionWidth, time: timeWidth } = columnWidths(lang);
     return [
       col.custom(
         {
           id: "time",
           header: t("kaeso.audit.timeIn", "Time ({zone})", { zone: zoneName(new Date()) }),
-          size: timeWidth,
+          size: timeWidthIn(lang),
           priority: 1,
         },
         (r: AuditEventView) => r.at,
@@ -164,14 +159,15 @@ export function AuditLog({
           const label = partyLabel(v);
           return (
             <span className="flex min-w-0 items-center gap-8">
-              {v.kind === "user" && !label.waits && <Avatar name={label.name} src={label.avatarUrl} size={20} decorative />}
-              {label.waits ? <NameOnItsWay /> : <span className="truncate">{partyText(label)}</span>}
+              {!label.waits && <PartyAvatar kind={v.kind} label={label} />}
+              {label.waits ? <NameOnItsWay /> : <Text truncate>{partyText(label)}</Text>}
             </span>
           );
         },
       ),
+      // What was done and to what share the room left: a few long actions would otherwise take it from every target.
       col.custom(
-        { id: "action", header: t("kaeso.audit.action", "Action"), size: actionWidth, priority: 1 },
+        { id: "action", header: t("kaeso.audit.action", "Action"), size: 200, minWidth: 152, priority: 1, grow: true },
         (r: AuditEventView) => r.action,
         (v: string) => <Text truncate>{auditActionLabel(v)}</Text>,
       ),
@@ -179,14 +175,14 @@ export function AuditLog({
         ? []
         : [
             col.custom(
-              { id: "target", header: t("kaeso.audit.target", "Target"), size: 152, minWidth: 104, priority: 1, grow: true },
+              { id: "target", header: t("kaeso.audit.target", "Target"), size: 168, minWidth: 104, priority: 1, grow: true },
               (r: AuditEventView) => r.target_id ?? "",
               (_v, r) => <TargetCell kind={r.target_kind} id={r.target_id} href={targetHref} name={nameOf} bare />,
             ),
           ]),
       col.text({ id: "ip", header: t("kaeso.audit.ip", "IP"), size: 136, priority: 3 }, (r: AuditEventView) => r.ip ?? ""),
       col.custom(
-        { id: "agent", header: t("kaeso.audit.userAgent", "User agent"), size: 200, priority: 4 },
+        { id: "agent", header: t("kaeso.audit.userAgent", "User agent"), size: 160, priority: 4 },
         (r: AuditEventView) => r.user_agent ?? "",
         (v: string) =>
           v ? (
@@ -205,6 +201,7 @@ export function AuditLog({
       description={t("kaeso.audit.noMatchHint", "Remove a filter or widen the days.")}
       actions={
         <Button
+          size="sm"
           onClick={() => {
             setTarget("");
             set({
@@ -227,7 +224,7 @@ export function AuditLog({
   );
 
   const targetField = !about && (
-    <div className={FILTER_FIELD}>
+    <div className="min-w-0 flex-1 basis-140 sm:w-140 sm:flex-none sm:basis-auto">
       <Input
         type="search"
         aria-label={t("kaeso.audit.targetId", "Target id")}
@@ -278,6 +275,7 @@ export function AuditLog({
         <Combobox
           aria-label={t("kaeso.audit.actor", "Actor")}
           size="sm"
+          clearable
           placeholder={t("kaeso.audit.anyActor", "Any actor")}
           options={actors.map((a) => ({
             value: a.id,
@@ -297,6 +295,7 @@ export function AuditLog({
           <Combobox
             aria-label={t("kaeso.audit.action", "Action")}
             size="sm"
+            clearable
             placeholder={t("kaeso.audit.anyAction", "Any action")}
             options={auditActionOptions()}
             value={filters.action ?? null}
@@ -305,12 +304,19 @@ export function AuditLog({
         </div>
       )}
       {!phone && targetField}
-      <Button variant="selector" size="sm" pressed={!!filters.by_agents} onPressedChange={(on) => set({ by_agents: on || undefined, event: undefined })}>
+      <Button
+        variant="selector"
+        size="sm"
+        fullWidth={phone}
+        pressed={!!filters.by_agents}
+        onPressedChange={(on) => set({ by_agents: on || undefined, event: undefined })}
+      >
         {t("kaeso.audit.byAgents", "Agents")}
       </Button>
       <DateRangePicker
         size="sm"
-        {...(phone ? { className: "*:flex-1" } : {})}
+        fullWidth={phone}
+        clearable
         aria-label={t("kaeso.audit.days", "Days")}
         placeholder={t("kaeso.audit.anyDay", "Any day")}
         value={filters.from && filters.to ? { from: pickerDate(filters.from), to: pickerDate(filters.to) } : null}
@@ -322,7 +328,7 @@ export function AuditLog({
   );
   return (
     <>
-      <PageFilters filtersLabel={t("kaeso.audit.filters", "Filter the audit log")}>
+      <PageFilters aria-label={t("kaeso.audit.filters", "Filter the audit log")}>
         {phone ? (
           <>
             {targetField}
@@ -333,18 +339,18 @@ export function AuditLog({
         )}
       </PageFilters>
       {phone && !failed ? (
-        <>
-          <List
-            aria-label={t("kaeso.audit.title", "Audit log")}
-            density="comfortable"
-            groups={dayGroups(rows, (r) => phoneRow(r, partyLabel, about ? undefined : nameOf))}
-            onOpen={(item) => set({ event: item.id })}
-            loading={log.isPending}
-            ghost={{ leading: true }}
-            empty={empty}
-          />
-          <Pagination variant="load-more" hasMore={log.hasNextPage} loading={log.isFetchingNextPage} onLoadMore={() => void log.fetchNextPage()} />
-        </>
+        <List
+          aria-label={t("kaeso.audit.title", "Audit log")}
+          density="comfortable"
+          groups={dayGroups(rows, (r) => phoneRow(r, partyLabel, about ? undefined : nameOf))}
+          onOpen={(item) => set({ event: item.id })}
+          loading={log.isPending}
+          ghost={{ leading: true }}
+          empty={empty}
+          hasMore={log.hasNextPage}
+          loadingMore={log.isFetchingNextPage}
+          onLoadMore={() => void log.fetchNextPage()}
+        />
       ) : (
         <DataTable
           aria-label={t("kaeso.audit.title", "Audit log")}
@@ -384,7 +390,7 @@ function dayGroups(rows: AuditEventView[], item: (r: AuditEventView) => ListItem
     let group = groups.get(day);
     if (!group) {
       const zone = groups.size === 0 && (
-        <Text variant="small" tone="tertiary">
+        <Text variant="small" tone="secondary">
           {zoneName(new Date(r.at))}
         </Text>
       );
@@ -411,7 +417,7 @@ function phoneRow(
     // Many actions are too long for one line on a phone, above all in German.
     title: phoneLines(true, title),
     subtitle: [actorText(r.actor, partyLabel), target].filter(Boolean).join(" · "),
-    leading: <Avatar name={label.name} src={label.avatarUrl} size={32} {...(agent ? { agent: agentName(agent) } : { decorative: true })} />,
+    leading: <PartyAvatar kind={r.actor.kind} label={label} size={32} agent={agent ? agentName(agent) : undefined} />,
     date: <time dateTime={r.at}>{clockTime(r.at)}</time>,
   };
 }
@@ -438,8 +444,17 @@ function AgentActor({ agent, label }: { agent: NonNullable<ActorView["agent"]>; 
   return (
     <Tooltip content={text}>
       <span className="flex min-w-0 items-center gap-8">
-        {!label.waits && <Avatar name={label.name} src={label.avatarUrl} agent={shown} size={20} />}
-        {label.waits ? <NameOnItsWay /> : <span className="truncate">{partyText(label)}</span>}
+        {!label.waits && <PartyAvatar kind="user" label={label} agent={shown} />}
+        {label.waits ? (
+          <NameOnItsWay />
+        ) : (
+          <>
+            <VisuallyHidden>{text}</VisuallyHidden>
+            <span className="truncate" aria-hidden>
+              {partyText(label)}
+            </span>
+          </>
+        )}
       </span>
     </Tooltip>
   );
@@ -535,10 +550,14 @@ function AuditEventSheet({
               ? t("kaeso.audit.eventMissing", "This event doesn't exist")
               : t("kaeso.audit.eventUnavailable", "This event can't be shown right now")
           }
-          actions={<Button onClick={onClose}>{t("kaeso.audit.back", "Back to the audit log")}</Button>}
+          actions={
+            <Button size="sm" onClick={onClose}>
+              {t("kaeso.audit.back", "Back to the audit log")}
+            </Button>
+          }
         />
       ) : (
-        <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-32">
           <KeyValue
             items={[
               {
@@ -564,7 +583,7 @@ function AuditEventSheet({
                   ),
               },
               ...(e.ip ? [{ label: t("kaeso.audit.ip", "IP"), value: e.ip, mono: true }] : []),
-              ...(e.user_agent ? [{ label: t("kaeso.audit.userAgent", "User agent"), value: e.user_agent, wrap: true }] : []),
+              ...(e.user_agent ? [{ label: t("kaeso.audit.userAgent", "User agent"), value: e.user_agent }] : []),
               ...(e.request_id
                 ? [
                     {
@@ -591,7 +610,7 @@ function AuditEventSheet({
                 collapseAfter={0}
               />
             ) : (
-              <Text tone="secondary">{t("kaeso.audit.noValues", "No before or after values are kept for this kind of change.")}</Text>
+              <Empty size="compact" title={t("kaeso.audit.noValues", "No before or after values are kept for this kind of change.")} />
             )}
           </Section>
         </div>

@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type
 import { Dialog } from "@base-ui/react/dialog";
 import { usePortalContainer } from "../../utils/portal-context.js";
 import { SidebarFloatingContext, SidebarSheetContext } from "../sidebar/sidebar-context.js";
+import { LayoutCtx, useLayout } from "../sidebar/sidebar-state.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { cn } from "../../utils/cn.js";
 import { useSwipeDismiss } from "../../utils/swipe-dismiss.js";
@@ -43,6 +44,9 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
   useEffect(() => () => clearTimeout(leave.current), []);
   const sheet = useMemo(() => ({ close: () => onOpenChange(false), peek, open }), [onOpenChange, peek, open]);
   const popup = useRef<HTMLDivElement | null>(null);
+  const { rail, storageKey } = useLayout();
+  // A sidebar of icons alone names its pages in tooltips, which a finger doesn't get.
+  const layout = useMemo(() => ({ rail: peek && rail, storageKey }), [peek, rail, storageKey]);
   const [contained, setContained] = useState(false);
   const [swiped, setSwiped] = useState<HTMLDivElement | null>(null);
   const refs = useMemo(
@@ -84,8 +88,9 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
           className={cn(
             place,
             "z-40 flex touch-pan-y touch-pinch-zoom overflow-hidden outline-none",
-            "top-0 bottom-0 left-0 bg-panel",
-            screen ? "phone-screen" : "safe-area-sheet sheet-motion shadow-dialog away",
+            "top-0 bottom-0 left-0",
+            screen ? "bg-panel phone-screen" : "bg-chrome safe-area-sheet sheet-motion shadow-dialog away",
+            !screen && !peek && "w-320 max-w-full",
           )}
           onClick={(e) => {
             if ((e.target as HTMLElement).closest(LEAVES_NAVIGATION)) onOpenChange(false);
@@ -97,7 +102,9 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
           }}
         >
           <SidebarFloatingContext.Provider value>
-            <SidebarSheetContext.Provider value={sheet}>{children}</SidebarSheetContext.Provider>
+            <SidebarSheetContext.Provider value={sheet}>
+              <LayoutCtx.Provider value={layout}>{children}</LayoutCtx.Provider>
+            </SidebarSheetContext.Provider>
           </SidebarFloatingContext.Provider>
         </Dialog.Popup>
       </Dialog.Portal>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Banner, Button, Empty, KeyValue, Link, List, Section, Sheet, Sparkline, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, Empty, KeyValue, Link, List, Section, Sheet, Sparkline, Status, Text } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { Prices } from "~/format/prices";
 import { useOrgPrices } from "~/kaeso/org-prices";
@@ -29,10 +29,16 @@ export function countdown(days: number): string {
   return t("models.retiring.inDays", "{count, plural, one {in # day} other {in # days}}", { count: days });
 }
 
-export function stateBadge(m: Pick<RetiringModelView, "state">) {
-  if (m.state === "retired") return <Badge tone="danger">{t("models.retiring.retired", "Retired")}</Badge>;
-  if (m.state === "deprecated") return <Badge tone="warning">{t("models.deprecated", "Deprecated")}</Badge>;
-  return <Badge>{t("models.retiring.announced", "Retirement announced")}</Badge>;
+function StateOf({ state }: Pick<RetiringModelView, "state">) {
+  return (
+    <Status tone={state === "retired" ? "danger" : state === "deprecated" ? "warning" : "neutral"} size="sm">
+      {state === "retired"
+        ? t("models.retiring.retired", "Retired")
+        : state === "deprecated"
+          ? t("models.deprecated", "Deprecated")
+          : t("models.retiring.announced", "Retirement announced")}
+    </Status>
+  );
 }
 
 /** What the catalogue's row says about a retiring model: when it shuts down, or that it has. */
@@ -44,31 +50,20 @@ export function shutdownLabel(m: Pick<RetiringModelView, "lifecycle" | "days_lef
 
 function SoonBanner({ count, onShow }: { count: number; onShow: () => void }) {
   const phone = usePhone();
-  // One line on a phone: the tab it opens says the rest.
-  if (phone)
-    return (
-      <Banner
-        tone="warning"
-        className="mx-16 mb-8 w-auto"
-        title={t("models.retiring.bannerTitle", "{count, plural, one {# model shuts down soon} other {# models shut down soon}}", { count })}
-        actions={
-          <Button size="sm" variant="ghost" onClick={onShow}>
-            {t("models.retiring.showShort", "Show")}
-          </Button>
-        }
-      />
-    );
   return (
     <Banner
+      layout="list"
       tone="warning"
       title={t("models.retiring.bannerTitle", "{count, plural, one {# model shuts down soon} other {# models shut down soon}}", { count })}
       actions={
         <Button size="sm" onClick={onShow}>
-          {t("models.retiring.show", "Show retiring models")}
+          {phone ? t("models.retiring.showShort", "Show") : t("models.retiring.show", "Show retiring models")}
         </Button>
       }
     >
-      {t("models.retiring.bannerHint", "Their providers retire them within {days} days; move apps and aliases to the replacements.", { days: SOON_DAYS })}
+      {/* One line on a phone: the tab it opens says the rest. */}
+      {!phone &&
+        t("models.retiring.bannerHint", "Their providers retire them within {days} days; move apps and aliases to the replacements.", { days: SOON_DAYS })}
     </Banner>
   );
 }
@@ -78,7 +73,6 @@ export function RetiringBanner({ org, project, onShow }: { org: string; project:
   const retiring = useQuery(retiringQuery(org, project));
   const [held] = useState(retiring.isPending);
   const soon = retiring.data?.soon ?? 0;
-  const phone = usePhone();
   if (!held) return soon > 0 ? <SoonBanner count={soon} onShow={onShow} /> : null;
   return (
     <div className="grid *:col-start-1 *:row-start-1">
@@ -89,7 +83,8 @@ export function RetiringBanner({ org, project, onShow }: { org: string; project:
         <SoonBanner count={soon} onShow={onShow} />
       ) : (
         <Banner
-          {...(phone ? { className: "mx-16 mb-8 w-auto" } : {})}
+          layout="list"
+          loading={retiring.isPending}
           title={
             retiring.isPending
               ? t("models.retiring.checking", "Checking which models shut down soon")
@@ -144,12 +139,12 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
                   : t("models.retiring.noReplacement", "No replacement named")}
               </Text>
             ),
-            // On a phone the requests that still need a move stand over the day they stop, in the badge's colour.
+            // On a phone the requests that still need a move stand over the day they stop, in the state's colour.
             meta: phone ? (
               m.usage && <Text tabular>{formatNumber(m.usage.requests)}</Text>
             ) : (
               <span className="flex items-center gap-8">
-                {stateBadge(m)}
+                <StateOf state={m.state} />
                 {m.usage && (
                   <Text variant="small" tone="secondary" tabular>
                     {t("models.retiring.requests30", "{count, plural, one {# request in 30 days} other {# requests in 30 days}}", { count: m.usage.requests })}
@@ -159,7 +154,7 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
             ),
             ...(m.days_left === null || m.days_left === undefined
               ? phone
-                ? { date: stateBadge(m) }
+                ? { date: <StateOf state={m.state} /> }
                 : {}
               : {
                   date: phone ? (
@@ -253,9 +248,9 @@ function RetiringBody({
       ? t("models.retiring.nothingToMove", "Nothing to move; no alias calls it.")
       : t("models.retiring.replacementUnlisted", "KPMR doesn't list the replacement, so it can't be added.");
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <div className="flex flex-wrap items-center gap-8">
-        {stateBadge(m)}
+        <StateOf state={m.state} />
         {m.days_left !== null && m.days_left !== undefined && (
           <Text variant="small" tone="secondary">
             {countdown(m.days_left)}
@@ -301,7 +296,7 @@ function RetiringBody({
         }
       >
         {m.aliases.length === 0 ? (
-          <Text tone="secondary">{t("models.retiring.noAliases", "No alias calls it; apps that name it directly still do.")}</Text>
+          <Empty size="compact" title={t("models.retiring.noAliases", "No alias calls it; apps that name it directly still do.")} />
         ) : (
           <ul className="flex flex-col gap-4">
             {m.aliases.map((a) => (
@@ -324,7 +319,7 @@ function RetiringBody({
               <Sparkline values={usage.daily.map((d) => d.requests)} fluid aria-label={t("models.retiring.chart", "Requests per day since the announcement")} />
             )}
             {usage.requests === 0 ? (
-              <Text tone="secondary">{t("models.retiring.noCalls", "No requests in the last 30 days.")}</Text>
+              <Empty size="compact" title={t("models.retiring.noCalls", "No requests in the last 30 days.")} />
             ) : (
               <>
                 <Callers title={t("models.retiring.keys", "Keys")} list={usage.keys} name={keyName} href={(id) => logsOf({ key: id })} />

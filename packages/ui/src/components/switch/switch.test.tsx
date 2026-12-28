@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import userEvent from "@testing-library/user-event";
 import { Switch } from "./switch.js";
+import { Field } from "../field/field.js";
 import { Segmented } from "../segmented/segmented.js";
 import { icons } from "../../icons/vocabulary.js";
 
@@ -60,11 +61,61 @@ describe("Switch", () => {
   it("draws a state being saved neither on nor off, with the thumb where it is going", () => {
     const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
     const track = css.slice(css.indexOf("@utility choice-track {"), css.indexOf("@utility choice-thumb {"));
-    const saving = track.lastIndexOf("&[data-saving] {");
+    const saving = track.indexOf("&[data-saving] {");
     expect(track.slice(saving)).toContain("background-color: var(--track-saving);");
     expect(saving, "after the on track, so it wins").toBeGreaterThan(track.indexOf("background-color: var(--track-on);"));
-    const thumb = css.slice(css.indexOf("@utility choice-thumb {"));
-    expect(thumb).toMatch(/:where\(\[data-saving="on"\]\) > & \{\s*translate: var\(--k-thumb-travel\) 0;/);
+    expect(track.slice(saving)).toMatch(/--thumb-at: 0;[^]*&\[data-saving="on"\] \{\s*--thumb-at: 1;/);
+  });
+
+  it("says what is wrong with it under its label, whether it is on or off", () => {
+    render(<Switch label="Also serves embeddings" description="At /v1/embeddings." error="The server has no such path." defaultChecked />);
+    const s = screen.getByRole("switch", { name: "Also serves embeddings" });
+    expect(s).toHaveAttribute("aria-invalid", "true");
+    expect(s).toHaveAccessibleDescription("At /v1/embeddings. The server has no such path.");
+    expect(screen.getByText("The server has no such path.")).toHaveClass("text-danger-text");
+  });
+
+  it("alone in a field, takes the field's name, notes and state, and a press on the label", async () => {
+    const onChange = vi.fn();
+    const field = (disabled: boolean) => (
+      <Field label="Shared links" description="Anyone with the link can read them." error="Not allowed here." disabled={disabled}>
+        <Switch onCheckedChange={onChange} />
+      </Field>
+    );
+    const { rerender } = render(field(false));
+    const s = screen.getByRole("switch", { name: "Shared links" });
+    expect(s).toHaveAccessibleDescription("Anyone with the link can read them. Not allowed here.");
+    expect(s).toHaveAttribute("aria-invalid", "true");
+    await userEvent.click(screen.getByText("Shared links"));
+    expect(onChange).toHaveBeenCalledWith(true);
+    rerender(field(true));
+    expect(s).toHaveAttribute("data-disabled");
+  });
+
+  it("keeps its own name and id in a field that holds several", () => {
+    render(
+      <Field label="Features" id="features">
+        <Switch label="Embeddings" />
+        <Switch aria-label="Images" />
+      </Field>,
+    );
+    for (const name of ["Embeddings", "Images"]) expect(screen.getByRole("switch", { name })).not.toHaveAttribute("id", "features");
+  });
+
+  it("only read, doesn't change and offers no press; off, its words stay readable", async () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <Switch label="Response cache" readOnly defaultChecked onCheckedChange={onChange} />
+        <Switch label="Keep media" disabled />
+      </>,
+    );
+    const s = screen.getByRole("switch", { name: "Response cache" });
+    await userEvent.click(screen.getByText("Response cache"));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(s).toBeChecked();
+    expect(s).toHaveClass("cursor-default");
+    expect(screen.getByText("Keep media")).toHaveClass("text-fg-tertiary");
   });
 
   it("moves its thumb by its own travel per size, not Tailwind's translate that Safari replays on hover", () => {

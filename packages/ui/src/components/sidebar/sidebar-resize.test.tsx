@@ -291,7 +291,7 @@ describe("Sidebar parts", () => {
     );
     expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Back to Northwind" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to app" })).toHaveClass("w-full", "flex-1");
+    expect(screen.getByRole("link", { name: "Back to app" })).toHaveClass("w-full");
     expect(document.querySelectorAll("[aria-busy] > div")).toHaveLength(2);
     expect(screen.getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
   });
@@ -307,7 +307,7 @@ describe("Sidebar parts", () => {
       </Sidebar.Provider>,
     );
     const link = screen.getByRole("link", { name: "Back to app" });
-    expect(link).toHaveClass("w-full", "min-w-0", "flex-1");
+    expect(link).toHaveClass("w-full", "min-w-0");
     expect(link.parentElement).toHaveClass("flex-1");
     expect(screen.getByText("Back to app")).toHaveClass("truncate");
   });
@@ -505,7 +505,7 @@ describe("Sidebar groups and loading", () => {
     expect(screen.getByRole("status", { name: "Loading navigation" })).toHaveAttribute("aria-busy", "true");
   });
 
-  it("opens a collapsible group from a 32px pill row with its chevron at the end", async () => {
+  it("folds a group by its heading, a row like the pages with its chevron at the end, and closed groups stand as one list", async () => {
     render(
       <Sidebar.Provider>
         <Sidebar.Group label="Settings">
@@ -514,10 +514,19 @@ describe("Sidebar groups and loading", () => {
       </Sidebar.Provider>,
     );
     const trigger = screen.getByRole("button", { name: "Settings" });
-    expect(trigger).toHaveClass("h-32", "coarse:h-36", "rounded-sidebar", "px-16", "focus-ring-inset");
-    expect(trigger.lastElementChild?.querySelector("svg")).not.toBeNull();
+    const group = screen.getByRole("group", { name: "Settings" });
+    const row = screen.getByRole("link", { name: "General" });
+    for (const shared of ["h-30", "coarse:h-36", "rounded-sidebar", "px-8", "text-body", "focus-ring-inset"]) {
+      expect(trigger).toHaveClass(shared);
+      expect(row).toHaveClass(shared);
+    }
+    expect(trigger.lastElementChild?.tagName).toBe("svg");
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(trigger.getAttribute("aria-controls")!)).toContainElement(row);
+    expect(group).not.toHaveClass("not-last:-mb-18");
     await userEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(row).not.toBeInTheDocument();
+    expect(group).toHaveClass("not-last:-mb-18");
   });
 });

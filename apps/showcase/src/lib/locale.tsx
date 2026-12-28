@@ -145,7 +145,7 @@ export function docsText(lang: DocsLang, english: string): string {
 
 export function inlineCode(text: string): string {
   const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return escaped.replace(/`([^`]+)`/g, '<code class="rounded-code bg-fill-1 px-4 text-small mono">$1</code>');
+  return escaped.replace(/`([^`]+)`/g, '<code class="code-mark mono rounded-code text-fg">$1</code>');
 }
 
 interface Snapshot {

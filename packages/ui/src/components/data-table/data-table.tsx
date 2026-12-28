@@ -19,10 +19,11 @@ import { Icon } from "../icon/icon.js";
 import { CheckboxBox } from "../checkbox/checkbox.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Empty } from "../empty/empty.js";
-import { ghostAround, ghostCount, ghostOpacity } from "../empty/ghost.js";
+import { GHOSTS, cardRow, ghostAround, ghostOpacity } from "../empty/ghost.js";
 import { Button } from "../button/button.js";
-import { Pagination } from "../pagination/pagination.js";
-import { ContextMenu } from "../menu/menu.js";
+import { MoreRows } from "./more-rows.js";
+import { rowTone } from "./row-tone.js";
+import { Menu } from "../menu/menu.js";
 import { Text } from "../text/text.js";
 import { TruncatedText } from "../text/truncated.js";
 import { STATUS_TONE_TEXT, type StatusTone } from "../../utils/tone.js";
@@ -41,7 +42,7 @@ export const KAESO_DATA_TABLE_VARIANTS = {
   density: {
     compact: { classes: "h-36 coarse:h-44", description: "36px rows; 44px with a coarse pointer" },
     default: { classes: "h-40 coarse:h-44", description: "40px rows (default); 44px with a coarse pointer" },
-    comfortable: { classes: "h-48", description: "48px rows" },
+    comfortable: { classes: "h-56", description: "56px rows, for a second line under the first" },
   },
 } as const;
 export const KAESO_DATA_TABLE_DEFAULT_VARIANTS = { density: "default" } as const;
@@ -90,7 +91,7 @@ export interface DataTableProps<T> {
   "data-force-row"?: string | undefined;
 }
 
-const ROW_H = { compact: 36, default: 40, comfortable: 48 } as const;
+const ROW_H = { compact: 36, default: 40, comfortable: 56 } as const;
 
 export const DATA_TABLE_GROW_MIN = 136;
 
@@ -154,17 +155,6 @@ function headTargets(head: HTMLElement | null): HTMLElement[] {
     return target ? [target] : [];
   });
 }
-
-function rowTone(raised: boolean, on: boolean) {
-  if (on)
-    return cn(
-      "controls-on-fill",
-      raised ? "bg-raised-pressed hover:raised-selected-hover active:raised-selected-hover" : "bg-fill-2 hover:bg-fill-3 active:bg-fill-3",
-    );
-  return raised ? "hover:bg-raised-hover active:bg-raised-pressed hover:controls-on-fill" : "hover:bg-fill-1 active:bg-fill-2 hover:controls-on-fill";
-}
-
-const GHOST_ROWS = [0, 1, 2, 3];
 
 const growMin = (c: { size: number; minWidth: number | undefined }) => Math.min(c.size, c.minWidth ?? DATA_TABLE_GROW_MIN);
 
@@ -353,7 +343,9 @@ function DataTableInner<T>(
   const cellPad = (i: number) =>
     cn("flex min-w-0 items-center px-12", i === 0 && (inset ? "pl-20" : "max-sm:pl-16"), i === cols.length - 1 && (inset ? "pr-20" : "max-sm:pr-16"));
   const onRaised = inset || raised;
-  const stickyCol = (i: number, header = false, on = false) =>
+  // In a card the last row ends on the card's own edge.
+  const rule = (last: boolean) => (inset ? !last && "row-rule-pinned" : "row-rule");
+  const stickyCol = (i: number, header = false, on = false, last = false) =>
     ((stickyFirstColumn && i === 0) || (pinEnd && i === cols.length - 1)) &&
     cn(
       "sticky z-10",
@@ -363,11 +355,12 @@ function DataTableInner<T>(
           : "bg-panel"
         : on
           ? "bg-inherit"
-          : onRaised
-            ? "bg-raised group-hover/tr:bg-raised-hover group-active/tr:bg-raised-pressed"
-            : "bg-panel group-hover/tr:bg-fill-1 group-active/tr:bg-fill-2",
+          : cn(
+              onRaised ? "bg-raised group-hover/tr:bg-raised-hover" : "bg-panel group-hover/tr:bg-fill-1",
+              onRowClick && (onRaised ? "group-active/tr:bg-raised-pressed" : "group-active/tr:bg-fill-2"),
+            ),
       i === 0 ? "left-0" : "right-0",
-      !inset && !header && "row-rule-pinned",
+      !header && !(inset && last) && "row-rule-pinned",
     );
 
   const focusable = !!onRowClick || !!selectable;
@@ -388,49 +381,8 @@ function DataTableInner<T>(
     focusLine(next);
   };
 
-  // A new page pushes a focused Load more out of view, so a page the button asked for takes focus to its first new row.
-  // Rows are told apart by id: a sort mixes new rows in with old ones, and live rows can arrive while a page loads.
-  const more = useRef<HTMLElement | null>(null);
-  const asked = useRef<{ seen: Set<string>; pressed: boolean } | null>(null);
   const [landing, setLanding] = useState<string | null>(null);
-  const [said, setSaid] = useState("");
-  const seenNow = () => new Set(rows.map((r) => r.id));
-  const loadMore = () => {
-    asked.current = { seen: seenNow(), pressed: true };
-    setSaid("");
-    onLoadMore?.();
-  };
-  const wasLoading = useRef(false);
-  const settle = useRef(() => {});
-  settle.current = () => {
-    const ended = wasLoading.current && !loadingMore;
-    wasLoading.current = !!loadingMore;
-    if (loadingMore) {
-      asked.current = { seen: seenNow(), pressed: asked.current?.pressed ?? false };
-      if (!asked.current.pressed) setSaid("");
-      return;
-    }
-    const was = asked.current;
-    if (!was) return;
-    const fresh = rows.findIndex((r) => !was.seen.has(r.id));
-    // A load that ends without new rows failed; rows that come later aren't its page.
-    if (fresh < 0 && !ended) return;
-    asked.current = null;
-    if (fresh < 0) return;
-    const added = rows.reduce((n, r) => (was.seen.has(r.id) ? n : n + 1), 0);
-    setSaid(
-      hasMore
-        ? t("dataTable.moreRows", "{count, plural, one {# more row loaded} other {# more rows loaded}}", { count: added })
-        : t("dataTable.moreRowsAll", "{count, plural, one {# more row loaded; all rows shown} other {# more rows loaded; all rows shown}}", { count: added }),
-    );
-    const now = document.activeElement;
-    const atMore = !!more.current?.contains(now);
-    if (was.pressed && (atMore || !now || now === document.body)) {
-      if (focusable) focusAt(fresh);
-      else setLanding(rows[fresh]!.id);
-    } else if (atMore) more.current?.scrollIntoView({ block: "nearest" });
-  };
-  useLayoutEffect(() => settle.current(), [loadingMore, rows]);
+  const ids = useMemo(() => rows.map((r) => r.id), [rows]);
   const land = useRef(() => {});
   land.current = () => {
     const i = landing === null ? -1 : rows.findIndex((r) => r.id === landing);
@@ -580,19 +532,20 @@ function DataTableInner<T>(
   // with its data, the columns shown and whether it is active or selected. A row hands back the
   // cells it drew last time, so React skips them instead of drawing every visible row again. They
   // are kept by the row's data, not its Row: new data, such as one row more, makes every Row anew.
-  const cellDeps = [columns, cols.map((c) => c.id).join(" "), inset, pinEnd, stickyFirstColumn, onRaised, cellRole];
+  const cellDeps = [columns, cols.map((c) => c.id).join(" "), inset, pinEnd, stickyFirstColumn, onRaised, cellRole, !!onRowClick];
   const drawn = useRef<{ deps: unknown[]; rows: WeakMap<object, { state: string; cells: ReactNode }> } | null>(null);
   if (!drawn.current || cellDeps.some((d, i) => d !== drawn.current?.deps[i])) drawn.current = { deps: cellDeps, rows: new WeakMap() };
   const drawnRows = drawn.current.rows;
 
-  const renderRow = (row: Row<T>, i: number, style?: CSSProperties) => {
+  const renderRow = (row: Row<T>, i: number, top?: number) => {
     const active = row.id === activeRowId;
     const selected = !!selectable && row.getIsSelected();
     const on = active || selected;
-    const state = `${active} ${selected}`;
+    const last = i === rows.length - 1;
+    const state = `${active} ${selected} ${inset && last}`;
     const data: object = Object(row.original) === row.original ? (row.original as object) : row;
     const kept = drawnRows.get(data);
-    const cells = kept?.state === state ? kept.cells : drawCells(row, on);
+    const cells = kept?.state === state ? kept.cells : drawCells(row, on, last);
     if (kept?.state !== state) drawnRows.set(data, { state, cells });
     const el = (
       <div
@@ -617,32 +570,38 @@ function DataTableInner<T>(
           onRowClick?.(row.original);
         }}
         onKeyDown={(e) => onRowKeyDown(e, row, i)}
-        style={{ ...gridStyle, ...style }}
+        style={gridStyle}
         className={cn(
           "group/tr grid w-full text-body text-fg transition-control focus-ring-inset",
-          !inset && "row-rule",
+          rule(last),
           KAESO_DATA_TABLE_VARIANTS.density[density].classes,
           onRowClick && "cursor-pointer",
-          rowTone(onRaised, on),
+          rowTone(onRaised, on, !!onRowClick),
           "data-fresh:animate-row-fresh",
-          // A virtual row's place is its transform; animating it makes rows glide whenever the list re-measures.
-          style?.transform !== undefined && "[transition-property:background-color,color,box-shadow,opacity]",
           "forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-solid",
         )}
       >
         {cells}
       </div>
     );
-    if (!rowMenu) return <div key={row.id}>{el}</div>;
+    // A virtual row's place is its wrapper's: on the row itself, which has transitions, rows would glide whenever the list re-measures.
     return (
-      <ContextMenu key={row.id}>
-        <ContextMenu.Trigger>{el}</ContextMenu.Trigger>
-        <ContextMenu.Content>{rowMenu(row.original)}</ContextMenu.Content>
-      </ContextMenu>
+      <div key={row.id} {...(top === undefined ? {} : { className: "absolute top-0 left-0 w-full", style: { transform: `translateY(${top}px)` } })}>
+        {rowMenu ? (
+          <Menu openOn="context">
+            <Menu.Trigger>
+              <div>{el}</div>
+            </Menu.Trigger>
+            <Menu.Content>{rowMenu(row.original)}</Menu.Content>
+          </Menu>
+        ) : (
+          el
+        )}
+      </div>
     );
   };
 
-  function drawCells(row: Row<T>, on: boolean) {
+  function drawCells(row: Row<T>, on: boolean, last: boolean) {
     return row
       .getVisibleCells()
       .filter((c) => !hidden.has(c.column.id))
@@ -661,7 +620,7 @@ function DataTableInner<T>(
               meta?.align === "end" && "justify-end text-right tabular",
               meta?.mono && "mono text-small",
               tone && STATUS_TONE_TEXT[tone],
-              stickyCol(i, false, on),
+              stickyCol(i, false, on, last),
             )}
           >
             {text !== undefined && typeof content !== "object" ? (
@@ -734,16 +693,16 @@ function DataTableInner<T>(
         className={cn("group/th relative", cellPad(i), meta?.align === "end" && "justify-end", stickyCol(i, true), stickyCol(i, true) && "rule-b")}
       >
         {resizable ? (
-          <ContextMenu>
-            <ContextMenu.Trigger className={cn("flex min-w-0 flex-1 items-center self-stretch", meta?.align === "end" && "justify-end")}>
-              {content}
-            </ContextMenu.Trigger>
-            <ContextMenu.Content>
-              <ContextMenu.Item onClick={() => resizeBy(h.column.id, 32)}>{t("dataTable.widenColumn", "Widen column")}</ContextMenu.Item>
-              <ContextMenu.Item onClick={() => resizeBy(h.column.id, -32)}>{t("dataTable.narrowColumn", "Narrow column")}</ContextMenu.Item>
-              <ContextMenu.Item onClick={() => h.column.resetSize()}>{t("dataTable.resetWidth", "Reset width")}</ContextMenu.Item>
-            </ContextMenu.Content>
-          </ContextMenu>
+          <Menu openOn="context">
+            <Menu.Trigger>
+              <div className={cn("flex min-w-0 flex-1 items-center self-stretch", meta?.align === "end" && "justify-end")}>{content}</div>
+            </Menu.Trigger>
+            <Menu.Content>
+              <Menu.Item onClick={() => resizeBy(h.column.id, 32)}>{t("dataTable.widenColumn", "Widen column")}</Menu.Item>
+              <Menu.Item onClick={() => resizeBy(h.column.id, -32)}>{t("dataTable.narrowColumn", "Narrow column")}</Menu.Item>
+              <Menu.Item onClick={() => h.column.resetSize()}>{t("dataTable.resetWidth", "Reset width")}</Menu.Item>
+            </Menu.Content>
+          </Menu>
         ) : (
           content
         )}
@@ -751,6 +710,43 @@ function DataTableInner<T>(
     );
   };
 
+  // Rows on their way and the faint ones of an empty table stand on the same rules as real rows, so nothing but the text arrives.
+  const shapes = (count: number, ghost = false) =>
+    Array.from({ length: count }, (_, r) => (
+      <div
+        key={r}
+        {...(ghost ? { "aria-hidden": true } : { role: "row" })}
+        className={cn("grid", rule(r === count - 1), KAESO_DATA_TABLE_VARIANTS.density[density].classes)}
+        style={{ ...gridStyle, ...(ghost ? { opacity: ghostOpacity(r) } : {}) }}
+      >
+        {cols.map((c, i) => (
+          <div key={c.id} role={ghost ? undefined : cellRole} className={cn(cellPad(i), c.columnDef.meta?.align === "end" && "justify-end")}>
+            {ghost ? (
+              <span className="h-8 rounded-bar bg-fill-2" style={{ width: `${30 + ((r * 7 + i * 13) % 40)}%` }} />
+            ) : (
+              <Skeleton shape="line" style={{ width: `${40 + ((r * 7 + i * 13) % 45)}%` }} />
+            )}
+          </div>
+        ))}
+      </div>
+    ));
+
+  const failed = !!error && (
+    <Empty
+      size={padded ? "compact" : "md"}
+      tone="error"
+      icon={icons.warning}
+      title={typeof error === "string" ? error : t("dataTable.loadFailed", "Couldn't load these rows")}
+      {...(onRetry ? {} : { description: t("dataTable.reloadToRetry", "Reload the page to try again.") })}
+      actions={
+        onRetry && (
+          <Button size="sm" leadingIcon={icons.retry} onClick={onRetry}>
+            {t("dataTable.tryAgain", "Try again")}
+          </Button>
+        )
+      }
+    />
+  );
   return (
     <div
       ref={(e) => {
@@ -803,83 +799,35 @@ function DataTableInner<T>(
           {error ? (
             <div role="row">
               <div role={cellRole} aria-colspan={cols.length} className="block">
-                <div className={cn(!inset && "max-sm:px-16")}>
-                  <GutterContent>
-                    <Empty
-                      size="compact"
-                      tone="error"
-                      title={typeof error === "string" ? error : t("dataTable.loadFailed", "Couldn't load these rows")}
-                      {...(onRetry ? {} : { description: t("dataTable.reloadToRetry", "Reload the page to try again.") })}
-                      actions={
-                        onRetry && (
-                          <Button size="sm" leadingIcon={icons.retry} onClick={onRetry}>
-                            {t("dataTable.tryAgain", "Try again")}
-                          </Button>
-                        )
-                      }
-                    />
-                  </GutterContent>
-                </div>
+                <GutterContent>{inset ? cardRow(failed) : <div className="max-sm:px-16">{failed}</div>}</GutterContent>
               </div>
             </div>
           ) : loading && rows.length === 0 ? (
-            Array.from({ length: 8 }, (_, r) => (
-              <div key={r} role="row" className={cn("grid", KAESO_DATA_TABLE_VARIANTS.density[density].classes)} style={gridStyle}>
-                {cols.map((c, i) => (
-                  <div key={c.id} role={cellRole} className={cn(cellPad(i), c.columnDef.meta?.align === "end" && "justify-end")}>
-                    <Skeleton shape="line" style={{ width: `${40 + ((r * 7 + i * 13) % 45)}%` }} />
-                  </div>
-                ))}
-              </div>
-            ))
+            shapes(8)
           ) : rows.length === 0 ? (
             <div role="row">
               <div role={cellRole} aria-colspan={cols.length} className="block">
                 <GutterContent>
-                  {inset || !padded
-                    ? ghostAround(
-                        GHOST_ROWS.slice(0, ghostCount(inset)).map((r, _, all) => (
-                          <div
-                            key={r}
-                            aria-hidden
-                            className={cn("grid", !inset && "row-rule", KAESO_DATA_TABLE_VARIANTS.density[density].classes)}
-                            style={{ ...gridStyle, opacity: ghostOpacity(r, all.length) }}
-                          >
-                            {cols.map((c, i) => (
-                              <div key={c.id} className={cn(cellPad(i), c.columnDef.meta?.align === "end" && "justify-end")}>
-                                <span className="h-8 rounded-bar bg-fill-2" style={{ width: `${30 + ((r * 7 + i * 13) % 40)}%` }} />
-                              </div>
-                            ))}
-                          </div>
-                        )),
-                        <div className={cn(!inset && "max-sm:px-16")}>{empty ?? <Empty title={t("dataTable.noRows", "No rows")} />}</div>,
-                      )
-                    : (empty ?? <Empty size="compact" title={t("dataTable.noRows", "No rows")} />)}
+                  {inset ? (
+                    cardRow(empty ?? <Empty title={t("dataTable.noRows", "No rows")} />)
+                  ) : padded ? (
+                    <div className="max-sm:px-16">{empty ?? <Empty size="compact" title={t("dataTable.noRows", "No rows")} />}</div>
+                  ) : (
+                    ghostAround(shapes(GHOSTS.length, true), <div className="max-sm:px-16">{empty ?? <Empty title={t("dataTable.noRows", "No rows")} />}</div>)
+                  )}
                 </GutterContent>
               </div>
             </div>
           ) : virtual ? (
             <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
-              {virtualizer.getVirtualItems().map((v) =>
-                renderRow(rows[v.index]!, v.index, {
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  transform: `translateY(${Math.round(v.start - scrollMargin)}px)`,
-                }),
-              )}
+              {virtualizer.getVirtualItems().map((v) => renderRow(rows[v.index]!, v.index, Math.round(v.start - scrollMargin)))}
             </div>
           ) : (
             rows.map((r, i) => renderRow(r, i))
           )}
         </div>
       </div>
-      <Pagination ref={more} variant="load-more" hasMore={!!hasMore} loading={loadingMore} {...(onLoadMore ? { onLoadMore: loadMore } : {})} />
-      {onLoadMore && (
-        <span role="status" className="sr-only">
-          {said}
-        </span>
-      )}
+      <MoreRows ids={ids} hasMore={hasMore} loading={loadingMore} onLoadMore={onLoadMore} onLand={(i) => (focusable ? focusAt(i) : setLanding(ids[i]!))} />
     </div>
   );
 }

@@ -42,7 +42,7 @@ function site(host: string, path: string): string {
   return `https://${host}${current === "en" ? "" : `/${current}`}${path}`;
 }
 
-function Failed({ title, query, size }: { title: string; query: UseQueryResult<unknown>; size?: "sm" }) {
+function Failed({ title, query, size }: { title: string; query: UseQueryResult<unknown>; size?: "compact" }) {
   return (
     <Empty
       size={size ?? "lg"}
@@ -79,21 +79,23 @@ export function AboutPage() {
     // AppFrame.Settings' header would stand above the wordmark; beside the sidebar the page keeps its h1 for assistive technology only.
     <>
       {bar && <PageHeader start={<AppFrame.MenuButton />} title={title} />}
-      <AppFrame.Body padding="page" className="relative">
-        {!bar && <AppFrame.MenuButton className="absolute top-10 left-gutter z-10" />}
+      <AppFrame.Body>
+        {!bar && <AppFrame.MenuButton floating />}
         {!bar && <h1 className="sr-only">{title}</h1>}
-        <div className="mx-auto mb-48 flex w-full max-w-560 flex-col">
-          <Identity news={answered ? news.data : undefined} />
-          {!answered ? (
-            <Skeleton shape="line" announce className="mx-auto mt-56 w-120" />
-          ) : (
-            <>
-              {!news.data && <Failed query={news} title={t("account.about.failed", "The running version couldn't load")} />}
-              <Details news={news.data} installedWith={admin ? (updates.data?.installed_with ?? null) : undefined} />
-              {admin && <Updates query={updates} />}
-              <Colophon />
-            </>
-          )}
+        <div className="mx-gutter mt-16 mb-96">
+          <div className="mx-auto flex w-full max-w-560 flex-col">
+            <Identity news={answered ? news.data : undefined} />
+            {!answered ? (
+              <Skeleton shape="line" announce className="mx-auto mt-56 w-120" />
+            ) : (
+              <>
+                {!news.data && <Failed query={news} title={t("account.about.failed", "The running version couldn't load")} />}
+                <Details news={news.data} installedWith={admin ? (updates.data?.installed_with ?? null) : undefined} />
+                {admin && <Updates query={updates} />}
+                <Colophon />
+              </>
+            )}
+          </div>
         </div>
       </AppFrame.Body>
     </>
@@ -146,8 +148,8 @@ function details(news: WhatsNewView | undefined, installedWith: UpdatesView["ins
 
 function SectionHead({ id, title, action }: { id: string; title: string; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-16">
-      <Text as="h2" id={id} variant="caption" tone="tertiary">
+    <div data-line-end="" className="flex items-center justify-between gap-16">
+      <Text as="h2" id={id} variant="body-lg" weight="semibold">
         {title}
       </Text>
       {action}
@@ -161,7 +163,6 @@ function Details({ news, installedWith }: { news: WhatsNewView | undefined; inst
   const list = details(news, installedWith);
   const copyLabel = t("account.about.copy", "Copy details");
   const copiedLabel = t("account.about.copied", "Copied");
-  const items: KeyValueItem[] = list.map((d) => ({ ...d, wrap: true }));
   return (
     <section aria-labelledby={heading} className="mt-80">
       <SectionHead
@@ -171,7 +172,6 @@ function Details({ news, installedWith }: { news: WhatsNewView | undefined; inst
           <Button
             size="sm"
             variant="quiet"
-            className="-me-12"
             leadingIcon={copied ? icons.check : icons.copy}
             reserveLabels={[copyLabel, copiedLabel]}
             onClick={() => void copy(list.map((d) => t("account.about.detailLine", "{label}: {value}", { label: d.label, value: d.value })).join("\n"))}
@@ -180,7 +180,7 @@ function Details({ news, installedWith }: { news: WhatsNewView | undefined; inst
           </Button>
         }
       />
-      <KeyValue className="mt-8" items={items} />
+      <KeyValue className="mt-8" items={list} />
       <Text as="p" variant="small" tone="secondary" className="mt-16">
         <Link href={`${REPOSITORY}/issues/new/choose`} variant="quiet" external>
           {t("account.about.report", "Report a problem")}
@@ -204,7 +204,6 @@ function updateItems(u: UpdatesView): KeyValueItem[] {
   return [
     {
       label: t("account.about.status", "Status"),
-      wrap: true,
       value: (
         <>
           {updateTitle(u)}
@@ -245,14 +244,16 @@ function Updates({ query }: { query: UseQueryResult<UpdatesView> }) {
           manual(u) &&
           u.can_apply &&
           waitsForAdmin(u) && (
-            <Button size="sm" variant="quiet" href="/settings/instance/updates" trailingIcon={icons.chevronRight} className="-me-12">
+            <Button size="sm" variant="quiet" href="/settings/instance/updates" trailingIcon={icons.chevronRight}>
               {t("account.about.openUpdates", "Open Updates")}
             </Button>
           )
         }
       />
       {!u ? (
-        <Failed size="sm" query={query} title={t("instance.updates.failed", "The update status couldn't load")} />
+        <div className="mt-8">
+          <Failed size="compact" query={query} title={t("instance.updates.failed", "The update status couldn't load")} />
+        </div>
       ) : (
         <KeyValue className="mt-8" items={updateItems(u)} />
       )}
@@ -282,13 +283,13 @@ function Colophon() {
         ))}
       </Text>
       <div className="flex flex-col items-center gap-4">
-        <Text as="p" variant="small" tone="tertiary" className="text-balance">
+        <Text as="p" variant="small" tone="secondary" className="text-balance">
           {t("account.about.licensed", "Kaeso is open-source software under the MIT License.")}
         </Text>
-        <Text as="p" variant="small" tone="tertiary" className="text-balance">
+        <Text as="p" variant="small" tone="secondary" className="text-balance">
           {t("account.about.typeset", "Set in Inter and Geist Mono, with icons drawn for Kaeso.")}
         </Text>
-        <Text as="p" variant="small" tone="tertiary">
+        <Text as="p" variant="small" tone="secondary">
           {COPYRIGHT}
         </Text>
       </div>

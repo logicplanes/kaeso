@@ -197,7 +197,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
         : [
             startedColumn<ToolCallView>(spansDays, "wide", timeZone),
             col.mono({ id: "tool", header: t("logs.tools.tool", "Tool"), size: 240, minWidth: 112, priority: 1 }, (r: ToolCallView) => r.tool),
-            col.status({ id: "status", header: common.status(), size: 120, priority: 1 }, (r: ToolCallView) => statusOf(r.status)),
+            col.status({ id: "status", header: common.status(), size: 136, priority: 1 }, (r: ToolCallView) => statusOf(r.status)),
             col.text({ id: "caller", header: t("logs.tools.caller", "Caller"), size: 180, priority: 2 }, (r: ToolCallView) => partyName(r.caller)),
             col.text({ id: "client", header: t("logs.tools.client", "Client"), size: 160, priority: 3 }, (r: ToolCallView) =>
               r.client ? toolClientLabel(r.client) : "—",
@@ -291,23 +291,28 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
       <AppFrame.Body
         padding="none"
         top={
-          <Toolbar aria-label={t("logs.tools.filtersLabel", "Filter tool calls")}>
+          <Toolbar
+            aria-label={t("logs.tools.filtersLabel", "Filter tool calls")}
+            end={
+              <>
+                <IdSearch
+                  label={t("logs.tools.openById", "Open a tool call by id")}
+                  placeholder={t("logs.tools.callId", "Call id")}
+                  onOpen={(id) => setSearch({ call: id })}
+                />
+                {!phone && (
+                  <>
+                    <LiveButton live={!!search.live} onChange={(on) => setSearch({ live: on || undefined })} />
+                    <DisplayOptions rows={[densityRow(density, setDensity)]} />
+                  </>
+                )}
+              </>
+            }
+          >
             <KindSwitch value="tools" onChange={(kind) => setSearch({ kind, call: undefined })} />
             {phone && <Toolbar.Spacer />}
             <RangeControls value={search} onChange={setSearch} />
             <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-            {!phone && <Toolbar.Spacer />}
-            <IdSearch
-              label={t("logs.tools.openById", "Open a tool call by id")}
-              placeholder={t("logs.tools.callId", "Call id")}
-              onOpen={(id) => setSearch({ call: id })}
-            />
-            {!phone && (
-              <>
-                <LiveButton live={!!search.live} onChange={(on) => setSearch({ live: on || undefined })} />
-                <DisplayOptions rows={[densityRow(density, setDensity)]} />
-              </>
-            )}
           </Toolbar>
         }
       >
@@ -339,7 +344,11 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
                 <Empty
                   title={t("logs.tools.noMatch", "No tool calls match these filters")}
                   description={t("logs.noMatchHint", "Remove a filter or widen the time range.")}
-                  actions={<Button onClick={clearFilters}>{t("logs.clearFilters", "Clear filters")}</Button>}
+                  actions={
+                    <Button size="sm" onClick={clearFilters}>
+                      {t("logs.clearFilters", "Clear filters")}
+                    </Button>
+                  }
                 />
               ) : (
                 <Empty
@@ -390,12 +399,14 @@ function phoneToolColumns({
       ),
     ),
     col.custom(
-      { id: "status", header: common.status(), size: 104, priority: 1 },
+      { id: "status", header: common.status(), size: 120, priority: 1 },
       (r: ToolCallView) => r.status,
       (_v, r) => (
         <span className="flex min-w-0 flex-col items-end gap-2">
-          <Status tone={statusOf(r.status).tone}>{statusOf(r.status).label}</Status>
-          <Text variant="small" tone="tertiary" tabular>
+          <Status tone={statusOf(r.status).tone} size="sm">
+            {statusOf(r.status).label}
+          </Status>
+          <Text variant="small" tone="secondary" tabular>
             {timeTaken(r.duration_ms)}
           </Text>
         </span>
@@ -431,9 +442,9 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
   if (!c) return <Skeleton announce lines={4} />;
   const status = statusOf(c.status);
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {c.source_id && (
-        <Banner tone="info" title={t("logs.tools.observed", "Reported by a source")}>
+        <Banner title={t("logs.tools.observed", "Reported by a source")}>
           {t("logs.tools.observedHint", "{source} reported this call; the client called the server itself, so Kaeso only logged it.", {
             source: sources.name(c.source_id),
           })}
@@ -441,26 +452,22 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
       )}
       <Section title={t("logs.inspector.outcome", "Outcome")} spacing="none">
         <KeyValue
-          layout="stacked"
-          className="grid grid-cols-1 gap-x-32 sm:grid-cols-2"
           items={[
             { label: common.status(), value: <Status tone={status.tone}>{status.label}</Status> },
             ...(c.error_type ? [{ label: t("logs.inspector.error", "Error"), value: errorLabel(c.error_type) }] : []),
-            ...(c.error_message ? [{ label: t("logs.inspector.message", "Message"), value: c.error_message, wrap: true }] : []),
+            ...(c.error_message ? [{ label: t("logs.inspector.message", "Message"), value: c.error_message }] : []),
             { label: t("logs.column.duration", "Duration"), value: timeTaken(c.duration_ms) },
-            { label: t("logs.tools.serverTime", "Server time"), value: c.upstream_ms == null ? "—" : timeTaken(c.upstream_ms) },
+            { label: t("logs.tools.serverTime", "Server time"), value: c.upstream_ms == null ? null : timeTaken(c.upstream_ms) },
           ]}
         />
       </Section>
       <Section title={t("logs.inspector.sentBy", "Sent by")} spacing="none">
         <KeyValue
-          layout="stacked"
-          className="grid grid-cols-1 gap-x-32 sm:grid-cols-2"
           items={[
             { label: t("logs.tools.caller", "Caller"), value: partyName(c.caller) },
             ...(c.source_id ? [{ label: t("logs.filter.reportedBy", "Reported by"), value: <ReportedBy source={sources.source(c.source_id)} /> }] : []),
             ...(!c.server && c.server_name ? [{ label: t("logs.tools.server", "MCP server"), value: c.server_name }] : []),
-            { label: t("logs.tools.client", "Client"), value: c.client ? toolClientLabel(c.client) : "—" },
+            { label: t("logs.tools.client", "Client"), value: c.client && toolClientLabel(c.client) },
             { label: t("logs.tools.onServer", "Name on the server"), value: c.upstream_tool, mono: true },
             { label: t("logs.tools.protocol", "MCP version"), value: c.protocol_version, mono: true },
             { label: t("logs.tools.sizes", "Request and answer"), value: `${formatBytes(c.request_bytes)} · ${formatBytes(c.response_bytes)}` },
@@ -468,7 +475,7 @@ function CallBody({ org, project, call }: { org: string; project: string; call: 
         />
       </Section>
       {!rights.has("logs.content.view") ? (
-        <Empty size="sm" title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />
+        <Empty size="compact" title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />
       ) : c.content ? (
         <>
           <Section title={t("logs.tools.arguments", "Arguments")} spacing="none">

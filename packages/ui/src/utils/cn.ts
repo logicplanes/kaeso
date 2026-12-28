@@ -259,7 +259,7 @@ export function kaesoMergeConfig() {
         "material-field",
         "material-selector",
       ],
-      focus: ["focus-ring", "focus-ring-inset"],
+      focus: ["focus-ring", "focus-ring-inset", "focus-ring-outer"],
       motion: ["popup-motion", "dialog-motion", "sheet-motion", "backdrop-motion", "indicator-motion"],
     },
     conflictingClassGroups: {

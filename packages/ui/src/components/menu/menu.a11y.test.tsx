@@ -110,3 +110,56 @@ describe("ContextMenu from the keyboard", () => {
     expect(screen.getByRole("button", { name: "POST /v1/messages" }).parentElement).not.toHaveAttribute("tabindex", "0");
   });
 });
+
+describe("Menu opened in an area", () => {
+  const actions = (
+    <Menu.Content>
+      <Menu.Item>Copy request id</Menu.Item>
+    </Menu.Content>
+  );
+
+  it("adds no element of its own, makes an area without a control a focus stop and gives the focus back to it", async () => {
+    render(
+      <Menu openOn="context">
+        <Menu.Trigger>
+          <p className="px-12">Latest request</p>
+        </Menu.Trigger>
+        {actions}
+      </Menu>,
+    );
+    const area = screen.getByText("Latest request");
+    expect(area.tagName).toBe("P");
+    expect(area).toHaveClass("px-12", "focus-ring");
+    await userEvent.click(area);
+    expect(screen.queryByRole("menu")).toBeNull();
+    area.focus();
+    fireEvent.contextMenu(area);
+    await screen.findByRole("menuitem", { name: "Copy request id" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(area).toHaveFocus();
+  });
+
+  it("leaves a button or a row that opens it in the tab order as it was", () => {
+    render(
+      <>
+        <Menu openOn="context">
+          <Menu.Trigger>
+            <button type="button">POST /v1/messages</button>
+          </Menu.Trigger>
+          {actions}
+        </Menu>
+        <Menu openOn="context">
+          <Menu.Trigger>
+            <div role="row" tabIndex={-1}>
+              ci-runner
+            </div>
+          </Menu.Trigger>
+          {actions}
+        </Menu>
+      </>,
+    );
+    expect(screen.getByRole("button")).not.toHaveAttribute("tabindex");
+    expect(screen.getByRole("row")).toHaveAttribute("tabindex", "-1");
+  });
+});

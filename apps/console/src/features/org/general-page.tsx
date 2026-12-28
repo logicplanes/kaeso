@@ -9,6 +9,7 @@ import { orgMembersQuery, orgQuery, orgViewKey } from "~/api/queries/orgs";
 import { useApiMutation } from "~/auth/mutation";
 import { useSendsEmail } from "~/auth/sends-email";
 import { useOrgRights, useSession } from "~/auth/session";
+import { SavedCombobox } from "~/kaeso/saved-combobox";
 import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { common } from "~/i18n/common";
 import { t } from "~/i18n";
@@ -74,7 +75,7 @@ export function OrgGeneralPage({ org }: { org: string }) {
                 title={t("org.general.id", "Organization id")}
                 control={<CopyValue value={o.id} label={t("org.general.copyId", "Copy organization id")} />}
               />
-              <SettingsRow title={common.created()} control={<Text tone="secondary">{formatDate(o.created_at)}</Text>} />
+              <SettingsRow title={common.created()} value={formatDate(o.created_at)} />
             </SettingsGroup>
           </Section>
           <Section spacing="settings" title={t("org.general.currencyAndZone", "Currency and time zone")}>
@@ -180,7 +181,7 @@ function CurrencyRow({ org, currency, canUpdate }: { org: string; currency: stri
       description={t("org.general.currencyHint", "Spend, prices and budgets show in it, at the ECB's rates.")}
       control={
         canUpdate ? (
-          <CurrencySelect value={currency} disabled={save.isPending} onChange={(code) => code !== currency && save.mutate(code)} />
+          <CurrencySelect value={currency} save={(code) => save.mutateAsync(code)} />
         ) : (
           <Text tone="secondary">{t("org.general.currencyValue", "{code} · {name}", { code: currency, name: currencyName(currency) })}</Text>
         )
@@ -222,17 +223,14 @@ function LimitsZoneRow({ org, zone, canUpdate }: { org: string; zone: string | n
       description={t("org.general.limitsZoneHint", "Daily, weekly and monthly limits start over in it.")}
       control={
         canUpdate ? (
-          <div className="w-full sm:w-240">
-            <Combobox
-              aria-label={t("org.general.limitsZone", "Time zone for limits")}
-              size="sm"
-              value={zone ?? INSTANCE_ZONE}
-              options={options}
-              disabled={save.isPending}
-              emptyText={t("instance.noTimeZone", "No time zone matches")}
-              onValueChange={(v: string | null) => v && v !== (zone ?? INSTANCE_ZONE) && save.mutate(v === INSTANCE_ZONE ? null : v)}
-            />
-          </div>
+          <SavedCombobox
+            aria-label={t("org.general.limitsZone", "Time zone for limits")}
+            size="sm"
+            value={zone ?? INSTANCE_ZONE}
+            options={options}
+            emptyText={t("instance.noTimeZone", "No time zone matches")}
+            save={(v) => save.mutateAsync(v === INSTANCE_ZONE ? null : v)}
+          />
         ) : (
           <Text tone="secondary">{zone ?? followInstance}</Text>
         )
@@ -303,22 +301,8 @@ function TransferDialog({
           : t("org.ownership.choose", "Choose the member who becomes an owner; you become an admin.")
       }
       onSubmit={() => user && transfer.mutate(user)}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!user}
-            {...(user ? {} : { disabledReason: t("org.ownership.chooseMember", "Choose a member") })}
-            loading={transfer.isPending}
-            onClick={() => user && transfer.mutate(user)}
-          >
-            {t("org.ownership.transfer", "Transfer ownership")}
-          </Button>
-        </>
-      }
+      submitLabel={t("org.ownership.transfer", "Transfer ownership")}
+      blockedReason={user ? null : t("org.ownership.chooseMember", "Choose a member")}
     >
       <Combobox
         label={t("org.ownership.newOwner", "New owner")}
@@ -405,17 +389,14 @@ function DeleteOrgDialog({
                   {
                     label: t("org.delete.atOnce", "At once"),
                     value: t("org.delete.atOnceText", "Every API key of the organization stops working."),
-                    wrap: true,
                   },
                   {
                     label: t("org.delete.during", "For {grace}", { grace }),
                     value: t("org.delete.duringText", "Members still see everything, read-only; an owner can restore it."),
-                    wrap: true,
                   },
                   {
                     label: t("org.delete.then", "Then"),
                     value: t("org.delete.thenText", "Projects, keys, provider keys, settings, usage and logs are removed."),
-                    wrap: true,
                   },
                 ]}
               />

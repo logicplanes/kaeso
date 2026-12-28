@@ -20,7 +20,18 @@ export function useScrolledUnder<T extends HTMLElement>() {
     check();
     el.addEventListener("scroll", check, { passive: true });
     window.addEventListener("resize", check);
+    // What loads after the layer has opened makes it longer without a scroll.
+    const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    const watch = () => {
+      size?.disconnect();
+      for (const part of el.children) size?.observe(part);
+    };
+    const parts = new MutationObserver(watch);
+    parts.observe(el, { childList: true });
+    watch();
     return () => {
+      parts.disconnect();
+      size?.disconnect();
       el.removeEventListener("scroll", check);
       window.removeEventListener("resize", check);
     };

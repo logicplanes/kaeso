@@ -1,7 +1,6 @@
 import { forwardRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { Badge } from "../badge/badge.js";
-import { Tooltip } from "../tooltip/tooltip.js";
 import type { RightSource, RightsGroup } from "./rights.js";
 import { useUiText } from "../../i18n/context.js";
 
@@ -39,17 +38,11 @@ export const EffectiveAccess = forwardRef<HTMLDivElement, EffectiveAccessProps>(
       {!!sources?.length && (
         <span className="flex flex-wrap items-center gap-4">
           <span className="mr-4 text-small text-fg-secondary">{t("effectiveAccess.from", "From")}</span>
-          {sources.map((s) =>
-            s.detail ? (
-              <Tooltip key={s.label} content={s.detail}>
-                <Badge tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-2 focus-ring">
-                  {s.label}
-                </Badge>
-              </Tooltip>
-            ) : (
-              <Badge key={s.label}>{s.label}</Badge>
-            ),
-          )}
+          {sources.map((s) => (
+            <Badge key={s.label} hint={s.detail}>
+              {s.label}
+            </Badge>
+          ))}
         </span>
       )}
       <dl className={KAESO_EFFECTIVE_ACCESS_VARIANTS.layout.rows.classes}>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Checkbox, CheckboxGroup, CopyButton, Field, Input, Select, StepDialog, type StepDialogResult } from "@logicplanes/kaeso-ui";
+import { Button, Checkbox, CheckboxGroup, Field, Input, SecretReveal, Select, StepDialog, type StepDialogResult } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SharedLinkSecret } from "~/api/generated/types";
 import { sharedLinksKey } from "~/api/queries/shared-links";
@@ -22,7 +22,7 @@ export function defaultTitle(kind: ShareKind, scope: string, hidden: boolean): s
   return hidden ? t("kaeso.share.titleUsageHidden", "Usage") : t("kaeso.share.titleUsage", "{scope} usage", { scope });
 }
 
-const madeHint = () => t("kaeso.share.madeHint", "Copy the link now; Kaeso shows it only once and keeps only its hash.");
+const madeHint = () => t("kaeso.share.madeHint", "Kaeso keeps only its hash, so nobody can look it up later.");
 
 export default function ShareDialog({
   org,
@@ -88,14 +88,11 @@ export default function ShareDialog({
   ];
   const result: StepDialogResult | undefined = url
     ? {
+        size: "lg",
         title: t("kaeso.share.made", "Link created"),
         description: madeHint(),
         footer: <Button onClick={once.done}>{common.done()}</Button>,
-        content: (
-          <div className="flex" onCopy={() => window.getSelection()?.toString().includes(url) && once.onCopied()}>
-            <CopyButton display="field" value={url} label={t("kaeso.share.copy", "Copy link")} onCopy={once.onCopied} className="flex-1" />
-          </div>
-        ),
+        content: <SecretReveal kind="link" secret={url} onCopied={once.onCopied} />,
       }
     : undefined;
   return (

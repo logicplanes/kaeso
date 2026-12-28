@@ -193,7 +193,7 @@ describe("LimitsSection", () => {
     expect(await within(section).findByText("A whole percent between 1 and 100")).toBeInTheDocument();
     await hoverReason(user, addButton(section), "Alert thresholds are between 1 and 100 percent.");
     await user.click(within(section).getByRole("button", { name: "Remove 150" }));
-    await user.type(alerts, "90{Enter}");
+    await user.type(alerts, "90%{Enter}");
     await user.click(addButton(section));
 
     await waitFor(() =>

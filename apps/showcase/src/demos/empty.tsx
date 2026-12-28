@@ -1,26 +1,44 @@
-import { Empty, Button, InsetContent, Link, List, icons } from "@logicplanes/kaeso-ui";
+import { useRef, useState } from "react";
+import { Empty, Button, InsetContent, Input, Link, List, Section, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { keys } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "Empty",
-  description: "Every state of a place with nothing to show: a title, one sentence, one action.",
+  description: "What a page, a list or a card says while it has nothing to show.",
   group: "Messages",
   entry: "empty",
   import: "Empty",
+  a11y: [
+    "A page's message is a heading, so it is found by jumping from heading to heading; a line in a section is plain text.",
+    "What couldn't load is announced at once.",
+  ],
+  instead: [
+    { when: "The rows are still on their way", use: "skeleton" },
+    { when: "The page has something to show, and something to say about it", use: "banner" },
+    { when: "The answer to what somebody just did", use: "toast" },
+  ],
 };
 export const examples = [
+  { id: "list", title: "Where a list would be", fn: "InList", minHeight: 420 },
   {
-    id: "list",
-    title: "Where a list would be",
-    fn: "InList",
-    description: "Given to the list as its empty state: faint rows of the list's own shape, the words between them.",
-    minHeight: 520,
+    id: "filtered",
+    title: "Nothing matches",
+    fn: "Filtered",
+    description: "The search is the reason, so the action clears it.",
+    minHeight: 420,
   },
-  { id: "page", title: "In a page", fn: "Page", description: "Centred, two fifths of the way down, under the place's own icon." },
-  { id: "filtered", title: "Nothing matches", fn: "Filtered", description: "The filter is the reason, so the action clears it." },
-  { id: "error", title: "Couldn't load", fn: "LoadError", description: "What failed, the gateway's reason and a way to try again." },
-  { id: "card", title: "In a card", fn: "InCard", description: "Centred in the card, small, without an icon." },
-  { id: "compact", title: "In a table", fn: "Compact" },
+];
+export const kinds = [
+  { name: "A page's list", says: "between faint rows of its own", fn: "InList", wide: true },
+  { name: "A section", says: "one quiet line, the action on the heading's line", fn: "InSection", wide: true },
+  { name: "A page", says: "without a list, under its own icon", fn: "Page" },
+  { name: "A chart", says: "small, in the middle of its room", fn: "InChart" },
+];
+export const conditions = [
+  { name: "Couldn't load", fn: "LoadError" },
+  { name: "Couldn't load, in a section", fn: "LineError" },
+  { name: "Not allowed", fn: "NotAllowed" },
 ];
 export function InList() {
   return (
@@ -31,10 +49,10 @@ export function InList() {
       empty={
         <Empty
           title="No keys yet"
-          description="Keys let apps call the gateway; each request names one."
+          description="Apps send a key with every request; each key gets its own limits and logs."
           actions={
             <>
-              <Button variant="primary" leadingIcon={icons.add}>
+              <Button size="sm" variant="primary" leadingIcon={icons.add}>
                 Create key
               </Button>
               <Link variant="action" href="https://docs.kaeso.app/console/api-keys" external>
@@ -47,34 +65,74 @@ export function InList() {
     />
   );
 }
+export function Filtered() {
+  const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("invoices");
+  const clear = () => {
+    setQuery("");
+    search.current?.focus();
+  };
+  return (
+    <div className="w-full">
+      <Toolbar aria-label="Keys">
+        <Input ref={search} type="search" size="sm" aria-label="Search keys" value={query} onChange={(e) => setQuery(e.target.value)} onClear={clear} />
+      </Toolbar>
+      <List
+        aria-label="Keys"
+        items={keys
+          .filter((k) => k.name.includes(query.trim()))
+          .slice(0, 5)
+          .map(({ id, name }) => ({ id, title: name }))}
+        empty={
+          <Empty
+            title={`No keys match “${query.trim()}”`}
+            description="Search by another name or the start of a key."
+            actions={
+              <Button size="sm" onClick={clear}>
+                Clear search
+              </Button>
+            }
+          />
+        }
+      />
+    </div>
+  );
+}
 export function Page() {
   return (
     <Empty
-      icon={icons.key}
-      title="No keys yet"
-      description="Keys let apps call the gateway; each request names one."
+      icon={icons.code}
+      title="No models to try yet"
+      description="Models in this project's catalogue that you may call appear here."
       actions={
-        <>
-          <Button variant="primary" leadingIcon={icons.add}>
-            Create key
-          </Button>
-          <Link variant="action" href="https://docs.kaeso.app/console/api-keys" external>
-            Read about keys
-          </Link>
-        </>
+        <Button size="sm" variant="primary" leadingIcon={icons.add}>
+          Add models
+        </Button>
       }
     />
   );
 }
-export function Filtered() {
+export function InSection() {
   return (
-    <List
-      aria-label="Keys"
-      items={[]}
-      ghost={{ meta: 1 }}
-      empty={<Empty title="No keys match “ci-runner”" description="Search by another name or the start of a key." actions={<Button>Clear search</Button>} />}
-    />
+    <div className="w-560 max-w-full">
+      <InsetContent>
+        <Section
+          title="Guardrails"
+          spacing="none"
+          actions={
+            <Button size="sm" variant="quiet">
+              Choose
+            </Button>
+          }
+        >
+          <Empty size="compact" title="No guardrails; requests go to models unchecked." />
+        </Section>
+      </InsetContent>
+    </div>
   );
+}
+export function InChart() {
+  return <Empty size="sm" title="No requests yet" description="They show here as apps call the gateway." />;
 }
 export function LoadError() {
   return (
@@ -92,26 +150,32 @@ export function LoadError() {
     />
   );
 }
-export function InCard() {
+export function LineError() {
   return (
-    <div className="w-320 rounded-group bg-raised shadow-xs">
-      <InsetContent>
-        <Empty
-          size="sm"
-          title="No requests yet"
-          description="Requests show here as apps call the gateway."
-          actions={
-            <Link variant="action" href="#">
-              Create a key
-            </Link>
-          }
-        />
-      </InsetContent>
+    <div className="w-400 max-w-full">
+      <Empty
+        size="compact"
+        tone="error"
+        title="Couldn't load the versions"
+        description="The gateway didn't answer in time."
+        actions={
+          <Button leadingIcon={icons.retry} size="sm">
+            Try again
+          </Button>
+        }
+      />
     </div>
   );
 }
-export function Compact() {
-  return <Empty size="compact" title="No requests match" description="Try a wider time range." />;
+export function NotAllowed() {
+  return (
+    <Empty
+      size="md"
+      icon={icons.security}
+      title="You can't see the providers here"
+      description="Seeing provider keys needs View provider keys; ask Ada Okafor for it."
+    />
+  );
 }
 export function States() {
   return (
@@ -124,33 +188,51 @@ export function States() {
             icon={icons.model}
             title="No models yet"
             description="Requests may only name models in this project's catalogue."
-            actions={<Button variant="primary">Add models</Button>}
+            actions={
+              <Button size="sm" variant="primary">
+                Add models
+              </Button>
+            }
           />
-          <Empty size="md" title="No pending invitations" description="Accepted, revoked and expired invitations are under All." />
-          <Compact />
+          <InChart />
+          <Empty size="compact" title="No versions yet; add the first one." />
+          <Empty size="compact" title="No requests match" description="Try a wider time range." actions={<Button size="sm">Clear filters</Button>} />
         </div>
       </StateSection>
       <StateSection title="Kinds">
         <div className="flex w-560 flex-col gap-24">
-          <Filtered />
           <LoadError />
-          <Empty
-            size="md"
-            icon={icons.security}
-            title="You can't see the providers here"
-            description="Seeing provider keys needs View provider keys; ask Ada Okafor for it."
-          />
-          <Empty size="compact" tone="error" title="Couldn't load these rows" actions={<Button size="sm">Try again</Button>} />
+          <NotAllowed />
+          <LineError />
         </div>
       </StateSection>
-      <StateSection title="In a card">
-        <div className="flex flex-col gap-24">
-          <InCard />
-          <div className="w-560 rounded-group bg-raised shadow-xs">
-            <InsetContent>
-              <Empty size="md" title="No pending invitations" description="Accepted, revoked and expired invitations are under All." />
-            </InsetContent>
-          </div>
+      <StateSection title="In a settings column">
+        <div className="flex w-560 flex-col gap-24">
+          <InSection />
+          <InsetContent>
+            <List
+              aria-label="Webhooks"
+              items={[]}
+              empty={<Empty title="No webhooks yet" description="Add one to post budget alerts, refused provider keys and more to a URL of yours." />}
+            />
+            <Empty
+              size="compact"
+              tone="error"
+              title="Couldn't load the webhooks"
+              description="The gateway didn't answer in time."
+              actions={<Button size="sm">Try again</Button>}
+            />
+          </InsetContent>
+        </div>
+      </StateSection>
+      <StateSection title="Long words">
+        <div className="w-320">
+          <Empty
+            size="md"
+            title={`No keys match “${"checkout-production-europe-west-".repeat(3)}”`}
+            description="Search by another name or the start of a key."
+            actions={<Button size="sm">Clear search</Button>}
+          />
         </div>
       </StateSection>
     </>

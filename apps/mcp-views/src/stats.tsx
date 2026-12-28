@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Banner } from "@logicplanes/kaeso-ui/banner";
 import { Button } from "@logicplanes/kaeso-ui/button";
-import { Code } from "@logicplanes/kaeso-ui/code";
+import { CodeText } from "@logicplanes/kaeso-ui/code";
 import { BarChart, TimeseriesChart } from "@logicplanes/kaeso-ui/charts";
 import { RankList, type RankItem } from "@logicplanes/kaeso-ui/dashboard";
 import { Skeleton } from "@logicplanes/kaeso-ui/skeleton";
@@ -15,7 +15,6 @@ import {
   formatUSD,
   setFormatTimeZone,
 } from "@logicplanes/kaeso-ui/format";
-import { Heading } from "@logicplanes/kaeso-ui/heading";
 import { LocaleProvider, loadUiMessages, type UiMessages } from "@logicplanes/kaeso-ui/i18n";
 import { icons } from "@logicplanes/kaeso-ui/icon";
 import { Logo } from "@logicplanes/kaeso-ui/logo";
@@ -145,7 +144,7 @@ function Totals({ stats }: { stats: Stats | null }) {
           <Text variant="title" weight="semibold" tabular truncate>
             {loading ? <Skeleton shape="line" className="w-64" /> : item.value}
           </Text>
-          <Text variant="small" tone="tertiary" truncate>
+          <Text variant="small" tone="secondary" truncate>
             {item.detail ?? "\u00a0"}
           </Text>
         </div>
@@ -163,7 +162,7 @@ function Breakdown({ stats, loading }: { stats: Stats | null; loading: boolean }
     const v = numeric(g.value);
     return {
       id: g.key,
-      label: <span className="min-w-0 truncate">{groupName(g)}</span>,
+      label: groupName(g),
       value: formatValue(metric, g.value),
       secondary:
         metric === "latency"
@@ -184,14 +183,9 @@ function Breakdown({ stats, loading }: { stats: Stats | null; loading: boolean }
       loading={loading}
       rows={Math.max(3, Math.min(rows.length, 8))}
       empty={t("stats.emptyBreakdown", "Nothing in this period.")}
-      className="mx-24"
+      className="mx-12 foot:mx-12"
     />
   );
-}
-
-// Kaeso's messages name fields and rights as code spans; each part stays text.
-export function Message({ text }: { text: string }) {
-  return <>{text.split("`").map((part, i) => (i % 2 ? <Code key={i}>{part}</Code> : part))}</>;
 }
 
 function Problem({ state, store }: { state: State; store: Store }) {
@@ -212,13 +206,13 @@ function Problem({ state, store }: { state: State; store: Store }) {
           ) : undefined
         }
       >
-        <Message text={failure.message} />
+        <CodeText text={failure.message} />
       </Banner>
     );
   }
   return (
     <Banner tone="danger">
-      <Message text={failure.message || t("stats.failed", "Kaeso couldn't load the usage; try again.")} />
+      <CodeText text={failure.message || t("stats.failed", "Kaeso couldn't load the usage; try again.")} />
     </Banner>
   );
 }
@@ -252,9 +246,9 @@ function Title({ stats, range }: { stats: Stats | null; range: Range }) {
   const period = stats ? `${rangeWords(range)} · ${formatDateRange(stats.from, stats.to)}` : rangeWords(range);
   return (
     <div className="mx-24 flex min-w-0 flex-col gap-4">
-      <Heading level={1} size="title">
+      <Text as="h1" variant="title">
         {t("stats.title", "Usage")}
-      </Heading>
+      </Text>
       <Text variant="small" tone="secondary" truncate>
         {scope ? `${scope} · ${period}` : period}
       </Text>

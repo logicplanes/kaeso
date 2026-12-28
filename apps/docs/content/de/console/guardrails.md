@@ -15,11 +15,11 @@ Sie brauchen `guardrails.view`, um **Organisationseinstellungen** › **Guardrai
 3. Wählen Sie, was sie prüft: **Anfragen**, **Antworten** oder beides. Wählen Sie für Antworten, ob gestreamte Antworten ungeprüft hinausgehen (**Ungeprüft streamen**) oder auf die Prüfung warten (**Zurückhalten und prüfen**).
 4. Legen Sie das Zeitlimit fest: 2000 Millisekunden, wenn Sie es nicht ändern, höchstens 10000.
 5. Wählen Sie, was geschieht, wenn die Guardrail nicht antworten kann: **Anfrage ablehnen** oder **Durchlassen**.
-6. Wählen Sie **Guardrail hinzufügen** und kopieren Sie das Signatur-Secret. Es wird nur einmal angezeigt.
+6. Wählen Sie **Guardrail hinzufügen** und kopieren Sie das Signaturgeheimnis. Es wird nur einmal angezeigt.
 
 Eine Adresse in einem privaten Netz funktioniert nur, wenn die Installation ihr Netz in `guardrails.allowed_networks` erlaubt ([Konfiguration](../self-hosting/configuration.md#guardrails)). Einfaches `http` funktioniert nur in diesen Netzen, und Kaeso folgt nie einer Weiterleitung.
 
-Das Menü einer Zeile bietet **Bearbeiten**, **Testen**, **Neues Secret** und **Löschen**. **Neues Secret** ersetzt das Signatur-Secret sofort. **Testen** sendet einen Beispiel-Prompt für den Endpunkt, den Sie wählen, oder einen Prompt und eine Antwort, so wie eine Anfrage es täte, und zeigt das Urteil; vom Beispiel wird nichts gespeichert.
+Das Menü einer Zeile bietet **Bearbeiten**, **Testen**, **Neues Secret** und **Löschen**. **Neues Secret** ersetzt das Signaturgeheimnis sofort. **Testen** sendet einen Beispiel-Prompt für den Endpunkt, den Sie wählen, oder einen Prompt und eine Antwort, so wie eine Anfrage es täte, und zeigt das Urteil; vom Beispiel wird nichts gespeichert.
 
 ## Die Projekte wählen
 
@@ -172,7 +172,7 @@ Kaeso ignoriert Felder, die es nicht kennt. Eine Antwort, die keine dieser ist, 
 
 ## Die Signatur prüfen
 
-Kaeso signiert jede Anfrage wie eine Zustellung nach [Standard Webhooks](https://www.standardwebhooks.com). Die Header `webhook-id`, `webhook-timestamp` und `webhook-signature` tragen die ID der Zustellung, die Zeit in Unix-Sekunden und `v1,` gefolgt vom base64-kodierten HMAC-SHA256 von `id.timestamp.body`. Der Schlüssel ist das Signatur-Secret ohne sein Präfix `whsec_`, aus base64 dekodiert. Jede Bibliothek für Standard Webhooks prüft das; lehnen Sie Anfragen ab, deren Zeitstempel älter als einige Minuten ist.
+Kaeso signiert jede Anfrage wie eine Zustellung nach [Standard Webhooks](https://www.standardwebhooks.com). Die Header `webhook-id`, `webhook-timestamp` und `webhook-signature` tragen die ID der Zustellung, die Zeit in Unix-Sekunden und `v1,` gefolgt vom base64-kodierten HMAC-SHA256 von `id.timestamp.body`. Der Schlüssel ist das Signaturgeheimnis ohne sein Präfix `whsec_`, aus base64 dekodiert. Jede Bibliothek für Standard Webhooks prüft das; lehnen Sie Anfragen ab, deren Zeitstempel älter als einige Minuten ist.
 
 ## Was Apps sehen
 

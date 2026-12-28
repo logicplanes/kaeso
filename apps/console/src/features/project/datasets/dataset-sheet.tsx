@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Banner, Button, DialogScope, Empty, KeyValue, List, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { Banner, Button, DialogScope, Empty, KeyValue, List, Section, Sheet, Skeleton, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { saveExport } from "~/api/download";
 import { isApiError } from "~/api/errors";
@@ -37,9 +37,13 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
     return isApiError(dataset.error) && dataset.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.success}
+        icon={icons.database}
         title={t("project.datasets.notFound", "This dataset doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.datasets.back", "Back to datasets")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.datasets.back", "Back to datasets")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={dataset} title={t("project.datasets.loadFailed", "Couldn't load this dataset.")} />
@@ -52,7 +56,7 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
   const item = typeof open === "object" ? open.item : undefined;
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {archived && d.archived_at && (
         <Banner tone="neutral">
           {t("project.datasets.archivedOn", "Archived {date}. Its items stay but can't change.", { date: formatDate(d.archived_at) })}
@@ -60,11 +64,10 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
       )}
       <KeyValue
         items={[
-          { label: common.name(), value: d.name, wrap: true },
+          { label: common.name(), value: d.name },
           {
             label: t("project.datasets.description", "Description"),
             value: d.description || t("project.datasets.noDescription", "No description"),
-            wrap: true,
           },
           { label: t("project.datasets.id", "Id"), value: d.id, mono: true, copy: d.id },
           { label: t("project.datasets.size", "Items"), value: itemCount(d.item_count) },
@@ -176,33 +179,27 @@ function Items({
       {items.isPending ? (
         <Skeleton announce shape="fields" />
       ) : items.isError ? (
-        <LoadFailed size="sm" query={items} title={t("project.datasets.itemsFailed", "The items couldn't load")} />
+        <LoadFailed size="compact" query={items} title={t("project.datasets.itemsFailed", "The items couldn't load")} />
       ) : rows.length === 0 ? (
-        <Text tone="secondary">{t("project.datasets.noItems", "No items yet; add them here or from the request log.")}</Text>
+        <Empty size="compact" title={t("project.datasets.noItems", "No items yet; add them here or from the request log.")} />
       ) : (
-        <div className="flex flex-col gap-12">
-          <List
-            aria-label={t("project.datasets.itemsTitle", "Items")}
-            density="compact"
-            items={rows.map((i) => ({
-              id: i.id,
-              title: itemTitle(i.input),
-              subtitle: expectedText(i.expected) || t("project.datasets.nothingExpected", "Nothing expected"),
-              date: formatRelative(i.created_at),
-            }))}
-            onOpen={(row) => {
-              const found = rows.find((i) => i.id === row.id);
-              if (found) onOpen(found);
-            }}
-          />
-          {items.hasNextPage && (
-            <div>
-              <Button size="sm" loading={items.isFetchingNextPage} onClick={() => void items.fetchNextPage()}>
-                {t("project.datasets.showMore", "Show more")}
-              </Button>
-            </div>
-          )}
-        </div>
+        <List
+          aria-label={t("project.datasets.itemsTitle", "Items")}
+          density="compact"
+          items={rows.map((i) => ({
+            id: i.id,
+            title: itemTitle(i.input),
+            subtitle: expectedText(i.expected) || t("project.datasets.nothingExpected", "Nothing expected"),
+            date: formatRelative(i.created_at),
+          }))}
+          onOpen={(row) => {
+            const found = rows.find((i) => i.id === row.id);
+            if (found) onOpen(found);
+          }}
+          hasMore={items.hasNextPage}
+          loadingMore={items.isFetchingNextPage}
+          onLoadMore={() => void items.fetchNextPage()}
+        />
       )}
     </Section>
   );

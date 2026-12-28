@@ -9,6 +9,9 @@ import { Switch } from "../switch/switch.js";
 import { Button } from "../button/button.js";
 import { Combobox } from "../combobox/combobox.js";
 import { Select } from "../select/select.js";
+import { Dialog } from "../dialog/dialog.js";
+import { Field } from "../field/field.js";
+import { Input } from "../input/input.js";
 import { icons } from "../../icons/vocabulary.js";
 
 describe("Settings", () => {
@@ -161,12 +164,68 @@ describe("Settings rows", () => {
         <SettingsRow title="Cost in replies" control={<Switch aria-label="Cost in replies" />} />
       </SettingsGroup>,
     );
-    expect(screen.getByRole("textbox", { name: "Name" }).closest("[data-row-control]")).toHaveClass("controls-quiet");
-    expect(screen.getByRole("switch", { name: "Cost in replies" }).closest("[data-row-control]")).not.toHaveClass("controls-quiet");
+    expect(screen.getByRole("textbox", { name: "Name" }).closest("[data-row-control]")).toHaveClass("rings-quiet");
+    expect(screen.getByRole("switch", { name: "Cost in replies" }).closest("[data-row-control]")).not.toHaveClass("rings-quiet");
   });
 
   it("breaks a long id or address in a description instead of widening the row", () => {
     render(<SettingsRow title="Identity provider" description="https://login.northwind.example/realms/northwind-labs/protocol/openid-connect" />);
-    expect(screen.getByText(/^https:\/\/login/)).toHaveClass("wrap-anywhere");
+    expect(screen.getByText(/^https:\/\/login/).parentElement).toHaveClass("wrap-anywhere");
+  });
+
+  it("describes its control by the row's description, whatever the control is and whoever wraps it", () => {
+    const Wrapped = (props: { "aria-label": string }) => <Switch {...props} />;
+    render(
+      <SettingsGroup aria-label="Logging">
+        <SettingsRow title="Keep media" description="Keeps images, audio and files." control={<Wrapped aria-label="Keep media" />} />
+        <SettingsRow
+          title="Time zone"
+          description="Limits start over in it."
+          control={<Combobox aria-label="Time zone" size="sm" value="UTC" options={[{ value: "UTC", label: "UTC" }]} />}
+        />
+        <SettingsRow
+          title="Currency"
+          description="Spend shows in it."
+          control={<Select aria-label="Currency" size="sm" value="USD" options={[{ value: "USD", label: "USD" }]} />}
+        />
+        <SettingsRow
+          title="Name"
+          description="Members see it."
+          control={
+            <Field error="Another project has this name.">
+              <Input aria-label="Name" size="sm" />
+            </Field>
+          }
+        />
+        <SettingsRow title="Stored responses" control={<Switch aria-label="Stored responses" />} />
+      </SettingsGroup>,
+    );
+    expect(screen.getByRole("switch", { name: "Keep media" })).toHaveAccessibleDescription("Keeps images, audio and files.");
+    expect(screen.getByRole("combobox", { name: "Time zone" })).toHaveAccessibleDescription("Limits start over in it.");
+    expect(screen.getByRole("combobox", { name: "Currency" })).toHaveAccessibleDescription("Spend shows in it.");
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveAccessibleDescription("Members see it. Another project has this name.");
+    expect(screen.getByRole("switch", { name: "Stored responses" })).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("leaves the fields of a dialog its control opens to that dialog", async () => {
+    render(
+      <SettingsRow
+        title="Email"
+        description="owner@example.com"
+        control={
+          <Dialog open onOpenChange={() => {}} title="Change email">
+            <Input aria-label="New address" />
+          </Dialog>
+        }
+      />,
+    );
+    expect(await screen.findByRole("textbox", { name: "New address" })).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("shows a value one can only read as text at the row's end, without an arrow", () => {
+    render(<SettingsRow title="Created" value="19 Jul 2026" />);
+    const value = screen.getByText("19 Jul 2026");
+    expect(value).toHaveClass("text-fg-secondary");
+    expect(value.querySelector("svg")).toBeNull();
   });
 });

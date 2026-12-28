@@ -3,12 +3,14 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Banner: {
     description:
-      "An inline notice on a flat plate, the same for every tone: the tone's color only in its icon, a mark before the words (none for a neutral notice, so it never looks like information), an optional title with the text under it in the secondary color, actions at the end. Inline, the icon sits 12px in and the banner is at least 56px tall, so banners with and without actions stack evenly; full width, the icon sits on the gutter and the text 24px further in. The banner is its own size container. From 480px inside its padding (the `banner` container size, `@banner:`) the actions sit on the right, centered on the title and text together, and the icon stays on the first line. Narrower (a phone) the actions go under the text, starting where the text starts: their 24px inset is the icon's 16px column and its 8px gap, which in the row is the gap before them.",
+      "A notice that stays as long as what it says is true: one flat plate for every tone, and before the words a mark, the only thing in the tone's color. `neutral` is how something is, `info` is news, `warning` means look soon, `danger` that something failed or will be lost, `success` that something works now. A title leads in medium with one quieter sentence under it; a message alone is set in full color. Where the banner has room the actions stand at its end, otherwise under the words, starting where the words start. It measures its own room, not the window's.",
     props: {
-      actions: "sm pills: on the right, centered on the title and text; under the text when the banner is narrow.",
+      actions: "`sm` buttons for what to do about it: at the end, or under the words when the banner is narrow.",
       children: "The message, with actions if it needs them.",
-      icon: "An icon in place of the tone's own; a neutral banner has none unless you pass one.",
-      layout: "Inside the content (`inline`) or across the full width of the panel (`full`).",
+      icon: "An icon in place of the tone's own, for a thing that has one, such as an update.",
+      layout:
+        "Among cards, sections and fields (`inline`), above a list or table that runs from edge to edge (`list`), or across the top of the panel for what holds on every page (`full`).",
+      loading: "A spinner in the icon's place while the banner waits for something, such as a first request; the words say for what.",
       onDismiss:
         "Shows a dismiss button on `neutral` and `info` banners. Success, warning and danger banners stay until their cause changes, so they ignore it and warn in development.",
       title: "The banner's heading.",

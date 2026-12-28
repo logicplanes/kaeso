@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Avatar, Badge, Button, Empty, FilterRow, Input, List, Select, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Avatar, Badge, Button, Empty, List, Select, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { ProjectMemberView } from "~/api/generated/types";
 import { projectMembersQuery } from "~/api/queries/members";
@@ -91,31 +91,30 @@ export function MembersPage({ org, project, search }: { org: string; project: st
           ) : null
         }
       />
-      <AppFrame.Body padding="list">
-        <FilterRow>
-          <Select
-            aria-label={common.role()}
-            size="sm"
-            value={search.role ?? "all"}
-            onValueChange={(v) => setSearch({ role: v === "all" ? undefined : v })}
-            options={[
-              { value: "all", label: t("org.members.everyRole", "Every role") },
-              ...roles.map((r) => ({ value: r.id, label: r.name, textValue: r.name })),
-              ...(search.role && !roles.some((r) => r.id === search.role) ? [{ value: search.role, label: search.role }] : []),
-            ]}
-          />
-          <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
-            <Input
-              type="search"
-              size="sm"
+      <AppFrame.Body
+        padding="list"
+        top={
+          <Toolbar>
+            <Toolbar.Search
               aria-label={t("org.members.search", "Search members")}
               placeholder={t("org.members.nameOrEmail", "Name or email")}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onClear={() => setQuery("")}
+              onValueChange={setQuery}
             />
-          </div>
-        </FilterRow>
+            <Select
+              aria-label={common.role()}
+              size="sm"
+              value={search.role ?? "all"}
+              onValueChange={(v) => setSearch({ role: v === "all" ? undefined : v })}
+              options={[
+                { value: "all", label: t("org.members.everyRole", "Every role") },
+                ...roles.map((r) => ({ value: r.id, label: r.name, textValue: r.name })),
+                ...(search.role && !roles.some((r) => r.id === search.role) ? [{ value: search.role, label: search.role }] : []),
+              ]}
+            />
+          </Toolbar>
+        }
+      >
         {members.isError ? (
           <LoadFailed query={members} title={t("project.members.listFailed", "The members couldn't load")} size="md" />
         ) : (
@@ -125,6 +124,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
               aria-label={common.members()}
               items={items}
               loading={members.isPending}
+              activeRowId={search.member}
               onOpen={(item) => setSearch({ member: item.id })}
               ghost={{ leading: true, meta: 1 }}
               empty={
@@ -137,13 +137,21 @@ export function MembersPage({ org, project, search }: { org: string; project: st
                   <Empty
                     title={t("project.members.noneMatch", "No members match these filters")}
                     description={t("project.members.noneMatchHint", "Choose another role or clear the search to see more members.")}
-                    actions={<Button onClick={clearFilters}>{t("project.members.clearFilters", "Clear filters")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={clearFilters}>
+                        {t("project.members.clearFilters", "Clear filters")}
+                      </Button>
+                    }
                   />
                 ) : (
                   <Empty
                     title={t("project.members.noneForSearch", "No members match “{query}”", { query: query.trim() })}
                     description={t("project.members.noneForSearchHint", "Search by another name or email address.")}
-                    actions={<Button onClick={clearFilters}>{t("project.members.clearSearch", "Clear search")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={clearFilters}>
+                        {t("project.members.clearSearch", "Clear search")}
+                      </Button>
+                    }
                   />
                 )
               }

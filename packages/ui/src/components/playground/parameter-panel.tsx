@@ -1,7 +1,7 @@
 import { forwardRef, type ReactElement } from "react";
 import { cn } from "../../utils/cn.js";
-import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
+import { Field } from "../field/field.js";
 import { Input } from "../input/input.js";
 import { NumberInput } from "../input/number-input.js";
 import { Textarea } from "../input/textarea.js";
@@ -11,7 +11,6 @@ import { Select } from "../select/select.js";
 import { Slider } from "../slider/slider.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
-import { usePhoneSheets } from "../../theme/theme-provider.js";
 
 export const KAESO_PARAMETER_PANEL_VARIANTS = {
   layout: {
@@ -134,7 +133,7 @@ function SliderRow({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-baseline justify-between gap-12">
-        <span className={cn("text-small font-medium", disabled ? "text-fg-disabled" : "text-fg")}>{label}</span>
+        <span className={cn("text-body font-medium", disabled ? "text-fg-tertiary" : "text-fg")}>{label}</span>
         <span className={cn("text-small tabular", unset ? "text-fg-tertiary" : "text-fg-secondary")}>
           {unset ? t("parameterPanel.valueDefault", "{value} (default)", { value: shown }) : shown}
         </span>
@@ -207,8 +206,7 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
       {instructions && (
         <Textarea
           label={t("parameterPanel.systemInstructions", "System instructions")}
-          rows={3}
-          maxRows={8}
+          size="sm"
           placeholder={t("parameterPanel.instructionsPlaceholder", "You are a helpful assistant.")}
           value={value.instructions ?? ""}
           disabled={disabled}
@@ -247,6 +245,7 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
           size="sm"
           placeholder={t("parameterPanel.modelDefault", "Model default")}
           align="start"
+          hideStepper
           min="1"
           {...(maxOutputTokensLimit
             ? {
@@ -274,15 +273,10 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
             options={[{ value: "default", label: t("parameterPanel.modelDefault", "Model default") }, ...shownEfforts]}
             onValueChange={(v: string) => set({ reasoningEffort: v === "default" ? undefined : (v as ReasoningEffort) })}
           />
-          <div className="flex flex-col gap-8">
-            <span className={cn("text-small font-medium", disabled ? "text-fg-disabled" : "text-fg")}>
-              {t("parameterPanel.reasoningSummary", "Reasoning summary")}
-            </span>
+          <Field label={t("parameterPanel.reasoningSummary", "Reasoning summary")} disabled={disabled}>
             <Segmented
-              aria-label={t("parameterPanel.reasoningSummary", "Reasoning summary")}
               size="sm"
               fullWidth
-              disabled={disabled}
               value={value.reasoningSummary ?? "auto"}
               options={[
                 { value: "auto", label: t("parameterPanel.summaryAuto", "Auto") },
@@ -292,7 +286,7 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
               ]}
               onValueChange={(v) => set({ reasoningSummary: v === "auto" ? undefined : (v as ReasoningSummary) })}
             />
-          </div>
+          </Field>
         </>
       )}
       {image?.sizes && (
@@ -365,13 +359,10 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
         />
       )}
       {translate && (
-        <div className="flex flex-col gap-8">
-          <span className={cn("text-small font-medium", disabled ? "text-fg-disabled" : "text-fg")}>{t("parameterPanel.transcript", "Transcript")}</span>
+        <Field label={t("parameterPanel.transcript", "Transcript")} disabled={disabled}>
           <Segmented
-            aria-label={t("parameterPanel.transcript", "Transcript")}
             size="sm"
             fullWidth
-            disabled={disabled}
             value={value.translate ? "english" : "spoken"}
             options={[
               { value: "spoken", label: t("parameterPanel.transcriptSpoken", "As spoken") },
@@ -379,14 +370,12 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
             ]}
             onValueChange={(v) => set({ translate: v === "english" ? true : undefined })}
           />
-        </div>
+        </Field>
       )}
-      <div className="flex justify-end">
+      <div data-line-end="" className="flex justify-end">
         <Button
           size="sm"
           variant="ghost"
-          // Its words end where the fields do.
-          className="-mr-10"
           disabled={disabled || !changed}
           onClick={() => onValueChange(value.instructions !== undefined ? { instructions: value.instructions } : {})}
         >
@@ -404,7 +393,6 @@ export const ParameterPanel = forwardRef<HTMLDivElement, ParameterPanelProps>(fu
   ref,
 ) {
   const t = useUiText();
-  const sheets = usePhoneSheets();
   if (!trigger) return <PanelBody ref={ref} {...panel} />;
   const title = titleProp ?? t("parameterPopover.parameters", "Parameters");
   return (
@@ -415,14 +403,8 @@ export const ParameterPanel = forwardRef<HTMLDivElement, ParameterPanelProps>(fu
       {...(onOpenChange ? { onOpenChange } : {})}
     >
       <Popover.Trigger>{trigger}</Popover.Trigger>
-      <Popover.Content ref={ref} title={title} side={side} align={align} className="relative w-320 max-w-(--available-width)">
+      <Popover.Content ref={ref} title={title} side={side} align={align} width="sm">
         <PanelBody {...panel} layout="popover" />
-        {/* A phone's sheet has its own title and way out. */}
-        <div className={cn("absolute top-12 right-8", sheets && "foot:hidden")}>
-          <Popover.Close>
-            <Button variant="quiet" icon={icons.close} aria-label={t("parameterPopover.close", "Close parameters")} size="sm" />
-          </Popover.Close>
-        </div>
       </Popover.Content>
     </Popover>
   );

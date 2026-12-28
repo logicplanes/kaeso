@@ -27,12 +27,12 @@ describe("TimeInput", () => {
     const hours = screen.getByRole("textbox", { name: "Hours" });
     const minutes = screen.getByRole("textbox", { name: "Minutes" });
     expect(screen.getByRole("group", { name: "Start" })).toBeInTheDocument();
-    fireEvent.change(hours, { target: { value: "7" } });
-    expect(hours).toHaveValue("7");
+    fireEvent.change(hours, { target: { value: "2" } });
+    expect(hours).toHaveValue("2");
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.blur(hours);
-    expect(onChange).toHaveBeenLastCalledWith("07:00");
-    expect(hours).toHaveValue("07");
+    expect(onChange).toHaveBeenLastCalledWith("02:00");
+    expect(hours).toHaveValue("02");
     fireEvent.change(hours, { target: { value: "1" } });
     fireEvent.change(hours, { target: { value: "12" } });
     expect(onChange).toHaveBeenLastCalledWith("12:00");
@@ -50,6 +50,49 @@ describe("TimeInput", () => {
     expect(onChange).toHaveBeenCalledTimes(4);
     fireEvent.change(minutes, { target: { value: "75" } });
     expect(onChange).toHaveBeenLastCalledWith("23:59");
+  });
+
+  it.each([
+    ["0745", "07:45"],
+    ["745", "07:45"],
+    ["7:45", "07:45"],
+    ["9.05", "09:05"],
+    ["2:30", "02:30"],
+    ["2359", "23:59"],
+    ["126", "12:06"],
+  ])("takes %s as it is written", async (typed, time) => {
+    const onChange = vi.fn();
+    render(<TimeInput defaultValue="11:11" onValueChange={onChange} />);
+    await userEvent.click(screen.getByRole("textbox", { name: "Hours" }));
+    await userEvent.keyboard(typed);
+    await userEvent.tab();
+    expect(onChange).toHaveBeenLastCalledWith(time);
+  });
+
+  it("takes a pasted time whole, and goes between hours and minutes with the arrows and Backspace", async () => {
+    const onChange = vi.fn();
+    render(<TimeInput defaultValue="09:00" onValueChange={onChange} />);
+    const [hours, minutes] = [screen.getByRole("textbox", { name: "Hours" }), screen.getByRole("textbox", { name: "Minutes" })];
+    await userEvent.click(hours);
+    await userEvent.paste("18:15");
+    expect(onChange).toHaveBeenLastCalledWith("18:15");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(minutes).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(hours).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}{Backspace}{Backspace}");
+    expect(hours).toHaveFocus();
+    expect(minutes).toHaveValue("15");
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it("changes nothing when it is read only", async () => {
+    const onChange = vi.fn();
+    render(<TimeInput defaultValue="09:00" readOnly onValueChange={onChange} />);
+    await userEvent.click(screen.getByRole("textbox", { name: "Hours" }));
+    await userEvent.keyboard("{ArrowUp}1");
+    await userEvent.paste("18:15");
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("is named by its visible label", () => {
@@ -75,5 +118,24 @@ describe("TimeInput", () => {
       </Field>,
     );
     expect(screen.getAllByRole("textbox", { name: /Reset at|Hours/ })[0]).toBeInTheDocument();
+  });
+
+  it("takes an hour of one digit with Enter instead of leaving the form the old one", async () => {
+    const onChange = vi.fn();
+    const onForm = vi.fn();
+    render(
+      <div onKeyDown={(e) => e.key === "Enter" && onForm()} role="presentation">
+        <TimeInput defaultValue="09:30" onValueChange={onChange} />
+      </div>,
+    );
+    const hours = screen.getByRole("textbox", { name: "Hours" });
+    await userEvent.type(hours, "1{Enter}", { initialSelectionStart: 0, initialSelectionEnd: 2 });
+    expect(onChange).toHaveBeenLastCalledWith("01:30");
+    expect(onForm).not.toHaveBeenCalled();
+    await userEvent.type(hours, "{Backspace}{Backspace}{Enter}");
+    expect(hours).toHaveValue("01");
+    expect(onForm).not.toHaveBeenCalled();
+    await userEvent.type(hours, "{Enter}");
+    expect(onForm).toHaveBeenCalledOnce();
   });
 });

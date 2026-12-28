@@ -1,4 +1,4 @@
-import { forwardRef, Fragment, useId } from "react";
+import { forwardRef, Fragment, useId, type CSSProperties } from "react";
 import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
@@ -16,6 +16,9 @@ export const KAESO_ROLE_PICKER_VARIANTS = {
   },
 } as const;
 export const KAESO_ROLE_PICKER_DEFAULT_VARIANTS = { appearance: "list" } as const;
+
+// The circle of a role that is off, one step from the plate it lies on.
+const PLATE = { "--k-fill-disabled": "var(--k-fill-2)" } as CSSProperties;
 
 export interface RoleOption {
   value: string;
@@ -97,7 +100,7 @@ export const RolePicker = forwardRef<HTMLDivElement, RolePickerProps>(function R
           <Fragment key={s.caption ?? "all"}>
             <div className="flex flex-col gap-8">
               {s.caption && <span className="text-caption font-medium text-fg-secondary">{s.caption}</span>}
-              <div className="flex flex-col overflow-hidden rounded-group bg-fill-1">
+              <div className="flex flex-col overflow-hidden rounded-group bg-fill-1" style={PLATE}>
                 {s.items.map((r, i) => {
                   const id = `${baseId}-${si}-${i}`;
                   const off = disabled || r.disabled;

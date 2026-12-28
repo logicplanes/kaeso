@@ -21,8 +21,8 @@ export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage
   const examples = useMemo(() => usesAddress(content.blocks), [content.blocks]);
   const blocks = useMemo(() => (address && examples ? withAddress(content.blocks, address) : content.blocks), [content.blocks, address, examples]);
   return (
-    <AppFrame.Body ref={body} className="relative">
-      <AppFrame.MenuButton className="absolute top-10 left-12 z-10" />
+    <AppFrame.Body ref={body}>
+      <AppFrame.MenuButton floating />
       <div className="mx-16 mt-24 mb-96 flex justify-center gap-64 sm:mx-24 md:mx-40 beside:mt-64">
         <article className="max-w-640 min-w-0 flex-1">
           <header className="flex flex-col gap-12">
@@ -85,7 +85,7 @@ function PageFooter({
 function Step({ to, label, name, end = false }: { to: PageLink; label: string; name: string; end?: boolean }) {
   return (
     <Link href={to.path} variant="card" aria-label={name} className={`w-full min-w-0 ${end ? "items-end text-right" : "items-start"}`}>
-      <Text variant="small" tone="tertiary">
+      <Text variant="small" tone="secondary">
         {label}
       </Text>
       {/* The flex gap is no space in the link's text, which label-in-name (WCAG 2.5.3) would read as "NextGet started". */}{" "}

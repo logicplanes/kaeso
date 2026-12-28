@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
   Badge,
+  Banner,
   Button,
   DatePicker,
   Dialog,
@@ -16,12 +17,12 @@ import {
   ModelLabel,
   NumberInput,
   ProviderBadge,
+  ProviderPicker,
   Section,
   Select,
   Sheet,
   Text,
   Toolbar,
-  Tooltip,
   icons,
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
@@ -170,7 +171,7 @@ export function PricesTab({
       return {
         id: p,
         title: catalog.name(p),
-        glyph: <ProviderBadge provider={p} name={catalog.name(p)} size="sm" />,
+        glyph: <ProviderBadge provider={p} size="sm" decorative />,
         count: items.length,
         items: items.map((r) => {
           const shown = r.current ?? r.scheduled[0];
@@ -190,11 +191,9 @@ export function PricesTab({
             meta: (
               <span className="flex items-center gap-6">
                 {r.catalogue_changed && (
-                  <Tooltip content={t("models.prices.kpmrMovedHint", "KPMR's price changed since this price was set; the project's price holds.")}>
-                    <Badge tone="warning" tabIndex={0}>
-                      {t("models.prices.kpmrMoved", "KPMR changed")}
-                    </Badge>
-                  </Tooltip>
+                  <Badge tone="warning" hint={t("models.prices.kpmrMovedHint", "KPMR's price changed since this price was set; the project's price holds.")}>
+                    {t("models.prices.kpmrMoved", "KPMR changed")}
+                  </Badge>
                 )}
                 {r.scheduled.length > 0 && (
                   <Badge tone="info">
@@ -220,35 +219,42 @@ export function PricesTab({
   const exportCsv = () => saveText(`model-prices-${project}.csv`, pricesCsv(rows), "text/csv");
   return (
     <>
-      <Toolbar aria-label={t("models.prices.title", "Prices")}>
-        <Text variant="small" tone="secondary" className="min-w-0 flex-1 sm:flex-none">
+      <Toolbar
+        aria-label={t("models.prices.title", "Prices")}
+        end={
+          phone ? (
+            <PhoneActions
+              items={[
+                { label: t("models.prices.export", "Export CSV"), icon: icons.download, disabled: !rows.length, onClick: exportCsv },
+                ...(canManage ? [{ label: t("models.prices.import", "Import CSV"), icon: icons.upload, onClick: () => setImporting(true) }] : []),
+              ]}
+            />
+          ) : (
+            <>
+              <Button size="sm" leadingIcon={icons.download} disabled={!rows.length} onClick={exportCsv}>
+                {t("models.prices.export", "Export CSV")}
+              </Button>
+              {canManage && (
+                <Button size="sm" leadingIcon={icons.upload} onClick={() => setImporting(true)}>
+                  {t("models.prices.import", "Import CSV")}
+                </Button>
+              )}
+            </>
+          )
+        }
+        action={
+          !phone &&
+          canManage &&
+          rows.length > 0 && (
+            <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
+              {t("models.prices.set", "Set price")}
+            </Button>
+          )
+        }
+      >
+        <Text variant="small" tone="secondary" className="min-w-0 flex-1">
           {t("models.prices.order", "Requests cost the project's price, else KPMR's.")}
         </Text>
-        {!phone && <Toolbar.Spacer />}
-        {phone ? (
-          <PhoneActions
-            items={[
-              { label: t("models.prices.export", "Export CSV"), icon: icons.download, disabled: !rows.length, onClick: exportCsv },
-              ...(canManage ? [{ label: t("models.prices.import", "Import CSV"), icon: icons.upload, onClick: () => setImporting(true) }] : []),
-            ]}
-          />
-        ) : (
-          <>
-            <Button size="sm" leadingIcon={icons.download} disabled={!rows.length} onClick={exportCsv}>
-              {t("models.prices.export", "Export CSV")}
-            </Button>
-            {canManage && (
-              <Button size="sm" leadingIcon={icons.upload} onClick={() => setImporting(true)}>
-                {t("models.prices.import", "Import CSV")}
-              </Button>
-            )}
-            {canManage && rows.length > 0 && (
-              <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
-                {t("models.prices.set", "Set price")}
-              </Button>
-            )}
-          </>
-        )}
       </Toolbar>
       {list.isError ? (
         <LoadFailed query={list} title={t("models.prices.loadFailed", "The prices couldn't load")} />
@@ -271,7 +277,7 @@ export function PricesTab({
               actions={
                 <>
                   {canManage && (
-                    <Button variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
+                    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
                       {t("models.prices.set", "Set price")}
                     </Button>
                   )}
@@ -374,7 +380,7 @@ function PriceBody({
   });
   const dims = MAIN_PRICES.concat(MORE_PRICES).filter((k) => row.catalogue?.[k] || row.effective?.[k]);
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {canManage && (
         <div className="flex flex-wrap gap-8">
           <Button size="sm" leadingIcon={icons.edit} onClick={() => onEdit(row)}>
@@ -416,7 +422,7 @@ function PriceBody({
         description={t("models.prices.versionsHint", "Each from its start until the next; past ones stay as history.")}
       >
         {history.isError ? (
-          <LoadFailed query={history} title={t("models.prices.historyFailed", "The history couldn't load")} />
+          <LoadFailed size="compact" query={history} title={t("models.prices.historyFailed", "The history couldn't load")} />
         ) : (
           <List
             aria-label={t("models.prices.versions", "Versions")}
@@ -519,6 +525,7 @@ function StartsField({
       {value === "date" && (
         <DatePicker
           label={t("models.prices.day", "Day")}
+          fullWidth
           value={day}
           onValueChange={onDayChange}
           disabledDays={(d: Date) => !afterToday(d) || d.getTime() > LATEST()}
@@ -638,18 +645,22 @@ function PriceDialog({
   // KPMR's own prices: the list's catalogue column, or the model's values when no project price changes them.
   const kpmr: Partial<Fields> | null | undefined = existing?.catalogue ?? (entry?.price_source === "project" ? null : entry?.effective);
   const symbol = currencySymbol(draft.currency);
+  const kpmrHint = (k: PriceKey) => (kpmr?.[k] && !existing?.current?.prices?.[k] ? kpmrPlaceholder(kpmr[k] as string, prices) : undefined);
   const priceInput = (k: PriceKey) => (
     <NumberInput
+      loneMark="decimal"
       key={k}
       label={priceFieldLabel(k)}
       value={draft[k]}
       onValueChange={(v) => set({ [k]: v } as Partial<Draft>)}
+      hideStepper
       min="0"
       step="0.01"
-      prefix={symbol}
       align="start"
+      // KPMR's price brings its own currency, which can be another one.
+      prefix={draft[k] || !kpmrHint(k) ? symbol : undefined}
       unit={t("models.unit.perMillionTokens", "per M tokens")}
-      placeholder={kpmr?.[k] && !existing?.current?.prices?.[k] ? kpmrPlaceholder(kpmr[k] as string, prices) : undefined}
+      placeholder={kpmrHint(k)}
       error={err(k)}
     />
   );
@@ -662,32 +673,19 @@ function PriceDialog({
       busy={save.isPending}
       title={existing?.current ? t("models.prices.changeTitle", "Change price") : t("models.prices.setTitle", "Set price")}
       description={t("models.prices.dialogHint", "A price left empty costs KPMR's, at the percentage when you set one.")}
-      onSubmit={() => !problem && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!problem}
-            {...(problem ? { disabledReason: problem } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {starts === "date" ? t("models.prices.schedule", "Schedule price") : t("models.prices.save", "Save price")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={starts === "date" ? t("models.prices.schedule", "Schedule price") : t("models.prices.save", "Save price")}
+      blockedReason={problem}
     >
       <div className="flex flex-col gap-16">
         <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
-          <Select
+          <ProviderPicker
+            appearance="select"
             label={common.provider()}
             fullWidth
             value={provider || null}
-            onValueChange={(v) => choose(v, "")}
-            options={providers.map((p) => ({ value: p, label: catalog.name(p) }))}
+            onValueChange={(v) => v && choose(v, "")}
+            providers={providers.map((id) => ({ id, name: catalog.name(id) }))}
             error={err("provider")}
           />
           <Select
@@ -707,6 +705,7 @@ function PriceDialog({
           />
         </div>
         <NumberInput
+          loneMark="decimal"
           label={t("models.prices.percent", "Percentage of KPMR's price")}
           description={
             everyModel
@@ -780,7 +779,7 @@ function PriceDialog({
           error={err("note")}
         />
         {save.error && !["provider", "model_id", "percent", "currency", "note", ...CSV_PRICES].some((n) => err(n)) && (
-          <Text tone="danger">{save.error.message}</Text>
+          <Banner tone="danger">{save.error.message}</Banner>
         )}
       </div>
     </Dialog>
@@ -824,27 +823,14 @@ function RemoveDialog({ org, project, row, onClose }: { org: string; project: st
       size="sm"
       title={t("models.prices.removeTitle", "Remove price?")}
       description={t("models.prices.removeHint", "From then on requests cost KPMR's price; earlier ones keep their cost.")}
-      onSubmit={() => !problem && remove.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="danger"
-            disabled={!!problem}
-            {...(problem ? { disabledReason: problem } : {})}
-            loading={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            {t("models.prices.remove", "Remove price")}
-          </Button>
-        </>
-      }
+      onSubmit={() => remove.mutate()}
+      submitLabel={t("models.prices.remove", "Remove price")}
+      blockedReason={problem}
+      tone="danger"
     >
       <div className="flex flex-col gap-16">
         <StartsField value={starts} onChange={setStarts} day={day} onDayChange={setDay} />
-        {remove.error && <Text tone="danger">{remove.error.message}</Text>}
+        {remove.error && <Banner tone="danger">{remove.error.message}</Banner>}
       </div>
     </Dialog>
   );
@@ -890,23 +876,9 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
       size="sm"
       title={t("models.prices.importTitle", "Import prices")}
       description={t("models.prices.importHint", "CSV in the export's columns, one model or provider a line; one bad line imports none.")}
-      onSubmit={() => !reason && upload.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={upload.isPending}
-            onClick={() => upload.mutate()}
-          >
-            {t("models.prices.importSubmit", "Import")}
-          </Button>
-        </>
-      }
+      onSubmit={() => upload.mutate()}
+      submitLabel={t("models.prices.importSubmit", "Import")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <input
@@ -929,9 +901,9 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
           {file && <Text tone="secondary">{file.name}</Text>}
         </div>
         {parsed?.problem && (
-          <Text tone="danger">
+          <Banner tone="danger">
             <CodeText text={t("models.prices.lineProblem", "Line {line}: {message}", { line: parsed.problem.line, message: parsed.problem.message })} />
-          </Text>
+          </Banner>
         )}
         {parsed && !parsed.problem && (
           <Text tone="secondary">
@@ -941,9 +913,9 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
           </Text>
         )}
         {upload.error && (
-          <Text tone="danger">
+          <Banner tone="danger">
             {failed ? t("models.prices.lineProblem", "Line {line}: {message}", { line: failed, message: upload.error.message }) : upload.error.message}
-          </Text>
+          </Banner>
         )}
       </div>
     </Dialog>

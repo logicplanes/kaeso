@@ -80,7 +80,7 @@ A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower tha
 3. **Only token values exist.** `bg-panel`, `text-fg-secondary`, `h-36`, `rounded-pill`. There is no `bg-blue-500`, no `p-7`, no arbitrary values, no `dark:`.
 4. **Wrap inputs in `Field`** (or give them `label`) for the label, hint and error. A bare input without a label or an `aria-label` is a bug.
 5. **One primary button per view.** Everything else is secondary or ghost.
-6. **No decorative cards and no decorative icons.** Content sits on the panel; empty states and dialogs carry words. An empty page, sheet or section may show its place's own icon above them, small (`Empty icon`), never another; an empty list or table draws faint rows of its own shape instead (`List`/`DataTable` with `empty`).
+6. **No decorative cards and no decorative icons.** Content sits on the panel; empty states and dialogs carry words. An empty page or sheet may show its place's own icon above them, small (`Empty icon`), never another; a page's empty list or table draws faint rows of its own shape instead (`List`/`DataTable` with `empty`), and a section or a card says it in one quiet line (`Empty size="compact"`).
 7. **Color only for data and status**, and a status always has a word.
 8. **Use the formatters** for money, tokens, durations and dates: `useFormatters()` in components, so they follow the nearest `LocaleProvider` on the server too; `@logicplanes/kaeso-ui/format` outside React. Money stays an exact decimal string.
 9. **Use the icon vocabulary**: `icons.key`, `icons.model`, never an icon picked by look.
@@ -97,29 +97,40 @@ A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower tha
 | Settings page or form                    | `AppFrame.Settings` (a column centred beside the sidebar; its `description` is deprecated: the next minor release removes it, so begin with the content), `SettingsGroup`, `SettingsRow` |
 | A collection people scan and act on      | `List` with group headers                                                                                                                                                                |
 | A collection people compare by column    | `DataTable` (virtualized, sortable)                                                                                                                                                      |
-| Filters above a collection               | `Toolbar` with `FilterChip`, `Input type="search"`, `DisplayOptions`                                                                                                                     |
+| Filters above a collection               | `Toolbar` with `Toolbar.Search` and `FilterChip`; its sort and `DisplayOptions` as `end`, what adds to the list as `action`                                                              |
 | A choice among 2–4 views                 | `Segmented`; page views: `Tabs variant="pill"`; detail sections: `Tabs`                                                                                                                  |
 | One of many options                      | `Select`; searchable: `Combobox`                                                                                                                                                         |
+| What can be done with one thing          | `Menu` behind three dots, what can't be undone last with `variant="danger"`; more than ten entries: `SearchMenu`                                                                         |
+| A few settings, or a small form          | `Popover` beside its button, with a `title`; its buttons go into `footer`, and a form sets `trapFocus`                                                                                   |
 | A confirmation of an irreversible action | `AlertDialog`; deletion: `tone="danger"`, and `confirmText` for a resource that holds a lot                                                                                              |
-| A task in several steps                  | `StepDialog`                                                                                                                                                                             |
+| A short form over the page               | `Dialog` with `submitLabel`, `onSubmit` and `blockedReason`: it draws Cancel and the button and says what is missing. One that is only read has no buttons                               |
+| A task in several steps                  | `StepDialog`: one question per step; without `counted`, a list and then what was chosen from it                                                                                          |
 | A dialog that opens fresh every time     | `DialogScope` around the component that keeps its state                                                                                                                                  |
 | Feedback after an action                 | `toast()`, with Undo for reversible actions                                                                                                                                              |
 | A secret shown once                      | `SecretReveal`                                                                                                                                                                           |
-| Numbers at a glance                      | `StatGroup` with `Stat variant="tile"`; over time: `TimeseriesChart`                                                                                                                     |
-| Nothing to show yet                      | `Empty` with one action; as `List`/`DataTable` `empty` where the list would be                                                                                                           |
+| A word, a sentence, a figure             | `Text`: `body` for names and values, `small` with `tone="secondary"` for the line under them, `truncate` for one line; a heading is `as="h2"` with a title size, never `Heading`         |
+| A word that sets one thing apart         | `Badge`, with `hint` for the reason; the state every row has: `Status`, `neutral` when it is as it should be; a count or a version: `Text variant="small"`, never a badge                |
+| Whose something is, or who did it        | `Avatar`: people round, the rest square; `decorative` beside the name; a project with its `color`; `kind="service"` for what acts by itself                                              |
+| A thing to press, switch or take away    | `Tag`: a ring where it answers a press (`onClick`, `pressed`, `onRemove`), a fill where it only stands there; `hint` for the reason                                                      |
+| Which model, provider or client app      | `ModelLabel`, `ProviderBadge`, `SourceBadge`: `decorative` beside the name; an id that only repeats a model's name is left out, `keepId` where people look ids up                        |
+| A name or a command in a sentence        | `Code`; a message with `backticks`: `CodeText`. A value alone, in a list or a table: `Text mono`; to copy: `CopyButton`, `CodeBlock`                                                     |
+| A key to press                           | `shortcut` of the button, menu item or tooltip it belongs to; elsewhere `Kbd` with `keys`, and `tone="plain"`, letters without a cap, in rows of a menu or a search                      |
+| Numbers at a glance                      | `Dashboard` with `DashboardCell` and `Readout`; several over their chart: `MetricTabs figures`                                                                                           |
+| Content still loading                    | `Skeleton` in the shape of what comes, its `text` where the words are known; `List`, `DataTable` and the charts draw their own with `loading`                                            |
+| Nothing to show yet                      | `Empty` with one action; as `List`/`DataTable` `empty` where the list would be; in a section or a card one line, `size="compact"`, the action on the heading's line                      |
 
 ## A screen
 
 ```tsx
-import { AppFrame, Sidebar, PageHeader, Toolbar, FilterChip, Input, DataTable, Button, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Sidebar, PageHeader, Toolbar, FilterChip, DataTable, Button, icons } from "@logicplanes/kaeso-ui";
 
 export function RequestLogs({ rows }: { rows: LogRow[] }) {
   return (
     <AppFrame brandHref="/" sidebar={<ConsoleSidebar current="logs" />}>
       <PageHeader start={<AppFrame.MenuButton />} title="Request logs" actions={<Button variant="secondary">Export CSV</Button>} />
       <Toolbar>
+        <Toolbar.Search aria-label="Search logs" placeholder="Search logs" />
         <FilterChip property="Status" operator="is" value="2xx" />
-        <Input type="search" size="sm" aria-label="Search logs" placeholder="Search logs" />
       </Toolbar>
       <AppFrame.Body>
         <DataTable data={rows} columns={columns} />

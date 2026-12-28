@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banner, Section, Select, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
+import { Banner, Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { NotificationDelivery } from "~/api/generated/types";
@@ -9,6 +9,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { areaName, deliveryOptions, kindWords } from "~/kaeso/notification-kinds";
 import { SettingsLoading, headingLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
+import { SavedSelect } from "~/kaeso/saved-select";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 
 type Change = { kind: string; delivery: NotificationDelivery };
@@ -25,7 +26,6 @@ export function NotificationsPage() {
   });
   const settings = current.data;
   const sends = settings?.sends_email ?? false;
-  const pending = save.isPending ? save.variables : undefined;
   return (
     <SettingsPage title={t("account.notifications", "Notifications")} context={t("account.title", "Account")}>
       {current.isError ? (
@@ -41,19 +41,17 @@ export function NotificationsPage() {
           )}
           {settings.areas.map((area) => (
             <Section key={area.area} spacing="settings" title={areaName(area)}>
-              <SettingsGroup>
+              <SettingsGroup fields="narrow">
                 {area.kinds.map((kind) => {
                   const words = kindWords(kind);
-                  const value = pending?.kind === kind.kind ? pending.delivery : kind.delivery;
                   return (
                     <SettingsRow
                       key={kind.kind}
                       title={words.name}
                       description={words.description}
+                      value={kind.always ? t("account.alwaysSent", "Always sent") : undefined}
                       control={
-                        kind.always ? (
-                          <Status tone="neutral">{t("account.alwaysSent", "Always sent")}</Status>
-                        ) : kind.scheduled ? (
+                        kind.always ? undefined : kind.scheduled ? (
                           <SavedSwitch
                             aria-label={words.name}
                             checked={kind.delivery !== "off"}
@@ -61,12 +59,13 @@ export function NotificationsPage() {
                             save={(on) => save.mutateAsync({ kind: kind.kind, delivery: on ? "now" : "off" })}
                           />
                         ) : (
-                          <Select
+                          <SavedSelect
                             aria-label={words.name}
                             size="sm"
-                            value={value}
-                            disabled={!sends || save.isPending}
-                            onValueChange={(v) => save.mutate({ kind: kind.kind, delivery: v as NotificationDelivery })}
+                            value={kind.delivery}
+                            disabled={!sends}
+                            waits={save.isPending}
+                            save={(v) => save.mutateAsync({ kind: kind.kind, delivery: v as NotificationDelivery })}
                             options={deliveryOptions(kind.deliveries)}
                           />
                         )

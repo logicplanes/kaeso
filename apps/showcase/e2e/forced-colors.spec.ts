@@ -25,7 +25,7 @@ test("a highlighted menu row draws its description and key caps in the row's sys
 
 test("a highlighted select option draws its description in the row's system colour", async ({ page }) => {
   await open(page, "/components/select/examples");
-  await page.locator("#ex-rich").getByRole("combobox", { name: "Preset" }).click();
+  await page.locator("#ex-form").getByRole("combobox", { name: "Role" }).click();
   const option = page.getByRole("option", { name: /^Viewer/ });
   await option.hover();
   await expect(option).toHaveAttribute("data-highlighted", "");

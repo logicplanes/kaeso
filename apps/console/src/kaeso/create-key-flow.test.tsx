@@ -48,7 +48,7 @@ describe("CreateKeyDialog", () => {
     expect(reveal).toBe(dialog);
     expect(within(reveal).queryByRole("heading", { name: "Models and limits" })).not.toBeInTheDocument();
     expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "checkout-web", access: "inference", expires_in_days: 90 }]);
-    expect(within(reveal).getByText("Copy the key now: it's shown once, and Kaeso keeps only a hash of it.")).toBeInTheDocument();
+    expect(within(reveal).getByText("Kaeso keeps only a hash of it, so nobody can look it up later.")).toBeInTheDocument();
     await user.click(within(reveal).getByRole("button", { name: "Done" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Did you copy the key?" });
     await user.click(within(confirm).getByRole("button", { name: "Go back" }));
@@ -244,7 +244,7 @@ describe("CreateKeyDialog", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Models" }));
     expect(screen.queryByRole("option", { name: /GPT-5 mini/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("listbox", { name: "Models" }).querySelector('[role="img"][aria-label="Anthropic"]')).not.toBeNull();
+    expect(screen.getByRole("listbox", { name: "Models" }).querySelector('[aria-hidden="true"] img[src*="/brands/anthropic"]')).not.toBeNull();
     await user.click(await screen.findByRole("option", { name: /Sonnet 4.5/ }));
     await user.keyboard("{Escape}");
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
@@ -325,7 +325,7 @@ describe("CreateKeyDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     const reveal = await screen.findByRole("dialog", { name: "Key created" });
-    expect(within(reveal).getByText("Copy the key now: it's shown once, and Kaeso keeps only a hash of it.")).toBeInTheDocument();
+    expect(within(reveal).getByText("Kaeso keeps only a hash of it, so nobody can look it up later.")).toBeInTheDocument();
     expect(requests("POST", MEMBER_KEYS).map((r) => [r.params.user, r.body])).toEqual([
       ["usr_grace", { name: "grace-laptop", access: "inference", expires_in_days: 90 }],
     ]);
@@ -456,6 +456,37 @@ describe("CreateKeyDialog", () => {
         limits: [{ kind: "spend_budget", amount: "5", period: "month", hard: true, alert_thresholds: [50, 80, 100] }],
       },
     ]);
+  });
+
+  it("doesn't turn a list of models into every model when the new owner may call none of them", async () => {
+    signedIn();
+    projectData({ accounts: [serviceAccount()], models: [sonnet, model()] });
+    on("GET", "orgs/:org/projects/:project/members/:user/models", access({ effective: ["cm_sonnet", "cm_gpt"] }));
+    on("GET", "orgs/:org/projects/:project/service-accounts/:account/models", access({ all: false, effective: ["cm_sonnet"], models: ["cm_sonnet"] }));
+    on("POST", "orgs/:org/projects/:project/service-accounts/:account/keys", createdKey({ name: "deploy" }));
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "deploy");
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "For" })).not.toBeDisabled());
+    await narrow(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: "Models" }));
+    await user.click(await screen.findByRole("option", { name: /GPT-5 mini/ }));
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("combobox", { name: "For" }));
+    await user.click(await screen.findByRole("option", { name: "Service account ci-deploy" }));
+    await narrow(user, dialog);
+
+    const picker = within(dialog).getByRole("button", { name: "Models" });
+    await waitFor(() => expect(picker).toHaveTextContent("No model"));
+    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+    expect(requests("POST", "orgs/:org/projects/:project/service-accounts/:account/keys")).toHaveLength(0);
+    await user.click(picker);
+    const all = await screen.findByRole("option", { name: "All models" });
+    expect(all).toHaveAttribute("aria-selected", "false");
+    await user.click(all);
+    await user.keyboard("{Escape}");
+    expect(picker).toHaveTextContent("All models");
+    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+    await screen.findByRole("dialog", { name: "Key created" });
   });
 
   it("drops a limit that was added by mistake", async () => {

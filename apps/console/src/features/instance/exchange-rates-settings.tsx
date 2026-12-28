@@ -21,6 +21,7 @@ export function ExchangeRatesRows({ settings }: { settings: SettingsView }) {
           : t("instance.ratesOff", "Kaeso no longer fetches exchange rates"),
       ),
   });
+  const latest = rates.day ? fullDayLabel(rates.day) : t("instance.noRates", "None yet");
   return (
     <>
       <SettingsRow
@@ -31,7 +32,7 @@ export function ExchangeRatesRows({ settings }: { settings: SettingsView }) {
       <SettingsRow
         title={t("instance.latestRates", "Latest rates")}
         {...(rates.error ? { description: t("instance.ratesFailed", "The last fetch failed: {error}", { error: rates.error }) } : {})}
-        control={<Status tone={rates.error ? "warning" : "neutral"}>{rates.day ? fullDayLabel(rates.day) : t("instance.noRates", "None yet")}</Status>}
+        value={rates.error ? <Status tone="warning">{latest}</Status> : latest}
       />
     </>
   );

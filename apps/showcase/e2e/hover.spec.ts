@@ -36,7 +36,7 @@ test("an on switch darkens under the pointer and keeps its fill without the off 
 });
 
 test("an on switch's thumb stays at the end of its track under the pointer, in every size and right to left", async ({ page }) => {
-  await open(page, "/components/switch/examples");
+  await open(page, "/components/switch/states");
   const gaps = (el: Locator) =>
     el.evaluate((node) => {
       const track = node.getBoundingClientRect();
@@ -44,7 +44,7 @@ test("an on switch's thumb stays at the end of its track under the pointer, in e
       return { start: Math.round(thumb.left - track.left), end: Math.round(track.right - thumb.right) };
     });
   for (const name of ["Small", "Medium", "Large"]) {
-    const on = page.getByRole("switch", { name, checked: true });
+    const on = page.getByRole("switch", { name, checked: true, exact: true }).first();
     await pointAt(page, on);
     await settled(on.locator(":scope > *"));
     expect(await on.locator(":scope > *").evaluate((thumb) => thumb.getAnimations().length)).toBe(0);
@@ -52,7 +52,7 @@ test("an on switch's thumb stays at the end of its track under the pointer, in e
   }
   await page.evaluate(() => (document.documentElement.dir = "rtl"));
   for (const name of ["Small", "Medium", "Large"]) {
-    expect((await gaps(page.getByRole("switch", { name, checked: true }))).start).toBe(3);
+    expect((await gaps(page.getByRole("switch", { name, checked: true, exact: true }).first())).start).toBe(3);
   }
 });
 
@@ -81,16 +81,17 @@ test("a select opened by a click shows its open ring at once and keeps it when t
 
 test("a menu button keeps its open fill when the pointer moves from it into the menu", async ({ page }) => {
   await open(page, "/components/menu/examples");
-  const trigger = page.locator("button.material-ghost[aria-haspopup=menu]").first();
+  const trigger = page.getByRole("button", { name: "Actions for checkout-web" });
   await pointAt(page, trigger);
   await settled(trigger);
   const hovered = await look(trigger);
   await trigger.click();
-  await stands(page.getByRole("menu"));
+  const menu = page.locator("[data-side][role=menu]");
+  await stands(menu);
   await settled(trigger);
   const open_ = await look(trigger);
   expect(open_.fill).not.toBe(hovered.fill);
-  await pointAt(page, page.getByRole("menuitem").first());
+  await pointAt(page, menu.getByRole("menuitem").first());
   await settled(trigger);
   expect(await look(trigger)).toEqual(open_);
 });
@@ -111,7 +112,7 @@ test("an icon button reached with Tab shows its tooltip and keeps its own fill",
 });
 
 test("a pressed toggle darkens under the pointer instead of turning lighter", async ({ page }) => {
-  await open(page, "/components/sidebar/examples");
+  await open(page, "/components/sidebar");
   const pressed = page.getByRole("button", { name: "Icons only", pressed: true }).first();
   await pressed.scrollIntoViewIfNeeded();
   const rest = await look(pressed);
@@ -125,7 +126,7 @@ test.describe("on a phone", () => {
 
   test("a calendar day takes no hover fill, so a tap never leaves one behind", async ({ page }) => {
     await open(page, "/components/date-picker/examples");
-    await page.getByRole("button", { description: "Period", exact: true }).first().tap();
+    await page.getByRole("button", { description: "Days", exact: true }).first().tap();
     const calendar = page.getByRole("dialog", { name: "Choose a date range" });
     await stands(calendar);
     const day = calendar

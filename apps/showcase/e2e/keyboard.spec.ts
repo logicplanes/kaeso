@@ -13,10 +13,12 @@ test("Switch toggles once with Space", async ({ page }) => {
 
 test("Menu opens with Enter, moves with arrows and returns focus on Escape", async ({ page }) => {
   await open(page, "/components/menu");
-  const trigger = pane(page).locator("button[aria-haspopup]").first();
+  const trigger = page.getByRole("button", { name: "Move to project" });
+  await trigger.scrollIntoViewIfNeeded();
+  await hydrated(page);
   await trigger.focus();
   await page.keyboard.press("Enter");
-  await page.waitForSelector("[role=menu]");
+  await page.waitForSelector("[data-side][role=menu]");
   await page.keyboard.press("ArrowDown");
   const role = await page.evaluate(() => document.activeElement?.getAttribute("role"));
   expect(["menuitem", "menuitemcheckbox", "menuitemradio"]).toContain(role);
@@ -25,8 +27,8 @@ test("Menu opens with Enter, moves with arrows and returns focus on Escape", asy
 });
 
 test("Dialog traps focus and returns it", async ({ page }) => {
-  await open(page, "/components/dialog");
-  const trigger = pane(page).locator("button").first();
+  await open(page, "/components/dialog/examples");
+  const trigger = page.locator("#ex-form .pv-stage button").first();
   await trigger.focus();
   await page.keyboard.press("Enter");
   await page.waitForSelector("[role=dialog]");
@@ -40,7 +42,7 @@ test("Dialog traps focus and returns it", async ({ page }) => {
 });
 
 for (const [name, path, id] of [
-  ["StepDialog opened from outside returns focus to its opener", "/components/dialog/examples", "steps"],
+  ["StepDialog opened from outside returns focus to its opener", "/components/step-dialog/examples", "result"],
   ["CommandPalette returns focus to what opened it", "/components/command-palette", "basic"],
 ] as const) {
   test(name, async ({ page }) => {
@@ -57,9 +59,11 @@ for (const [name, path, id] of [
   });
 }
 
-test("LayerDialog keeps the focus in the layer it shows, so ⌘Enter submits from each, and Back returns it to the opener", async ({ page }) => {
-  await open(page, "/components/layer-dialog");
-  const trigger = pane(page).getByRole("button", { name: "Add model" });
+test("StepDialog from a list keeps the focus in the step it shows, so ⌘Enter submits from each, and Back returns it to the opener", async ({ page }) => {
+  await open(page, "/components/step-dialog/examples");
+  await page.locator("#ex-list").scrollIntoViewIfNeeded();
+  await hydrated(page);
+  const trigger = page.locator("#ex-list .pv-stage").getByRole("button", { name: "Add model" });
   await trigger.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog").filter({ has: page.locator("[data-dialog-frame]") });
@@ -70,11 +74,11 @@ test("LayerDialog keeps the focus in the layer it shows, so ⌘Enter submits fro
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("gridcell").first()).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  const row = dialog.getByRole("gridcell", { name: /gpt-5-mini/ });
+  const row = dialog.getByRole("gridcell", { name: /GPT-6 Luna/ });
   await expect(row).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await expect(dialog).toHaveAccessibleName("Review gpt-5-mini");
+  await expect(dialog.getByRole("heading", { name: "Review gpt-6-luna" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Add model" })).toBeFocused();
   await back.focus();
   await page.keyboard.press("Enter");
@@ -85,7 +89,7 @@ test("LayerDialog keeps the focus in the layer it shows, so ⌘Enter submits fro
   const custom = dialog.getByRole("button", { name: "Add a custom model" });
   await expect(custom).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(dialog).toHaveAccessibleName("Add a custom model");
+  await expect(dialog.getByRole("heading", { name: "Add a custom model" })).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Model id" })).toBeFocused();
   await back.click();
   await expect(custom).toBeFocused();
@@ -105,7 +109,7 @@ test("LayerDialog keeps the focus in the layer it shows, so ⌘Enter submits fro
   await expect(dialog.getByRole("button", { name: "Add model" })).toBeFocused();
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Added gpt-5", { exact: true })).toBeVisible();
+  await expect(page.getByText("Added gpt-6.2-sol", { exact: true })).toBeVisible();
 });
 
 test("DataTable header sticks while its rows scroll, and follows them sideways", async ({ page }) => {
@@ -207,4 +211,53 @@ test("Sidebar collapses with [ and hands focus to the control that brings it bac
   await expect(page.locator("[data-sidebar-expand]").first()).toBeFocused();
   await page.keyboard.press("[");
   await expect(page.locator("html")).not.toHaveAttribute("data-sidebar-collapsed", /.*/);
+});
+
+test("a secret is copied whole, by its button, from its field and out of the code that shows it shortened", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page, "/components/secret-reveal");
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  const field = pane(page).getByRole("textbox", { name: "Key for checkout-web" });
+  const secret = (await field.textContent()) ?? "";
+  await field.focus();
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(copied).toBe(secret);
+  await expect(pane(page).getByRole("button", { name: "Copied" })).toBeVisible();
+
+  const code = pane(page).getByRole("tabpanel").locator("code");
+  await expect(code).not.toContainText(secret);
+  await code.evaluate((el) => window.getSelection()?.selectAllChildren(el));
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(copied).toBe(`KAESO_BASE_URL=https://kaeso.example.com/v1\nKAESO_API_KEY=${secret}`);
+
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await pane(page).getByRole("button", { name: "Copied" }).click();
+  await expect.poll(copied).toBe(secret);
+});
+
+test("a route is built from the keyboard alone, and the focus stays on it", async ({ page }) => {
+  await open(page, "/components/flow-canvas");
+  const step = (name: string | RegExp) => pane(page).getByRole("treeitem", { name });
+  await step(/claude-opus-5-6/)
+    .first()
+    .focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(step("Add a fallback to claude-opus-5-6")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(step(/^Model .*claude-opus-5-6/)).toBeFocused();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Try a model" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(step(/^Model .*claude-haiku-5-5/)).toBeFocused();
+
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Remove step" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(step(/^Model .*claude-opus-5-6/)).toBeFocused();
+  await expect(step(/claude-haiku-5-5/)).toHaveCount(0);
 });

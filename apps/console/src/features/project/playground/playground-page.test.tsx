@@ -69,7 +69,7 @@ describe("PlaygroundPage", () => {
     on("GET", MODELS, page([playgroundModel(), claude]));
     on("POST", RESPONSES, () => reply("Hello."));
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("claude-opus-5-5");
+    await screen.findByText("Claude Opus 5.5");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("Hello.")).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe("PlaygroundPage", () => {
     const jev = playgroundModel({ id: "cm_j", provider: "typesafe", model: "jev-1.14.0", model_id: "jev-1.14.0", display_name: "Jev 1.14", mode: "decision" });
     on("GET", MODELS, page([jev, claude]));
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("claude-opus-5-5");
+    await screen.findByText("Claude Opus 5.5");
     await user.click(screen.getByRole("button", { description: "Model" }));
     const listbox = await screen.findByRole("listbox");
     expect(within(listbox).getByRole("option", { name: /Jev 1.14 jev-1.14.0 Decisions/ })).toBeInTheDocument();
@@ -118,7 +118,7 @@ describe("PlaygroundPage", () => {
     on("POST", RESPONSES, ({ body }: { body: unknown }) => reply(`From ${(body as { model: string }).model}.`));
     const { user, router } = await renderApp(PLAYGROUND);
 
-    await screen.findByText("claude-opus-5-5");
+    await screen.findByText("Claude Opus 5.5");
     await user.click(addColumn());
     await waitFor(() => expect(router.state.location.search).toEqual({ models: "anthropic/claude-opus-5-5,openai/gpt-5.4-mini" }));
     await user.click(addColumn());
@@ -155,11 +155,11 @@ describe("PlaygroundPage", () => {
     );
     const { user, router } = await renderApp(PLAYGROUND);
 
-    await screen.findByText("claude-opus-5-5");
+    await screen.findByText("Claude Opus 5.5");
     await user.click(screen.getByRole("button", { description: "Model" }));
     const listbox = await screen.findByRole("listbox");
-    expect(within(listbox).getByRole("option", { name: /Claude X claude-x No Anthropic key/ })).toHaveAttribute("aria-disabled", "true");
-    expect(within(listbox).getByRole("option", { name: /GPT Image 2 gpt-image-2 Needs an API key/ })).toHaveAttribute("aria-disabled", "true");
+    expect(within(listbox).getByRole("option", { name: /Claude X No Anthropic key/ })).toHaveAttribute("aria-disabled", "true");
+    expect(within(listbox).getByRole("option", { name: /GPT Image 2 Needs an API key/ })).toHaveAttribute("aria-disabled", "true");
     await user.click(within(listbox).getByRole("option", { name: /GPT-5.4 mini/ }));
     await user.click(screen.getByRole("button", { description: "Model" }));
     const recent = within(await screen.findByRole("listbox")).getByRole("group", { name: "Recent" });
@@ -177,7 +177,7 @@ describe("PlaygroundPage", () => {
     );
     const { user, router } = await renderApp(PLAYGROUND);
 
-    await screen.findByText("claude-opus-5-5");
+    await screen.findByText("Claude Opus 5.5");
     await user.click(screen.getByRole("button", { description: "Model" }));
     const nano = within(await screen.findByRole("listbox")).getByRole("option", { name: /GPT-5.4 nano/ });
     act(() => {
@@ -199,7 +199,7 @@ describe("PlaygroundPage", () => {
     );
     const { user, router } = await renderApp(PLAYGROUND);
 
-    expect(await screen.findByText("gpt-5.4-mini")).toBeInTheDocument();
+    expect(await screen.findByText("GPT-5.4 mini")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { description: "Model" }));
     const llama = within(await screen.findByRole("listbox")).getByRole("option", { name: /Llama 3.1 8B/ });
     expect(llama).toHaveAttribute("aria-disabled", "true");
@@ -227,6 +227,7 @@ describe("PlaygroundPage", () => {
     const select = await screen.findByRole("button", { description: "Model" });
     expect(select).toHaveTextContent("Choose a model");
     expect(screen.getByRole("textbox", { name: "Prompt" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveAttribute("placeholder", "Choose a model");
   });
 
   it("sends the parameters from the link and keeps them in step with it", async () => {
@@ -235,7 +236,7 @@ describe("PlaygroundPage", () => {
     on("POST", RESPONSES, () => reply("Brief."));
     const { user, router } = await renderApp(`${PLAYGROUND}?system=Be%20brief.&max_tokens=200&effort=high&summary=concise`);
 
-    await screen.findByText("claude-opus-5-5");
+    await screen.findByText("Claude Opus 5.5");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("Brief.");
@@ -273,7 +274,7 @@ describe("PlaygroundPage", () => {
     on("GET", MODELS, page([playgroundModel()]));
     on("POST", RESPONSES, apiError(502, "provider_error", said));
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(said);
@@ -291,7 +292,7 @@ describe("PlaygroundPage", () => {
     );
     const { user } = await renderApp(PLAYGROUND);
 
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     expect(screen.getByText(EMPTY)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Clear" })).not.toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
@@ -325,7 +326,7 @@ describe("PlaygroundPage", () => {
     on("POST", RESPONSES, ({ body }: { body: unknown }) => reply(`From ${(body as { model: string }).model}.`));
     const { user, router } = await renderApp(`${PLAYGROUND}?models=openai/gpt-5.4-nano,openai/gpt-5.4-mini`);
 
-    await screen.findByText("gpt-5.4-nano");
+    await screen.findByText("GPT-5.4 nano");
     const leaving = () => {
       const e = new Event("beforeunload", { cancelable: true });
       window.dispatchEvent(e);
@@ -360,7 +361,7 @@ describe("PlaygroundPage", () => {
     on("POST", RESPONSES, () => reply(++calls === 1 ? "First answer." : "Second answer."));
     const { user } = await renderApp(PLAYGROUND);
 
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "One");
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("First answer.");
@@ -415,7 +416,7 @@ describe("PlaygroundPage", () => {
     });
     const { user } = await renderApp(PLAYGROUND);
 
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     const answer = await screen.findByRole("article", { name: "GPT-5.4 mini response" });
@@ -436,7 +437,7 @@ describe("PlaygroundPage", () => {
     });
     const { user } = await renderApp(PLAYGROUND);
 
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The gateway failed.");
@@ -470,7 +471,7 @@ describe("PlaygroundPage", () => {
     on("GET", MODELS, page([playgroundModel()]));
     on("POST", RESPONSES, () => reply("Hello there"));
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
@@ -503,7 +504,7 @@ describe("PlaygroundPage", () => {
     on("GET", MODELS, page([playgroundModel()]));
     on("POST", RESPONSES, () => reply("Hello there"));
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("Hello there");
@@ -529,7 +530,7 @@ describe("PlaygroundPage", () => {
     on("GET", MODELS, page([playgroundModel()]));
     on("POST", RESPONSES, () => reply("Hello there"));
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect((await screen.findByText("Hello there")).closest("article")).toHaveTextContent(shown);
@@ -558,7 +559,7 @@ describe("PlaygroundPage", () => {
       ),
     );
     const { user, router } = await renderApp(PLAYGROUND);
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     const link = await screen.findByRole("link", { name: "View in request log" });
@@ -576,7 +577,7 @@ describe("PlaygroundPage", () => {
       return refused;
     });
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/^.*Rate limit reached until 1 Jan 2027, \d\d:\d\d\. Request req_01rate/);
@@ -597,7 +598,7 @@ describe("PlaygroundPage", () => {
     );
     const { user } = await renderApp(PLAYGROUND);
 
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     const answer = await screen.findByRole("article", { name: "GPT-5.4 mini response" });
@@ -623,7 +624,7 @@ describe("PlaygroundPage", () => {
     on("POST", RESPONSES, () => reply("Only one."));
     const { user } = await renderApp(`${PLAYGROUND}?models=openai/gone-model,openai/gpt-5.4-mini`);
 
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     expect(screen.getAllByRole("button", { description: "Model" })[0]).toHaveTextContent("Choose a model");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
@@ -637,7 +638,7 @@ describe("PlaygroundPage", () => {
     on("GET", MODELS, page([playgroundModel(), claude, nano]));
     const { user, router } = await renderApp(`${PLAYGROUND}?models=openai/gpt-5.4-mini,anthropic/claude-opus-5-5`);
 
-    await screen.findByText("claude-opus-5-5");
+    await screen.findByText("Claude Opus 5.5");
     await user.click(screen.getAllByRole("button", { description: "Model" })[1] as HTMLElement);
     const option = within(await screen.findByRole("listbox")).getByRole("option", { name: /gpt-5\.4-nano/ });
     expect(within(option).getAllByText("gpt-5.4-nano")).toHaveLength(1);
@@ -652,7 +653,7 @@ describe("PlaygroundPage without tools", () => {
     on("GET", MODELS, page([playgroundModel()]));
     on("POST", RESPONSES, () => reply("Hello."));
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("gpt-5.4-mini");
+    await screen.findByText("GPT-5.4 mini");
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { description: "Model" })).not.toHaveClass("w-full");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
@@ -668,7 +669,7 @@ describe("PlaygroundPage without tools", () => {
     on("GET", MODELS, page([playgroundModel(), claude]));
     on("POST", RESPONSES, () => apiError(502, "internal", "The gateway failed."));
     const { user } = await renderApp(PLAYGROUND);
-    await screen.findByText("claude-opus-5-5");
+    await screen.findByText("Claude Opus 5.5");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
     const failure = await screen.findByRole("alert");

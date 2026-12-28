@@ -28,6 +28,18 @@ describe("organization response cache", () => {
     expect(requests("PATCH", POLICY).map((r) => r.body)).toEqual([{ allowed: false }, { allowed: true }]);
   });
 
+  it("shows no switch until it knows whether it is on", async () => {
+    signedIn();
+    on("GET", "orgs/:org/logs/settings", logSettings());
+    let answer!: (policy: { allowed: boolean; available: boolean }) => void;
+    on("GET", POLICY, () => new Promise((resolve) => (answer = resolve)));
+    await renderApp(PATH);
+    expect(await screen.findByText("Each project turns it on in its settings.")).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Response cache" })).not.toBeInTheDocument();
+    answer({ allowed: true, available: true });
+    expect(await screen.findByRole("switch", { name: "Response cache" })).toBeChecked();
+  });
+
   it("can't change without the right to edit the organization", async () => {
     signedIn();
     withRights(["org.view"], { role: "auditor" });

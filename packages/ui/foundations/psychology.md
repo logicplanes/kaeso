@@ -21,7 +21,7 @@ People spend hours a day in this interface. Every rule in the library traces bac
 15. **Answer within 100 ms.** CSS-only hover and press; skeletons under 1 s; progress beyond. _(Response time limits)_
 16. **Motion confirms, then stops.** 120–240 ms, decelerating, no overshoot, no page-enter, no loops. _(Motion perception)_
 17. **Controls look like controls.** Fill + ring + shadow; non-controls never mimic them. _(Affordance and signifiers)_
-18. **One ink button.** Exactly one primary per view. _(Von Restorff)_
+18. **One ink button.** Exactly one primary per view; in a page's header the others are quiet beside it, and keep their ring where there is none. _(Von Restorff)_
 19. **Important at the ends.** Most-used navigation first, account and help last, primary action last in a footer. _(Serial position)_
 20. **Show progress, never nag.** No setup checklists or numbered step lists; a new project shows its normal screens with their empty states, and a task in several steps is a `StepDialog`. _(Goal-gradient, Zeigarnik)_
 21. **Care for the peaks.** The key reveal, the first request and errors get extra space and calm copy. _(Peak–end rule)_
@@ -32,5 +32,5 @@ People spend hours a day in this interface. Every rule in the library traces bac
 
 24. **Nothing moves when its state changes.** A button that reads “Copy page” keeps its width when it reads “Copied”; loading, hover, selected and open keep the box. Every label variant is reserved in one grid cell. _(Found in review: a shrinking button reads as a glitch and moves the pointer's target.)_
 25. **Rings follow the keyboard.** Focus rings appear for keyboard focus only; a clicked control looks clean, never "stuck selected". _(Found in review: a ring left after a click reads as an error state.)_
-26. **Words, not symbols.** Empty states, alert dialogs, badges and status labels carry words; a decorative icon or dot beside them adds noise without meaning. An empty page may name its place with the icon the navigation gives it, small and without a tile above the words, never a large symbol; an empty list shows faint rows of its own shape instead. _(Found in review: a large icon above an empty state and the dot in a badge made screens look cheaper; a small icon in a tile, hung at the top left of an empty page, read as a placeholder.)_
+26. **Words, not symbols.** Empty states, alert dialogs, badges and status labels carry words; a decorative icon or dot beside them adds noise without meaning. An empty page may name its place with the icon the navigation gives it, small and without a tile above the words, never a large symbol; a page's empty list shows faint rows of its own shape instead, and a section or a card one quiet line. _(Found in review: a large icon above an empty state and the dot in a badge made screens look cheaper; a small icon in a tile, hung at the top left of an empty page, read as a placeholder.)_
 27. **Every control text inherits the interface family.** No serif fallback ever renders, in portals and native controls included. _(Found in review.)_

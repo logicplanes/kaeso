@@ -33,7 +33,7 @@ test("the first admin sets up an install without passwords and connects the iden
   await stepTo(dialog, dialog.getByLabel("Client id"));
   await dialog.getByLabel("Client id").fill("kaeso-console");
   await dialog.getByLabel("Client secret").fill("idp-client-secret");
-  const domains = dialog.getByRole("combobox", { name: "Email domains" });
+  const domains = dialog.getByRole("textbox", { name: "Email domains" });
   await stepTo(dialog, domains);
   await domains.click();
   await domains.fill("example.com");

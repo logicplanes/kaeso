@@ -48,7 +48,7 @@ test("on a phone a bar's fields carry a soft fill in place of a ring", async ({ 
 test("in dark a disabled control on a card stands out from it as on the page", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await open(page, "/components/settings-group/states");
-  const off = page.getByRole("combobox", { name: "Budget alerts" }).first();
+  const off = page.locator(`[data-states-theme="dark"]`).getByRole("combobox", { name: "Sent when" }).first();
   expect(await fill(off)).toBe(await colour(off, "--k-fill-2"));
   expect(await fill(off)).not.toBe(await colour(off, "--k-bg-raised"));
 });
@@ -61,6 +61,33 @@ test("a quiet button at the end of a heading's line ends on the content's edge w
   expect((await right(edit)) - padding).toBeCloseTo(await right(header), 0);
   const invite = page.getByRole("button", { name: "Invite member" }).first();
   expect(await right(invite), "a button with an edge of its own stays inside").toBeCloseTo(await right(page.locator("header").filter({ has: invite }).first()), 0);
+});
+
+test("a section's heading stands as far from its content beside a button as without one", async ({ page }) => {
+  await open(page, "/components/section/states");
+  const room = (name: string) =>
+    page
+      .getByRole("heading", { name, exact: true })
+      .first()
+      .evaluate((title) => {
+        const header = title.closest("header")!;
+        const top = title.getBoundingClientRect();
+        return [top.top - header.getBoundingClientRect().top, header.nextElementSibling!.getBoundingClientRect().top - top.bottom];
+      });
+  const alone = await room("No outer spacing");
+  expect(await room("Allowed networks")).toEqual(alone);
+  expect(await room("Models")).toEqual(alone);
+});
+
+test("on a phone a short action stays on the line of a long heading", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "/components/section/examples");
+  const top = (role: "heading" | "button", name: string) =>
+    page
+      .getByRole(role, { name, exact: true })
+      .first()
+      .evaluate((node) => node.getBoundingClientRect().top);
+  expect(Math.abs((await top("button", "Invite")) - (await top("heading", "Members")))).toBeLessThan(8);
 });
 
 test("a phone's soft fill wins over the quiet ring on one element, and a light region on a dark card has its own switched-off fill", async ({ page }) => {
@@ -87,4 +114,16 @@ test("a phone's soft fill wins over the quiet ring on one element, and a light r
   expect(await read()).toEqual({ bar: expect.stringContaining("inset"), light: "" });
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await read()).bar).toBe("none");
+});
+
+test("an empty state's words break inside their room, and a list in a card says it in one row", async ({ page }) => {
+  await open(page, "/components/empty/states");
+  const light = page.getByRole("region", { name: "Light" });
+  const long = light.getByRole("heading", { name: /europe-west/ });
+  const [words, room] = await Promise.all([long.boundingBox(), long.locator("xpath=ancestor::*[contains(@class, 'w-320')]").boundingBox()]);
+  expect(words!.x).toBeGreaterThanOrEqual(room!.x);
+  expect(words!.x + words!.width).toBeLessThanOrEqual(room!.x + room!.width);
+  const card = light.getByRole("grid", { name: "Webhooks" });
+  expect((await card.boundingBox())!.height).toBeLessThan(72);
+  await expect(card).toContainText("No webhooks yet");
 });

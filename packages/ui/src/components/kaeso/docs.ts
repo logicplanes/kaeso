@@ -1,6 +1,14 @@
 import type { ComponentDocs } from "../../component-docs.js";
 
 export const docs = {
+  CapabilityIcons: {
+    description:
+      "What a model can do as small icons, each with its name as a tooltip: tool calling, reasoning, structured output, image and PDF input. After a model's name, or in a column of a list.",
+    props: {
+      aligned: "Keeps a place for every capability, in the same order in every row, so a column of them compares at a glance.",
+      capabilities: "What the model can do.",
+    },
+  },
   ClientButton: {
     description:
       "Deprecated: the next minor release removes it. Use a round `Button` with `ClientLogo` as its `icon`: an agent client's logo, or its name where Kaeso doesn't show the logo.",
@@ -62,9 +70,9 @@ export const docs = {
   },
   LimitMeter: {
     description:
-      "A limit: its kind, scope and window, hard or soft, the meter with alert ticks, and when it resets. Over the limit it says so, and what happens to requests.",
+      "A limit as a Meter: its kind, scope and window, hard or soft, how much is used and when it resets. Once it is reached it says so, and what happens to requests.",
     props: {
-      alerts: "Alert thresholds as ratios.",
+      alerts: "Alerts as ratios, such as [0.5, 0.8]: gaps in the track ahead of the bar.",
       hard: "Whether requests are refused at the limit (`true`) or only alerted (`false`).",
       kind: "What is limited: requests, tokens or spend, and over which period.",
       limit: "The limit.",
@@ -77,22 +85,25 @@ export const docs = {
   },
   ModelLabel: {
     description:
-      "A model: provider tile, display name, then its id in mono, capability icons with tooltips. Recognition over recall. Never wider than its container: the id gives way first, ending in an ellipsis, and goes when fewer than a few of its characters would show (a short id shows whole or not at all); the name ends in an ellipsis last. On a phone the capability icons give way (the model's sheet lists them), where they were clipped at the row's edge.",
+      "A model: its maker's or provider's tile, its display name, then its id in mono. An id that only repeats the name (`gpt-5.4-mini` beside GPT-5.4 mini) is left out and shows on hover and focus. Never wider than its container: the id gives way first, ending in an ellipsis, and goes when fewer than a few of its characters would show (a short id shows whole or not at all); the name ends in an ellipsis last. What is cut off shows whole on hover and focus. On a phone the capability icons give way (the model's sheet lists them).",
     props: {
-      capabilities: "What the model can do, shown as small marks after its name.",
+      capabilities:
+        "What the model can do, shown as small marks after its name. In a list, `CapabilityIcons` with `aligned` in a column of its own compares better.",
+      keepId: "Keeps the id even when it only repeats the name: in a list where people look up the id their app has to send.",
       mark: "Shows the provider's tile first (default); turn it off in a list grouped under each provider.",
       stacked: "With a name, puts the model id on its own line under it, so neither is cut short; for rows tall enough for two lines.",
       wrap: "Gives the name, or the id without one, a second line before it is cut and leaves the id beside it out; for a phone's narrow columns. With `stacked` the id stands under a name that needs only one of the two lines.",
       model: "The model id, in mono: after the name, quieter, or alone when there's no name.",
       name: "The display name, first.",
       provider: "The provider id, such as `openai` or `anthropic`.",
-      providerName: "The provider's name from the gateway's provider list, which names its tile for screen readers; the id without it.",
+      providerName: "The provider's name from the gateway's provider list, which names its tile; the id without it.",
     },
   },
   ProviderBadge: {
     description:
-      "A provider on a quiet tile: its owner's own mark, which loads by need, or an icon of Kaeso's where it shows none. A mark its owner wants with more room around it, such as Docker's, is drawn only at the `page` size, whose tile grows to fit; every other size shows the provider icon. In a row about one model, the tile names the model's maker, read from the model id (a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows the maker's mark where Kaeso shows one. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama; where its `markOf` answers `null`, no company's logo is shown or loaded, a maker's, a client's and a source's included.",
+      "A provider on a quiet tile, which says its name in a tooltip where it stands alone: its owner's own mark, which loads by need, or an icon of Kaeso's where it shows none. A mark its owner wants with more room around it, such as Docker's, is drawn only at the `page` size, whose tile grows to fit; every other size shows the provider icon. In a row about one model, the tile names the model's maker, read from the model id (a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows the maker's mark where Kaeso shows one. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama; where its `markOf` answers `null`, no company's logo is shown or loaded, a maker's, a client's and a source's included.",
     props: {
+      decorative: "Hides the tile from assistive technology and leaves its tooltip out, where the text beside it already names the provider.",
       icon: "An icon for the tile when there is no mark, instead of the provider icon: for a choice that isn't one provider, such as any other server.",
       mark: "The mark to show instead of the provider id's own or the one `ProviderMarksProvider` names, such as `vllm`.",
       model:
@@ -105,24 +116,30 @@ export const docs = {
   },
   ProviderPicker: {
     description:
-      "Choosing a provider from any number of them: a search field over every provider, connected ones first with their key counts, then the rest from A to Z, each with its tile. Always open in a dialog step, or a pill that opens it in forms and toolbars.",
+      "Choosing a provider from any number of them, connected ones first with their key counts, then the rest from A to Z, each with its mark. Tiles for a dialog's first step, a pill for forms and toolbars, or a list that is always open. More than nine can be searched, by name, by id and by what else people call them, such as Claude for Anthropic.",
     props: {
-      description: "One sentence of help under the label.",
+      description: "One sentence of help under the control.",
       label: "The visible label.",
       layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
       optional: "Adds “Optional” to the label, for forms where most fields are required.",
       required: "Marks it as required in a form.",
-      allLabel: 'Select only: a first option for no provider in particular, such as "All providers"; choosing it reports `null`.',
+      allLabel:
+        'Select only: a first option for no provider in particular, such as "All providers"; choosing it reports `null`, and so does the cross that stands in the arrow\'s place once a provider is chosen from more than nine.',
       appearance: "An always-open list for a dialog step, tiles with each provider's icon and name for a dialog's first step, or a pill that opens the list.",
       "aria-label":
         "What the picker is for, when there is no visible label: it names the list, and the pill, named by the provider it shows, reads it as its description.",
-      autoFocus: "List only: focuses the search field when it appears.",
+      autoFocus: "List and tiles: focuses the search field when it appears.",
       disabled: "Turns it off: it can't be used, and it looks dimmed.",
+      disabledReason: "Why it is off: under the label, or as a tooltip where there is none.",
+      fullWidth: "Select only: fills the container, and the list is as wide as the field.",
+      loading: "Select only: the providers are on their way; a spinner after a moment.",
+      readOnly: "Select only: shows the choice without an arrow, to be read and copied.",
       onValueChange: "Called with the chosen provider's id, or `null` for `allLabel`.",
-      onChoose: "With `grid`: called when a tile is pressed or clicked, not when the arrow keys move the choice, so a dialog step can continue at once.",
+      onChoose:
+        "With `grid`: called when a tile is pressed, or taken with Enter, there or in the search, not when the arrow keys move the choice, so a dialog step can continue at once.",
       placeholder: "The search field's placeholder; in a pill without `allLabel`, also the text shown while nothing is chosen.",
       providers:
-        "The providers: id, name, whether the organization has connected it, a short hint such as its key count, and an icon for a choice without a mark, such as any other server.",
+        "The providers: id, name, whether the organization has connected it, a short hint such as its key count, an icon for a choice without a mark, and `fallback` for one that fits when nothing else does, such as any other server: it stays last, whatever is searched.",
       ordered: "Keeps the providers in the order given instead of A to Z, for a list whose last entry, such as “Other”, must stay last.",
       size: "Select only: the height of the pill.",
       value: "The chosen provider's id, when you control it.",
@@ -172,9 +189,9 @@ export const docs = {
   },
   ScopePicker: {
     description:
-      "Choosing what something counts: every request, or any mix of providers and models, each model under its provider with its name and id. A searchable list opens from a pill; the choice shows as removable chips with each provider's tile.",
+      "Deprecated: a ModelPicker with `multiple`, `wholeProviders` and `fullWidth` is the same field. Every request, or any mix of providers and models.",
     props: {
-      description: "One sentence of help under the label.",
+      description: "One sentence of help under the control.",
       error: "A message under the control that says what is wrong with the choice.",
       label: "The visible label.",
       layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
@@ -195,26 +212,27 @@ export const docs = {
   },
   SecretReveal: {
     description:
-      'The one-time secret: calm, centered, certain. The secret on a well (selected on click), a plain warning, a large "Copy key" that becomes "Key copied" without changing size, and a `.env` tab with the gateway\'s URL and the key beside SDK snippets that read the key from the environment.',
+      "A secret that is shown once: the whole of it in a read-only field, the button that copies it, one line that says so, and what to paste where. Every way to copy it counts, with the button, by hand or with the code under it: the button then says Copied and steps back. The code shows the secret as Kaeso's lists do, with its middle left out, and copies all of it. Where the browser refuses to copy, the secret is selected and the line says so.",
     props: {
-      apiKey: "What stands in for the key: the real key right after creation, a placeholder elsewhere.",
-      baseUrl: "The gateway's address, for the `.env` tab and the code snippets.",
-      model: "A model id for the code snippet.",
-      name: "The key's name, for the heading.",
-      onCopied: "Called when the secret was copied: with the button, by hand, or inside a snippet that holds it.",
-      secret: "The full secret, shown once.",
-      snippets: "What follows the secret: the SDK snippets for calling models (default), other snippets (a key for the Platform API), or none (`false`).",
+      apiKey: "Without effect: the snippets take `secret`.",
+      baseUrl: "The gateway's address, for a `.env` tab and the SDK snippets under the secret. Without it, and without `snippets`, nothing stands there.",
+      kind: "What the secret is, for the button and the field's name: a `key` (default), a signing `secret`, a `token` or a `link`.",
+      model: "A model id for the code snippets.",
+      name: "What the secret belongs to, for the field's name: “Key for checkout-web”.",
+      onCopied: "Called each time the secret was copied: with the button, by hand, or inside a snippet that holds it.",
+      secret: "The whole secret.",
+      snippets: "What stands under the secret instead of the SDK snippets: others, such as a call of the Platform API, or none (`false`).",
     },
   },
   SourceBadge: {
     description:
-      "A source's client, such as Claude Code, Codex or LiteLLM, as a tile the size of a provider's with its owner's mark, or the source icon where Kaeso shows none, and its name beside it.",
+      "A source's client, such as Claude Code, Codex or LiteLLM, on the same tile as a provider, with its owner's mark, or the source icon where Kaeso shows none. Its name stands beside it, or in a tooltip where it stands alone.",
     props: {
       kind: "The source's kind, such as `claude_code`, or a client app's id; one without a mark shows the source icon.",
       name: "The name beside the tile, or the tile's accessible name; the kind's product name by default.",
       size: "The tile's size, as a provider's tile.",
       withName: "Shows the name beside the tile.",
-      decorative: "Hides the tile from assistive technology, where the text beside it already names the client.",
+      decorative: "Hides the tile from assistive technology and leaves its tooltip out, where the text beside it already names the client.",
     },
   },
   StatusCode: {
@@ -226,12 +244,10 @@ export const docs = {
     },
   },
   UsageBreakdown: {
-    description:
-      "A stacked bar of token kinds with the numbers under it, in the fixed series mapping; cache read is a soft blue edged in input's blue. Each rounded count shows the exact one on hover and focus.",
+    description: "Deprecated: the next minor release removes it. `ShareBar` with `tokens` shows the same.",
     props: {
-      tokens:
-        "Tokens by kind: input, output, cache reads and writes, reasoning. A kind left out isn't listed, for kinds that can't apply, such as output for embeddings; pass 0 to list it.",
-      loading: "Keeps the bar and the kinds of `tokens` in their places while the counts load, with a placeholder for each.",
+      tokens: "Tokens by kind, as in `ShareBar`.",
+      loading: "Keeps the bar and the kinds of `tokens` in their places while the counts load.",
     },
   },
 } satisfies ComponentDocs;

@@ -102,7 +102,7 @@ test("rotating a key shows the new key once, and the old key works until the gra
   await submitSteps(dialog, "Rotate key");
 
   const reveal = page.getByRole("dialog", { name: "Key rotated" });
-  await expect(reveal.getByText("Copy the new key now: it's shown once, and the old key stops in 1 hour.")).toBeVisible();
+  await expect(reveal.getByText("The old key stops in 1 hour.")).toBeVisible();
   const field = reveal.getByRole("textbox", { name: "Key for deploy-preview" });
   await expect(field).toHaveText(/^sk-kso-/);
   const rotated = (await field.textContent()) ?? "";
@@ -173,7 +173,9 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
   await expect(sheet, "in the app for Mac").toHaveCSS(foot, "18px");
 
   const icon = (name: string) => place(sheet.getByRole("button", { name, exact: true }).locator("svg"));
-  expect(Math.abs((await icon("Key actions")).right - (await icon("Close")).right), "Key actions under Close").toBeLessThanOrEqual(3);
+  const [actions, close] = [await icon("Key actions"), await icon("Close")];
+  expect(Math.abs(actions.top - close.top), "Key actions on Close's line").toBeLessThanOrEqual(1);
+  expect(actions.right, "and before it").toBeLessThan(close.left);
   const requests = await place(sheet.getByRole("link", { name: "See requests" }).locator("svg"));
   expect(Math.abs(requests.left - (await place(sheet.locator("dt").first())).left), "See requests under the labels").toBeLessThanOrEqual(3);
 

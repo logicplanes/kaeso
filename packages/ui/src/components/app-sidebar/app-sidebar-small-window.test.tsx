@@ -114,6 +114,29 @@ describe("a frame whose sidebar has a rail", () => {
     expect(within(screen.getByRole("main")).queryAllByText("Northwind Labs")).toHaveLength(nav === "phone" ? 1 : 0);
   });
 
+  it.each<[string, Screen]>([
+    ["a small window", { width: 700 }],
+    ["a phone", { width: 390, height: 844, touch: true }],
+  ])("keeps the panel of a picture of it on %s", (_name, size) => {
+    screenOf(size);
+    render(
+      <AppSidebar.Provider hideBelow={0}>
+        <AppSidebar
+          aria-label="Console"
+          area="home"
+          rail={<AppSidebar.Rail />}
+          panel={() => (
+            <ul>
+              <AppSidebar.Item href="#overview">Overview</AppSidebar.Item>
+            </ul>
+          )}
+        />
+      </AppSidebar.Provider>,
+    );
+    expect(panel()).toBe("beside");
+    expect(screen.getByRole("link", { name: "Overview" })).toBeInTheDocument();
+  });
+
   it("says nothing of it where the sidebar has no rail", () => {
     render(<AppFrame sidebar={<nav />}>Page</AppFrame>);
     expect(frame()).not.toHaveAttribute("data-frame-nav");

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, KeyValue, Segmented, Select, Text, Textarea } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, KeyValue, Segmented, Select, Textarea } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { GuardrailEndpoint, GuardrailMessage, GuardrailPhase, GuardrailTestResult, GuardrailView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
@@ -48,7 +48,7 @@ function Outcome({ result }: { result: GuardrailTestResult }) {
       : []),
     { label: t("org.guardrails.took", "Took"), value: t("org.guardrails.ms", "{count} ms", { count: result.duration_ms }) },
   ];
-  return <KeyValue items={rows.map((r) => ({ label: r.label, value: <Text>{r.value}</Text>, wrap: true }))} />;
+  return <KeyValue items={rows} />;
 }
 
 export function GuardrailTestDialog({ org, guardrail, onClose }: { org: string; guardrail: GuardrailView; onClose: () => void }) {
@@ -97,6 +97,7 @@ export function GuardrailTestDialog({ org, guardrail, onClose }: { org: string; 
         {guardrail.phases.length > 1 && (
           <Segmented
             aria-label={t("org.guardrails.phases", "Checks")}
+            fullWidth
             value={phase}
             onValueChange={(v) => setPhase(v as GuardrailPhase)}
             options={[

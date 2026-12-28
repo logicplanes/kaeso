@@ -5,6 +5,7 @@ import { available, release, updateJob, updateSettings, updates, usageReport } f
 import { fill, hoverReason, notifications } from "~/test/fixtures/org";
 import { signedInReply } from "~/test/fixtures/public";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import type { UpdatesView } from "~/api/generated/types";
 
@@ -44,6 +45,18 @@ describe("instance updates page", () => {
     expect(await within(table).findByText("40.4.0 to 40.4.1")).toBeInTheDocument();
   });
 
+  it("on a phone, says in one row of the history which versions, when, by whom and how it ended", async () => {
+    asPhone();
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history([updateJob({ from: "40.4.2", to: "40.4.3", state: "succeeded", step: "online", automatic: true, finished_at: "2026-10-15T12:01:00Z" })]);
+    await renderApp(PATH);
+    const cells = within(await screen.findByRole("row", { name: /40\.4\.2 to 40\.4\.3/ })).getAllByRole("cell");
+    expect(cells).toHaveLength(2);
+    expect(cells[0]).toHaveTextContent(/^40\.4\.2 to 40\.4\.3\s*15 Oct 2026.* · Automatically$/);
+    expect(cells[1]).toHaveTextContent("Updated");
+  });
+
   it("sets versions in the history as written, and a pre-release's badges too", async () => {
     signedIn();
     on(
@@ -74,7 +87,7 @@ describe("instance updates page", () => {
     expect(await screen.findByText("Up to date")).toBeInTheDocument();
     expect(screen.getByText("Kaeso 40.4.2")).toBeInTheDocument();
     expect(screen.queryByText(/Checked|twice a day|Not checked/)).not.toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "No updates yet" })).toHaveClass("text-title-sm");
+    expect(await screen.findByText("No updates yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Check now" }));
     expect(await notifications().findByText("Kaeso is up to date")).toBeInTheDocument();

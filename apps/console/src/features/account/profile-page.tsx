@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -54,7 +54,7 @@ export function ProfilePage() {
                 title={t("account.accountId", "Account id")}
                 control={<CopyValue value={m.id} label={t("account.copyAccountId", "Copy account id")} />}
               />
-              <SettingsRow title={t("common.created", "Created")} control={<Text tone="secondary">{formatDate(m.created_at)}</Text>} />
+              <SettingsRow title={t("common.created", "Created")} value={formatDate(m.created_at)} />
             </SettingsGroup>
           </Section>
           <DeleteAccount email={m.email ?? ""} />
@@ -71,7 +71,7 @@ export function ManagedByRow() {
     <SettingsRow
       title={t("account.managedBy", "Managed by")}
       description={t("account.managedByHint", "Your address is at its domain; its SSO signs you in fully.")}
-      control={<Text tone="secondary">{managedBy.name}</Text>}
+      value={managedBy.name}
     />
   );
 }
@@ -179,7 +179,6 @@ function ChangeEmailDialog({
   const [factor, setFactor] = useState<SecondFactorValue>(NO_SECOND_FACTOR);
   const unsaved = useEdited([next, factor]);
   const reason = !next.trim() ? t("account.enterNewEmail", "Enter the new address") : twoFactor ? secondFactorMissing(factor) : undefined;
-  const ready = !reason;
   const change = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/me/email", { body: { email: next.trim(), ...(twoFactor ? secondFactorBody(factor) : {}) } })),
     onError: () => setFactor((f) => ({ ...f, code: "" })),
@@ -197,23 +196,9 @@ function ChangeEmailDialog({
       size="sm"
       title={t("account.changeEmail", "Change email")}
       description={t("account.changeEmailHint", "We send a confirmation link to the new address; the change takes effect when you open it.")}
-      onSubmit={() => ready && change.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!ready}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={change.isPending}
-            onClick={() => change.mutate()}
-          >
-            {t("account.sendConfirmation", "Send confirmation link")}
-          </Button>
-        </>
-      }
+      onSubmit={() => change.mutate()}
+      submitLabel={t("account.sendConfirmation", "Send confirmation link")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input

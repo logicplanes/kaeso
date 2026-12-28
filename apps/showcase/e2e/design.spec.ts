@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { open, statesPages, tokens } from "./support";
 
 const SIZES = [...new Set(Object.values(tokens.type).map((s) => `${s.size}px`))];
-const LEADING = [...new Set([...Object.values(tokens.type).map((s) => `${s.lineHeight}px`), "20px", "normal"])];
+// Text read by the paragraph: `readingLeading`, 8px more than its size.
+const READ = (["small", "body", "body-lg"] as const).map((name) => `${tokens.type[name]!.size + 8}px`);
+const LEADING = [...new Set([...Object.values(tokens.type).map((s) => `${s.lineHeight}px`), ...READ, "20px", "normal"])];
 const WEIGHTS = ["400", "500", "600", "480", "580"];
 const DURATIONS = [0, ...Object.values(tokens.motion.duration), tokens.motion.skeleton.duration, tokens.motion.spinner.turn];
 
@@ -21,9 +23,13 @@ for (const theme of ["light", "dark"] as const) {
               if (el.closest("pre, svg, [data-state-label], .prose-k")) continue;
               const cs = getComputedStyle(el);
               const tag = `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 20)}"`;
-              if (!sizes.includes(cs.fontSize)) out.push(`font-size ${cs.fontSize}: ${tag}`);
+              // Code in a sentence is as large as its sentence, whose x-height its letters take: 13/14 of it, and never under a caption.
+              const code = el.closest(".code-mark");
+              const around = code?.parentElement ? parseFloat(getComputedStyle(code.parentElement).fontSize) : 0;
+              const size = code ? Math.max(12, (around * 13) / 14) : undefined;
+              if (size !== undefined ? Math.abs(size - parseFloat(cs.fontSize)) > 0.01 : !sizes.includes(cs.fontSize)) out.push(`font-size ${cs.fontSize}: ${tag}`);
               if (!weights.includes(cs.fontWeight)) out.push(`font-weight ${cs.fontWeight}: ${tag}`);
-              if (!leading.includes(cs.lineHeight) && cs.lineHeight !== cs.fontSize) out.push(`line-height ${cs.lineHeight}: ${tag}`);
+              if (!code && !leading.includes(cs.lineHeight) && cs.lineHeight !== cs.fontSize) out.push(`line-height ${cs.lineHeight}: ${tag}`);
               if (/serif/.test(cs.fontFamily) && !/sans-serif/.test(cs.fontFamily)) out.push(`serif font: ${tag}`);
             }
             return [...new Set(out)];

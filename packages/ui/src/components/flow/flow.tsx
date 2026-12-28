@@ -6,14 +6,17 @@ import { useScrollFadeX } from "../../hooks/use-scroll-fade.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { useUiText } from "../../i18n/context.js";
 
+/** @deprecated The next minor release removes it with `Flow`. */
 export const KAESO_FLOW_VARIANTS = {
   node: {
     pill: { classes: "h-36 rounded-pill px-14", description: "A pill with a hairline (default)" },
     box: { classes: "min-h-56 rounded-well px-16 py-10", description: "A cut plate (radius 6) with a description line" },
   },
 } as const;
+/** @deprecated The next minor release removes it with `Flow`. */
 export const KAESO_FLOW_DEFAULT_VARIANTS = { node: "pill" } as const;
 
+/** @deprecated The next minor release removes it with `Flow`; `FlowCanvasNode`. */
 export interface FlowNode {
   id: string;
   label: ReactNode;
@@ -23,6 +26,7 @@ export interface FlowNode {
   emphasis?: boolean | undefined;
 }
 
+/** @deprecated The next minor release removes it with `Flow`. */
 export interface FlowProps {
   columns: FlowNode[][];
   edges: [string, string][];
@@ -64,6 +68,7 @@ function useRoutePass(route: string, enabled: boolean) {
   return progress;
 }
 
+/** @deprecated The next minor release removes it; `<FlowCanvas readOnly background="plain">` draws a route in a page. */
 export const Flow = forwardRef<HTMLDivElement, FlowProps>(function Flow(
   { columns, edges, node = "pill", animated = false, className, "aria-label": ariaLabel },
   ref,

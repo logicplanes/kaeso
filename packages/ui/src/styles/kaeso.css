@@ -71,12 +71,13 @@
   }
 }
 @custom-variant focus-within-visible (:root:not([data-k-pointer]) &:has(:focus-visible), &[data-force~="focus"]);
+/* Dark, but not in a light region of a dark page. */
 @custom-variant night {
-  [data-theme="dark"] & {
+  [data-theme="dark"] &:where(:not([data-theme="dark"] [data-theme="light"] *)) {
     @slot;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) & {
+    :root:not([data-theme="light"]) &:where(:not([data-theme="light"] *)) {
       @slot;
     }
   }
@@ -106,11 +107,15 @@
     outline-style: none;
   }
   outline-offset: 2px;
-  :root:not([data-k-pointer]) &:focus-visible,
+  :root:not([data-k-pointer]) &:is(:focus-visible, :has(> .focus-ring-outer:focus-visible)),
   &[data-force~="focus"] {
     outline-color: var(--k-focus);
     outline-style: solid;
   }
+}
+/* The words of a small mark, whose ring goes around the mark. */
+@utility focus-ring-outer {
+  outline: none;
 }
 @utility focus-ring-inset {
   outline: 2px solid transparent;
@@ -281,10 +286,6 @@
   }
 }
 
-@utility kbd-on-danger {
-  --k-on-ink: var(--k-on-danger);
-}
-
 @utility controls-on-fill {
   --k-fill-control: var(--k-control-on-fill);
   --k-fill-control-hover: var(--k-control-on-fill-hover);
@@ -377,17 +378,29 @@
   color: var(--k-text);
   @media (hover: hover) and (pointer: fine) {
     &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      background-color: var(--k-fill-1);
+      background-color: var(--k-fill-over-1);
     }
   }
   &:where([data-force~="hover"]) {
-    background-color: var(--k-fill-1);
+    background-color: var(--k-fill-over-1);
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
   &[data-force~="pressed"],
   &[data-popup-open],
+  &[aria-pressed="true"],
   &[data-force~="open"] {
-    background-color: var(--k-fill-2);
+    background-color: var(--k-fill-over-2);
+  }
+  /* What is on answers too, one step on. */
+  &[aria-pressed="true"]:where([data-force~="hover"]),
+  &[aria-pressed="true"][data-force~="pressed"],
+  &[aria-pressed="true"]:active {
+    background-color: color-mix(in srgb, var(--k-fill-over-2), var(--k-text) 6%);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &[aria-pressed="true"]:where(:hover) {
+      background-color: color-mix(in srgb, var(--k-fill-over-2), var(--k-text) 6%);
+    }
   }
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
@@ -476,7 +489,7 @@
   /* Rings step by weight, never by blur: 1px at rest, one and a half of ink while the field takes typing. A form opens with
      its first field focused, so this is the first thing people see of it: clear, and not the loudest. */
   &:focus-visible,
-  &:has(:focus-visible),
+  &:has(:is(input, textarea):focus-visible),
   &[data-focused],
   &[data-force~="focus"] {
     box-shadow: inset 0 0 0 1.5px var(--k-ink);
@@ -486,7 +499,7 @@
   &:has([aria-invalid="true"]),
   &[data-force~="invalid"] {
     box-shadow: inset 0 0 0 1px var(--k-danger);
-    &:is(:focus-visible, :has(:focus-visible), [data-focused], [data-force~="focus"]) {
+    &:is(:focus-visible, :has(:is(input, textarea):focus-visible), [data-focused], [data-force~="focus"]) {
       box-shadow: inset 0 0 0 1.5px var(--k-danger);
     }
   }
@@ -498,17 +511,40 @@
     color: var(--k-text-disabled);
     box-shadow: none;
     & :where(*),
-    & ::placeholder,
-    &::placeholder {
+    & ::placeholder {
       color: var(--k-text-disabled);
     }
   }
-  &[readonly],
   &[data-readonly],
-  &:has([readonly]),
-  &[data-force~="readonly"] {
+  &:has([readonly]) {
     background-color: var(--k-fill-1);
     box-shadow: var(--k-shadow-ring);
+  }
+}
+
+/* A one-line field answers a press beside its text as one on it: the input reaches up and down to the edge and, where nothing
+   stands beside it, sideways too, so a drag may start left of the first letter. A finger's 44px lie under it all. Room and
+   margin undo each other: a height of its own would set the text a pixel lower than the words beside it. A button at its end
+   has the keyboard's ring to itself, inside the field's edge. */
+@utility field-reach {
+  isolation: isolate;
+  &::after {
+    z-index: -1;
+  }
+  & > button {
+    outline-offset: -2px;
+  }
+  & > input {
+    margin-block: -6px;
+    padding-block: 6px;
+    &:first-child {
+      margin-inline-start: -12px;
+      padding-inline-start: 12px;
+    }
+    &:last-child {
+      margin-inline-end: -12px;
+      padding-inline-end: 12px;
+    }
   }
 }
 
@@ -553,56 +589,52 @@
 @utility material-composer {
   background-color: var(--k-fill-control, var(--k-bg-raised));
   color: var(--k-text);
-  box-shadow: var(--k-shadow-composer);
+  box-shadow: var(--k-shadow-field);
   @media (hover: hover) and (pointer: fine) {
     &:where(:hover:not(:has(textarea:disabled), :has(textarea:focus-visible))) {
-      box-shadow: var(--k-shadow-composer-hover);
+      box-shadow: var(--k-shadow-field-hover);
     }
   }
   &:where([data-force~="hover"]) {
-    box-shadow: var(--k-shadow-composer-hover);
+    box-shadow: var(--k-shadow-field-hover);
   }
   &:has(textarea:focus-visible),
   &[data-force~="focus"],
-  &[data-drop],
-  &[data-force~="drop"] {
-    box-shadow: var(--k-shadow-control-selected);
+  &[data-drop] {
+    box-shadow: inset 0 0 0 1.5px var(--k-ink);
   }
-  &:has(textarea:disabled),
-  &[data-force~="disabled"] {
-    background-color: var(--k-fill-1);
+  &:has(textarea:disabled) {
+    background-color: var(--k-fill-disabled, var(--k-fill-1));
     color: var(--k-text-disabled);
     box-shadow: none;
   }
-  /* Ghost controls in the button row sit on the raised surface, where fill-1 disappears in dark. */
-  & .material-ghost {
-    @media (hover: hover) and (pointer: fine) {
-      &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-        background-color: var(--k-raised-hover);
-      }
-    }
-    &:where([data-force~="hover"]) {
-      background-color: var(--k-raised-hover);
-    }
-    &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
-    &[data-force~="pressed"],
-    &[data-popup-open],
-    &[data-force~="open"] {
-      background-color: var(--k-raised-pressed);
-    }
+}
+
+/* The numbers under a reply and its actions wrap as one row, so the actions join the last line that has room. */
+@utility reply-foot {
+  & > dl {
+    display: contents;
   }
 }
 
 @utility markdown-text-inset {
-  & > :not(.rounded-group, :has(> table), :has(> button)) {
+  /* A table's rules run the column's full width; its cells hang 12px in, on the text's edge. */
+  & > :not([data-wide]),
+  & > [data-wide] :is(th, td) {
     padding-inline: 12px;
   }
-  /* A table's rules run the column's full width; its first and last cells hang 12px in, on the text's edge. */
-  & > :has(> table) :is(th, td):first-child {
-    padding-inline-start: 12px;
+}
+
+/* One right edge for text, code and tables; only what needs more room runs on to the column's end. */
+@utility markdown-blocks {
+  & > * {
+    max-width: var(--container-prose);
+    outline: none;
   }
-  & > :has(> table) :is(th, td):last-child {
-    padding-inline-end: 12px;
+  & > [data-wide] {
+    width: fit-content;
+    min-width: min(100%, var(--container-prose));
+    max-width: 100%;
   }
 }
 
@@ -617,6 +649,7 @@
     .material-selector,
     .material-composer,
     .shadow-ring,
+    .rounded-kbd,
     .shadow-frame,
     .shadow-xs,
     .shadow-control,
@@ -624,19 +657,27 @@
     .shadow-panel,
     .shadow-raised,
     .shadow-dialog,
-    .shadow-toast
+    .shadow-toast,
+    .bg-line > *,
+    :is(a, button)[aria-current]
   ) {
+    /* Where one is stands fainter than where the focus is. */
     outline: 1px solid CanvasText;
     outline-offset: -1px;
   }
-  :where(.material-field, .material-selector, .material-composer):is(:focus-visible, :has(:focus-visible), [data-focused], [data-force~="focus"]) {
+  :where(.material-field, .material-selector, .material-composer):is(
+    :focus-visible,
+    :has(:is(input, textarea):focus-visible),
+    [data-focused],
+    [data-force~="focus"]
+  ) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
   :where(.material-field, .material-selector):is([aria-invalid="true"], [data-invalid], :has([aria-invalid="true"]), [data-force~="invalid"]) {
     outline-style: dashed;
   }
-  :where(.material-field):is(:disabled, [data-disabled], :has(:is(input, textarea):disabled), [data-force~="disabled"]) {
+  :where(.material-field, .material-composer):is(:disabled, [data-disabled], :has(:is(input, textarea):disabled), [data-force~="disabled"]) {
     outline-color: GrayText;
     &,
     & :where(*),
@@ -644,7 +685,7 @@
       color: GrayText;
     }
   }
-  :root:not([data-k-pointer]) :where(.focus-ring):focus-visible,
+  :root:not([data-k-pointer]) :where(.focus-ring):is(:focus-visible, :has(> .focus-ring-outer:focus-visible)),
   :where(.focus-ring)[data-force~="focus"] {
     outline: 2px solid Highlight;
     outline-offset: 2px;
@@ -654,9 +695,16 @@
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
-  :where([aria-selected="true"], [aria-current="page"], [aria-current="location"], [aria-pressed="true"], [data-selected]) {
+  :where([aria-selected="true"], [aria-pressed="true"], [data-selected]) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+  /* Fainter than the focus, which stands on the chosen tab first; an underlined one has its line. */
+  :where([role="tab"][aria-selected="true"]) {
+    outline: 1px solid CanvasText;
+  }
+  .tab-rule > [role="tab"] {
+    outline: none;
   }
   :where([data-highlighted], [data-force~="highlighted"]) {
     background-color: Highlight;
@@ -668,13 +716,19 @@
     color: inherit;
     background-color: transparent;
   }
-  :where([role^="menuitem"][data-disabled], [role="option"][aria-disabled="true"]) {
+  :where(
+    [role^="menuitem"][data-disabled],
+    [aria-disabled="true"],
+    [role="radio"][data-disabled],
+    [aria-disabled="true"] > [role="radio"],
+    [data-choice-row][data-disabled] .text-fg-tertiary
+  ) {
     color: GrayText;
   }
-  :where(.hairline-b, .hairline-b-strong) {
+  :where(.hairline-b, .hairline-b-strong, .row-rule, .row-rule-pinned, .tab-rule) {
     border-bottom: 1px solid CanvasText;
   }
-  :where(.hairline-t, .hairline-t-strong) {
+  :where(.hairline-t, .hairline-t-strong, .not-first\:hairline-t:not(:first-child)) {
     border-top: 1px solid CanvasText;
   }
   :where(.hairline-l, .divider-l) {
@@ -692,6 +746,11 @@
 /* A page's header: one 52px line. Without a sidebar beside it, it is the page's one bar, 48px: the title over the place it belongs to. */
 @utility page-head {
   @apply h-52 min-h-48 gap-12;
+  /* Whole while the tabs have their room, and never less than its first letters. */
+  & > :is(h1, h2) {
+    flex: 0 9999 max-content;
+    width: 72px;
+  }
   @variant bar {
     height: auto;
     flex-wrap: wrap;
@@ -786,36 +845,14 @@
   }
 }
 
-/* The least a page header leaves its tabs before the title gives way. A page whose title people choose, of any length, gives
-   the header `wide-tabs`, so its tabs stay readable beside it. */
+/* What a page header leaves its tabs before the title gives way, and never more than they fill. A page whose title people
+   choose, of any length, gives the header `wide-tabs`, so its tabs stay readable beside it. */
 @utility tabs-room {
-  min-width: clamp(56px, 14%, 160px);
+  flex: 1 1 min(14%, 160px);
+  min-width: 56px;
+  max-width: max-content;
   .wide-tabs > & {
-    min-width: 260px;
-  }
-}
-
-/* A ranking row's share: a plate behind the row, on a phone a hairline at its foot. */
-@utility rank-share {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: var(--k-radius-cell-lg);
-  & > * {
-    display: block;
-    height: 100%;
-    border-radius: var(--k-radius-cell);
-    background-color: var(--k-fill-2);
-  }
-  @media (width < 40rem) {
-    top: auto;
-    height: 1px;
-    border-radius: 0;
-    background-color: var(--k-line-subtle);
-    & > * {
-      border-radius: 0;
-      background-color: var(--k-line-strong);
-    }
+    flex-basis: 260px;
   }
 }
 
@@ -990,25 +1027,37 @@
     transform: translateX(-100%);
   }
   to {
-    transform: translateX(250%);
+    transform: translateX(300%);
   }
 }
 @utility animate-pulse-quiet {
   animation: k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) infinite;
 }
-/* Holds its place unseen for the delay, so a load faster than that shows nothing; reduced motion shortens durations, not delays. */
+/* Holds its place unseen for the delay, so a load faster than that shows nothing, then comes gently, so one that ends right
+   after doesn't flash; reduced motion shortens durations, not delays. */
 @utility animate-skeleton {
   animation:
-    k-hidden 1ms var(--k-skeleton-delay) backwards,
-    k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) var(--k-skeleton-delay) infinite;
+    k-hidden var(--k-duration-sheet) var(--k-ease-pulse) var(--k-skeleton-delay) backwards,
+    k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) calc(var(--k-skeleton-delay) + var(--k-duration-sheet)) infinite;
 }
-/* The bars of a text that is known already: its attribute gives them its length and its lines. */
+/* A share of the colour the words will have, so a title leads its sentence and every ground shows it, in both themes. */
+@utility skeleton-tone {
+  background-color: color-mix(in srgb, currentColor var(--k-skeleton-line), transparent);
+}
+@utility skeleton-plate {
+  --k-skeleton-line: var(--k-skeleton-plate);
+}
+/* The bars of a text that is known already: its attribute gives them its length and its lines. A bar is as tall as its own
+   font, here five sevenths of the text's, so two lines never touch; the line keeps the height the text around it gives. */
 @utility skeleton-text {
-  color: transparent;
+  font-size: calc(1em * 5 / 7);
+  line-height: 0;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   &::before {
     content: attr(data-text);
+    font-size: 1.4em;
+    visibility: hidden;
   }
 }
 @utility animate-caret {
@@ -1038,16 +1087,11 @@
     animation: k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) infinite !important;
   }
 }
-@utility reduced-pulse {
-  @media (prefers-reduced-motion: reduce) {
-    animation: k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) infinite !important;
-  }
-}
 
 @keyframes k-hidden {
-  from,
-  to {
+  from {
     visibility: hidden;
+    opacity: 0;
   }
 }
 @utility show-after-delay {
@@ -1120,6 +1164,14 @@
   font-variant-ligatures: none;
   tab-size: 4;
 }
+/* Code in a sentence: as large beside its words as 13 is beside 14, never under 12, on a plate that leaves the line's
+   height and the lines above and below alone. The plate is seen through where the token for that is there. */
+@utility code-mark {
+  padding-inline: var(--spacing-3);
+  font-size: max(var(--text-caption), calc(13em / 14));
+  line-height: calc(1lh - 2px);
+  background-color: var(--k-fill-over-1, var(--k-fill-1));
+}
 @utility scrollbar-quiet {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
@@ -1148,6 +1200,10 @@
   }
   [data-theme="light"] {
     --k-fill-disabled: initial;
+  }
+  /* In a sentence the caps of two lines keep clear of each other. */
+  p kbd {
+    max-height: 18px;
   }
 
   html {
@@ -1190,7 +1246,11 @@
   body {
     text-wrap-style: pretty;
   }
-  :where(button, [role="button"], a, label, input, select, textarea, summary) {
+  /* While one types, "pretty" pulls a word down to the next line and, a word later, back up. */
+  textarea {
+    text-wrap-style: auto;
+  }
+  :where(button, [role="button"], [role="radio"], [data-choice], a, label, input, select, textarea, summary) {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
@@ -1199,6 +1259,10 @@
      Its vertical place stays, so screen readers' cursors stay on the line. */
   .sr-only {
     inset-inline-start: 0;
+  }
+  /* The browser marks what it filled in by itself with a blue ground, a rectangle in a round field: it stays behind the letters. */
+  input:autofill {
+    background-clip: text;
   }
   input[type="search"]::-webkit-search-cancel-button,
   input[type="search"]::-webkit-search-decoration {
@@ -1226,9 +1290,14 @@
     ),
     textarea,
     select,
-    [contenteditable]:not([contenteditable="false"])
+    [contenteditable]:not([contenteditable="false"]),
+    .field-reach,
+    .material-selector
   ) {
     font-size: max(1rem, 16px);
+  }
+  textarea {
+    line-height: 1.5;
   }
 }
 
@@ -1280,8 +1349,17 @@
 }
 
 @utility cell-fit {
+  /* Room for the ring of what stands in the cell, which truncate's "hidden" cuts off. */
+  &.truncate {
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
   & > * {
     max-width: 100%;
+  }
+  /* A mark's baseline is its picture's, another one for each: words beside one stand in the row's middle instead. */
+  & > :has(svg, img) {
+    vertical-align: top;
   }
 }
 
@@ -1412,8 +1490,11 @@
 @utility tab-line-pressed {
   box-shadow: inset 0 -2px 0 var(--k-line-strong);
 }
-/* Underline tabs: the list reaches 8px past the content edge on both sides so the first and last tab's focus ring isn't
-   clipped by its scroller; the hairline stays on the content edge. */
+/* Underline tabs: the list reaches 8px past the content edge on both sides, so its scroller cuts neither the first and last
+   tab's focus ring nor what a finger hits; the hairline stays on the content edge, as the words do. */
+@utility tab-rule {
+  background: linear-gradient(var(--k-line) 0 0) bottom / 100% 1px no-repeat content-box;
+}
 @utility hairline-t-strong {
   box-shadow: inset 0 1px 0 var(--k-line);
 }
@@ -1448,9 +1529,10 @@
   }
 }
 @utility frame-panel {
+  /* Its edge with forced colors, and no ring when the keyboard skips to it. */
+  outline: 1px solid transparent;
   @variant beside {
-    margin-block: 8px;
-    margin-right: 8px;
+    margin: 8px 8px 8px 0;
     border-radius: var(--k-radius-panel);
     box-shadow: var(--k-shadow-panel);
   }
@@ -1462,6 +1544,21 @@
   [data-frame-nav="sidebar"]:has([data-sidebar-panel]:not([data-panel-hidden])) > & {
     border-start-start-radius: 0 !important;
     border-end-start-radius: 0 !important;
+  }
+}
+/* On paper the page stands alone and runs over as many sheets as it fills. */
+@media print {
+  [data-app-frame="screen"] {
+    &,
+    & > [data-sidebar-follows],
+    & > * > [data-frame-body] {
+      display: block;
+      height: auto;
+      overflow: visible;
+    }
+    & > :not([data-sidebar-follows]) {
+      display: none;
+    }
   }
 }
 @utility divider-r {
@@ -1593,7 +1690,7 @@
 @utility phone-dialog {
   /* One that searches through rows keeps one height, so neither their arrival nor what is typed moves its head; any other is
      as high as what it holds. */
-  &:has([data-dialog-toolbar]) {
+  &:has([data-dialog-toolbar]:not([hidden])) {
     height: 100dvh;
   }
   flex-shrink: 1;
@@ -1762,32 +1859,14 @@
   }
 }
 
-/* The flow canvas's grid: one dot every 16px of the route, so the dots move and scale with the view
-   (FlowCanvas sets the three variables from its pan and zoom). */
 /* Half the screen at most, so the inspector under a stacked canvas shows on a short screen or at
    200% zoom: the canvas pans on the wheel and would otherwise leave nothing on screen to scroll. */
 @utility flow-stacked-height {
   height: min(400px, 50dvh);
 }
 
-@utility flow-canvas-dots {
-  background-image: radial-gradient(circle, var(--k-line) 1px, transparent 1.25px);
-  background-size: var(--k-flow-dot-gap, 16px) var(--k-flow-dot-gap, 16px);
-  background-position: var(--k-flow-dot-x, 0) var(--k-flow-dot-y, 0);
-  @media (forced-colors: active) {
-    background-image: none;
-  }
-}
-
 @utility grid-cols-label {
   grid-template-columns: var(--k-width-field-label) minmax(0, 1fr);
-}
-/* A settings page's column. The app for Mac finds the page's title by it. */
-@utility settings-column {
-  @variant lg {
-    margin-inline: auto;
-    max-width: var(--container-settings);
-  }
 }
 /* Deprecated, goes with the next minor release: a settings section's heading beside its rows. The library's headings stand above them. */
 @utility section-beside {
@@ -1820,26 +1899,27 @@
 }
 /* A settings row names its control, so a field or a select in it is ringed as quietly as the buttons beside it until it is
    pointed at, typed in or the person asks for more contrast. Selects under each other start on one line too. */
-/* No specificity, so a phone's soft fill on the same element wins. */
+/* Fields, selects, buttons and filters on one line carry one ring. No specificity, so a phone's soft fill on the same element
+   wins. */
 @utility rings-quiet {
   @media not (prefers-contrast: more) {
     :where(&) {
-      --k-shadow-field: inset 0 0 0 1px var(--k-line-strong);
+      --k-fill-control-shadow: var(--k-shadow-control-hover);
+      --k-shadow-field: var(--k-shadow-control-hover);
       --k-shadow-field-hover: inset 0 0 0 1px var(--k-line-field);
-      --k-shadow-selector: inset 0 0 0 1px var(--k-line-strong);
+      --k-shadow-selector: var(--k-shadow-control-hover);
       --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
     }
   }
 }
-@utility controls-quiet {
-  @apply rings-quiet;
-  & > [role="combobox"] {
-    min-width: 120px;
-  }
-}
-/* A settings row's control on a phone: a switch or a button stays at the row's end, and a field takes a line of its own, edge to
-   edge, also one that chooses from a list. Beside the text, a select's place hung on how long the chosen word was. */
+/* A settings row's control: fields one chooses from have one width in a group, whatever is chosen and whatever is wrapped around
+   them; one that looks like text keeps its word's. On a phone a switch or a button stays at the row's end, and a field takes a line
+   of its own, edge to edge. */
 @utility row-field {
+  & > [role="combobox"]:not(.material-ghost),
+  & > :has(> [role="combobox"]:not(.material-ghost)) {
+    width: var(--k-settings-field, 240px);
+  }
   @variant @max-settings-row {
     &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [tabindex="-1"]), textarea, [role="combobox"]) {
       flex: 1 0 100%;
@@ -1892,8 +1972,9 @@
   --choice-on-pressed: var(--k-ink-pressed);
   --choice-glyph: var(--k-on-ink);
   --choice-center: var(--k-bg-panel);
-  --choice-off-disabled: var(--k-fill-1);
-  --choice-ring-disabled: inset 0 0 0 1px var(--k-line);
+  --choice-off-disabled: var(--k-fill-disabled, var(--k-fill-1));
+  --choice-ring-disabled: none;
+  --choice-ring-read: var(--k-shadow-ring);
   --choice-on-disabled: var(--k-text-disabled);
   --choice-glyph-disabled: var(--k-bg-panel);
   --choice-invalid: inset 0 0 0 1px var(--k-danger);
@@ -1925,11 +2006,26 @@
     --choice-center: Canvas;
     --choice-off-disabled: Canvas;
     --choice-ring-disabled: inset 0 0 0 1px GrayText;
+    --choice-ring-read: inset 0 0 0 1px CanvasText;
     --choice-on-disabled: GrayText;
     --choice-glyph-disabled: Canvas;
     --choice-invalid: inset 0 0 0 2px CanvasText;
     --choice-invalid-hover: inset 0 0 0 2px CanvasText;
     --choice-focus: Highlight;
+  }
+  :where([data-choice][aria-invalid="true"], [role="radiogroup"][aria-invalid="true"] [data-choice]) > & {
+    --choice-ring: var(--choice-invalid);
+    --choice-ring-hover: var(--choice-invalid-hover);
+    --choice-edge: var(--choice-invalid);
+  }
+  /* Only read: a field's ground without a control's ring, and what is chosen lies on it in ink. */
+  :where([data-choice][data-readonly]:not([aria-disabled="true"])) > & {
+    --choice-off: var(--choice-off-disabled);
+    --choice-tone: var(--choice-off-disabled);
+    --choice-ring: var(--choice-ring-read);
+    --choice-edge: var(--choice-ring-read);
+    --choice-center: var(--choice-on);
+    --choice-glyph: var(--choice-on);
   }
   @media (hover: hover) and (pointer: fine) {
     :where([data-choice]:not([data-disabled], [data-readonly]):hover) > &,
@@ -1952,31 +2048,21 @@
       scale: 0.9;
     }
   }
-  :where([data-choice][aria-invalid="true"]) > & {
-    box-shadow: var(--choice-invalid);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :where([data-choice][aria-invalid="true"]:not([data-disabled], [data-readonly]):hover) > &,
-    :where([data-choice-row]:hover) :where([data-choice][aria-invalid="true"]:not([data-disabled], [data-readonly])) > & {
-      box-shadow: var(--choice-invalid-hover);
-    }
-  }
-  :where([data-choice][aria-invalid="true"]:is([data-force~="hover"], [data-force~="pressed"])) > & {
-    box-shadow: var(--choice-invalid-hover);
-  }
-  :where([data-choice]:is([data-disabled], [data-force~="disabled"])) > & {
+  :where([data-choice]:is([aria-disabled="true"], [data-force~="disabled"])) > & {
     background-color: var(--choice-off-disabled);
     box-shadow: var(--choice-ring-disabled);
     color: var(--choice-glyph-disabled);
     --choice-tone: var(--choice-on-disabled);
   }
-  :where([data-choice]:is([data-checked], [data-indeterminate], [data-force~="checked"])) > & {
+  :where([data-choice]:is([data-checked], [data-indeterminate])) > & {
     background-color: var(--choice-tone);
-    box-shadow: none;
+    box-shadow: var(--choice-edge, inset 0 0 transparent);
   }
-  :where([data-choice]:is([data-checked], [data-force~="checked"])) > &[data-shape="dot"] {
+  :where([data-choice][data-checked]) > &[data-shape="dot"] {
     background-color: var(--choice-center);
-    box-shadow: inset 0 0 0 6px var(--choice-tone);
+    box-shadow:
+      var(--choice-edge, inset 0 0 transparent),
+      inset 0 0 0 6px var(--choice-tone);
   }
   :where(:root:not([data-k-pointer]) [data-choice]:focus-visible, [data-choice][data-force~="focus"]) > & {
     outline-style: solid;
@@ -2008,12 +2094,31 @@
   --thumb-off: var(--k-line-field);
   --thumb-off-hover: var(--k-line-field-hover);
   --thumb-on: var(--k-on-ink);
-  --thumb-shadow: none;
   background-color: var(--track-off);
   box-shadow: var(--track-ring);
-  transition-property: background-color, box-shadow, outline-color, opacity;
+  transition-property: background-color, box-shadow, outline-color;
   transition-duration: var(--k-duration-fast);
   transition-timing-function: var(--k-ease-standard);
+  &[aria-invalid="true"] {
+    --track-ring: inset 0 0 0 1px var(--k-danger);
+    --track-ring-hover: inset 0 0 0 2px var(--k-danger);
+    --track-ring-on: var(--track-ring-hover);
+  }
+  /* Only read: no control to press, so the track is a field's that can't be typed in, and the thumb alone says on. */
+  &[data-readonly]:not([aria-busy], [aria-disabled="true"]) {
+    --track-off: var(--k-fill-1);
+    --track-on: var(--k-fill-1);
+    --track-ring: var(--k-shadow-ring);
+    --track-ring-on: var(--k-shadow-ring);
+    --thumb-on: var(--k-ink);
+  }
+  &:is([data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
+    --track-off: var(--k-fill-disabled, var(--k-fill-1));
+    --track-ring: none;
+    --track-on: var(--k-text-disabled);
+    --thumb-off: var(--k-text-disabled);
+    --thumb-on: var(--k-bg-panel);
+  }
   @media (forced-colors: active) {
     forced-color-adjust: none;
     --track-off: Canvas;
@@ -2026,8 +2131,15 @@
     --thumb-off: CanvasText;
     --thumb-off-hover: CanvasText;
     --thumb-on: HighlightText;
-    --thumb-shadow: none;
+    &[data-readonly]:not([aria-busy], [aria-disabled="true"]) {
+      --track-off: Canvas;
+      --track-on: Canvas;
+      --track-ring: inset 0 0 0 1px CanvasText;
+      --track-ring-on: var(--track-ring);
+      --thumb-on: CanvasText;
+    }
     &:is([data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
+      --track-off: Canvas;
       --track-ring: inset 0 0 0 1px GrayText;
       --track-on: GrayText;
       --thumb-off: GrayText;
@@ -2056,51 +2168,41 @@
     --track-on: var(--track-on-pressed);
     --thumb-off: var(--thumb-off-hover);
   }
-  &:is([data-checked], [data-force~="checked"]) {
+  &[data-checked] {
+    --thumb: var(--thumb-on);
+    --thumb-at: 1;
     background-color: var(--track-on);
-    box-shadow: none;
+    box-shadow: var(--track-ring-on, none);
   }
   /* A state that is being saved is neither on nor off: only the thumb has gone there. */
   &[data-saving] {
+    --thumb: var(--thumb-off);
+    --thumb-at: 0;
     background-color: var(--track-saving);
     box-shadow: var(--track-ring);
+  }
+  &[data-saving="on"] {
+    --thumb-at: 1;
   }
 }
 
 @utility choice-thumb {
-  background-color: var(--thumb-off);
-  box-shadow: var(--thumb-shadow);
-  transition-property: translate, transform, scale;
-  transition-duration: var(--k-duration-indicator), var(--k-duration-indicator), var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-move), var(--k-ease-move), var(--k-ease-standard);
+  background-color: var(--thumb, var(--thumb-off));
+  /* Through Tailwind's registered --tw-translate-x, Safari slid an on thumb back to the start and forward again whenever
+     the track's hover style changed. An unregistered property keeps it still. */
+  translate: calc(var(--thumb-at, 0) * var(--k-thumb-travel)) 0;
+  transition-property: translate, scale;
+  transition-duration: var(--k-duration-indicator), var(--k-duration-fast);
+  transition-timing-function: var(--k-ease-move), var(--k-ease-standard);
+  &:dir(rtl) {
+    translate: calc(var(--thumb-at, 0) * var(--k-thumb-travel) * -1) 0;
+  }
   @media (prefers-reduced-motion: no-preference) {
     :where([data-choice]:not([data-disabled], [data-readonly]):active) > &,
     :where([data-choice-row]:active) :where([data-choice]:not([data-disabled], [data-readonly])) > &,
     :where([data-choice][data-force~="pressed"]) > & {
       scale: 0.85;
     }
-  }
-  :where([data-checked], [data-force~="checked"]) > & {
-    background-color: var(--thumb-on);
-    box-shadow: none;
-  }
-  /* Through Tailwind's registered --tw-translate-x, Safari slid an on thumb back to the start and forward again whenever
-     the track's hover style changed. An unregistered property keeps it still. */
-  &:where([data-checked]) {
-    translate: var(--k-thumb-travel) 0;
-  }
-  &:where([data-checked]:dir(rtl)) {
-    translate: calc(var(--k-thumb-travel) * -1) 0;
-  }
-  :where([data-saving]) > & {
-    translate: none;
-    background-color: var(--thumb-off);
-  }
-  :where([data-saving="on"]) > & {
-    translate: var(--k-thumb-travel) 0;
-  }
-  :where([data-saving="on"]:dir(rtl)) > & {
-    translate: calc(var(--k-thumb-travel) * -1) 0;
   }
 }
 
@@ -2269,6 +2371,7 @@
 }
 :root:not([data-k-pointer]) {
   --k-duration-disclosure: 0s;
+  --k-duration-indicator: 0s;
 }
 /* Text stands under the title it belongs to, past the arrow; fields share the edge of the form around them. */
 @utility collapse-body {
@@ -2297,16 +2400,18 @@
     text-align: center;
   }
   @media (pointer: coarse) and (max-width: 639px) {
+    .k-cal {
+      container-type: inline-size;
+    }
     .k-cal td.k-day > button {
-      min-width: 40px;
-      min-height: 40px;
+      --k-day: min(44px, 100cqi / 7);
     }
   }
   .k-cal td.k-day > button {
     display: inline-flex;
     vertical-align: top;
-    width: 36px;
-    height: 36px;
+    width: var(--k-day, 36px);
+    height: var(--k-day, 36px);
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
@@ -2324,7 +2429,7 @@
     .k-cal td.k-day > button:where(:hover) {
       background: var(--k-item-hover);
     }
-    .k-cal td.k-range-middle > button:where(:hover) {
+    .k-cal td:is(.k-range-start, .k-range-middle, .k-range-end) > button:where(:hover) {
       background: var(--k-fill-3);
     }
   }
@@ -2336,7 +2441,7 @@
     font-weight: var(--k-weight-semibold);
   }
   .k-cal td.k-outside > button {
-    color: var(--k-text-tertiary);
+    color: var(--k-text-secondary);
   }
   .k-cal td.k-disabled > button {
     color: var(--k-text-disabled);
@@ -2350,7 +2455,7 @@
     background: linear-gradient(90deg, transparent 50%, var(--k-fill-2) 50%);
   }
   .k-cal td.k-range-end {
-    background: linear-gradient(90deg, var(--k-fill-2) 50%, transparent 50%);
+    background: linear-gradient(270deg, transparent 50%, var(--k-fill-2) 50%);
   }
   /* Where a week or a month cuts the choice, it ends in a row's corners; where the choice itself ends, in the day's round. */
   .k-cal td:is(:first-child, .invisible + td) {
@@ -2377,9 +2482,7 @@
   .k-cal td.k-range-end:is(:first-child, .invisible + td) {
     background: none;
   }
-  .k-cal td.k-selected > button,
-  .k-cal td.k-range-start > button,
-  .k-cal td.k-range-end > button {
+  .k-cal td.k-selected > button {
     background: var(--k-ink);
     color: var(--k-on-ink);
     box-shadow: none;
@@ -2391,16 +2494,15 @@
 }
 
 @media (forced-colors: active) {
-  .forced-checked:is([data-checked], [data-force~="checked"]) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+  .forced-checked[data-checked]:not(:focus-visible) {
+    outline: 1px solid Highlight;
   }
   .material-selector:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]),
   .material-selector:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) * {
     color: GrayText;
     outline-color: GrayText;
   }
-  .k-cal td:is(.k-selected, .k-range-start, .k-range-end) > button {
+  .k-cal td.k-selected > button {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
@@ -2476,6 +2578,12 @@
   margin-block: 4px;
   border-top: 1px solid transparent;
 }
+/* What can't be taken back stands apart from the row before it, a slip of the hand away. */
+@utility danger-apart {
+  :is([role^="menuitem"]:not(.danger-apart), [role="group"]) + & {
+    margin-top: 8px;
+  }
+}
 /* The one sign that a list goes on: its rows fade into its surface at the edge that has more behind it (hooks/scroll-edges.ts).
    It reaches over more than a row, so wherever the edge cuts, a line of text lies in it; what the keyboard reaches stays clear of it. */
 @utility scroll-more {
@@ -2534,6 +2642,12 @@
       flex: 1 1 calc(50% - 4px);
       min-height: 48px;
     }
+    /* What else can be done has a row of its own, so the two answers always stand where the thumb expects them. */
+    & > [data-foot-start] > *,
+    & > [data-dialog-refused] {
+      flex-basis: 100%;
+      order: 1;
+    }
     & [data-shortcut] {
       display: none;
     }
@@ -2543,7 +2657,6 @@
 @media (pointer: coarse) and (max-width: 639px) {
   [data-phone-layer] :is(.material-field, .material-selector.w-full) {
     min-height: 44px;
-    font-size: 16px;
   }
 }
 /* What lies over the page is one step lighter than the page's own cards in dark, and so is all that stands on it. */
@@ -2560,6 +2673,10 @@
     --k-fill-3: #363636;
     --k-line: #303030;
     --k-line-strong: #454545;
+    --k-control-on-fill: #404040;
+    --k-control-on-fill-hover: #4a4a4a;
+    --k-shadow-segment: inset 0 0 0 1px #505050;
+    --k-shadow-control-on-fill: var(--k-shadow-segment);
     --k-danger-tint: #351d1c;
   }
 }
@@ -2587,7 +2704,7 @@
 }
 
 @utility sheet-limits-x {
-  max-width: calc(100vw - var(--k-sheet-start, 8px) - 8px);
+  max-width: min(var(--k-sheet-most, 100vw), 100vw - var(--k-sheet-start, 8px) - 8px);
 }
 /* Beside a rail a sheet takes the page's whole width at most. */
 @utility sheet-beside-rail {
@@ -2598,8 +2715,9 @@
     border-radius: var(--k-radius-sheet) var(--k-corner) var(--k-corner) var(--k-radius-sheet);
   }
 }
+/* One beside a list leaves it half of the window. */
 @utility sheet-inspector {
-  max-width: max(400px, 50vw);
+  --k-sheet-most: max(480px, 50vw);
 }
 @utility sheet-limits-y {
   max-height: calc(100dvh - 64px);
@@ -2749,6 +2867,13 @@
     flex: 3;
   }
 }
+/* What a bar still has room for: on black the light mode's step can hardly be seen. */
+@utility bar-track {
+  background-color: var(--k-fill-2);
+  @variant night {
+    background-color: var(--k-fill-3);
+  }
+}
 @utility width-motion {
   transition-property: width;
   transition-duration: var(--k-duration-chart);
@@ -2778,9 +2903,6 @@
   /* A step past raised-pressed toward the text, so a selected row in a card answers the pointer in both themes. */
   background-color: color-mix(in oklab, var(--k-raised-pressed) 95%, var(--k-text));
 }
-@utility mark-fill {
-  background-color: var(--k-fill-control, var(--k-fill-2));
-}
 /* A release's accent beside an announcement's words: its light rises from the lower right and fades out before the
    words' surface, and Kaeso's squares take its tint. The shades are the mode's; the hue is the release's
    (--k-accent-hue), so they resolve here, on the element, not on :root. */
@@ -2799,7 +2921,7 @@
   }
 }
 @utility grid-cols-kv {
-  grid-template-columns: fit-content(var(--k-width-field-label)) minmax(0, 1fr);
+  grid-template-columns: var(--k-width-kv-label) minmax(0, 1fr);
 }
 
 @utility chart-fill-top {
@@ -3002,9 +3124,8 @@
 @utility area-over {
   border-radius: inherit;
   background-color: inherit;
-  animation: k-area-over var(--k-duration-fast) var(--k-ease-standard);
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: k-area-over var(--k-duration-fast) var(--k-ease-standard);
   }
 }
 @keyframes k-area-over {
@@ -3020,33 +3141,37 @@
     }
   }
 }
-/* A row's own menu stands at its end under the pointer, in focus and while it is open, and on a touch screen always. */
+/* A row's own menu stands at its end under the pointer, in focus by keyboard and while it is open, when the row stays marked
+   too; on a touch screen always. */
 @utility row-menu {
-  opacity: 0;
-  :where(li:focus-within) > &,
-  &[aria-expanded="true"] {
-    opacity: 1;
+  &:has([aria-expanded="true"]) > a:not([aria-current]) {
+    background-color: var(--k-fill-1);
+  }
+  @media (pointer: coarse) {
+    & > a {
+      padding-inline-end: 44px;
+    }
+  }
+  @media not (pointer: coarse) {
+    :where(&) > [data-row-menu] {
+      opacity: 0;
+    }
+    &:has(:focus-visible, [aria-expanded="true"]) {
+      & > button {
+        opacity: 1;
+      }
+      & > a {
+        padding-inline-end: 32px;
+      }
+    }
   }
   @media (hover: hover) and (pointer: fine) {
-    :where(li:hover) > & {
+    :where(&:hover) > [data-row-menu] {
       opacity: 1;
     }
-  }
-  @media (pointer: coarse) {
-    opacity: 1;
-  }
-}
-@utility row-menu-room {
-  :where(li:focus-within) > & {
-    padding-right: 32px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :where(li:hover) > & {
-      padding-right: 32px;
+    :where(&:hover) > a[href] {
+      padding-inline-end: 32px;
     }
-  }
-  @media (pointer: coarse) {
-    padding-right: 44px;
   }
 }
 /* The sidebar's foot mirrors its head; when the row is tight the last control (a language name) truncates first. */

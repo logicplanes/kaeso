@@ -59,7 +59,7 @@ test("invites: an invitation is sent, resent and revoked on the Members page's I
   const emails = dialog.getByRole("textbox", { name: "Email addresses" });
   await emails.fill("temp@example.com");
   await emails.press("Enter");
-  await expect(dialog.getByText("temp@example.com")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Change temp@example.com" })).toBeVisible();
   await submitSteps(dialog, "Send invitation");
   await expect(toastText(page, "Invitation sent to temp@example.com")).toBeVisible();
 
@@ -93,7 +93,7 @@ test("invites: the dialog opens empty after a cancelled or a sent invitation", a
   await invite.click();
   await emails.fill("fresh@example.com");
   await emails.press("Enter");
-  await expect(dialog.getByText("fresh@example.com")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Change fresh@example.com" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("alertdialog", { name: "Close without saving?" }).getByRole("button", { name: "Close without saving" }).click();
   await expect(dialog).toBeHidden();
@@ -101,7 +101,7 @@ test("invites: the dialog opens empty after a cancelled or a sent invitation", a
   await invite.click();
   await expect(dialog).toBeVisible();
   await expect(emails).toHaveValue("");
-  await expect(dialog.getByText("fresh@example.com")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Change fresh@example.com" })).toHaveCount(0);
   await emails.fill("fresh@example.com");
   await emails.press("Enter");
   await submitSteps(dialog, "Send invitation");
@@ -111,7 +111,7 @@ test("invites: the dialog opens empty after a cancelled or a sent invitation", a
   await invite.click();
   await expect(dialog).toBeVisible();
   await expect(emails).toHaveValue("");
-  await expect(dialog.getByText("fresh@example.com")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Change fresh@example.com" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Send invitation" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -270,13 +270,13 @@ test("custom providers: one is detected from its base URL and key, added with th
   const listed = dialog.getByRole("grid", { name: "Models Research vLLM lists" }).getByRole("gridcell").first();
   const model = ((await listed.textContent()) ?? "").trim();
   await listed.click();
-  const values = page.getByRole("dialog", { name: "Add a model from Research vLLM" });
+  const values = dialog.getByRole("region", { name: "Add a model from Research vLLM" });
   await expect(values.getByText(`Kaeso filled in what Research vLLM and KPMR say about ${model}; check it and set its prices.`)).toBeVisible();
   await expect(values.getByRole("spinbutton", { name: "Context" })).not.toHaveValue("");
   await expect(values.getByRole("spinbutton", { name: "Input price" })).toHaveValue("");
   await values.getByRole("spinbutton", { name: "Input price" }).fill("0.1");
   await values.getByRole("spinbutton", { name: "Output price" }).fill("0.2");
-  await values.getByRole("button", { name: "Add model" }).click();
+  await dialog.getByRole("button", { name: "Add model", exact: true }).click();
   await expect(toastText(page, `Added ${model}`)).toBeVisible();
 
   await page.goto(`/orgs/${org}/providers?tab=custom`);

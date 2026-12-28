@@ -343,7 +343,7 @@ describe("accounts", () => {
     await choose(user, "Account creation", "Allowed email domains");
     const dialog = await screen.findByRole("dialog", { name: "Allow email domains" });
     await hoverReason(user, within(dialog).getByRole("button", { name: "Allow domains" }), "Add at least one domain");
-    await user.type(within(dialog).getByRole("textbox", { name: "Domains" }), "example.org,");
+    await user.type(within(dialog).getByRole("textbox", { name: "Domains" }), "example.org");
     await user.click(within(dialog).getByRole("button", { name: "Allow domains" }));
     expect(await notifications().findByText("Allowed email domains can sign up")).toBeInTheDocument();
     expect(patches()).toEqual([{ account_creation: "allowed_domains", allowed_domains: ["example.org"] }]);

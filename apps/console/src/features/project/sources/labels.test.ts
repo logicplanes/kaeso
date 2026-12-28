@@ -23,7 +23,7 @@ describe("source labels", () => {
   it("put each status in a word and a tone", () => {
     const statuses = ["waiting", "connected", "idle", "disabled", "archived"] as const;
     expect(statuses.map(statusLabel)).toEqual(["Waiting", "Connected", "Idle", "Disabled", "Archived"]);
-    expect(statuses.map(statusTone)).toEqual(["info", "success", "warning", "neutral", "neutral"]);
+    expect(statuses.map(statusTone)).toEqual(["info", "neutral", "warning", "neutral", "neutral"]);
   });
 
   it("say why Kaeso refused, for every code it keeps", () => {

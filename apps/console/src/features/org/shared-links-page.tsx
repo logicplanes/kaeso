@@ -55,7 +55,7 @@ export function SharedLinksPage({ org }: { org: string }) {
       title: (
         <span className="flex min-w-0 items-center gap-8">
           <span className="truncate">{l.title}</span>
-          <Badge tone={l.audience === "anyone" ? "warning" : "outline"}>
+          <Badge tone={l.audience === "anyone" ? "warning" : "neutral"}>
             {l.audience === "anyone" ? t("org.shared.anyone", "Anyone with the link") : t("org.shared.members", "Members")}
           </Badge>
         </span>

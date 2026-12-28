@@ -23,7 +23,7 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
 ---
 
 <Base title={title} description={description} path={path} notFound={notFound} movedTo={movedTo}>
-  <div class="isolate flex h-dvh w-full flex-col overflow-hidden bg-panel text-fg beside:flex-row">
+  <div class="isolate flex h-dvh w-full overflow-hidden text-fg frame-ground">
     <DocsSidebar client:load transition:persist="docs-sidebar" sections={nav} path={here} />
     <script is:inline set:html={listPlaceScript(nav.map((s) => s.title))} />
     <header class="shrink-0 bg-panel safe-area-bar beside:hidden">
@@ -52,7 +52,7 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
         </span>
       </div>
     </header>
-    <main data-sidebar-follows class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel safe-area-panel beside:pt-8">
+    <main data-sidebar-follows class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel safe-area-panel frame-panel">
       <div id="k-panel" class="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet">
         <div class="flex min-h-full flex-col">
           <slot />

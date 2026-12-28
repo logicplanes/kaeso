@@ -26,6 +26,12 @@ describe("objectAssignName", () => {
     expect(nameOf(code, "Provider")).toBe("Sidebar.Provider");
   });
 
+  it("lets a constant keep its own name, or the one component beside it is lost", () => {
+    const code = `export const KAESO_TILE_VARIANTS = {};\nexport const Tile = () => null;\nTile.displayName = "Tile";\n`;
+    expect(nameOf(code, "KAESO_TILE_VARIANTS")).toBe("KAESO_TILE_VARIANTS");
+    expect(nameOf(code, "Tile")).toBeUndefined();
+  });
+
   it("leaves any other export to the parser", () => {
     expect(nameOf(`export function Plain() { return null; }\n`, "Plain")).toBeUndefined();
     expect(nameOf(`export const Value = 1;\n`, "Value")).toBeUndefined();

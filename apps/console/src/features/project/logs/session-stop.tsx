@@ -101,16 +101,8 @@ function StopDialog({
           : t("logs.stop.description", "Its running requests end now, and later ones are refused with your name. Other sessions go on.")
       }
       onSubmit={() => stop.mutate(minutes)}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button variant="danger" loading={stop.isPending} onClick={() => stop.mutate(minutes)}>
-            {t("logs.stop.stop", "Stop session")}
-          </Button>
-        </>
-      }
+      submitLabel={t("logs.stop.stop", "Stop session")}
+      tone="danger"
     >
       <Select label={t("logs.stop.for", "How long")} fullWidth value={minutes} onValueChange={setMinutes} options={FOR()} />
     </Dialog>

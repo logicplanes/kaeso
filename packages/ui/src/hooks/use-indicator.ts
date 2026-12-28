@@ -25,7 +25,11 @@ export function useIndicator(
     if (!root) return;
     const measure = () => {
       const el = root.querySelector<HTMLElement>(selector);
-      if (!el) return setBox((b) => ({ ...b, ready: false }));
+      if (!el) {
+        // The next one to be chosen appears in its place, not on its way there from an old one.
+        setAnimate(false);
+        return setBox((b) => ({ ...b, ready: false }));
+      }
       setBox({ x: Math.round(el.offsetLeft), y: Math.round(el.offsetTop), w: Math.round(el.offsetWidth), h: Math.round(el.offsetHeight), ready: true });
     };
     measure();

@@ -52,7 +52,7 @@ describe("the phone navigation of an app frame", () => {
     expect(screen.getByText("Usage")).toBeInTheDocument();
     // There the sheet is the way to every other page, and a phone that still draws isn't idle for seconds.
     await waitFor(() => expect(gate.asked).toBe(1));
-    expect(idle).toHaveLength(0);
+    expect(idle, "only the keys that scroll wait for that").toHaveLength(1);
 
     const toggle = within(document.querySelector<HTMLElement>("[data-phone-bar]")!).getByRole("button", { name: "Open navigation" });
     await user.click(toggle);

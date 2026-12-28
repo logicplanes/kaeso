@@ -241,10 +241,9 @@ describe("partial points and shares", () => {
     );
     const partial = [...container.querySelectorAll("path[data-partial]")];
     expect(partial).toHaveLength(2);
-    expect(partial.map((p) => [p.getAttribute("fill-opacity"), p.getAttribute("stroke-dasharray")])).toEqual([
-      ["0.32", "4 4"],
-      ["0.32", "4 4"],
-    ]);
+    expect(partial.map((p) => p.getAttribute("fill-opacity"))).toEqual(["0.32", "0.32"]);
+    expect(container.querySelectorAll("path[stroke-dasharray]")).toHaveLength(2);
+    expect(screen.getByRole("list", { name: "Legend" })).toHaveTextContent("Still counting");
     expect(container.querySelectorAll("path:not([data-partial])")[0]).not.toHaveAttribute("fill-opacity");
     fireEvent.keyDown(screen.getByRole("group", { name: "Requests" }), { key: "End" });
     expect(tooltip(container)).toMatch(/^20 Oct, so far/);

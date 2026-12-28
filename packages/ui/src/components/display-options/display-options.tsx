@@ -44,24 +44,15 @@ export interface DisplayOptionsProps {
   footer?: ReactNode | undefined;
 }
 
-function focusFirst(panel: HTMLDivElement | null) {
-  if (!panel) return;
-  // Base UI focuses the popup box when it opens; the first control takes focus on the next frame, after that.
-  const frame = requestAnimationFrame(() =>
-    panel.querySelector<HTMLElement>('[role="radio"][tabindex="0"], button:not([disabled]), [tabindex="0"]')?.focus({ preventScroll: true }),
-  );
-  return () => cancelAnimationFrame(frame);
-}
-
-function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptionsProps) {
+function Panel({ view, rows, toggles, properties, footer }: DisplayOptionsProps) {
   const t = useUiText();
   const locale = useLocale();
   const squeezed = properties ? properties.options.filter((o) => properties.value.includes(o.value) && properties.hidden?.includes(o.value)) : [];
   return (
     <RaisedContent>
-      <div ref={inline ? undefined : focusFirst} className="flex w-320 max-w-(--available-width) flex-col max-sm:w-full max-sm:max-w-none">
+      <div className="flex flex-col">
         {view && (
-          <div className="p-16 pb-8 foot:px-20">
+          <div className="px-20 pt-4 pb-8">
             <Segmented
               aria-label={t("displayOptions.view", "View")}
               options={view.options}
@@ -73,7 +64,7 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
           </div>
         )}
         {rows && rows.length > 0 && (
-          <div className="flex flex-col px-16 py-4 foot:px-20">
+          <div className="flex flex-col px-20 py-4">
             {rows.map((r) => (
               <div key={r.label} className="flex h-40 items-center justify-between gap-12">
                 <span className="flex min-w-0 items-center gap-8 text-body text-fg">
@@ -94,16 +85,16 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
           </div>
         )}
         {toggles && toggles.length > 0 && (
-          <div className="flex flex-col px-16 py-4 foot:px-20 not-first:hairline-t">
+          <div className="flex flex-col px-20 py-4 not-first:hairline-t">
             {toggles.map((toggle) => (
               <Switch key={toggle.label} label={toggle.label} checked={toggle.checked} onCheckedChange={toggle.onChange} className="h-40" />
             ))}
           </div>
         )}
         {properties && (
-          <div className="flex flex-col gap-8 p-16 foot:px-20 not-first:hairline-t">
+          <div className={cn("flex flex-col gap-8 px-20 pb-20", view || rows?.length || toggles?.length ? "pt-16 hairline-t" : "pt-4")}>
             <span className="text-small font-medium text-fg-secondary">{t("displayOptions.properties", "Display properties")}</span>
-            <div className="flex flex-wrap gap-6">
+            <div className="flex flex-wrap gap-6 coarse:gap-y-12">
               {properties.options.map((o) => {
                 const on = properties.value.includes(o.value);
                 const out = on && squeezed.includes(o);
@@ -111,7 +102,6 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
                   <Tag
                     key={o.value}
                     size="sm"
-                    variant={on ? "soft" : "outline"}
                     pressed={on}
                     {...(out ? { icon: icons.hide, "aria-description": t("displayOptions.doesNotFit", "Doesn't fit at this width") } : {})}
                     onClick={() => properties.onChange(on ? properties.value.filter((v) => v !== o.value) : [...properties.value, o.value])}
@@ -135,7 +125,7 @@ function Panel({ view, rows, toggles, properties, footer, inline }: DisplayOptio
             )}
           </div>
         )}
-        {footer && <div className="p-16 hairline-t foot:px-20">{footer}</div>}
+        {footer && <div className="p-20 hairline-t">{footer}</div>}
       </div>
     </RaisedContent>
   );
@@ -145,25 +135,21 @@ export const DisplayOptions = forwardRef<HTMLElement, DisplayOptionsProps>(funct
   const t = useUiText();
   if (!props.view && !props.rows?.length && !props.toggles?.length && !props.properties)
     devWarn("DisplayOptions: pass view, rows, toggles or properties; an empty panel is never useful.");
-  if (inline) {
+  const title = t("displayOptions.displayOptions", "Display options");
+  if (inline)
     return (
-      <div ref={ref as Ref<HTMLDivElement>} className={cn("rounded-popover layer-tone bg-raised shadow-raised")}>
-        <Panel {...props} inline />
-      </div>
+      <Popover inline>
+        <Popover.Content ref={ref as Ref<HTMLDivElement>} title={title} padding="none" width="sm">
+          <Panel {...props} />
+        </Popover.Content>
+      </Popover>
     );
-  }
   return (
     <Popover>
       <Popover.Trigger>
-        <Button
-          size="sm"
-          ref={ref as Ref<HTMLButtonElement>}
-          icon={icons.displayOptions}
-          aria-label={t("displayOptions.displayOptions", "Display options")}
-          variant={trigger}
-        />
+        <Button size="sm" ref={ref as Ref<HTMLButtonElement>} icon={icons.displayOptions} aria-label={title} variant={trigger} />
       </Popover.Trigger>
-      <Popover.Content padding="none" align="end" aria-label={t("displayOptions.displayOptions", "Display options")}>
+      <Popover.Content title={title} padding="none" width="sm" align="end">
         <Panel {...props} />
       </Popover.Content>
     </Popover>

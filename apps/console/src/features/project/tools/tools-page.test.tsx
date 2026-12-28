@@ -101,7 +101,10 @@ describe("Project › Tools", () => {
     const row = (name: string) => within(grid).getByRole("row", { name: new RegExp(name) });
     expect(row("x__create_post")).toHaveTextContent("Destructive");
     expect(row("x__create_post")).toHaveTextContent("Open world");
-    expect(row("x__create_post")).toHaveTextContent("Off");
+    // On and off are the switch's to say, not a word's beside it.
+    expect(within(row("x__create_post")).getByRole("switch")).not.toBeChecked();
+    expect(within(row("x__get_me")).getByRole("switch")).toBeChecked();
+    expect(within(row("x__create_post")).queryByText("Off")).not.toBeInTheDocument();
     expect(row("x__create_post")).toHaveTextContent("0 calls");
     expect(row("x__get_me")).toHaveTextContent("Read-only");
     expect(row("x__get_me")).toHaveTextContent("3 calls");
@@ -355,10 +358,11 @@ describe("Project › Tools › Servers", () => {
     expect(x).toHaveTextContent("4 calls in 7 days");
     expect(within(grid).getByRole("row", { name: /^Docs/ })).toHaveTextContent("No sign-in");
     await user.click(screen.getByRole("button", { name: "Use a server" }));
-    const pick = await screen.findByRole("combobox", { name: "Server" });
-    await user.click(pick);
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Find a server" })).toHaveFocus());
+    const found = await screen.findByRole("option", { name: /GitHub/ });
+    expect(found).toHaveTextContent("api.github.example");
     expect(screen.queryByRole("option", { name: /^X/ })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("option", { name: /GitHub/ }));
+    await user.keyboard("api.github{Enter}");
     expect(await notifications().findByText("GitHub is in use; turn its tools on")).toBeInTheDocument();
     expect(requests("PUT", PROJECT_SERVERS)[0]?.body).toEqual({ servers: ["mcp_x", "mcp_docs", "mcp_github"] });
     await user.click(within(screen.getByRole("grid", { name: "Servers" })).getByText("Docs"));

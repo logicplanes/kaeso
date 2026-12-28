@@ -1,44 +1,161 @@
 import { useState } from "react";
-import { Input, NumberInput } from "@logicplanes/kaeso-ui";
+import { Input, NumberInput, Select, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
 import { LocaleProvider } from "@logicplanes/kaeso-ui/i18n";
 import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 import { FIELD_STATES, StateGrid } from "~/lib/state-grid";
 
 export const meta = {
   title: "NumberInput",
-  description: "Exact numbers: end-aligned tabular digits, a unit, quiet steppers, a decimal string value.",
+  description: "A number to set: days to keep, seconds to wait, an amount to spend.",
   group: "Fields",
   entry: "input",
   import: "NumberInput",
   keyboard: [
-    ["Up", "Increases by the step"],
-    ["Down", "Decreases by the step"],
+    ["Up Down", "One step more or less"],
+    ["Shift Up", "Ten steps, as with Page Up and Page Down"],
     ["Tab", "Moves past the field; the steppers are not tab stops, since the arrows do the same"],
   ],
   a11y: [
     "The value is a decimal string, so money never passes through a float.",
-    "Thousands separators appear on blur and are removed while editing.",
+    "A comma or a point is the decimal sign, whichever the phone's keypad has; once the field is left, the number stands as the page's language writes it.",
+    "Thousands separators appear on blur and are removed while editing; what Tab selected stays selected.",
     "The input is a spin button: screen readers hear its value with the unit, its limits, and that the arrow keys change it.",
-    "A stepper turns off at the minimum or maximum.",
+    "A held stepper goes on by itself and stops at the lowest or highest number.",
+  ],
+  instead: [
+    { when: "One of a few fixed numbers, such as 7, 30 or 90 days", use: "segmented" },
+    { when: "A value one tries out by feel, such as the temperature", use: "slider" },
+    { when: "An id, a code or a year", use: "input" },
+    { when: "A day or a time", use: "date-picker" },
   ],
 };
 export const examples = [
-  { id: "money", title: "Money", fn: "Money" },
-  { id: "rate", title: "Rate", fn: "Rate" },
+  { id: "retention", title: "Days to keep", fn: "Retention" },
+  { id: "form", title: "In a form", fn: "InAForm" },
+  { id: "row", title: "In a settings row", fn: "InARow" },
 ];
-export function Money() {
-  const [v, setV] = useState("1250.00");
+export function Retention() {
+  const [days, setDays] = useState("90");
   return (
-    <div className="flex w-280 flex-col gap-8">
-      <NumberInput label="Monthly budget" value={v} onValueChange={setV} unit="USD" step="50" min="0" />
-      <span className="mono text-small text-fg-secondary">value = "{v}"</span>
+    <div className="w-360">
+      <NumberInput
+        label="Keep request logs"
+        description="Older entries are deleted every night."
+        integer
+        min="1"
+        max="3650"
+        unit="days"
+        value={days}
+        onValueChange={setDays}
+      />
     </div>
   );
 }
-export function Rate() {
+export function InAForm() {
   return (
-    <div className="w-240">
-      <NumberInput aria-label="Requests per minute" defaultValue="600" unit="/ min" step="10" />
+    <div className="grid w-440 max-w-full gap-16 sm:grid-cols-2">
+      <NumberInput label="Amount" prefix="$" hideStepper min="0" step="0.01" defaultValue="1250.00" />
+      <Select
+        label="Period"
+        fullWidth
+        defaultValue="month"
+        options={[
+          { value: "day", label: "Day" },
+          { value: "week", label: "Week" },
+          { value: "month", label: "Month" },
+        ]}
+      />
+    </div>
+  );
+}
+export function InARow() {
+  return (
+    <div className="w-full">
+      <SettingsGroup>
+        {[
+          { title: "Metadata", description: "Timing, tokens, cost and errors.", days: "90" },
+          { title: "Content", description: "Request and reply bodies.", days: "30" },
+        ].map(({ title, description, days }) => (
+          <SettingsRow
+            key={title}
+            title={title}
+            description={description}
+            control={
+              <div className="w-160">
+                <NumberInput size="sm" aria-label={title} integer min="1" unit="days" defaultValue={days} />
+              </div>
+            }
+          />
+        ))}
+      </SettingsGroup>
+    </div>
+  );
+}
+export const kinds = [
+  { name: "A count", says: "one nudges up and down", fn: "Count" },
+  { name: "Money", says: "one types, beside its currency", fn: "Money" },
+  { name: "A large number", says: "one types, with its unit after it", fn: "Large" },
+];
+export const conditions = [
+  { name: "At its highest", fn: "Highest" },
+  { name: "Nothing entered", fn: "Empty" },
+  { name: "Wrong", fn: "Wrong" },
+  { name: "Off", fn: "Off" },
+  { name: "Read only", fn: "ReadOnly" },
+];
+export function Count() {
+  return (
+    <div className="w-200">
+      <NumberInput label="Timeout" integer min="1" unit="seconds" defaultValue="30" />
+    </div>
+  );
+}
+export function Money() {
+  return (
+    <div className="w-200">
+      <NumberInput label="Input price" prefix="$" hideStepper min="0" step="0.01" defaultValue="3.00" />
+    </div>
+  );
+}
+export function Large() {
+  return (
+    <div className="w-200">
+      <NumberInput label="Token budget" integer hideStepper min="0" step="1000" unit="tokens" defaultValue="20000000" />
+    </div>
+  );
+}
+export function Highest() {
+  return (
+    <div className="w-200">
+      <NumberInput label="Calls at once" integer min="1" max="16" defaultValue="16" />
+    </div>
+  );
+}
+export function Empty() {
+  return (
+    <div className="w-200">
+      <NumberInput label="Output limit" integer hideStepper align="start" min="1" placeholder="Model default" />
+    </div>
+  );
+}
+export function Wrong() {
+  return (
+    <div className="w-200">
+      <NumberInput label="Content" integer unit="days" defaultValue="120" error="Content can't be kept longer than metadata." />
+    </div>
+  );
+}
+export function Off() {
+  return (
+    <div className="w-200">
+      <NumberInput label="Keep request logs" integer unit="days" disabled defaultValue="90" />
+    </div>
+  );
+}
+export function ReadOnly() {
+  return (
+    <div className="w-200">
+      <NumberInput label="Keep request logs" integer unit="days" readOnly defaultValue="90" />
     </div>
   );
 }
@@ -85,14 +202,14 @@ export function States() {
             <span className="text-small text-fg-secondary">Increase is off</span>
           </StateCell>
         </StateRow>
-        <StateRow label="Start-aligned">
+        <StateRow label="Beside its prefix">
           <StateCell>
             <div className="w-200">
-              <NumberInput aria-label="Requests per minute" align="start" defaultValue="600" unit="/ min" />
+              <NumberInput aria-label="Amount" prefix="$" hideStepper defaultValue="1250.00" />
             </div>
           </StateCell>
           <StateCell>
-            <span className="text-small text-fg-secondary">align="start"</span>
+            <span className="text-small text-fg-secondary">No minus and plus: typed, not nudged</span>
           </StateCell>
         </StateRow>
         <StateRow label="German">

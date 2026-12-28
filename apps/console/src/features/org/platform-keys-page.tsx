@@ -101,12 +101,12 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
         </Menu.Trigger>
         <Menu.Content align="end">
           {k.state === "disabled" ? (
-            <Menu.Item icon={icons.show} onClick={() => act.mutate({ key: k, action: "enable" })}>
+            <Menu.Item icon={icons.success} onClick={() => act.mutate({ key: k, action: "enable" })}>
               {t("org.platformKeys.enable", "Enable")}
             </Menu.Item>
           ) : (
             k.state === "active" && (
-              <Menu.Item icon={icons.hide} onClick={() => act.mutate({ key: k, action: "disable" })}>
+              <Menu.Item icon={icons.blocked} onClick={() => act.mutate({ key: k, action: "disable" })}>
                 {t("org.platformKeys.disable", "Disable")}
               </Menu.Item>
             )
@@ -178,6 +178,7 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
         items={items}
         loading={keys.isPending}
         ghost={!keys.isError && { meta: 1 }}
+        activeRowId={open}
         onOpen={(item) => onOpen(item.id)}
         empty={
           keys.isError ? (
@@ -339,7 +340,7 @@ function usePlatformKeyReveal(org: string, created: CreatedKey_OrgKeyView | null
         title: heading?.title ?? t("org.platformKeys.created", "Platform key created"),
         description:
           heading?.description ??
-          t("org.platformKeys.createdHint", "Copy the key for {name} now; it's shown once and Kaeso stores only a hash.", { name: created.name }),
+          t("org.platformKeys.createdHint", "Kaeso keeps only a hash of the key for {name}, so nobody can look it up later.", { name: created.name }),
         footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: (
           <SecretReveal
@@ -389,7 +390,11 @@ function PlatformKeySheet({
             size="md"
             icon={icons.key}
             title={t("org.platformKeys.notFound", "This platform key doesn't exist or was removed.")}
-            actions={<Button onClick={onClose}>{t("org.platformKeys.back", "Back to platform keys")}</Button>}
+            actions={
+              <Button size="sm" onClick={onClose}>
+                {t("org.platformKeys.back", "Back to platform keys")}
+              </Button>
+            }
           />
         ) : (
           <LoadFailed size="md" query={key} title={t("org.platformKeys.loadOneFailed", "Couldn't load this platform key.")} />
@@ -406,7 +411,7 @@ function PlatformKeyDetails({ org, k }: { org: string; k: OrgKeyView }) {
   const partyName = useOrgPartyName(org);
   const refusal = useMintRefusal(org);
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <KeyDisplay redacted={k.redacted} state={asKeyState(k.state)} access="platform" copy />
       <KeyValue
         items={[

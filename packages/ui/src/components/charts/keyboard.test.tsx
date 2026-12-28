@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { BarChart } from "./bar.js";
 import { TimeseriesChart } from "./timeseries.js";
 import { chartKeyIndex } from "./core.js";
+import { toPlot } from "../../../test/to-plot.js";
 
 const days = ["Oct 10", "Oct 11", "Oct 12"];
 const bars = [
@@ -41,7 +42,7 @@ describe("chartKeyIndex", () => {
 describe("BarChart from the keyboard", () => {
   it("is one tab stop whose arrow keys move through the days and say each one", async () => {
     render(<BarChart aria-label="Tokens per day" categories={days} series={bars} />);
-    await userEvent.tab();
+    await toPlot();
     const plot = screen.getByRole("group", { name: "Tokens per day" });
     expect(plot).toHaveFocus();
     await userEvent.keyboard("{End}{ArrowLeft}");
@@ -60,7 +61,7 @@ describe("BarChart from the keyboard", () => {
         series={[{ id: "spend", label: "Spend", values: [84, 12] }]}
       />,
     );
-    await userEvent.tab();
+    await toPlot();
     await userEvent.keyboard("{Home}{ArrowDown}");
     expect(live()).toBe("ci-runner: Spend 12");
   });
@@ -71,7 +72,7 @@ describe("BarChart from the keyboard", () => {
         <button type="button">After</button>
       </>,
     );
-    await userEvent.tab();
+    await toPlot();
     await userEvent.keyboard("{End}");
     expect(live()).not.toBe("");
     await userEvent.tab();
@@ -84,7 +85,7 @@ describe("TimeseriesChart from the keyboard", () => {
   const series = [{ id: "gpt-5", label: "GPT-5", points: [10, 11, 12].map((d, i) => ({ t: t(d), v: [4, 7, 5][i]! })) }];
   it("moves the crosshair a point at a time and says its values", async () => {
     render(<TimeseriesChart aria-label="Spend" series={series} />);
-    await userEvent.tab();
+    await toPlot();
     expect(screen.getByRole("group", { name: "Spend" })).toHaveFocus();
     await userEvent.keyboard("{Home}{ArrowRight}");
     expect(live()).toMatch(/11 Oct: GPT-5 7$/);
@@ -107,7 +108,7 @@ describe("charts of weeks and months", () => {
         series={[{ id: "input", label: "Input", values: [5, 7] }]}
       />,
     );
-    await userEvent.tab();
+    await toPlot();
     await userEvent.keyboard("{Home}");
     expect(live()).toBe("Week of 3 Aug: Input 5");
   });
@@ -120,7 +121,7 @@ describe("charts of weeks and months", () => {
         formatTime={(t) => `Week of ${t.getDate()} Aug`}
       />,
     );
-    await userEvent.tab();
+    await toPlot();
     await userEvent.keyboard("{End}");
     expect(live()).toBe("Week of 10 Aug: Requests 2");
   });

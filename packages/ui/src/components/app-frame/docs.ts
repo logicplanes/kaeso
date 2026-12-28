@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   AppFrame: {
     description:
-      "The page frame of an app: a skip link to the content, the sidebar on the frame's quiet ground and the content on a panel set 8px inside it, and, where no sidebar stands beside the page, one bar, the page's own `PageHeader`, whose menu button opens the navigation; the frame draws a bar itself only for a page without one and for a desktop app's `band`. An `AppSidebar` stands beside the page in every window and on every screen but a phone's (a finger, and a screen narrower than 640px or lower than 480px); any other sidebar needs 768px, or 1024px in a frame that is only a part of the page (`fill` `parent`). `AppFrame.Body` takes in the header's tabs there, and what a page gives it as `top`, such as a Toolbar: beside a sidebar that stands still above the content, without one it scrolls away with it. `AppFrame.Body` draws a hairline at the foot of the band right above it (the page header or a toolbar) while its content is scrolled under that band. The navigation sheet's code loads once the page is idle or on the first tap; after a failed download the next tap or hover loads it again from a fresh address. Chromium and WebKit keep a failed download of a chunk the sheet shares with the rest of the app until the page is reloaded. The sheet closes when a link in it or in a switcher's menu is followed, when a switcher's item is chosen, and when a control marked `data-leaves-navigation` is pressed, such as a search button that opens a palette over the page. `AppFrame.Settings` is a settings page or a form: its title, actions and sections in one 760px column centred in the panel beside the sidebar, open or collapsed, so the page keeps one left edge inside the column; without a sidebar its title and actions stand in the page's bar, `place` under the title, and the column fills the panel on its gutter; on a phone its lists run from edge to edge. Its `description` is deprecated: the next minor release removes it. Begin the page with its content, and say what someone needs to know beside the section it is about or in the empty state. Lists, tables, logs and dashboards fill the panel with `PageHeader` and `AppFrame.Body`.",
+      "The frame every page of an app stands in: the navigation on a quiet ground and beside it the page, on a panel that scrolls by itself. Where no sidebar stands beside the page, the page's own `PageHeader` is the one bar and its menu button opens the navigation over the page; the frame draws a bar itself only for a page without one. An `AppSidebar` stands beside the page everywhere but on a phone, any other sidebar from 768px on, or from 1024px in a frame that is only a part of the page (`fill` `parent`). The navigation over the page closes when a link in it is followed, when an item of a switcher's menu is chosen, and when a control marked `data-leaves-navigation` is pressed, such as a search button that opens a palette. Its code loads once the page is idle or with the first tap, and a tap after a failed download loads it again. The keys that scroll reach the page wherever nothing in it has the focus. On paper the page stands alone.",
     props: {
       brandHref: "Where the phone bar's wordmark links to (the app's home), as `Sidebar.Brand`'s `href`; without it the wordmark is not a link.",
       brandLabel: "The accessible name of the phone bar's wordmark (default \"Kaeso\"), as `Sidebar.Brand`'s `label`.",
@@ -21,6 +21,36 @@ export const docs = {
     deprecated: {
       band: "A row above the page for a desktop app's window. The next minor release removes it; the page's own header is the window's title bar now.",
       bandStart: "How far from the window's left edge the content of `band` starts. The next minor release removes it with `band`.",
+    },
+  },
+  "AppFrame.Body": {
+    description:
+      "What a page shows under its header, scrolling in the panel. While it is scrolled, a hairline shows at the foot of the band right above it. Lists, tables, logs and dashboards stand in it; a settings page or a form takes `AppFrame.Settings`.",
+    props: {
+      padding:
+        "The room around the content: `none` for a list or table that brings its own (default), `list` for one right under a header, `page` for sections and charts, `cards` for an overview whose first card starts close under the header.",
+      top: "A bar over the content, such as a `Toolbar`. Beside a sidebar it stands still; without one it scrolls away with the content, as the header's tabs do.",
+    },
+  },
+  "AppFrame.Settings": {
+    description:
+      "A settings page or a form: its title, its action and its sections in one column in the middle of the panel. Without a sidebar beside the page, title and action stand in the page's bar and the column fills the panel; on a phone its lists run from edge to edge.",
+    props: {
+      title: "The page's name, its only h1.",
+      place: "What the page belongs to, such as the organization: a small line under the title where the title stands in the bar.",
+      actions: "The one thing the page is for doing, on the title's line. What adds to a list stands over that list instead (`FilterRow`, `Section`).",
+    },
+    deprecated: {
+      description:
+        "A sentence under the title. The next minor release removes it; begin with the content, and say what someone needs to know beside the section it is about or in the empty state.",
+    },
+  },
+  "AppFrame.MenuButton": {
+    description:
+      "Opens the navigation where it doesn't stand beside the page, and brings a hidden one back; otherwise it isn't there. It is a page header's `start`.",
+    props: {
+      floating:
+        "For a page without a header, such as an article: as the body's first child it stands at the panel's top corner, takes no room, and stays while the page scrolls.",
     },
   },
 } satisfies ComponentDocs;

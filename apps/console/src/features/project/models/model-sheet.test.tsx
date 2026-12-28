@@ -78,16 +78,14 @@ describe("ModelSheet", () => {
     expect(s).toHaveTextContent("Released29 Sep 2025KPMR");
   });
 
-  it("on a phone, puts each value in use under its label so long prices stay readable", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 639px)", addEventListener() {}, removeEventListener() {} }));
+  it("shows every value in use whole, however long its price is", async () => {
     setUp();
     await renderApp(projectPath("models?model=cm_sonnet"));
 
     const s = await sheet("Sonnet");
     await within(s).findByRole("heading", { name: "Values in use" });
-    const label = within(s).getByText("Long-context prices");
-    expect(label.parentElement).toHaveClass("flex-col");
-    expect(within(s).getByText("Provider").parentElement).not.toHaveClass("flex-col");
+    const value = within(s).getByText("Long-context prices").nextElementSibling as HTMLElement;
+    expect(value.querySelector(".truncate")).toBeNull();
   });
 
   it("tries a model the Playground can call there, and offers nothing for one it can't", async () => {
@@ -272,7 +270,9 @@ describe("ModelSheet", () => {
 
     const s = await sheet("Sonnet");
     await user.click(await within(s).findByRole("button", { name: "Edit overrides" }));
-    expect(within(s).getByRole("button", { name: "Save overrides" })).toBeDisabled();
+    const save = within(s).getByRole("button", { name: "Save overrides" });
+    expect(save).toBeDisabled();
+    expect(save.closest("[data-sheet-footer]"), "in reach however long the form is").not.toBeNull();
     const name = within(s).getByRole("textbox", { name: "Display name" });
     await user.clear(name);
     await user.type(name, "Sonnet fast");

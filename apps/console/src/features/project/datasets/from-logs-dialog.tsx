@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Dialog, Input, Select, Skeleton, Text } from "@logicplanes/kaeso-ui";
+import { Banner, Dialog, Input, Select, Skeleton } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { FromLogsAdded } from "~/api/generated/types";
@@ -89,22 +89,14 @@ export function FromLogsDialog({
           ? t("project.datasets.fromLogHint", "Copies the request as an item, and its reply's text as what a good reply holds.")
           : t("project.datasets.fromLogsHint", "Copies up to the newest 1,000 requests these filters keep, each reply's text as expected.")
       }
-      onSubmit={() => !reason && copy.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={copy.isPending} onClick={() => copy.mutate()}>
-            {t("project.datasets.addTo", "Add to dataset")}
-          </Button>
-        </>
-      }
+      onSubmit={() => copy.mutate()}
+      submitLabel={t("project.datasets.addTo", "Add to dataset")}
+      blockedReason={reason}
     >
       {datasets.isPending ? (
         <Skeleton announce shape="fields" />
       ) : datasets.isError ? (
-        <LoadFailed size="sm" query={datasets} title={t("project.datasets.listFailed", "The datasets couldn't load")} />
+        <LoadFailed size="compact" query={datasets} title={t("project.datasets.listFailed", "The datasets couldn't load")} />
       ) : (
         <div className="flex flex-col gap-16">
           <Select
@@ -124,7 +116,7 @@ export function FromLogsDialog({
               autoFocus
             />
           )}
-          {copy.error && !fieldError(copy.error, "name") && <Text tone="danger">{copy.error.message}</Text>}
+          {copy.error && !fieldError(copy.error, "name") && <Banner tone="danger">{copy.error.message}</Banner>}
         </div>
       )}
     </Dialog>

@@ -1,5 +1,6 @@
 import type * as React from "react";
 import {
+  createContext,
   forwardRef,
   useCallback,
   useContext,
@@ -15,9 +16,8 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Collapsible } from "@base-ui/react/collapsible";
-import { DISCLOSURE_TRIGGER, DisclosureChevron } from "../collapsible/disclosure.js";
 import { cn } from "../../utils/cn.js";
+import { RaisedContent } from "../../utils/inset.js";
 import { observeResize } from "../../utils/observe-resize.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import { showsText, useHiddenDescription } from "../../utils/hidden-description.js";
@@ -30,7 +30,7 @@ import { Tooltip } from "../tooltip/tooltip.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { useUiText } from "../../i18n/context.js";
-import { BrandWordmark, LazyMenu, Provider, SlideCtx, useCut, useLayout, useSidebar } from "./sidebar-state.js";
+import { BrandWordmark, LazyMenu, Provider, SIDEBAR_ROW, SlideCtx, useCut, useLayout, useShowsCurrent, useSidebar } from "./sidebar-state.js";
 import { BackLink, KAESO_SIDEBAR_VARIANTS, Switcher } from "./sidebar-parts.js";
 import { ResizeEdge } from "./sidebar-edge.js";
 import { reducedMotion, slideColumn } from "./sidebar-slide.js";
@@ -43,7 +43,8 @@ export interface SidebarProps extends HTMLAttributes<HTMLElement> {
 }
 
 const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable = true, className, children, style, "aria-label": ariaLabel, ...props }, ref) {
-  const { rail, width, collapsed } = useSidebar();
+  const { width, collapsed } = useSidebar();
+  const { rail } = useLayout();
   const slide = useContext(SlideCtx);
   const t = useUiText();
   const column = useRef<HTMLDivElement | null>(null);
@@ -56,6 +57,7 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
     navEl.current?.style.setProperty("--k-sidebar-width", `${w}px`);
   }, []);
   const floating = useContext(SidebarFloatingContext);
+  const sheet = useContext(SidebarSheetContext);
   const hidden = collapsed && !floating;
   const shown = hidden ? 0 : rail ? 60 : width;
   const before = useRef({ shown, hidden });
@@ -74,9 +76,10 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
       data-rail={rail || undefined}
       data-sidebar-root=""
       className={cn(
-        "relative flex h-full shrink-0 flex-col text-fg",
-        floating ? "bg-panel" : "bg-panel beside:bg-chrome",
+        "relative flex h-full shrink-0 flex-col bg-chrome text-fg",
         rail ? KAESO_SIDEBAR_VARIANTS.mode.rail.classes : KAESO_SIDEBAR_VARIANTS.mode.expanded.classes,
+        // The sheet has a width of its own, for a finger and for names of any length.
+        sheet && !sheet.peek && "w-full",
         className,
       )}
       style={{ ["--k-sidebar-width" as string]: `${width}px`, ...style }}
@@ -110,7 +113,15 @@ const EDGE_ABOVE_LIST = "transition-control data-rows-under:hairline-b-strong";
 const EDGE_BELOW_LIST = "transition-control data-rows-under:hairline-t-strong";
 
 const Header = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarHeader({ className, ...props }, ref) {
-  return <div ref={ref} className={cn("mt-8 flex h-52 shrink-0 items-center gap-4 px-8", EDGE_ABOVE_LIST, className)} {...props} />;
+  const sheet = useContext(SidebarSheetContext);
+  // In the sheet it stands on the line of the bar that the sheet covers.
+  return (
+    <div
+      ref={ref}
+      className={cn("flex shrink-0 items-center gap-4 px-8", sheet && !sheet.peek ? "h-48" : "mt-8 h-52", EDGE_ABOVE_LIST, className)}
+      {...props}
+    />
+  );
 });
 Header.displayName = "Sidebar.Header";
 
@@ -129,7 +140,7 @@ const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBran
   const { rail } = useLayout();
   if (lead) {
     return (
-      <Header ref={ref} className={cn(rail ? (children ? "h-auto min-h-52 flex-col justify-center py-6" : "justify-center") : "gap-4 px-12", className)}>
+      <Header ref={ref} className={cn(rail ? (children ? "h-auto min-h-52 flex-col justify-center py-6" : "justify-center") : "gap-4", className)}>
         <span className={cn("flex min-w-0", !rail && "flex-1")}>{lead}</span>
         {children && <span className="flex shrink-0 items-center">{children}</span>}
       </Header>
@@ -143,7 +154,7 @@ const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBran
     );
   }
   return (
-    <Header ref={ref} className={cn(wordmark ? "justify-between" : "justify-end", "pr-16 pl-28", className)}>
+    <Header ref={ref} className={cn(wordmark ? "justify-between" : "justify-end", "px-16 pe-8", className)}>
       {wordmark && <BrandWordmark href={href} label={label} />}
       {children && <span className="flex items-center">{children}</span>}
     </Header>
@@ -151,6 +162,7 @@ const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBran
 });
 Brand.displayName = "Sidebar.Brand";
 
+/** @deprecated The next minor release removes it with `Sidebar.Place`; use `SidebarSwitcherProps`. */
 export interface SidebarPlaceProps {
   avatar: ReactNode;
   label: string;
@@ -175,14 +187,14 @@ const Place = forwardRef<HTMLElement, SidebarPlaceProps>(function SidebarPlace(
   const purpose = useHiddenDescription(named ? hint : undefined);
   const naming = named ? (purpose.id ? { "aria-describedby": purpose.id } : {}) : hint ? { "aria-label": hint } : {};
   const classes = cn(
-    "group/place flex h-36 w-full min-w-0 items-center gap-8 rounded-sidebar px-16 text-left text-body font-medium text-fg",
+    "group/place flex h-36 w-full min-w-0 items-center gap-8 rounded-sidebar px-8 text-start text-body font-medium text-fg",
     (children || href) && "cursor-pointer transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-3 focus-ring-inset coarse:h-44",
     rail && "justify-center px-0",
     className,
   );
   const inner = (
     <>
-      <span className="flex size-18 shrink-0 items-center justify-center">{avatar}</span>
+      <span className="flex size-16 shrink-0 items-center justify-center">{avatar}</span>
       {rail ? <span className="sr-only">{label}</span> : <PlaceName label={label} />}
     </>
   );
@@ -243,7 +255,6 @@ function PlaceName({ label }: { label: string }) {
 }
 
 const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarContent({ className, ...props }, ref) {
-  const { rail } = useLayout();
   const own = useRef<HTMLDivElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
   useEffect(() => {
@@ -285,9 +296,9 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
   return (
     <div
       ref={refs}
+      data-sidebar-list=""
       className={cn(
-        "flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col gap-12 overflow-y-auto overscroll-contain pt-8 pb-16 scrollbar-quiet",
-        rail ? "px-8" : "px-12",
+        "flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col gap-20 overflow-y-auto overscroll-contain px-8 pt-8 pb-16 scrollbar-quiet",
         className,
       )}
       {...props}
@@ -299,16 +310,18 @@ Content.displayName = "Sidebar.Content";
 const Footer = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarFooter({ className, ...props }, ref) {
   const { rail } = useLayout();
   return (
-    <div
-      ref={ref}
-      className={cn(
-        "mb-8 flex min-h-52 shrink-0 items-center gap-8 py-8 sidebar-foot",
-        EDGE_BELOW_LIST,
-        rail ? "flex-col-reverse justify-center gap-4 px-8" : "px-12",
-        className,
-      )}
-      {...props}
-    />
+    <RaisedContent>
+      <div
+        ref={ref}
+        className={cn(
+          "mb-8 flex min-h-52 shrink-0 items-center gap-8 p-8 sidebar-foot",
+          EDGE_BELOW_LIST,
+          rail && "flex-col-reverse justify-center gap-4",
+          className,
+        )}
+        {...props}
+      />
+    </RaisedContent>
   );
 });
 Footer.displayName = "Sidebar.Footer";
@@ -323,6 +336,9 @@ export interface SidebarGroupProps {
   className?: string | undefined;
 }
 
+// Whether the rows stand under a heading, which those that are only words leave the lead to.
+const HeadedCtx = createContext(false);
+
 const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGroup(
   { label, id, defaultOpen = true, collapsible = true, current = false, children, className },
   ref,
@@ -333,40 +349,55 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
   // closes it; leaving it brings back what they chose.
   const [here, setHere] = useState([current, false]);
   if (here[0] !== current) setHere([current, false]);
-  const open = (current && !here[1]) || stored;
-  const setOpen = (o: boolean) => {
-    setStored(o);
-    setHere([current, !o]);
-  };
+  const [pressed, setPressed] = useState(false);
   const labelId = useId();
-  if (!label || !collapsible || rail) {
-    const named = !!label && !rail;
-    return (
-      <div ref={ref} {...(named ? { role: "group", "aria-labelledby": labelId } : {})} className={cn("flex flex-col", className)}>
-        {named && (
-          <div id={labelId} className="flex h-32 items-center px-16 text-caption font-medium text-fg-tertiary">
-            {label}
-          </div>
-        )}
-        <ul className="flex flex-col gap-1">{children}</ul>
-      </div>
-    );
-  }
+  const listId = useId();
+  const headed = !!label && !rail;
+  const folds = headed && collapsible;
+  const open = !folds || (current && !here[1]) || stored;
+  const toggle = () => {
+    setPressed(true);
+    setStored(!open);
+    setHere([current, open]);
+  };
+  const heading = cn(SIDEBAR_ROW, "font-medium text-fg");
+  const name = (
+    <span id={labelId} className="min-w-0 flex-1 truncate">
+      {label}
+    </span>
+  );
   return (
-    <Collapsible.Root ref={ref} open={open} onOpenChange={(o: boolean) => setOpen(o)} className={cn("flex flex-col", className)}>
-      <Collapsible.Trigger
-        className={cn(
-          DISCLOSURE_TRIGGER,
-          "h-32 rounded-sidebar px-16 text-caption font-medium text-fg-tertiary hover:bg-fill-2 hover:text-fg active:bg-fill-3 coarse:h-36",
-        )}
-      >
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        <DisclosureChevron />
-      </Collapsible.Trigger>
-      <Collapsible.Panel className="collapse-motion">
-        <ul className="flex flex-col gap-1 pt-2">{children}</ul>
-      </Collapsible.Panel>
-    </Collapsible.Root>
+    <div
+      ref={ref}
+      {...(headed ? { role: "group", "aria-labelledby": labelId } : {})}
+      // Groups that are closed stand as one list, without the room that parts their pages.
+      className={cn("flex flex-col gap-2", !open && "not-last:-mb-18", className)}
+    >
+      {folds ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          onClick={toggle}
+          className={cn(heading, "group/dt w-full cursor-pointer hover:bg-fill-2 active:bg-fill-3")}
+        >
+          {name}
+          <Icon
+            icon={icons.chevronRight}
+            size="xs"
+            className="shrink-0 collapse-turn text-fg-tertiary group-aria-expanded/dt:opacity-0 group-hover/dt:opacity-100 group-focus-visible/dt:opacity-100 coarse:group-aria-expanded/dt:opacity-100"
+          />
+        </button>
+      ) : (
+        headed && <div className={heading}>{name}</div>
+      )}
+      {open && (
+        // As in the app's sidebar, the rows take their height at once and fade in when a person opens them.
+        <ul id={listId} className={cn("flex flex-col gap-1", pressed && "collapse-motion starting:opacity-0")}>
+          <HeadedCtx.Provider value={headed}>{children}</HeadedCtx.Provider>
+        </ul>
+      )}
+    </div>
   );
 });
 Group.displayName = "Sidebar.Group";
@@ -386,7 +417,7 @@ export interface SidebarItemProps {
   "data-force"?: string | undefined;
 }
 
-const DEPTH = ["", "pl-40", "pl-64"] as const;
+const DEPTH = ["", "ps-32", "ps-56"] as const;
 
 const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
   { children, icon, leading, href, onClick, active, count, trailing, depth = 0, shortcut, className, "data-force": force },
@@ -395,17 +426,21 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
   const { rail } = useLayout();
   const LinkComp = useLinkComponent();
   const sheet = useContext(SidebarSheetContext);
+  const headed = useContext(HeadedCtx);
+  const row = useRef<HTMLLIElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const cut = useCut(label, !rail);
+  useShowsCurrent(row, !!active);
+  const look = active ? "active" : headed && !icon && !leading ? "word" : "default";
   const activate = (e: MouseEvent<HTMLElement>) => {
     onClick?.(e);
     if (sheet && !sheet.peek && !href && !e.defaultPrevented) sheet.close();
   };
   const classes = cn(
-    "group/si flex h-32 w-full min-w-0 cursor-pointer items-center gap-10 rounded-sidebar px-16 text-left text-small font-medium transition-control focus-ring-inset coarse:h-36",
-    active ? KAESO_SIDEBAR_VARIANTS.item.active.classes : KAESO_SIDEBAR_VARIANTS.item.default.classes,
-    !rail && DEPTH[depth],
-    rail && "justify-center px-0",
+    "group/si w-full cursor-pointer",
+    SIDEBAR_ROW,
+    KAESO_SIDEBAR_VARIANTS.item[look].classes,
+    rail ? "mx-auto size-36 justify-center px-0 coarse:size-44" : DEPTH[depth],
     className,
   );
   const inner = (
@@ -414,7 +449,7 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
         <span className="flex size-16 shrink-0 items-center justify-center">{leading}</span>
       ) : (
         icon && (
-          <Icon icon={icon} size="sm" filled={active} className={cn("text-fg-secondary transition-control group-hover/si:text-fg", active && "text-fg")} />
+          <Icon icon={icon} size="sm" filled={active} className={cn("transition-control group-hover/si:text-fg", active ? "text-fg" : "text-fg-tertiary")} />
         )
       )}
       {rail ? (
@@ -424,8 +459,8 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
           {children}
         </span>
       )}
-      {!rail && count !== undefined && <span className={cn("text-caption font-medium tabular", active ? "text-fg" : "text-fg-tertiary")}>{count}</span>}
-      {!rail && trailing}
+      {!rail && count !== undefined && <span className={cn("text-small tabular", !active && "text-fg-secondary")}>{count}</span>}
+      {!rail && trailing && <span className={cn("flex shrink-0 items-center gap-8", !active && "text-fg-tertiary")}>{trailing}</span>}
     </>
   );
   const common = {
@@ -443,7 +478,7 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
     </button>
   );
   return (
-    <li className="flex">
+    <li ref={row} className="flex">
       <Tooltip content={children} side="right" disabled={!rail && !cut} {...(rail && shortcut ? { shortcut } : {})}>
         {el}
       </Tooltip>
@@ -457,9 +492,9 @@ const Loading = forwardRef<HTMLDivElement, { rows?: number | undefined }>(functi
   return (
     <div ref={ref} role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy className="flex flex-col gap-1">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-32 items-center gap-10 px-16 coarse:h-36">
-          <Skeleton className="size-16 rounded-pill" />
-          <Skeleton className="h-12 rounded-pill" style={{ width: `${48 + ((i * 37) % 40)}%` }} />
+        <div key={i} className="flex h-30 items-center gap-8 px-8 coarse:h-36">
+          <Skeleton className="size-16" />
+          <Skeleton shape="line" style={{ width: `${48 + ((i * 37) % 40)}%` }} />
         </div>
       ))}
     </div>
@@ -494,6 +529,7 @@ const Action = forwardRef<HTMLButtonElement, SidebarActionProps>(function Sideba
         onClick={activate}
         className={cn(
           "relative inline-flex size-32 shrink-0 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
+          rail && "size-36",
           className,
         )}
       >
@@ -515,7 +551,7 @@ const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(f
     );
   }
   return (
-    <div className={cn("shrink-0 px-12 pb-8", EDGE_ABOVE_LIST)}>
+    <div className={cn("shrink-0 px-8 pb-8", EDGE_ABOVE_LIST)}>
       <button
         ref={ref}
         type="button"
@@ -524,7 +560,7 @@ const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(f
           if (sheet && !sheet.peek) sheet.close();
         }}
         className={cn(
-          "flex h-32 w-full min-w-0 cursor-pointer items-center gap-10 rounded-sidebar pr-8 pl-16 text-left text-small font-medium bg-fill-1 shadow-ring text-fg-secondary transition-control hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring-inset coarse:h-44",
+          "flex h-32 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar px-8 text-start text-body bg-fill-1 shadow-ring text-fg-secondary transition-control hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring-inset coarse:h-44",
           className,
         )}
       >
@@ -553,7 +589,7 @@ const Filter = forwardRef<HTMLInputElement, SidebarFilterProps>(function Sidebar
   const { rail } = useLayout();
   if (rail) return null;
   return (
-    <div className={cn("shrink-0 px-12 pb-8", EDGE_ABOVE_LIST)}>
+    <div className={cn("shrink-0 px-8 pb-8", EDGE_ABOVE_LIST)}>
       <FilterField ref={ref} {...props} />
     </div>
   );
@@ -562,8 +598,10 @@ Filter.displayName = "Sidebar.Filter";
 
 const RailToggle = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function SidebarRailToggle({ className }, ref) {
   const { rail, setRail } = useSidebar();
+  const sheet = useContext(SidebarSheetContext);
   const t = useUiText();
   const label = t("sidebar.iconsOnly", "Icons only");
+  if (sheet && !sheet.peek) return null;
   return (
     <Tooltip content={label} side="right">
       <button
@@ -589,11 +627,13 @@ export const Sidebar = Object.assign(Root, {
   Header,
   Brand,
   Switcher,
+  /** @deprecated The next minor release removes it; `Sidebar.Switcher` names the place at the head and shows that it opens a list. */
   Place,
   Content,
   Footer,
   Group,
   Item,
+  /** @deprecated The next minor release removes it; a `Sidebar.Item` with `icons.chevronLeft` leads back like any other page. */
   BackLink,
   Action,
   Search,

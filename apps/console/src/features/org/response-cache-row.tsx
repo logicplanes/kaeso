@@ -39,13 +39,15 @@ export function OrgResponseCacheRow({ org }: { org: string }) {
             : t("org.responseCache.forbiddenHint", "No project can use it, and stored replies are cleared.")
       }
       control={
-        <SavedSwitch
-          aria-label={t("org.responseCache.title", "Response cache")}
-          checked={!!p?.allowed && !unavailable}
-          disabled={!p || !!reason}
-          {...(reason ? { disabledReason: reason } : {})}
-          save={(on) => save.mutateAsync(on)}
-        />
+        p && (
+          <SavedSwitch
+            aria-label={t("org.responseCache.title", "Response cache")}
+            checked={p.allowed && !unavailable}
+            disabled={!!reason}
+            {...(reason ? { disabledReason: reason } : {})}
+            save={(on) => save.mutateAsync(on)}
+          />
+        )
       }
     />
   );

@@ -171,21 +171,17 @@ function TrySample({ org, rules }: { org: string; rules: FullRules }) {
           items={[
             {
               label: t("org.guardrails.verdict", "Verdict"),
-              value: <Text>{guardrailActionLabel(result.action as GuardrailAction)}</Text>,
+              value: guardrailActionLabel(result.action as GuardrailAction),
             },
-            ...(result.message ? [{ label: t("org.guardrails.reason", "Reason"), value: <Text>{result.message}</Text> }] : []),
-            ...(masked?.type === "text" ? [{ label: t("org.guardrails.rewritten", "Rewritten text"), value: <Text>{masked.text}</Text>, wrap: true }] : []),
+            ...(result.message ? [{ label: t("org.guardrails.reason", "Reason"), value: result.message }] : []),
+            ...(masked?.type === "text" ? [{ label: t("org.guardrails.rewritten", "Rewritten text"), value: masked.text }] : []),
             {
               label: t("org.guardrails.found", "Found"),
-              value: (
-                <Text>
-                  {Object.keys(result.found).length
-                    ? Object.entries(result.found)
-                        .map(([k, n]) => foundLabel(k, n))
-                        .join(t("orgHome.listSeparator", ", "))
-                    : t("org.guardrails.foundNothing", "Nothing")}
-                </Text>
-              ),
+              value: Object.keys(result.found).length
+                ? Object.entries(result.found)
+                    .map(([k, n]) => foundLabel(k, n))
+                    .join(t("orgHome.listSeparator", ", "))
+                : t("org.guardrails.foundNothing", "Nothing"),
             },
           ]}
         />

@@ -10,7 +10,6 @@ import {
   Empty,
   Link,
   Section,
-  Select,
   SettingsGroup,
   SettingsRow,
   Skeleton,
@@ -39,7 +38,9 @@ import { checkErrorText, jobResult, REPOSITORY, starsText, UPDATER_DOCS } from "
 import { installsByItself, manual, manualText, outcomeShown, skipped, updaterInstalls, waitsForAdmin, windowText } from "./update-status";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
+import { usePhone } from "~/shell/use-phone";
 import { showWhatsNew } from "~/shell/whats-new-request";
+import { SavedSelect } from "~/kaeso/saved-select";
 
 export function InstanceUpdatesPage() {
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -409,7 +410,7 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
   });
 
   const plan = (change: Partial<UpdateSchedule>) =>
-    save.mutate({ schedule: { frequency: schedule.frequency, weekday: schedule.weekday, hour: schedule.hour, ...change } });
+    save.mutateAsync({ schedule: { frequency: schedule.frequency, weekday: schedule.weekday, hour: schedule.hour, ...change } });
   return (
     <Section spacing="settings" title={t("common.settings", "Settings")}>
       <SettingsGroup>
@@ -417,28 +418,26 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
           title={t("instance.updates.channel", "Releases")}
           description={t("instance.updates.channelHint", "Which releases this install is offered.")}
           control={
-            <div className="w-full sm:w-240">
-              <Select
-                aria-label={t("instance.updates.channel", "Releases")}
-                size="sm"
-                fullWidth
-                value={s.channel}
-                disabled={save.isPending}
-                onValueChange={(channel) => channel !== s.channel && save.mutate({ channel: channel === "prerelease" ? "prerelease" : "stable" })}
-                options={[
-                  {
-                    value: "stable",
-                    label: t("instance.updates.stable", "Stable releases"),
-                    description: t("instance.updates.stableHint", "Tested releases; the right choice for almost every install."),
-                  },
-                  {
-                    value: "prerelease",
-                    label: t("instance.updates.withPre", "Stable and pre-releases"),
-                    description: t("instance.updates.withPreHint", "Also release candidates, a few days before each release."),
-                  },
-                ]}
-              />
-            </div>
+            <SavedSelect
+              aria-label={t("instance.updates.channel", "Releases")}
+              size="sm"
+              fullWidth
+              value={s.channel}
+              waits={save.isPending}
+              save={(channel) => save.mutateAsync({ channel: channel === "prerelease" ? "prerelease" : "stable" })}
+              options={[
+                {
+                  value: "stable",
+                  label: t("instance.updates.stable", "Stable releases"),
+                  description: t("instance.updates.stableHint", "Tested releases; the right choice for almost every install."),
+                },
+                {
+                  value: "prerelease",
+                  label: t("instance.updates.withPre", "Stable and pre-releases"),
+                  description: t("instance.updates.withPreHint", "Also release candidates, a few days before each release."),
+                },
+              ]}
+            />
           }
         />
         <SettingsRow
@@ -463,29 +462,27 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
                 : t("instance.updates.manualHint", "You start each update on this page once one is out.")
             }
             control={
-              <div className="w-full sm:w-240">
-                <Select
-                  aria-label={t("instance.updates.mode", "How updates install")}
-                  size="sm"
-                  fullWidth
-                  value={s.mode}
-                  disabled={save.isPending}
-                  onValueChange={(mode) => mode !== s.mode && save.mutate({ mode: mode === "automatic" ? "automatic" : "manual" })}
-                  options={[
-                    {
-                      value: "automatic",
-                      label: t("instance.updates.automatic", "Automatically"),
-                      description: t("instance.updates.automaticOption", "Kaeso installs new releases in the update window."),
-                      disabled: s.mode !== "automatic" && u.updater.state === "not_installed",
-                    },
-                    {
-                      value: "manual",
-                      label: t("instance.updates.manual", "Manually"),
-                      description: t("instance.updates.manualOption", "Nothing installs until an admin presses Update now."),
-                    },
-                  ]}
-                />
-              </div>
+              <SavedSelect
+                aria-label={t("instance.updates.mode", "How updates install")}
+                size="sm"
+                fullWidth
+                value={s.mode}
+                waits={save.isPending}
+                save={(mode) => save.mutateAsync({ mode: mode === "automatic" ? "automatic" : "manual" })}
+                options={[
+                  {
+                    value: "automatic",
+                    label: t("instance.updates.automatic", "Automatically"),
+                    description: t("instance.updates.automaticOption", "Kaeso installs new releases in the update window."),
+                    disabled: s.mode !== "automatic" && u.updater.state === "not_installed",
+                  },
+                  {
+                    value: "manual",
+                    label: t("instance.updates.manual", "Manually"),
+                    description: t("instance.updates.manualOption", "Nothing installs until an admin presses Update now."),
+                  },
+                ]}
+              />
             }
           />
         )}
@@ -494,15 +491,15 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
             title={t("instance.updates.window", "Update window")}
             description={t("instance.updates.windowHint", "When updates install by themselves, in {zone} time.", { zone: schedule.timezone })}
             control={
-              <div className="flex flex-wrap items-center gap-8">
+              <div className="flex flex-wrap items-center gap-8 *:grow sm:min-w-240">
                 <div className="w-120">
-                  <Select
+                  <SavedSelect
                     aria-label={t("instance.updates.frequency", "How often")}
                     size="sm"
                     fullWidth
                     value={schedule.frequency}
-                    disabled={save.isPending}
-                    onValueChange={(f) => f !== schedule.frequency && plan({ frequency: f === "weekly" ? "weekly" : "daily" })}
+                    waits={save.isPending}
+                    save={(f) => plan({ frequency: f === "weekly" ? "weekly" : "daily" })}
                     options={[
                       { value: "daily", label: t("instance.updates.daily", "Daily") },
                       { value: "weekly", label: t("instance.updates.weekly", "Weekly") },
@@ -511,25 +508,25 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
                 </div>
                 {schedule.frequency === "weekly" && (
                   <div className="w-140">
-                    <Select
+                    <SavedSelect
                       aria-label={t("instance.updates.day", "Day")}
                       size="sm"
                       fullWidth
                       value={schedule.weekday}
-                      disabled={save.isPending}
-                      onValueChange={(d) => d !== schedule.weekday && plan({ weekday: d as UpdateWeekday })}
+                      waits={save.isPending}
+                      save={(d) => plan({ weekday: d as UpdateWeekday })}
                       options={WEEKDAYS.map((value, i) => ({ value, label: weekdayName(i) }))}
                     />
                   </div>
                 )}
                 <div className="w-96">
-                  <Select
+                  <SavedSelect
                     aria-label={t("instance.updates.time", "Time")}
                     size="sm"
                     fullWidth
                     value={String(schedule.hour)}
-                    disabled={save.isPending}
-                    onValueChange={(h) => Number(h) !== schedule.hour && plan({ hour: Number(h) })}
+                    waits={save.isPending}
+                    save={(h) => plan({ hour: Number(h) })}
                     options={HOURS.map((h) => ({ value: String(h), label: hourLabel(h) }))}
                   />
                 </div>
@@ -545,9 +542,12 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
 function History() {
   const jobs = useInfiniteQuery(updateJobsQuery);
   const rows = useMemo(() => jobs.data?.pages.flatMap((p) => p.data) ?? [], [jobs.data]);
+  const phone = usePhone();
+  const startedBy = (j: UpdateJobView) =>
+    j.automatic ? t("instance.updates.automatically", "Automatically") : (j.started_by?.name ?? t("instance.updates.deletedUser", "Deleted user"));
   // Sized for the longest of en, de and zh-CN with padding ("2026年11月24日 01:05", "Gelöschter Benutzer"); 648px in all,
   // so Started by still fits beside the others in the settings column.
-  const columns = [
+  const all = [
     col.custom(
       { id: "when", header: t("instance.updates.when", "When"), size: 192, priority: 1 },
       (j: UpdateJobView) => j.started_at,
@@ -556,31 +556,37 @@ function History() {
     col.custom(
       { id: "versions", header: t("instance.updates.versions", "Versions"), size: 136, priority: 1, grow: true },
       (j: UpdateJobView) => j,
-      (j: UpdateJobView) => <Text truncate>{t("instance.updates.fromTo", "{from} to {to}", { from: j.from, to: j.to })}</Text>,
+      (j: UpdateJobView) => {
+        const versions = t("instance.updates.fromTo", "{from} to {to}", { from: j.from, to: j.to });
+        if (!phone) return <Text truncate>{versions}</Text>;
+        return (
+          <span className="flex min-w-0 flex-col gap-2">
+            <Text weight="medium" truncate>
+              {versions}
+            </Text>
+            <Text variant="small" tone="secondary" tabular truncate>
+              {formatDate(j.started_at, { time: true })} · {startedBy(j)}
+            </Text>
+          </span>
+        );
+      },
     ),
     col.custom(
       { id: "result", header: t("instance.updates.result", "Result"), size: 152, priority: 1 },
       (j: UpdateJobView) => j,
       (j: UpdateJobView) => {
         const r = jobResult(j);
-        return r.detail ? (
-          <Tooltip content={r.detail}>
-            <span className="inline-flex">
-              <Status tone={r.tone}>{r.label}</Status>
-            </span>
-          </Tooltip>
-        ) : (
-          <Status tone={r.tone}>{r.label}</Status>
+        return (
+          <Status tone={r.tone} hint={r.detail}>
+            {r.label}
+          </Status>
         );
       },
     ),
-    col.custom(
-      { id: "by", header: t("instance.updates.by", "Started by"), size: 168, priority: 2 },
-      (j: UpdateJobView) =>
-        j.automatic ? t("instance.updates.automatically", "Automatically") : (j.started_by?.name ?? t("instance.updates.deletedUser", "Deleted user")),
-      (name: string) => <Text truncate>{name}</Text>,
-    ),
+    col.custom({ id: "by", header: t("instance.updates.by", "Started by"), size: 168, priority: 2 }, startedBy, (name: string) => <Text truncate>{name}</Text>),
   ].map((c) => ({ ...c, enableSorting: false }));
+  // A phone's row says when and by whom under the versions, the result stands at its end.
+  const columns = phone ? all.filter((c) => c.id === "versions" || c.id === "result") : all;
   return (
     <Section
       spacing="settings"
@@ -591,6 +597,7 @@ function History() {
         aria-label={t("instance.updates.history", "History")}
         data={rows}
         columns={columns}
+        listOnPhone
         getRowId={(r) => r.id}
         density="comfortable"
         loading={jobs.isPending}
@@ -601,6 +608,7 @@ function History() {
         onLoadMore={() => void jobs.fetchNextPage()}
         empty={
           <Empty
+            size="compact"
             title={t("instance.updates.noHistory", "No updates yet")}
             description={t("instance.updates.noHistoryHint", "Each update the updater installs shows up here, with how it ended.")}
           />

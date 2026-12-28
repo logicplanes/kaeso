@@ -7,6 +7,7 @@ import { cn } from "../../utils/cn.js";
 import { dateFormatter, formatTimeZone } from "../../format/index.js";
 import { useUtcWhileHydrating } from "../../hooks/use-utc-while-hydrating.js";
 import { useCompact } from "../../hooks/use-compact.js";
+import { useRaised } from "../../utils/inset.js";
 import { useLocale, useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import {
@@ -19,7 +20,6 @@ import {
   placeTimeLabels,
   liveLine,
   seriesColors,
-  readableTicks,
   tickLabel,
   useChartKeys,
   useChartPointer,
@@ -28,11 +28,10 @@ import {
   PLOT,
   useSize,
   useTweened,
-  wholeTicks,
   type ChartState,
 } from "./core.js";
 import { DOTS } from "./tooltip.js";
-import { axisRoom, finite, onlyZero, hasPoints, valueExtent } from "./domain.js";
+import { axisRoom, hasPoints, valueAxis } from "./domain.js";
 import { wallClock, wallDay, zoneTicks, type WallClock } from "./time-axis.js";
 
 export const KAESO_TIMESERIES_CHART_VARIANTS = {
@@ -99,8 +98,8 @@ function tickFormat(locale: string, span: number, timeZone: string | undefined, 
 }
 
 const INSIDE_DATES = 3;
-// The page's colour around the letters, so a value reads where the line passes under it.
-const GROUND = { stroke: "var(--k-bg-panel)", strokeWidth: 6, strokeLinejoin: "round", paintOrder: "stroke" } as const;
+// A line stops this far before the letters written on it.
+const CLEAR = { fill: "black", stroke: "black", strokeWidth: 6, strokeLinejoin: "round" } as const;
 
 /** Three or four points at even steps back from the newest. */
 function fewDates(count: number): number[] {
@@ -172,6 +171,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const { formatNumber, formatPercent, formatTokens } = useFormatters();
   const locale = useLocale();
   const phone = useCompact();
+  const ground = useRaised() && !phone ? "var(--k-bg-raised)" : "var(--k-bg-panel)";
   const utcWhileHydrating = useUtcWhileHydrating();
   const format = formatValue ?? ((v: number) => formatNumber(v));
   const [box, size] = useSize<HTMLDivElement>();
@@ -190,25 +190,26 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const top = inside ? INSIDE_TOP : PLOT.top;
   const stackSums = (sign: number) =>
     times.map((_, ti) => visible.reduce((a, s) => a + (Number.isFinite(s.points[ti]?.v) && (s.points[ti]?.v ?? 0) * sign > 0 ? s.points[ti]!.v : 0), 0));
-  const extent = valueExtent(stacked ? [...stackSums(1), ...stackSums(-1)] : flatValues, threshold ? [threshold.value] : []);
-  const axis = scaleLinear().domain(extent).nice(4);
-  const [niceLo = 0, niceHi = 1] = axis.domain();
+  const {
+    lo: niceLo,
+    hi: niceHi,
+    ticks,
+  } = valueAxis(
+    [...(stacked ? [...stackSums(1), ...stackSums(-1)] : flatValues), ...(threshold ? [threshold.value] : [])],
+    axisLabel,
+    height - top - PLOT.bottom,
+  );
+  const yTicks = empty ? [] : ticks;
   const drawn = useTweened([...flatValues.map((v) => (Number.isFinite(v) ? v : 0)), niceLo, niceHi], !!state.loading);
   const lo = drawn[drawn.length - 2] ?? niceLo;
   const hi = drawn[drawn.length - 1] ?? niceHi;
-  const yTicks = empty
-    ? []
-    : onlyZero(flatValues)
-      ? [0]
-      : wholeTicks(readableTicks(axis, axisLabel, extent[0] < 0 ? 4 : 3, height - top - PLOT.bottom), finite(flatValues));
   const inView = (v: number) => v >= Math.min(lo, hi) - 1e-9 && v <= Math.max(lo, hi) + 1e-9;
   const M = { top, right: inside ? 0 : axisRoom(yTicks.map(axisLabel), { max: size.width ? size.width * 0.4 : Infinity }), bottom: PLOT.bottom, left: 0 };
   const w = Math.max(0, size.width - M.left - M.right);
   const h = Math.max(0, height - M.top - M.bottom);
-  axis.range([h, 0]);
   const offsets = visible.map((_, si) => visible.slice(0, si).reduce((a, s) => a + s.points.length, 0));
   const values = visible.map((s, si) => s.points.map((p, pi) => (Number.isFinite(p.v) ? (drawn[offsets[si]! + pi] ?? 0) : NaN)));
-  const yScale = axis.copy().domain([lo, hi === lo ? lo + 1 : hi]);
+  const yScale = scaleLinear([lo, hi === lo ? lo + 1 : hi], [h, 0]);
   const y = (v: number) => yScale(v);
   const zero = Math.round(Math.max(0, Math.min(h, y(0))));
   const t0 = d3min(times) ?? new Date(0);
@@ -263,13 +264,14 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const dashedLast = !!(partial?.last || partial?.ongoing) && last >= 1;
   const cutStart = dashedFirst ? Math.round(at(1)) : -M.left;
   const cutEnd = dashedLast ? Math.round(at(last - 1)) : w + M.right;
+  const cleared = !empty && (inside || threshold) ? { mask: `url(#${gid}-clear)` } : {};
   const partialLine = (stroke: React.SVGProps<SVGPathElement>) => {
-    if (!dashedFirst && !dashedLast) return <path {...stroke} />;
+    if (!dashedFirst && !dashedLast) return <path {...stroke} {...cleared} />;
     return (
-      <>
+      <g {...cleared}>
         <path {...stroke} clipPath={`url(#${gid}-whole)`} />
         <path {...stroke} clipPath={`url(#${gid}-partial)`} strokeDasharray="4 4" data-partial="" />
-      </>
+      </g>
     );
   };
   const lineGen = d3line<number>()
@@ -303,6 +305,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
       ),
     [series],
   );
+  const shape = kind === "line" || series.some((s) => s.dashed) ? "line" : "square";
   const color = (s: TimeSeries) => s.color ?? palette.get(s.id)!;
   const bis = bisector((d: Date) => d.getTime()).center;
   const pointer = useChartPointer(() => setHover(null));
@@ -356,6 +359,9 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
       } as { id: string; label: ReactNode; color: string; value: ReactNode; share?: ReactNode | undefined; dotted?: boolean | undefined };
     });
 
+  const limitY = threshold && !empty ? Math.round(y(threshold.value)) : -1;
+  const limitAt = limitY >= 0 && limitY <= h ? limitY : null;
+
   return (
     <div ref={ref} className={cn("min-w-0", className)}>
       <ChartFrame
@@ -371,9 +377,9 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
         legend={
           !hideLegend && series.length > 1 ? (
             <Legend
-              items={series.map((s) => ({ id: s.id, label: s.label, color: color(s) }))}
+              items={series.map((s) => ({ id: s.id, label: s.label, color: color(s), dotted: s.dashed }))}
               hidden={hidden}
-              shape={kind === "line" ? "line" : "square"}
+              shape={shape}
               onToggle={(id) => {
                 const n = new Set(hidden);
                 if (n.has(id)) n.delete(id);
@@ -396,6 +402,12 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                   <mask id={`${gid}-read`} maskUnits="userSpaceOnUse" x={-M.left - 4} y={-M.top} width={size.width + 8} height={height}>
                     <rect x={-M.left - 4} y={-M.top} width={activeX + 4} height={height} fill="white" />
                     <rect x={activeX - M.left} y={-M.top} width={Math.max(0, size.width - activeX + 4)} height={height} fill="white" fillOpacity={0.35} />
+                  </mask>
+                )}
+                {"mask" in cleared && (
+                  <mask id={`${gid}-clear`} maskUnits="userSpaceOnUse" x={-4} y={-M.top} width={size.width + 8} height={height}>
+                    <rect x={-4} y={-M.top} width={size.width + 8} height={height} fill="white" />
+                    <use href={`#${gid}-written`} {...CLEAR} />
                   </mask>
                 )}
                 {(dashedFirst || dashedLast) && (
@@ -457,7 +469,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                           <g key={si} opacity={focus && focus !== s.id ? 0.3 : 1} className="opacity-motion chart-color-motion">
                             {kind === "area" && !s.dashed && <path d={areaGen(values[si] ?? []) ?? ""} fill={`url(#${gid}-s${si})`} />}
                             {s.dashed ? (
-                              <path d={lineGen(values[si] ?? []) ?? ""} fill="none" stroke={color(s)} {...DOTS} data-compare="" />
+                              <path d={lineGen(values[si] ?? []) ?? ""} fill="none" stroke={color(s)} {...DOTS} {...cleared} data-compare="" />
                             ) : (
                               partialLine({
                                 d: lineGen(values[si] ?? []) ?? "",
@@ -474,29 +486,32 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                           </g>
                         ))}
                 </g>
-                {inside &&
-                  yTicks.map(
-                    (tick) =>
-                      tick !== 0 && (
-                        <text
-                          key={tick}
-                          x={0}
-                          y={Math.round(y(tick)) - 6}
-                          opacity={inView(tick) ? 1 : 0}
-                          className="opacity-motion"
-                          {...AXIS.label}
-                          {...GROUND}
-                        >
-                          {axisLabel(tick)}
+                {limitAt !== null && <line x2={w} y1={limitAt + 0.5} y2={limitAt + 0.5} stroke="currentColor" strokeWidth={1} data-threshold="" />}
+                {"mask" in cleared && (
+                  <g fill="currentColor">
+                    <g id={`${gid}-written`}>
+                      {inside &&
+                        yTicks.map(
+                          (tick) =>
+                            tick !== 0 && (
+                              <text
+                                key={tick}
+                                y={Math.round(y(tick)) - 6}
+                                opacity={inView(tick) ? 1 : 0}
+                                className="opacity-motion"
+                                {...AXIS.label}
+                                fill="inherit"
+                              >
+                                {axisLabel(tick)}
+                              </text>
+                            ),
+                        )}
+                      {threshold && limitAt !== null && (
+                        <text x={inside ? w : 0} y={limitAt - 6} textAnchor={inside ? "end" : "start"} {...AXIS.label} fill="inherit">
+                          {threshold.label}
                         </text>
-                      ),
-                  )}
-                {threshold && y(threshold.value) >= 0 && y(threshold.value) <= h && (
-                  <g transform={`translate(0,${Math.round(y(threshold.value)) + 0.5})`}>
-                    <line x2={w} stroke="var(--k-danger)" strokeDasharray="4 4" strokeWidth={1} />
-                    <text x={0} dy={-6} fill="var(--k-danger-text)" fontSize={12} fontWeight={500}>
-                      {threshold.label}
-                    </text>
+                      )}
+                    </g>
                   </g>
                 )}
                 {active === null && !stacked && !blank && (
@@ -507,8 +522,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                       const spot = { cx: Math.round(at(end)), cy: clampY(y(values[si]![end]!)) };
                       return (
                         <g key={s.id} opacity={focus && focus !== s.id ? 0.3 : 1} className="opacity-motion">
-                          <circle {...spot} r={8} fill={color(s)} fillOpacity={0.16} />
-                          <circle {...spot} r={3.5} fill={color(s)} stroke="var(--k-bg-panel)" strokeWidth={1.5} />
+                          <circle {...spot} r={4} fill={color(s)} stroke={ground} strokeWidth={2} />
                         </g>
                       );
                     })}
@@ -518,21 +532,22 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                   <g aria-hidden>
                     <line x1={activeX - M.left + 0.5} x2={activeX - M.left + 0.5} y2={h} {...AXIS.grid} stroke="var(--k-line-strong)" />
                     {!stacked &&
-                      visible.map((s, si) =>
-                        Number.isFinite(values[si]?.[active]) ? (
-                          <g key={s.id}>
-                            {!s.dashed && <circle cx={activeX - M.left} cy={clampY(y(values[si]![active]!))} r={10} fill={color(s)} fillOpacity={0.16} />}
+                      // The comparison first, so where two points meet, the period one reads stands on top.
+                      [...visible.entries()]
+                        .sort(([, a], [, b]) => Number(!!b.dashed) - Number(!!a.dashed))
+                        .map(([si, s]) =>
+                          Number.isFinite(values[si]?.[active]) ? (
                             <circle
+                              key={s.id}
                               cx={activeX - M.left}
                               cy={clampY(y(values[si]![active]!))}
-                              r={4}
+                              r={s.dashed ? 3.5 : 4.5}
                               fill={color(s)}
-                              stroke="var(--k-bg-panel)"
+                              stroke={ground}
                               strokeWidth={2}
                             />
-                          </g>
-                        ) : null,
-                      )}
+                          ) : null,
+                        )}
                   </g>
                 )}
                 <rect width={w} height={h} fill="transparent" {...pointer(onMove)} />
@@ -540,15 +555,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
             </svg>
           )}
           {active !== null && times[active] && (
-            <ChartTooltip
-              x={activeX}
-              y={activeY}
-              width={size.width}
-              visible
-              heading={headingFormat(active)}
-              rows={rowsFor(active)}
-              shape={kind === "line" || series.some((s) => s.dashed) ? "line" : "square"}
-            />
+            <ChartTooltip x={activeX} y={activeY} width={size.width} visible over heading={headingFormat(active)} rows={rowsFor(active)} shape={shape} />
           )}
           <ChartLive>
             {keys.index !== null && active !== null && times[keys.index] ? liveLine(headingFormat(keys.index), rowsFor(keys.index), t) : null}

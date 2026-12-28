@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { keyLogFilter } from "~/features/project/sources/names";
 import {
   BarChart,
@@ -198,24 +197,15 @@ export function DayContext({
   height: number;
 } & Pick<BarChartProps, "view">) {
   const days = context.days;
-  const last = days.length - 1;
   return (
     <BarChart
       aria-label={m.label()}
       categories={days.map((d) => dayLabel(d.day))}
       dates={days.map((d) => d.day)}
-      series={[
-        {
-          id: "earlier",
-          label: t("kaeso.overview.earlierDays", "Earlier days"),
-          color: "var(--k-fill-3)",
-          values: days.map((d, i) => (i === last ? 0 : m.of(d.row))),
-        },
-        { id: "today", label: dayLabel(o.to), color: m.color, values: days.map((d, i) => (i === last ? m.of(d.row) : 0)) },
-      ]}
-      layout="stacked"
+      series={[{ id: metric, label: m.label(), color: m.color, values: days.map((d) => m.of(d.row)) }]}
+      emphasized={days.length - 1}
+      partial={{ ongoing: o.live }}
       {...look}
-      shares={false}
       height={height}
       formatValue={(v) => m.format(v, o.money)}
       loading={context.query.isPending}
@@ -257,7 +247,7 @@ function entityLabel(o: Overview, dim: Ranked, { key, name: kpmrName }: UsageRow
     );
   }
   const { name, waits } = o.keyLabelled(key);
-  return waits ? <NameOnItsWay /> : <span className="min-w-0 truncate">{name}</span>;
+  return waits ? <NameOnItsWay /> : name;
 }
 
 /** The rows of one grouping, largest first by the metric, each with its share and its change against the period before. */
@@ -273,6 +263,7 @@ export function rank(
   const rows = [...(q?.data ?? [])].filter((r) => m.rank(r) > 0).sort((a, b) => m.rank(b) - m.rank(a));
   const total = rows.reduce((a, r) => a + m.rank(r), 0) || 1;
   const shares = wholeShares(rows.map(m.rank));
+  const href = rowHref(o, dim, metric === "errors");
   return {
     loading: !q || q.isPending || o.namesLoading,
     failed: !!q?.isError,
@@ -287,19 +278,19 @@ export function rank(
       secondary: metric === "errors" ? formatRate(r.errors / r.requests) : shares[i],
       change: changes?.of(metric, r),
       share: m.rank(r) / total,
+      href: href?.(r.key),
     })),
   };
 }
 
 /** Where a row of a grouping leads: the project itself, or the request logs of the period with the row's filter. */
-export function useOpenRow(o: Overview, dim: Ranked, failed: boolean): ((id: string) => void) | undefined {
-  const navigate = useNavigate();
-  if (dim === "project") return (id) => void navigate({ href: projectPath(o.org, id) });
+function rowHref(o: Overview, dim: Ranked, failed: boolean): ((id: string) => string) | undefined {
+  if (dim === "project") return (id) => projectPath(o.org, id);
   if (!o.project || !o.showErrors) return undefined;
   const logs = `${projectPath(o.org, o.project)}/logs`;
   const filter = (id: string) => {
     const [provider = "", ...model] = id.split("/");
     return new URLSearchParams(dim === "model" ? { model: model.join("/"), provider } : keyLogFilter(id)).toString();
   };
-  return (id) => void navigate({ href: `${logs}?${filter(id)}${failed ? "&failed=true" : ""}&${logsRange(o)}` });
+  return (id) => `${logs}?${filter(id)}${failed ? "&failed=true" : ""}&${logsRange(o)}`;
 }

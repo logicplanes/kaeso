@@ -16,7 +16,7 @@ export const ORG_AREA_PAGES: OrgAreaPage[] = [
   { id: "analytics", label: () => t("shell.page.analytics", "Analytics"), icon: icons.usage, path: "analytics", right: "usage.org.view", subpages: true },
   { id: "projects", label: () => t("common.projects", "Projects"), icon: icons.project, path: "projects", right: "org.view" },
   { id: "providers", label: () => t("shell.page.providers", "Providers"), icon: icons.provider, path: "providers", right: "provider_credentials.view" },
-  { id: "mcp-servers", label: () => t("shell.page.mcpServers", "MCP servers"), icon: icons.instance, path: "mcp-servers", right: "mcp_servers.view" },
+  { id: "mcp-servers", label: () => t("shell.page.mcpServers", "MCP servers"), icon: icons.mcpServer, path: "mcp-servers", right: "mcp_servers.view" },
 ];
 
 /**
@@ -86,17 +86,17 @@ export const PROJECT_PAGES: ProjectPage[] = [
   {
     id: "playground",
     label: () => t("shell.page.playground", "Playground"),
-    icon: icons.code,
+    icon: icons.playground,
     path: "playground",
     right: "playground.use",
     key: "y",
     group: "use",
   },
   // Datasets are a tab of Evals, so the entry shows to whoever may see datasets; the runs tab needs `evals.view` too.
-  { id: "evals", label: () => t("shell.page.evals", "Evals"), icon: icons.success, path: "evals", right: "datasets.view", key: "j", group: "use" },
+  { id: "evals", label: () => t("shell.page.evals", "Evals"), icon: icons.evals, path: "evals", right: "datasets.view", key: "j", group: "use" },
   { id: "keys", label: () => t("shell.page.apiKeys", "API keys"), icon: icons.key, path: "keys", right: "keys.all.view", key: "k", group: "gateway" },
   { id: "models", label: () => t("common.models", "Models"), icon: icons.model, path: "models", right: "models.view", key: "m", group: "gateway" },
-  { id: "prompts", label: () => t("shell.page.prompts", "Prompts"), icon: icons.pdf, path: "prompts", right: "prompts.view", key: "n", group: "gateway" },
+  { id: "prompts", label: () => t("shell.page.prompts", "Prompts"), icon: icons.prompt, path: "prompts", right: "prompts.view", key: "n", group: "gateway" },
   { id: "tools", label: () => t("shell.page.tools", "Tools"), icon: icons.tools, path: "tools", right: "tools.view", key: "t", group: "gateway" },
   { id: "sources", label: () => t("shell.page.sources", "Sources"), icon: icons.source, path: "sources", right: "sources.view", key: "r", group: "gateway" },
   { id: "limits", label: () => t("shell.page.limits", "Limits"), icon: icons.limit, path: "limits", right: "limits.view", key: "i", group: "gateway" },

@@ -24,6 +24,7 @@ export interface HeadingProps extends HTMLAttributes<HTMLHeadingElement> {
   balance?: boolean | undefined;
 }
 
+/** @deprecated The next minor release removes it; `<Text as="h2" variant="title-sm">`. */
 export const Heading = forwardRef<HTMLHeadingElement, HeadingProps>(function Heading(
   { size = KAESO_HEADING_DEFAULT_VARIANTS.size, level, balance = true, className, ...props },
   ref,

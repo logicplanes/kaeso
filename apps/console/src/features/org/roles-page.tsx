@@ -1,13 +1,15 @@
-import { Badge, Empty, List, Section } from "@logicplanes/kaeso-ui";
+import { Badge, Empty, List, Section, Text } from "@logicplanes/kaeso-ui";
 import type { RoleView } from "~/api/generated/types";
 import { t } from "~/i18n";
 import { roleSize, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { INSIDE_REACH, Reach } from "~/shell/on-press";
+import { usePhone } from "~/shell/use-phone";
 import { RoleDialog } from "./member-parts";
 import { draftFrom, type RoleDraft } from "./role-draft";
 import { RoleBody, RoleSheet } from "./role-sheet";
 import { PageSection } from "~/shell/settings-page";
 
+const rightsOf = (r: RoleView) => (r.scope === "org" && r.id === "owner" ? t("org.roles.everyRight", "Every right") : roleSize(r));
 const held = (count: number) => (count ? t("org.roles.heldBy", "Held by {count}", { count }) : t("org.roles.nobodyYet", "Nobody yet"));
 
 export function RolesPanel({
@@ -25,19 +27,24 @@ export function RolesPanel({
 }) {
   const roles = useRoles(org);
   const open = onRole;
+  const phone = usePhone();
   const rows = (list: RoleView[]) =>
     list.map((r) => ({
       id: `${r.scope}:${r.id}`,
       textValue: r.name,
       title: r.name,
       subtitle: r.description,
-      meta: (
+      meta: (!phone || r.kind === "custom") && (
         <>
           {r.kind === "custom" && <Badge>{t("org.roles.custom", "Custom")}</Badge>}
-          <Badge tone="outline">{r.scope === "org" && r.id === "owner" ? t("org.roles.everyRight", "Every right") : roleSize(r)}</Badge>
+          {!phone && (
+            <Text variant="small" tone="secondary" tabular>
+              {rightsOf(r)}
+            </Text>
+          )}
         </>
       ),
-      date: held(r.holders),
+      date: phone ? `${rightsOf(r)}\u00a0· ${held(r.holders)}` : held(r.holders),
     }));
 
   return (
@@ -54,6 +61,7 @@ export function RolesPanel({
             items={rows(rolesOfScope(roles ?? [], "org"))}
             loading={!roles}
             wrapSubtitle
+            activeRowId={role}
             onOpen={(item) => open(item.id)}
           />
         </Reach>
@@ -72,6 +80,7 @@ export function RolesPanel({
               aria-label={t("org.roles.projectRoles", "Project roles")}
               items={rows(rolesOfScope(roles, "project"))}
               wrapSubtitle
+              activeRowId={role}
               onOpen={(item) => open(item.id)}
               empty={<Empty title={t("org.roles.noProjectRoles", "No project roles")} />}
             />

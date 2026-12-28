@@ -1,22 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  AppFrame,
-  Badge,
-  Button,
-  DataTable,
-  DialogScope,
-  Empty,
-  Link,
-  List,
-  Status,
-  Text,
-  Tooltip,
-  col,
-  icons,
-  type ListItemData,
-} from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, DataTable, DialogScope, Empty, Link, List, Status, Text, col, icons, type ListItemData } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { McpServerView, ProjectView } from "~/api/generated/types";
@@ -27,7 +12,7 @@ import { useOrgRights } from "~/auth/session";
 import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { AddServerDialog } from "~/kaeso/mcp-server-dialog";
-import { connectionWord, hostOf, statusWord } from "~/kaeso/mcp-servers";
+import { connectionWord, hostOf, statusWord, type Word } from "~/kaeso/mcp-servers";
 import { usePageCreateAction } from "~/shell/create-action";
 import { OrgHeader } from "~/shell/org-header";
 import { usePhone } from "~/shell/use-phone";
@@ -64,14 +49,18 @@ function phoneRow(s: McpServerView): ListItemData {
     meta: (
       <>
         {s.tools.changed > 0 && <Badge tone="warning">{t("orgHome.mcp.changedCount", "{count} changed", { count: s.tools.changed })}</Badge>}
-        <Status tone={connection.tone}>{connection.label}</Status>
+        <Status tone={connection.tone} size="sm">
+          {connection.label}
+        </Status>
       </>
     ),
     date:
       s.status === "ok" ? (
         t("orgHome.mcp.toolCount", "{count, plural, one {# tool} other {# tools}}", { count: s.tools.total })
       ) : (
-        <Status tone={checked.tone}>{checked.label}</Status>
+        <Status tone={checked.tone} size="sm">
+          {checked.label}
+        </Status>
       ),
   };
 }
@@ -119,7 +108,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           ),
         ),
         col.custom(
-          { id: "handle", header: t("orgHome.mcp.handle", "Handle"), size: 192, priority: 2 },
+          { id: "handle", header: t("orgHome.mcp.handle", "Handle"), size: 160, priority: 2 },
           (s: McpServerView) => s.handle,
           (handle: string) => (
             <Text variant="small" mono truncate>
@@ -127,7 +116,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
             </Text>
           ),
         ),
-        col.status(
+        col.custom(
           {
             id: "connection",
             header: t("orgHome.mcp.connection", "Connection"),
@@ -138,12 +127,17 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
               columnWidth(
                 t("orgHome.mcp.connection", "Connection"),
                 list.map((s) => connectionWord(s).label),
-                { min: 120, max: 208 },
-              ) + 8,
+                { min: 112, max: 208 },
+              ) + 16,
             ),
             priority: 1,
           },
           (s: McpServerView) => connectionWord(s),
+          (word: Word) => (
+            <Status tone={word.tone} size="sm">
+              {word.label}
+            </Status>
+          ),
         ),
         col.custom(
           { id: "tools", header: t("orgHome.mcp.tools", "Tools"), size: 136, priority: 2 },
@@ -158,15 +152,13 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           ),
         ),
         col.custom(
-          { id: "projects", header: t("common.projects", "Projects"), size: 184, priority: 3 },
+          { id: "projects", header: t("common.projects", "Projects"), size: 208, minWidth: 184, priority: 3, grow: true },
           (s: McpServerView) => s,
           (s: McpServerView) =>
             s.projects.length ? (
-              <Tooltip content={projectNames(s, all)}>
-                <Text variant="small" tone="secondary" truncate>
-                  {projectNames(s, all)}
-                </Text>
-              </Tooltip>
+              <Text variant="small" tone="secondary" truncate>
+                {projectNames(s, all)}
+              </Text>
             ) : (
               <Text variant="small" tone="tertiary">
                 {t("orgHome.noProject", "No project")}
@@ -174,7 +166,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
             ),
         ),
         col.custom(
-          { id: "checked", header: t("orgHome.mcp.checked", "Checked"), size: 160, priority: 2 },
+          { id: "checked", header: t("orgHome.mcp.checked", "Checked"), size: 168, priority: 2 },
           (s: McpServerView) => s,
           (s: McpServerView) => {
             const word = statusWord(s.status);
@@ -184,8 +176,11 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
                   {formatRelative(s.last_checked_at)}
                 </Text>
               );
-            const shown = <Status tone={word.tone}>{word.label}</Status>;
-            return s.last_error ? <Tooltip content={s.last_error}>{shown}</Tooltip> : shown;
+            return (
+              <Status tone={word.tone} size="sm" hint={s.last_error}>
+                {word.label}
+              </Status>
+            );
           },
         ),
       ].map((c) => ({ ...c, enableSorting: false })),
@@ -200,7 +195,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
       actions={
         <>
           {canManage && (
-            <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+            <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
               {t("orgHome.mcp.addFirst", "Add a server")}
             </Button>
           )}
@@ -229,7 +224,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
       />
       <AppFrame.Body padding="list">
         {!canView ? (
-          <Empty icon={icons.instance} title={t("orgHome.mcp.hidden", "You can't see the MCP servers here")} description={needs("mcp_servers.view")} />
+          <Empty icon={icons.mcpServer} title={t("orgHome.mcp.hidden", "You can't see the MCP servers here")} description={needs("mcp_servers.view")} />
         ) : phone && !failed ? (
           <List
             aria-label={t("orgHome.mcp.title", "MCP servers")}

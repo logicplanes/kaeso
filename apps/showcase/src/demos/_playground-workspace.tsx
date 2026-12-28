@@ -44,7 +44,7 @@ export interface Column {
 
 const modelOf = (value: string) => playgroundModels.find((m) => m.value === value) ?? playgroundModels[0]!;
 const answerOf = (model: string, turn: number) => {
-  const list = answers[model] ?? answers["gpt-5"]!;
+  const list = answers[model] ?? answers["gpt-6.2-sol"]!;
   return list[turn] ?? list[0]!;
 };
 
@@ -114,10 +114,10 @@ function useFakeGateway(setColumns: (f: (c: Column[]) => Column[]) => void) {
       const history = col.thread.slice(0, -1).reduce((n, e) => n + tokensOf(e.prompt) + (e.response.metrics.output ?? 0), 0);
       const input = 64 + history + tokensOf(col.thread[col.thread.length - 1]?.prompt ?? "");
       const step = (fn: () => void, ms: number) => timers.current.set(col.id, setTimeout(fn, ms));
-      if (model.value === "claude-haiku-4-5" && !limited.current.has(col.id)) {
+      if (model.value === "claude-haiku-5-5" && !limited.current.has(col.id)) {
         limited.current.add(col.id);
         step(() => {
-          patch(col.id, (r) => ({ ...r, status: "error", error: "The project allows 60 requests a minute to Claude Haiku 4.5. Try again in 20 seconds." }));
+          patch(col.id, (r) => ({ ...r, status: "error", error: "The project allows 60 requests a minute to Claude Haiku 5.5. Try again in 20 seconds." }));
         }, 420);
         return;
       }
@@ -205,7 +205,7 @@ export function PlaygroundWorkspace({ initial, initialPrompt = "" }: { initial: 
   };
   const add = () => {
     const used = new Set(columns.map((c) => c.model));
-    const model = playgroundModels.find((m) => !used.has(m.value))?.value ?? "gpt-5";
+    const model = playgroundModels.find((m) => !used.has(m.value))?.value ?? "gpt-6.2-sol";
     setColumns((cs) => [...cs, { id: `col_${next.current++}`, model, thread: [] }]);
   };
   const reasons = columns.some((c) => modelOf(c.model).reasoning);

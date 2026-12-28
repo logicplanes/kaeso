@@ -15,7 +15,7 @@ export const meta = {
   keyboard: [["Tab", "Reaches each column's thread, which scrolls with the arrow keys"]],
   a11y: [
     "The grid is a named group; each column is a region named after its model, and its thread a region of its own.",
-    "On a phone, or when the columns don't fit, Previous column and Next column move between columns, and “Claude Sonnet 4.5, 2 of 3” is announced.",
+    "On a phone, or when the columns don't fit, Previous column and Next column move between columns, and “Claude Sonnet 5.6, 2 of 3” is announced.",
     "Adding a column moves the focus to its header; removing one moves it to the column that takes its place.",
     "A thread stays at its end while a response grows, unless the person scrolled up to read.",
   ],
@@ -24,7 +24,7 @@ export const examples = [
   {
     id: "workspace",
     title: "Compare models",
-    description: "Send a prompt to all columns: responses stream in, reasoning first. Add Claude Haiku 4.5 to see a rate-limit error and Retry.",
+    description: "Send a prompt to all columns: responses stream in, reasoning first. Add Claude Haiku 5.5 to see a rate-limit error and Retry.",
     fn: "Workspace",
     minHeight: 760,
   },
@@ -87,15 +87,15 @@ function Columns({ columns, height = 400, divider }: { columns: Column[]; height
 export function Workspace() {
   return (
     <div className="h-720 w-full overflow-hidden rounded-well shadow-ring">
-      <PlaygroundWorkspace initial={answered(["gpt-5", "claude-sonnet-4-5", "gpt-5-mini"], 1)} />
+      <PlaygroundWorkspace initial={answered(["gpt-6.2-sol", "claude-sonnet-5-6", "gpt-6-luna"], 1)} />
     </div>
   );
 }
 export function Two() {
-  return <Columns columns={answered(["gpt-5", "claude-sonnet-4-5"], 1)} />;
+  return <Columns columns={answered(["gpt-6.2-sol", "claude-sonnet-5-6"], 1)} />;
 }
 export function States() {
-  const streaming = answered(["gpt-5", "claude-sonnet-4-5", "gpt-5-mini"], 1).map((c, i) => {
+  const streaming = answered(["gpt-6.2-sol", "claude-sonnet-5-6", "gpt-6-luna"], 1).map((c, i) => {
     const e = c.thread[0]!;
     const r = e.response;
     const response =
@@ -106,7 +106,7 @@ export function States() {
           : { status: "pending" as const, text: "", reasoning: "", metrics: {} };
     return { ...c, thread: [{ prompt: e.prompt, response }] };
   });
-  const failed = answered(["gpt-5", "claude-haiku-4-5"], 1).map((c, i) =>
+  const failed = answered(["gpt-6.2-sol", "claude-haiku-5-5"], 1).map((c, i) =>
     i === 1
       ? {
           ...c,
@@ -117,7 +117,7 @@ export function States() {
                 status: "error" as const,
                 text: "",
                 reasoning: "",
-                error: "The project allows 60 requests a minute to Claude Haiku 4.5. Try again in 20 seconds.",
+                error: "The project allows 60 requests a minute to Claude Haiku 5.5. Try again in 20 seconds.",
                 metrics: {},
               },
             },
@@ -125,7 +125,7 @@ export function States() {
         }
       : c,
   );
-  const four = ["gpt-5", "claude-sonnet-4-5", "gpt-5-mini", "claude-haiku-4-5"];
+  const four = ["gpt-6.2-sol", "claude-sonnet-5-6", "gpt-6-luna", "claude-haiku-5-5"];
   return (
     <div className="flex w-640 flex-col">
       <StateSection title="One column">
@@ -144,13 +144,13 @@ export function States() {
         <Columns columns={failed} height={360} />
       </StateSection>
       <StateSection title="A follow-up">
-        <Columns columns={answered(["gpt-5", "claude-sonnet-4-5"], 2)} height={560} />
+        <Columns columns={answered(["gpt-6.2-sol", "claude-sonnet-5-6"], 2)} height={560} />
       </StateSection>
       <StateSection title="Empty columns">
-        <Columns columns={answered(["gpt-5", "claude-haiku-4-5"], 0)} height={240} />
+        <Columns columns={answered(["gpt-6.2-sol", "claude-haiku-5-5"], 0)} height={240} />
       </StateSection>
       <StateSection title="No divider">
-        <Columns columns={answered(["gpt-5", "claude-sonnet-4-5"], 1)} height={320} divider="none" />
+        <Columns columns={answered(["gpt-6.2-sol", "claude-sonnet-5-6"], 1)} height={320} divider="none" />
       </StateSection>
     </div>
   );

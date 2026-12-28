@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { Sheet } from "./sheet.js";
@@ -184,7 +184,7 @@ describe("Sheet", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("from the bottom, watches its header, rows and footer so a change of height grows it upwards smoothly; from the side, watches nothing", async () => {
+  it("from the bottom, watches its header, rows and footer so a change of height grows it upwards smoothly; from the side, only what scrolls", async () => {
     const watched: Element[] = [];
     vi.stubGlobal(
       "ResizeObserver",
@@ -202,7 +202,8 @@ describe("Sheet", () => {
         <p>Language</p>
       </Sheet>,
     );
-    expect(watched.filter((el) => !el.closest("button")).map((el) => el.textContent)).toEqual(["Menu", "Theme", "Language", "Done"]);
+    const parts = () => new Set(watched.filter((el) => !el.closest("button")).map((el) => el.textContent));
+    expect(parts()).toEqual(new Set(["Theme", "Language", "Menu", "Done"]));
     unmount();
     watched.length = 0;
     render(
@@ -210,7 +211,7 @@ describe("Sheet", () => {
         <p>Details</p>
       </Sheet>,
     );
-    expect(watched).toEqual([]);
+    expect(parts()).toEqual(new Set(["Details"]));
     vi.unstubAllGlobals();
   });
 
@@ -242,7 +243,7 @@ describe("Sheet beside an app's rail", () => {
     expect(await screen.findByRole("dialog", { name: "Request" })).toHaveClass("sheet-beside-rail", "sheet-limits-x");
     const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
     expect(css).toMatch(/@utility sheet-beside-rail \{\s+--k-sheet-start: var\(--k-rail-width\);/);
-    expect(css).toMatch(/@utility sheet-limits-x \{\s+max-width: calc\(100vw - var\(--k-sheet-start, 8px\) - 8px\);/);
+    expect(css).toMatch(/@utility sheet-limits-x \{\s+max-width: min\(var\(--k-sheet-most, 100vw\), 100vw - var\(--k-sheet-start, 8px\) - 8px\);/);
   });
 
   it("has a phone's screen to itself, which has no rail", async () => {
@@ -273,7 +274,137 @@ describe("Sheet's hairlines", () => {
   });
 });
 
+describe("Sheet filled by its content", () => {
+  const observers = new Set<{ run: () => void; seen: Set<Element> }>();
+  afterEach(() => {
+    observers.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("draws the line over its footer as soon as what loads after it has opened is longer than the sheet", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        me: { run: () => void; seen: Set<Element> };
+        constructor(run: () => void) {
+          this.me = { run, seen: new Set() };
+          observers.add(this.me);
+        }
+        observe(el: Element) {
+          this.me.seen.add(el);
+        }
+        unobserve(el: Element) {
+          this.me.seen.delete(el);
+        }
+        disconnect() {
+          this.me.seen.clear();
+        }
+      },
+    );
+    function Rights() {
+      const [there, setThere] = useState(false);
+      return there ? <p>View project</p> : <Button onClick={() => setThere(true)}>Load</Button>;
+    }
+    const { container } = render(
+      <Sheet inline title="Support lead" footer={<Button variant="primary">Save role</Button>}>
+        <Rights />
+      </Sheet>,
+    );
+    const footer = container.querySelector<HTMLElement>("[data-sheet-footer]")!;
+    const body = container.querySelector<HTMLElement>("[data-dialog-body]")!;
+    await userEvent.click(screen.getByRole("button", { name: "Load" }));
+    const rights = screen.getByText("View project");
+    Object.defineProperty(body, "scrollHeight", { configurable: true, value: 900 });
+    Object.defineProperty(body, "clientHeight", { configurable: true, value: 400 });
+    await waitFor(() => expect([...observers].some((o) => o.seen.has(rights))).toBe(true));
+    act(() => [...observers].filter((o) => o.seen.has(rights)).forEach((o) => o.run()));
+    expect(footer).toHaveClass("hairline-t-strong");
+  });
+
+  it("starts at the top when another thing fills it, and stays where it is while the same one changes", () => {
+    const sheet = (id: string, state: string) => (
+      <Sheet inline title={id}>
+        <p key={id}>{state}</p>
+      </Sheet>
+    );
+    const { container, rerender } = render(sheet("checkout-web", "Active"));
+    const body = container.querySelector<HTMLElement>("[data-dialog-body]")!;
+    body.scrollTop = 300;
+    rerender(sheet("checkout-web", "Disabled"));
+    expect(body.scrollTop).toBe(300);
+    rerender(sheet("ci-smoke-tests", "Active"));
+    expect(body.scrollTop).toBe(0);
+  });
+
+  it("has the actions and the footer of its content in their places, before the close circle and under the body", async () => {
+    function KeyBody() {
+      const [renamed, setRenamed] = useState(false);
+      return (
+        <>
+          <p>{renamed ? "Renamed" : "Active"}</p>
+          <Sheet.Actions>
+            <Button onClick={() => setRenamed(true)}>Rename</Button>
+          </Sheet.Actions>
+          <Sheet.Footer>
+            <Button variant="primary">Save</Button>
+          </Sheet.Footer>
+        </>
+      );
+    }
+    const { rerender } = render(
+      <Sheet open modal={false} title="checkout-web">
+        <KeyBody />
+      </Sheet>,
+    );
+    const sheet = await screen.findByRole("dialog", { name: "checkout-web" });
+    expect([...sheet.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Rename", "Close", "Save"]);
+    const rename = screen.getByRole("button", { name: "Rename" });
+    expect(rename.closest("[data-sheet-header]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Save" }).closest("[data-sheet-footer]")).not.toBeNull();
+    await userEvent.click(rename);
+    expect(screen.getByText("Renamed")).toBeInTheDocument();
+    rerender(
+      <Sheet open modal={false} title="checkout-web">
+        <p>This key doesn't exist</p>
+      </Sheet>,
+    );
+    expect(sheet.querySelectorAll("button")).toHaveLength(1);
+  });
+
+  it("sets an id under the title in mono, and anything else as it is", () => {
+    render(
+      <>
+        <Sheet inline title="Request" subtitle="req_8f2a">
+          <p>Body</p>
+        </Sheet>
+        <Sheet inline title="Key" subtitle={<b>Disabled</b>}>
+          <p>Body</p>
+        </Sheet>
+      </>,
+    );
+    expect(screen.getByText("req_8f2a")).toHaveClass("mono");
+    expect(screen.getByText("Disabled").parentElement).not.toHaveClass("mono");
+  });
+});
+
 describe("Sheet as an inspector", () => {
+  it("leaves the page half of the window; one that waits for an answer may take what it needs", async () => {
+    const { rerender } = render(
+      <Sheet open modal={false} size="lg" title="Request">
+        <p>Overview</p>
+      </Sheet>,
+    );
+    expect(await screen.findByRole("dialog", { name: "Request" })).toHaveClass("sheet-inspector");
+    const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
+    expect(css).toMatch(/@utility sheet-inspector \{\s+--k-sheet-most: max\(480px, 50vw\);/);
+    rerender(
+      <Sheet open size="lg" title="Request">
+        <p>Overview</p>
+      </Sheet>,
+    );
+    expect(screen.getByRole("dialog", { name: "Request" })).not.toHaveClass("sheet-inspector");
+  });
+
   it("stays open when a row behind it is pressed, so the row can fill it; the close circle still closes it", async () => {
     const closed = vi.fn();
     function Inspector() {

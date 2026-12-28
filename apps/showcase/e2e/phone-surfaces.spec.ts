@@ -24,7 +24,7 @@ async function greys(page: Page, line: { x: number; y: number; width: number }) 
 
 test("a chosen range is one surface: no line between two of its days", async ({ page }) => {
   await open(page, "/components/date-picker/examples");
-  await page.getByRole("button", { description: "Period" }).first().tap();
+  await page.getByRole("button", { description: "Days" }).first().tap();
   const dialog = page.getByRole("dialog", { name: "Choose a date range" });
   await stands(dialog);
   const week = await dialog.evaluate((el) => {

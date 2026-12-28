@@ -233,6 +233,17 @@ describe("CommandList", () => {
     HTMLElement.prototype.scrollIntoView = original;
   });
 
+  it("opens at the chosen option by scrolling itself, never the page it stands in", () => {
+    const scroll = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scroll;
+    const items = Array.from({ length: 30 }, (_, i) => ({ value: `m${i}`, label: `Model ${i}` }));
+    render(<CommandList groups={[{ id: "all", items }]} aria-label="Models" height="inline" value="m20" />);
+    expect(screen.getByRole("listbox").scrollTop).toBeGreaterThan(600);
+    expect(scroll).not.toHaveBeenCalled();
+    HTMLElement.prototype.scrollIntoView = original;
+  });
+
   it("keeps the highlight on the same one of two options with one value", () => {
     const list = (first: string[]) => (
       <CommandList
@@ -467,7 +478,7 @@ describe("CommandList rows", () => {
   it("keep the same 6px edge below the last row as above the first", () => {
     render(<CommandList aria-label="Models" groups={groups} value={null} onSelect={() => {}} />);
     const rows = screen.getByRole("listbox", { name: "Models" }).querySelector<HTMLElement>(":scope > [role=presentation]");
-    expect(rows?.style.height).toBe(`${2 * 6 + 2 * 28 + 8 + 4 * 34}px`);
+    expect(rows?.style.height).toBe(`${2 * 6 + 2 * 28 + 8 + 4 * 32}px`);
   });
 });
 
@@ -475,15 +486,15 @@ describe("CommandList inline in a dialog step", () => {
   it("is as tall as its rows, with no room left below the last one, and keeps that height while searching", async () => {
     const { container } = render(<CommandList aria-label="Models" groups={groups} value={null} onSelect={() => {}} height="inline" />);
     const frame = container.firstElementChild as HTMLElement;
-    expect(frame.style.height).toBe(`${44 + 2 * 6 + 2 * 28 + 8 + 4 * 34}px`);
+    expect(frame.style.height).toBe(`${44 + 2 * 6 + 2 * 28 + 8 + 4 * 32}px`);
     await userEvent.type(screen.getByRole("combobox"), "claude");
-    expect(frame.style.height).toBe(`${44 + 2 * 6 + 2 * 28 + 8 + 4 * 34}px`);
+    expect(frame.style.height).toBe(`${44 + 2 * 6 + 2 * 28 + 8 + 4 * 32}px`);
   });
 
   it("leaves no room for a labelled group with no rows", () => {
     const withEmpty = [...groups, { id: "mistral", label: "Mistral", items: [] }];
     const { container } = render(<CommandList aria-label="Models" groups={withEmpty} value={null} onSelect={() => {}} height="inline" />);
-    expect((container.firstElementChild as HTMLElement).style.height).toBe(`${44 + 2 * 6 + 2 * 28 + 8 + 4 * 34}px`);
+    expect((container.firstElementChild as HTMLElement).style.height).toBe(`${44 + 2 * 6 + 2 * 28 + 8 + 4 * 32}px`);
   });
 
   it("stops at 360px and scrolls when the rows are taller", () => {

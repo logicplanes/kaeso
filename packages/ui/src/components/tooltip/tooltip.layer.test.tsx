@@ -47,6 +47,8 @@ describe("Tooltip over sheets and dialogs", () => {
     );
     await act(() => lazyModulesSettled());
     const edit = screen.getByRole("button", { name: "Edit" });
+    // The dialog puts the focus there itself, which opens nothing; a person comes to it with Tab.
+    await userEvent.tab();
     for (let i = 0; i < 5 && document.activeElement !== edit; i++) await userEvent.tab();
     expect(edit).toHaveFocus();
     const tip = await screen.findByRole("tooltip");

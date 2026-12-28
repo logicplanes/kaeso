@@ -144,6 +144,7 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
                 <TagInput
                   label={t("org.invite.emails", "Email addresses")}
                   placeholder={t("org.invite.emailExample", "name@example.com")}
+                  inputMode="email"
                   value={emails}
                   onValueChange={(next) => setEmails([...new Set(next.map((e) => e.toLowerCase()))])}
                   onInputValueChange={setDraft}
@@ -152,7 +153,7 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
                 />
               </div>
               {rolesLoad.isLoadingError ? (
-                <LoadFailed size="sm" query={rolesLoad} title={rolesFailed} />
+                <LoadFailed size="compact" query={rolesLoad} title={rolesFailed} />
               ) : (
                 <div className="flex flex-col gap-6">
                   <RolePicker
@@ -181,7 +182,7 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
               )}
               <Field label={t("org.invite.projects", "Projects")} optional>
                 {projects.isLoadingError ? (
-                  <LoadFailed size="sm" query={projects} title={t("orgHome.projectsFailed", "The projects couldn't load")} />
+                  <LoadFailed size="compact" query={projects} title={t("orgHome.projectsFailed", "The projects couldn't load")} />
                 ) : (
                   <div className="flex flex-col gap-12">
                     {roles.map((pr, i) => (

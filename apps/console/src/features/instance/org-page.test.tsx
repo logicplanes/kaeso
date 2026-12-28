@@ -60,12 +60,23 @@ describe("an organization seen from the instance", () => {
     expect(within(members).getByText("Grace Hopper")).toBeInTheDocument();
     expect(within(members).getByText("grace@example.com")).toBeInTheDocument();
     expect(within(members).getByText("Owner")).toBeInTheDocument();
-    expect(within(members).getByText("Owner")).toHaveClass("bg-fill-2");
+    expect(within(members).getByText("Owner")).toHaveClass("bg-fill-over-2");
     expect(within(members).getAllByText("Member")).toHaveLength(2);
     expect(within(members).getByText("Deactivated")).toBeInTheDocument();
     const projects = await screen.findByRole("grid", { name: "Projects" });
     expect(within(projects).getByText("Archived")).toBeInTheDocument();
     expect(within(projects).getByText("Search")).toBeInTheDocument();
+  });
+
+  it("shows projects without a picture in the colors they have in the organization itself", async () => {
+    signedIn();
+    const first = project({ avatar_url: null, created_at: "2026-01-01T00:00:00Z" });
+    orgData({ projects: [first, project({ id: "proj_second", name: "Search", avatar_url: null, created_at: "2026-02-01T00:00:00Z" })] });
+    await renderApp(path());
+    const projects = await screen.findByRole("grid", { name: "Projects" });
+    const tile = async (letter: string) => (await within(projects).findByText(letter)).style.backgroundColor;
+    expect(await tile("S")).toBe("var(--k-swatch-2)");
+    expect(await tile(first.name.charAt(0))).toBe("var(--k-swatch-1)");
   });
 
   it("shows the pictures of members, projects and users", async () => {

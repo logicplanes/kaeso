@@ -116,8 +116,9 @@ function ExportSteps({ org, project, canContent, open, onClose, title, summary, 
                 <Radio
                   value="content"
                   label={t("logs.export.jsonlContent", "JSON Lines with content")}
-                  description={canContent ? contentHint : needs("logs.content.view")}
+                  description={contentHint}
                   disabled={!canContent}
+                  disabledReason={canContent ? undefined : needs("logs.content.view")}
                 />
               </RadioGroup>
             </div>

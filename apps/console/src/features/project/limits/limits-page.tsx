@@ -18,12 +18,11 @@ import {
   StepDialog,
   Text,
   Toolbar,
-  Tooltip,
   icons,
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
-import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
+import { limitDescription, limitKindLabel } from "~/format/labels";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { LimitView } from "~/api/generated/types";
@@ -42,6 +41,7 @@ import {
   LimitKindGlyph,
   RemoveLimitDialog,
   limitBlocker,
+  LimitLine,
   useLimitText,
   useParentLimits,
   type LimitOwner,
@@ -61,7 +61,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { common } from "~/i18n/common";
 import { Share, lastDays } from "~/kaeso/share";
 import { LimitUseCell } from "~/kaeso/limit-use-cell";
-import { ProjectScopeChips, namedModels, sameScope, scopeModels, useScopeNames } from "~/kaeso/limit-scope";
+import { namedModels, sameScope, scopeModels, useScopeNames } from "~/kaeso/limit-scope";
 import { providerOptions, useOrgProviderKeys, useProviders } from "~/kaeso/providers";
 
 type Level = "project" | "member" | "key";
@@ -157,7 +157,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       replace: true,
     });
   const setLevel = (level: Level | undefined) => go({ level, sort: search.sort, provider: search.provider });
-  const { models: catalogue } = useScopeNames(org, project);
+  const { models: catalogue, providerName } = useScopeNames(org, project);
   const providers = useProviders(org);
   const { keys } = useOrgProviderKeys(org);
 
@@ -190,8 +190,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           id: x.id,
           textValue: subjectName(x) ?? limitKindLabel(x.kind, x.measure),
           glyph: <LimitGlyph org={org} project={project} limit={x} />,
-          title: <LimitTitle org={org} project={project} limit={x} subject={subjectName(x)} archivedKey={archivedKey(x)} />,
-          subtitle: <LimitSubtitle org={org} project={project} limit={x} subject={subjectName(x)} />,
+          title: <LimitTitle limit={x} subject={subjectName(x)} archivedKey={archivedKey(x)} />,
+          subtitle: <LimitLine limit={x} models={catalogue} providerName={providerName} named={!!subjectName(x)} />,
           meta: <LimitUse org={org} project={project} limit={x} />,
           date: <LimitResets org={org} project={project} limit={x} />,
           actions: canManage ? (
@@ -233,7 +233,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       items: (search.sort === "used" ? [...above].sort(byUse) : above).map((x) => ({
         id: x.id,
         textValue: limitDescription(x),
-        ...orgLimitCells(x, { org, models: named, providerName: (id) => providers.name(id), wide: true }),
+        ...orgLimitCells(x, { models: named, providerName, wide: true }),
         actions: (
           <Button
             variant="ghost"
@@ -272,8 +272,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           </Tabs>
         }
         actions={
-          <span className="flex items-center gap-8">
-            <Share compact org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
+          <>
+            <Share quiet org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
             {/* The header keeps two buttons, so a phone fits them beside the title: with limits, agent protection waits in the toolbar. */}
             {bare && protectionButton}
             {!bare &&
@@ -282,14 +282,29 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                   {t("limits.add", "Add limit")}
                 </Button>
               ) : null)}
-          </span>
+          </>
         }
       />
       <AppFrame.Body
         padding="list"
         top={
           !bare && (
-            <Toolbar aria-label={t("limits.filter", "Filter limits")}>
+            <Toolbar
+              aria-label={t("limits.filter", "Filter limits")}
+              end={
+                <Select
+                  aria-label={t("limits.sort", "Sort")}
+                  size="sm"
+                  icon={icons.sort}
+                  value={search.sort ?? "level"}
+                  onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
+                  options={[
+                    { value: "level", label: t("limits.sortLevel", "Level") },
+                    { value: "used", label: t("limits.sortUsed", "Most used") },
+                  ]}
+                />
+              }
+            >
               {scoped.length > 1 && (
                 <ProviderPicker
                   appearance="select"
@@ -302,18 +317,6 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                 />
               )}
               {protectionButton}
-              <Toolbar.Spacer />
-              <Select
-                aria-label={t("limits.sort", "Sort")}
-                size="sm"
-                icon={icons.sort}
-                value={search.sort ?? "level"}
-                onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
-                options={[
-                  { value: "level", label: t("limits.sortLevel", "Level") },
-                  { value: "used", label: t("limits.sortUsed", "Most used") },
-                ]}
-              />
             </Toolbar>
           )
         }
@@ -333,7 +336,11 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                 <Empty
                   title={t("limits.noneForProvider", "No limits count {provider}", { provider: providers.name(search.provider) })}
                   description={t("limits.noneForProviderHint", "A limit counts a provider when it names the provider or one of its models.")}
-                  actions={<Button onClick={() => go({ level: search.level, sort: search.sort })}>{t("limits.clearFilters", "Clear filters")}</Button>}
+                  actions={
+                    <Button size="sm" onClick={() => go({ level: search.level, sort: search.sort })}>
+                      {t("limits.clearFilters", "Clear filters")}
+                    </Button>
+                  }
                 />
               ) : level ? (
                 <Empty title={level.none} description={level.empty} />
@@ -344,7 +351,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                   actions={
                     <>
                       {canManage && (
-                        <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                        <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
                           {t("limits.add", "Add limit")}
                         </Button>
                       )}
@@ -399,58 +406,20 @@ function LimitGlyph({ org, project, limit }: { org: string; project: string; lim
   return <LimitKindGlyph kind={useLimitText(org, project, limit).kind} />;
 }
 
-function LimitTitle({
-  org,
-  project,
-  limit,
-  subject,
-  archivedKey,
-}: {
-  org: string;
-  project: string;
-  limit: LimitView;
-  subject: string | undefined;
-  archivedKey: boolean;
-}) {
+function LimitTitle({ limit, subject, archivedKey }: { limit: LimitView; subject: string | undefined; archivedKey: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-8">
       <Text truncate tone="inherit">
         {subject ?? limitKindLabel(limit.kind, limit.measure)}
       </Text>
-      <Tooltip
-        content={limit.hard ? t("limits.hardHint", "Refuses requests once it is used up.") : t("limits.softHint", "Alerts only; requests continue past it.")}
-      >
-        <Badge tone={limit.hard ? "neutral" : "outline"} tabIndex={0} className="shrink-0">
-          {limit.hard ? t("limits.hard", "Hard") : t("limits.soft", "Soft")}
-        </Badge>
-      </Tooltip>
-      <span className="hidden min-w-0 shrink-1000 sm:flex">
-        <ProjectScopeChips org={org} project={project} scope={limit} />
-      </span>
+      <Badge hint={limit.hard ? t("limits.hardHint", "Refuses requests once it is used up.") : t("limits.softHint", "Alerts only; requests continue past it.")}>
+        {limit.hard ? t("limits.hard", "Hard") : t("limits.soft", "Soft")}
+      </Badge>
       {archivedKey && (
-        <Tooltip content={t("limits.keyArchivedHint", "The key is archived, so this limit no longer applies to any request.")}>
-          <Badge tone="outline">{t("limits.keyArchived", "Key archived")}</Badge>
-        </Tooltip>
+        <Badge hint={t("limits.keyArchivedHint", "The key is archived, so this limit no longer applies to any request.")}>
+          {t("limits.keyArchived", "Key archived")}
+        </Badge>
       )}
-    </span>
-  );
-}
-
-function LimitSubtitle({ org, project, limit, subject }: { org: string; project: string; limit: LimitView; subject: string | undefined }) {
-  const text = useLimitText(org, project, limit);
-  return (
-    <span className="flex min-w-0 items-center gap-8">
-      <span className="min-w-0 truncate">
-        {[
-          ...(subject ? [limitKindLabel(limit.kind, limit.measure)] : []),
-          windowLabel(limit),
-          ...(limit.models.length + limit.providers.length === 0 ? [text.scope] : []),
-          ...(text.observed ? [t("limits.observedShort", "{amount} reported by sources", { amount: text.observed })] : []),
-        ].join(" · ")}
-      </span>
-      <span className="flex min-w-0 sm:hidden">
-        <ProjectScopeChips org={org} project={project} scope={limit} compact />
-      </span>
     </span>
   );
 }
@@ -593,7 +562,6 @@ function AddLimitDialog({
               {!copy && (
                 <Field label={t("limits.appliesTo", "Applies to")}>
                   <Segmented
-                    aria-label={t("limits.appliesTo", "Applies to")}
                     value={level}
                     onValueChange={(v) => {
                       setLevel(v as Level);

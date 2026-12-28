@@ -9,14 +9,16 @@ export interface DatePopupProps {
   date: Date | null;
   onDateChange: (date: Date | null) => void;
   onClose: () => void;
+  clearable: boolean;
   weekStartsOn: CalendarProps["weekStartsOn"];
   disabledDays: ((date: Date) => boolean) | undefined;
 }
 
-export function DatePopup({ date, onDateChange, onClose, weekStartsOn, disabledDays }: DatePopupProps) {
+export function DatePopup({ date, onDateChange, onClose, clearable, weekStartsOn, disabledDays }: DatePopupProps) {
   const t = useUiText();
   const calendar = useFocusDay();
   const errorId = useId();
+  const [month, setMonth] = useState(() => date ?? new Date());
   const [problem, setProblem] = useState<IsoProblem>(null);
   return (
     <Popover.Content padding="form" aria-label={t("datePicker.chooseDate", "Choose a date")}>
@@ -24,10 +26,12 @@ export function DatePopup({ date, onDateChange, onClose, weekStartsOn, disabledD
         ref={calendar}
         mode="single"
         selected={date ?? undefined}
-        {...(date ? { defaultMonth: date } : {})}
+        month={month}
+        onMonthChange={setMonth}
+        // Pressed again, the chosen day comes as none: it is the answer all the same.
         onSelect={(d) => {
-          onDateChange((d as Date | undefined) ?? null);
-          if (d) onClose();
+          if (d) onDateChange(d as Date);
+          onClose();
         }}
         weekStartsOn={weekStartsOn}
         disabled={disabledDays}
@@ -42,8 +46,11 @@ export function DatePopup({ date, onDateChange, onClose, weekStartsOn, disabledD
           onCommit={(d) => {
             if (disabledDays?.(d)) return false;
             onDateChange(d);
+            setMonth(d);
             return true;
           }}
+          onEnter={onClose}
+          {...(clearable ? { onEmpty: () => onDateChange(null) } : {})}
         />
       </div>
       <p id={errorId} role="alert" className={ISO_PROBLEM}>

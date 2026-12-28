@@ -136,6 +136,8 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
   );
   const allowed = new Set(allowedModels.map((m) => m.id));
   const keptModels = models.filter((id) => allowed.has(id));
+  // Models were chosen and this owner may call none of them: that is no model, never every one.
+  const noneLeft = models.length > 0 && !keptModels.length;
   // A model the key can't call leaves its limits' scopes; the providers they name stay.
   const keptLimits = limits.map((l) => (l.models.every((m) => allowed.has(m)) ? l : { ...l, models: l.models.filter((m) => allowed.has(m)) }));
   const longest = longestLifetime(projectView.data, orgView.data);
@@ -146,14 +148,22 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
 
   const problems = keptLimits.map((l) => limitProblem(l, currency)).filter(Boolean);
   const ready =
-    name.trim().length > 0 && owner !== "" && (!!forMember || access !== null) && !reading && (expiry !== "date" || date !== null) && problems.length === 0;
+    name.trim().length > 0 &&
+    owner !== "" &&
+    (!!forMember || access !== null) &&
+    !reading &&
+    (expiry !== "date" || date !== null) &&
+    !noneLeft &&
+    problems.length === 0;
 
   const narrowed =
-    keptModels.length || keptLimits.length
+    keptModels.length || noneLeft || keptLimits.length
       ? [
           keptModels.length
             ? t("kaeso.createKey.someModels", "{count, plural, one {# model} other {# models}}", { count: keptModels.length })
-            : t("kaeso.limits.allModels", "All models"),
+            : noneLeft
+              ? t("org.group.noModel", "No model")
+              : t("kaeso.limits.allModels", "All models"),
           ...(keptLimits.length ? [t("kaeso.createKey.someLimits", "{count, plural, one {# limit} other {# limits}}", { count: keptLimits.length })] : []),
         ].join(" · ")
       : t("kaeso.createKey.notNarrowed", "All, no limit");
@@ -256,7 +266,9 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                     ? t("kaeso.createKey.readingLifetime", "Reading how long a key may live")
                     : expiry === "date" && !date
                       ? t("kaeso.createKey.pickDay", "Pick the day it expires")
-                      : (problems[0] ?? undefined),
+                      : noneLeft
+                        ? t("kaeso.createKey.noneLeft", "Its owner may call none of the models chosen; choose others, or all models")
+                        : (problems[0] ?? undefined),
             content: (
               <div className="flex flex-col gap-16">
                 <Input
@@ -275,11 +287,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                 {forStep}
                 {forMember ? (
                   <Field label={t("kaeso.createKey.delivery", "Who sees the secret")}>
-                    <RadioGroup
-                      aria-label={t("kaeso.createKey.delivery", "Who sees the secret")}
-                      value={delivery}
-                      onValueChange={(v) => setDelivery(v === "direct" ? "direct" : "claim")}
-                    >
+                    <RadioGroup value={delivery} onValueChange={(v) => setDelivery(v === "direct" ? "direct" : "claim")}>
                       <Radio
                         value="claim"
                         label={t("kaeso.createKey.deliveryClaim", "Only the member")}
@@ -345,7 +353,8 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                       providers={modelProviders}
                       value={keptModels}
                       onValueChange={setModels}
-                      placeholder={t("kaeso.limits.allModels", "All models")}
+                      allLabel={t("kaeso.limits.allModels", "All models")}
+                      noneLabel={noneLeft ? t("org.group.noModel", "No model") : undefined}
                     />
                     {keptLimits.map((l, i) => (
                       <Section
@@ -420,7 +429,7 @@ export function useKeyReveal(
     ? {
         size: "lg",
         title: heading?.title ?? t("kaeso.createKey.created", "Key created"),
-        description: heading?.description ?? t("kaeso.createKey.createdHint", "Copy the key now: it's shown once, and Kaeso keeps only a hash of it."),
+        description: heading?.description ?? t("kaeso.createKey.createdHint", "Kaeso keeps only a hash of it, so nobody can look it up later."),
         footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: (
           <SecretReveal

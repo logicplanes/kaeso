@@ -1,10 +1,11 @@
 import type * as React from "react";
-import { createContext, forwardRef, isValidElement, type MouseEvent, type ReactNode } from "react";
+import { createContext, forwardRef, isValidElement, useId, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { isCompactRowControl } from "../../utils/row-control.js";
+import { RowDescription } from "../../utils/row-description.js";
 
 export const KAESO_SETTINGS_VARIANTS = {
   row: {
@@ -15,20 +16,35 @@ export const KAESO_SETTINGS_VARIANTS = {
 } as const;
 export const KAESO_SETTINGS_DEFAULT_VARIANTS = { row: "default" } as const;
 
-export const GroupSurface = createContext(false);
+// `row-field` in kaeso.css reads it; without it a list to choose from is 240px wide.
+const NARROW = { "--k-settings-field": "120px" } as CSSProperties;
 
-export const SettingsGroup = forwardRef<HTMLDivElement, { children: ReactNode; className?: string | undefined; "aria-label"?: string | undefined }>(
-  function SettingsGroup({ children, className, ...props }, ref) {
-    return (
-      <GroupSurface.Provider value={true}>
-        <div ref={ref} role="group" data-framed="" className={cn("flex flex-col overflow-hidden rounded-group bg-raised shadow-xs", className)} {...props}>
-          {children}
-        </div>
-      </GroupSurface.Provider>
-    );
-  },
-);
+export interface SettingsGroupProps {
+  children: ReactNode;
+  fields?: "default" | "narrow" | undefined;
+  className?: string | undefined;
+  "aria-label"?: string | undefined;
+}
+
+export const SettingsGroup = forwardRef<HTMLDivElement, SettingsGroupProps>(function SettingsGroup({ children, fields = "default", className, ...props }, ref) {
+  return (
+    <GroupSurface.Provider value={true}>
+      <div
+        ref={ref}
+        role="group"
+        data-framed=""
+        className={cn("flex flex-col overflow-hidden rounded-group bg-raised shadow-xs", className)}
+        {...(fields === "narrow" ? { style: NARROW } : {})}
+        {...props}
+      >
+        {children}
+      </div>
+    </GroupSurface.Provider>
+  );
+});
 SettingsGroup.displayName = "SettingsGroup";
+
+export const GroupSurface = createContext(false);
 
 export interface SettingsRowProps {
   title: ReactNode;
@@ -52,6 +68,8 @@ export const SettingsRow = forwardRef<HTMLDivElement, SettingsRowProps>(function
   const LinkComp = useLinkComponent();
   const navigates = !!(href || onClick);
   // A switch is as narrow as a chevron, so it keeps its place at the row's end on a phone instead of dropping under the text.
+  const auto = useId();
+  const descriptionId = `${id ?? `k-row-${auto}`}-description`;
   const compact = isValidElement(control) && isCompactRowControl(control.type);
   const body = (
     <>
@@ -60,19 +78,23 @@ export const SettingsRow = forwardRef<HTMLDivElement, SettingsRowProps>(function
           <Icon icon={icon} size="md" />
         </span>
       )}
-      <span className="flex min-w-0 flex-1 basis-160 flex-col">
+      <span className={cn("flex min-w-0 flex-1 flex-col wrap-anywhere", description ? "basis-160" : "basis-80")}>
         <span id={id ? `${id}-title` : undefined} className={cn("text-body font-medium", danger ? "text-danger-text" : "text-fg")}>
           {title}
         </span>
-        {description && <span className="text-small text-fg-secondary text-pretty wrap-anywhere">{description}</span>}
+        {description && (
+          <span id={descriptionId} className="text-small text-fg-secondary text-pretty">
+            {description}
+          </span>
+        )}
       </span>
       {control && (
-        <span data-row-control="" data-line-end="" className={cn("flex max-w-full shrink-0 items-center", !compact && "row-field controls-quiet")}>
-          {control}
+        <span data-row-control="" data-line-end="" className={cn("flex max-w-full shrink-0 items-center", !compact && "row-field rings-quiet")}>
+          <RowDescription.Provider value={description ? descriptionId : undefined}>{control}</RowDescription.Provider>
         </span>
       )}
       {(value !== undefined || navigates) && !control && (
-        <span className="flex shrink-0 items-center gap-6 text-body text-fg-secondary">
+        <span className="flex max-w-full shrink-0 items-center gap-6 text-body text-fg-secondary tabular">
           {value}
           {navigates && <Icon icon={icons.chevronRight} size="sm" className="text-fg-tertiary" />}
         </span>
@@ -81,7 +103,7 @@ export const SettingsRow = forwardRef<HTMLDivElement, SettingsRowProps>(function
     </>
   );
   const classes = cn(
-    "@container relative flex w-full flex-wrap items-center gap-x-16 gap-y-8 px-20 text-left",
+    "@container relative flex w-full flex-wrap items-center gap-x-16 gap-y-8 px-20 text-start",
     KAESO_SETTINGS_VARIANTS.row[children ? "open" : description ? "default" : "single"].classes,
     "not-first:hairline-t",
     navigates && "cursor-pointer transition-control hover:bg-raised-hover active:bg-raised-pressed focus-ring-inset first:rounded-t-group last:rounded-b-group",

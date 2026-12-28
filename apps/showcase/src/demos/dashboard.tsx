@@ -10,18 +10,31 @@ import {
   Delta,
   Legend,
   MetricTabs,
+  ModelLabel,
   RankList,
   Readout,
+  Sparkline,
   TimeseriesChart,
+  icons,
 } from "@logicplanes/kaeso-ui";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "Dashboard",
-  description: "An overview's totals, charts and top lists on one surface split by hairlines; the totals are tabs that pick what the chart shows.",
+  description: "Shows at a glance how things stand: the figures of a period, the chart behind each and what used the most.",
   group: "Charts and numbers",
   entry: "dashboard",
   import: "Dashboard, DashboardCell, CellHeader, CellInset, MetricTabs, Readout, RankList, Legend",
+  a11y: [
+    "The figures over a chart are tabs: one stop, arrow keys, Home and End choose, and the chosen one says which chart it drives.",
+    "A change says “better” or “worse” to screen readers where its color does.",
+  ],
+  instead: [
+    { when: "Many rows to compare, sort and filter by column", use: "data-table" },
+    { when: "One list of who or what used the most", use: "rank-list" },
+    { when: "One chart with a heading of its own", use: "timeseries-chart" },
+    { when: "How much of a budget or limit is used", use: "meter" },
+  ],
 };
 export const examples = [{ id: "overview", title: "A project's overview", fn: "Overview" }];
 
@@ -30,7 +43,14 @@ const NOW = [
   1840, 1910, 2120, 1610, 1730, 1980, 1820, 1860, 1880, 1930, 1870, 1850, 1900, 4170, 1950, 2090, 2080, 2060, 2010, 1990, 1970, 1960, 2200, 2050, 1880, 1990,
   2010, 2060, 2030, 1460,
 ];
-const BEFORE = NOW.map((v, i) => Math.round(v * 0.86 + ((i * 37) % 120) - 60));
+const earlier = (v: number, i: number) => v * (0.82 + ((i * 37) % 12) / 100);
+const COURSE: Record<string, number[]> = {
+  requests: NOW,
+  tokens: NOW.map((v, i) => v * (2200 + ((i * 53) % 300))),
+  cost: NOW.map((v, i) => (v * (100 + ((i * 29) % 14))) / 100_000),
+  errors: NOW.map((v, i) => Math.round((v * (4 + ((i * 17) % 7))) / 1000)),
+};
+const SPENT = [1.9, 3.8, 5.8, 7.9, 9.7, 11.8, 13.39];
 const points = (values: number[]) => values.map((v, i) => ({ t: START + i * 86_400_000, v }));
 
 const TABS = [
@@ -54,58 +74,286 @@ const TABS = [
   {
     id: "errors",
     trendColor: "var(--k-viz-4)",
-    label: "Error rate",
-    value: "0.7%",
+    label: "Failed requests",
+    value: "416",
     change: { value: 0.23, better: "down" as const },
     detail: "vs. prior 30 days",
   },
 ];
 
+// Under a name of its own a figure needs no note on what its change compares: the legend beside the chart says it.
+const FIGURES = TABS.map(({ detail: _detail, ...tab }) => tab);
+const LABELS: Record<string, string> = Object.fromEntries(TABS.map((tab) => [tab.id, tab.label]));
+const COLORS: Record<string, string> = Object.fromEntries(TABS.map((tab) => [tab.id, tab.trendColor]));
+
+const model = (provider: string, providerName: string, id: string, name?: string) => (
+  <ModelLabel className="min-w-0" provider={provider} providerName={providerName} model={id} {...(name ? { name } : {})} />
+);
 const MODELS = [
-  { id: "haiku", label: "Claude Haiku 5.5", value: "31,629", secondary: "53%", share: 0.53, change: { value: 0.21, better: "none" as const } },
-  { id: "embed", label: "text-embedding-3-small", value: "13,043", secondary: "22%", share: 0.22, change: { value: -0.04, better: "none" as const } },
-  { id: "sonnet", label: "Claude Sonnet 5.5", value: "8,007", secondary: "13%", share: 0.13, change: { value: 0.36, better: "none" as const } },
-  { id: "mini", label: "GPT-5.4 mini", value: "4,655", secondary: "8%", share: 0.08, change: "New" },
+  {
+    id: "haiku",
+    label: model("anthropic", "Anthropic", "claude-haiku-5-5", "Claude Haiku 5.5"),
+    value: "31,629",
+    secondary: "53%",
+    share: 0.53,
+    change: { value: 0.21, better: "none" as const },
+  },
+  {
+    id: "embed",
+    label: model("openai", "OpenAI", "text-embedding-3-small"),
+    value: "13,043",
+    secondary: "22%",
+    share: 0.22,
+    change: { value: -0.04, better: "none" as const },
+  },
+  {
+    id: "sonnet",
+    label: model("anthropic", "Anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6"),
+    value: "8,007",
+    secondary: "13%",
+    share: 0.13,
+    change: { value: 0.36, better: "none" as const },
+  },
+  { id: "mini", label: model("openai", "OpenAI", "gpt-5.4-mini", "GPT-5.4 mini"), value: "4,655", secondary: "8%", share: 0.08, change: "New" },
 ];
+const SHARES = MODELS.slice(0, 3).map(({ id, label, value, share }) => ({ id, label, value, share }));
 
 export function Overview() {
   const [metric, setMetric] = useState("requests");
+  const [view, setView] = useState<"chart" | "table">("chart");
   return (
     <div className="w-full">
-      <Dashboard aria-label="Usage in the period" headingLevel={2}>
-        <MetricTabs aria-label="Metric to chart" items={TABS} value={metric} onValueChange={setMetric} controls="dashboard-chart" />
-        <DashboardCell className="@dashboard-12:col-span-8" title="Requests per day, UTC">
+      <Dashboard aria-label="Usage in the period" columns={2} surface="cards" headingLevel={2}>
+        <DashboardCell
+          className="col-span-full"
+          lead={<MetricTabs figures aria-label="Metric to chart" items={FIGURES} value={metric} onValueChange={setMetric} controls="dashboard-chart" />}
+          title="Per day, UTC"
+          actions={
+            <>
+              <Legend items={[{ id: "before", label: "Previous 30 days", color: "var(--k-text-tertiary)", dashed: true }]} />
+              <Button
+                size="sm"
+                variant="quiet"
+                icon={view === "chart" ? icons.list : icons.chart}
+                aria-label={view === "chart" ? "View as table" : "View as chart"}
+                onClick={() => setView(view === "chart" ? "table" : "chart")}
+              />
+            </>
+          }
+        >
           <CellInset grow>
-            <Legend
-              items={[
-                { id: "now", label: "This period", color: "var(--k-viz-1)" },
-                { id: "before", label: "Prior 30 days", color: "var(--k-text-tertiary)", dashed: true },
-              ]}
-            />
-            <div id="dashboard-chart" className="mt-16">
+            <div id="dashboard-chart" className="mt-8">
               <TimeseriesChart
-                aria-label="Requests per day"
+                aria-label={LABELS[metric] ?? ""}
                 kind="area"
                 hideLegend
-                height={220}
+                shares={false}
+                view={view}
+                height={200}
                 timeZone="UTC"
                 series={[
-                  { id: "now", label: "This period", color: "var(--k-viz-1)", points: points(NOW) },
-                  { id: "before", label: "Prior 30 days", color: "var(--k-text-tertiary)", dashed: true, points: points(BEFORE) },
+                  { id: "now", label: "This period", color: COLORS[metric] ?? "var(--k-viz-1)", points: points(COURSE[metric] ?? NOW) },
+                  {
+                    id: "before",
+                    label: "Previous 30 days",
+                    color: "var(--k-text-tertiary)",
+                    dashed: true,
+                    points: points((COURSE[metric] ?? NOW).map(earlier)),
+                  },
                 ]}
               />
             </div>
           </CellInset>
         </DashboardCell>
-        <DashboardCell className="@dashboard-12:col-span-4" title="Cache hit">
-          <Readout value="48%" change={{ value: 0.005 }} detail="62.6M input tokens from cache" />
-          <div className="mt-20 grid grid-cols-2">
-            <Readout size="sm" label="November so far" value="$13.39" />
-            <Readout size="sm" label="Forecast" value="$60.45" />
+        <DashboardCell className="@dashboard-2:col-span-1" title="November spend" href="#spend">
+          <Readout value="$13.39" detail="On pace for $60.45" />
+          <CellInset grow>
+            <div className="mt-auto pt-12">
+              <Sparkline fluid height={96} color="var(--k-viz-3)" aria-label="Spend so far in November, day by day" values={SPENT} />
+            </div>
+          </CellInset>
+        </DashboardCell>
+        <DashboardCell
+          className="@dashboard-2:col-span-1"
+          title="Models by requests"
+          actions={
+            <Button size="sm" variant="quiet">
+              All 7
+            </Button>
+          }
+        >
+          <RankList aria-label="Models by requests" items={MODELS.map((m) => ({ ...m, href: `#${m.id}` }))} />
+        </DashboardCell>
+      </Dashboard>
+    </div>
+  );
+}
+
+export const kinds = [
+  { name: "A figure and its course", says: "for one number that matters by itself", fn: "OneFigure" },
+  { name: "A ranking", says: "for who or what used the most", fn: "Ranking" },
+  { name: "Several figures", says: "on one surface, to be read together", fn: "SeveralFigures", wide: true },
+  { name: "A piece of news", says: "across the top of a home page, until someone closes it", fn: "News", wide: true },
+];
+export const conditions = [
+  { name: "Loading", fn: "Loading" },
+  { name: "The next period on its way", fn: "Refreshing" },
+  { name: "Nothing in the period", fn: "Nothing" },
+  { name: "Couldn't load", fn: "Failed" },
+  { name: "Little room", fn: "LittleRoom" },
+  { name: "Too long", fn: "TooLong" },
+];
+export function OneFigure() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="Spend" surface="cards" headingLevel={3}>
+        <DashboardCell title="November spend" href="#spend">
+          <div className="flex items-end justify-between">
+            <Readout value="$13.39" detail="On pace for $60.45" />
+            <div className="w-2/5 min-w-0">
+              <CellInset>
+                <Sparkline fluid height={48} color="var(--k-viz-3)" aria-label="Spend so far in November, day by day" values={SPENT} />
+              </CellInset>
+            </div>
           </div>
         </DashboardCell>
-        <DashboardCell className="@dashboard-12:col-span-12" title="Models by requests">
-          <RankList aria-label="Models by requests" items={MODELS} onOpen={() => {}} />
+      </Dashboard>
+    </div>
+  );
+}
+export function Ranking() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="Models" surface="cards" headingLevel={3}>
+        <DashboardCell title="Models by requests">
+          <RankList aria-label="Models by requests" items={SHARES} />
+        </DashboardCell>
+      </Dashboard>
+    </div>
+  );
+}
+export function SeveralFigures() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="Requests in the period" columns={2} wideColumns={4} headingLevel={3}>
+        <DashboardCell title="Requests">
+          <Readout value="59,415" change={{ value: 0.17, better: "none" }} detail="1,980 a day" />
+        </DashboardCell>
+        <DashboardCell title="Median latency">
+          <Readout value="1.2" unit="seconds" change={{ value: -0.08, better: "down" }} detail="0.4 s to the first token" />
+        </DashboardCell>
+        <DashboardCell title="Cache hit">
+          <Readout value="48%" change={{ value: 0.05, unit: "points" }} detail="62.6M tokens from cache" />
+        </DashboardCell>
+        <DashboardCell title="Error rate">
+          <Readout value="0.7%" change={{ value: 0.0028, unit: "points", better: "down" }} detail="416 failed" />
+        </DashboardCell>
+      </Dashboard>
+    </div>
+  );
+}
+export function News() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="News">
+        <Announcement
+          className="col-span-full"
+          quiet
+          eyebrow="Running now"
+          title="Kaeso 3.1.0"
+          actions={
+            <Button size="sm" variant="secondary">
+              What's new
+            </Button>
+          }
+          onDismiss={() => {}}
+        />
+      </Dashboard>
+    </div>
+  );
+}
+export function Loading() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="Spend" surface="cards" headingLevel={3}>
+        <DashboardCell title="November spend">
+          <Readout value="" loading />
+        </DashboardCell>
+        <DashboardCell title="Models by requests">
+          <RankList aria-label="Models by requests" items={[]} loading rows={3} />
+        </DashboardCell>
+      </Dashboard>
+    </div>
+  );
+}
+export function Refreshing() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="Spend" surface="cards" headingLevel={3} busy>
+        <DashboardCell title="November spend">
+          <Readout value="$13.39" detail="On pace for $60.45" />
+        </DashboardCell>
+        <DashboardCell title="Models by requests">
+          <RankList aria-label="Models by requests" items={SHARES} />
+        </DashboardCell>
+      </Dashboard>
+    </div>
+  );
+}
+export function Nothing() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="Spend" surface="cards" headingLevel={3}>
+        <DashboardCell title="November spend">
+          <Readout value="$0.00" detail="No requests in this period" />
+        </DashboardCell>
+        <DashboardCell title="Models by requests">
+          <RankList aria-label="Models by requests" items={[]} rows={3} empty="Nothing in this period" />
+        </DashboardCell>
+      </Dashboard>
+    </div>
+  );
+}
+export function LittleRoom() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="Usage in the period" surface="cards" headingLevel={3}>
+        <DashboardCell lead={<Figures />} />
+      </Dashboard>
+    </div>
+  );
+}
+export function TooLong() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="Keys" surface="cards" headingLevel={3}>
+        <DashboardCell title="API keys by failed requests in the period">
+          <RankList
+            aria-label="API keys by failed requests"
+            items={[
+              {
+                id: "long",
+                label: <span className="min-w-0 truncate">checkout-worker-for-the-nightly-batch-in-europe</span>,
+                value: "1,284,503",
+                share: 0.9,
+              },
+              { id: "short", label: <span className="min-w-0 truncate">checkout-web</span>, value: "12", share: 0.01 },
+            ]}
+          />
+        </DashboardCell>
+      </Dashboard>
+    </div>
+  );
+}
+export function Failed() {
+  return (
+    <div className="w-full">
+      <Dashboard aria-label="Spend" surface="cards" headingLevel={3}>
+        <DashboardCell title="November spend">
+          <Readout value="—" detail="Couldn't load" />
+        </DashboardCell>
+        <DashboardCell title="Models by requests">
+          <RankList aria-label="Models by requests" items={[]} rows={3} error="Couldn't load the models" onRetry={() => {}} />
         </DashboardCell>
       </Dashboard>
     </div>
@@ -114,16 +362,7 @@ export function Overview() {
 
 function Figures({ count = TABS.length, loading }: { count?: number; loading?: boolean }) {
   const [metric, setMetric] = useState("requests");
-  return (
-    <MetricTabs
-      figures
-      aria-label="Metric to chart"
-      items={TABS.slice(0, count).map(({ detail: _detail, ...tab }) => tab)}
-      value={metric}
-      onValueChange={setMetric}
-      loading={loading}
-    />
-  );
+  return <MetricTabs figures aria-label="Metric to chart" items={FIGURES.slice(0, count)} value={metric} onValueChange={setMetric} loading={loading} />;
 }
 
 export function States() {

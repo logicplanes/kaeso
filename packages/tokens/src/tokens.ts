@@ -11,6 +11,10 @@ export const neutral = {
   "fill-1": mode(brand.color.light.muted, brand.color.dark.muted),
   "fill-2": mode("#ebebeb", "#1c1c1c"),
   "fill-3": mode("#e0e0e0", "#262626"),
+  // What a control without a ground of its own shows under the pointer and under a press, on whatever it stands: the steps of
+  // fill-1 and fill-2 from the page, seen through.
+  "fill-over-1": mode("rgb(0 0 0 / 0.04)", "rgb(255 255 255 / 0.08)"),
+  "fill-over-2": mode("rgb(0 0 0 / 0.08)", "rgb(255 255 255 / 0.11)"),
   "line-subtle": mode("#f0f0f0", "#1f1f1f"),
   line: mode(brand.color.light.border, brand.color.dark.border),
   "line-strong": mode(brand.color.light.borderEmphasized, brand.color.dark.borderEmphasized),
@@ -314,6 +318,9 @@ export const type = {
   metric: { size: 28, lineHeight: 32, weight: 500, tracking: -0.04 },
 } as const;
 
+/** The line height of text one reads by the paragraph, at any size: 21 at 13, 22 at 14, 23 at 15. A line of a row or a form keeps its style's own. */
+export const readingLeading = "calc(1em + 8px)";
+
 export const weight = {
   regular: mode("400", "400"),
   medium: mode("500", "480"),
@@ -339,14 +346,14 @@ export const row = {
   table: 40,
   tableCompact: 36,
   tableComfortable: 48,
-  menu: 34,
+  menu: 32,
   menuCoarse: 44,
   sidebar: 36,
-  option: 34,
+  option: 32,
   settings: 60,
   settingsSingle: 48,
   groupHeader: 36,
-  palette: 40,
+  palette: 32,
 } as const;
 
 export const chrome = { header: 52, toolbar: 48, sidebar: 248, sidebarMin: 232, sidebarMax: 280, rail: 60, inset: 8 } as const;
@@ -358,7 +365,7 @@ export const lengths = [
   248, 260, 280, 320, 360, 400, 440, 480, 560, 640, 720, 760, 800,
 ] as const;
 
-/* Whatever lies over the page has one of three corners: a row or a tooltip, a layer that hangs on the control that opened it,
+/* Whatever lies over the page has one of three corners: a row, a layer that hangs on the control that opened it,
    and a layer that takes the page's place. The names below keep one per part, so a part can be found by what it is. */
 const corner = { row: "8px", hanging: "14px", over: "20px" } as const;
 
@@ -372,7 +379,7 @@ export const radius = {
   sheet: corner.over,
   group: "12px",
   well: "4px",
-  tooltip: corner.row,
+  tooltip: corner.hanging,
   palette: corner.over,
   "palette-item": corner.row,
   sidebar: "8px",
@@ -386,7 +393,7 @@ export const radius = {
   field: "18px",
   textarea: "10px",
   "cell-lg": "8px",
-  "tooltip-lg": corner.row,
+  "tooltip-lg": corner.hanging,
   frame: "16px",
   toast: corner.hanging,
 } as const;
@@ -468,7 +475,8 @@ export const motion = {
     drawer: "cubic-bezier(0.32, 0.72, 0, 1)",
     pulse: "cubic-bezier(0.4, 0, 0.6, 1)",
   },
-  skeleton: { duration: 1600, low: 0.55, delay: 150 },
+  /** `line` and `plate`: how much of the text's own colour a line of text and a larger shape take. */
+  skeleton: { duration: 1600, low: 0.55, delay: 150, line: "14%", plate: "10%" },
   spinner: { turn: 1800, delay: 300, minimum: 400 },
 } as const;
 
@@ -496,7 +504,12 @@ export const width = {
   fieldLabel: 240,
   aside: 320,
   banner: 480,
+  picker: 480,
+  // From here two tiles beside each other hold a name such as OpenRouter in one piece.
+  tilePair: 288,
   kv: 480,
+  /** The column of labels beside values. A share of the width, so every list in a sheet has the same one. */
+  kvLabel: "clamp(112px, 27%, 160px)",
   settingsRow: 480,
   chartLegend: 480,
   cellSm: 208,
@@ -514,6 +527,8 @@ export const dashboard = {
   tabs: { 3: 576, 4: 768, 5: 960, 6: 1152 },
   /** From this width of their own, an overview's figures stand in one row, each with its change; under it two by two. */
   figures: 640,
+  /** Narrower than this, a ranking's row with a change leaves its share to the bar, so the name keeps its room. */
+  ranking: 400,
 } as const;
 
 export const breakpoint = { sidebar: 768 } as const;

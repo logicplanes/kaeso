@@ -6,12 +6,12 @@ import { SectionHeader, SettingsHeader } from "./section-header.js";
 
 export const KAESO_SECTION_VARIANTS = {
   spacing: {
-    default: { classes: "mt-48 first:mt-0", description: "48px between sections (default)" },
+    default: { classes: "mt-40 first:mt-0", description: "40px between sections (default)" },
     settings: {
       classes: "mt-40 first:mt-32",
-      description: "A section of a settings page: 40px between sections, its heading close above its rows without a rule and its actions on the heading's line",
+      description: "A section of a settings page: 40px between sections, and its actions stay on the heading's line on a phone too",
     },
-    none: { classes: "", description: "No outer spacing" },
+    none: { classes: "", description: "No outer spacing: in a sheet, whose column puts 32px between its parts" },
   },
 } as const;
 export const KAESO_SECTION_DEFAULT_VARIANTS = { spacing: "default" } as const;

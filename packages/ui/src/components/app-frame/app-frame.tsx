@@ -27,6 +27,7 @@ import { moveFocus } from "../../utils/move-focus.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { PageHeader } from "../page-header/page-header.js";
 import type { FrameBandProps } from "./frame-band.js";
+import { useKeptRow } from "./kept-row.js";
 import { createTops, FrameCtx, useAppFrame, useWide } from "./frame-context.js";
 
 export const KAESO_APP_FRAME_VARIANTS = {
@@ -83,6 +84,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   const mainId = `k-main-${useId().replace(/[^\w-]/g, "")}`;
   const Main = fill === "screen" ? "main" : "div";
   useEffect(() => (wide || fill === "parent" ? undefined : watchKeyboard()), [wide, fill]);
+  useScrollKeys(card, fill !== "parent");
   const [tops] = useState(createTops);
   const left = useRef(0);
   const frame = useMemo(
@@ -150,7 +152,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           }}
           id={mainId}
           data-sidebar-follows=""
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-panel"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel safe-area-panel frame-panel"
         >
           {children}
         </Main>
@@ -184,6 +186,39 @@ function sendIn(open: () => void): (() => void) | null {
   };
 }
 
+/** Focuses what a person can't tab to, for as long as the focus stays there. */
+function lendFocus(el: HTMLElement) {
+  if (!el.hasAttribute("tabindex")) {
+    el.setAttribute("tabindex", "-1");
+    el.addEventListener("blur", () => el.removeAttribute("tabindex"), { once: true });
+  }
+  el.focus({ preventScroll: true });
+}
+
+// The page is drawn first; what the keys do comes once it is idle.
+const frameKeys = lazyModule(() => import("./frame-keys.js"), { base: () => import.meta.url });
+
+function useScrollKeys(card: RefObject<HTMLElement | null>, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    const idle = whenIdle(() =>
+      frameKeys.load().then(
+        (keys) => {
+          if (!gone) stop = keys.scrollWithKeys(card, lendFocus);
+        },
+        () => undefined,
+      ),
+    );
+    return () => {
+      gone = true;
+      idle();
+      stop?.();
+    };
+  }, [card, enabled]);
+}
+
 function SkipLink({ target }: { target: string }) {
   const t = useUiText();
   return (
@@ -193,9 +228,7 @@ function SkipLink({ target }: { target: string }) {
         const main = document.getElementById(target);
         if (!main) return;
         e.preventDefault();
-        main.setAttribute("tabindex", "-1");
-        main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
-        main.focus();
+        lendFocus(main);
       }}
       className={cn(buttonClasses({ size: "sm" }), "absolute top-16 left-16 z-50 not-focus:sr-only")}
     >
@@ -373,7 +406,12 @@ const HANDOVER = 10_000;
 // No place at all, so the next one differs from it.
 const AWAY = { x: NaN, y: NaN };
 
-const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function AppFrameMenuButton({ className }, ref) {
+export interface AppFrameMenuButtonProps {
+  floating?: boolean | undefined;
+  className?: string | undefined;
+}
+
+export const MenuButton = forwardRef<HTMLButtonElement, AppFrameMenuButtonProps>(function AppFrameMenuButton({ floating = false, className }, ref) {
   const { openNav, closeNav, coming, prepareNav, toggle, navOpen, sheetReady, left } = useAppFrame();
   const wide = useWide();
   const own = useRef<HTMLButtonElement | null>(null);
@@ -419,7 +457,7 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
     }, PEEK_DELAY);
   };
   const t = useUiText();
-  return (
+  const button = (
     <Button
       variant="ghost"
       size="sm"
@@ -457,11 +495,55 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
         }
       }}
       // In the bar its picture, not its box, stands on the gutter.
-      className={cn("bar:-ml-8", railed ? wide && !collapsed && "hidden" : cn("beside:hidden", collapsed && "beside:inline-flex"), className)}
+      className={cn(
+        "bar:-ml-8",
+        floating && "absolute top-10 left-gutter",
+        railed ? wide && !collapsed && "hidden" : cn("beside:hidden", collapsed && "beside:inline-flex"),
+        className,
+      )}
     />
   );
+  // It takes no room, and stays while the page scrolls where the page's column leaves it some at its side.
+  return floating ? <div className="relative top-0 z-10 h-0 shrink-0 beside:sticky">{button}</div> : button;
 });
 MenuButton.displayName = "AppFrame.MenuButton";
+
+export interface AppFrameBackButtonProps {
+  label: string;
+  href?: string | undefined;
+  onClick?: (() => void) | undefined;
+}
+
+const BackButton = forwardRef<HTMLButtonElement, AppFrameBackButtonProps>(function AppFrameBackButton({ label, href, onClick }, ref) {
+  const wide = useWide();
+  const { left } = useAppFrame();
+  const own = useRef<HTMLButtonElement | null>(null);
+  const refs = useMemo(() => mergeRefs(own, ref), [ref]);
+  // Followed with the keyboard, it leaves the focus to the next page's menu button.
+  useLayoutEffect(() => {
+    const el = own.current;
+    return () => {
+      if (el?.matches(":focus-visible")) left.current = performance.now();
+    };
+  }, [left]);
+  return (
+    <>
+      {wide && <MenuButton />}
+      <Button
+        ref={refs}
+        variant="ghost"
+        size="sm"
+        icon={icons.chevronLeft}
+        aria-label={label}
+        data-leads-back=""
+        className="-ml-8"
+        {...(href ? { href } : {})}
+        {...(onClick ? { onClick } : {})}
+      />
+    </>
+  );
+});
+BackButton.displayName = "AppFrame.BackButton";
 
 export const KAESO_APP_FRAME_BODY_VARIANTS = {
   padding: {
@@ -487,13 +569,14 @@ export interface AppFrameBodyProps extends HTMLAttributes<HTMLDivElement> {
   top?: ReactNode | undefined;
 }
 
-const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody({ className, padding = "none", top, children, ...props }, ref) {
+export const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody({ className, padding = "none", top, children, ...props }, ref) {
   const wide = useWide();
   const { tops } = useAppFrame();
   const slot = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => (slot.current ? tops.body(slot.current) : undefined), [tops, wide]);
   const own = useRef<HTMLDivElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
+  useKeptRow(own);
   useEffect(() => {
     const el = own.current;
     if (!el) return;
@@ -516,7 +599,12 @@ const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody
     <div
       ref={refs}
       data-frame-body=""
-      className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet", KAESO_APP_FRAME_BODY_VARIANTS.padding[padding].classes, className)}
+      className={cn(
+        "relative min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet",
+        props.tabIndex === undefined && "outline-none",
+        KAESO_APP_FRAME_BODY_VARIANTS.padding[padding].classes,
+        className,
+      )}
       {...props}
     >
       {!wide && (
@@ -547,20 +635,22 @@ export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   actions?: ReactNode | undefined;
 }
 
-const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings(
+export const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings(
   { title, place, description, actions, className, children, ...props },
   ref,
 ) {
   const phone = usePhoneSheet();
   const wide = useWide();
+  const Heading = useAppFrame().embedded ? "h2" : "h1";
   const about = description && <p className={cn("basis-full text-fg-secondary", wide ? "text-body-lg font-regular" : "text-body")}>{description}</p>;
   const page = (
-    <Body ref={ref} className="relative">
-      {wide && <MenuButton className="absolute top-10 left-gutter z-10" />}
-      <div className={cn("settings-column w-full px-gutter pb-96", wide ? "pt-56" : "pt-8", className)} {...props}>
+    <Body ref={ref}>
+      {wide && <MenuButton floating />}
+      {/* The app for Mac finds the page's title by `settings-column`, which draws nothing. */}
+      <div className={cn("settings-column w-full px-gutter pb-96", wide ? "mx-auto max-w-settings pt-56" : about && "pt-8", className)} {...props}>
         {wide ? (
           <header data-settings-head="" className="flex flex-wrap items-start gap-x-16 gap-y-8">
-            <h1 className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</h1>
+            <Heading className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</Heading>
             {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
             {about}
           </header>
@@ -585,4 +675,4 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
 });
 Settings.displayName = "AppFrame.Settings";
 
-export const AppFrame = Object.assign(Root, { MenuButton, Body, Settings });
+export const AppFrame = Object.assign(Root, { MenuButton, BackButton, Body, Settings });

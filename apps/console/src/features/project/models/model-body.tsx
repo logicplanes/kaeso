@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, DialogScope, Empty, KeyValue, Link, Menu, ModelLabel, Section, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, DialogScope, Empty, KeyValue, Link, Menu, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
@@ -21,18 +21,18 @@ import { useProviders } from "~/kaeso/providers";
 import { fullDayLabel } from "~/format/period";
 import { usePartyName } from "../keys/party";
 import { availabilityLabel, unavailableHint } from "./availability";
-import { capabilities, decisionLabels, fieldRows, overriddenFields, tierLabels, unitPriceLabels, type FieldKind } from "./model-fields";
+import { decisionLabels, fieldRows, overriddenFields, tierLabels, unitPriceLabels, type FieldKind } from "./model-fields";
 import { ModelForm, changedFields, draftProblem, editBase, modalityLabel, startDraft, type FieldDraft } from "./model-form";
 import { modelName } from "~/format/models";
 import { useProjectRights } from "~/auth/rights";
 import { LinePanel } from "./lines";
 import type { OpenPrices } from "./model-sheet";
 import { useNeedsRight } from "~/auth/needs-right";
+import { usePhone } from "~/shell/use-phone";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
 import { useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
-import { usePhone } from "~/shell/use-phone";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
 
@@ -67,7 +67,6 @@ export function ModelBody({
   const [removing, setRemoving] = useState(false);
   const prices = useOrgPrices(org);
   const rates = useQuery(exchangeRatesQuery);
-  const phone = usePhone();
 
   const patch = useApiMutation({
     mutationFn: async (overrides: Partial<Fields> | Record<string, null>) =>
@@ -89,7 +88,11 @@ export function ModelBody({
         size="md"
         icon={icons.model}
         title={t("models.notFound", "This model doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("models.backToModels", "Back to models")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("models.backToModels", "Back to models")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={model} title={t("models.loadFailed", "Couldn't load this model.")} />
@@ -129,14 +132,8 @@ export function ModelBody({
         <Text variant="small" tone="secondary">
           {t("models.pricesElsewhere", "The project's prices for it are set under Prices, with a start time and a note.")}
         </Text>
-        <div className="flex justify-end gap-8">
-          <Button
-            onClick={() => {
-              setEditing(null);
-            }}
-          >
-            {common.cancel()}
-          </Button>
+        <Sheet.Footer>
+          <Button onClick={() => setEditing(null)}>{common.cancel()}</Button>
           <Button
             variant="primary"
             loading={patch.isPending}
@@ -146,43 +143,28 @@ export function ModelBody({
           >
             {t("models.saveOverrides", "Save overrides")}
           </Button>
-        </div>
+        </Sheet.Footer>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-24">
-      <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-4">
-        <ModelLabel className="max-w-full shrink-0" provider={m.provider} providerName={provider} model={m.model_id} capabilities={capabilities(m.effective)} />
-        {/* On a phone they have a line of their own: the first begins with the text above it, the menu ends at the right. */}
-        <span
-          className={inPlayground ? "flex items-center gap-4 max-sm:-ml-10 max-sm:grow max-sm:basis-full max-sm:justify-between" : "flex items-center gap-4"}
-        >
-          {inPlayground && (
-            <Button
-              size="sm"
-              variant="ghost"
-              leadingIcon={icons.playground}
-              href={`/orgs/${org}/projects/${project}/playground?models=${encodeURIComponent(`${m.provider}/${m.model_id}`)}`}
-            >
-              {t("models.tryInPlayground", "Try in Playground")}
-            </Button>
-          )}
-          {canManage && (
-            <Menu>
-              <Menu.Trigger>
-                <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("models.actions", "Model actions")} className="-mr-8" />
-              </Menu.Trigger>
-              <Menu.Content align="end">
-                <Menu.Item icon={icons.delete} variant="danger" onClick={() => setRemoving(true)}>
-                  {t("models.removeFromCatalogue", "Remove from catalogue")}
-                </Menu.Item>
-              </Menu.Content>
-            </Menu>
-          )}
-        </span>
-      </div>
+    <div className="flex flex-col gap-32">
+      <Sheet.Actions>
+        {inPlayground && <TryInPlayground href={`/orgs/${org}/projects/${project}/playground?models=${encodeURIComponent(`${m.provider}/${m.model_id}`)}`} />}
+        {canManage && (
+          <Menu>
+            <Menu.Trigger>
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("models.actions", "Model actions")} />
+            </Menu.Trigger>
+            <Menu.Content align="end">
+              <Menu.Item icon={icons.delete} variant="danger" onClick={() => setRemoving(true)}>
+                {t("models.removeFromCatalogue", "Remove from catalogue")}
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>
+        )}
+      </Sheet.Actions>
       <Flags m={m} provider={provider} />
       <KeyValue
         items={[
@@ -193,7 +175,6 @@ export function ModelBody({
           {
             label: t("models.addedAt", "Added"),
             value: t("models.addedBy", "{date} by {name}", { date: formatDate(m.created_at), name: partyName(m.created_by) }),
-            wrap: true,
           },
         ]}
       />
@@ -226,7 +207,6 @@ export function ModelBody({
         }
       >
         <KeyValue
-          layout={phone ? "stacked" : "columns"}
           items={fieldRows().map((row) => {
             const priced = PRICE_KINDS.has(row.kind);
             const overridden = !priced && m.overrides[row.key] !== null && m.overrides[row.key] !== undefined;
@@ -243,38 +223,38 @@ export function ModelBody({
             return {
               label: row.label,
               value: (
-                <span className="flex min-w-0 items-center gap-8">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-8">
                   {tiers.length ? (
                     <span className="flex min-w-0 flex-col">
                       {tiers.map((label) => (
-                        <Text key={label} tone={overridden || own ? "default" : "secondary"} truncate>
+                        <Text key={label} tone={overridden || own ? "default" : "secondary"}>
                           {label}
                         </Text>
                       ))}
                     </span>
                   ) : (
-                    <Text tone={overridden || own ? "default" : "secondary"} truncate>
+                    <Text tone={overridden || own ? "default" : "secondary"}>
                       {own && m.overrides[row.key] && m.overrides.currency
                         ? entered(prices, m.overrides[row.key] as string, m.overrides.currency, value as string | null | undefined)
                         : show(prices, row.kind, row.key, value)}
                     </Text>
                   )}
-                  <Text variant="caption" tone="tertiary">
+                  <Text variant="caption" tone="secondary">
                     {own && !isEmpty(value) ? t("models.source.project", "project price") : sourceOf(m, overridden, row.key, value)}
                   </Text>
-                  {overridden && !m.custom && canManage && (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      loading={patch.isPending && patch.variables?.[row.key] === null}
-                      onClick={() =>
-                        patch.mutate({ [row.key]: null }, { onSuccess: () => toast(t("models.fieldReset", "{field} reset to KPMR", { field: row.label })) })
-                      }
-                    >
-                      {t("models.resetToKpmr", "Reset to KPMR")}
-                    </Button>
-                  )}
                 </span>
+              ),
+              action: overridden && !m.custom && canManage && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  loading={patch.isPending && patch.variables?.[row.key] === null}
+                  onClick={() =>
+                    patch.mutate({ [row.key]: null }, { onSuccess: () => toast(t("models.fieldReset", "{field} reset to KPMR", { field: row.label })) })
+                  }
+                >
+                  {t("models.resetToKpmr", "Reset to KPMR")}
+                </Button>
               ),
             };
           })}
@@ -284,6 +264,18 @@ export function ModelBody({
         <RemoveModelDialog org={org} project={project} model={m} onRemoved={onClose} open={removing} onOpenChange={setRemoving} />
       </DialogScope>
     </div>
+  );
+}
+
+// A phone's head has no room for the words beside the model's name.
+function TryInPlayground({ href }: { href: string }) {
+  const label = t("models.tryInPlayground", "Try in Playground");
+  return usePhone() ? (
+    <Button size="sm" variant="ghost" icon={icons.playground} aria-label={label} href={href} />
+  ) : (
+    <Button size="sm" variant="ghost" leadingIcon={icons.playground} href={href}>
+      {label}
+    </Button>
   );
 }
 

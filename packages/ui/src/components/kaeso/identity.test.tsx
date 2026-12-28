@@ -31,7 +31,8 @@ describe("KeyDisplay state", () => {
 describe("StatusCode", () => {
   it("colors only what needs a look: a success is the plain code", () => {
     const { rerender } = render(<StatusCode code={200} />);
-    expect(screen.getByText("200")).toHaveClass("text-fg");
+    expect(screen.getByText("200")).toHaveClass("text-fg-secondary");
+    expect(screen.getByText("200")).not.toHaveClass("font-medium");
     rerender(<StatusCode code={429} />);
     expect(screen.getByText("429")).toHaveClass("text-warning-text");
     rerender(<StatusCode code={529} />);
@@ -58,8 +59,8 @@ describe("StatusCode", () => {
     expect(screen.getByText("502").parentElement).not.toHaveAttribute("tabindex");
   });
   it("shows a short model id whole or not at all, and keeps a long one's start before its ellipsis", () => {
-    const { rerender } = render(<ModelLabel provider="openai" model="gpt-5.4-mini" name="GPT-5.4 mini" />);
-    expect(screen.getByText("gpt-5.4-mini")).toHaveClass("min-w-max");
+    const { rerender } = render(<ModelLabel provider="groq" model="openai/sol" name="GPT-6 Sol" />);
+    expect(screen.getByText("openai/sol")).toHaveClass("min-w-max");
     rerender(<ModelLabel provider="anthropic" model="claude-sonnet-5-5-20260901" name="Claude Sonnet 5.5" />);
     expect(screen.getByText("claude-sonnet-5-5-20260901")).toHaveClass("min-w-96");
   });

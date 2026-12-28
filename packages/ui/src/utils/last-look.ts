@@ -4,7 +4,20 @@ import { ms } from "./resize-motion.js";
 const PARTS = "[data-backdrop], [data-phone-layer]";
 const HOLDS = "input, textarea, [data-dialog-body]";
 // Radios of one name are one group, so a copy that kept it would take the choice from those that are still there.
-const MARKS = ["id", "name", "form", "for", "role", "aria-live", "data-open", "data-closed", "data-ending-style", "data-phone-layer", "autofocus"];
+const MARKS = [
+  "id",
+  "name",
+  "form",
+  "for",
+  "role",
+  "aria-live",
+  "data-open",
+  "data-closed",
+  "data-ending-style",
+  "data-phone-layer",
+  "data-dialog-frame",
+  "autofocus",
+];
 
 const lookOf = (el: Element): Keyframe => {
   const { opacity, transform } = getComputedStyle(el);

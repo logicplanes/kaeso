@@ -2,27 +2,43 @@ import { createContext, forwardRef, useContext, useId, type ReactNode } from "re
 import { Radio as BaseRadio } from "@base-ui/react/radio";
 import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
 import { cn } from "../../utils/cn.js";
-import { labelled } from "./labelled.js";
+import { useControllable } from "../../utils/use-controllable.js";
+import { useField } from "../field/field.js";
 import { GroupSurface } from "../settings/settings.js";
+import { choiceRow } from "./choice-row.js";
+import { labelled } from "./labelled.js";
 
 export const KAESO_RADIO_VARIANTS = {
   variant: {
-    default: { classes: "flex flex-col", description: "A list of radios with labels (default)" },
+    default: { classes: "flex flex-col", description: "A list, each circle before its words (default)" },
     cards: {
       classes: "flex flex-col overflow-hidden rounded-group bg-raised shadow-xs",
-      description: "Rows inside a settings group with the radio at the end, for choices with descriptions",
+      description: "Rows of one card with the circle at their end, for choices that need a sentence each",
     },
   },
 } as const;
 export const KAESO_RADIO_DEFAULT_VARIANTS = { variant: "default" } as const;
 
-const Ctx = createContext<{ variant: keyof typeof KAESO_RADIO_VARIANTS.variant; disabled: boolean }>({ variant: "default", disabled: false });
+interface GroupState {
+  variant: keyof typeof KAESO_RADIO_VARIANTS.variant;
+  disabled: boolean;
+  /** The whole group is off and says why, so the keyboard still reaches it. */
+  soft: boolean;
+  readOnly: boolean;
+  chosen: string | undefined;
+  /** The field's id, which the chosen option takes: a press on the field's label leads there. */
+  chosenId: string | undefined;
+}
+
+const Ctx = createContext<GroupState>({ variant: "default", disabled: false, soft: false, readOnly: false, chosen: undefined, chosenId: undefined });
 
 export interface RadioGroupProps {
   value?: string | undefined;
   defaultValue?: string | undefined;
   onValueChange?: ((value: string) => void) | undefined;
   disabled?: boolean | undefined;
+  disabledReason?: string | undefined;
+  readOnly?: boolean | undefined;
   name?: string | undefined;
   variant?: keyof typeof KAESO_RADIO_VARIANTS.variant | undefined;
   orientation?: "vertical" | "horizontal" | undefined;
@@ -33,19 +49,44 @@ export interface RadioGroupProps {
 }
 
 const Group = forwardRef<HTMLDivElement, RadioGroupProps>(function RadioGroup(
-  { value, defaultValue, onValueChange, disabled, name, variant = "default", orientation = "vertical", className, children, ...props },
+  {
+    value,
+    defaultValue,
+    onValueChange,
+    disabled: disabledProp,
+    disabledReason,
+    readOnly = false,
+    name,
+    variant = "default",
+    orientation = "vertical",
+    className,
+    children,
+    ...props
+  },
   ref,
 ) {
   const surface = useContext(GroupSurface);
+  const field = useField();
+  const reasonId = `k-radios-${useId()}-reason`;
+  const [chosen, choose] = useControllable<string | undefined>(value, defaultValue, (next) => next !== undefined && onValueChange?.(next));
+  const disabled = disabledProp ?? !!field?.disabled;
+  const soft = disabled && !!disabledReason;
+  const { id: chosenId, "aria-describedby": notes, ...state } = field?.controlProps ?? {};
+  const describedBy = [notes, soft && reasonId].filter(Boolean).join(" ");
+  const named = props["aria-label"] || props["aria-labelledby"];
   return (
-    <Ctx.Provider value={{ variant, disabled: !!disabled }}>
+    <Ctx.Provider value={{ variant, disabled, soft, readOnly, chosen, chosenId }}>
       <BaseRadioGroup
         ref={ref}
-        {...(value !== undefined ? { value } : {})}
-        {...(defaultValue !== undefined ? { defaultValue } : {})}
-        {...(onValueChange ? { onValueChange: (v: unknown) => onValueChange(String(v)) } : {})}
-        {...(disabled !== undefined ? { disabled } : {})}
+        value={chosen ?? null}
+        onValueChange={(v: unknown) => choose(String(v))}
+        {...(disabled && !soft ? { disabled } : {})}
+        {...(soft ? { "aria-disabled": true } : {})}
+        {...(readOnly || soft ? { readOnly: true } : {})}
         {...(name ? { name } : {})}
+        {...(describedBy ? { "aria-describedby": describedBy } : {})}
+        {...(!named && field?.labelId ? { "aria-labelledby": field.labelId } : {})}
+        {...state}
         className={cn(
           variant === "cards" && surface ? "flex flex-col not-first:hairline-t" : KAESO_RADIO_VARIANTS.variant[variant].classes,
           orientation === "horizontal" && variant === "default" && "flex-row flex-wrap gap-x-24",
@@ -54,6 +95,11 @@ const Group = forwardRef<HTMLDivElement, RadioGroupProps>(function RadioGroup(
         {...props}
       >
         {children}
+        {soft && (
+          <p id={reasonId} className={cn("text-small text-pretty text-fg-secondary", variant === "cards" ? "px-20 py-10 hairline-t" : "basis-full py-6")}>
+            {disabledReason}
+          </p>
+        )}
       </BaseRadioGroup>
     </Ctx.Provider>
   );
@@ -65,6 +111,7 @@ export interface RadioProps {
   label?: ReactNode | undefined;
   description?: ReactNode | undefined;
   disabled?: boolean | undefined;
+  disabledReason?: string | undefined;
   id?: string | undefined;
   "aria-label"?: string | undefined;
   "aria-labelledby"?: string | undefined;
@@ -77,11 +124,12 @@ export const RadioCircle = forwardRef<HTMLButtonElement, RadioProps>(function Ra
   { value, disabled, id, className, "aria-label": ariaLabel, "aria-labelledby": labelledBy, "aria-describedby": describedBy, "data-force": force },
   ref,
 ) {
+  const { soft } = useContext(Ctx);
   return (
     <BaseRadio.Root
       ref={ref}
       value={value}
-      {...(disabled !== undefined ? { disabled } : {})}
+      {...(soft ? { "aria-disabled": true } : disabled !== undefined ? { disabled } : {})}
       {...(id ? { id } : {})}
       {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
       {...(labelledBy ? { "aria-labelledby": labelledBy } : {})}
@@ -99,64 +147,32 @@ export const RadioCircle = forwardRef<HTMLButtonElement, RadioProps>(function Ra
 });
 RadioCircle.displayName = "RadioCircle";
 
-const Root = forwardRef<HTMLButtonElement, RadioProps>(function Radio({ label, description, id, className, ...props }, ref) {
-  const { variant, disabled: groupDisabled } = useContext(Ctx);
-  const off = !!props.disabled || groupDisabled;
-  const auto = useId();
-  const rid = id ?? `k-radio-${auto}`;
-  const named = labelled(rid, label, description, props);
-  if (variant === "cards") {
-    return (
-      <label
-        htmlFor={rid}
-        data-choice-row=""
-        {...(props["data-force"] ? { "data-force": props["data-force"] } : {})}
-        className={cn(
-          "flex min-h-56 cursor-pointer items-center gap-16 px-20 py-12 transition-control not-first:hairline-t",
-          off ? "cursor-not-allowed" : "hover:bg-raised-hover active:bg-raised-pressed focus-ring-card-row-within",
-          className,
-        )}
-      >
-        <span className="flex min-w-0 flex-1 flex-col gap-2">
-          <span id={named.labelId} className={cn("text-body-lg font-medium text-fg", off && "text-fg-disabled")}>
-            {label}
-          </span>
-          {description && (
-            <span id={named.descriptionId} className={cn("text-small text-pretty", off ? "text-fg-disabled" : "text-fg-secondary")}>
-              {description}
-            </span>
-          )}
-        </span>
-        <RadioCircle ref={ref} id={rid} {...props} {...named.aria} />
-      </label>
-    );
-  }
-  if (!label) return <RadioCircle ref={ref} id={rid} className={className} {...props} />;
-  return (
-    <label
-      htmlFor={rid}
-      data-choice-row=""
-      className={cn(
-        "inline-flex min-h-32 cursor-pointer items-start gap-10 py-6 select-none coarse:min-h-44 coarse:py-12",
-        off && "cursor-not-allowed",
-        className,
-      )}
-    >
-      <span className="flex h-20 items-center">
-        <RadioCircle ref={ref} id={rid} {...props} {...named.aria} />
-      </span>
-      <span className="flex flex-col">
-        <span id={named.labelId} className={cn("text-body text-fg", off && "text-fg-disabled")}>
-          {label}
-        </span>
-        {description && (
-          <span id={named.descriptionId} className={cn("text-small text-pretty", off ? "text-fg-disabled" : "text-fg-secondary")}>
-            {description}
-          </span>
-        )}
-      </span>
-    </label>
-  );
+const Root = forwardRef<HTMLButtonElement, RadioProps>(function Radio(
+  { label, description, disabledReason, id, className, disabled: disabledProp, ...props },
+  ref,
+) {
+  const group = useContext(Ctx);
+  const auto = `k-radio-${useId()}`;
+  const rid = id ?? (group.chosen === props.value ? group.chosenId : undefined) ?? auto;
+  const disabled = !!disabledProp || group.disabled;
+  const reason = disabledProp ? disabledReason : undefined;
+  const circle = { ref, id: rid, ...(disabledProp !== undefined ? { disabled: disabledProp } : {}), ...props };
+  if (!label) return <RadioCircle className={className} {...circle} />;
+  // Not from the field's id: its own description and error are named after that.
+  const named = labelled(id ?? auto, label, description ?? reason, props);
+  return choiceRow({
+    card: group.variant === "cards",
+    id: rid,
+    disabled,
+    readOnly: group.readOnly,
+    force: props["data-force"],
+    named,
+    label,
+    description,
+    reason,
+    className,
+    mark: <RadioCircle {...circle} {...named.aria} />,
+  });
 });
 Root.displayName = "Radio";
 

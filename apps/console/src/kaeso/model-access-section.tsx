@@ -37,7 +37,10 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
   const catalogue = useQuery(catalogueQuery(org, project));
   const [editing, setEditing] = useState<string[] | null>(null);
   const had = access.data?.all ? [] : (access.data?.models ?? []);
-  const unsaved = useUnsaved(editing !== null && JSON.stringify([...editing].sort()) !== JSON.stringify([...had].sort()), SHEET_PARAMS);
+  // Every model of its list left the catalogue: it may call none, and only a press on every model gives it all of them.
+  const [none, setNone] = useState(false);
+  const hadNone = access.data?.all === false && had.length === 0;
+  const unsaved = useUnsaved(editing !== null && (none !== hadNone || JSON.stringify([...editing].sort()) !== JSON.stringify([...had].sort())), SHEET_PARAMS);
   const byId = (id: string) => catalogue.data?.find((m) => m.id === id);
   const name = (id: string) => {
     const m = byId(id);
@@ -94,7 +97,14 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
       spacing="none"
       actions={
         canEdit && editing === null ? (
-          <Button size="sm" variant="ghost" onClick={() => setEditing(had)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setEditing(had);
+              setNone(hadNone);
+            }}
+          >
             {t("common.edit", "Edit")}
           </Button>
         ) : undefined
@@ -109,11 +119,15 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
             appearance="default"
             size="md"
             fullWidth
-            placeholder={above}
+            allLabel={above}
+            noneLabel={none ? t("org.group.noModel", "No model") : undefined}
             options={keepChosen(options, editing)}
             providers={providers}
             value={editing}
-            onValueChange={setEditing}
+            onValueChange={(models) => {
+              setEditing(models);
+              setNone(false);
+            }}
           />
           {subject.kind !== "key" && (
             <Text variant="small" tone="secondary">
@@ -121,7 +135,13 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
             </Text>
           )}
           <div className="flex gap-8">
-            <Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate(editing)}>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={save.isPending}
+              {...(none ? { disabled: true, disabledReason: t("kaeso.modelAccess.chooseFirst", "Choose models first, or every model.") } : {})}
+              onClick={() => save.mutate(editing)}
+            >
               {t("common.save", "Save")}
             </Button>
             <Button size="sm" onClick={() => setEditing(null)}>

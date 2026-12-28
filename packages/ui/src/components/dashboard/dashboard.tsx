@@ -14,7 +14,7 @@ export const KAESO_DASHBOARD_VARIANTS = {
   surface: {
     grid: {
       classes:
-        "grid gap-1 overflow-hidden rounded-group bg-line shadow-xs forced-line foot:gap-32 foot:overflow-visible foot:rounded-none foot:bg-transparent foot:shadow-none",
+        "grid gap-1 overflow-hidden rounded-group bg-line shadow-xs foot:gap-32 foot:overflow-visible foot:rounded-none foot:bg-transparent foot:shadow-none",
       description: "Cells on one raised surface with 12px corners, split by hairlines; on a phone without the surface, 32px apart (default)",
     },
     cards: {
@@ -94,16 +94,7 @@ export const CellHeader = forwardRef<
   const Heading = `h${useContext(HeadingLevel) + Number(!!sub)}` as "h3";
   return (
     // A title is never cut: one too long for its cell wraps, beside other cells too, rather than lose its end.
-    <header
-      ref={ref}
-      className={cn(
-        "flex min-w-0 items-start justify-between gap-12",
-        sub && "mt-12",
-        actions ? "pr-0" : "pr-12",
-        href ? "pl-8" : "pl-12",
-        href ? "foot:-ml-4 foot:pl-0" : "foot:pl-0",
-      )}
-    >
+    <header ref={ref} className={cn("flex min-w-0 items-start justify-between gap-12", "pr-12 foot:px-0", sub && "mt-12", href ? "pl-8 foot:-ml-4" : "pl-12")}>
       {title &&
         (href ? (
           <Heading className="min-w-0">
@@ -124,7 +115,7 @@ export const CellHeader = forwardRef<
         ) : (
           <Heading className="min-w-0 py-2 text-body font-medium wrap-break-word text-fg">{title}</Heading>
         ))}
-      {actions && <div className="flex h-24 shrink-0 items-center gap-4 foot:phone-ends-flush">{actions}</div>}
+      {actions && <div className="flex h-24 shrink-0 items-center gap-8 phone-ends-flush">{actions}</div>}
     </header>
   );
 });
@@ -151,7 +142,7 @@ export const DashboardCell = forwardRef<
         "flex min-w-0 flex-col bg-raised px-8 foot:bg-transparent foot:p-0",
         !alone && "pt-16 pb-20",
         lead !== undefined && !alone && "pt-0",
-        card && "rounded-group shadow-xs forced-line foot:rounded-none foot:shadow-none",
+        card && "rounded-group shadow-xs foot:rounded-none foot:shadow-none",
         className,
       )}
     >

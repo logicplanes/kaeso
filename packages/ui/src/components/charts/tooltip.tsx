@@ -65,6 +65,12 @@ export interface TooltipRow {
   dotted?: boolean | undefined;
 }
 
+/** How far it may reach over the plot, and how much of the plot's top it then takes. */
+const OVER = { above: 96, into: 16 };
+
+/** In a chart no higher than this it would hide the points beside the one it speaks of, whole. */
+const LOW = 160;
+
 /** The room of the axis' numbers at the left: a tooltip covers them whole or not at all. */
 const AXIS = 44;
 
@@ -73,14 +79,19 @@ export interface ChartTooltipProps {
   xLeft?: number | undefined;
   y: number;
   width: number;
-  heading: ReactNode;
+  /** What the rows add up to, at the heading's end. */
+  total?: ReactNode | undefined;
+  /** Left out where a row says it all, such as a part of a whole. */
+  heading?: ReactNode | undefined;
   rows: TooltipRow[];
   visible: boolean;
   shape?: "square" | "line" | undefined;
+  /** In a chart too narrow for a side of every point, or too low, it stands over the plot instead of on the points; `clear` always does, and covers nothing of it. */
+  over?: boolean | "clear" | undefined;
 }
 
 export const ChartTooltip = forwardRef<HTMLDivElement, ChartTooltipProps>(function ChartTooltip(
-  { x, xLeft = x, y, width, heading, rows, visible, shape = "square" },
+  { x, xLeft = x, y, width, heading, total, rows, visible, shape = "square", over },
   ref,
 ) {
   const el = useRef<HTMLDivElement | null>(null);
@@ -94,8 +105,11 @@ export const ChartTooltip = forwardRef<HTMLDivElement, ChartTooltipProps>(functi
   // Ahead of the point first, over what the chart fades, and behind it only where the edge leaves no room.
   const flip = own.w ? x + 16 + own.w > width : x > width / 2;
   const wanted = flip ? xLeft - 16 - own.w : x + 16;
-  const left = own.w ? Math.round(Math.max(0, Math.min(flip && wanted < AXIS ? 0 : wanted, width - own.w))) : undefined;
-  const top = Math.round(Math.max(0, Math.min(y - 24, own.room - own.h)));
+  const clear = over === "clear";
+  const above = !!over && own.w > 0 && (clear || own.room <= LOW || width < 2 * (own.w + 16));
+  const beside = own.w ? Math.round(Math.max(0, Math.min(flip && wanted < AXIS ? 0 : wanted, width - own.w))) : undefined;
+  const left = above ? Math.round(Math.max(0, Math.min((x + xLeft - own.w) / 2, width - own.w))) : beside;
+  const top = clear ? -8 - own.h : above ? Math.max(-OVER.above, OVER.into - own.h) : Math.round(Math.max(0, Math.min(y - 24, own.room - own.h)));
   return (
     <div
       ref={root}
@@ -110,14 +124,19 @@ export const ChartTooltip = forwardRef<HTMLDivElement, ChartTooltipProps>(functi
         top,
       }}
     >
-      <div className={cn("mb-8 pb-6 text-caption font-medium text-fg hairline-b", figures(heading))}>{heading}</div>
+      {heading !== undefined && (
+        <div className={cn("mb-8 flex justify-between gap-16 pb-6 text-caption font-medium text-fg hairline-b", figures(heading))}>
+          {heading}
+          {total !== undefined && <span className={cn("tabular", rows.some((r) => r.share !== undefined) && "pr-48")}>{total}</span>}
+        </div>
+      )}
       <div className="flex flex-col gap-4">
         {rows.map((r) => (
           <div key={r.id} className="flex items-center gap-8">
             <Swatch color={r.color} shape={shape} dotted={r.dotted} />
             <span className="min-w-0 flex-1 truncate pr-12 text-fg-secondary">{r.label}</span>
             <span className="font-medium text-fg tabular">{r.value}</span>
-            {r.share !== undefined && <span className="w-40 text-right text-fg-tertiary tabular">{r.share}</span>}
+            {r.share !== undefined && <span className="w-40 text-right text-fg-secondary tabular">{r.share}</span>}
           </div>
         ))}
       </div>

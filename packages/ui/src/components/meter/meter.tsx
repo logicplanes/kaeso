@@ -1,21 +1,24 @@
-import { forwardRef, type CSSProperties, type ReactNode } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { useUiText } from "../../i18n/context.js";
+import { useFormatters } from "../../i18n/formatters.js";
 import { MeterGauge } from "./gauge.js";
+import { meterColor, meterState } from "./state.js";
 import { TruncatedText } from "../text/truncated.js";
+import { Tooltip } from "../tooltip/tooltip.js";
 
 export const KAESO_METER_VARIANTS = {
   tone: {
     auto: {
       classes: "",
       description:
-        "Series 1 until the first alert threshold, amber (series 2) after, danger at 100%; the bar alone carries the color, and the value and the caption step up to the text color (default)",
+        "Series 1 until 80%, amber (series 2) after, danger at the limit, or still amber where the limit only alerts; the bar alone carries the color, and the value steps up to the text color (default)",
     },
-    neutral: { classes: "bg-fg-secondary", description: "A plain share" },
+    neutral: { classes: "bg-fg-secondary forced-line", description: "A plain share, where more is neither good nor bad" },
   },
   shape: {
     bar: { classes: "", description: "A 6px bar under its label and value, cut square like a plate (default)" },
-    gauge: { classes: "w-180", description: "A 180px half circle with the value in its middle, for one number a page is about" },
+    gauge: { classes: "w-180", description: "Deprecated: a 180px half circle with the value in its middle" },
   },
 } as const;
 export const KAESO_METER_DEFAULT_VARIANTS = { tone: "auto", shape: "bar" } as const;
@@ -27,7 +30,9 @@ export interface MeterProps {
   valueText?: string | undefined;
   caption?: ReactNode | undefined;
   thresholds?: number[] | undefined;
+  hard?: boolean | undefined;
   tone?: keyof typeof KAESO_METER_VARIANTS.tone | undefined;
+  /** @deprecated The next minor release removes it with the `gauge`; the bar says the same in less room. */
   shape?: keyof typeof KAESO_METER_VARIANTS.shape | undefined;
   leading?: ReactNode | undefined;
   trailing?: ReactNode | undefined;
@@ -35,84 +40,114 @@ export interface MeterProps {
   className?: string | undefined;
 }
 
-export function meterColor(value: number, thresholds: number[] = []) {
-  const state = meterState(value, thresholds);
-  return state === "over" ? "bg-danger" : state === "near" ? "bg-viz-2" : "bg-viz-1";
-}
-
-function meterState(value: number, thresholds: number[]): "over" | "near" | "under" {
-  if (value >= 1) return "over";
-  const first = thresholds.length ? Math.min(...thresholds) : 0.8;
-  return value >= first ? "near" : "under";
-}
-
-const STATE_TEXT = { over: "text-fg", near: "text-fg", under: "" } as const;
-
-// Each threshold is a 2px gap cut out of the bar, so the tick shows whatever surface the meter sits on.
-function thresholdMask(thresholds: number[]): CSSProperties | undefined {
-  if (!thresholds.length) return undefined;
-  const stops = [...thresholds]
-    .sort((a, b) => a - b)
-    .map((t) => `black calc(${t * 100}% - 1px), transparent calc(${t * 100}% - 1px), transparent calc(${t * 100}% + 1px), black calc(${t * 100}% + 1px)`);
-  const mask = `linear-gradient(to right, black 0, ${stops.join(", ")}, black 100%)`;
-  return { maskImage: mask, WebkitMaskImage: mask };
+function BarHead({
+  label,
+  valueLabel,
+  leading,
+  trailing,
+  strong,
+}: Pick<MeterProps, "label" | "valueLabel" | "leading" | "trailing"> & { strong?: boolean | undefined }) {
+  if (!label && !valueLabel) return null;
+  return (
+    <div className="flex items-baseline justify-between gap-12">
+      <span className="flex min-w-0 items-center gap-8 text-body font-medium text-fg">
+        {leading}
+        {/* What isn't plain text cuts itself off, and keeps the room a finger needs around a link. */}
+        {typeof label === "string" ? <TruncatedText className="min-w-0">{label}</TruncatedText> : label}
+        {trailing}
+      </span>
+      {valueLabel && <span className={cn("shrink-0 text-body tabular", strong ? "text-fg" : "text-fg-secondary")}>{valueLabel}</span>}
+    </div>
+  );
 }
 
 export const Meter = forwardRef<HTMLDivElement, MeterProps>(function Meter(
-  { value, label, valueLabel, valueText, caption, thresholds: given, tone = "auto", shape = "bar", leading, trailing, className, "aria-label": ariaLabel },
+  {
+    value: given,
+    label,
+    valueLabel,
+    valueText,
+    caption,
+    thresholds,
+    hard = true,
+    tone = "auto",
+    shape = "bar",
+    leading,
+    trailing,
+    className,
+    "aria-label": ariaLabel,
+  },
   ref,
 ) {
   const t = useUiText();
+  const { formatPercent } = useFormatters();
+  const name = ariaLabel ?? (typeof label === "string" ? label : undefined);
   if (shape === "gauge") {
     return (
       <MeterGauge
         ref={ref}
-        value={value}
+        value={given}
         label={label}
         valueLabel={valueLabel}
         valueText={valueText}
         className={className}
-        {...(given ? { thresholds: given } : {})}
-        {...((ariaLabel ?? (typeof label === "string" ? label : undefined)) ? { "aria-label": ariaLabel ?? (label as string) } : {})}
+        {...(thresholds ? { thresholds } : {})}
+        {...(name ? { "aria-label": name } : {})}
       />
     );
   }
-  const thresholds = given ?? [];
-  const pct = Math.max(0, Math.min(1, value));
+  const known = Number.isFinite(given);
+  const value = known ? Math.max(0, given) : 0;
   const now = Math.round(value * 100);
-  const state = tone === "auto" ? meterState(value, thresholds) : "under";
-  const stateWord = state === "over" ? t("meter.overLimit", "over the limit") : state === "near" ? t("meter.nearLimit", "near the limit") : "";
-  const spokenValue = valueText ?? (typeof valueLabel === "string" ? valueLabel : `${now}%`);
-  return (
-    <div ref={ref} className={cn("flex flex-col gap-8", className)}>
-      {(label || valueLabel) && (
-        <div className="flex items-baseline justify-between gap-12">
-          <span className="flex min-w-0 items-center gap-8 text-body font-medium text-fg">
-            {leading}
-            {label && <TruncatedText className="min-w-0">{label}</TruncatedText>}
-            {trailing}
-          </span>
-          {valueLabel && <span className={cn("shrink-0 text-body tabular", STATE_TEXT[state] || "text-fg-secondary")}>{valueLabel}</span>}
-        </div>
-      )}
-      <div
-        role="meter"
-        aria-valuemin={0}
-        aria-valuemax={Math.max(100, now)}
-        aria-valuenow={now}
-        aria-label={ariaLabel ?? (typeof label === "string" ? label : undefined)}
-        {...(valueText !== undefined || typeof valueLabel === "string" || stateWord
-          ? { "aria-valuetext": stateWord ? `${spokenValue}, ${stateWord}` : spokenValue }
-          : {})}
-        style={thresholdMask(thresholds)}
-        className="relative h-6 overflow-hidden rounded-bar bg-fill-2 forced-colors:outline forced-colors:-outline-offset-1"
-      >
-        <div
-          className={cn("h-full width-motion data-mark", tone === "auto" ? meterColor(value, thresholds) : KAESO_METER_VARIANTS.tone.neutral.classes)}
-          style={{ width: `${pct * 100}%` }}
+  const state = tone === "auto" ? meterState(value) : "under";
+  const alerts = [...new Set(thresholds)].sort((a, b) => a - b);
+  // A gap for each alert parts the track; the bar runs over those it has passed, so only the ones still to come show.
+  const ends = [...alerts.filter((alert) => alert > 0 && alert < 1), 1];
+  const said = [
+    valueText ?? (typeof valueLabel === "string" ? valueLabel : known ? formatPercent(value, 0) : t("meter.noData", "No data")),
+    state === "reached" ? t("meter.overLimit", "limit reached") : state === "near" ? t("meter.nearLimit", "near the limit") : "",
+  ];
+  const bar = (
+    <div
+      role="meter"
+      aria-valuemin={0}
+      aria-valuemax={Math.max(100, now)}
+      aria-valuenow={now}
+      aria-valuetext={said.filter(Boolean).join(", ")}
+      aria-label={name}
+      // Six pixels are little to point at.
+      {...(alerts.length > 0 ? { className: "-my-8 py-8" } : {})}
+    >
+      <div className="relative flex h-6 gap-2 overflow-hidden rounded-bar">
+        {ends.map((end, i) => (
+          <span key={end} className="bar-track forced-colors:outline forced-colors:-outline-offset-1" style={{ flex: `${end - (ends[i - 1] ?? 0)} 0 0` }} />
+        ))}
+        <span
+          className={cn(
+            "absolute inset-y-0 width-motion",
+            value > 0 && "min-w-2",
+            tone === "auto" ? cn("data-mark", meterColor(value, hard)) : KAESO_METER_VARIANTS.tone.neutral.classes,
+          )}
+          style={{ width: `${Math.min(1, value) * 100}%` }}
         />
       </div>
-      {caption && <span className={cn("text-caption font-medium", STATE_TEXT[state] || "text-fg-secondary")}>{caption}</span>}
+    </div>
+  );
+  return (
+    <div ref={ref} className={cn("flex flex-col gap-8", className)}>
+      <BarHead label={label} valueLabel={valueLabel} leading={leading} trailing={trailing} strong={state !== "under"} />
+      {alerts.length > 0 ? (
+        <Tooltip
+          content={t("meter.alertsAt", "Alerts at {list}", {
+            list: alerts.map((alert) => formatPercent(alert, 0)).join(t("meter.listSeparator", ", ")),
+          })}
+        >
+          {bar}
+        </Tooltip>
+      ) : (
+        bar
+      )}
+      {caption && <span className={cn("text-small", state === "reached" ? "text-fg" : "text-fg-secondary")}>{caption}</span>}
     </div>
   );
 });
@@ -120,38 +155,40 @@ Meter.displayName = "Meter";
 
 export const KAESO_PROGRESS_VARIANTS = {
   kind: {
-    determinate: {
-      classes: "h-6 rounded-bar bg-fill-2 forced-colors:outline forced-colors:-outline-offset-1",
-      description: "A 6px bar with a known amount, cut square like a plate",
-    },
-    indeterminate: { classes: "h-2 bg-transparent", description: "A 2px line at the top of a container" },
+    determinate: { classes: "", description: "A 6px bar with a known amount, cut square like a plate" },
+    indeterminate: { classes: "", description: "The same bar with a piece running along it, while the amount isn't known" },
   },
 } as const;
 export const KAESO_PROGRESS_DEFAULT_VARIANTS = { kind: "determinate" } as const;
 
 export interface ProgressProps {
   value?: number | undefined;
-  "aria-label": string;
+  label?: ReactNode | undefined;
+  valueLabel?: ReactNode | undefined;
+  "aria-label"?: string | undefined;
   className?: string | undefined;
 }
 
-export const Progress = forwardRef<HTMLDivElement, ProgressProps>(function Progress({ value, className, "aria-label": ariaLabel }, ref) {
-  const indeterminate = value === undefined;
+export const Progress = forwardRef<HTMLDivElement, ProgressProps>(function Progress({ value, label, valueLabel, className, "aria-label": ariaLabel }, ref) {
+  const done = value === undefined ? undefined : Math.max(0, Math.min(1, value));
   return (
-    <div
-      ref={ref}
-      role="progressbar"
-      aria-label={ariaLabel}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      {...(!indeterminate ? { "aria-valuenow": Math.round(value * 100) } : {})}
-      className={cn("relative w-full overflow-hidden", KAESO_PROGRESS_VARIANTS.kind[indeterminate ? "indeterminate" : "determinate"].classes, className)}
-    >
-      {indeterminate ? (
-        <span className="absolute inset-y-0 left-0 w-1/3 animate-indeterminate bg-fg-tertiary data-mark" />
-      ) : (
-        <span className="block h-full bg-ink width-motion forced-line" style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
-      )}
+    <div ref={ref} className={cn("flex w-full flex-col gap-8", className)}>
+      <BarHead label={label} valueLabel={valueLabel} />
+      <div
+        role="progressbar"
+        aria-label={ariaLabel ?? (typeof label === "string" ? label : undefined)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        {...(done !== undefined ? { "aria-valuenow": Math.round(done * 100) } : {})}
+        {...(typeof valueLabel === "string" ? { "aria-valuetext": valueLabel } : {})}
+        className="relative h-6 overflow-hidden rounded-bar bar-track forced-colors:outline forced-colors:-outline-offset-1"
+      >
+        {done === undefined ? (
+          <span className="absolute inset-y-0 w-1/3 animate-indeterminate bg-fg-secondary forced-line" />
+        ) : (
+          <span className="block h-full bg-fg-secondary width-motion forced-line" style={{ width: `${done * 100}%` }} />
+        )}
+      </div>
     </div>
   );
 });

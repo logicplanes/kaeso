@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button, Select, SettingsRow } from "@logicplanes/kaeso-ui";
+import { Button, SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectResponseCacheQuery } from "~/api/queries/project-settings";
 import { useApiMutation } from "~/auth/mutation";
@@ -7,6 +7,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
+import { SavedSelect } from "~/kaeso/saved-select";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const TTLS = [300, 900, 3600, 21600, 86400, 604800] as const;
@@ -83,17 +84,16 @@ export function ResponseCacheRows({ org, project, canChange, archived }: { org: 
             title={t("project.responseCache.ttl", "Keep replies for")}
             description={t("project.responseCache.ttlHint", "Applies to replies stored from now on.")}
             control={
-              <div className="sm:w-160">
-                <Select
-                  aria-label={t("project.responseCache.ttl", "Keep replies for")}
-                  size="sm"
-                  fullWidth
-                  value={String(s.ttl_seconds)}
-                  disabled={!!locked}
-                  onValueChange={(v) => save.mutate({ ttl_seconds: Number(v) })}
-                  options={ttls.map((v) => ({ value: String(v), label: ttlLabel(v) }))}
-                />
-              </div>
+              <SavedSelect
+                aria-label={t("project.responseCache.ttl", "Keep replies for")}
+                size="sm"
+                fullWidth
+                value={String(s.ttl_seconds)}
+                disabled={!!locked}
+                {...(locked ? { disabledReason: locked } : {})}
+                save={(v) => save.mutateAsync({ ttl_seconds: Number(v) })}
+                options={ttls.map((v) => ({ value: String(v), label: ttlLabel(v) }))}
+              />
             }
           />
           <SettingsRow

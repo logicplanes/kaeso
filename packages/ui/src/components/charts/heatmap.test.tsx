@@ -29,15 +29,16 @@ describe("Heatmap", () => {
     expect(grid).not.toHaveTextContent("01");
   });
 
-  it("sets its Less–More key on a line as tall as View as table, so the two read level", () => {
+  it("puts View as table on the line of its Less–More key", () => {
     render(<Heatmap {...props} />);
     const key = screen.getByText("Less").parentElement!;
     expect(key).toHaveClass("h-28", "items-center");
-    expect(screen.getByRole("button", { name: "View as table" })).toHaveClass("h-28");
+    expect(screen.getByRole("button", { name: "View as table" }).parentElement).toContainElement(key);
   });
 
   it("is one tab stop whose arrow keys walk the cells and say each value", async () => {
     render(<Heatmap {...props} />);
+    await userEvent.tab();
     await userEvent.tab();
     expect(screen.getByRole("group", { name: "Requests by hour" })).toHaveFocus();
     expect(live()).toBe("Mon 00: 0 req");

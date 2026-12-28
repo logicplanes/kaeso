@@ -1,23 +1,24 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Autocomplete,
   Badge,
   Banner,
   Button,
+  Combobox,
   DataTable,
   DialogScope,
   Empty,
   Icon,
   Input,
-  LayerDialog,
   List,
   ModelLabel,
   ProviderPicker,
+  StepDialog,
   Text,
   Tooltip,
   col,
   icons,
+  type DialogStep,
   type RowSelectionState,
 } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
@@ -47,6 +48,13 @@ import { common } from "~/i18n/common";
 import { useDebounced } from "~/shell/use-debounced";
 
 type View = "search" | "review" | "custom" | "all" | "lines";
+
+/** A step, with the button that ends the dialog from it. */
+interface ModelStep extends DialogStep {
+  id: View;
+  submitLabel?: string;
+  onSubmit?: () => void;
+}
 
 const LAST_PROVIDER = ["add-models", "provider"];
 const MANY_MODELS = 50;
@@ -210,6 +218,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   const picker = (
     <ProviderPicker
       appearance="select"
+      size="sm"
       aria-label={common.provider()}
       providers={providers}
       value={provider}
@@ -249,8 +258,8 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   const typeLabel = t("models.typeModelId", "Type a model id");
   const wanted = q.trim().toLowerCase();
   const shownOffered = offeredIds.filter((id) => id.toLowerCase().includes(wanted));
-  const ownLayer = {
-    title: t("models.addModels", "Add models"),
+  const ownStep: ModelStep = {
+    id: "search",
     description: t("models.addOwnHint", "{provider} is this organization's own provider; pick a model it lists or type its id.", { provider: name }),
     toolbar: (
       <div className="flex w-full flex-wrap items-center gap-8 sm:flex-nowrap">
@@ -299,15 +308,12 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         </Text>
       </div>
     ),
-    footer: (
-      <Button variant="primary" onClick={() => typeOwn("")}>
-        {typeLabel}
-      </Button>
-    ),
+    submitLabel: typeLabel,
+    onSubmit: () => typeOwn(""),
   };
 
-  const kpmrLayer = {
-    title: t("models.addModels", "Add models"),
+  const kpmrStep: ModelStep = {
+    id: "search",
     description: t("models.addHint", "Search KPMR; prices, limits and capabilities come along, and you can override them."),
     toolbar: (
       <div className="flex w-full flex-wrap items-center gap-8 sm:flex-nowrap">
@@ -385,30 +391,24 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         {t("models.addCustom", "Add a custom model")}
       </Button>
     ),
-    footer: (
-      <>
-        {ids.length > 0 && (
-          <Button variant="ghost" onClick={() => setSelected(new Set())}>
-            {t("models.clearSelection", "Clear selection")}
-          </Button>
-        )}
-        {only && <Button onClick={() => void startReview(only)}>{t("models.reviewValues", "Review values")}</Button>}
-        <Button
-          variant="primary"
-          disabled={!ids.length}
-          {...(ids.length ? {} : { disabledReason: t("models.chooseFirst", "Choose the models to add first.") })}
-          loading={batch.isPending}
-          onClick={addSelected}
-        >
-          {t("models.addCount", "{count, plural, =0 {Add models} one {Add # model} other {Add # models}}", { count: ids.length })}
-        </Button>
-      </>
-    ),
+    ...(ids.length
+      ? {
+          actions: (
+            <>
+              <Button variant="ghost" onClick={() => setSelected(new Set())}>
+                {t("models.clearSelection", "Clear selection")}
+              </Button>
+              {only && <Button onClick={() => void startReview(only)}>{t("models.reviewValues", "Review values")}</Button>}
+            </>
+          ),
+        }
+      : { blockedReason: t("models.chooseFirst", "Choose the models to add first.") }),
+    submitLabel: t("models.addCount", "{count, plural, =0 {Add models} one {Add # model} other {Add # models}}", { count: ids.length }),
+    onSubmit: addSelected,
   };
 
-  const searchLayer = ownProvider ? ownLayer : kpmrLayer;
-
-  const reviewLayer = {
+  const reviewStep: ModelStep = {
+    id: "review",
     title: review ? t("models.reviewModel", "Review {model}", { model: review.preview.model_id }) : t("models.reviewValues", "Review values"),
     description: t("models.reviewHint", "Values from KPMR; what you change becomes an override for this project."),
     content: review ? (
@@ -416,20 +416,13 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         <ModelForm value={review.draft} onChange={(draft) => setReview({ ...review, draft })} dialects={dialects} orgCurrency={code} />
       </div>
     ) : null,
-    footer: (
-      <Button
-        variant="primary"
-        disabled={!review || !!reviewProblem}
-        {...(reviewProblem ? { disabledReason: reviewProblem } : {})}
-        loading={addOne.isPending}
-        onClick={addReviewed}
-      >
-        {t("models.addModel", "Add model")}
-      </Button>
-    ),
+    blockedReason: reviewProblem ?? undefined,
+    submitLabel: t("models.addModel", "Add model"),
+    onSubmit: addReviewed,
   };
 
-  const customLayer = {
+  const customStep: ModelStep = {
+    id: "custom",
     title: ownProvider ? t("models.addOwn", "Add a model from {provider}", { provider: name }) : t("models.addCustom", "Add a custom model"),
     description: ownProvider
       ? t("models.addOwnModelHint", "Give the model's id as {provider} knows it, then its inputs, limits, prices and format.", { provider: name })
@@ -437,12 +430,13 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
     content: (
       <div className="flex flex-col gap-16">
         {ownProvider ? (
-          <Autocomplete
+          <Combobox
+            freeText
             label={t("models.modelId", "Model id")}
             description={<CodeText text={t("models.modelIdHint", "The id {provider} uses, sent as `model`.", { provider: name })} />}
-            suggestions={offeredIds}
+            options={offeredIds.map((id) => ({ value: id, label: id }))}
             value={custom.modelId}
-            onValueChange={(modelId) =>
+            onValueChange={(modelId: string) =>
               setCustom({ ...custom, modelId, checked: !!modelId.trim(), ...(detectedFor(modelId) ? ownDraft(modelId) : { found: false }) })
             }
           />
@@ -493,24 +487,13 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         )}
       </div>
     ),
-    footer: custom.checked ? (
-      <Button
-        variant="primary"
-        disabled={!custom.modelId.trim() || !!customProblem}
-        {...(customProblem || !custom.modelId.trim() ? { disabledReason: customProblem ?? enterId } : {})}
-        loading={addOne.isPending}
-        onClick={addCustom}
-      >
-        {t("models.addModel", "Add model")}
-      </Button>
-    ) : (
-      <Button variant="primary" disabled={!custom.modelId.trim()} {...(custom.modelId.trim() ? {} : { disabledReason: enterId })} onClick={addCustom}>
-        {common.continue()}
-      </Button>
-    ),
+    blockedReason: custom.modelId.trim() ? (customProblem ?? undefined) : enterId,
+    submitLabel: custom.checked ? t("models.addModel", "Add model") : common.continue(),
+    onSubmit: addCustom,
   };
 
-  const allLayer = {
+  const allStep: ModelStep = {
+    id: "all",
     title: t("models.addAllCurrent", "Add every current {provider} model", { provider: name }),
     description: t("models.addAllCurrentHint", "Adds each current {provider} text or embedding model from KPMR and skips ones already here.", {
       provider: name,
@@ -542,22 +525,16 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         </Text>
       </div>
     ),
-    footer: (
-      <Button
-        variant="primary"
-        loading={batch.isPending}
-        disabled={current.isSuccess && addable === 0}
-        {...(current.isSuccess && addable === 0
-          ? { disabledReason: t("models.addAllNone", "Every current {provider} model is in the catalogue already.", { provider: name }) }
-          : {})}
-        onClick={addAll}
-      >
-        {t("models.addAllCurrent", "Add every current {provider} model", { provider: name })}
-      </Button>
-    ),
+    blockedReason:
+      current.isSuccess && addable === 0
+        ? t("models.addAllNone", "Every current {provider} model is in the catalogue already.", { provider: name })
+        : undefined,
+    submitLabel: t("models.addAllCurrent", "Add every current {provider} model", { provider: name }),
+    onSubmit: addAll,
   };
 
-  const linesLayer = {
+  const linesStep: ModelStep = {
+    id: "lines",
     title: t("models.lines.title", "Model lines"),
     description: t("models.lines.hint", "Names like claude-opus-latest that always call {provider}'s newest stable model.", {
       provider: name,
@@ -566,25 +543,23 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   };
 
   const unsaved = useAskIf(selected.size > 0 || !!custom.modelId.trim());
-  const layers = { review: reviewLayer, custom: customLayer, all: allLayer, lines: linesLayer };
-  const submit: Partial<Record<View, () => void>> = {
-    search: ownProvider ? () => typeOwn("") : addSelected,
-    review: addReviewed,
-    custom: addCustom,
-    all: addAll,
-  };
+  const searchStep = ownProvider ? ownStep : kpmrStep;
+  const step = { search: searchStep, review: reviewStep, custom: customStep, all: allStep, lines: linesStep }[view];
 
   return (
-    <LayerDialog
-      busy={batch.isPending || addOne.isPending}
+    <StepDialog
       open={open}
       onOpenChange={(o) => !o && close()}
       unsaved={unsaved}
       size="lg"
-      layer={view === "search" ? 0 : 1}
-      onLayerChange={(l) => l === 0 && setView("search")}
-      onSubmit={submit[view]}
-      layers={view === "search" ? [searchLayer] : [searchLayer, layers[view]]}
+      title={t("models.addModels", "Add models")}
+      counted={false}
+      steps={view === "search" ? [searchStep] : [searchStep, step]}
+      step={view}
+      onStepChange={(id) => setView(id as View)}
+      submitLabel={step.submitLabel}
+      onSubmit={step.onSubmit}
+      submitting={batch.isPending || addOne.isPending}
     />
   );
 }
@@ -604,14 +579,15 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
               model={h.model_id}
               mark={false}
               stacked
+              keepId
               {...(h.name && h.name !== h.model_id ? { name: h.name } : {})}
             />
             {h.catalogue_model_id ? null : h.deprecated ? (
               <Badge tone="warning">{t("models.deprecated", "Deprecated")}</Badge>
             ) : (
               <>
-                {h.router && <Badge tone="info">{t("models.router", "Router")}</Badge>}
-                {h.decisions && <Badge tone="info">{t("models.decisionsBadge", "Decisions")}</Badge>}
+                {h.router && <Badge>{t("models.router", "Router")}</Badge>}
+                {h.decisions && <Badge>{t("models.decisionsBadge", "Decisions")}</Badge>}
               </>
             )}
           </span>

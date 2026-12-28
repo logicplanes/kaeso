@@ -108,13 +108,16 @@ describe("TestPanel", () => {
     await user.click(await screen.findByRole("option", { name: "No key" }));
     expect(within(panel).getByRole("combobox", { name: "API key" })).toHaveTextContent("No key");
 
-    const tokens = within(panel).getByRole("textbox", { name: "Input tokens" });
+    const tokens = within(panel).getByRole("spinbutton", { name: "Input tokens" });
     await user.clear(tokens);
     expect(tokens).toHaveValue("");
     await user.type(tokens, "150k000");
     expect(tokens).toHaveValue("150000");
     expect(await within(panel).findByText("1 of 2 rules hold; takes Then")).toBeInTheDocument();
     expect(last().request.input_tokens).toBe(150000);
+    await user.clear(tokens);
+    await user.paste("1,000,000");
+    await waitFor(() => expect(last().request.input_tokens, "marks don't count against its length").toBe(1000000));
   });
 
   it("stays on the trace when the background is clicked, and opens the alias when the start is", async () => {
@@ -465,11 +468,11 @@ describe("A best step in the Test tab", () => {
     expect(await within(panel).findByText("Branch 2 first, 304 ms over 37 requests")).toBeInTheDocument();
 
     answer = ranking(true, [null, 304]);
-    await user.type(within(panel).getByRole("textbox", { name: "Input tokens" }), "5");
+    await user.type(within(panel).getByRole("spinbutton", { name: "Input tokens" }), "5");
     expect(await within(panel).findByText("Tries branch 1 first so it gets measured")).toBeInTheDocument();
 
     answer = ranking(false, [null, null]);
-    await user.type(within(panel).getByRole("textbox", { name: "Input tokens" }), "0");
+    await user.type(within(panel).getByRole("spinbutton", { name: "Input tokens" }), "0");
     expect(await within(panel).findByText("No numbers to compare; takes the branches in order")).toBeInTheDocument();
   });
 

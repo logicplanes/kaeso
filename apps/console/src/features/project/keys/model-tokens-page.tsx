@@ -96,12 +96,11 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
   const add = t("keys.addToken", "Add token entry");
   usePageCreateAction(canManage ? { label: add, run: () => setCreating(true), disabledReason: reason } : null);
 
-  const addButton = (size: "sm" | "md") =>
-    canManage && (
-      <Button size={size} variant="primary" leadingIcon={icons.add} disabled={!!reason} disabledReason={reason} onClick={() => setCreating(true)}>
-        {add}
-      </Button>
-    );
+  const addButton = canManage && (
+    <Button size="sm" variant="primary" leadingIcon={icons.add} disabled={!!reason} disabledReason={reason} onClick={() => setCreating(true)}>
+      {add}
+    </Button>
+  );
   return (
     <>
       <ProjectHeader
@@ -109,14 +108,8 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
         project={project}
         page={t("keys.identityProviderTokens", "Identity provider tokens")}
         path="keys"
-        actions={
-          <>
-            <Button size="sm" href={`/orgs/${org}/projects/${project}/keys`}>
-              {t("keys.title", "API keys")}
-            </Button>
-            {items.length > 0 && addButton("sm")}
-          </>
-        }
+        start={<AppFrame.BackButton label={t("keys.title", "API keys")} href={`/orgs/${org}/projects/${project}/keys`} />}
+        actions={items.length > 0 && addButton}
       />
       <AppFrame.Body padding="list">
         {query.isError ? (
@@ -149,7 +142,7 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
                   description={t("keys.noTokensHint", "Let apps like Open WebUI send each member's sign-in token.")}
                   actions={
                     <>
-                      {addButton("md")}
+                      {addButton}
                       <Link href={help()} variant="action" external>
                         {t("keys.tokenSetup", "Setup guide")}
                       </Link>
@@ -162,7 +155,9 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
                   description={t("keys.tokensNeedsOidcHint", "Token entries use your organization's OpenID Connect provider.")}
                   actions={
                     orgRights.has("security.sso.manage") ? (
-                      <Button href={`/settings/orgs/${org}/security`}>{t("keys.openOrgSecurity", "Open organization security")}</Button>
+                      <Button size="sm" href={`/settings/orgs/${org}/security`}>
+                        {t("keys.openOrgSecurity", "Open organization security")}
+                      </Button>
                     ) : (
                       <Link href={help()} variant="action" external>
                         {t("keys.tokenSetup", "Setup guide")}
@@ -207,18 +202,16 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
   });
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <KeyValue
-        layout="grid"
         items={[
-          { label: t("keys.tokenAudience", "Audience"), value: token.audience, copy: token.audience, wrap: true },
-          { label: t("keys.tokenIssuer", "Issuer"), value: token.issuer, copy: token.issuer, wrap: true },
+          { label: t("keys.tokenAudience", "Audience"), value: token.audience, copy: token.audience },
+          { label: t("keys.tokenIssuer", "Issuer"), value: token.issuer, copy: token.issuer },
           {
             label: t("keys.tokenClients", "Client apps"),
             value: token.clients.length > 0 ? token.clients.join(", ") : t("keys.tokenClientsAny", "Any app with this audience"),
-            wrap: true,
           },
-          { label: t("keys.tokenProjectHeader", "Project ID for {header}", { header: PROJECT_HEADER }), value: project, copy: project, wrap: true },
+          { label: t("keys.tokenProjectHeader", "Project ID for {header}", { header: PROJECT_HEADER }), value: project, copy: project },
           { label: common.lastUsed(), value: <LastUsed at={token.last_used_at} /> },
           { label: common.status(), value: tokenState(token.enabled, connected) },
         ]}
@@ -344,7 +337,11 @@ function TokenDialog({
       toast.success(t("keys.tokenSaved", "Token entry saved"));
     },
   });
-  const ready = !!name.trim() && !!audience.trim() && !tooManyClients && Object.keys(changed).length > 0;
+  const reason = !name.trim()
+    ? t("keys.tokenNameNeeded", "Give the entry a name")
+    : !audience.trim()
+      ? t("keys.tokenAudienceNeeded", "Enter the audience")
+      : (tooManyClients ?? (Object.keys(changed).length ? null : t("account.noChange", "No change to save")));
   return (
     <Dialog
       open
@@ -353,17 +350,9 @@ function TokenDialog({
       unsaved={unsaved}
       size="sm"
       title={token ? t("keys.editToken", "Edit token entry") : t("keys.addToken", "Add token entry")}
-      onSubmit={() => ready && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" loading={save.isPending} disabled={!ready} onClick={() => save.mutate()}>
-            {token ? common.save() : t("keys.addToken", "Add token entry")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={token ? common.save() : t("keys.addToken", "Add token entry")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Field label={common.name()} error={fieldError(save.error, "name")}>

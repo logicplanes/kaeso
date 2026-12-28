@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Button, CopyButton, Field, SettingsGroup, SettingsRow, Text } from "@logicplanes/kaeso-ui";
+import { Button, CopyButton, Field, SettingsRow, Text } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { common } from "~/i18n/common";
 import { CodeText } from "./code-text";
@@ -39,7 +39,7 @@ export function SavedField({
   saveLabel?: string | undefined;
   onSave: () => void;
   onReset: () => void;
-  /** A number needs less room than a name. */
+  /** A number needs less room than a name; with a finger its steppers take more of it. */
   number?: boolean;
   children: ReactNode;
 }) {
@@ -59,7 +59,7 @@ export function SavedField({
   return (
     <Field error={error ? <CodeText text={error} /> : undefined}>
       <div ref={box} role="presentation" className="flex w-full min-w-0 items-center gap-8 sm:flex-row-reverse" onKeyDown={onKeyDown}>
-        <div className={`min-w-0 flex-1 sm:flex-none ${number ? "sm:w-160" : "sm:w-240"}`}>{children}</div>
+        <div className={`min-w-0 flex-1 sm:flex-none ${number ? "sm:w-160 sm:coarse:w-200" : "sm:w-240"}`}>{children}</div>
         {shown && (
           <Button
             size="sm"
@@ -91,7 +91,7 @@ export function HintAndReason({ hint, reason }: { hint: ReactNode; reason: strin
 export function CopyValue({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex min-w-0 items-center gap-4">
-      <Text mono variant="caption" weight="regular" tone="secondary" className="min-w-0 wrap-anywhere">
+      <Text mono tone="secondary" className="min-w-0 wrap-anywhere">
         {value}
       </Text>
       <CopyButton value={value} label={label} size="xs" variant="quiet" className="-mr-4" />
@@ -107,7 +107,7 @@ export function CopyRow({ title, hint, value, label, children }: { title: ReactN
       description={
         <>
           {hint && <span className="block">{hint}</span>}
-          <Text mono variant="caption" weight="regular" tone="secondary" className="wrap-anywhere">
+          <Text mono tone="secondary" className="wrap-anywhere">
             {value}
           </Text>
         </>
@@ -119,21 +119,5 @@ export function CopyRow({ title, hint, value, label, children }: { title: ReactN
         </div>
       }
     />
-  );
-}
-
-/** Nothing here yet: one muted line where the rows would be, with what adds the first. */
-export function EmptyRow({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <SettingsGroup>
-      <SettingsRow
-        title={
-          <Text tone="secondary" weight="regular">
-            {children}
-          </Text>
-        }
-        control={action}
-      />
-    </SettingsGroup>
   );
 }

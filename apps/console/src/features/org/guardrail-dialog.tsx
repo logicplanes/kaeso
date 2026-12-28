@@ -18,7 +18,6 @@ import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { GuardrailKind, GuardrailOnError, GuardrailPhase, GuardrailStreams, GuardrailView, GuardrailWithSecret } from "~/api/generated/types";
 import { guardrailsKey } from "~/api/queries/guardrails";
-import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useEdited, useShownOnce } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
@@ -96,11 +95,7 @@ function HowFields({ draft, set, error }: { draft: Draft; set: (d: Partial<Draft
       </Field>
       {draft.phases.includes("reply") && (
         <Field label={t("org.guardrails.streams", "Streamed replies")}>
-          <RadioGroup
-            aria-label={t("org.guardrails.streams", "Streamed replies")}
-            value={draft.streams}
-            onValueChange={(v) => set({ streams: v as GuardrailStreams })}
-          >
+          <RadioGroup value={draft.streams} onValueChange={(v) => set({ streams: v as GuardrailStreams })}>
             <Radio value="skip" label={t("org.guardrails.streams.skip", "Stream unchecked")} />
             <Radio
               value="hold"
@@ -120,11 +115,7 @@ function HowFields({ draft, set, error }: { draft: Draft; set: (d: Partial<Draft
         error={fieldError(error, "timeout_ms") ?? timeoutProblem(draft.timeout)}
       />
       <Field label={t("org.guardrails.onError", "When it fails")}>
-        <RadioGroup
-          aria-label={t("org.guardrails.onError", "When it fails")}
-          value={draft.onError}
-          onValueChange={(v) => set({ onError: v as GuardrailOnError })}
-        >
+        <RadioGroup value={draft.onError} onValueChange={(v) => set({ onError: v as GuardrailOnError })}>
           <Radio
             value="block"
             label={t("org.guardrails.onError.block", "Refuse the request")}
@@ -307,23 +298,9 @@ function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardra
       onOpenChange={(o) => !o && onClose()}
       title={t("org.guardrails.editTitle", "Edit guardrail")}
       description={t("org.guardrails.editHint", "Every project that uses it gets the change at once.")}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            loading={save.isPending}
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            onClick={() => save.mutate()}
-          >
-            {common.save()}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={common.save()}
+      blockedReason={blocked}
     >
       {rules ? (
         <div className="flex flex-col gap-16">
@@ -349,13 +326,11 @@ function useSecretReveal(created: GuardrailWithSecret | null, rotated: boolean, 
     ? {
         size: "lg",
         title: rotated ? t("org.guardrails.rotated", "New signing secret") : t("org.guardrails.created", "Guardrail added"),
-        description: t("org.guardrails.secretHint", "Copy the signing secret for {name} now; your service checks requests with it.", {
+        description: t("org.guardrails.secretHint", "Your service uses this secret to check that {name}'s requests come from Kaeso.", {
           name: created.guardrail.name,
         }),
         footer: <Button onClick={once.done}>{common.done()}</Button>,
-        content: (
-          <SecretReveal secret={String(created.secret)} name={created.guardrail.name} baseUrl={instanceOrigin()} snippets={false} onCopied={once.onCopied} />
-        ),
+        content: <SecretReveal kind="secret" secret={String(created.secret)} name={created.guardrail.name} onCopied={once.onCopied} />,
       }
     : undefined;
   return {

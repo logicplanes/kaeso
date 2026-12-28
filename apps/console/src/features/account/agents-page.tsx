@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
+import { Badge, Empty, Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
 import { agentDates, agentLabel } from "~/format/agent";
 import { agentCatalogueQuery, agentsQuery, grantableQuery } from "~/api/queries/agents";
 import { instanceOrigin } from "~/auth/addresses";
 import { ConnectClients, mcpUrl } from "~/features/account/connect-client";
 import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
-import { CopyRow, EmptyRow } from "~/kaeso/setting-controls";
+import { CopyRow } from "~/kaeso/setting-controls";
 import { fromGrant, summary } from "~/kaeso/agent-grant";
 import { RowsLoading, SettingsPage } from "~/shell/settings-page";
 
@@ -28,11 +28,14 @@ export function AgentsPage() {
       </Section>
       <Section spacing="settings" title={t("account.connectedAgents", "Connected agents")}>
         {agents.isError ? (
-          <LoadFailed query={agents} title={t("account.agentsFailed", "Your agents couldn't load")} />
+          <LoadFailed size="compact" query={agents} title={t("account.agentsFailed", "Your agents couldn't load")} />
         ) : agents.isPending ? (
           <RowsLoading rows={2} />
         ) : list.length === 0 ? (
-          <EmptyRow>{t("account.noAgents", "None yet; agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")}</EmptyRow>
+          <Empty
+            size="compact"
+            title={t("account.noAgents", "None yet; agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")}
+          />
         ) : (
           <SettingsGroup>
             {list.map((a) => {

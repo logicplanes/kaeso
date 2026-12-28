@@ -80,6 +80,8 @@ export function keepReadingPlace() {
   const keep = () => {
     const list = document.querySelector("[data-docs-list]");
     if (list?.clientHeight) listPlaces.beside = list.scrollTop;
+    // A page left right after a scroll hasn't heard of it yet.
+    if (location.pathname === shown) remember();
     try {
       sessionStorage.setItem(LIST_PLACES, JSON.stringify(listPlaces));
       sessionStorage.setItem(READING_PLACES, JSON.stringify(Object.fromEntries([...reading].slice(-REMEMBERED))));

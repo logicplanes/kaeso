@@ -1,3 +1,4 @@
+import { useColorsOf } from "~/kaeso/project-picture";
 import { SummaryFacts, type SummaryFact } from "~/kaeso/summary-facts";
 import { useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -17,7 +18,6 @@ import {
   Section,
   Skeleton,
   StepDialog,
-  Text,
   icons,
 } from "@logicplanes/kaeso-ui";
 import { formatBytes, formatDate, formatNumber, formatTokens, formatUSD } from "@logicplanes/kaeso-ui/format";
@@ -30,7 +30,7 @@ import { useSendsEmail } from "~/auth/sends-email";
 import { useSession } from "~/auth/session";
 import { userStateLabel } from "~/format/labels";
 import { grantLabel } from "~/kaeso/grant";
-import { CopyValue, EmptyRow } from "~/kaeso/setting-controls";
+import { CopyValue } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
 import { InstancePage } from "./instance-page";
 import { DeleteNowDialog, useRestoreOrg } from "./org-deletion";
@@ -58,7 +58,11 @@ export function InstanceOrgPage({ org }: { org: string }) {
               ? t("instance.orgGone", "This organization doesn't exist or was removed.")
               : t("instance.orgUnavailable", "This organization can't be shown right now.")
           }
-          actions={<Button href="/settings/instance/orgs">{t("instance.backToOrgs", "Back to organizations")}</Button>}
+          actions={
+            <Button size="sm" href="/settings/instance/orgs">
+              {t("instance.backToOrgs", "Back to organizations")}
+            </Button>
+          }
         />
       </InstancePage>
     );
@@ -159,11 +163,11 @@ function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
           title={t("instance.orgId", "Organization id")}
           control={<CopyValue value={o.id} label={t("instance.copyOrgId", "Copy organization id")} />}
         />
-        <SettingsRow title={t("common.created", "Created")} control={<Text tone="secondary">{formatDate(o.created_at)}</Text>} />
+        <SettingsRow title={t("common.created", "Created")} value={formatDate(o.created_at)} />
         <SettingsRow
           title={t("instance.signIn", "Sign-in")}
           description={t("instance.signInHint", "What the organization requires of its members.")}
-          control={<Text tone="secondary">{orgSignIn(o)}</Text>}
+          value={orgSignIn(o)}
         />
         <SettingsRow
           title={t("instance.requestLogs", "Request logs")}
@@ -175,7 +179,7 @@ function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
                 })
               : t("instance.keptMetadata", "Metadata kept {metadata} days.", { metadata: o.metadata_retention_days })
           }
-          control={<Text tone="secondary">{o.content_logging ? t("instance.withContent", "With content") : t("instance.metadataOnly", "Metadata only")}</Text>}
+          value={o.content_logging ? t("instance.withContent", "With content") : t("instance.metadataOnly", "Metadata only")}
         />
         <SettingsRow
           title={t("instance.owners", "Owners")}
@@ -204,7 +208,7 @@ function Members({ org, count }: { org: string; count: number }) {
   return (
     <Section spacing="settings" title={t("common.members", "Members")} {...(description ? { description } : {})}>
       {!members.isPending && list.length === 0 ? (
-        <EmptyRow>{t("instance.noMembers", "No members.")}</EmptyRow>
+        <Empty size="compact" title={t("instance.noMembers", "No members.")} />
       ) : (
         <List
           aria-label={t("common.members", "Members")}
@@ -233,6 +237,7 @@ function Members({ org, count }: { org: string; count: number }) {
 function Projects({ org, count }: { org: string; count: number }) {
   const projects = useQuery(instanceOrgProjectsQuery(org));
   const list = projects.data ?? [];
+  const colors = useColorsOf(projects.data);
   const description =
     count > list.length && list.length
       ? t("instance.firstProjects", "The first {shown} of {count, plural, one {# project} other {# projects}}.", {
@@ -243,7 +248,7 @@ function Projects({ org, count }: { org: string; count: number }) {
   return (
     <Section spacing="settings" title={t("common.projects", "Projects")} {...(description ? { description } : {})}>
       {!projects.isPending && list.length === 0 ? (
-        <EmptyRow>{t("instance.noProjects", "No projects.")}</EmptyRow>
+        <Empty size="compact" title={t("instance.noProjects", "No projects.")} />
       ) : (
         <List
           aria-label={t("common.projects", "Projects")}
@@ -252,7 +257,7 @@ function Projects({ org, count }: { org: string; count: number }) {
             id: p.id,
             textValue: p.name,
             title: p.name,
-            leading: <Avatar name={p.name} {...(p.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />,
+            leading: <Avatar name={p.name} src={p.avatar_url ?? undefined} color={colors.get(p.id)} kind="org" size={20} decorative />,
             meta: p.archived_at ? <Badge>{t("common.archived", "Archived")}</Badge> : undefined,
             date: formatDate(p.created_at),
           }))}
@@ -317,6 +322,7 @@ function AppointOwnerDialog({
       title={t("instance.addOwnerTitle", "Add owner")}
       description={t("instance.addOwnerHint", "They manage it with every right; it's recorded in its audit log.")}
       onSubmit={() => add(user)}
+      blockedReason={user ? null : t("instance.chooseUser", "Choose a user")}
       footer={
         <>
           <Dialog.Close>
@@ -441,23 +447,9 @@ function RenameDialog({ o, open, onOpenChange }: { o: InstanceOrgView; open: boo
       size="sm"
       title={t("instance.renameOrg", "Rename organization")}
       description={t("instance.renameOrgHint", "Its members see the new name at once.")}
-      onSubmit={() => !reason && rename.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={rename.isPending}
-            onClick={() => rename.mutate()}
-          >
-            {t("common.rename", "Rename")}
-          </Button>
-        </>
-      }
+      onSubmit={() => rename.mutate()}
+      submitLabel={t("common.rename", "Rename")}
+      blockedReason={reason}
     >
       <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus />
     </Dialog>
@@ -532,7 +524,6 @@ function ScheduleDeletionDialog({ o, days, onClose }: { o: InstanceOrgView; days
                     value: mails
                       ? t("instance.toldByEmailWho", "Its members and the instance admins")
                       : t("instance.toldByEmailNobody", "Nobody; this install sends no email"),
-                    wrap: true,
                   },
                 ]}
               />

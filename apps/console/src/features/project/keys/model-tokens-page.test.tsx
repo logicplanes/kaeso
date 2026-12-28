@@ -32,6 +32,8 @@ describe("Identity provider tokens", () => {
     await user.click(await screen.findByRole("button", { name: "Identity provider tokens" }));
     expect(await screen.findByText("Connect an OIDC identity provider first")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add token entry" })).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole("main")).getByRole("link", { name: "API keys" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "API keys" })).toBeInTheDocument();
   });
 
   it("creates a disabled entry and lets an admin enable it from its sheet", async () => {
@@ -151,7 +153,8 @@ describe("Identity provider tokens", () => {
     await user.click(clients);
     await user.paste(Array.from({ length: 21 }, (_, index) => `app-${index}`).join("\n"));
     expect(dialog.getByText("A list takes at most 20 client IDs.")).toBeInTheDocument();
-    expect(dialog.getByRole("button", { name: "Add token entry" })).toBeDisabled();
+    expect(dialog.getByRole("button", { name: "Add token entry" })).toHaveAccessibleDescription("A list takes at most 20 client IDs.");
+    expect(dialog.getByRole("button", { name: "Add token entry" })).toHaveAttribute("aria-disabled", "true");
 
     await user.clear(clients);
     await user.type(clients, "app with spaces");

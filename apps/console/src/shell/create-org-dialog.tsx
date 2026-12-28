@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Dialog, Input } from "@logicplanes/kaeso-ui";
+import { Dialog, Input } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import { useApiMutation } from "~/auth/mutation";
 import { membershipsQuery, sessionQuery } from "~/auth/session";
 import { t } from "~/i18n";
-import { disabledUntil } from "~/shell/disabled-until";
 import { useEdited } from "~/kaeso/unsaved";
 
 export default function CreateOrgDialog({ onClose }: { onClose: () => void }) {
@@ -40,22 +39,9 @@ export default function CreateOrgDialog({ onClose }: { onClose: () => void }) {
       size="sm"
       title={t("shell.createOrg", "Create organization")}
       description={t("shell.createOrg.description", "You become its owner; it starts with no projects.")}
-      onSubmit={() => name.trim() && create.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            loading={create.isPending}
-            {...disabledUntil(name.trim() ? undefined : t("shell.orgNameNeeded", "Give the organization a name"))}
-            onClick={() => create.mutate()}
-          >
-            {t("shell.createOrg", "Create organization")}
-          </Button>
-        </>
-      }
+      onSubmit={() => create.mutate()}
+      submitLabel={t("shell.createOrg", "Create organization")}
+      blockedReason={name.trim() ? null : t("shell.orgNameNeeded", "Give the organization a name")}
     >
       <Input
         label={t("common.name", "Name")}

@@ -39,8 +39,8 @@ const PHONE = 640;
 
 const popup = (page: Page) => page.locator("[role=dialog]").filter({ has: page.locator("[data-dialog-frame]") });
 
-async function openExample(page: Page, id: string) {
-  await open(page, "/components/dialog/examples");
+async function openExample(page: Page, id: string, component = "dialog") {
+  await open(page, `/components/${component}/examples`);
   const trigger = page.locator(`#ex-${id} .pv-stage button`).first();
   await trigger.scrollIntoViewIfNeeded();
   await hydrated(page);
@@ -168,7 +168,7 @@ for (const viewport of [
       test.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme, hasTouch: viewport.name === "phone" });
 
       test("a step dialog stands in the middle, or on a phone at the foot, while it grows to a taller step and shrinks back to a shorter one", async ({ page }) => {
-        const dialog = await openExample(page, "step-heights");
+        const dialog = await openExample(page, "step-heights", "step-dialog");
         const first = await anchoredAtNaturalSize(page, dialog);
         const grow = await record(page, () => press(dialog, "Continue"));
         expectTurned(page, grow);
@@ -184,7 +184,7 @@ for (const viewport of [
       });
 
       test("a grow interrupted by a shrink turns around from the size it reached, without a jump", async ({ page }) => {
-        const dialog = await openExample(page, "step-heights");
+        const dialog = await openExample(page, "step-heights", "step-dialog");
         const first = await anchoredAtNaturalSize(page, dialog);
         await record(page, () => press(dialog, "Continue"));
         const second = await anchoredAtNaturalSize(page, dialog);
@@ -209,7 +209,7 @@ for (const viewport of [
       });
 
       test("a step taller than the screen keeps the header and footer on screen and scrolls its body, not the page", async ({ page }) => {
-        const dialog = await openExample(page, "step-heights");
+        const dialog = await openExample(page, "step-heights", "step-dialog");
         await record(page, () => press(dialog, "Continue"));
         await record(page, () => press(dialog, "Continue"));
         const tall = await anchoredAtNaturalSize(page, dialog);
@@ -227,7 +227,7 @@ for (const viewport of [
       });
 
       test("a second quick press on the main button is no answer to the step that is still arriving", async ({ page }) => {
-        const dialog = await openExample(page, "result");
+        const dialog = await openExample(page, "result", "step-dialog");
         await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
         const samples = await record(page, () =>
           dialog.evaluate(async (box) => {
@@ -245,7 +245,7 @@ for (const viewport of [
       });
 
       test("the result of the last step takes the steps' place in the same dialog, wider, in the middle", async ({ page }) => {
-        const dialog = await openExample(page, "result");
+        const dialog = await openExample(page, "result", "step-dialog");
         await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
         await record(page, () => press(dialog, "Continue"));
         const before = await anchoredAtNaturalSize(page, dialog);
@@ -257,7 +257,8 @@ for (const viewport of [
         const after = await anchoredAtNaturalSize(page, dialog);
         expect(after.height).toBeGreaterThan(before.height);
         if (viewport.width > 760) expect(after.width).toBe(720);
-        await expect(dialog.getByRole("button", { name: "Done" })).toBeFocused();
+        // The key is shown once, so the keyboard stands on the button that copies it.
+        await expect(dialog.getByRole("button", { name: "Copy key" })).toBeFocused();
       });
 
       test("a dialog whose content grows and shrinks, an error and revealed fields, keeps its head, or on a phone its foot, at its content's height", async ({ page }) => {
@@ -321,7 +322,7 @@ for (const viewport of [
     test.use({ viewport: { width: viewport.width, height: viewport.height }, hasTouch: viewport.name === "phone" });
 
     test("the result's footer stands on the dialog's edge in every frame while the dialog grows into the result", async ({ page }) => {
-      const dialog = await openExample(page, "result");
+      const dialog = await openExample(page, "result", "step-dialog");
       await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
       await record(page, () => press(dialog, "Continue"));
       const ride = await footDuring(page, dialog, () => press(dialog, "Create key"));
@@ -337,7 +338,7 @@ for (const viewport of [
     });
 
     test("Continue focused and clicked while the dialog still grows into a taller step stays put and moves on", async ({ page }) => {
-      const dialog = await openExample(page, "step-heights");
+      const dialog = await openExample(page, "step-heights", "step-dialog");
       const focused = await dialog.evaluate(async (box) => {
         const button = () => [...box.querySelectorAll<HTMLElement>("[data-dialog-footer] button")].find((b) => b.innerText.trim() === "Continue")!;
         button().click();
@@ -353,7 +354,7 @@ for (const viewport of [
     });
 
     test("Done pressed while the dialog still grows stands still under the press and closes the dialog", async ({ page }) => {
-      const dialog = await openExample(page, "result");
+      const dialog = await openExample(page, "result", "step-dialog");
       await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
       await record(page, () => press(dialog, "Continue"));
       // Slow enough that the pointer meets the button on its way, however busy the machine is; after the press, or the step's
@@ -437,7 +438,7 @@ test("a mouse that rests over the command palette doesn't take the choice from t
 });
 
 test("a step left while its select is still closing comes back with the choice, in its place and without a browser error", async ({ page }) => {
-  const dialog = await openExample(page, "steps");
+  const dialog = await openExample(page, "result", "step-dialog");
   await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
   await press(dialog, "Continue");
   const expires = dialog.getByRole("combobox", { name: "Expires" });
@@ -455,7 +456,7 @@ test("a step left while its select is still closing comes back with the choice, 
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
   test("a step dialog takes the new step's height and its place at once", async ({ page }) => {
-    const dialog = await openExample(page, "step-heights");
+    const dialog = await openExample(page, "step-heights", "step-dialog");
     const samples = await record(page, () => press(dialog, "Continue"));
     expect(Math.abs(samples.at(-1)!.cy)).toBeLessThanOrEqual(1);
     expect(new Set(samples.map((s) => `${Math.round(s.h)} ${Math.round(s.top)}`)).size).toBeLessThanOrEqual(2);
@@ -464,8 +465,8 @@ test.describe("with reduced motion", () => {
 });
 
 for (const { place, example, filter } of [
-  { place: "above", example: "create", filter: "checkout" },
-  { place: "below", example: "single", filter: "claude-haiku" },
+  { place: "above", example: "row", filter: "berlin" },
+  { place: "below", example: "member", filter: "ada" },
 ] as const) {
   test(`an anchored list that shrinks while it filters stays against its field ${place} it`, async ({ page }) => {
     await open(page, "/components/combobox/examples");

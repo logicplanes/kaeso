@@ -57,8 +57,8 @@ export default function ShortcutSheet({ open, onOpenChange }: { open: boolean; o
     >
       <div className="flex flex-col gap-24">
         {groups(goKeys).map((g) => (
-          <section key={g.id} aria-labelledby={`shortcuts-${g.id}`} className="flex flex-col gap-12">
-            <Text as="h3" id={`shortcuts-${g.id}`} variant="small" weight="medium" tone="secondary">
+          <section key={g.id} aria-labelledby={`shortcuts-${g.id}`} className="flex flex-col gap-10">
+            <Text as="h3" id={`shortcuts-${g.id}`} weight="medium">
               {g.title}
             </Text>
             <dl className="grid grid-cols-[1fr_auto] items-center gap-x-24 gap-y-12">

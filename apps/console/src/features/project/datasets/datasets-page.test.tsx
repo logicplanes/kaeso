@@ -327,9 +327,9 @@ describe("DatasetsPage", () => {
     const { user } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     await within(sheet).findByText("Where is my parcel?");
-    await user.click(within(sheet).getByRole("button", { name: "Show more" }));
+    await user.click(within(sheet).getByRole("button", { name: "Load more" }));
     expect(await within(sheet).findByText("Refund?")).toBeInTheDocument();
-    expect(within(sheet).queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });
 
   it("uploads JSON Lines, naming the line the gateway refused", async () => {
@@ -348,13 +348,13 @@ describe("DatasetsPage", () => {
     const big = new File(["x"], "big.jsonl");
     Object.defineProperty(big, "size", { value: 33 * 1024 * 1024 });
     await user.upload(picker, big);
-    expect(await within(dialog).findByText("An upload holds at most 32 MiB; split the file.")).toBeInTheDocument();
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("An upload holds at most 32 MiB; split the file.");
     const lines = '{"input":{"messages":[{"role":"user","content":"Hi"}]}}\n{"input":"Hi"}\n';
     await user.upload(picker, new File([lines], "items.jsonl", { type: "application/x-ndjson" }));
     expect(await within(dialog).findByText("items.jsonl")).toBeInTheDocument();
     expect(within(dialog).queryByText(/32 MiB/)).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Upload" }));
-    expect(await within(dialog).findByText("Line 2: `input` is a Chat Completions request body: a JSON object with `messages`.")).toBeInTheDocument();
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Line 2: `input` is a Chat Completions request body: a JSON object with `messages`.");
     expect(body("POST", `${ITEMS}/upload`)).toBe(lines);
     expect(requests("POST", `${ITEMS}/upload`)[0]?.headers.get("content-type")).toBe("application/x-ndjson");
 

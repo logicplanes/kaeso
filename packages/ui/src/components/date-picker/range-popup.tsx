@@ -44,7 +44,9 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
   const t = useUiText();
   const months = wide ? 2 : 1;
   const [draft, setDraft] = useState<DateRange | undefined>(range ?? undefined);
-  const [custom, setCustom] = useState(preset === null);
+  // What is typed is taken and applied by one press of Enter, before the next render.
+  const latest = useRef(draft);
+  const [custom, setCustom] = useState(preset === null && !!range);
   const [last, setLast] = useState(() => monthOf(range?.to ?? range?.from ?? new Date()));
   const errorId = useId();
   const [problem, setProblem] = useState<{ field: "from" | "to"; problem: IsoProblem } | null>(null);
@@ -52,24 +54,38 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
   const first = addMonths(last, 1 - months);
   const shows = (d: Date) => d >= first && monthOf(d) <= last;
   const selected = custom ? null : preset;
+  // One option is the list's tab stop: the one that is marked, else the first.
+  const stop = custom || presets.some((p) => (p.id ?? p.label) === selected) ? selected : (presets[0]?.id ?? presets[0]?.label ?? null);
   const edit = (next: DateRange | undefined) => {
+    latest.current = next;
     setDraft(next);
     if (next?.from) setProblem((was) => (was?.problem === "missing" ? null : was));
     setCustom(true);
   };
   const typed = (which: "from" | "to", d: Date) => {
     if (disabledDays?.(d)) return false;
-    const other = which === "from" ? draft?.to : draft?.from;
+    const other = which === "from" ? latest.current?.to : latest.current?.from;
     const next = which === "from" ? { from: d, to: other && other < d ? d : other } : { from: other && other > d ? d : other, to: d };
     edit(next);
     if (!shows(d)) setLast(which === "to" || months === 1 ? monthOf(d) : addMonths(monthOf(d), months - 1));
     return true;
   };
-  const unchanged = sameDay(draft?.from, range?.from) && sameDay(draft?.to ?? draft?.from, range?.to);
+  const goTo = (field: 0 | 1) => {
+    const input = fields.current?.querySelectorAll("input")[field];
+    input?.focus();
+    input?.select();
+  };
+  const apply = () => {
+    const { from, to = from } = latest.current ?? {};
+    if (!from) {
+      setProblem({ field: "from", problem: "missing" });
+      goTo(0);
+    } else if (!custom && sameDay(from, range?.from) && sameDay(to, range?.to)) onClose();
+    else onPick({ from, to }, null);
+  };
   const item = cn(
-    "flex min-h-34 w-full cursor-pointer items-center justify-between gap-10 rounded-item px-10 text-left text-body text-fg transition-control select-none coarse:min-h-44",
+    "flex min-h-32 w-full cursor-pointer items-center justify-between gap-10 rounded-item px-10 text-start text-body text-fg transition-control select-none coarse:min-h-44",
     "hover:bg-item-hover active:bg-item-pressed focus-ring-inset",
-    wide && "coarse:min-h-40",
   );
   const check = (on: boolean) => <Icon icon={icons.check} size="sm" className={cn("shrink-0 text-fg", !on && "invisible")} />;
   const problemOf = (field: "from" | "to") => (problem?.field === field ? problem.problem : null);
@@ -97,7 +113,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
                 type="button"
                 role="option"
                 aria-selected={selected === id}
-                tabIndex={selected === id ? 0 : -1}
+                tabIndex={stop === id ? 0 : -1}
                 className={item}
                 onClick={() => onPick(p.range(), id)}
               >
@@ -106,16 +122,9 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
               </button>
             );
           })}
-          <button
-            type="button"
-            role="option"
-            aria-selected={selected === null}
-            tabIndex={selected === null || !presets.some((p) => (p.id ?? p.label) === selected) ? 0 : -1}
-            className={item}
-            onClick={() => setCustom(true)}
-          >
+          <button type="button" role="option" aria-selected={custom} tabIndex={stop === null ? 0 : -1} className={item} onClick={() => setCustom(true)}>
             <span className="min-w-0">{t("datePicker.custom", "Custom")}</span>
-            {check(selected === null)}
+            {check(custom)}
           </button>
         </div>
         {/* On a phone the days wait for Custom: a preset is one tap, and the list stays within the thumb's reach. */}
@@ -140,6 +149,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
                 errorId={errorId}
                 onProblem={report("from")}
                 onCommit={(d) => typed("from", d)}
+                onEnter={() => goTo(1)}
               />
               <span className="text-fg-tertiary" aria-hidden>
                 –
@@ -151,24 +161,12 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
                 errorId={errorId}
                 onProblem={report("to")}
                 onCommit={(d) => typed("to", d)}
+                onEnter={apply}
               />
             </div>
             {/* As far under the fields as a dialog's buttons. */}
             <div className={cn("dialog-actions", !wide && "basis-full pt-12")}>
-              <Button
-                size="sm"
-                variant="primary"
-                fullWidth={!wide}
-                onClick={() => {
-                  if (!draft?.from) {
-                    setProblem({ field: "from", problem: "missing" });
-                    fields.current?.querySelector("input")?.focus();
-                    return;
-                  }
-                  if (unchanged && !custom) onClose();
-                  else onPick({ from: draft.from, to: draft.to ?? draft.from }, null);
-                }}
-              >
+              <Button size="sm" variant="primary" fullWidth={!wide} onClick={apply}>
                 {t("datePicker.apply", "Apply")}
               </Button>
             </div>

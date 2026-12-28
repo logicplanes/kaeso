@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Banner, Button, Empty, Input, KeyValue, List, Select, Text } from "@logicplanes/kaeso-ui";
+import { Badge, Banner, Button, Empty, KeyValue, List, NumberInput, Select, Text } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { LinePolicy, ModelLineView, OfferedLine } from "~/api/generated/types";
 import { api, data } from "~/api/client";
@@ -8,9 +8,12 @@ import { projectCatalogue } from "~/api/queries/invalidation";
 import { linesQuery, offeredLinesQuery } from "~/api/queries/models";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
+import { common } from "~/i18n/common";
+import { useDraft } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
 
 const DELAY_DEFAULT = 7;
+const DELAY_MAX = 30;
 
 export function policyOptions() {
   return [
@@ -29,12 +32,14 @@ function PolicyPicker({
   onChange,
   disabled,
   disabledReason,
+  saving,
 }: {
   policy: LinePolicy;
   days: number;
   onChange: (policy: LinePolicy, days: number) => void;
   disabled?: boolean;
   disabledReason?: string | undefined;
+  saving?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-end gap-8">
@@ -43,24 +48,54 @@ function PolicyPicker({
         size="sm"
         value={policy}
         disabled={!!disabled}
+        loading={!!saving}
         {...(disabledReason ? { disabledReason } : {})}
         onValueChange={(v) => isPolicy(v) && onChange(v, days)}
         options={policyOptions()}
       />
-      {policy === "delay" && (
-        <Input
-          label={t("models.lines.delayDays", "Days to wait")}
-          type="number"
-          size="sm"
-          className="w-96"
-          min={1}
-          max={30}
-          disabled={!!disabled}
-          value={String(days)}
-          onChange={(e) => onChange("delay", Math.min(30, Math.max(1, Number(e.target.value) || 1)))}
-        />
-      )}
+      {policy === "delay" && <DelayDays days={days} disabled={!!disabled} saving={saving} onChange={(d) => onChange("delay", d)} />}
     </div>
+  );
+}
+
+/** In a form it says each number that is typed; where it is saved by itself (`saving` is given), only the one Save or Enter confirms. */
+function DelayDays({ days, disabled, saving, onChange }: { days: number; disabled: boolean; saving: boolean | undefined; onChange: (days: number) => void }) {
+  const draft = useDraft(String(days));
+  const field = useRef<HTMLInputElement>(null);
+  const saves = saving !== undefined;
+  // Save leaves once it is done, so the keyboard goes back to the field first. A touch keyboard stays closed.
+  const save = () => {
+    if (!window.matchMedia("(pointer: coarse)").matches) field.current?.focus({ preventScroll: true });
+    say(draft.value);
+  };
+  const say = (v: string) => (v === "" ? draft.reset() : onChange(Math.min(DELAY_MAX, Math.max(1, Number(v)))));
+  return (
+    <>
+      <NumberInput
+        ref={field}
+        label={t("models.lines.delayDays", "Days to wait")}
+        size="sm"
+        className="w-140"
+        integer
+        min="1"
+        max={String(DELAY_MAX)}
+        disabled={disabled}
+        value={draft.value}
+        onValueChange={(v) => {
+          draft.edit(v);
+          if (!saves && v !== "") say(v);
+        }}
+        onBlur={() => draft.value === "" && draft.reset()}
+        onKeyDown={(e) => {
+          if (saves && e.key === "Enter" && draft.changed && !saving) say(draft.value);
+        }}
+      />
+      {saves && draft.changed && (
+        <Button size="sm" loading={saving} onClick={save}>
+          {common.save()}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -205,8 +240,9 @@ export function LinePanel({
       <PolicyPicker
         policy={line.policy}
         days={line.delay_days ?? DELAY_DEFAULT}
-        disabled={!canManage || save.isPending}
+        disabled={!canManage}
         disabledReason={reason}
+        saving={save.isPending}
         onChange={(policy, days) => save.mutate({ policy, days })}
       />
       {canManage && line.previous && (

@@ -32,7 +32,7 @@ for (const file of ["identity", "moments", "usage", "conversation", "rights"]) {
   entries[`components/kaeso/${file}`] = resolve(src, "components/kaeso", `${file}.tsx`);
 }
 entries["components/kaeso/brands"] = resolve(src, "components/kaeso/brands.ts");
-for (const file of ["timeseries", "bar", "sparkline", "donut", "heatmap", "sankey", "swatches"]) {
+for (const file of ["timeseries", "bar", "sparkline", "donut", "share-bar", "heatmap", "sankey", "swatches"]) {
   entries[`components/charts/${file}`] = resolve(src, "components/charts", `${file}.tsx`);
 }
 // The dashboard's parts are entries of their own, so a page loads only the parts it shows.

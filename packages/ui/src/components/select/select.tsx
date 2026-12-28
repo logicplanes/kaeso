@@ -1,18 +1,22 @@
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
-import { Fragment, forwardRef, useCallback, useRef, type ReactNode } from "react";
+import { Fragment, forwardRef, useCallback, useRef, useState, type ReactNode } from "react";
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { cn } from "../../utils/cn.js";
 import { warnStylingClassName } from "../../utils/dev.js";
-import { useField, useFieldControl, withField, type FieldWrapProps } from "../field/field.js";
+import { useField } from "../field/field.js";
+import { useFieldControl, type FieldWrapProps } from "../field/use-field-control.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { MENU_ICON, MENU_ITEM, MENU_LABEL, MENU_POPUP, MENU_SEPARATOR } from "../menu/styles.js";
 import { PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
 import { scrollEdges } from "../../hooks/scroll-edges.js";
 import { listStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
+import { useCutOff } from "../../hooks/use-cut-off.js";
 import { useInDialog } from "../../utils/inset.js";
 import { useUiText } from "../../i18n/context.js";
+import { Spinner, useDelayedLoading } from "../loader/loader.js";
+import { Tooltip } from "../tooltip/tooltip.js";
 import { OptionCheckbox } from "./option-checkbox.js";
 import { INPUT_ICON_SIZE, LEADING } from "../input/sizes.js";
 
@@ -37,7 +41,7 @@ export const KAESO_SELECT_VARIANTS = {
       description: "32px: settings rows and toolbars; the chevron centred in the pill's end, as in every field",
     },
     md: { classes: "h-36 pl-16 pr-10 gap-8 text-body ghost-end:-mr-10 ghost-start:-ml-16", description: "36px (default)" },
-    lg: { classes: "h-40 pl-18 pr-12 gap-8 text-body ghost-end:-mr-12 ghost-start:-ml-18", description: "40px" },
+    lg: { classes: "h-40 pl-18 pr-12 gap-8 text-body ghost-end:-mr-12 ghost-start:-ml-18", description: "40px: for older code only" },
     xl: { classes: "h-48 pl-22 pr-16 gap-8 text-body-lg ghost-end:-mr-16 ghost-start:-ml-22", description: "48px: sign-in and setup forms" },
   },
 } as const;
@@ -49,6 +53,8 @@ export interface SelectOption {
   textValue?: string | undefined;
   description?: ReactNode | undefined;
   icon?: IconData | undefined;
+  /** What stands for it in a picture, such as a provider's mark: before its label in the list and on the field. */
+  leading?: ReactNode | undefined;
   group?: string | undefined;
   disabled?: boolean | undefined;
 }
@@ -59,6 +65,9 @@ interface BaseProps extends FieldWrapProps {
   size?: keyof typeof KAESO_SELECT_VARIANTS.size | undefined;
   appearance?: keyof typeof KAESO_SELECT_VARIANTS.appearance | undefined;
   disabled?: boolean | undefined;
+  disabledReason?: string | undefined;
+  readOnly?: boolean | undefined;
+  loading?: boolean | "quiet" | undefined;
   name?: string | undefined;
   id?: string | undefined;
   open?: boolean | undefined;
@@ -84,12 +93,6 @@ export interface MultiSelectProps extends BaseProps {
 }
 export type SelectProps = SingleSelectProps | MultiSelectProps;
 
-function changeWith<T extends string | string[]>(onChange: (value: T) => void, accepts: (value: unknown) => value is T) {
-  return (value: unknown) => {
-    if (accepts(value)) onChange(value);
-  };
-}
-
 function groupsOf(options: SelectOption[]) {
   const out: { group: string | undefined; items: SelectOption[] }[] = [];
   for (const o of options) {
@@ -106,7 +109,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     placeholder: placeholderProp,
     size = "md",
     appearance = "default",
-    disabled,
+    readOnly = false,
+    loading = false,
     name,
     id,
     open,
@@ -115,11 +119,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     icon,
     fullWidth,
     label,
-    description,
     error,
-    optional,
     required,
-    layout,
     className,
     multiple,
     "aria-label": ariaLabel,
@@ -130,7 +131,15 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   const inDialog = useInDialog();
   const placeholder = placeholderProp ?? t("select.placeholder", "Not set");
   const field = useField();
+  // Disabled with a reason it stays in the tab order, so the reason can be read.
   const fc = useFieldControl(props);
+  const { disabled, reason } = fc;
+  const wrong = !!(invalid || error || field?.invalid);
+  const spinning = useDelayedLoading(loading === true);
+  const read = readOnly && !disabled;
+  const still = read || !!loading || !!reason;
+  const [atEnd, setAtEnd] = useState(false);
+  const [cut, watchCut] = useCutOff();
   const trigger = useRef<HTMLButtonElement | null>(null);
   const triggerWidth = useLayoutWidth(trigger);
   const { ref: layer, phone, sheet } = usePopupLayer<HTMLDivElement>();
@@ -139,6 +148,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   const setTrigger = useCallback(
     (el: HTMLButtonElement | null) => {
       trigger.current = el;
+      if (el) setAtEnd(!!el.closest("[data-line-end]"));
       if (typeof ref === "function") ref(el);
       else if (ref) ref.current = el;
     },
@@ -151,82 +161,101 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     const o = byValue.get(v);
     return o?.textValue ?? (typeof o?.label === "string" ? o.label : v);
   };
-  const valueProps: Pick<BaseSelect.Root.Props<string, boolean>, "multiple" | "value" | "defaultValue" | "onValueChange"> = props.multiple
-    ? {
-        multiple: true,
-        ...(props.value !== undefined ? { value: props.value } : {}),
-        ...(props.defaultValue !== undefined ? { defaultValue: props.defaultValue } : {}),
-        ...(props.onValueChange ? { onValueChange: changeWith(props.onValueChange, Array.isArray) } : {}),
-      }
-    : {
-        ...(props.value !== undefined ? { value: props.value } : {}),
-        ...(props.defaultValue !== undefined ? { defaultValue: props.defaultValue } : {}),
-        ...(props.onValueChange ? { onValueChange: changeWith(props.onValueChange, (v) => typeof v === "string") } : {}),
-      };
+  // What a tooltip can say that the field doesn't: why it is off, the whole of a value that is cut off, or all that "+2" stands for.
+  const [held, setHeld] = useState<string | string[] | null>(props.defaultValue ?? null);
+  const chosen = [props.value !== undefined ? props.value : held].flat().flatMap((v) => (v === null ? [] : [textOf(v)]));
+  const tip = reason ? (label ? "" : reason) : cut || chosen.length > 1 ? chosen.join(", ") : "";
+  const given = {
+    ...(multiple ? { multiple } : {}),
+    ...(props.value !== undefined ? { value: props.value } : {}),
+    ...(props.defaultValue !== undefined ? { defaultValue: props.defaultValue } : {}),
+  } as Pick<BaseSelect.Root.Props<string, boolean>, "multiple" | "value" | "defaultValue">;
+  const change = (value: unknown) => {
+    if (props.multiple ? !Array.isArray(value) : typeof value !== "string") return;
+    setHeld(value as string | string[]);
+    (props.onValueChange as ((value: unknown) => void) | undefined)?.(value);
+  };
   const control = (
     <BaseSelect.Root
-      {...valueProps}
+      {...given}
+      onValueChange={change}
       {...((field?.required ?? required) ? { required: true } : {})}
-      {...(disabled !== undefined ? { disabled } : {})}
+      {...(disabled && !reason ? { disabled } : {})}
+      {...(still ? { readOnly: true } : {})}
       {...(name ? { name } : {})}
       {...(open !== undefined ? { open } : {})}
-      {...(onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {})}
+      onOpenChange={(o: boolean, details: BaseSelect.Root.ChangeEventDetails) => {
+        if (o && still) details.cancel();
+        else onOpenChange?.(o);
+      }}
       itemToStringLabel={(v: unknown) => textOf(String(v))}
       modal={phone}
     >
-      <BaseSelect.Trigger
-        ref={setTrigger}
-        {...(id ? { id } : {})}
-        {...fc.controlProps}
-        {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
-        {...(invalid || error ? { "aria-invalid": true } : {})}
-        {...(force ? { "data-force": force } : {})}
-        className={cn(
-          "group/trigger relative inline-flex min-w-0 cursor-pointer items-center justify-between rounded-pill whitespace-nowrap transition-control tap-target disabled:cursor-not-allowed",
-          KAESO_SELECT_VARIANTS.size[size].classes,
-          icon && LEADING[size],
-          KAESO_SELECT_VARIANTS.appearance[appearance].classes,
-          (invalid || error) && appearance !== "default" && "ring-invalid",
-          fullWidth && "w-full",
-          !(label || description || error) && className,
-        )}
-      >
-        {icon && <Icon icon={icon} size={INPUT_ICON_SIZE[size]} className="text-fg-tertiary group-disabled/trigger:text-fg-disabled" />}
-        <BaseSelect.Value
+      <Tooltip content={tip} disabled={!tip}>
+        <BaseSelect.Trigger
+          ref={setTrigger}
+          {...(id ? { id } : {})}
+          {...fc.controlProps}
+          {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
+          {...(wrong ? { "aria-invalid": true } : {})}
+          {...(reason ? { "aria-disabled": true } : {})}
+          {...(loading ? { "aria-busy": true } : {})}
+          {...(force ? { "data-force": force } : {})}
           className={cn(
-            "min-w-0 flex-1 truncate text-left",
-            !answered && "data-placeholder:font-regular data-placeholder:text-fg-tertiary group-disabled/trigger:data-placeholder:text-fg-disabled",
-            multiple && "flex items-center",
+            "group/trigger relative inline-flex min-w-0 cursor-pointer items-center justify-between rounded-pill whitespace-nowrap transition-control tap-target disabled:cursor-not-allowed",
+            KAESO_SELECT_VARIANTS.size[size].classes,
+            icon && LEADING[size],
+            // Read only it is a field that is read, whatever it looks like where one chooses.
+            read
+              ? ["material-field field-reach cursor-text font-regular select-all", size === "sm" ? "pr-12" : "pr-16"]
+              : KAESO_SELECT_VARIANTS.appearance[appearance].classes,
+            loading && "cursor-progress",
+            wrong && appearance !== "default" && "ring-invalid",
+            fullWidth && "w-full",
+            fc.className,
           )}
-          placeholder={placeholder}
         >
-          {(value: unknown) => {
-            if (multiple) {
-              const arr = Array.isArray(value) ? value.map(String) : [];
-              const [first] = arr;
-              if (first === undefined) return placeholder;
-              if (arr.length === 1) return <span className="min-w-0 truncate">{textOf(first)}</span>;
+          {icon && <Icon icon={icon} size={INPUT_ICON_SIZE[size]} className="text-fg-tertiary group-disabled/trigger:text-fg-disabled" />}
+          <BaseSelect.Value
+            className={cn(
+              "flex min-w-0 flex-1 text-start",
+              !answered && "data-placeholder:font-regular data-placeholder:text-fg-tertiary group-disabled/trigger:data-placeholder:text-fg-disabled",
+            )}
+          >
+            {(value: unknown) => {
+              const [first, ...more] = Array.isArray(value) ? value.map(String) : value == null ? [] : [String(value)];
+              const leading = first === undefined ? undefined : byValue.get(first)?.leading;
+              const shown = first === undefined ? undefined : multiple ? textOf(first) : (byValue.get(first)?.label ?? first);
               return (
                 <>
-                  <span className="min-w-0 truncate">{textOf(first)}</span>{" "}
-                  <span className="shrink-0 pl-4 tabular">{t("select.more", "+{count}", { count: String(arr.length - 1) })}</span>
+                  {!multiple && leading && <span className="flex shrink-0 pe-8">{leading}</span>}
+                  <span ref={watchCut} className="min-w-0 truncate">
+                    {shown === undefined || shown === "" ? placeholder : shown}
+                  </span>
+                  {more.length > 0 && (
+                    <>
+                      {" "}
+                      <span className="shrink-0 pl-4 tabular">{t("select.more", "+{count}", { count: String(more.length) })}</span>
+                    </>
+                  )}
                 </>
               );
-            }
-            return value == null ? placeholder : (byValue.get(String(value))?.label ?? (value === "" ? placeholder : String(value)));
-          }}
-        </BaseSelect.Value>
-        <BaseSelect.Icon className="flex shrink-0 text-fg-tertiary group-disabled/trigger:text-fg-disabled">
-          <Icon icon={icons.chevronDown} size="sm" />
-        </BaseSelect.Icon>
-      </BaseSelect.Trigger>
+            }}
+          </BaseSelect.Value>
+          {!read && (
+            <BaseSelect.Icon className="flex shrink-0 text-fg-tertiary group-disabled/trigger:text-fg-disabled">
+              {spinning ? <Spinner size="sm" /> : <Icon icon={icons.chevronDown} size="sm" />}
+            </BaseSelect.Icon>
+          )}
+        </BaseSelect.Trigger>
+      </Tooltip>
       <CSPProvider disableStyleElements>
         <BaseSelect.Portal container={usePortalContainer()}>
           <BaseSelect.Positioner
             positionMethod="fixed"
             collisionBoundary={pageBoundary()}
             alignItemWithTrigger={false}
-            align="start"
+            align={atEnd ? "end" : "start"}
             sideOffset={6}
             collisionPadding={8}
             className={cn("z-50 outline-none", sheet && "foot:phone-sheet")}
@@ -262,6 +291,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                             </span>
                           )}
                           {o.icon && <Icon icon={o.icon} size="sm" className={cn(MENU_ICON, o.description && "self-start mt-10")} />}
+                          {o.leading && <span className={cn("flex shrink-0", o.description && "self-start mt-8")}>{o.leading}</span>}
                           <span className={cn("flex min-w-0 flex-1 flex-col", o.description ? "gap-2 py-8" : "py-6")}>
                             <BaseSelect.ItemText className="wrap-break-word whitespace-normal text-pretty">{o.label}</BaseSelect.ItemText>
                             {o.description && <span className="text-small font-regular whitespace-normal text-pretty text-fg-secondary">{o.description}</span>}
@@ -289,7 +319,6 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
       </CSPProvider>
     </BaseSelect.Root>
   );
-  if (field) return control;
-  return withField({ label, description, error, optional, required, layout, id: fc.wrapId ?? id, disabled, className }, control);
+  return fc.wrap(control);
 });
 Select.displayName = "Select";

@@ -12,7 +12,7 @@ export function loadFailedReason(error: unknown): string {
   return isApiError(error) ? error.message : t("common.unreachable", "Can't reach the gateway; try again.");
 }
 
-export function LoadFailed({ title, size, query }: { title: string; size?: "md" | "sm" | undefined; query: Retryable }) {
+export function LoadFailed({ title, size, query }: { title: string; size?: "md" | "compact" | undefined; query: Retryable }) {
   return (
     <Empty
       size={size ?? "lg"}

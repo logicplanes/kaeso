@@ -542,5 +542,6 @@
   "instance.domainsMany": "Eine oder mehrere, durch Kommas oder Leerzeichen getrennt.",
   "instance.owner": "Inhaber",
   "instance.addOwnerTitle": "Inhaber hinzufügen",
-  "instance.memberCount": "{count, plural, one {# Mitglied} other {# Mitglieder}}"
+  "instance.memberCount": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
+  "instance.projectCount": "{count, plural, =0 {Keine Projekte} one {# Projekt} other {# Projekte}}"
 }

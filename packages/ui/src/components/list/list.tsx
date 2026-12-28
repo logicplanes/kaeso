@@ -21,7 +21,7 @@ import { Button } from "../button/button.js";
 import { Text } from "../text/text.js";
 import { TruncatedText } from "../text/truncated.js";
 import { Skeleton } from "../skeleton/skeleton.js";
-import { ghostAround, ghostCount, ghostOpacity } from "../empty/ghost.js";
+import { GHOSTS, cardRow, ghostAround, ghostOpacity } from "../empty/ghost.js";
 import { scrollParent } from "../../hooks/scroll-parent.js";
 import { useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
@@ -29,6 +29,8 @@ import { createPortal } from "react-dom";
 import { usePortalContainer } from "../../utils/portal-context.js";
 import { lazyModule, useLazyModuleRetried } from "../../utils/lazy-module.js";
 import { selectsText } from "../../utils/selects-text.js";
+import { MoreRows } from "../data-table/more-rows.js";
+import { rowTone } from "../data-table/row-tone.js";
 import { RowCheckbox } from "./row-checkbox.js";
 import { useUiText } from "../../i18n/context.js";
 import { useCompact } from "../../hooks/use-compact.js";
@@ -70,7 +72,8 @@ export interface ListGroup {
   id: string;
   title: ReactNode;
   glyph?: ReactNode | undefined;
-  count?: number | undefined;
+  /** How many rows it has, by default those given; `false` where the title says it already. */
+  count?: number | false | undefined;
   items: ListItemData[];
   onAdd?: (() => void) | undefined;
   addLabel?: string | undefined;
@@ -80,9 +83,9 @@ export interface ListGroup {
 
 type Flat = { kind: "header"; group: ListGroup; key: string } | { kind: "row"; item: ListItemData; depth: 0 | 1; lastChild: boolean; key: string };
 
-/** The shape of the faint rows an empty list draws behind its message, like its real rows. */
+/** The shape of the rows a list draws before it has any: faint ones behind the message of an empty list, moving ones while it loads. */
 export interface ListGhost {
-  /** A second line of text beside the title, as most rows have (default). */
+  /** A second line of text beside or under the title, as most rows have (default). */
   subtitle?: boolean | undefined;
   /** How many badges a row carries before its date. */
   meta?: number | undefined;
@@ -105,6 +108,7 @@ export interface ListProps {
   groups?: ListGroup[] | undefined;
   headings?: ListHeadings | undefined;
   onOpen?: ((item: ListItemData) => void) | undefined;
+  activeRowId?: string | undefined;
   selectable?: boolean | undefined;
   selectOnLeading?: boolean | undefined;
   selected?: Set<string> | undefined;
@@ -119,6 +123,9 @@ export interface ListProps {
   selectionActions?: ReactNode | undefined;
   selectionBar?: boolean | undefined;
   loading?: boolean | undefined;
+  hasMore?: boolean | undefined;
+  loadingMore?: boolean | undefined;
+  onLoadMore?: (() => void) | undefined;
   empty?: ReactNode | undefined;
   ghost?: ListGhost | false | undefined;
   "aria-label": string;
@@ -151,6 +158,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     groups,
     headings,
     onOpen,
+    activeRowId,
     selectable,
     selectOnLeading,
     selected: selectedProp,
@@ -165,6 +173,9 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     selectionActions,
     selectionBar = true,
     loading,
+    hasMore,
+    loadingMore,
+    onLoadMore,
     empty,
     ghost = {},
     className,
@@ -206,13 +217,16 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     if (groups) return groups.flatMap((g) => [{ kind: "header" as const, group: g, key: `h-${g.id}` }, ...(collapsed.has(g.id) ? [] : rows(g.items))]);
     return rows(items ?? []);
   }, [items, groups, collapsed]);
+  const rowKeys = useMemo(() => flat.flatMap((f) => (f.kind === "row" ? [f.key] : [])), [flat]);
   const firstRow = flat.findIndex((f) => f.kind === "row");
   const dated = flat.some((f) => f.kind === "row" && f.item.date !== undefined);
   const acted = !narrow && flat.some((f) => f.kind === "row" && !!f.item.actions);
   const none = groups ? groups.every((g) => g.items.length === 0) : (items ?? []).length === 0;
-  // An empty list on a page or in a card draws faint rows behind its message; in a sheet or a dialog the message stands alone.
-  const ghosted = none && !!empty && !loading && !!ghost && (inset || !padded);
-  const headed = !!headings && (!narrow || (phone && !!headings.phone)) && (!none || ghosted);
+  // An empty list on a page draws faint rows around its message; in a card it is the card's one row, and in a sheet or a dialog it stands alone.
+  const ghosted = none && !!empty && !loading && !!ghost && !inset && !padded;
+  const headable = !!headings && (!narrow || (phone && !!headings.phone));
+  const headed = headable && (!none || ghosted);
+  const shape: RowShape = { ...(ghost || undefined), density, card: inset, narrow, two: density === "comfortable" || inset || narrow };
 
   const virtual = flat.length > virtualizeAbove;
   const coarse = useCoarsePointer();
@@ -394,7 +408,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         key={f.key}
         title={f.group.title}
         glyph={f.group.glyph}
-        count={f.group.count ?? f.group.items.length}
+        count={f.group.count === false ? undefined : (f.group.count ?? f.group.items.length)}
         collapsed={collapsed.has(f.group.id)}
         onToggle={() => {
           const s = new Set(collapsed);
@@ -428,11 +442,12 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         acted={acted}
         active={i === tabStop}
         selected={selected.has(f.item.id)}
+        current={f.item.id === activeRowId}
         selectable={!!selectable}
         selectOnLeading={selectOnLeading ? (coarse ? "instead" : "over") : undefined}
         selecting={selecting}
         onSelect={() => toggle(f.item.id)}
-        onOpen={() => onOpen?.(f.item)}
+        onOpen={onOpen && (() => onOpen(f.item))}
         onFocus={() => setActive(i)}
         {...(forceRow && i === firstRow ? { "data-force": forceRow } : {})}
       />
@@ -476,15 +491,18 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
               dated={!phone && (dated || (ghosted && ghost.date !== false))}
               acted={acted}
               selectable={boxColumn}
-              ruled={!groups}
             />
           )}
           {loading && (none || flat.length === 0) ? (
-            <LoadingRows density={density} grouped={!!groups} />
+            <LoadingRows shape={shape} headed={headable} grouped={!!groups} />
           ) : none && empty ? (
             <div role="row">
               <div role="gridcell">
-                {ghosted ? ghostAround(ghostRows(ghost, density, narrow, inset, padded), <div className={cn(!inset && "max-sm:px-16")}>{empty}</div>) : empty}
+                {ghosted
+                  ? ghostAround(shapedRows(shape, GHOSTS.length, padded, true), <div className="max-sm:px-16">{empty}</div>)
+                  : inset
+                    ? cardRow(empty)
+                    : empty}
               </div>
             </div>
           ) : null}
@@ -508,6 +526,13 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
             </SelectionBar>
           )}
         </div>
+        <MoreRows
+          ids={rowKeys}
+          hasMore={hasMore}
+          loading={loadingMore}
+          onLoadMore={onLoadMore}
+          onLand={(i) => focusLine(flat.findIndex((f) => f.key === rowKeys[i]))}
+        />
       </Headed.Provider>
     </InsetContent>
   );
@@ -524,15 +549,17 @@ interface HeadingsProps {
   dated: boolean;
   acted: boolean;
   selectable: boolean;
-  ruled: boolean;
 }
 
-function Headings({ headings, dated, acted, selectable, ruled }: HeadingsProps) {
+// The line under it is a table's: strong, and on a phone as wide as the rows' own.
+const headLine = (card: boolean) => cn("flex h-36 items-center gap-12 rule-b", card ? "px-20" : "px-12 max-sm:mx-16 max-sm:px-0");
+
+function Headings({ headings, dated, acted, selectable }: HeadingsProps) {
   const card = useInset();
   const padded = useGutterPadded();
   return (
     <div role="row" aria-rowindex={1} className={card ? "px-0" : pageRow(padded)}>
-      <div className={cn("flex h-32 items-center gap-12 text-small text-fg-tertiary", card ? "px-20" : "px-12 max-sm:px-16", ruled && !card && "row-rule")}>
+      <div className={cn("text-caption font-medium text-fg-secondary", headLine(card))}>
         {selectable && <span aria-hidden className="size-18 shrink-0" />}
         <span role="columnheader" className="min-w-0 flex-1 truncate">
           {headings.title}
@@ -551,14 +578,6 @@ function Headings({ headings, dated, acted, selectable, ruled }: HeadingsProps) 
       </div>
     </div>
   );
-}
-
-function rowTone(card: boolean, selected: boolean) {
-  if (selected)
-    return card
-      ? "bg-raised-pressed controls-on-fill hover:raised-selected-hover active:raised-selected-hover"
-      : "bg-fill-2 controls-on-fill hover:bg-fill-3 active:bg-fill-3";
-  return card ? "hover:bg-raised-hover hover:controls-on-fill active:bg-raised-pressed" : "hover:bg-fill-1 hover:controls-on-fill active:bg-fill-2";
 }
 
 function clearOfBar(el: HTMLElement, bar: HTMLElement | null) {
@@ -593,71 +612,81 @@ function FirstRows({ count, estimateSize, row }: { count: number; estimateSize: 
   );
 }
 
-function LoadingRows({ density, grouped }: { density: keyof typeof KAESO_LIST_VARIANTS.density; grouped: boolean }) {
+// The headings' words come with the rows, whose dates and actions decide how wide the columns are; until then bars hold their line.
+function LoadingRows({ shape, headed, grouped }: { shape: RowShape; headed: boolean; grouped: boolean }) {
   const padded = useGutterPadded();
   return (
     <div role="presentation">
-      {grouped && (
-        <div role="presentation" className={pageRow(padded)}>
-          <div className="flex h-36 items-center px-12 max-sm:px-16">
-            <Skeleton shape="line" className="w-80" />
+      {headed && (
+        <div className={shape.card ? undefined : pageRow(padded)}>
+          <div className={cn("justify-between", headLine(shape.card))}>
+            <Bar w={48} />
+            <Bar w={64} />
           </div>
         </div>
       )}
-      {[62, 48, 70, 54, 40, 58].map((w, i) => (
-        <div key={i} role="presentation" className={pageRow(padded)}>
-          <div className={cn("flex items-center gap-12 px-12 max-sm:px-16", KAESO_LIST_VARIANTS.density[density].classes)}>
-            <Skeleton shape="line" className="min-w-0" style={{ width: `${w}%` }} />
-            <span className="flex-1" />
-            <Skeleton shape="line" className="w-64 shrink-0" />
+      {grouped && (
+        <div className={shape.card ? "bg-fill-1" : pageRow(padded)}>
+          <div className={cn("flex h-36 items-center", shape.card ? "px-20" : "px-12 max-sm:px-16")}>
+            <Bar w={96} />
           </div>
         </div>
-      ))}
+      )}
+      {shapedRows(shape, 6, padded)}
     </div>
   );
 }
 
-const GHOST_TITLE = [136, 176, 112, 160];
-const GHOST_LINE = [184, 128, 216, 152];
+interface RowShape extends ListGhost {
+  density: keyof typeof KAESO_LIST_VARIANTS.density;
+  card: boolean;
+  narrow: boolean;
+  /** The second line stands under the title instead of beside it. */
+  two: boolean;
+}
 
-function Bar({ w, faint }: { w: number; faint?: boolean | undefined }) {
+const TITLES = [136, 176, 112, 160];
+const LINES = [184, 128, 216, 152];
+
+function Bar({ w, ghost, faint }: { w: number; ghost?: boolean | undefined; faint?: boolean | undefined }) {
+  if (!ghost) return <Skeleton shape="line" style={{ width: w }} />;
   return <span className={cn("h-8 rounded-bar", faint ? "bg-fill-1" : "bg-fill-2")} style={{ width: w }} />;
 }
 
-// Still bars in the places of a row's text, a few rows, each with its rule. They give way
-// where the row is too short for them, so the page never scrolls sideways.
-function ghostRows(shape: ListGhost, density: keyof typeof KAESO_LIST_VARIANTS.density, narrow: boolean, card: boolean, padded: boolean) {
-  const count = ghostCount(card);
-  return GHOST_TITLE.slice(0, count).map((w, i) => (
-    <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : pageRow(padded)} style={{ opacity: ghostOpacity(i, count) }}>
-      <div
-        className={cn(
-          "flex items-center gap-12",
-          card ? cn("px-20", density === "comfortable" ? "h-64" : "h-48") : cn("px-12 row-rule max-sm:px-16", KAESO_LIST_VARIANTS.density[density].classes),
-        )}
-      >
-        {shape.leading && <span className={cn("shrink-0 rounded-avatar bg-fill-1", density === "comfortable" ? "size-32" : "size-20")} />}
-        {density === "comfortable" ? (
-          <span className="flex flex-col gap-8">
-            <Bar w={narrow ? w * 0.75 : w} />
-            {shape.subtitle !== false && <Bar w={narrow ? GHOST_LINE[i]! * 0.6 : GHOST_LINE[i]!} faint />}
+// Bars in the places of a row's text, each row with its rule: still ones behind an empty list's message, moving ones while
+// it loads. They give way where the row is too short for them, so the page never scrolls sideways.
+function shapedRows({ density, card, narrow, two, ...shape }: RowShape, count: number, padded: boolean, ghost = false) {
+  const roomy = density === "comfortable";
+  const subtitle = shape.subtitle !== false;
+  const block = (key: number | string, size: string) =>
+    ghost ? <span key={key} className={cn("shrink-0 bg-fill-1", size)} /> : <Skeleton key={key} className={cn("shrink-0", size)} />;
+  return Array.from({ length: count }, (_, i) => {
+    const line = LINES[i % LINES.length]!;
+    return (
+      <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : pageRow(padded)} {...(ghost ? { style: { opacity: ghostOpacity(i) } } : {})}>
+        <div
+          className={cn(
+            "flex items-center gap-12",
+            card ? "px-20" : "px-12 row-rule max-sm:px-16",
+            !roomy && two && subtitle ? "h-56" : card && density === "default" ? "h-48" : KAESO_LIST_VARIANTS.density[density].classes,
+          )}
+        >
+          {shape.leading && block("leading", roomy ? "size-32 rounded-avatar" : "size-20 rounded-avatar")}
+          <span className={cn("flex min-w-0", two ? "flex-col gap-8" : "items-center gap-12")}>
+            <Bar ghost={ghost} w={TITLES[i % TITLES.length]! * (narrow ? 0.75 : 1)} />
+            {subtitle && <Bar ghost={ghost} faint w={narrow ? line * 0.6 : line} />}
           </span>
-        ) : (
-          <>
-            <Bar w={narrow ? w * 0.75 : w} />
-            {shape.subtitle !== false && !narrow && <Bar w={GHOST_LINE[i]!} faint />}
-          </>
-        )}
-        <span className="flex-1" />
-        {!narrow && Array.from({ length: shape.meta ?? 0 }, (_, m) => <span key={m} className="h-20 w-48 shrink-0 rounded-code bg-fill-1" />)}
-        {shape.date !== false && (
-          <span className="flex shrink-0 justify-end" style={{ minWidth: narrow ? 0 : "max(112px, var(--k-list-date, 0px))" }}>
-            <Bar w={56 + (i % 3) * 8} />
-          </span>
-        )}
+          <span className="flex-1" />
+          {!narrow && Array.from({ length: shape.meta ?? 0 }, (_, m) => block(m, "h-20 w-48 rounded-code"))}
+          {shape.date !== false && (
+            <span className="flex shrink-0 justify-end" style={{ minWidth: narrow ? 0 : "max(112px, var(--k-list-date, 0px))" }}>
+              <Bar ghost={ghost} w={56 + (i % 3) * 8} />
+            </span>
+          )}
+        </div>
       </div>
-    </div>
-  ));
+    );
+  });
 }
 
 export interface ListRowProps {
@@ -676,6 +705,8 @@ export interface ListRowProps {
   acted?: boolean | undefined;
   active?: boolean | undefined;
   selected?: boolean | undefined;
+  /** Its detail is open beside the list. */
+  current?: boolean | undefined;
   selectable?: boolean | undefined;
   /** The box takes the place of the row's picture: `over` it while it is wanted, or `instead` of it. */
   selectOnLeading?: "over" | "instead" | undefined;
@@ -702,6 +733,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     acted = false,
     active,
     selected,
+    current,
     selectable,
     selectOnLeading,
     selecting,
@@ -720,10 +752,12 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   const paired = narrow && !wrapSubtitle && (phone || density === "comfortable");
   const roomy = paired || (density === "comfortable" && !(narrow && wrapSubtitle));
   const lines = narrow && !roomy && !!(item.meta || item.date);
-  const stacked = (card || lines || roomy) && !!item.subtitle;
+  const stacked = (card || narrow || roomy) && !!item.subtitle;
   const wraps = stacked && wrapSubtitle;
   const noted = !!item.note && !stacked && !lines;
   const off = !!item.disabled;
+  const picks = !!selecting && !!selectable;
+  const opens = picks || !!onOpen;
   const leading = selectable && selectOnLeading === "instead" ? undefined : item.leading;
   const over = selectable && selectOnLeading === "over" && !!leading;
   const boxed = !!(selecting || selected);
@@ -755,19 +789,23 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
         role="gridcell"
         aria-selected={selectable ? !!selected : undefined}
         aria-disabled={off || undefined}
+        aria-current={current || undefined}
+        data-active={current || undefined}
         data-index={index}
         data-row=""
+        data-line-end=""
         tabIndex={active === false ? -1 : 0}
         onFocus={onFocus}
         onClick={(e: MouseEvent<HTMLElement>) => {
           if (!e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest("button, a, [role=checkbox]")) return;
           if (selectsText(e.currentTarget)) return;
-          if (selecting && selectable) onSelect?.();
+          if (picks) onSelect?.();
           else onOpen?.();
         }}
         {...(force ? { "data-force": force } : {})}
         className={cn(
-          "group/row relative flex cursor-pointer items-center gap-12 text-body transition-control focus-ring-inset",
+          "group/row relative flex items-center gap-12 text-body transition-control focus-ring-inset",
+          opens && "cursor-pointer",
           card ? "px-20" : "px-12 row-rule max-sm:px-16",
           paired && density !== "comfortable"
             ? "min-h-56 py-8"
@@ -778,7 +816,8 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
                 : card && density === "default"
                   ? "h-48"
                   : KAESO_LIST_VARIANTS.density[density].classes,
-          rowTone(card, !!selected),
+          rowTone(card, !!(selected || current), opens),
+          "forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-solid",
           off && "pointer-events-none text-fg-disabled",
         )}
       >
@@ -954,7 +993,7 @@ export const GroupHeader = forwardRef<HTMLDivElement, GroupHeaderProps>(function
       onFocus={onFocus}
       className={card ? cn("group/gh bg-fill-1", !first && "hairline-t") : cn("group/gh", !first && "pt-16", pageRow(padded))}
     >
-      <div role="gridcell" className={cn("flex h-36 items-center gap-4", card ? "pr-12 pl-8" : "max-sm:pr-16")}>
+      <div role="gridcell" data-line-end="" className={cn("flex h-36 items-center gap-4", card ? "pr-20 pl-8" : "pr-12 max-sm:pr-16")}>
         <button
           type="button"
           aria-expanded={!collapsed}
@@ -962,15 +1001,15 @@ export const GroupHeader = forwardRef<HTMLDivElement, GroupHeaderProps>(function
           tabIndex={active === false ? -1 : 0}
           onClick={onToggle}
           className={cn(
-            "relative flex h-28 min-w-0 cursor-pointer items-center gap-8 rounded-pill px-12 text-small transition-control focus-ring tap-target max-sm:px-16",
+            "relative flex h-28 min-w-0 cursor-pointer items-center gap-8 rounded-pill px-12 text-small text-fg-secondary transition-control focus-ring tap-target max-sm:px-16",
             card ? "hover:bg-fill-2 active:bg-fill-3" : "hover:bg-fill-1 active:bg-fill-2",
           )}
         >
           {indent && !card && <span aria-hidden className="w-22 shrink-0" />}
           {glyph && <span className="flex size-16 items-center justify-center">{glyph}</span>}
-          <span className="truncate font-medium text-fg-secondary">{title}</span>
-          {count !== undefined && <span className="text-fg-tertiary tabular">{count}</span>}
-          <Icon icon={icons.chevronRight} size="xs" className={cn("collapse-turn text-fg-tertiary", !collapsed && "rotate-90")} />
+          <TruncatedText className="text-body font-medium text-fg">{title}</TruncatedText>
+          {count !== undefined && <span className="tabular">{count}</span>}
+          <Icon icon={icons.chevronRight} size="xs" className={cn("collapse-turn", !collapsed && "rotate-90")} />
         </button>
         <span className="flex-1" />
         {actions && <span className="flex shrink-0 items-center gap-4">{actions}</span>}

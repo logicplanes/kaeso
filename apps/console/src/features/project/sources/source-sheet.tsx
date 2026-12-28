@@ -14,7 +14,6 @@ import {
   KeyValue,
   SecretReveal,
   Section,
-  Select,
   SettingsGroup,
   SettingsRow,
   Sheet,
@@ -43,10 +42,12 @@ import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { dayLabel } from "~/format/period";
+import { METRICS } from "~/kaeso/overview/metrics";
 import { toast } from "~/shell/toast";
 import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
 import { KEY_PLACEHOLDER, setupSnippets, sourceKeyQuestion } from "./setup";
+import { SavedSelect } from "~/kaeso/saved-select";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -107,7 +108,11 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
         size="md"
         icon={icons.source}
         title={t("project.sources.notFound", "This source doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.sources.back", "Back to sources")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.sources.back", "Back to sources")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={source} title={t("project.sources.loadFailed", "Couldn't load this source.")} />
@@ -136,7 +141,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
       : t("project.sources.countsForNobody", "Nobody");
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {unsaved.confirm}
       {archived && s.archived_at && (
         <Banner tone="neutral">
@@ -176,15 +181,11 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
           items={[
             {
               label: common.name(),
-              value: (
-                <span className="flex flex-wrap items-center gap-x-8 gap-y-4">
-                  <span className="min-w-0 wrap-break-word">{s.name}</span>
-                  {!archived && (
-                    <Button variant="ghost" size="xs" disabled={!!readOnly} {...(readOnly ? { disabledReason: readOnly } : {})} onClick={() => setName(s.name)}>
-                      {common.rename()}
-                    </Button>
-                  )}
-                </span>
+              value: s.name,
+              action: !archived && (
+                <Button variant="ghost" size="xs" disabled={!!readOnly} {...(readOnly ? { disabledReason: readOnly } : {})} onClick={() => setName(s.name)}>
+                  {common.rename()}
+                </Button>
               ),
             },
             { label: t("project.sources.kindLabel", "Kind of source"), value: <SourceBadge kind={s.kind} size="sm" withName /> },
@@ -202,16 +203,14 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
                   </Text>
                 </span>
               ),
-              wrap: true,
             },
             { label: t("project.sources.key", "Key"), value: s.key, mono: true },
-            { label: t("project.sources.countsFor", "Counts for"), value: countsFor, wrap: true },
+            { label: t("project.sources.countsFor", "Counts for"), value: countsFor },
             {
               label: common.created(),
               value: s.created_by
                 ? t("project.sources.createdOnBy", "{date} by {name}", { date: formatDate(s.created_at), name: partyName({ kind: "user", id: s.created_by }) })
                 : formatDate(s.created_at),
-              wrap: true,
             },
             { label: t("project.sources.id", "Id"), value: s.id, mono: true, copy: s.id },
           ]}
@@ -237,16 +236,19 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
               {
                 id: "requests",
                 label: t("project.sources.requests", "Requests"),
+                color: METRICS.requests.color,
                 values: days.map((d) => s.activity.find((a) => a.day === d.day)?.requests ?? 0),
               },
               {
                 id: "tool_calls",
                 label: t("project.sources.toolCalls", "Tool calls"),
+                color: METRICS.tools.color,
                 values: days.map((d) => s.activity.find((a) => a.day === d.day)?.tool_calls ?? 0),
               },
             ]}
             layout="stacked"
             height={160}
+            shares={false}
             partial={{ last: true, ongoing: true }}
             emptyText={t("project.sources.noActivity", "Nothing reported in the last 14 days")}
           />
@@ -276,12 +278,14 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
               title={t("project.sources.countsFor", "Counts for")}
               description={t("project.sources.countsForRow", "Whom requests count for when no member matches.")}
               control={
-                <Select
+                <SavedSelect
                   aria-label={t("project.sources.countsFor", "Counts for")}
+                  size="sm"
                   options={owners}
                   value={s.service_account_id ?? s.user_id ?? ""}
                   disabled={!!readOnly}
-                  onValueChange={(v: string) => update.mutate(v.startsWith("sa_") ? { service_account_id: v } : { user_id: v })}
+                  {...(readOnly ? { disabledReason: readOnly } : {})}
+                  save={(v) => update.mutateAsync(v.startsWith("sa_") ? { service_account_id: v } : { user_id: v })}
                 />
               }
             />
@@ -354,7 +358,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
       <DialogScope open={archiving}>
         <ArchiveDialog org={org} project={project} source={s} open={archiving} onOpenChange={setArchiving} onArchived={onClose} />
       </DialogScope>
-      <Text variant="small" tone="tertiary">
+      <Text variant="small" tone="secondary">
         {t("project.sources.kindFooter", "Reports from {kind}; Kaeso is never in its requests' path, so limits alert but can't stop them.", {
           kind: kindName(s.kind),
         })}
@@ -402,7 +406,7 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
         onOpenChange={(o) => !o && once.done()}
         size="lg"
         title={t("project.sources.rotated", "Key rotated")}
-        description={t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client.")}
+        description={t("project.sources.rotatedHint", "The old key stopped working, so update the client.")}
         footer={<Button onClick={once.done}>{common.done()}</Button>}
       >
         {secret && (

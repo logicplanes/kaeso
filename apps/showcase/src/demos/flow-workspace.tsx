@@ -1,19 +1,18 @@
 import { useState } from "react";
-import { Button, Checkbox, CheckboxGroup, Field, Input, PageHeader, ProviderBadge, Select, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Button, Checkbox, CheckboxGroup, Field, Input, PageHeader, ProviderBadge, Select, icons } from "@logicplanes/kaeso-ui";
 import { FlowCanvas, FlowWorkspace, type FlowCanvasNode } from "@logicplanes/kaeso-ui/flow-canvas";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "FlowWorkspace",
   description: "The body of a route editor: the canvas fills the panel under the page header, with an inspector on the right that edits what is selected.",
-  group: "Requests and routes",
+  moved: {
+    to: "flow-canvas",
+    says: "FlowWorkspace is deprecated: the next minor release removes it. FlowCanvas takes the inspector itself.",
+  },
   entry: "flow-canvas",
   import: "FlowWorkspace",
   barrel: false,
-  a11y: [
-    "The inspector is a complementary region named by `panelLabel`; each panel inside it is a region named by its heading.",
-    "From 1024px the inspector scrolls on its own beside the canvas; below, it follows a 400px canvas and the page scrolls.",
-  ],
 };
 
 export const examples = [
@@ -27,8 +26,8 @@ export const examples = [
 ];
 
 const models = [
-  { value: "claude-sonnet-4-5", label: "claude-sonnet-4-5", provider: "anthropic", name: "Anthropic" },
-  { value: "gpt-5", label: "gpt-5", provider: "openai", name: "OpenAI" },
+  { value: "claude-sonnet-5-6", label: "claude-sonnet-5-6", provider: "anthropic", name: "Anthropic" },
+  { value: "gpt-6.2-sol", label: "gpt-6.2-sol", provider: "openai", name: "OpenAI" },
 ];
 
 function route(primary: string): FlowCanvasNode {
@@ -62,7 +61,7 @@ function Page({
     <div className="flex h-640 w-full flex-col overflow-hidden rounded-frame bg-panel shadow-frame">
       <PageHeader
         title="fast"
-        start={<Button variant="ghost" size="sm" icon={icons.chevronLeft} aria-label="Back to aliases" />}
+        start={<AppFrame.BackButton label="Back to aliases" href="#" />}
         actions={
           <Button variant="primary" size="sm">
             Save alias
@@ -109,7 +108,7 @@ function Page({
 
 export function Editor() {
   const [selected, setSelected] = useState<string | null>("primary");
-  const [primary, setPrimary] = useState("claude-sonnet-4-5");
+  const [primary, setPrimary] = useState("claude-sonnet-5-6");
   return <Page selected={selected} onSelect={setSelected} primary={primary} setPrimary={setPrimary} />;
 }
 
@@ -117,10 +116,10 @@ export function States() {
   return (
     <>
       <StateSection title="A step selected">
-        <Page selected="fallback" onSelect={() => undefined} primary="claude-sonnet-4-5" setPrimary={() => undefined} />
+        <Page selected="fallback" onSelect={() => undefined} primary="claude-sonnet-5-6" setPrimary={() => undefined} />
       </StateSection>
       <StateSection title="Nothing selected">
-        <Page selected={null} onSelect={() => undefined} primary="gpt-5" setPrimary={() => undefined} />
+        <Page selected={null} onSelect={() => undefined} primary="gpt-6.2-sol" setPrimary={() => undefined} />
       </StateSection>
     </>
   );

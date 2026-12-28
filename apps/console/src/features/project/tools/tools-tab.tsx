@@ -1,22 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AppFrame,
-  Badge,
-  Banner,
-  Button,
-  Code,
-  Empty,
-  FilterChip,
-  Input,
-  Link,
-  List,
-  Status,
-  Text,
-  Select,
-  Toolbar,
-  type ListGroup,
-} from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Banner, Button, Empty, FilterChip, Link, List, Status, Text, Select, Toolbar, type ListGroup } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { api, data } from "~/api/client";
 import type { ProjectToolView } from "~/api/generated/types";
@@ -42,9 +26,9 @@ export function stateOf(tool: ProjectToolView): ToolState {
   return tool.enabled ? "on" : "off";
 }
 
-export function stateWord(state: ToolState): { tone: "success" | "warning" | "neutral"; label: string } {
+export function stateWord(state: ToolState): { tone: "warning" | "neutral"; label: string } {
   if (state === "changed") return { tone: "warning", label: t("project.tools.state.changed", "Changed") };
-  if (state === "on") return { tone: "success", label: t("project.tools.state.on", "On") };
+  if (state === "on") return { tone: "neutral", label: t("project.tools.state.on", "On") };
   return { tone: "neutral", label: t("project.tools.state.off", "Off") };
 }
 
@@ -147,11 +131,9 @@ export function ToolsTab({
           : {}),
         title: (
           <span className="flex min-w-0 items-center gap-12">
-            <Text weight="medium" truncate className="min-w-48">
-              {s.name}
-            </Text>
+            <span className="min-w-48 truncate">{s.name}</span>
             {(!phone || word.tone === "warning") && (
-              <Status tone={word.tone} className="shrink-0">
+              <Status tone={word.tone} size="sm">
                 {word.label}
               </Status>
             )}
@@ -162,9 +144,9 @@ export function ToolsTab({
             )}
           </span>
         ),
-        count: items.length,
+        count: phone && items.length,
         items: items.map((x) => {
-          const state = stateWord(stateOf(x));
+          const state = stateOf(x);
           const label = x.title || x.description;
           return {
             id: x.id,
@@ -183,16 +165,21 @@ export function ToolsTab({
                 save={(enabled) => toggle.mutateAsync({ tool: x, enabled })}
               />
             ),
-            title: <Code>{x.exposed_name}</Code>,
+            title: <Text mono>{x.exposed_name}</Text>,
             ...(label ? { subtitle: label } : {}),
             meta: (
               <span className="flex items-center gap-8">
                 {hintsOf(x.annotations).map((h) => (
-                  <Badge key={h} tone={h === "destructive" ? "warning" : "outline"}>
+                  <Badge key={h} tone={h === "destructive" ? "warning" : "neutral"}>
                     {hintLabel(h)}
                   </Badge>
                 ))}
-                <Status tone={state.tone}>{state.label}</Status>
+                {/* On and off are the switch's to say. */}
+                {state === "changed" && (
+                  <Status tone="warning" size="sm">
+                    {stateWord(state).label}
+                  </Status>
+                )}
               </span>
             ),
             ...(x.calls_7d != null ? { date: t("project.tools.calls", "{count, plural, one {# call} other {# calls}}", { count: x.calls_7d }) } : {}),
@@ -212,17 +199,12 @@ export function ToolsTab({
         top={
           !none && (
             <Toolbar aria-label={t("project.tools.filter", "Filter tools")}>
-              <div className="min-w-0 max-sm:flex-1 sm:w-240">
-                <Input
-                  type="search"
-                  size="sm"
-                  aria-label={t("project.tools.search", "Search tools")}
-                  placeholder={t("project.tools.searchPlaceholder", "Tool or description")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onClear={() => setQuery("")}
-                />
-              </div>
+              <Toolbar.Search
+                aria-label={t("project.tools.search", "Search tools")}
+                placeholder={t("project.tools.searchPlaceholder", "Tool or description")}
+                value={query}
+                onValueChange={setQuery}
+              />
               {phone ? (
                 <PhoneFilters
                   set={[
@@ -315,7 +297,11 @@ export function ToolsTab({
         }
       >
         {held > 0 && (
-          <Banner tone="warning" title={t("project.tools.heldTitle", "{count, plural, one {# tool waits} other {# tools wait}} for review", { count: held })}>
+          <Banner
+            layout="list"
+            tone="warning"
+            title={t("project.tools.heldTitle", "{count, plural, one {# tool waits} other {# tools wait}} for review", { count: held })}
+          >
             {t("project.tools.heldHint", "The portal offers a changed tool again once an admin approves the change.")}
           </Banner>
         )}
@@ -328,6 +314,7 @@ export function ToolsTab({
             aria-label={t("project.tools.title", "Tools")}
             groups={groups}
             loading={tools.isPending || servers.isPending}
+            activeRowId={search.tool}
             onOpen={(item) => setSearch({ tool: item.id })}
             ghost={{ meta: 1 }}
             empty={
@@ -337,6 +324,7 @@ export function ToolsTab({
                   description={t("project.tools.noMatchesHint", "Clear the search and filters to see every tool.")}
                   actions={
                     <Button
+                      size="sm"
                       onClick={() => {
                         setQuery("");
                         setSearch({ server: undefined, state: undefined, hint: undefined });
@@ -352,7 +340,9 @@ export function ToolsTab({
                   description={t("project.tools.emptyHint", "Use one of your organization's MCP servers to offer its tools here.")}
                   actions={
                     <>
-                      <Button onClick={() => setSearch({ tab: "servers" })}>{t("project.tools.useServer", "Use a server")}</Button>
+                      <Button size="sm" onClick={() => setSearch({ tab: "servers" })}>
+                        {t("project.tools.useServer", "Use a server")}
+                      </Button>
                       <Link variant="action" href={docsPage("/console/tools")} external>
                         {t("project.tools.readAbout", "Read about tools")}
                       </Link>

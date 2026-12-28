@@ -8,13 +8,12 @@ import {
   Button,
   Checkbox,
   CheckboxGroup,
-  Code,
   DataTable,
   Dialog,
   DialogScope,
   Empty,
-  FilterRow,
   Input,
+  NumberInput,
   Link,
   List,
   Menu,
@@ -23,6 +22,7 @@ import {
   Skeleton,
   Tabs,
   Text,
+  Toolbar,
   Tooltip,
   VisuallyHidden,
   col,
@@ -100,6 +100,8 @@ function compactAccountId(v: string): string {
   return /^[0-9a-f]{32}$/.test(v) ? `${v.slice(0, 8)}…${v.slice(-4)}` : v;
 }
 
+const allNames = (k: CredentialView) => (k.projects.length > 2 ? joined(k.projects.map((p) => p.name)) : undefined);
+
 function assignment(k: CredentialView): string {
   const names = k.projects.map((p) => p.name);
   if (names.length > 0)
@@ -107,11 +109,15 @@ function assignment(k: CredentialView): string {
   return k.is_default ? t("orgHome.everyUnassignedProject", "Every unassigned project") : t("orgHome.noProject", "No project");
 }
 
+/** Every project of a key by name, where its line has room for two and counts the rest. */
 function withProjectNames(k: CredentialView, text: ReactElement) {
-  return k.projects.length > 0 ? <Tooltip content={joined(k.projects.map((p) => p.name))}>{text}</Tooltip> : text;
+  const names = allNames(k);
+  return names ? <Tooltip content={names}>{text}</Tooltip> : text;
 }
 
-type Part = { id: string; label: string | null; value: ReactNode; whole?: string };
+type Part = { id: string; label: string | null; value: ReactNode; whole?: string | undefined };
+
+const folded = (label: string) => t("orgHome.foldedLabel", "{label}:", { label });
 
 /** What a key is, in one line: a screen reader hears what each part means, which a sighted reader sees from its words. */
 function Parts({ parts }: { parts: readonly Part[] }) {
@@ -121,18 +127,30 @@ function Parts({ parts }: { parts: readonly Part[] }) {
         <span key={part.id}>
           {/* Where the line breaks, the dot stays at the end of the first part. */}
           {i > 0 && t("orgHome.partSeparator", " · ").replace(/^ /, "\u00a0")}
-          {part.label && <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: part.label })} </VisuallyHidden>}
-          {part.whole ? (
-            <Tooltip content={part.whole}>
-              <span>{part.value}</span>
-            </Tooltip>
-          ) : (
-            part.value
-          )}
+          {part.label && <VisuallyHidden>{folded(part.label)} </VisuallyHidden>}
+          {part.value}
         </span>
       ))}
     </>
   );
+}
+
+/** The parts under a key's name. Cut off, the line says all of itself; what a part shortens it says in any case. */
+function PartsLine({ parts }: { parts: readonly Part[] }) {
+  const shortened = parts.some((part) => part.whole);
+  const line = (
+    // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
+    <Text variant="small" tone="secondary" truncate className="relative focus-ring" {...(shortened ? { tabIndex: 0 } : {})}>
+      <Parts parts={parts} />
+    </Text>
+  );
+  if (!shortened) return line;
+  // A part that is no text, such as a link, is no part of what the line says.
+  const whole = parts.flatMap((part) => {
+    const says = part.whole ?? part.value;
+    return typeof says === "string" ? [[part.label && folded(part.label), says].filter(Boolean).join(" ")] : [];
+  });
+  return <Tooltip content={whole.join(t("orgHome.partSeparator", " · "))}>{line}</Tooltip>;
 }
 
 const KEY_WIDTH = 236;
@@ -394,10 +412,10 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         (r: Row) => r,
         (r: Row) => (
           <span className="flex min-w-0 items-center gap-10 sm:gap-12">
-            {r.first ? <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="xl" /> : <span aria-hidden className="w-40 shrink-0" />}
+            {r.first ? <ProviderBadge provider={r.provider} size="xl" decorative /> : <span aria-hidden className="w-40 shrink-0" />}
             <Text
               weight={r.first ? "medium" : undefined}
-              tone={r.first ? "default" : "tertiary"}
+              tone={r.first ? "default" : "secondary"}
               className="line-clamp-2 min-w-0 wrap-break-word whitespace-normal"
             >
               {providers.name(r.provider)}
@@ -421,7 +439,14 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             ...refusal,
             r.key.is_default && hidden.includes("projects") ? { id: "default", label: null, value: t("orgHome.default", "Default") } : null,
             ...accountParts(r.key),
-            hidden.includes("projects") ? { id: "projects", label: t("common.projects", "Projects"), value: assignment(r.key) } : null,
+            hidden.includes("projects")
+              ? {
+                  id: "projects",
+                  label: t("common.projects", "Projects"),
+                  value: assignment(r.key),
+                  whole: allNames(r.key),
+                }
+              : null,
             costs && hidden.includes("cost") && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
             costs && hidden.includes("cost") ? unpriced(r.key) : null,
             hidden.includes("used") ? { id: "used", label: t("common.lastUsed", "Last used"), value: lastUsed(r.key) } : null,
@@ -433,12 +458,12 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
               <span className="flex min-w-0 items-center gap-8">
                 <Text truncate>{r.key.name}</Text>
                 {signsIn(r.key) ? (
-                  <Badge tone="outline" className="hidden sm:inline-flex">
-                    {providers.product(r.provider)}
-                  </Badge>
+                  <Badge className="hidden sm:inline-block">{providers.product(r.provider)}</Badge>
                 ) : (
                   <Tooltip content={t("orgHome.masterKeyId", "Encrypted with the master key {id}", { id: r.key.key_id })}>
-                    <Code className="hidden sm:inline">{`…${r.key.last4}`}</Code>
+                    <Text mono variant="small" tone="secondary" className="hidden sm:inline">
+                      {`…${r.key.last4}`}
+                    </Text>
                   </Tooltip>
                 )}
                 {r.key.refused_at &&
@@ -456,19 +481,15 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                   ))}
                 {r.key.auth_error === "signed_out" && <Badge tone="warning">{t("orgHome.signedOut", "Signed out")}</Badge>}
                 {r.key.auth_error === "no_api_access" && (
-                  <Tooltip content={t("orgHome.noApiAccessHint", "This {product} plan has no API access.", { product: providers.product(r.provider) })}>
-                    <Badge tone="warning">{t("orgHome.noApiAccess", "No API access")}</Badge>
-                  </Tooltip>
+                  <Badge
+                    tone="warning"
+                    hint={t("orgHome.noApiAccessHint", "This {product} plan has no API access.", { product: providers.product(r.provider) })}
+                  >
+                    {t("orgHome.noApiAccess", "No API access")}
+                  </Badge>
                 )}
               </span>
-              {under.length > 0 &&
-                withProjectNames(
-                  r.key,
-                  // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
-                  <Text variant="small" tone="secondary" truncate className="relative">
-                    <Parts parts={under} />
-                  </Text>,
-                )}
+              {under.length > 0 && <PartsLine parts={under} />}
             </span>
           );
         },
@@ -486,7 +507,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
               </Text>,
             )}
             {k.is_default && (
-              <Text variant="small" tone="tertiary">
+              <Text variant="small" tone="secondary">
                 {t("orgHome.default", "Default")}
               </Text>
             )}
@@ -558,7 +579,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
       all.push({
         id: provider,
         title: providers.name(provider),
-        glyph: <ProviderBadge provider={provider} name={providers.name(provider)} size="sm" />,
+        glyph: <ProviderBadge provider={provider} size="sm" decorative />,
         items: [item],
       });
     return all;
@@ -570,7 +591,11 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
       <Empty
         title={t("orgHome.noProviderKeysMatch", "No provider keys match “{query}”", { query: query.trim() })}
         description={t("orgHome.searchAnotherProvider", "Search by another provider, key or project name.")}
-        actions={<Button onClick={() => setQuery("")}>{t("orgHome.clearSearch", "Clear search")}</Button>}
+        actions={
+          <Button size="sm" onClick={() => setQuery("")}>
+            {t("orgHome.clearSearch", "Clear search")}
+          </Button>
+        }
       />
     ) : (
       <Empty
@@ -579,7 +604,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         actions={
           <>
             {canAdd && (
-              <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+              <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
                 {addLabel}
               </Button>
             )}
@@ -625,19 +650,14 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             top={
               canView &&
               searchable && (
-                <FilterRow>
-                  <div className="min-w-0 max-sm:flex-1 sm:w-240">
-                    <Input
-                      type="search"
-                      size="sm"
-                      aria-label={t("orgHome.searchProviderKeys", "Search provider keys")}
-                      placeholder={t("orgHome.providerKeyOrProject", "Provider, key or project")}
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      onClear={() => setQuery("")}
-                    />
-                  </div>
-                </FilterRow>
+                <Toolbar>
+                  <Toolbar.Search
+                    aria-label={t("orgHome.searchProviderKeys", "Search provider keys")}
+                    placeholder={t("orgHome.providerKeyOrProject", "Provider, key or project")}
+                    value={query}
+                    onValueChange={setQuery}
+                  />
+                </Toolbar>
               )
             }
           >
@@ -824,23 +844,9 @@ function RenameKeyDialog({ org, credential, onClose }: { org: string; credential
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={editing ? t("orgHome.editKey", "Edit provider key") : t("orgHome.renameKey", "Rename provider key")}
-      onSubmit={() => !blocked && rename.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={rename.isPending}
-            onClick={() => rename.mutate()}
-          >
-            {editing ? t("common.save", "Save") : t("common.rename", "Rename")}
-          </Button>
-        </>
-      }
+      onSubmit={() => rename.mutate()}
+      submitLabel={editing ? t("common.save", "Save") : t("common.rename", "Rename")}
+      blockedReason={blocked}
     >
       <div className="flex flex-col gap-16">
         <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
@@ -924,25 +930,11 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
             })
       }
       onSubmit={() => save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            loading={save.isPending}
-            disabled={badPool}
-            disabledReason={badPool ? t("orgHome.keyPoolBlocked", "Give each priority and weight from 1 to 100") : undefined}
-            onClick={() => save.mutate()}
-          >
-            {t("orgHome.assign", "Assign")}
-          </Button>
-        </>
-      }
+      submitLabel={t("orgHome.assign", "Assign")}
+      blockedReason={badPool ? t("orgHome.keyPoolBlocked", "Give each priority and weight from 1 to 100") : null}
     >
       {projects.isPending ? (
-        <Text tone="tertiary">{t("orgHome.loadingProjects", "Loading projects…")}</Text>
+        <Text tone="secondary">{t("orgHome.loadingProjects", "Loading projects…")}</Text>
       ) : (
         <CheckboxGroup aria-label={t("common.projects", "Projects")} value={chosen} onValueChange={setChosen}>
           {options.map((p) => {
@@ -970,17 +962,21 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
             .filter((o) => pooled.includes(o.id))
             .map((o) => (
               <Fragment key={o.id}>
-                <Input
+                <NumberInput
                   label={t("orgHome.keyPriority", "Priority in {project}", { project: o.name })}
-                  inputMode="numeric"
+                  integer
+                  min="1"
+                  max="100"
                   value={priorities[o.id] ?? "1"}
-                  onChange={(e) => setPriorities({ ...priorities, [o.id]: e.target.value.replace(/[^\d]/g, "") })}
+                  onValueChange={(v) => setPriorities({ ...priorities, [o.id]: v })}
                 />
-                <Input
+                <NumberInput
                   label={t("orgHome.keyWeight", "Weight in {project}", { project: o.name })}
-                  inputMode="numeric"
+                  integer
+                  min="1"
+                  max="100"
                   value={weights[o.id] ?? "1"}
-                  onChange={(e) => setWeights({ ...weights, [o.id]: e.target.value.replace(/[^\d]/g, "") })}
+                  onValueChange={(v) => setWeights({ ...weights, [o.id]: v })}
                 />
               </Fragment>
             ))}

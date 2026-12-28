@@ -91,9 +91,11 @@ describe("Composer", () => {
     render(<Composer onSubmit={onSubmit} />);
     const send = screen.getByRole("button", { name: "Send" });
     const box = screen.getByRole("textbox");
-    expect(send).toBeDisabled();
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    expect(send).toHaveAccessibleDescription("Nothing to send yet");
     await userEvent.type(box, "   ");
-    expect(send).toBeDisabled();
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(send);
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
     expect(onSubmit).not.toHaveBeenCalled();
@@ -439,7 +441,7 @@ describe("ResponseMetrics", () => {
     const { container } = render(<ResponseMetrics />);
     const dl = screen.getByLabelText("Metrics");
     expect(dl.textContent).toBe("");
-    expect(dl.className).toContain("min-h-16");
+    expect(dl.className).toContain("min-h-18");
     expect(container.querySelectorAll("dd")).toHaveLength(0);
   });
 
@@ -555,7 +557,7 @@ describe("ModelPicker", () => {
       />,
     );
     const trigger = screen.getByRole("button", { description: "Model" });
-    expect(trigger).toHaveAccessibleName("openai GPT-5 gpt-5");
+    expect(trigger).toHaveAccessibleName("openai GPT-5");
   });
 
   it("never scales its trigger on a press: a header-wide control would visibly shrink", () => {

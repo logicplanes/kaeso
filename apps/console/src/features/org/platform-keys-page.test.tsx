@@ -246,7 +246,7 @@ describe("platform keys", () => {
     await user.click(await screen.findByRole("option", { name: "After 7 days" }));
     await user.click(within(dialog).getByRole("button", { name: "Rotate key" }));
     const reveal = await screen.findByRole("dialog", { name: "Platform key rotated" });
-    expect(within(reveal).getByText("Copy the new key now: it's shown once, and the old key stops in 7 days.")).toBeInTheDocument();
+    expect(within(reveal).getByText("The old key stops in 7 days.")).toBeInTheDocument();
     expect(requests("POST", "orgs/:org/platform-keys/opk_terraform/rotate").map((r) => r.body)).toEqual([{ grace_hours: 168, expires_in_days: 90 }]);
   });
 
@@ -315,7 +315,7 @@ describe("creating a platform key", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     const reveal = await screen.findByRole("dialog", { name: "Platform key created" });
     expect(reveal).toBe(dialog);
-    expect(within(reveal).getByText("Copy the key for Billing sync now; it's shown once and Kaeso stores only a hash.")).toBeInTheDocument();
+    expect(within(reveal).getByText("Kaeso keeps only a hash of the key for Billing sync, so nobody can look it up later.")).toBeInTheDocument();
     expect(requests("POST", "orgs/:org/platform-keys").map((r) => r.body)).toEqual([{ name: "Billing sync", expires_in_days: 90 }]);
     await user.click(within(reveal).getByRole("button", { name: "Done" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Did you copy the key?" });

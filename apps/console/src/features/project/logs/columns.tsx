@@ -1,6 +1,6 @@
 import { TrippedBadge } from "./agent-tripped";
 import type { ReactNode } from "react";
-import { Badge, Icon, CopyButton, Tag, ProviderBadge, StatusCode, Text, Tooltip, col, icons, useProviderTile } from "@logicplanes/kaeso-ui";
+import { Badge, Icon, CopyButton, ProviderBadge, StatusCode, Text, Tooltip, col, icons, useProviderTile } from "@logicplanes/kaeso-ui";
 import { dateFormatter, formatNumber, formatPercent, formatTimeZone, formatTokens } from "@logicplanes/kaeso-ui/format";
 import { timeTaken } from "~/format/time-taken";
 import type { ExternalSourceView, LogView, Party } from "~/api/generated/types";
@@ -178,7 +178,7 @@ export function startedColumn<T extends { started_at: string }>(spansDays: boole
       stacked ? (
         <time dateTime={v} className="flex flex-col">
           <Text tabular>{format(v, { hour: "2-digit", minute: "2-digit" })}</Text>
-          <Text variant="caption" tone="tertiary">
+          <Text variant="small" tone="secondary">
             {format(v, { day: "numeric", month: "short" })}
           </Text>
         </time>
@@ -264,12 +264,7 @@ export function logColumns({
     stream: col.custom(
       { id: "stream", header: columnLabel("stream"), size: 104, priority: 4 },
       (r: LiveRow) => r.stream,
-      (v) =>
-        v ? (
-          <Tag size="sm" variant="outline">
-            {t("logs.streamPill", "Stream")}
-          </Tag>
-        ) : null,
+      (v) => (v ? <Badge>{t("logs.streamPill", "Stream")}</Badge> : null),
     ),
     duration: col.custom(
       { id: "duration", header: columnLabel("duration"), size: KEPT_WIDTHS.duration, priority: 2 },
@@ -401,7 +396,7 @@ function PhoneRequest({
   // On a list of thousands, 200 beside a model says nothing; what went wrong or still runs does. The open request always says it.
   const status = shown.includes("status") && (!!row.running || row.status >= 400 || !shown.includes("model"));
   return (
-    <span className="flex w-full min-w-0 flex-col gap-2">
+    <span className="flex w-full min-w-0 flex-col gap-3">
       <span className="flex min-w-0 items-center gap-8">
         {provider}
         {"agent_tripped" in row && row.agent_tripped[0] && <TrippedBadge tripped={row.agent_tripped[0]} />}
@@ -425,12 +420,12 @@ function PhoneRequest({
           </span>
         )}
         {shown.includes("time") && (
-          <Text variant="small" tone={row.error_kind ? "tertiary" : "secondary"} tabular className="shrink-0">
+          <Text variant="small" tone="secondary" tabular className="shrink-0">
             <time dateTime={row.started_at}>{started}</time>
           </Text>
         )}
         {!row.error_kind && shown.includes("duration") && (
-          <Text variant="small" tone="tertiary" tabular className={shown.includes("time") ? "shrink-0 max-[374px]:hidden" : "shrink-0"}>
+          <Text variant="small" tone="secondary" tabular className={shown.includes("time") ? "shrink-0 max-[374px]:hidden" : "shrink-0"}>
             {row.running ? <RunningDuration running={row.running} bare /> : took === null ? "—" : timeTaken(took)}
           </Text>
         )}
@@ -442,10 +437,10 @@ function PhoneRequest({
 function PhoneFigures({ row, shown, output }: { row: LiveRow; shown: readonly ColumnId[]; output: ReadonlyMap<string, Output> | undefined }) {
   const u = row.usage;
   return (
-    <span className="flex min-w-0 flex-col items-end gap-2">
+    <span className="flex min-w-0 flex-col items-end gap-3">
       {shown.includes("cost") && <Cost row={row} />}
       {shown.includes("tokens") && (
-        <Text variant="small" tone="tertiary" tabular truncate className="max-w-full">
+        <Text variant="small" tone="secondary" tabular truncate className="max-w-full">
           {row.running && output ? (
             <RunningTokens row={row} output={output} />
           ) : row.media && totalTokens(u) === 0 ? (
@@ -466,12 +461,14 @@ function ProviderMark({ provider, name, model }: { provider: string; name: strin
   const { label } = useProviderTile({ provider, name, model });
   return (
     <Tooltip content={label}>
-      <Text tabIndex={0} className="flex shrink-0">
-        <ProviderBadge provider={provider} name={name} model={model} size="sm" />
+      <Text tabIndex={0} role="img" aria-label={label} className="flex shrink-0">
+        <ProviderBadge provider={provider} model={model} size="sm" decorative />
       </Text>
     </Tooltip>
   );
 }
+
+const TOLD_SOURCES = new Set(["playground", "eval", "observed", "route"]);
 
 function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessage | null; provider: ReactNode }) {
   const running = row.running && !row.running.ended ? row.running : undefined;
@@ -494,19 +491,12 @@ function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessa
         </Text>
       )}
       {row.error_kind && (
-        <Badge tone={errorTone(row)} className="hidden shrink-0 @cell-sm:inline-flex">
+        <Badge tone={errorTone(row)} className="hidden @cell-sm:inline-block">
           {errorKindLabel(row.error_kind)}
         </Badge>
       )}
-      {row.source === "observed" && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
-          {t("logs.source.observed", "Observed")}
-        </Tag>
-      )}
-      {(row.source === "playground" || row.source === "eval" || row.source === "route") && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
-          {sourceLabel(row.source)}
-        </Tag>
+      {TOLD_SOURCES.has(row.source) && (
+        <Badge className={row.error_kind ? "hidden @min-[272px]:inline-block" : "hidden @cell-sm:inline-block"}>{sourceLabel(row.source)}</Badge>
       )}
       {aliased && (
         <Text mono variant="small" tone="secondary" truncate className="hidden max-w-240 @cell-lg:block">
@@ -571,7 +561,7 @@ function TokensCell({ row }: { row: LogView }) {
     <span className="inline-flex items-baseline gap-6">
       <Text tabular>{text}</Text>
       {share !== null && (
-        <Text variant="small" tone={unmarked ? "warning" : "tertiary"} tabular className="inline-flex items-center gap-4">
+        <Text variant="small" tone={unmarked ? "warning" : "secondary"} tabular className="inline-flex items-center gap-4">
           {"· "}
           {unmarked && <Icon icon={icons.warning} size="xs" label={t("logs.inspector.noBreakpoint", "No cache breakpoint")} />}
           {formatPercent(share, 0)}

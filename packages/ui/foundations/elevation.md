@@ -6,12 +6,12 @@ Kaeso Vanguard is flat. Structure is hairlines; depth comes from tone first, and
 
 | Utility          | Use                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------- |
-| `shadow-ring`    | A hairline inside the edge: badges, tags, key caps, provider tiles.                   |
+| `shadow-ring`    | A hairline inside the edge: provider tiles, what can only be read.                    |
 | `shadow-frame`   | A hairline outside the edge, for content that reaches it: previews, embedded screens. |
 | `shadow-control` | Secondary buttons, inputs, selects: a hairline ring, no drop shadow.                  |
 | `shadow-segment` | The raised item inside a segmented track.                                             |
 | `shadow-panel`   | A panel set apart on a band, and the app frame's content beside its sidebar.          |
-| `shadow-raised`  | Menus, popovers, tooltips.                                                            |
+| `shadow-raised`  | Menus and popovers.                                                                   |
 | `shadow-dialog`  | Dialogs, sheets, the command palette.                                                 |
 | `layer-tone`     | In dark, the surface of a layer and all that stands on it: one step lighter.          |
 | `shadow-toast`   | The toast capsule.                                                                    |

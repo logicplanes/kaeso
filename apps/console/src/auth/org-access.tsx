@@ -25,7 +25,7 @@ export function NeedsTwoFactor({ orgName }: { orgName: string }) {
             org: orgName,
           })}
           actions={
-            <Button variant="primary" href="/settings/account/security">
+            <Button size="sm" variant="primary" href="/settings/account/security">
               {t("auth.twoFactor.setUp", "Set up two-factor authentication")}
             </Button>
           }
@@ -50,7 +50,7 @@ export function NeedsSso({ org, orgName }: { org: string; orgName: string }) {
           title={t("auth.sso.title", "Sign in through {org}'s identity provider", { org: orgName })}
           description={t("auth.sso.required", "{org} requires single sign-on; you stay signed in to your other organizations.", { org: orgName })}
           actions={
-            <Button variant="primary" loading={start.isPending} onClick={() => start.mutate()}>
+            <Button size="sm" variant="primary" loading={start.isPending} onClick={() => start.mutate()}>
               {t("auth.continueWithSso", "Continue with SSO")}
             </Button>
           }
@@ -71,7 +71,7 @@ export function NeedsOtherSignIn({ orgName }: { orgName: string }) {
           title={t("auth.otherSignIn.title", "Sign in another way to open {org}", { org: orgName })}
           description={t("auth.otherSignIn.description", "Your SSO sign-in opens only its own organization; confirm it's you another way.")}
           actions={
-            <Button variant="primary" onClick={() => void signInAnotherWay(queryClient)}>
+            <Button size="sm" variant="primary" onClick={() => void signInAnotherWay(queryClient)}>
               {t("auth.otherSignIn.action", "Sign in another way")}
             </Button>
           }

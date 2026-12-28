@@ -9,6 +9,7 @@ import { sessionQuery, useSession } from "~/auth/session";
 import { change, resolve, t, type LocaleChoice } from "~/i18n";
 import { chooseSidebar, chooseTransparency, useDesktopAppearance } from "~/shell/desktop";
 import { SettingsPage } from "~/shell/settings-page";
+import { SavedSelect } from "~/kaeso/saved-select";
 
 type Theme = "system" | "light" | "dark";
 
@@ -24,7 +25,6 @@ export function AppearancePage() {
       return change(locale);
     },
   });
-  const choice = choose.isPending && choose.variables ? choose.variables : session.locale;
   const desktop = useDesktopAppearance();
   const [dragging, setDragging] = useState<number | null>(null);
   const sidebarLabels: Record<string, string> = {
@@ -56,12 +56,11 @@ export function AppearancePage() {
             title={t("account.language", "Language")}
             description={t("account.languageHint", "Automatic follows your browser; saved to your account.")}
             control={
-              <Select
+              <SavedSelect
                 aria-label={t("account.language", "Language")}
                 size="sm"
-                value={choice}
-                disabled={choose.isPending}
-                onValueChange={(v) => choose.mutate(v as LocaleChoice)}
+                value={session.locale}
+                save={(v) => choose.mutateAsync(v as LocaleChoice)}
                 options={[
                   { value: "auto", label: t("account.languageAuto", "Automatic ({language})", { language: UI_LOCALE_NAMES[resolve("auto")] }) },
                   ...UI_LOCALES.map((l) => ({ value: l, label: UI_LOCALE_NAMES[l] })),

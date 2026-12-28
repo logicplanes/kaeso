@@ -102,7 +102,7 @@ function FeedbackRows({ f }: { f: InstanceFeedbackView }) {
         description={t("instance.feedback.keyHint", "Made at the first feedback; it signs what people send.")}
         control={
           f.key ? (
-            <Text mono variant="caption" weight="regular" tone="secondary">
+            <Text mono tone="secondary">
               {f.key.fingerprint}
             </Text>
           ) : (
@@ -112,7 +112,7 @@ function FeedbackRows({ f }: { f: InstanceFeedbackView }) {
       />
       <SettingsRow
         title={t("instance.feedback.lastSent", "Last sent")}
-        control={<Status tone="neutral">{f.last_sent_at ? formatDate(f.last_sent_at, { time: true }) : t("instance.feedback.never", "Not yet")}</Status>}
+        value={f.last_sent_at ? formatDate(f.last_sent_at, { time: true }) : t("instance.feedback.never", "Not yet")}
       />
     </SettingsGroup>
   );

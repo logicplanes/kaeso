@@ -1,5 +1,5 @@
-import { createContext, forwardRef, use, useCallback, useMemo, type Ref } from "react";
-import { DayPicker, type DateRange, type Formatters, type Labels, type RootProps } from "react-day-picker";
+import { createContext, forwardRef, use, useCallback, useMemo, useState, type Ref } from "react";
+import { DayPicker, type DateRange, type Formatters, type Labels, type Modifiers, type RootProps } from "react-day-picker";
 import { Icon } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { useLocale, useUiText, type UiText } from "../../i18n/context.js";
@@ -20,12 +20,12 @@ const CAL_CLASSES = {
   caption_label: "",
   nav: "absolute top-0 right-0 flex items-center gap-2",
   button_previous:
-    "inline-flex size-32 items-center justify-center rounded-pill text-fg-secondary transition-control hover:bg-item-hover hover:text-fg focus-ring disabled:opacity-40",
+    "relative inline-flex size-32 items-center justify-center rounded-pill tap-target text-fg-secondary transition-control hover:bg-item-hover hover:text-fg focus-ring disabled:opacity-40",
   button_next:
-    "inline-flex size-32 items-center justify-center rounded-pill text-fg-secondary transition-control hover:bg-item-hover hover:text-fg focus-ring disabled:opacity-40",
+    "relative inline-flex size-32 items-center justify-center rounded-pill tap-target text-fg-secondary transition-control hover:bg-item-hover hover:text-fg focus-ring disabled:opacity-40",
   month_grid: "border-collapse foot:w-full",
   weekdays: "",
-  weekday: "h-32 w-36 text-caption font-medium text-fg-tertiary",
+  weekday: "h-32 w-36 text-caption font-medium text-fg-secondary",
   weeks: "",
   week: "",
   day: "k-day",
@@ -42,6 +42,8 @@ const CAL_CLASSES = {
   chevron: "",
   footer: "",
 };
+
+const AHEAD = { first: "k-range-start", between: "k-range-middle", last: "k-range-end" };
 
 function Chevron({ orientation }: { orientation?: "left" | "right" | "up" | "down" | undefined }) {
   return <Icon icon={orientation === "left" ? icons.chevronLeft : orientation === "right" ? icons.chevronRight : icons.chevronDown} size="sm" />;
@@ -113,6 +115,11 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
     const own = localized(locale, t);
     return locale === "en" ? { labels: own.labels } : own;
   }, [locale, t]);
+  // Between a range's first press and its second, the days up to the pointer or the focus show what the second would choose.
+  const [ahead, setAhead] = useState<Date>();
+  const start = mode === "range" && selected && "from" in selected && !selected.to ? selected.from : undefined;
+  const [first, last] = !start || !ahead || +start === +ahead ? [] : ahead < start ? [ahead, start] : [start, ahead];
+  const reach = (day: Date, { disabled: off }: Modifiers) => setAhead(off ? undefined : day);
   const common = {
     ...language,
     classNames: numberOfMonths > 1 ? { ...CAL_CLASSES, outside: "k-outside invisible" } : CAL_CLASSES,
@@ -130,7 +137,18 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
   return (
     <RootRef value={ref}>
       {mode === "range" ? (
-        <DayPicker mode="range" selected={selected as DateRange | undefined} onSelect={(r) => onSelect?.(r)} {...common} />
+        <DayPicker
+          mode="range"
+          resetOnSelect
+          selected={selected as DateRange | undefined}
+          onSelect={(r) => {
+            setAhead(undefined);
+            onSelect?.(r);
+          }}
+          {...(start ? { onDayMouseEnter: reach, onDayFocus: reach, onDayMouseLeave: () => setAhead(undefined) } : {})}
+          {...(first && last ? { modifiers: { first, between: { after: first, before: last }, last }, modifiersClassNames: AHEAD } : {})}
+          {...common}
+        />
       ) : (
         <DayPicker mode="single" selected={selected as Date | undefined} onSelect={(d) => onSelect?.(d)} {...common} />
       )}

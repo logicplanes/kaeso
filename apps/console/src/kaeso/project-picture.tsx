@@ -55,17 +55,20 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-export function useProjectColors(org: string): Map<string, string> {
-  // A list that failed is asked for again by the page that needs it, not by each picture as it mounts: a page that draws
-  // its rows anew while it loads would never stop asking.
-  const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !!org, retryOnMount: false }).data;
-  const urls = (projects ?? []).flatMap((p) => (p.avatar_url ? [p.avatar_url] : []));
-  const key = urls.join(" ");
+/** The colours of a list of all of an organization's projects, such as the one an instance admin gets. */
+export function useColorsOf(projects: readonly Listed[] | undefined): Map<string, string> {
+  const key = (projects ?? []).flatMap((p) => (p.avatar_url ? [p.avatar_url] : [])).join(" ");
   useEffect(() => {
     for (const url of key.split(" ")) if (url) measure(url);
   }, [key]);
   useSyncExternalStore(subscribe, measuredSoFar);
   return projects ? colorsOf(projects) : NONE;
+}
+
+export function useProjectColors(org: string): Map<string, string> {
+  // A list that failed is asked for again by the page that needs it, not by each picture as it mounts: a page that draws
+  // its rows anew while it loads would never stop asking.
+  return useColorsOf(useQuery({ ...orgProjectsQuery(org, true), enabled: !!org, retryOnMount: false }).data);
 }
 
 const NONE = new Map<string, string>();

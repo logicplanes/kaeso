@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Button, Dialog, DialogScope, Section, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Empty, Section, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { PersonConnectionView } from "~/api/generated/types";
@@ -11,7 +11,6 @@ import { useSession } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { signInToast, type SignInResult } from "~/features/org-home/mcp-servers-page";
 import { t } from "~/i18n";
-import { EmptyRow } from "~/kaeso/setting-controls";
 import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
 import { signInPage } from "~/kaeso/mcp-sign-in";
@@ -33,8 +32,8 @@ function wordOf(c: PersonConnectionView): Word {
   const own = c.connection;
   if (!own) return { tone: "neutral", label: t("account.connections.notConnected", "Not connected") };
   if (own.signed_out) return { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
-  if (own.account) return { tone: "success", label: t("orgHome.mcp.connection.account", "Connected as {account}", { account: own.account }) };
-  return { tone: "success", label: t("orgHome.mcp.connection.connected", "Connected") };
+  if (own.account) return { tone: "neutral", label: t("orgHome.mcp.connection.account", "Connected as {account}", { account: own.account }) };
+  return { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") };
 }
 
 export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch }) {
@@ -71,7 +70,7 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
         <SettingsLoading rows={2} />
       ) : list.length === 0 ? (
         <Section spacing="settings">
-          <EmptyRow>{t("account.connections.empty", "None yet; MCP servers where you sign in with your own account appear here.")}</EmptyRow>
+          <Empty size="compact" title={t("account.connections.empty", "None yet; MCP servers where you sign in with your own account appear here.")} />
         </Section>
       ) : (
         <Section spacing="settings">
@@ -85,7 +84,9 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
                   title={
                     <span className="flex flex-wrap items-center gap-8">
                       {c.server_name}
-                      <Status tone={word.tone}>{word.label}</Status>
+                      <Status tone={word.tone} wrap>
+                        {word.label}
+                      </Status>
                     </span>
                   }
                   description={
@@ -183,23 +184,9 @@ function HeaderDialog({ connection, onClose }: { connection: PersonConnectionVie
       size="sm"
       title={t("account.connections.headerTitle", "Connect to {name}", { name: connection.server_name })}
       description={t("account.connections.headerHint", "Kaeso sends this header with your calls to the server and never shows it again.")}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {t("account.connections.connect", "Connect")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={t("account.connections.connect", "Connect")}
+      blockedReason={blocked}
     >
       <HeaderFields name={name} value={value} onName={setName} onValue={setValue} />
     </Dialog>

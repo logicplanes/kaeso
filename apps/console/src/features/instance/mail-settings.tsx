@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
@@ -20,13 +20,9 @@ export function Mail({ settings }: { settings: SettingsView }) {
   return (
     <Section spacing="settings" title={t("instance.mail", "Mail")} description={t("instance.setInConfig", "Set in the gateway's configuration.")}>
       <SettingsGroup>
-        <SettingsRow
-          title={t("instance.transport", "Transport")}
-          description={transportHint(mail.transport)}
-          control={<Text tone="secondary">{transportName(mail.transport)}</Text>}
-        />
-        {mail.host && <SettingsRow title={t("instance.host", "Host")} control={<Text tone="secondary">{`${mail.host}:${mail.port}`}</Text>} />}
-        <SettingsRow title={t("instance.from", "From")} control={<Text tone="secondary">{mail.from}</Text>} />
+        <SettingsRow title={t("instance.transport", "Transport")} description={transportHint(mail.transport)} value={transportName(mail.transport)} />
+        {mail.host && <SettingsRow title={t("instance.host", "Host")} value={`${mail.host}:${mail.port}`} />}
+        <SettingsRow title={t("instance.from", "From")} value={mail.from} />
         <SettingsRow
           title={t("instance.sendTestEmail", "Send test email")}
           description={t("instance.sendTestEmailHint", "To you, or to an address you enter.")}
@@ -69,17 +65,9 @@ function TestEmailDialog({ open, onOpenChange: setOpen }: { open: boolean; onOpe
       onOpenChange={setOpen}
       size="sm"
       title={t("instance.sendTestEmail", "Send test email")}
-      onSubmit={() => !reason && send.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={send.isPending} onClick={() => send.mutate()}>
-            {t("instance.sendTestEmail", "Send test email")}
-          </Button>
-        </>
-      }
+      onSubmit={() => send.mutate()}
+      submitLabel={t("instance.sendTestEmail", "Send test email")}
+      blockedReason={reason}
     >
       <Input
         label={t("instance.recipient", "Recipient")}

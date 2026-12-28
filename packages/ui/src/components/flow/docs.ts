@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Flow: {
     description:
-      'A node-and-connector diagram: the route "app → Kaeso → provider / model". A diagram wider than its column scrolls sideways with a fade at the edge and takes focus.',
+      'Deprecated: `<FlowCanvas readOnly background="plain">` from `flow-canvas` draws a route in a page; the next minor release removes it. A node-and-connector diagram: the route "app → Kaeso → provider / model". A diagram wider than its column scrolls sideways with a fade at the edge and takes focus.',
     props: {
       animated:
         "When the route changes, a dot runs once along each connector, to show where requests now go. Never on first render and never with reduced motion.",

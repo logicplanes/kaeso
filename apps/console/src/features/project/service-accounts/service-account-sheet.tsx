@@ -124,7 +124,11 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
         size="md"
         icon={icons.serviceAccount}
         title={t("project.serviceAccounts.notFound", "This service account doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.serviceAccounts.back", "Back to service accounts")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.serviceAccounts.back", "Back to service accounts")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={account} title={t("project.serviceAccounts.loadFailed", "Couldn't load this service account.")} />
@@ -145,7 +149,7 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
   const activeKeys = (keys.data ?? []).filter((k) => k.state !== "archived");
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {unsaved.confirm}
       {a.archived_at && (
         <Banner tone="neutral">
@@ -182,15 +186,11 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
           items={[
             {
               label: common.name(),
-              value: (
-                <span className="flex flex-wrap items-center gap-x-8 gap-y-4">
-                  <span className="min-w-0 wrap-break-word">{a.name}</span>
-                  {!archived && (
-                    <Button variant="ghost" size="xs" disabled={!!readOnly} {...(readOnly ? { disabledReason: readOnly } : {})} onClick={() => setName(a.name)}>
-                      {common.rename()}
-                    </Button>
-                  )}
-                </span>
+              value: a.name,
+              action: !archived && (
+                <Button variant="ghost" size="xs" disabled={!!readOnly} {...(readOnly ? { disabledReason: readOnly } : {})} onClick={() => setName(a.name)}>
+                  {common.rename()}
+                </Button>
               ),
             },
             {
@@ -201,7 +201,6 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
                     name: partyName({ kind: "user", id: a.created_by }),
                   })
                 : formatDate(a.created_at),
-              wrap: true,
             },
             { label: t("project.serviceAccounts.id", "Id"), value: a.id, mono: true, copy: a.id },
           ]}

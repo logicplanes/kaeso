@@ -1,25 +1,11 @@
-import { useState } from "react";
-import {
-  Button,
-  Checkbox,
-  CheckboxGroup,
-  Dialog,
-  DialogScope,
-  Input,
-  SecretReveal,
-  Segmented,
-  Select,
-  StepDialog,
-  toast,
-  type DialogStep,
-} from "@logicplanes/kaeso-ui";
-import { SECRET, projects } from "~/fixtures/kaeso";
+import { useEffect, useRef, useState } from "react";
+import { Button, Checkbox, CheckboxGroup, Code, CopyButton, Dialog, Input, List, NumberInput, Select, Text, Textarea, toast } from "@logicplanes/kaeso-ui";
+import { models, projects } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "Dialog",
-  description:
-    "A modal dialog: 440, 560 or 720 wide, radius 20; title, description, body, actions. Enter in a field and ⌘Enter submit. Longer forms use StepDialog: one question per step.",
+  description: "A window over the page that asks for one thing and waits for the answer: a name for a project, an amount for a limit, whom to add.",
   group: "Layers",
   entry: "dialog",
   import: "Dialog",
@@ -30,228 +16,89 @@ export const meta = {
     ["mod Enter", "Submits from anywhere in the dialog"],
   ],
   a11y: [
-    "Focus moves into the dialog and returns to the trigger when it closes. It lands on the first field (or the control marked data-autofocus); without one, on the primary action, or on the safe one, such as Cancel, when the primary action destroys or is unavailable; then on the first control. On a touch screen a field to type in never takes it by itself, since that would bring the keyboard up; the dialog has it then.",
+    "The focus goes to the first field, also to one that loads after the dialog has opened, and back to the trigger when it closes. Without a field it goes to the main button, or to the safe one, such as Cancel, when the main one destroys or is off. On a touch screen a field to type in never takes it by itself, since that would bring the keyboard up; the dialog has it then.",
     "The title names the dialog; the description is its accessible description.",
-    "The footer line appears only while content scrolls under it.",
-    "In steps, Continue and Back move focus to the new step's first field, or by the same rule to its primary or safe action when it has none, and the step's number and question are announced.",
-    "The dialog opens in the middle of the window and keeps its head there while its content changes: it grows or shrinks downwards to the new height from the size it has, and the body scrolls between the header and the footer when the content is taller than the screen. With reduced motion the size and the step change at once.",
+    "When Enter can't send it yet, the reason stands beside the buttons and is announced, and the focus stays in the field.",
+    "It opens in the middle of the window and keeps its head there while its content changes; the body scrolls between head and foot when the content is taller than the screen. With reduced motion the size changes at once.",
+  ],
+  instead: [
+    { when: "A longer task, or a list first and then what was chosen", use: "step-dialog" },
+    { when: "A question before something is lost for good", use: "alert-dialog" },
+    { when: "All about one row, while the list stays in sight", use: "sheet" },
+    { when: "A few settings that belong to one button", use: "popover" },
   ],
 };
 export const examples = [
-  { id: "form", title: "Create a key", fn: "Form" },
-  { id: "steps", title: "In steps, one question at a time", fn: "Steps" },
-  { id: "step-heights", title: "Steps of different heights", fn: "StepHeights" },
-  { id: "result", title: "A key shown once; the next opening starts afresh", fn: "WithResult" },
+  { id: "webhook", title: "Add a webhook", fn: "Webhook" },
+  { id: "form", title: "Opened by its button", fn: "Form" },
   { id: "changing", title: "Content that grows and shrinks", fn: "Changing" },
-  { id: "sizes", title: "Sizes", fn: "Sizes" },
+  { id: "wide", title: "A long form in a wide one", fn: "Wide" },
 ];
-const expiry = [
-  { value: "30", label: "In 30 days" },
-  { value: "90", label: "In 90 days" },
-  { value: "never", label: "Never" },
+export const kinds = [
+  { name: "With something else to do", says: "which stands apart from the two answers", fn: "EditLimit" },
+  { name: "To stop something", says: "with a red button that names what it does", fn: "StopSession" },
+  { name: "With a search", says: "over a list that scrolls under it", fn: "WithASearch", wide: true },
+  { name: "To read", says: "without buttons, since the cross closes it", fn: "ToRead", wide: true },
 ];
-export function Steps() {
+export const conditions = [
+  { name: "Sent too early", fn: "TooEarly", wide: true },
+  { name: "Saving", fn: "Saving" },
+  { name: "Refused", fn: "Refused" },
+  { name: "More below", fn: "MoreBelow" },
+];
+
+export function Webhook() {
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const missing = !name.trim() ? "Give the webhook a name" : url.startsWith("https://") ? null : "Enter an address that begins with https://";
+  return (
+    <Dialog
+      inline
+      title="Add webhook"
+      description="Kaeso sends the organization's events there as they happen."
+      submitLabel="Add webhook"
+      blockedReason={missing}
+      onSubmit={() => toast.success("Webhook added")}
+    >
+      <div className="flex flex-col gap-16">
+        <Input label="Name" placeholder="On-call" value={name} onChange={(e) => setName(e.target.value)} />
+        <Input label="URL" placeholder="https://hooks.example.com/kaeso" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <Select label="Events of" options={eventsOf} defaultValue="all" fullWidth />
+      </div>
+    </Dialog>
+  );
+}
+const eventsOf = [
+  { value: "all", label: "The whole organization" },
+  { value: "one", label: "Checkout assistant" },
+];
+
+export function Form() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   return (
-    <>
-      <Button variant="primary" onClick={() => (setName(""), setOpen(true))}>
-        Create key
-      </Button>
-      <StepDialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Create key"
-        submitLabel="Create key"
-        onSubmit={() => {
-          setOpen(false);
-          toast.success(`Key ${name} created`);
-        }}
-        steps={[
-          {
-            id: "name",
-            title: "What is it for?",
-            description: "Shown in request logs and alerts.",
-            blockedReason: name.trim() ? undefined : "Enter a name",
-            content: <Input aria-label="Name" placeholder="checkout-web" value={name} onChange={(e) => setName(e.target.value)} autoFocus />,
-          },
-          {
-            id: "expiry",
-            title: "When does it expire?",
-            description: "Choose the shortest time the key is needed.",
-            content: <Select aria-label="Expires" options={expiry} defaultValue="90" fullWidth />,
-          },
-        ]}
-      />
-    </>
-  );
-}
-const periods = [
-  { value: "day", label: "Each day" },
-  { value: "month", label: "Each month" },
-];
-const members = [
-  { value: "ana", label: "Ana Ruiz" },
-  { value: "deploy-bot", label: "deploy-bot (service account)" },
-  { value: "jon", label: "Jon Park" },
-];
-const models = [
-  "claude-opus-5-5",
-  "claude-sonnet-5-5",
-  "claude-haiku-5-5",
-  "claude-sonnet-4-5",
-  "claude-haiku-4-5",
-  "claude-opus-4-1",
-  "gpt-6-sol",
-  "gpt-6-luna",
-  "gpt-5.6",
-  "gpt-5.4-mini",
-  "gpt-5.4-nano",
-  "gpt-5",
-  "gpt-5-mini",
-  "gpt-4.1-nano",
-  "gemini-3-pro",
-  "gemini-3-flash",
-  "gemini-2.5-pro",
-  "gemini-2.5-flash",
-  "mistral-large-3",
-  "mistral-medium-3",
-  "codestral-2",
-  "llama-4-maverick",
-  "llama-4-scout",
-  "deepseek-v4",
-];
-function limitSteps(level: string, setLevel: (v: string) => void): DialogStep[] {
-  return [
-    {
-      id: "who",
-      title: "Who does it apply to?",
-      description: "A request passes its key's, its member's and the project's limits.",
-      content: (
-        <div className="flex flex-col gap-12">
-          <Segmented
-            aria-label="Applies to"
-            value={level}
-            onValueChange={setLevel}
-            options={[
-              { value: "project", label: "Project" },
-              { value: "member", label: "Member" },
-            ]}
-            fullWidth
-          />
-          {level === "member" && <Select aria-label="Member or service account" placeholder="Choose a member" options={members} fullWidth />}
-        </div>
-      ),
-    },
-    {
-      id: "limit",
-      title: "What's the limit?",
-      description: "Budgets refuse requests once used up; an alert comes first.",
-      content: (
-        <div className="flex flex-col gap-20">
-          <Segmented
-            aria-label="Kind"
-            defaultValue="budget"
-            options={[
-              { value: "budget", label: "Spend budget" },
-              { value: "rate", label: "Rate limit" },
-            ]}
-            fullWidth
-          />
-          <Input label="Amount" prefix="$" defaultValue="500" inputMode="decimal" />
-          <Select label="Resets" options={periods} defaultValue="month" fullWidth />
-          <Input label="Alert at" description="Owners get an email when spend passes it." suffix="%" defaultValue="80" inputMode="numeric" />
-        </div>
-      ),
-    },
-    {
-      id: "models",
-      title: "Which models does it cover?",
-      description: "Requests to other models pass without it.",
-      content: (
-        <CheckboxGroup aria-label="Models" defaultValue={models.slice(0, 3)} className="flex flex-col">
-          {models.map((m) => (
-            <Checkbox key={m} value={m} label={<span className="mono">{m}</span>} />
-          ))}
-        </CheckboxGroup>
-      ),
-    },
-  ];
-}
-export function StepHeights() {
-  const [open, setOpen] = useState(false);
-  const [level, setLevel] = useState("project");
-  return (
-    <>
-      <Button variant="primary" onClick={() => (setLevel("project"), setOpen(true))}>
-        Add limit
-      </Button>
-      <StepDialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Add limit"
-        size="md"
-        submitLabel="Add limit"
-        onSubmit={() => {
-          setOpen(false);
-          toast.success("Limit added");
-        }}
-        steps={limitSteps(level, setLevel)}
-      />
-    </>
-  );
-}
-function KeyFlow({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [name, setName] = useState("");
-  const [created, setCreated] = useState(false);
-  return (
-    <StepDialog
+    <Dialog
       open={open}
-      onOpenChange={(o) => !o && onClose()}
-      title="Create key"
-      submitLabel="Create key"
-      onSubmit={() => setCreated(true)}
-      steps={[
-        {
-          id: "name",
-          title: "What is it for?",
-          description: "Shown in request logs and alerts.",
-          blockedReason: name.trim() ? undefined : "Enter a name",
-          content: <Input aria-label="Name" placeholder="checkout-web" value={name} onChange={(e) => setName(e.target.value)} autoFocus />,
-        },
-        {
-          id: "expiry",
-          title: "When does it expire?",
-          content: <Select aria-label="Expires" options={expiry} defaultValue="90" fullWidth />,
-        },
-      ]}
-      result={
-        created
-          ? {
-              title: "Key created",
-              description: "Copy the key now: it's shown once, and Kaeso keeps only a hash of it.",
-              size: "lg",
-              content: <SecretReveal secret={SECRET} name={name.trim()} baseUrl="https://kaeso.example.com" model="gpt-5-mini" />,
-              footer: <Button onClick={onClose}>Done</Button>,
-            }
-          : undefined
-      }
-    />
+      onOpenChange={(o) => {
+        setName("");
+        setOpen(o);
+      }}
+      trigger={<Button variant="primary">Create project</Button>}
+      size="sm"
+      title="Create project"
+      description="You become its admin."
+      submitLabel="Create project"
+      blockedReason={name.trim() ? null : "Give the project a name"}
+      onSubmit={() => {
+        setOpen(false);
+        toast.success(`${name.trim()} created`);
+      }}
+    >
+      <Input label="Name" placeholder="Checkout assistant" value={name} onChange={(e) => setName(e.target.value)} />
+    </Dialog>
   );
 }
-export function WithResult() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="primary" onClick={() => setOpen(true)}>
-        Create key
-      </Button>
-      <DialogScope open={open}>
-        <KeyFlow open={open} onClose={() => setOpen(false)} />
-      </DialogScope>
-    </>
-  );
-}
+
 export function Changing() {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
@@ -278,17 +125,8 @@ export function Changing() {
       trigger={<Button variant="primary">Invite member</Button>}
       title="Invite member"
       description="The link works for 21 days."
+      submitLabel="Send invitation"
       onSubmit={send}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>Cancel</Button>
-          </Dialog.Close>
-          <Button variant="primary" onClick={send}>
-            Send invitation
-          </Button>
-        </>
-      }
     >
       <div className="flex flex-col gap-20">
         <Input
@@ -311,68 +149,133 @@ export function Changing() {
     </Dialog>
   );
 }
-export function Form() {
-  const [open, setOpen] = useState(false);
-  const create = () => {
-    setOpen(false);
-    toast.success("Key created");
-  };
+export function Wide() {
   return (
-    <>
-      <Dialog
-        open={open}
-        onOpenChange={setOpen}
-        trigger={<Button variant="primary">Create key</Button>}
-        title="Create key"
-        description="Applications use this key to call the gateway."
-        onSubmit={create}
-        footer={
-          <>
-            <Dialog.Close>
-              <Button>Cancel</Button>
-            </Dialog.Close>
-            <Button variant="primary" onClick={create} shortcut={["mod", "enter"]}>
-              Create key
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-20">
-          <Input label="Name" placeholder="checkout-web" autoFocus />
-          <Select
-            label="Expires"
-            options={[
-              { value: "never", label: "Never" },
-              { value: "90", label: "In 90 days" },
-            ]}
-            defaultValue="90"
-            fullWidth
-          />
-        </div>
-      </Dialog>
-    </>
+    <Dialog
+      trigger={<Button>Create prompt</Button>}
+      size="lg"
+      title="Create prompt"
+      description="Apps name it in a header; its first version starts here."
+      submitLabel="Create prompt"
+      blockedReason="Give it a name"
+    >
+      <div className="flex flex-col gap-16">
+        <Input label="Name" placeholder="support-reply" />
+        <Input label="Description" optional />
+        <Textarea label="System message" rows={6} />
+        <Textarea label="First message" rows={6} />
+        <Input label="What changed" optional />
+      </div>
+    </Dialog>
   );
 }
-const sizes = [
-  { size: "sm", open: "Open small dialog", width: "440" },
-  { size: "md", open: "Open medium dialog", width: "560" },
-  { size: "lg", open: "Open large dialog", width: "720" },
-] as const;
-export function Sizes() {
+
+export function EditLimit() {
   return (
-    <div className="flex flex-wrap gap-12">
-      {sizes.map((s) => (
-        <Dialog
-          key={s.size}
-          size={s.size}
-          trigger={<Button>{s.open}</Button>}
-          title={`${s.width} pixels wide`}
-          description="Sizes are 440, 560 and 720 pixels."
-        />
-      ))}
-    </div>
+    <Dialog
+      inline
+      size="sm"
+      title="Edit limit"
+      description="The spend budget of Checkout assistant, each month."
+      submitLabel="Save limit"
+      footerStart={<Button variant="danger-secondary">Remove limit</Button>}
+    >
+      <NumberInput label="Amount" unit="USD" defaultValue="500" />
+    </Dialog>
   );
 }
+export function StopSession() {
+  return (
+    <Dialog
+      inline
+      size="sm"
+      title="Stop this session?"
+      description="Its running requests end now, and later ones are refused with your name."
+      tone="danger"
+      submitLabel="Stop session"
+    >
+      <Select label="How long" options={[{ value: "60", label: "For 1 hour" }]} defaultValue="60" fullWidth />
+    </Dialog>
+  );
+}
+export function ToRead() {
+  return (
+    <Dialog inline title="Connect a coding tool" description="Run this in a terminal on your computer. It signs you in and gives each tool a key of its own.">
+      <span className="flex items-start gap-8">
+        <Code flow="text" className="min-w-0">
+          kaeso setup --instance https://kaeso.example.com
+        </Code>
+        <CopyButton value="kaeso setup --instance https://kaeso.example.com" label="Copy the command" size="xs" />
+      </span>
+    </Dialog>
+  );
+}
+export function WithASearch() {
+  const [search, setSearch] = useState("");
+  const rows = models.filter((m) => m.name.toLowerCase().includes(search.trim().toLowerCase())).map((m) => ({ id: m.id, title: m.name }));
+  return (
+    <Dialog
+      inline
+      size="sm"
+      className="h-320"
+      title="New models"
+      toolbar={<Input type="search" aria-label="Search models" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />}
+    >
+      {rows.length > 0 ? <List aria-label="New models" items={rows} /> : <Text tone="secondary">No models match</Text>}
+    </Dialog>
+  );
+}
+
+export function TooEarly() {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.querySelector("input")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  }, []);
+  return (
+    <Dialog
+      ref={box}
+      inline
+      size="sm"
+      title="Create project"
+      description="You become its admin."
+      submitLabel="Create project"
+      blockedReason="Give the project a name"
+      onSubmit={() => undefined}
+    >
+      <Input label="Name" placeholder="Checkout assistant" />
+    </Dialog>
+  );
+}
+const rename = { inline: true, size: "sm", title: "Rename key", description: "The secret stays the same.", submitLabel: "Rename" } as const;
+export function Saving() {
+  return (
+    <Dialog {...rename} busy>
+      <Input label="Name" defaultValue="checkout-web" />
+    </Dialog>
+  );
+}
+export function Refused() {
+  return (
+    <Dialog {...rename}>
+      <Input label="Name" defaultValue="checkout-worker" error="Another key has this name" />
+    </Dialog>
+  );
+}
+export function MoreBelow() {
+  return (
+    <Dialog {...rename} title="Create key" description="Apps call Kaeso with it." submitLabel="Create" className="h-280">
+      <div className="flex flex-col gap-16">
+        <Input label="Name" defaultValue="checkout-web" />
+        <Select label="Expires" options={[{ value: "90", label: "In 90 days" }]} defaultValue="90" fullWidth />
+        <Select label="Owner" options={[{ value: "me", label: "You" }]} defaultValue="me" fullWidth />
+      </div>
+    </Dialog>
+  );
+}
+const periods = [
+  { value: "day", label: "Each day" },
+  { value: "month", label: "Each month" },
+];
 const createKeyFooter = (
   <>
     <Button>Cancel</Button>
@@ -401,31 +304,6 @@ export function States() {
               <Select label="Expires" options={[{ value: "90", label: "In 90 days" }]} defaultValue="90" fullWidth />
             </div>
           </Dialog>
-          <StepDialog
-            inline
-            title="Create key"
-            submitLabel="Create key"
-            onSubmit={() => undefined}
-            steps={[
-              {
-                id: "name",
-                title: "What is it for?",
-                description: "Shown in request logs and alerts.",
-                content: <Input aria-label="Name" defaultValue="checkout-web" />,
-              },
-              { id: "expiry", title: "When does it expire?", content: <Select aria-label="Expires" options={expiry} defaultValue="90" fullWidth /> },
-            ]}
-          />
-          <StepDialog inline size="md" title="Add limit" submitLabel="Add limit" onSubmit={() => undefined} steps={limitSteps("project", () => undefined)} />
-          <StepDialog
-            inline
-            size="md"
-            title="Add limit"
-            submitLabel="Add limit"
-            onSubmit={() => undefined}
-            defaultStep={1}
-            steps={limitSteps("project", () => undefined)}
-          />
           <Dialog
             inline
             size="sm"
@@ -466,7 +344,7 @@ export function States() {
             footerStart={<Button variant="ghost">Add a custom model</Button>}
             footer={<Button variant="primary">Add model</Button>}
           >
-            <p className="text-body text-fg-secondary">claude-sonnet-4-5, gpt-5-mini and 412 more.</p>
+            <p className="text-body text-fg-secondary">claude-sonnet-5-6, gpt-6-luna and 412 more.</p>
           </Dialog>
           <Dialog
             inline
@@ -495,7 +373,7 @@ export function States() {
             inline
             size="sm"
             title="Retry req_01JAR4X2KQZ8M3N7P5V6W9Y2T4?"
-            description="The request goes to anthropic/claude-sonnet-4-5-20250929 again with the same body."
+            description="The request goes to anthropic/claude-sonnet-5-6-20261221 again with the same body."
             footer={
               <>
                 <Button>Cancel</Button>
@@ -506,46 +384,6 @@ export function States() {
           <Dialog inline title="Create key" description="Applications use this key to call the gateway." className="w-320" footer={createKeyFooter}>
             <Input label="Name" defaultValue="checkout-web" />
           </Dialog>
-        </div>
-      </StateSection>
-      <StateSection title="Steps: last step, danger, submitting, result">
-        <div className="flex flex-col gap-24">
-          <StepDialog
-            inline
-            title="Delete organization"
-            tone="danger"
-            submitLabel="Delete organization"
-            onSubmit={() => undefined}
-            defaultStep={1}
-            steps={[
-              { id: "why", title: "Why are you leaving?", content: <Input aria-label="Reason" defaultValue="Moving to one organization" /> },
-              {
-                id: "confirm",
-                title: "Delete Northwind Labs?",
-                description: "Its projects, keys and logs are deleted after 30 days.",
-                content: <Input aria-label="Organization name" defaultValue="Northwind Labs" />,
-              },
-            ]}
-          />
-          <StepDialog
-            inline
-            title="Create key"
-            submitLabel="Create key"
-            submitting
-            onSubmit={() => undefined}
-            defaultStep={1}
-            steps={[
-              { id: "name", title: "What is it for?", content: <Input aria-label="Name" defaultValue="checkout-web" /> },
-              { id: "expiry", title: "When does it expire?", content: <Select aria-label="Expires" options={expiry} defaultValue="90" fullWidth /> },
-            ]}
-          />
-          <StepDialog
-            inline
-            title="Create key"
-            submitLabel="Create key"
-            onSubmit={() => undefined}
-            steps={[{ id: "name", title: "What is it for?", blockedReason: "Enter a name", content: <Input aria-label="Name" placeholder="checkout-web" /> }]}
-          />
         </div>
       </StateSection>
     </>

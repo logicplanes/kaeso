@@ -6,7 +6,6 @@ import { api, data } from "~/api/client";
 import type { ReleaseView, UpdateJobView } from "~/api/generated/types";
 import { updateJobQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
-import { common } from "~/i18n/common";
 import { BACKUP_DOCS, STEPS, stepLabel, type Tone } from "./update-words";
 import { UpdateOutcome, type Retry } from "./update-outcome";
 import { t } from "~/i18n";
@@ -56,16 +55,7 @@ export function UpdateDialog({ opened, retry, open, onOpenChange }: Shown & { op
         title={t("instance.updates.confirmTitle", "Update to Kaeso {version}?", { version: release.version })}
         description={t("instance.updates.confirmHint", "Kaeso is unavailable for about a minute; apps get an error that asks them to try again.")}
         onSubmit={() => start.mutate(release.version)}
-        footer={
-          <>
-            <Dialog.Close>
-              <Button>{common.cancel()}</Button>
-            </Dialog.Close>
-            <Button variant="primary" loading={start.isPending} onClick={() => start.mutate(release.version)}>
-              {t("instance.updates.updateNow", "Update now")}
-            </Button>
-          </>
-        }
+        submitLabel={t("instance.updates.updateNow", "Update now")}
       >
         <div className="flex flex-col gap-16">
           <section aria-label={t("instance.updates.notesOf", "Release notes of {version}", { version: release.version })}>
@@ -118,14 +108,10 @@ export function UpdateDialog({ opened, retry, open, onOpenChange }: Shown & { op
             : t("instance.updates.progressHint", "You can close this window; the update goes on without it.")
       }
       footer={
-        j?.state === "succeeded" ? (
+        j?.state === "succeeded" && (
           <Button variant="primary" onClick={() => window.location.reload()}>
             {t("instance.updates.reload", "Reload the console")}
           </Button>
-        ) : (
-          <Dialog.Close>
-            <Button>{t("common.close", "Close")}</Button>
-          </Dialog.Close>
         )
       }
     >

@@ -11,7 +11,7 @@ export function RatesNote({ money, from }: { money: Money; from?: string | undef
   if (money.code === USD || !rates.data?.day || !rates.data.first_day) return null;
   const values = { currency: money.code, day: fullDayLabel(rates.data.day), first: fullDayLabel(rates.data.first_day) };
   return (
-    <Text as="p" variant="caption" tone="tertiary">
+    <Text as="p" variant="small" tone="secondary">
       {from && from < rates.data.first_day
         ? t("kaeso.currency.noteBefore", "In {currency} at each day's ECB rate; before {first} at the rate of {day}.", values)
         : t("kaeso.currency.note", "In {currency} at each day's ECB rate; the latest is of {day}.", values)}

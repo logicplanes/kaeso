@@ -27,7 +27,7 @@ function ToolBody({ org, project, tool }: { org: string; project: string; tool: 
   const state = stateWord(stateOf(tool));
   const hints = hintsOf(tool.annotations);
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {tool.state === "changed" && (
         <Banner
           tone="warning"
@@ -49,7 +49,7 @@ function ToolBody({ org, project, tool }: { org: string; project: string; tool: 
         items={[
           { label: t("project.tools.state", "State"), value: <Status tone={state.tone}>{state.label}</Status> },
           { label: t("project.tools.onServer", "Name on the server"), value: tool.name, mono: true },
-          { label: t("project.tools.server", "Server"), value: tool.server_name, wrap: true },
+          { label: t("project.tools.server", "Server"), value: tool.server_name },
           ...(hints.length
             ? [
                 {
@@ -57,7 +57,7 @@ function ToolBody({ org, project, tool }: { org: string; project: string; tool: 
                   value: (
                     <span className="flex flex-wrap gap-6">
                       {hints.map((h) => (
-                        <Badge key={h} tone={h === "destructive" ? "warning" : "outline"}>
+                        <Badge key={h} tone={h === "destructive" ? "warning" : "neutral"}>
                           {hintLabel(h)}
                         </Badge>
                       ))}

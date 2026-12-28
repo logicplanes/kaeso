@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "../../utils/cn.js";
+import { TooltipSurface } from "../tooltip/tooltip-surface.js";
 import { useUiText } from "../../i18n/context.js";
 import { SIDEBAR_MAX, SIDEBAR_MIN, clampWidth, useSidebar } from "./sidebar-state.js";
 
@@ -114,15 +115,11 @@ export const ResizeEdge = forwardRef<HTMLDivElement, ResizeEdgeProps>(function S
     >
       <span aria-hidden className="absolute inset-y-0 right-0 w-1 bg-fg-tertiary opacity-0 transition-control group-hover/edge:opacity-100 forced-line" />
       {hint !== null && !dragging && (
-        <span
-          aria-hidden
-          data-theme="dark"
-          className="pointer-events-none absolute left-16 flex w-max flex-col gap-2 rounded-tooltip-lg bg-tooltip px-12 py-8 text-small text-fg-secondary shadow-xs"
-          style={{ top: Math.max(8, hint - 24) }}
-        >
-          <span>{strong(t("sidebar.dragToResize", "**Drag** to resize"))}</span>
-          <span>{strong(t("sidebar.clickToCollapse", "**Click** to collapse"))}</span>
-        </span>
+        <TooltipSurface aria-hidden className="pointer-events-none absolute left-16 font-regular text-fg-secondary" style={{ top: Math.max(8, hint - 24) }}>
+          {strong(t("sidebar.dragToResize", "**Drag** to resize"))}
+          <br />
+          {strong(t("sidebar.clickToCollapse", "**Click** to collapse"))}
+        </TooltipSurface>
       )}
     </div>
   );

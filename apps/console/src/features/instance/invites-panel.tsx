@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, DialogScope, Empty, List, Menu, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, Empty, List, Menu, Status, Text, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { InviteView } from "~/api/generated/types";
 import { instanceInvitesQuery, instanceUserQuery } from "~/api/queries/instance";
@@ -58,7 +58,11 @@ export function InstanceInvitesPanel() {
           )}
         </>
       ),
-      meta: !pending ? <Badge tone={STATE_TONE[i.status] ?? "neutral"}>{inviteStateLabel(i.status)}</Badge> : undefined,
+      meta: !pending ? (
+        <Status tone={STATE_TONE[i.status]} size="sm">
+          {inviteStateLabel(i.status)}
+        </Status>
+      ) : undefined,
       date: invitedOn(i, mails),
       actions: pending ? (
         <Menu>

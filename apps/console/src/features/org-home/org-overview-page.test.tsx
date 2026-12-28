@@ -78,8 +78,8 @@ describe("the organization overview", () => {
     });
     await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "New models" });
-    expect(await within(list).findByRole("button", { name: /claude-old\b/ })).toHaveTextContent("2 Jan 2026");
-    const older = within(list).getByRole("button", { name: /claude-older/ });
+    expect(await within(list).findByRole("link", { name: /claude-old\b/ })).toHaveTextContent("2 Jan 2026");
+    const older = within(list).getByRole("link", { name: /claude-older/ });
     expect(older).toHaveTextContent("Jan 2026");
     expect(older).not.toHaveTextContent("Dec 2025");
   });
@@ -201,8 +201,8 @@ describe("the organization overview", () => {
     const cellOf = (name: string) => screen.getByRole("heading", { name }).closest("section") as HTMLElement;
     await waitFor(() => expect(cellOf("Provider keys")).toHaveTextContent("No provider key yet; Kaeso needs one to call models"));
     expect(cellOf("Provider keys").querySelector("[aria-hidden]:not(svg)")).toBeNull();
-    expect(within(cellOf("Provider keys")).getByRole("link", { name: "Add provider key" })).toHaveAttribute("href", `/orgs/${ORG}/providers?add=true`);
-    expect(within(cellOf("Provider keys")).queryByRole("link", { name: "Manage" })).not.toBeInTheDocument();
+    expect(within(cellOf("Provider keys")).getByRole("link", { name: "Add key" })).toHaveAttribute("href", `/orgs/${ORG}/providers?add=true`);
+    expect(within(cellOf("Provider keys")).queryByRole("link", { name: /^(All|See all)/ })).not.toBeInTheDocument();
     expect(await within(cellOf("MCP servers")).findByRole("button", { name: "Try again" })).toBeInTheDocument();
     // The line under a figure keeps its height while its numbers load, so its cell doesn't grow when they arrive.
     expect(cellOf("Cache hit").querySelector("svg[height='48'], .h-48")).not.toBeNull();
@@ -218,7 +218,7 @@ describe("the organization overview", () => {
     expect(await screen.findByText("No MCP server yet; one gives your apps tools to call")).toBeInTheDocument();
     expect(screen.getByText("No provider key yet; Kaeso needs one to call models")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Add MCP server" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Add provider key" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add key" })).not.toBeInTheDocument();
   });
 
   it("shows a dash, not zero, for figures that couldn't load", async () => {
@@ -231,7 +231,7 @@ describe("the organization overview", () => {
     expect(screen.getByRole("tab", { name: /^Requests/ })).toHaveTextContent(/^Requests—$/);
     await waitFor(() => expect(screen.getByRole("heading", { name: /spend$/ }).closest("section")).toHaveTextContent(/spend—Couldn't load$/));
     expect(screen.getByRole("heading", { name: "Cache hit" }).closest("section")).toHaveTextContent(/^Cache hit—Couldn't load$/);
-    expect(within(await screen.findByRole("list", { name: "Projects" })).getAllByRole("button")[0]).toHaveTextContent(/—$/);
+    expect(within(await screen.findByRole("list", { name: "Projects" })).getAllByRole("link")[0]).toHaveTextContent(/—$/);
   });
 
   it("keeps the projects cell, with a link to all of them, while the list loads", async () => {
@@ -241,7 +241,7 @@ describe("the organization overview", () => {
     on("GET", "orgs/:org/projects", () => new Promise(() => {}));
     await renderApp(`/orgs/${ORG}`);
     const cell = (await screen.findByRole("link", { name: "Projects by requests" })).closest("section") as HTMLElement;
-    expect(within(cell).getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    expect(within(cell).getByRole("link", { name: "See all" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 
   it("lists the projects by their requests in the page's period, and opens one", async () => {
@@ -250,9 +250,9 @@ describe("the organization overview", () => {
     models(0);
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
-    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*10/);
-    await user.click(within(list).getByRole("button", { name: /Support triage/ }));
+    await waitFor(() => expect(within(list).getAllByRole("link")[0]).toHaveTextContent(/Checkout assistant.*30/));
+    expect(within(list).getAllByRole("link")[1]).toHaveTextContent(/Support triage.*10/);
+    await user.click(within(list).getByRole("link", { name: /Support triage/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
     expect(router.state.location.searchStr).toBe("");
   });
@@ -263,7 +263,7 @@ describe("the organization overview", () => {
     models(0);
     const { user, router } = await renderApp(`/orgs/${ORG}${search}&utm=mail`);
     const list = await screen.findByRole("list", { name: "Projects" });
-    await user.click(await within(list).findByRole("button", { name: /Support triage/ }));
+    await user.click(await within(list).findByRole("link", { name: /Support triage/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
     expect(router.state.location.searchStr).toBe(search);
   });
@@ -291,7 +291,7 @@ describe("the organization overview", () => {
     }));
     await renderApp(`/orgs/${ORG}`);
     const onPhone = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(onPhone).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
+    await waitFor(() => expect(within(onPhone).getAllByRole("link")[0]).toHaveTextContent(/Checkout assistant.*30/));
     expect(within(onPhone).queryByRole("img", { name: /per day$/ })).not.toBeInTheDocument();
     expect(trends()).toBe(drawn);
   });
@@ -315,7 +315,7 @@ describe("the organization overview", () => {
     expect(asked()).toEqual([]);
     answer();
     expect(await screen.findByRole("img", { name: "Project 11: Requests per day" })).toBeInTheDocument();
-    const shown = within(screen.getByRole("list", { name: "Projects" })).getAllByRole("button").length;
+    const shown = within(screen.getByRole("list", { name: "Projects" })).getAllByRole("link").length;
     expect(shown).toBeLessThan(many.length);
     expect(asked()).toEqual(
       many
@@ -337,7 +337,7 @@ describe("the organization overview", () => {
     on("GET", "orgs/:org/projects/:project/usage", { data: [] });
     models(0);
     const { user } = await renderApp(`/orgs/${ORG}`);
-    const first = () => within(screen.getByRole("list", { name: "Projects" })).getAllByRole("button")[0];
+    const first = () => within(screen.getByRole("list", { name: "Projects" })).getAllByRole("link")[0];
     await waitFor(() => expect(first()).toHaveTextContent(/Checkout assistant.*>99%.*996/));
     expect(screen.getByRole("link", { name: "Projects by requests" })).toHaveAttribute(
       "href",
@@ -377,7 +377,7 @@ describe("the organization overview", () => {
     const cell = (await screen.findByRole("link", { name: "Projects by requests" })).closest("section") as HTMLElement;
     expect(cell).toHaveClass(span);
     const list = await within(cell).findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(count));
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(count));
     // Only a wide cell draws the trends, so only it asks for them.
     expect(requests("GET", "orgs/:org/projects/:project/usage")).toHaveLength(count > 3 ? count : 0);
     // The rows share the cell's height, and no empty ones are kept under them.
@@ -427,7 +427,7 @@ describe("the organization overview", () => {
     models(0);
     await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(3));
     expect(
       within(list)
         .getAllByText(/^3[34]%$/)
@@ -516,12 +516,12 @@ describe("the organization overview", () => {
     models(8);
     const { user } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "New models" });
-    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(4));
-    expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Model 0.*in, .*out.*14 Oct 2026/);
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(4));
+    expect(within(list).getAllByRole("link")[0]).toHaveTextContent(/Model 0.*in, .*out.*14 Oct 2026/);
     expect(requests("GET", "orgs/:org/projects/:project/models/search")[0]?.query.get("current")).toBe("true");
-    await user.click(screen.getByRole("button", { name: "See all 8" }));
+    await user.click(screen.getByRole("button", { name: "All 8" }));
     const dialog = await screen.findByRole("dialog", { name: "New models" });
-    expect(within(dialog).getAllByRole("button", { name: /Model \d/ })).toHaveLength(8);
+    expect(within(dialog).getAllByRole("link", { name: /Model \d/ })).toHaveLength(8);
   });
 
   it("lists only the projects for people who can't see the organization's usage", async () => {
@@ -529,9 +529,9 @@ describe("the organization overview", () => {
     models(0);
     await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Projects" });
-    expect(await within(list).findByRole("button", { name: "Checkout assistant" })).toBeInTheDocument();
-    expect(within(list).getByRole("button", { name: "Support triage" })).toBeInTheDocument();
-    expect(within(list).getAllByRole("button")).toHaveLength(2);
+    expect(await within(list).findByRole("link", { name: "Checkout assistant" })).toBeInTheDocument();
+    expect(within(list).getByRole("link", { name: "Support triage" })).toBeInTheDocument();
+    expect(within(list).getAllByRole("link")).toHaveLength(2);
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "14d" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/usage")).toHaveLength(0);
@@ -542,16 +542,16 @@ describe("the organization overview", () => {
     usage();
     on("GET", "orgs/:org/projects", apiError(503, "unavailable", "Kaeso can't reach its database right now; try again shortly."));
     await renderApp(`/orgs/${ORG}`);
-    expect((await screen.findAllByRole("heading", { name: "Couldn't load these rows" })).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("heading", { name: "No projects yet" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "No projects you can see" })).not.toBeInTheDocument();
+    expect((await screen.findAllByText("Couldn't load these rows")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("No projects yet")).not.toBeInTheDocument();
+    expect(screen.queryByText("No projects you can see")).not.toBeInTheDocument();
   });
 
   it("offers to create the first project in an organization without projects", async () => {
     signedIn({ projects: [] });
     usage();
     const { user, router } = await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("heading", { name: "No projects yet" })).toBeInTheDocument();
+    expect(await screen.findByText("No projects yet")).toBeInTheDocument();
     expect(screen.getByText("A project holds the keys, models and limits of one app or team.")).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Create project" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects`));
@@ -661,7 +661,7 @@ describe("the organization overview", () => {
     models(0);
     await renderApp(`/orgs/${ORG}`);
     const bar = await screen.findByRole("img", { name: /^Cost by project:/ });
-    const legend = bar.parentElement?.querySelector("ul") as HTMLElement;
+    const legend = within(bar.closest("section") as HTMLElement).getByRole("list", { name: "Legend" });
     const sliceColour = (name: string) => (within(legend).getByText(name).closest("li")?.querySelector("[aria-hidden]") as HTMLElement).style.background;
     const sidebar = screen.getByRole("navigation", { name: "Console" });
     const tileColour = async (name: string) =>
@@ -683,16 +683,18 @@ describe("the organization overview", () => {
     around();
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Providers" });
-    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(4));
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(4));
     // Keys their providers turn away come first: they are what needs someone.
-    const [signedOut, plan, used, idle] = within(list).getAllByRole("button");
+    const [signedOut, plan, used, idle] = within(list).getAllByRole("link");
     expect(used).toHaveTextContent(/OpenAI.*OpenAI production.*1 h ago/);
     // A long key name gives way first: it starts from no width, so the provider's name keeps its own.
     expect(within(used as HTMLElement).getByText("OpenAI production")).toHaveClass("flex-1");
     expect(signedOut).toHaveTextContent("Signed out");
     expect(plan).toHaveTextContent(/Team plan.*No API access/);
     expect(idle).toHaveTextContent("Never used");
-    expect(screen.getByText("4 provider keys")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("heading", { name: "Provider keys" }).closest("section") as HTMLElement).getByRole("link", { name: "All 4" }),
+    ).toHaveAttribute("href", `/orgs/${ORG}/providers`);
     await user.click(idle as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/providers`));
   });
@@ -704,10 +706,10 @@ describe("the organization overview", () => {
     around();
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "MCP servers" });
-    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(2));
-    expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/X.*2 min ago/);
-    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Docs.*Unreachable/);
-    await user.click(within(list).getByRole("button", { name: /Docs/ }));
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(2));
+    expect(within(list).getAllByRole("link")[0]).toHaveTextContent(/X.*2 min ago/);
+    expect(within(list).getAllByRole("link")[1]).toHaveTextContent(/Docs.*Unreachable/);
+    await user.click(within(list).getByRole("link", { name: /Docs/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?server=mcp_docs"));
     expect(router.state.location.pathname).toBe(`/orgs/${ORG}/mcp-servers`);
   });
@@ -719,14 +721,12 @@ describe("the organization overview", () => {
     around();
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Members" });
-    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(2));
-    expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Ada Okafor \(you\).*Owner/);
-    expect(screen.getByText("2 members, 1 invited")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "2 members, 1 invited" })).toHaveAttribute(
-      "href",
-      `/orgs/${ORG}/analytics/members?from=2026-10-02&to=2026-10-15&metric=requests`,
-    );
-    await user.click(within(list).getByRole("button", { name: /Grace Hopper/ }));
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(2));
+    expect(within(list).getAllByRole("link")[0]).toHaveTextContent(/Ada Okafor \(you\).*Owner/);
+    const title = screen.getByRole("link", { name: "Members, 1 invited" });
+    expect(within(title.closest("section") as HTMLElement).getByRole("link", { name: "All 2" })).toHaveAttribute("href", `/settings/orgs/${ORG}/members`);
+    expect(title).toHaveAttribute("href", `/orgs/${ORG}/analytics/members?from=2026-10-02&to=2026-10-15&metric=requests`);
+    await user.click(within(list).getByRole("link", { name: /Grace Hopper/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/members`));
   });
 
@@ -736,8 +736,8 @@ describe("the organization overview", () => {
     models(0);
     around();
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("heading", { name: "2 members, 1 invited" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "2 members, 1 invited" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Members, 1 invited" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Members, 1 invited" })).not.toBeInTheDocument();
   });
 
   it("spreads the glance over three columns by its own width, not the window's, and keeps a German title whole", async () => {
@@ -750,7 +750,7 @@ describe("the organization overview", () => {
     expect(glance.parentElement).toHaveClass("@container");
     expect(glance).toHaveClass("grid-cols-1", "@dashboard-3:grid-cols-3");
     expect((await screen.findByRole("heading", { name: /^Projekte/ })).closest("section")).toHaveClass("@dashboard-3:col-span-2");
-    const members = await screen.findByText("2 Mitglieder, 1 eingeladen");
+    const members = await screen.findByText("Mitglieder, 1 eingeladen");
     expect(members).toHaveClass("wrap-break-word");
     expect(members.className).not.toMatch(/truncate/);
     for (const section of glance.querySelectorAll(":scope > section")) expect(section.className).not.toMatch(/(^|\s)(lg|xl):/);
@@ -763,10 +763,10 @@ describe("the organization overview", () => {
     around();
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Recent changes" });
-    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(2));
-    expect(within(list).getAllByRole("button")[0]).toHaveTextContent("Ada Okafor · Key created · checkout-web");
-    expect(within(list).getAllByRole("button")[1]).toHaveTextContent("Service account · Key created");
-    await user.click(within(list).getAllByRole("button")[0] as HTMLElement);
+    await waitFor(() => expect(within(list).getAllByRole("link")).toHaveLength(2));
+    expect(within(list).getAllByRole("link")[0]).toHaveTextContent("Ada Okafor · Key created · checkout-web");
+    expect(within(list).getAllByRole("link")[1]).toHaveTextContent("Service account · Key created");
+    await user.click(within(list).getAllByRole("link")[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/audit-log`));
     // The overview shows four changes and asks for no more.
     expect(requests("GET", "orgs/:org/audit-log")[0]?.query.get("limit")).toBe("4");
@@ -853,14 +853,14 @@ describe("the organization overview", () => {
     });
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "New models" });
-    await user.click(await within(list).findByRole("button", { name: /claude-0/ }));
+    await user.click(await within(list).findByRole("link", { name: /claude-0/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?provider=anthropic"));
     expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models`);
 
     await router.navigate({ to: String(`/orgs/${ORG}`) });
-    await user.click(await screen.findByRole("button", { name: "See all 5" }));
+    await user.click(await screen.findByRole("button", { name: "All 5" }));
     const dialog = await screen.findByRole("dialog", { name: "New models" });
-    const mystery = within(dialog).getByRole("button", { name: /mystery/ });
+    const mystery = within(dialog).getByRole("link", { name: /mystery/ });
     expect(mystery).not.toHaveTextContent(/ in, /);
     await user.click(mystery);
     await waitFor(() => expect(router.state.location.searchStr).toBe("?provider=openai"));

@@ -359,7 +359,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
               ]}
             />
           ) : (
-            <span className="flex items-center gap-8">
+            <>
               <Menu>
                 <Menu.Trigger>
                   <Button size="sm" variant="ghost" leadingIcon={icons.download}>
@@ -374,7 +374,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
               <Button size="sm" variant="ghost" onClick={clearAll}>
                 {common.clear()}
               </Button>
-            </span>
+            </>
           )
         }
       />
@@ -386,7 +386,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
             description={t("playground.emptyHint", "Models in this project's catalogue that you may call appear here.")}
             actions={
               rights.has("models.manage") ? (
-                <Button variant="primary" leadingIcon={icons.add} href={`/orgs/${org}/projects/${project}/models?add=true`}>
+                <Button size="sm" variant="primary" leadingIcon={icons.add} href={`/orgs/${org}/projects/${project}/models?add=true`}>
                   {t("playground.addModels", "Add models")}
                 </Button>
               ) : undefined
@@ -426,7 +426,8 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                           options={options}
                           providers={pickerProviders}
                           recent={recentModels(project)}
-                          disabled={catalogue.isPending || catalogue.isError}
+                          loading={catalogue.isPending}
+                          disabled={catalogue.isError}
                         />
                       }
                       onRemove={() => removeColumn(i)}
@@ -443,6 +444,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                           onRetry={m && !isLive(lastTurn.response) ? retryThread : null}
                           onCancel={cancel}
                           onEdit={editable.has(lastTurn.id) ? () => editLast(lastTurn) : null}
+                          busy={busy}
                           logHref={logHref}
                           keysHref={keysHref}
                           formatCost={prices.money.code === USD ? undefined : prices.price}
@@ -474,6 +476,13 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                   onStop={stop}
                   streaming={busy}
                   disabled={catalogue.isPending || chosen.length === 0}
+                  disabledReason={
+                    catalogue.isPending
+                      ? undefined
+                      : catalogue.isError
+                        ? t("playground.modelsFailed", "The models couldn't load")
+                        : t("playground.chooseModel", "Choose a model")
+                  }
                   placeholder={placeholder}
                   attachments={waiting}
                   // Shown while the catalogue loads (the composer is disabled then), so Parameters beside it doesn't move when it arrives.

@@ -77,7 +77,7 @@ export function CommonErrors({
                 {g.example || kind}
               </Text>
             ) : (
-              <span className="truncate">{g.example || kind}</span>
+              g.example || kind
             ),
             secondary: [...(g.example && !phone ? [kind] : []), String(g.status), ...(g.provider ? [providerName(g.provider)] : [])].join(" · "),
             value: phone ? formatNumber(g.count) : t("logs.commonErrorsCount", "{count, plural, one {# request} other {# requests}}", { count: g.count }),

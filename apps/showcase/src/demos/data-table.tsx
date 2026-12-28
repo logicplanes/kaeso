@@ -1,7 +1,11 @@
 import type * as React from "react";
 import { useMemo, useState } from "react";
 import {
+  Avatar,
+  Badge,
   DataTable,
+  Empty,
+  Text,
   col,
   StatusCode,
   ModelLabel,
@@ -11,10 +15,10 @@ import {
   RequestTimeline,
   Button,
   InsetContent,
-  Tag,
   VisuallyHidden,
   icons,
   type ColumnDef,
+  type RowSelectionState,
 } from "@logicplanes/kaeso-ui";
 import { keys, makeLogs, members, models, NOW, providerNames, type KeyRow, type LogRow, type ModelRow } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
@@ -40,12 +44,7 @@ const columns: ColumnDef<LogRow, any>[] = [
   col.custom(
     { id: "stream", header: "Stream", size: 104, priority: 2 },
     (r) => r.streamed,
-    (v) =>
-      v ? (
-        <Tag size="sm" variant="outline">
-          Stream
-        </Tag>
-      ) : null,
+    (v) => (v ? <Badge>Stream</Badge> : null),
   ),
   col.money({ id: "cost", header: "Cost", size: 112, priority: 2 }, (r) => r.cost, { decimals: 4 }),
 ];
@@ -71,6 +70,25 @@ const memberColumns: ColumnDef<Member, any>[] = [
     (m) => m.id,
     () => <Button size="sm">Review access</Button>,
   ),
+];
+
+const personColumns: ColumnDef<Member, any>[] = [
+  col.custom(
+    { id: "name", header: "Name", size: 240, priority: 1, grow: true },
+    (m) => m.name,
+    (name, m) => (
+      <span className="flex min-w-0 items-center gap-12">
+        <Avatar name={name} size={32} decorative />
+        <span className="flex min-w-0 flex-col">
+          <Text truncate>{name}</Text>
+          <Text variant="small" tone="secondary" truncate>
+            {m.email}
+          </Text>
+        </span>
+      </span>
+    ),
+  ),
+  col.text({ id: "preset", header: "Role", size: 144, priority: 2 }, (m) => m.preset),
 ];
 
 function RowActions({ label, children }: { label: string; children: React.ReactNode }) {
@@ -140,7 +158,7 @@ const modelColumns: ColumnDef<ModelRow, any>[] = [
 
 export const meta = {
   title: "DataTable",
-  description: "The console's table: a 36px header on a strong rule, 40px rows on hairlines, numbers right, sorting, resizing, selection, virtualization.",
+  description: "Many of a kind, compared column by column: requests and what they cost, provider keys and who added them.",
   group: "Rows and tables",
   entry: "data-table",
   import: "DataTable, col",
@@ -163,7 +181,13 @@ export const meta = {
     "One tab stop: checkboxes, row controls and resize handles stay out of the tab order and are reached with the arrow keys.",
     "A column's width changes by dragging its handle, with Shift and the arrow keys on its header, or from the header's context menu (Widen, Narrow, Reset width), so no drag is required.",
     "Columns declare a priority; low-priority columns hide first when space is short. A growing column then shrinks to its readable minimum (minWidth, 136px by default) and truncates. On a screen narrower still, the other priority 1 columns give way from the row's end backwards, keeping its last column (the actions) and the selection boxes; only a row with nothing left to give way scrolls sideways, its last column pinned at the end.",
-    "Over 100 rows render virtually; the row count is in aria-rowcount and each row's place in aria-rowindex.",
+    "Over 50 rows render virtually; the row count is in aria-rowcount and each row's place in aria-rowindex.",
+  ],
+  instead: [
+    { when: "Things to open and work on, with nothing to compare in columns", use: "list" },
+    { when: "A few fixed rows in the middle of a text", use: "table" },
+    { when: "The facts about one thing", use: "key-value" },
+    { when: "Who or what used the most", use: "dashboard" },
   ],
 };
 export const examples = [
@@ -180,12 +204,6 @@ export const examples = [
     title: "Tones",
     fn: "Tones",
     description: "A column's tone colors the words that already carry a status: an expired or disabled key. Use it sparingly.",
-  },
-  {
-    id: "states",
-    title: "Loading, empty and error",
-    fn: "LoadingStates",
-    description: "A failed load says so where the rows would be and offers Try again; the error itself is a toast.",
   },
 ];
 export function Logs() {
@@ -257,17 +275,95 @@ export function Tones() {
     </div>
   );
 }
-export function LoadingStates() {
+export const kinds = [
+  { name: "Close rows", says: "for a log, where seeing many at once counts", fn: "Close", wide: true },
+  { name: "Rows of two lines", says: "where a name has something to say under it", fn: "TwoLines", wide: true },
+  { name: "With boxes", says: "to change several at once", fn: "Boxes", wide: true },
+  { name: "In a card", says: "on a page of settings", fn: "InACard", wide: true },
+];
+export const conditions = [
+  { name: "Loading", fn: "Loading", wide: true },
+  { name: "Empty", fn: "Nothing", wide: true },
+  { name: "Couldn't load", fn: "Failed", wide: true },
+  { name: "More to load", fn: "More", wide: true },
+];
+const inOrder = (c: ColumnDef<LogRow, any>) => ["time", "status", "model", "latency", "cost"].includes(String(c.id));
+export function Close() {
   return (
-    <div className="flex w-full flex-col gap-32">
-      <DataTable aria-label="Loading" data={[]} columns={columns.slice(0, 5)} loading />
-      <DataTable aria-label="Empty" data={[]} columns={columns.slice(0, 5)} />
+    <div className="w-full">
+      <DataTable aria-label="Request logs" density="compact" data={logs.slice(3, 8)} columns={columns.filter(inOrder)} getRowId={(r) => r.id} />
+    </div>
+  );
+}
+export function TwoLines() {
+  return (
+    <div className="w-full">
+      <DataTable aria-label="Members" density="comfortable" data={members.slice(0, 3)} columns={personColumns} getRowId={(m) => m.id} />
+    </div>
+  );
+}
+export function Boxes() {
+  const [selection, setSelection] = useState<RowSelectionState>({ key_01JA2: true });
+  return (
+    <div className="w-full">
       <DataTable
-        aria-label="Error"
+        aria-label="Keys"
+        data={keys.slice(0, 3)}
+        columns={keyColumns}
+        getRowId={(k) => k.id}
+        selectable
+        selection={selection}
+        onSelectionChange={setSelection}
+      />
+    </div>
+  );
+}
+export function InACard() {
+  return (
+    <div className="w-full">
+      <InsetContent>
+        <DataTable aria-label="Keys" data={keys.slice(0, 3)} columns={keyColumns} getRowId={(k) => k.id} />
+      </InsetContent>
+    </div>
+  );
+}
+export function Loading() {
+  return (
+    <div className="w-full">
+      <DataTable aria-label="Request logs" data={[]} columns={columns.filter(inOrder)} loading />
+    </div>
+  );
+}
+export function Nothing() {
+  return (
+    <div className="w-full">
+      <DataTable
+        aria-label="Request logs"
         data={[]}
-        columns={columns.slice(0, 5)}
-        error="The gateway answered 503. Check the gateway logs."
-        onRetry={() => undefined}
+        columns={columns.filter(inOrder)}
+        empty={<Empty title="No requests match" description="Remove a filter or widen the time range." actions={<Button>Clear filters</Button>} />}
+      />
+    </div>
+  );
+}
+export function Failed() {
+  return (
+    <div className="w-full">
+      <DataTable aria-label="Request logs" data={[]} columns={columns.filter(inOrder)} error="Requests couldn't load" onRetry={() => undefined} />
+    </div>
+  );
+}
+export function More() {
+  const [n, setN] = useState(3);
+  return (
+    <div className="w-full">
+      <DataTable
+        aria-label="Request logs"
+        data={logs.slice(0, n)}
+        columns={columns.filter(inOrder)}
+        getRowId={(r) => r.id}
+        hasMore={n < 9}
+        onLoadMore={() => setN((x) => x + 3)}
       />
     </div>
   );

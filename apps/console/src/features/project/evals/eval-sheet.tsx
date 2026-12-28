@@ -12,10 +12,11 @@ import {
   KeyValue,
   Link,
   List,
-  Meter,
+  Progress,
   Section,
   Sheet,
   Skeleton,
+  Status,
   Table,
   Text,
   icons,
@@ -84,9 +85,13 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
     return isApiError(run.error) && run.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.success}
+        icon={icons.evals}
         title={t("project.evals.notFound", "This eval doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("project.evals.back", "Back to evals")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("project.evals.back", "Back to evals")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={run} title={t("project.evals.loadFailed", "Couldn't load this eval.")} />
@@ -101,13 +106,13 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
   const estimate = e.estimate && shownCost({ cost: e.estimate, currency: "USD" });
 
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       {(e.state === "budget_exhausted" || e.state === "failed") && e.state_reason && (
         <Banner tone={stateTone(e.state) === "danger" ? "danger" : "warning"}>{e.state_reason}</Banner>
       )}
       <KeyValue
         items={[
-          { label: t("project.evals.stateLabel", "State"), value: <Badge tone={stateTone(state)}>{stateLabel(state)}</Badge> },
+          { label: t("project.evals.stateLabel", "State"), value: <Status tone={stateTone(state)}>{stateLabel(state)}</Status> },
           {
             label: t("project.evals.dataset", "Dataset"),
             value: <Link href={`/orgs/${org}/projects/${project}/evals?tab=datasets&dataset=${e.dataset_id}`}>{dataset?.name ?? e.dataset_id}</Link>,
@@ -115,13 +120,12 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
           {
             label: t("project.evals.startedBy", "Started by"),
             value: t("project.evals.startedByValue", "{who}, {when}", { who: by, when: formatRelative(e.created_at) }),
-            wrap: true,
           },
           ...(estimate ? [{ label: t("project.evals.estimateLabel", "Estimate"), value: estimateText(estimate, e.estimate_complete) }] : []),
           ...(e.finished_at ? [{ label: t("project.evals.ended", "Ended"), value: formatDate(e.finished_at, { time: true }) }] : []),
         ]}
       />
-      <Meter tone="neutral" value={total ? ended / total : 0} label={t("project.evals.progress", "Calls")} valueLabel={progressLabel(e)} />
+      <Progress value={total ? ended / total : 0} label={t("project.evals.progress", "Calls")} valueLabel={progressLabel(e)} />
       <div className="flex flex-wrap gap-8">
         {isOpen(e) &&
           !e.cancel_requested_at &&
@@ -206,36 +210,30 @@ function Results({ org, project, run, onOpen }: { org: string; project: string; 
       {results.isPending ? (
         <Skeleton announce shape="fields" />
       ) : results.isError ? (
-        <LoadFailed size="sm" query={results} title={t("project.evals.resultsFailed", "The results couldn't load")} />
+        <LoadFailed size="compact" query={results} title={t("project.evals.resultsFailed", "The results couldn't load")} />
       ) : (
-        <div className="flex flex-col gap-12">
-          <List
-            aria-label={t("project.evals.items", "Items")}
-            density="compact"
-            items={rows.map((item) => ({
-              id: item.item_id,
-              title: item.input ? itemTitle(item.input) : t("project.evals.itemRemoved", "An item removed from the dataset"),
-              meta: (
-                <span className="flex flex-wrap items-center justify-end gap-4">
-                  {item.results.map((r, i) => (
-                    <ResultBadge key={r.candidate_id} n={i + 1} result={r} />
-                  ))}
-                </span>
-              ),
-            }))}
-            onOpen={(row) => {
-              const found = rows.find((i) => i.item_id === row.id);
-              if (found) onOpen(found);
-            }}
-          />
-          {results.hasNextPage && (
-            <div>
-              <Button size="sm" loading={results.isFetchingNextPage} onClick={() => void results.fetchNextPage()}>
-                {t("project.evals.showMore", "Show more")}
-              </Button>
-            </div>
-          )}
-        </div>
+        <List
+          aria-label={t("project.evals.items", "Items")}
+          density="compact"
+          items={rows.map((item) => ({
+            id: item.item_id,
+            title: item.input ? itemTitle(item.input) : t("project.evals.itemRemoved", "An item removed from the dataset"),
+            meta: (
+              <span className="flex flex-wrap items-center justify-end gap-4">
+                {item.results.map((r, i) => (
+                  <ResultBadge key={r.candidate_id} n={i + 1} result={r} />
+                ))}
+              </span>
+            ),
+          }))}
+          onOpen={(row) => {
+            const found = rows.find((i) => i.item_id === row.id);
+            if (found) onOpen(found);
+          }}
+          hasMore={results.hasNextPage}
+          loadingMore={results.isFetchingNextPage}
+          onLoadMore={() => void results.fetchNextPage()}
+        />
       )}
     </Section>
   );
@@ -314,7 +312,6 @@ function ResultDialog({ org, project, run, item, onClose }: { org: string; proje
                                 score: formatNumber(s.score, { maximumFractionDigits: 2 }),
                                 verdict: s.passed ? t("project.evals.passed", "passed") : t("project.evals.notPassed", "not passed"),
                               }),
-                      wrap: true,
                     })),
                     ...r.feedback.map((f) => ({ label: f.name, value: formatNumber(f.score, { maximumFractionDigits: 2 }) })),
                     ...(r.latency_ms != null ? [{ label: t("project.evals.time", "Time"), value: timeTaken(r.latency_ms) }] : []),

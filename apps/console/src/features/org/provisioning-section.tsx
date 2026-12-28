@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, Code, Dialog, DialogScope, SecretReveal, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, CodeText, Dialog, DialogScope, SecretReveal, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { ScimStatus } from "~/api/generated/types";
-import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { CopyRow } from "~/kaeso/setting-controls";
@@ -92,8 +91,8 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
         {s?.last_error && (
           <SettingsRow
             title={t("org.scim.lastError", "Last error")}
-            description={s.last_error_at ? formatRelative(s.last_error_at) : undefined}
-            control={<Code>{s.last_error}</Code>}
+            description={<CodeText text={s.last_error} />}
+            value={s.last_error_at ? formatRelative(s.last_error_at) : undefined}
           />
         )}
       </SettingsGroup>
@@ -124,11 +123,12 @@ function TokenDialog({ token, onClose }: { token: string | null; onClose: () => 
       <Dialog
         open={!!token}
         onOpenChange={(o) => !o && once.done()}
+        size="lg"
         title={t("org.scim.created", "SCIM token created")}
         description={t("org.scim.createdHint", "Copy it into your identity provider; a replaced token works 24 more hours.")}
         footer={<Button onClick={once.done}>{common.done()}</Button>}
       >
-        {token && <SecretReveal secret={token} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />}
+        {token && <SecretReveal kind="token" secret={token} onCopied={once.onCopied} />}
       </Dialog>
       {once.confirm}
     </>

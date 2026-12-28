@@ -3,7 +3,6 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Avatar,
-  Badge,
   Button,
   Combobox,
   DataTable,
@@ -13,7 +12,9 @@ import {
   Menu,
   Select,
   Tabs,
+  Status,
   Text,
+  Toolbar,
   col,
   icons,
   type SortingState,
@@ -37,7 +38,8 @@ import { PageFilters } from "~/shell/settings-page";
 import { useEdited } from "~/kaeso/unsaved";
 
 const STATE_MAX = 208;
-const BADGE_PADDING = 16;
+
+const stateTone = (o: InstanceOrgView) => (o.state === "scheduled_for_deletion" ? "danger" : o.owners === 0 ? "warning" : "neutral");
 
 function stateWord(o: InstanceOrgView): string {
   if (o.state === "scheduled_for_deletion")
@@ -78,14 +80,14 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
     if (deletion !== byDeletion) show({ sort: deletion ? "deletion" : undefined });
   };
 
-  // The state takes the width of its widest word, so on a phone the names keep the rest of the row; a badge adds its own
-  // padding to the cell's.
-  const badged = rows.filter((o) => o.state === "scheduled_for_deletion" || o.owners === 0).map(stateWord);
+  // The state takes the width of its widest word, so on a phone the names keep the rest of the row; one that needs a look
+  // is medium weight, a few percent wider than the regular text the measure assumes.
+  const heavy = rows.filter((o) => stateTone(o) !== "neutral").map(stateWord);
   const stateWidth = Math.min(
     STATE_MAX,
     Math.max(
       columnWidth(t("instance.state", "State"), new Set(rows.map(stateWord)), { min: 104, max: STATE_MAX }),
-      badged.length ? cellWidth(new Set(badged), { min: 0, max: STATE_MAX }) + BADGE_PADDING : 0,
+      heavy.length ? cellWidth(new Set(heavy), { min: 0, max: STATE_MAX }) + 8 : 0,
     ),
   );
   const phone = usePhone();
@@ -107,14 +109,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
             col.custom(
               { id: "state", header: t("instance.state", "State"), size: stateWidth, priority: 1 },
               (o: InstanceOrgView) => (o.state === "scheduled_for_deletion" ? (o.deletion_due_at ?? "") : "~"),
-              (_v, o) =>
-                o.state === "scheduled_for_deletion" ? (
-                  <Badge tone="danger">{stateWord(o)}</Badge>
-                ) : o.owners === 0 ? (
-                  <Badge tone="warning">{stateWord(o)}</Badge>
-                ) : (
-                  <Text>{stateWord(o)}</Text>
-                ),
+              (_v, o) => <Status tone={stateTone(o)}>{stateWord(o)}</Status>,
             ),
             col.text({ id: "signIn", header: t("instance.signIn", "Sign-in"), size: 176, priority: 3 }, (o: InstanceOrgView) => orgSignIn(o)),
             col.custom(
@@ -157,22 +152,15 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
           </Tabs>
         }
       >
-        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-          <Input
-            type="search"
-            size="sm"
-            aria-label={t("instance.searchOrgs", "Search organizations")}
-            placeholder={t("common.name", "Name")}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onClear={() => {
-              setQ("");
-              searchFor("");
-            }}
-            onKeyDown={(e) => e.key === "Enter" && searchFor(q)}
-            onBlur={() => q.trim() !== (search.q ?? "") && searchFor(q)}
-          />
-        </div>
+        <Toolbar.Search
+          aria-label={t("instance.searchOrgs", "Search organizations")}
+          placeholder={t("common.name", "Name")}
+          value={q}
+          onValueChange={setQ}
+          onClear={() => searchFor("")}
+          onKeyDown={(e) => e.key === "Enter" && searchFor(q)}
+          onBlur={() => q.trim() !== (search.q ?? "") && searchFor(q)}
+        />
         <Select
           aria-label={t("instance.ssoFilter", "Single sign-on")}
           size="sm"
@@ -203,6 +191,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
               description={t("instance.noOrgsMatchHint", "Search by another name or show every kind of sign-in.")}
               actions={
                 <Button
+                  size="sm"
                   onClick={() => {
                     setQ("");
                     show({ q: undefined, sso: undefined });
@@ -225,7 +214,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
         rowMenu={(o) =>
           o.state === "scheduled_for_deletion" ? (
             <>
-              <Menu.Item icon={icons.refresh} onClick={() => restore.mutate(o.id)}>
+              <Menu.Item icon={icons.undo} onClick={() => restore.mutate(o.id)}>
                 {t("instance.restoreOrg", "Restore organization")}
               </Menu.Item>
               {session.org_deletion.allowed && (
@@ -250,7 +239,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
   );
 }
 
-/** A phone's row: the organization over how one signs in, and at its end what is not as usual over its members. */
+/** A phone's row: the organization over what its sign-in requires, else its projects; at its end what is not as usual over its members. */
 function phoneColumns() {
   return [
     col.custom(
@@ -264,7 +253,9 @@ function phoneColumns() {
               {o.name}
             </Text>
             <Text variant="small" tone="secondary" truncate>
-              {orgSignIn(o)}
+              {o.require_sso || o.require_2fa
+                ? orgSignIn(o)
+                : t("instance.projectCount", "{count, plural, =0 {No projects} one {# project} other {# projects}}", { count: o.projects })}
             </Text>
           </span>
         </span>
@@ -275,7 +266,7 @@ function phoneColumns() {
       (o: InstanceOrgView) => o.state,
       (_v, o) => (
         <span className="flex min-w-0 flex-col items-end gap-2">
-          {o.state === "scheduled_for_deletion" ? <Badge tone="danger">{stateWord(o)}</Badge> : o.owners === 0 && <Badge tone="warning">{stateWord(o)}</Badge>}
+          {stateTone(o) !== "neutral" && <Status tone={stateTone(o)}>{stateWord(o)}</Status>}
           <Text variant="small" tone="secondary" tabular>
             {t("instance.memberCount", "{count, plural, one {# member} other {# members}}", { count: o.members })}
           </Text>
@@ -317,23 +308,9 @@ function CreateOrgDialog({ onClose }: { onClose: () => void }) {
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("instance.createOrg", "Create organization")}
-      onSubmit={() => !reason && create.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {t("instance.createOrg", "Create organization")}
-          </Button>
-        </>
-      }
+      onSubmit={() => create.mutate()}
+      submitLabel={t("instance.createOrg", "Create organization")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />

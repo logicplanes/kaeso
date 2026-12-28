@@ -2,11 +2,9 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
-  Badge,
   Button,
   Checkbox,
   CheckboxGroup,
-  Code,
   Dialog,
   DialogScope,
   Empty,
@@ -19,6 +17,7 @@ import {
   Select,
   Sheet,
   StepDialog,
+  Status,
   type StepDialogResult,
   Text,
   icons,
@@ -29,7 +28,6 @@ import { fresh } from "~/api/fresh";
 import type { WebhookDeliveryView, WebhookFormat, WebhookView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { webhooksKey, webhooksQuery } from "~/api/queries/webhooks";
-import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { joinList } from "~/format/labels";
@@ -69,10 +67,13 @@ const deliveriesQuery = (org: string, webhook: string) => ({
 
 const formatLabel = (f: WebhookFormat): string => (f === "slack" ? t("org.webhooks.formatSlack", "Slack") : t("org.webhooks.formatJson", "JSON"));
 
-function stateBadge(w: WebhookView) {
-  if (w.enabled) return <Badge tone="success">{t("org.webhooks.on", "On")}</Badge>;
-  if (w.disabled_reason === "failures") return <Badge tone="danger">{t("org.webhooks.turnedOff", "Off after failures")}</Badge>;
-  return <Badge>{t("org.webhooks.off", "Off")}</Badge>;
+function stateOf(w: WebhookView, size?: "sm") {
+  const failed = !w.enabled && w.disabled_reason === "failures";
+  return (
+    <Status tone={failed ? "danger" : "neutral"} size={size}>
+      {w.enabled ? t("org.webhooks.on", "On") : failed ? t("org.webhooks.turnedOff", "Off after failures") : t("org.webhooks.off", "Off")}
+    </Status>
+  );
 }
 
 function deliveryStatus(d: WebhookDeliveryView): string {
@@ -110,7 +111,7 @@ export function WebhooksPage({ org }: { org: string }) {
         {w.url}
       </Text>
     ),
-    meta: stateBadge(w),
+    meta: stateOf(w, "sm"),
     date: (
       <Text variant="small" tone={w.last_error ? "danger" : "secondary"}>
         {w.last_attempt_at
@@ -134,7 +135,7 @@ export function WebhooksPage({ org }: { org: string }) {
           >
             {t("org.webhooks.sendTest", "Send test")}
           </Menu.Item>
-          <Menu.Item icon={w.enabled ? icons.hide : icons.show} onClick={() => toggle.mutate(w)}>
+          <Menu.Item icon={w.enabled ? icons.blocked : icons.success} onClick={() => toggle.mutate(w)}>
             {w.enabled ? t("org.webhooks.turnOff", "Turn off") : t("org.webhooks.turnOn", "Turn on")}
           </Menu.Item>
           <Menu.Item icon={icons.key} onClick={() => setRotating(w)}>
@@ -171,6 +172,7 @@ export function WebhooksPage({ org }: { org: string }) {
           items={items}
           loading={hooks.isPending}
           ghost={!hooks.isError && { meta: 1 }}
+          activeRowId={open}
           onOpen={(item) => setOpen(item.id)}
           empty={
             hooks.isError ? (
@@ -212,19 +214,19 @@ function WebhookDetails({ org, webhook, onClose }: { org: string; webhook: Webho
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} modal={false} size="md" title={webhook.name}>
       {
-        <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-32">
           <KeyValue
             items={[
-              { label: t("org.webhooks.url", "URL"), value: webhook.url, mono: true, wrap: true, copy: webhook.url },
+              { label: t("org.webhooks.url", "URL"), value: webhook.url, mono: true, copy: webhook.url },
               { label: t("org.webhooks.format", "Format"), value: formatLabel(webhook.format) },
-              { label: t("org.webhooks.state", "State"), value: stateBadge(webhook) },
+              { label: t("org.webhooks.state", "State"), value: stateOf(webhook) },
               {
                 label: t("org.webhooks.project", "Events of"),
                 value: webhook.project
                   ? (projects.data?.find((p) => p.id === webhook.project)?.name ?? webhook.project)
                   : t("org.webhooks.wholeOrg", "The whole organization"),
               },
-              { label: t("org.webhooks.receives", "Receives"), value: joinList(webhook.kinds.map((k) => kindName(k, k))), wrap: true },
+              { label: t("org.webhooks.receives", "Receives"), value: joinList(webhook.kinds.map((k) => kindName(k, k))) },
             ]}
           />
           <Deliveries key={webhook.id} org={org} webhook={webhook.id} />
@@ -249,23 +251,22 @@ function Deliveries({ org, webhook }: { org: string; webhook: string }) {
         items={(list.data ?? []).map((d) => ({
           id: d.id,
           textValue: d.type,
-          title: <Code>{d.type}</Code>,
+          title: <Text mono>{d.type}</Text>,
           subtitle:
             d.last_error ??
             t("org.webhooks.tries", "{count, plural, one {# try} other {# tries}}", {
               count: d.attempts,
             }),
           meta: (
-            <Badge tone={d.status === "delivered" ? "success" : d.status === "failed" ? "danger" : "warning"}>
-              {deliveryStatus(d)}
-              {d.last_status ? ` · ${d.last_status}` : ""}
-            </Badge>
+            <Status tone={d.status === "delivered" ? "neutral" : d.status === "failed" ? "danger" : "warning"} size="sm">
+              {d.last_status ? `${deliveryStatus(d)} · ${d.last_status}` : deliveryStatus(d)}
+            </Status>
           ),
           date: <Text variant="small">{formatDate(d.created_at)}</Text>,
         }))}
         empty={
           list.isError ? (
-            <LoadFailed query={list} title={t("org.webhooks.deliveriesFailed", "The deliveries couldn't load")} size="md" />
+            <LoadFailed query={list} title={t("org.webhooks.deliveriesFailed", "The deliveries couldn't load")} size="compact" />
           ) : (
             <Empty size="compact" title={t("org.webhooks.noDeliveries", "No deliveries in the last 7 days")} />
           )
@@ -305,11 +306,11 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
     ? {
         size: "lg",
         title: t("org.webhooks.created", "Webhook added"),
-        description: t("org.webhooks.createdHint", "Copy the signing secret for {name} now; it's shown only once.", {
+        description: t("org.webhooks.createdHint", "{name}'s receiver uses this secret to check that a delivery comes from Kaeso.", {
           name: secret.name,
         }),
         footer: <Button onClick={once.done}>{common.done()}</Button>,
-        content: <SecretReveal secret={secret.secret} name={secret.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />,
+        content: <SecretReveal kind="secret" secret={secret.secret} name={secret.name} onCopied={once.onCopied} />,
       }
     : undefined;
   return (
@@ -428,7 +429,7 @@ function RotateDialog({ org, webhook, onClose }: { org: string; webhook: Webhook
         description={t("org.webhooks.rotatedHint", "Deliveries are signed with it from now on; update your receiver.")}
         footer={<Button onClick={once.done}>{common.done()}</Button>}
       >
-        {secret && <SecretReveal secret={secret} name={webhook.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />}
+        {secret && <SecretReveal kind="secret" secret={secret} name={webhook.name} onCopied={once.onCopied} />}
       </Dialog>
       {once.confirm}
     </>

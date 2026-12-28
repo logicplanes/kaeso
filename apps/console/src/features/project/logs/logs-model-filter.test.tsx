@@ -37,7 +37,7 @@ describe("The request log's Model filter", () => {
     expect(built.sizes).toEqual([]);
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(within(await screen.findByRole("menu", { name: "Add filter" })).getByRole("menuitem", { name: "Model" }));
+    await user.click(within(await screen.findByRole("listbox", { name: "Add filter" })).getByRole("option", { name: "Model" }));
     const list = await screen.findByRole("listbox", { name: "Model" });
     expect(built.sizes.at(-1)).toBe(30);
     expect(within(list).getByRole("group", { name: "Anthropic" })).toBeInTheDocument();

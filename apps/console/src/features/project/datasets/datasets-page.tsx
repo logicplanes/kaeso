@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, DialogScope, Empty, FilterRow, Link, List, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, Text, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { datasetsQuery } from "~/api/queries/datasets";
 import { useProjectRights } from "~/auth/rights";
@@ -50,17 +50,23 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
     textValue: d.name,
     title: d.name,
     subtitle: d.description || t("project.datasets.noDescription", "No description"),
-    meta: <Badge tone={d.item_count === 0 ? "warning" : "neutral"}>{itemCount(d.item_count)}</Badge>,
+    meta:
+      d.item_count === 0 ? (
+        <Badge tone="warning">{itemCount(0)}</Badge>
+      ) : (
+        <Text variant="small" tone="secondary" tabular>
+          {itemCount(d.item_count)}
+        </Text>
+      ),
     date: formatRelative(d.updated_at),
   }));
 
   const bare = datasets.isSuccess && list.length === 0 && scope !== "archived";
-  const addButton = (size?: "sm") =>
-    canAdd ? (
-      <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-        {t("project.datasets.create", "Create dataset")}
-      </Button>
-    ) : null;
+  const addButton = canAdd ? (
+    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+      {t("project.datasets.create", "Create dataset")}
+    </Button>
+  ) : null;
   return (
     <>
       <ProjectHeader
@@ -69,21 +75,25 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
         page={tabs ? t("project.evals.title", "Evals") : t("project.datasets.title", "Datasets")}
         path="evals"
         tabs={tabs}
-        actions={bare ? undefined : addButton("sm")}
+        actions={bare ? undefined : addButton}
       />
-      <AppFrame.Body padding="list">
-        {!(datasets.isSuccess && datasets.data.length === 0) && (
-          <FilterRow
-            tabs={
-              <ScopeTabs
-                nested={!!tabs}
-                label={t("project.datasets.title", "Datasets")}
-                value={scope}
-                onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })}
-              />
-            }
-          />
-        )}
+      <AppFrame.Body
+        padding="list"
+        top={
+          !(datasets.isSuccess && datasets.data.length === 0) && (
+            <Toolbar
+              tabs={
+                <ScopeTabs
+                  nested={!!tabs}
+                  label={t("project.datasets.title", "Datasets")}
+                  value={scope}
+                  onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })}
+                />
+              }
+            />
+          )
+        }
+      >
         {datasets.isError ? (
           <LoadFailed query={datasets} title={t("project.datasets.listFailed", "The datasets couldn't load")} size="md" />
         ) : (
@@ -91,6 +101,7 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
             aria-label={t("project.datasets.title", "Datasets")}
             items={items}
             loading={datasets.isPending}
+            activeRowId={search.dataset}
             onOpen={(item) => setSearch({ dataset: item.id })}
             ghost={{ meta: 1 }}
             empty={
@@ -105,7 +116,7 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
                   description={t("project.datasets.noneHint", "Collect test requests with what a good reply holds, then run evals on them.")}
                   actions={
                     <>
-                      {addButton()}
+                      {addButton}
                       <Link variant="action" href={docsPage("/console/datasets")} external>
                         {t("project.datasets.readAbout", "Read about datasets")}
                       </Link>

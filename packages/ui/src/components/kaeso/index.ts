@@ -1,8 +1,11 @@
 export {
+  CapabilityIcons,
   KAESO_IDENTITY_DEFAULT_VARIANTS,
   KAESO_IDENTITY_VARIANTS,
   KAESO_KEY_DISPLAY_DEFAULT_VARIANTS,
   KAESO_KEY_DISPLAY_VARIANTS,
+  KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS,
+  KAESO_PROVIDER_BADGE_VARIANTS,
   KeyDisplay,
   ModelLabel,
   ProviderBadge,
@@ -11,7 +14,7 @@ export {
   providerName,
   useProviderTile,
 } from "./identity.js";
-export type { Capability, KeyDisplayProps, KeyState, ModelLabelProps, ProviderTile } from "./identity.js";
+export type { Capability, CapabilityIconsProps, KeyDisplayProps, KeyState, ModelLabelProps, ProviderBadgeProps, ProviderTile } from "./identity.js";
 export { PROVIDER_MARKS } from "./provider-marks.js";
 export type { ProviderMark } from "./provider-marks.js";
 export type { BrandKind, BrandMark } from "./brand-mark.js";

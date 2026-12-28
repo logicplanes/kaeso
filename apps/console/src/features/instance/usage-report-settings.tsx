@@ -102,6 +102,7 @@ function UsageReportRows({ r }: { r: UsageReportView }) {
   });
   const stopped = r.stopped_by !== null;
   const byConfig = r.config === true && !stopped;
+  const lastSent = r.last_sent_at ? formatDate(r.last_sent_at, { time: true }) : t("instance.usageReport.never", "Not yet");
   return (
     <div className="flex flex-col gap-16">
       <SettingsGroup>
@@ -121,11 +122,7 @@ function UsageReportRows({ r }: { r: UsageReportView }) {
         <SettingsRow
           title={t("instance.usageReport.lastSent", "Last sent")}
           {...(r.last_error ? { description: t("instance.usageReport.lastFailed", "The last report wasn't taken: {error}", { error: r.last_error }) } : {})}
-          control={
-            <Status tone={r.last_error ? "warning" : "neutral"}>
-              {r.last_sent_at ? formatDate(r.last_sent_at, { time: true }) : t("instance.usageReport.never", "Not yet")}
-            </Status>
-          }
+          value={r.last_error ? <Status tone="warning">{lastSent}</Status> : lastSent}
         />
       </SettingsGroup>
       <CodeBlock

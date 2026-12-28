@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Sheet, Skeleton } from "@logicplanes/kaeso-ui";
+import { ModelLabel, Sheet, Skeleton } from "@logicplanes/kaeso-ui";
 import { catalogueModelQuery } from "~/api/queries/models";
 import { modelName } from "~/format/models";
 import { common } from "~/i18n/common";
+import { useProviders } from "~/kaeso/providers";
 import { onPress } from "~/shell/on-press";
 import { useRememberRecent } from "~/shell/recent";
+import { capabilities } from "./model-fields";
 
 /** Opens Models › Prices on a model's price, `provider/model`, with its dialog when the person may change it. */
 export type OpenPrices = (key: string, change: boolean) => void;
@@ -28,6 +30,8 @@ export function ModelSheet({
   onClose: () => void;
   onPrices: OpenPrices;
 }) {
+  const model = useQuery({ ...catalogueModelQuery(org, project, modelId ?? ""), enabled: !!modelId }).data;
+  const providers = useProviders(org);
   return (
     <Sheet
       open={!!modelId}
@@ -35,6 +39,18 @@ export function ModelSheet({
       modal={false}
       size="md"
       title={modelId ? <SheetTitle org={org} project={project} modelId={modelId} /> : ""}
+      subtitle={
+        modelId &&
+        model && (
+          <ModelLabel
+            className="max-w-full"
+            provider={model.provider}
+            providerName={providers.name(model.provider)}
+            model={model.model_id}
+            capabilities={capabilities(model.effective)}
+          />
+        )
+      }
     >
       {modelId && <ModelBody key={modelId} org={org} project={project} modelId={modelId} onClose={onClose} onPrices={onPrices} />}
     </Sheet>

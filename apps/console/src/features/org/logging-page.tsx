@@ -4,9 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   AlertDialog,
-  Badge,
   Banner,
   Button,
+  Status,
   type DateRange,
   DateRangePicker,
   Empty,
@@ -43,7 +43,7 @@ import { afterUtcToday, pickedDay, UTC_DAY_PRESETS } from "~/format/picked-day";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { EmptyRow, HintAndReason, SavedField, refusal } from "~/kaeso/setting-controls";
+import { HintAndReason, SavedField, refusal } from "~/kaeso/setting-controls";
 import { OrgResponseCacheRow } from "./response-cache-row";
 import { OrgStoredResponsesRow } from "./stored-responses-row";
 import type { LoggingTab } from "~/api/queries/settings-prefetch";
@@ -96,7 +96,7 @@ function LoggingTabs({ org, shown, canStorage }: { org: string; shown: LoggingTa
   const navigate = useNavigate();
   return (
     <Tabs
-      className="mt-16"
+      className="beside:mt-16"
       value={shown}
       onValueChange={(next) =>
         void navigate({
@@ -107,11 +107,13 @@ function LoggingTabs({ org, shown, canStorage }: { org: string; shown: LoggingTa
         })
       }
     >
-      <Tabs.List aria-label={t("org.logging.title", "Logging")}>
-        <Tabs.Tab value="settings">{common.settings()}</Tabs.Tab>
-        {canStorage && <Tabs.Tab value="storage">{t("org.logging.storage", "Storage")}</Tabs.Tab>}
-        {canStorage && <Tabs.Tab value="deletions">{t("org.logging.deletions", "Deletions")}</Tabs.Tab>}
-      </Tabs.List>
+      {canStorage && (
+        <Tabs.List aria-label={t("org.logging.title", "Logging")}>
+          <Tabs.Tab value="settings">{common.settings()}</Tabs.Tab>
+          <Tabs.Tab value="storage">{t("org.logging.storage", "Storage")}</Tabs.Tab>
+          <Tabs.Tab value="deletions">{t("org.logging.deletions", "Deletions")}</Tabs.Tab>
+        </Tabs.List>
+      )}
       <Tabs.Panel value="settings">
         <LogSettings org={org} />
         <RequestPolicies org={org} />
@@ -403,8 +405,7 @@ function Storage({ org }: { org: string }) {
         <>
           {s.projects.length === 0 ? (
             <Empty
-              size="md"
-              icon={icons.requestLog}
+              size="compact"
               title={t("org.logging.noLogs", "No request logs yet")}
               description={t("org.logging.noLogsHint", "Storage shows here once a project has logged a request.")}
             />
@@ -499,11 +500,11 @@ function Deletions({ org }: { org: string }) {
       )}
       <Section spacing="settings">
         {jobs.isError ? (
-          <LoadFailed query={jobs} title={t("org.logging.deletionsFailed", "The deletions couldn't load")} size="md" />
+          <LoadFailed query={jobs} title={t("org.logging.deletionsFailed", "The deletions couldn't load")} size="compact" />
         ) : jobs.isPending ? (
           <Skeleton announce lines={4} />
         ) : list.length === 0 ? (
-          <EmptyRow>{t("org.logging.noDeletions", "No deletions yet.")}</EmptyRow>
+          <Empty size="compact" title={t("org.logging.noDeletions", "No deletions yet.")} />
         ) : (
           <Table aria-label={t("org.logging.deletionsTable", "Log deletions")}>
             <Table.Head>
@@ -523,9 +524,9 @@ function Deletions({ org }: { org: string }) {
                   <Table.Cell>{name(j.project_id)}</Table.Cell>
                   <Table.Cell>
                     <span className="flex flex-col gap-4">
-                      <Badge tone={j.state === "done" ? "success" : "neutral"}>
+                      <Status tone={j.state === "done" ? "neutral" : "info"}>
                         {j.state === "done" ? t("org.logging.done", "Done") : t("org.logging.queued", "Queued")}
-                      </Badge>
+                      </Status>
                       {j.last_error && (
                         <Text variant="small" tone="secondary">
                           {t("org.logging.retrying", "Retrying: {error}", { error: j.last_error })}
@@ -600,6 +601,7 @@ function DeleteLogsDialog({ org, onClose }: { org: string; onClose: () => void }
               >
                 <DateRangePicker
                   aria-label={t("org.logging.period", "Period")}
+                  fullWidth
                   value={range}
                   onValueChange={setRange}
                   presets={UTC_DAY_PRESETS}

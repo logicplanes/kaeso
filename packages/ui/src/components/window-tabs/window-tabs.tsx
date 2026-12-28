@@ -17,7 +17,7 @@ import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { Spinner } from "../loader/loader.js";
 import { Tooltip } from "../tooltip/tooltip.js";
-import { ContextMenu, Menu } from "../menu/menu.js";
+import { Menu } from "../menu/menu.js";
 import { planWindowTabs, WINDOW_TAB_GAP, type WindowTabsPlan } from "./plan.js";
 
 export const KAESO_WINDOW_TABS_VARIANTS = {
@@ -228,70 +228,72 @@ export const WindowTabs = forwardRef<HTMLDivElement, WindowTabsProps>(function W
               {...(gone ? { "aria-hidden": true, inert: true } : {})}
             >
               <span aria-hidden data-window-tab-separator="" className="window-tab-separator" />
-              <ContextMenu>
-                <ContextMenu.Trigger data-window-control="" className="group/wt relative flex h-28 w-full" {...(force ? { "data-force": force } : {})}>
-                  <Tooltip content={tab.title} delay={600}>
-                    <button
-                      ref={(el) => {
-                        if (el) buttons.current.set(tab.id, el);
-                        else buttons.current.delete(tab.id);
-                      }}
-                      type="button"
-                      role="tab"
-                      data-window-control=""
-                      aria-selected={front}
-                      {...(tab.busy ? { "aria-busy": true } : {})}
-                      tabIndex={front ? 0 : -1}
-                      {...(force ? { "data-force": force } : {})}
-                      className={cn(CONTROL, "w-full min-w-0 cursor-default gap-6 pr-28 pl-8 text-small font-medium", front ? FRONT : QUIET)}
-                      onPointerDown={(e) => pointerDown(e, tab.id, slot)}
-                      onPointerMove={pointerMove}
-                      onPointerUp={pointerEnd}
-                      onPointerCancel={pointerEnd}
-                      onClick={(e) => {
-                        if (suppressClick.current) {
-                          suppressClick.current = false;
+              <Menu openOn="context">
+                <Menu.Trigger>
+                  <div data-window-control="" className="group/wt relative flex h-28 w-full" {...(force ? { "data-force": force } : {})}>
+                    <Tooltip content={tab.title} delay={600}>
+                      <button
+                        ref={(el) => {
+                          if (el) buttons.current.set(tab.id, el);
+                          else buttons.current.delete(tab.id);
+                        }}
+                        type="button"
+                        role="tab"
+                        data-window-control=""
+                        aria-selected={front}
+                        {...(tab.busy ? { "aria-busy": true } : {})}
+                        tabIndex={front ? 0 : -1}
+                        {...(force ? { "data-force": force } : {})}
+                        className={cn(CONTROL, "w-full min-w-0 cursor-default gap-6 pr-28 pl-8 text-small font-medium", front ? FRONT : QUIET)}
+                        onPointerDown={(e) => pointerDown(e, tab.id, slot)}
+                        onPointerMove={pointerMove}
+                        onPointerUp={pointerEnd}
+                        onPointerCancel={pointerEnd}
+                        onClick={(e) => {
+                          if (suppressClick.current) {
+                            suppressClick.current = false;
+                            e.preventDefault();
+                            return;
+                          }
+                          if (e.detail === 0 && !front) onSelect(tab.id);
+                        }}
+                        onAuxClick={(e) => {
+                          if (e.button !== 1) return;
                           e.preventDefault();
-                          return;
-                        }
-                        if (e.detail === 0 && !front) onSelect(tab.id);
-                      }}
-                      onAuxClick={(e) => {
-                        if (e.button !== 1) return;
-                        e.preventDefault();
-                        onClose(tab.id);
-                      }}
-                    >
-                      {tab.busy ? <Spinner size="sm" /> : tab.icon && <Icon icon={tab.icon} size="sm" />}
-                      <span className="min-w-0 flex-1 truncate text-left">{tab.title}</span>
-                    </button>
-                  </Tooltip>
-                  {/* A tablist owns only tabs, so the pointer's × stays out of the accessibility tree; the keyboard closes a tab
+                          onClose(tab.id);
+                        }}
+                      >
+                        {tab.busy ? <Spinner size="sm" /> : tab.icon && <Icon icon={tab.icon} size="sm" />}
+                        <span className="min-w-0 flex-1 truncate text-left">{tab.title}</span>
+                      </button>
+                    </Tooltip>
+                    {/* A tablist owns only tabs, so the pointer's × stays out of the accessibility tree; the keyboard closes a tab
                       from its context menu or with the app's own shortcut. */}
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-hidden
-                    aria-label={closeLabel}
-                    className="absolute top-1/2 right-6 flex size-16 -translate-y-1/2 items-center justify-center rounded-well text-fg-secondary opacity-0 transition-control group-hover/wt:opacity-100 hover:bg-fill-3 hover:text-fg"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => onClose(tab.id)}
-                  >
-                    <Icon icon={icons.close} size="xs" />
-                  </button>
-                </ContextMenu.Trigger>
-                <ContextMenu.Content>
-                  <ContextMenu.Item onClick={() => onClose(tab.id)}>{closeLabel}</ContextMenu.Item>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-hidden
+                      aria-label={closeLabel}
+                      className="absolute top-1/2 right-6 flex size-16 -translate-y-1/2 items-center justify-center rounded-well text-fg-secondary opacity-0 transition-control group-hover/wt:opacity-100 hover:bg-fill-3 hover:text-fg"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => onClose(tab.id)}
+                    >
+                      <Icon icon={icons.close} size="xs" />
+                    </button>
+                  </div>
+                </Menu.Trigger>
+                <Menu.Content>
+                  <Menu.Item onClick={() => onClose(tab.id)}>{closeLabel}</Menu.Item>
                   {onCloseOthers && (
-                    <ContextMenu.Item disabled={tabs.length < 2} onClick={() => onCloseOthers(tab.id)}>
+                    <Menu.Item disabled={tabs.length < 2} onClick={() => onCloseOthers(tab.id)}>
                       {t("windowTabs.closeOtherTabs", "Close other tabs")}
-                    </ContextMenu.Item>
+                    </Menu.Item>
                   )}
-                  {(onDuplicate || onCopyLink) && <ContextMenu.Separator />}
-                  {onDuplicate && <ContextMenu.Item onClick={() => onDuplicate(tab.id)}>{t("windowTabs.duplicateTab", "Duplicate tab")}</ContextMenu.Item>}
-                  {onCopyLink && <ContextMenu.Item onClick={() => onCopyLink(tab.id)}>{t("windowTabs.copyLink", "Copy link")}</ContextMenu.Item>}
-                </ContextMenu.Content>
-              </ContextMenu>
+                  {(onDuplicate || onCopyLink) && <Menu.Separator />}
+                  {onDuplicate && <Menu.Item onClick={() => onDuplicate(tab.id)}>{t("windowTabs.duplicateTab", "Duplicate tab")}</Menu.Item>}
+                  {onCopyLink && <Menu.Item onClick={() => onCopyLink(tab.id)}>{t("windowTabs.copyLink", "Copy link")}</Menu.Item>}
+                </Menu.Content>
+              </Menu>
             </div>
           );
         })}

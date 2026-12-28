@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Button, Empty, Input, List, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Button, Empty, List, Text, Toolbar } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { GroupView } from "~/api/generated/types";
 import { groupsQuery } from "~/api/queries/groups";
@@ -8,6 +8,7 @@ import { useOrgRights } from "~/auth/session";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
 import { INSIDE_REACH, Reach } from "~/shell/on-press";
+import { usePhone } from "~/shell/use-phone";
 import { GroupBody, GroupSheet } from "./group-sheet";
 import { LoadFailed } from "./load-failed";
 import { CreateGroupDialog } from "./member-parts";
@@ -56,6 +57,7 @@ export function GroupsPanel({
         .sort((a, b) => compareNames(a.name, b.name)),
     [groups.data, words],
   );
+  const phone = usePhone();
   const items = list.map((g) => ({
     id: g.id,
     textValue: g.name,
@@ -64,26 +66,25 @@ export function GroupsPanel({
     meta: (
       <>
         <Badge>{groupSourceLabel(g.source)}</Badge>
-        <Badge tone="outline">{groupMembersLabel(g.members)}</Badge>
+        {!phone && (
+          <Text variant="small" tone="secondary" tabular>
+            {groupMembersLabel(g.members)}
+          </Text>
+        )}
       </>
     ),
-    date: synced(g),
+    date: phone ? `${groupMembersLabel(g.members)}\u00a0· ${synced(g)}` : synced(g),
   }));
 
   return (
     <>
       <PageFilters>
-        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-          <Input
-            type="search"
-            size="sm"
-            aria-label={t("org.groups.search", "Search groups by name or identity provider id")}
-            placeholder={t("org.groups.nameOrId", "Name or id")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery("")}
-          />
-        </div>
+        <Toolbar.Search
+          aria-label={t("org.groups.search", "Search groups by name or identity provider id")}
+          placeholder={t("org.groups.nameOrId", "Name or id")}
+          value={query}
+          onValueChange={setQuery}
+        />
       </PageFilters>
       <Reach opens={[GroupBody]}>
         <List
@@ -94,6 +95,7 @@ export function GroupsPanel({
           wrapSubtitle
           loading={groups.isPending}
           ghost={!groups.isError && { meta: 2 }}
+          activeRowId={group}
           onOpen={(item) => onGroup(item.id)}
           empty={
             groups.isError ? (
@@ -102,11 +104,14 @@ export function GroupsPanel({
               <Empty
                 title={t("org.groups.noneMatch", "No groups match “{query}”", { query: query.trim() })}
                 description={t("org.groups.searchAnother", "Search by another name or identity provider id.")}
-                actions={<Button onClick={() => setQuery("")}>{t("org.groups.clearSearch", "Clear search")}</Button>}
+                actions={
+                  <Button size="sm" onClick={() => setQuery("")}>
+                    {t("org.groups.clearSearch", "Clear search")}
+                  </Button>
+                }
               />
             ) : (
               <Empty
-                icon={icons.members}
                 title={t("org.groups.none", "No groups yet")}
                 description={t("org.groups.noneHint", "Groups arrive through SCIM or a sign-in's group claim, or you make one here.")}
               />

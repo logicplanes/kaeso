@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, Dialog, DialogScope, Icon, LimitMeter, Section, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Empty, Icon, LimitMeter, Section, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data, ifMatch } from "~/api/client";
@@ -20,7 +20,7 @@ import { parentConflict, parentFilters, type ParentLimit } from "./limit-checks"
 import { LimitFigure } from "./limit-figure";
 import { useOrgCurrency } from "./org-money";
 import { LimitEditor, alertThresholds, draftOf, limitBody, limitProblem, newLimit, scopeOf, type LimitDraft } from "./limit-editor";
-import { everyRequest, scopeEntries, scopeModels, useScopeNames, type ScopeModel } from "./limit-scope";
+import { ScopeNames, everyRequest, scopeEntries, scopeModels, useScopeNames, type ScopeModel } from "./limit-scope";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
 
@@ -104,9 +104,9 @@ export function LimitsSection({
         {limits.isPending ? (
           <Skeleton announce lines={2} />
         ) : limits.isError ? (
-          <LoadFailed size="sm" query={limits} title={t("kaeso.limits.loadFailed", "The limits couldn't load")} />
+          <LoadFailed size="compact" query={limits} title={t("kaeso.limits.loadFailed", "The limits couldn't load")} />
         ) : (
-          limits.data.length === 0 && !draft && <Text tone="secondary">{empty}</Text>
+          limits.data.length === 0 && !draft && <Empty size="compact" title={empty} />
         )}
         {(limits.data ?? []).map((l) => (
           <LimitRow key={l.id} org={org} project={project} limit={l} canEdit={canEdit} />
@@ -192,6 +192,31 @@ export function limitText(limit: LimitOfAnyLevel, models: readonly ScopeModel[],
               ? t("kaeso.limits.resets", "Resets {when}", { when: formatRelative(limit.resets_at) })
               : t("kaeso.limits.neverResets", "Never resets"),
   };
+}
+
+/** A limit's quiet line in a list: what it limits where the title doesn't say it, its window, what it counts and whose. */
+export function LimitLine({
+  limit,
+  models,
+  providerName,
+  named = false,
+  where,
+}: {
+  limit: LimitOfAnyLevel & Pick<LimitView, "measure">;
+  models: readonly ScopeModel[];
+  providerName: (id: string) => string;
+  named?: boolean;
+  where?: string | undefined;
+}) {
+  const text = limitText(limit, models, providerName);
+  const observed = text.observed && t("limits.observedShort", "{amount} reported by sources", { amount: text.observed });
+  return (
+    <>
+      {[named && limitKindLabel(limit.kind, limit.measure), windowLabel(limit), ""].filter((x) => x !== false).join(" · ")}
+      {everyRequest(limit) ? text.scope : <ScopeNames scope={limit} models={models} providerName={providerName} />}
+      {["", where, observed].filter((x) => x !== undefined).join(" · ")}
+    </>
+  );
 }
 
 function LimitRow({ org, project, limit, canEdit }: { org: string; project: string; limit: LimitView; canEdit: boolean }) {
@@ -304,27 +329,15 @@ export function EditLimitDialog({
       description={t("kaeso.limits.editHint", "The {limit}; to change its kind or period, remove it and add another.", {
         limit: limitDescription(limit),
       })}
-      onSubmit={() => !problem && update.mutate(editing)}
-      footer={
-        <>
-          {onRemove && (
-            <Button variant="danger-secondary" className="mr-auto foot:basis-full" disabled={update.isPending} onClick={onRemove}>
-              {t("kaeso.limits.remove", "Remove limit")}
-            </Button>
-          )}
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!problem}
-            {...(problem ? { disabledReason: problem } : {})}
-            loading={update.isPending}
-            onClick={() => update.mutate(editing)}
-          >
-            {t("kaeso.limits.save", "Save limit")}
+      onSubmit={() => update.mutate(editing)}
+      submitLabel={t("kaeso.limits.save", "Save limit")}
+      blockedReason={problem}
+      footerStart={
+        onRemove && (
+          <Button variant="danger-secondary" disabled={update.isPending} onClick={onRemove}>
+            {t("kaeso.limits.remove", "Remove limit")}
           </Button>
-        </>
+        )
       }
     >
       <div className="flex flex-col gap-16">

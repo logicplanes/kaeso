@@ -1,4 +1,5 @@
 import { bringsKeyboard } from "../../utils/keyboard-field.js";
+import { moveFocus } from "../../utils/move-focus.js";
 import { KAESO_BUTTON_VARIANTS } from "../button/button.js";
 
 const DIALOG_FIELD =
@@ -10,6 +11,9 @@ const firstUsable = (scope: ParentNode, selector: string) => [...scope.querySele
 
 /** The dialog as a whole, which takes the focus where no control should have it. */
 const whole = (frame: HTMLElement) => frame.closest<HTMLElement>("[data-phone-layer]");
+
+/** What a person came for in `scope`: its first field, else the first thing that can be pressed. */
+export const firstControl = (scope: ParentNode) => firstUsable(scope, "[data-autofocus]") ?? firstUsable(scope, DIALOG_FIELD) ?? firstUsable(scope, FOCUSABLE);
 
 export function initialDialogControl(frame: HTMLElement, scope?: HTMLElement | undefined): HTMLElement | null {
   const content = scope ?? frame.querySelector<HTMLElement>("[data-dialog-body]");
@@ -37,5 +41,5 @@ export function focusDialogSection(section: HTMLElement | null | undefined, prev
   const frame = section?.closest<HTMLElement>("[data-dialog-frame]");
   if (!section || !frame || frame.closest("[data-closed]")) return;
   const back = previous?.isConnected && frame.contains(previous) && usable(previous) && !bringsKeyboard(previous) ? previous : null;
-  (back ?? initialDialogControl(frame, section) ?? whole(frame))?.focus({ preventScroll: true });
+  moveFocus(back ?? initialDialogControl(frame, section) ?? whole(frame), { preventScroll: true });
 }

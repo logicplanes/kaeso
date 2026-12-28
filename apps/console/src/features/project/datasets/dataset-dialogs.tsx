@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { AlertDialog, Button, CodeBlock, Collapsible, Dialog, Input, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, CodeBlock, Collapsible, Dialog, Input, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { DatasetItemView, DatasetView } from "~/api/generated/types";
@@ -72,23 +72,9 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
       size="sm"
       title={t("project.datasets.create", "Create dataset")}
       description={t("project.datasets.addHint", "Add items by hand, from a JSON Lines file or from the request log.")}
-      onSubmit={() => !reason && create.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {t("project.datasets.create", "Create dataset")}
-          </Button>
-        </>
-      }
+      onSubmit={() => create.mutate()}
+      submitLabel={t("project.datasets.create", "Create dataset")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input
@@ -152,17 +138,9 @@ export function EditDatasetDialog({
       busy={save.isPending}
       size="sm"
       title={t("project.datasets.edit", "Edit dataset")}
-      onSubmit={() => !reason && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={save.isPending} onClick={() => save.mutate()}>
-            {common.save()}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={common.save()}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input label={common.name()} value={name} onChange={(e) => setName(e.target.value)} error={fieldError(save.error, "name")} maxLength={100} autoFocus />
@@ -270,17 +248,9 @@ export function AddItemDialog({
       size="lg"
       title={t("project.datasets.addItem", "Add item")}
       description={t("project.datasets.addItemHint", "A request with one message; upload JSON Lines for whole conversations, tools or images.")}
-      onSubmit={() => !reason && add.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={add.isPending} onClick={() => add.mutate()}>
-            {t("project.datasets.addItem", "Add item")}
-          </Button>
-        </>
-      }
+      onSubmit={() => add.mutate()}
+      submitLabel={t("project.datasets.addItem", "Add item")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Textarea label={t("project.datasets.message", "Message")} value={message} onChange={(e) => setMessage(e.target.value)} error={inputError} autoFocus />
@@ -307,7 +277,7 @@ export function AddItemDialog({
               value={variables}
               onChange={(e) => setVariables(e.target.value)}
               error={err("variables") ?? (vars ? undefined : notAnObject())}
-              spellCheck={false}
+              mono
             />
           </div>
         </Collapsible>
@@ -376,27 +346,15 @@ export function ItemDialog({
         busy={save.isPending}
         size="lg"
         title={t("project.datasets.item", "Edit item")}
-        onSubmit={() => !blocked && save.mutate()}
-        footer={
-          <>
-            {canManage && (
-              <Button className="mr-auto foot:basis-full" variant="danger-secondary" onClick={() => setRemoving(true)}>
-                {t("project.datasets.removeItem", "Remove item")}
-              </Button>
-            )}
-            <Dialog.Close>
-              <Button>{common.cancel()}</Button>
-            </Dialog.Close>
-            <Button
-              variant="primary"
-              disabled={!!blocked}
-              {...(blocked ? { disabledReason: blocked } : {})}
-              loading={save.isPending}
-              onClick={() => save.mutate()}
-            >
-              {common.save()}
+        onSubmit={() => save.mutate()}
+        submitLabel={common.save()}
+        blockedReason={blocked}
+        footerStart={
+          canManage && (
+            <Button variant="danger-secondary" onClick={() => setRemoving(true)}>
+              {t("project.datasets.removeItem", "Remove item")}
             </Button>
-          </>
+          )
         }
       >
         <div className="flex flex-col gap-16">
@@ -416,7 +374,7 @@ export function ItemDialog({
             onChange={(e) => setVariables(e.target.value)}
             error={fieldError(save.error, "variables") ?? (vars ? undefined : notAnObject())}
             readOnly={!canManage}
-            spellCheck={false}
+            mono
           />
           {metadata && <CodeBlock title={t("project.datasets.metadata", "Metadata")} lang="json" code={metadata} />}
         </div>
@@ -482,23 +440,9 @@ export function UploadDialog({
       size="sm"
       title={t("project.datasets.upload", "Upload items")}
       description={t("project.datasets.uploadHint", "JSON Lines, one item per line as the export writes it; one bad line adds none.")}
-      onSubmit={() => !reason && upload.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={upload.isPending}
-            onClick={() => upload.mutate()}
-          >
-            {t("project.datasets.uploadSubmit", "Upload")}
-          </Button>
-        </>
-      }
+      onSubmit={() => upload.mutate()}
+      submitLabel={t("project.datasets.uploadSubmit", "Upload")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <input
@@ -522,9 +466,9 @@ export function UploadDialog({
           </Button>
           {file && <Text tone="secondary">{file.name}</Text>}
         </div>
-        {tooLarge && <Text tone="danger">{t("errors.dataset.uploadTooLarge", "An upload holds at most 32 MiB; split the file.")}</Text>}
+        {tooLarge && <Banner tone="danger">{t("errors.dataset.uploadTooLarge", "An upload holds at most 32 MiB; split the file.")}</Banner>}
         {error && (
-          <Text tone="danger">{line ? t("project.datasets.lineError", "Line {line}: {message}", { line, message: error.message }) : error.message}</Text>
+          <Banner tone="danger">{line ? t("project.datasets.lineError", "Line {line}: {message}", { line, message: error.message }) : error.message}</Banner>
         )}
       </div>
     </Dialog>

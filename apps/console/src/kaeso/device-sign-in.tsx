@@ -1,4 +1,4 @@
-import { Code, CopyButton, Field, Link, QRCode, Text } from "@logicplanes/kaeso-ui";
+import { CopyButton, Field, Link, QRCode, Text } from "@logicplanes/kaeso-ui";
 import { formatDuration } from "@logicplanes/kaeso-ui/format";
 import type { DeviceSignIn } from "~/api/generated/types";
 import { t } from "~/i18n";
@@ -27,7 +27,7 @@ export function DeviceCode({
       <div className="flex min-w-0 flex-col gap-12">
         <Field label={t("kaeso.providerKey.deviceCode", "Code")}>
           <div className="flex items-center gap-8">
-            <Code>{device.user_code}</Code>
+            <Text mono>{device.user_code}</Text>
             <CopyButton value={device.user_code} label={t("kaeso.providerKey.copyCode", "Copy code")} size="xs" />
           </div>
         </Field>

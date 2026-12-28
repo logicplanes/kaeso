@@ -48,12 +48,14 @@ describe("Add MCP server", () => {
     on("PATCH", PROJECT_TOOLS, page([]));
     const { user, dialog, onClose, onAdded } = await open();
 
+    expect(within(dialog).queryByText(/^Step/)).not.toBeInTheDocument();
     await hoverReason(user, within(dialog).getByRole("button", { name: "Check address" }), "Enter the server's address");
     await address(user, dialog);
     expect(await within(dialog).findByText("Checking the address…")).toBeInTheDocument();
     answer(probeView());
     expect(await within(dialog).findByText("mock-x 0.1.0")).toBeInTheDocument();
     expect(within(dialog).getByText("3 tools")).toBeInTheDocument();
+    expect(within(dialog).getByText("Step 1 of 4")).toBeInTheDocument();
     expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("mock-x");
     const handle = within(dialog).getByRole("textbox", { name: "Handle" });
     expect(handle).toHaveValue("mock-x");
@@ -229,10 +231,12 @@ describe("Add MCP server", () => {
     await within(dialog).findByText("Listed after the sign-in");
     await next(user, dialog);
     expect(await within(dialog).findByRole("radio", { name: /OAuth/ })).toBeChecked();
+    expect(within(dialog).queryByText(/^Step/), "whether there are tools to choose isn't known yet").not.toBeInTheDocument();
     await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Sign in first");
     await user.click(within(dialog).getByRole("button", { name: "Sign in to mock-x" }));
 
     expect(await within(dialog).findByText("Connected as @kaesoapp", undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(within(dialog).getByText("Step 2 of 4")).toBeInTheDocument();
     expect(tab.location.href).toBe("https://auth.x.example/authorize?state=s");
     expect(requests("POST", SERVERS)[0]?.body).toMatchObject({ auth_method: "oauth", credential_mode: "shared", projects: [] });
     await next(user, dialog);
@@ -380,6 +384,7 @@ describe("Add MCP server", () => {
     await next(user, dialog);
     await user.click(await within(dialog).findByRole("radio", { name: "Each person signs in" }));
     expect(within(dialog).getByText("Each person connects their own account under Account › Connections.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Step 2 of 3")).toBeInTheDocument();
     await next(user, dialog);
     expect(await within(dialog).findByText("Each project chooses its tools once the server lists them.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Add server" }));

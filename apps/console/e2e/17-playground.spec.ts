@@ -137,7 +137,7 @@ test("playground requests are in the request log with a Playground tag and filte
   }).toPass({ timeout: 30_000 });
   await expect(rows.first().getByText("Playground", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add filter" }).click();
-  await page.getByRole("menuitem", { name: "Source" }).click();
+  await page.getByRole("option", { name: "Source" }).click();
   await page.getByRole("menuitemradio", { name: "API" }).click();
   await expect(page.getByText("No requests match these filters")).toBeVisible();
   await expect(page).toHaveURL(/source=api/);

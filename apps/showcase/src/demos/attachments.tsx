@@ -4,8 +4,11 @@ import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "Attachments",
-  description: "The files sent with a prompt: images as thumbnails, other files by name, each with a remove button while it waits.",
-  group: "Requests and routes",
+  description: "The files sent with a prompt: pictures as they are, other files by name and kind, each with a remove button while it waits.",
+  moved: {
+    to: "composer",
+    says: "Attachments is deprecated: the next minor release removes it. Composer draws the files that wait, UserMessage those that were sent.",
+  },
   entry: "playground",
   import: "Attachments",
   barrel: false,

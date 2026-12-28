@@ -41,7 +41,7 @@ export const GrantSummary = forwardRef<HTMLDivElement, GrantSummaryProps>(functi
                 <ul className="flex flex-wrap gap-6">
                   {section.items.map((item, i) => (
                     <li key={i}>
-                      <Code className="bg-fill-2">{item}</Code>
+                      <Code>{item}</Code>
                     </li>
                   ))}
                 </ul>

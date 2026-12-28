@@ -136,7 +136,8 @@ describe("KeySheet", () => {
     expect(await within(dialog).findByText("ci-deploy")).toBeInTheDocument();
     expect(dialog).toHaveTextContent("by Grace Hopper");
     expect(dialog).toHaveTextContent("1 Jan 2026 (expired)");
-    await screen.findByRole("button", { name: "Key actions" });
+    const head = (await screen.findByRole("button", { name: "Key actions" })).closest<HTMLElement>("[data-sheet-header]");
+    expect(head, "beside the way out, with the key and its state under the name").toHaveTextContent(/^deploy-bot.*sk-.*Expired$/);
   });
 
   it("disables a key and undoes it from the toast", async () => {
@@ -208,14 +209,14 @@ describe("KeySheet", () => {
     const { user } = await renderApp(projectPath("keys?key=key_web"));
 
     const dialog = await sheet();
-    const failed = await within(dialog).findByRole("heading", { name: "The limits couldn't load" });
+    const failed = await within(dialog).findByText("The limits couldn't load");
     const alert = failed.closest("[role=alert]") as HTMLElement;
     expect(alert).toHaveTextContent("Kaeso can't reach its database right now; try again shortly.");
     expect(dialog).not.toHaveTextContent("No limits on this key");
     failing = false;
     await user.click(within(alert).getByRole("button", { name: "Try again" }));
     expect(await within(dialog).findByText("No limits on this key; its owner's and the project's limits apply.")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("heading", { name: "The limits couldn't load" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("The limits couldn't load")).not.toBeInTheDocument();
   });
 
   it("names a party of a kind it doesn't know by its id", async () => {
@@ -430,7 +431,7 @@ describe("KeySheet", () => {
     await user.click(within(dialog).getByRole("button", { name: "Rotate key" }));
 
     const reveal = await screen.findByRole("dialog", { name: "Key rotated" });
-    expect(within(reveal).getByText("Copy the new key now: it's shown once, and the old key stops in 1 hour.")).toBeInTheDocument();
+    expect(within(reveal).getByText("The old key stops in 1 hour.")).toBeInTheDocument();
     expect(within(reveal).getByRole("textbox", { name: /^Key for/ })).toHaveTextContent(createdKey().secret);
     expect(requests("POST", `${KEY}/rotate`).map((r) => r.body)).toEqual([{ grace_hours: 1, expires_in_days: 90 }]);
     await user.click(within(reveal).getByRole("button", { name: "Done" }));
@@ -488,7 +489,7 @@ describe("KeySheet", () => {
     await user.click(await screen.findByRole("option", { name: /Immediately/ }));
     await user.click(await within(dialog).findByRole("button", { name: "Rotate key" }));
     const reveal = await screen.findByRole("dialog", { name: "Key rotated" });
-    expect(within(reveal).getByText("Copy the new key now: it's shown once, and the old key has stopped working.")).toBeInTheDocument();
+    expect(within(reveal).getByText("The old key has stopped working.")).toBeInTheDocument();
     expect(requests("POST", `${KEY}/rotate`).map((r) => r.body)).toEqual([{ grace_hours: 0, expires_in_days: 90 }]);
   });
 

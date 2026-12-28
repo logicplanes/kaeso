@@ -1,19 +1,11 @@
-import { Button, CellInset, Text } from "@logicplanes/kaeso-ui";
+import type { ReactNode } from "react";
+import { CellInset, Empty } from "@logicplanes/kaeso-ui";
 
-/** What an empty cell lacks and the step that fills it, in words: faint rows would read as still loading. */
-export function CellEmpty({ text, action }: { text: string; action?: { label: string; href: string } | false | undefined }) {
+/** What an empty cell lacks, in words: faint rows would read as still loading. The step that fills it stands on the cell's heading line. */
+export function CellEmpty({ children }: { children: ReactNode }) {
   return (
     <CellInset>
-      <div className="mt-4 flex flex-col items-start gap-12">
-        <Text variant="small" tone="secondary">
-          {text}
-        </Text>
-        {action && (
-          <Button size="sm" href={action.href}>
-            {action.label}
-          </Button>
-        )}
-      </div>
+      <Empty size="compact" title={children} />
     </CellInset>
   );
 }

@@ -6,6 +6,9 @@ interface Prepared {
   compact: string[];
 }
 
+/** What a word is worth at most whose letters only come in order, with others between them. */
+export const SCATTERED = 30;
+
 function wordScore(word: string, compactWord: string, field: string, compactField: string): number {
   if (field === word) return 100;
   if (field.startsWith(word)) return 80;
@@ -22,7 +25,7 @@ function wordScore(word: string, compactWord: string, field: string, compactFiel
     last = i;
     next += 1;
   }
-  return next < word.length ? 0 : Math.max(1, 30 - gaps * 3);
+  return next < word.length ? 0 : Math.max(1, SCATTERED - gaps * 3);
 }
 
 function prepare(fields: readonly string[]): Prepared {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, Dialog, Input, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, Input, NumberInput, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { ModelPicker } from "@logicplanes/kaeso-ui/playground";
 import { api, data } from "~/api/client";
@@ -37,7 +37,7 @@ const freshScorer = (type: ScorerType = "exact_match"): ScorerDraft => ({ type, 
 
 /** A scorer as the API takes it; `undefined` when a field it needs is missing or isn't read. */
 export function scorerBody(s: ScorerDraft, modelName: (id: string) => string): Record<string, unknown> | undefined {
-  const threshold = s.threshold.trim() === "" ? undefined : Number(s.threshold.replace(",", "."));
+  const threshold = s.threshold.trim() === "" ? undefined : Number(s.threshold);
   if (threshold !== undefined && Number.isNaN(threshold)) return undefined;
   const base = { type: s.type, ...(threshold !== undefined ? { threshold } : {}) };
   switch (s.type) {
@@ -169,16 +169,8 @@ export function NewEvalDialog({
       title={t("project.evals.create", "Create eval")}
       description={t("project.evals.addHint", "Each item goes to each candidate as you, counted against your limits and budgets.")}
       onSubmit={go}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={start.isPending} onClick={go}>
-            {t("project.evals.start", "Start eval")}
-          </Button>
-        </>
-      }
+      submitLabel={t("project.evals.start", "Start eval")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input label={common.name()} value={name} onChange={(e) => setName(e.target.value)} error={err("name")} maxLength={100} autoFocus autoComplete="off" />
@@ -195,7 +187,7 @@ export function NewEvalDialog({
           error={err("dataset_id")}
         />
         <div className="mt-8 flex flex-col gap-16">
-          <Text variant="caption" tone="tertiary">
+          <Text as="h3" variant="body-lg" weight="semibold">
             {t("project.evals.candidates", "Candidates")}
           </Text>
           {candidates.map((c, i) => {
@@ -274,7 +266,7 @@ export function NewEvalDialog({
           {err("candidates") && <Text tone="danger">{err("candidates")}</Text>}
         </div>
         <div className="mt-8 flex flex-col gap-16">
-          <Text variant="caption" tone="tertiary">
+          <Text as="h3" variant="body-lg" weight="semibold">
             {t("project.evals.scorers", "Scorers")}
           </Text>
           {scorers.map((s, i) => (
@@ -287,13 +279,16 @@ export function NewEvalDialog({
                   value={s.type}
                   onValueChange={(v) => setScorer(i, { type: v as ScorerType })}
                 />
-                <Input
+                <NumberInput
+                  loneMark="decimal"
                   className="col-span-2 sm:col-span-1"
                   label={t("project.evals.threshold", "Passes at")}
-                  inputMode="decimal"
+                  hideStepper
+                  min="0"
+                  step="0.1"
                   placeholder={formatNumber(s.type === "judge" ? 0.5 : 1)}
                   value={s.threshold}
-                  onChange={(e) => setScorer(i, { threshold: e.target.value })}
+                  onValueChange={(threshold) => setScorer(i, { threshold })}
                   error={err(`scorers[${i}].threshold`)}
                 />
                 <Button
@@ -328,7 +323,7 @@ export function NewEvalDialog({
                   value={s.schema}
                   onChange={(e) => setScorer(i, { schema: e.target.value })}
                   error={err(`scorers[${i}].schema`)}
-                  spellCheck={false}
+                  mono
                 />
               )}
               {s.type === "judge" && (
@@ -368,12 +363,14 @@ export function NewEvalDialog({
             </Button>
           </div>
         </div>
-        <Input
+        <NumberInput
           label={t("project.evals.concurrency", "Calls at once")}
           description={t("project.evals.concurrencyHint", "From 1 to 16; more finishes sooner and reaches rate limits sooner.")}
-          inputMode="numeric"
+          integer
+          min="1"
+          max="16"
           value={concurrency}
-          onChange={(e) => setConcurrency(e.target.value)}
+          onValueChange={setConcurrency}
           error={err("concurrency")}
         />
         {body && !unknown && (

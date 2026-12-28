@@ -23,7 +23,8 @@ import { byBucket, totals } from "~/kaeso/usage-panels";
 import { keyLabel, serviceAccountName, useKeysById, useParties } from "~/features/project/keys/party";
 import { useOrgServiceAccounts } from "~/features/org/party";
 import { useById } from "~/kaeso/by-id";
-import { partyText } from "~/kaeso/party";
+import { partyText, userLabel } from "~/kaeso/party";
+import type { PartyAvatar } from "~/kaeso/party-avatar";
 import { forecast, forecastFrom, type Dimension } from "./metrics";
 import { changeQueries, useRowChanges, type Comparison, type RowChanges } from "./row-changes";
 import { fill, iso, useMinute } from "./timeline";
@@ -216,16 +217,16 @@ export function useOverview(scope: Scope, search: PeriodSearch, own?: GroupBy) {
     const unknown = orgMembers.failed(id) || !orgRights.has("members.view") ? t("orgHome.member", "Member") : t("orgHome.formerMember", "Former member");
     return { name: m ? m.user.name : unknown, waits: m === undefined };
   };
-  /** What an organization's row of a member shows beside the name: a person's picture, a service account's project, and the id of who is gone. */
-  const memberMore = (k: string): { picture?: { name: string; src: string | null | undefined }; beside?: string | undefined } => {
+  /** What a row of a member shows beside the name: its picture and, in an organization, a service account's project and the id of who is gone. */
+  const memberMore = (k: string): { picture?: Parameters<typeof PartyAvatar>[0]; beside?: string | undefined } => {
     const { kind, id } = partyOf(k);
-    if (project) return {};
+    if (project) return { picture: { kind, label: parties.label({ kind, id }) } };
     if (kind === "service_account") {
       const found = accounts.find(id);
-      return { beside: found ? projectOf(found.project_id)?.name : id };
+      return { picture: { kind, label: { name: found?.name ?? id } }, beside: found ? projectOf(found.project_id)?.name : id };
     }
     const m = orgMembers.find(id);
-    return m ? { picture: { name: m.user.name, src: m.user.avatar_url } } : { beside: id };
+    return m ? { picture: { kind, label: userLabel(m.user) } } : { beside: id };
   };
   const projectOf = (id: string) => projects.data?.find((p) => p.id === id);
   /** Names every row of a grouping, also those the page never drew, for its CSV. */

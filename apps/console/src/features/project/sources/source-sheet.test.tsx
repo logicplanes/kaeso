@@ -165,7 +165,7 @@ describe("SourceSheet", () => {
     const result = await screen.findByRole("dialog", { name: /Key rotated/ });
     await waitFor(() => expect(requests("GET", SOURCE).length).toBeGreaterThan(1));
     expect(within(result).getByRole("textbox", { name: "Key for Claude Code, Ada's laptop" })).toHaveTextContent(KEY);
-    expect(result).toHaveTextContent(`Authorization=Bearer ${KEY}`);
+    expect(result).toHaveTextContent("Authorization=Bearer sk-kso-src-NeWkEy…NeWk");
     expect(requests("POST", `${SOURCE}/rotate`)).toHaveLength(1);
     await user.keyboard("{Escape}");
     const question = await screen.findByRole("alertdialog", { name: "Did you copy the key?" });

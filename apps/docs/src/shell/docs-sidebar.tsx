@@ -48,7 +48,7 @@ export function StarCount({ stars }: { stars: number | null }) {
   return (
     stars !== null &&
     stars >= STARS_SHOWN_FROM && (
-      <Text variant="caption" tone="tertiary" tabular>
+      <Text variant="caption" tone="secondary" tabular>
         {formatNumber(stars, { notation: "compact", maximumFractionDigits: 1 })}
       </Text>
     )
@@ -129,7 +129,7 @@ function DocsList({ nav, stars, place }: DocsSidebarProps) {
   const current = localizedPath(place.page, locale);
   const around = [current, ...place.held.map((page) => localizedPath(page, locale))];
   return (
-    <Sidebar aria-label={t("site.navigation")} data-docs-nav="">
+    <Sidebar aria-label={t("site.navigation")}>
       <Sidebar.Brand href={homePath(locale)} label={t("site.home")}>
         <SearchButton />
         <Sidebar.CollapseToggle />
@@ -137,6 +137,8 @@ function DocsList({ nav, stars, place }: DocsSidebarProps) {
       <Sidebar.Content
         ref={list}
         data-docs-list=""
+        // It shows the page one is on by itself (`useKeptPlace`), and otherwise stays where the reader left it.
+        data-sidebar-list={undefined}
         onClickCapture={(e) => {
           const pressed = (e.target as Element).closest("a, button[aria-expanded]");
           const group = nav[[...e.currentTarget.children].findIndex((child) => child.contains(pressed))];

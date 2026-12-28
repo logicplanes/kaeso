@@ -97,7 +97,7 @@ export interface SidebarProviderProps {
   storageKey?: string | undefined;
   defaultRail?: boolean | undefined;
   shortcut?: boolean | undefined;
-  /** Hides the sidebar in windows narrower than this many pixels until the person shows or hides it themselves. */
+  /** Hides the sidebar in windows narrower than this many pixels until the person shows or hides it themselves. 0 keeps an app sidebar's panel beside the page in every window, for a sidebar that stands in a page as a picture of one. */
   hideBelow?: number | undefined;
 }
 
@@ -120,7 +120,7 @@ export function SidebarState({
   const [chosen, setCollapsedState] = useStoredState<boolean | null>(storageKey ? `${storageKey}:collapsed` : undefined, null);
   const narrow = useNarrow(hideBelow);
   const tight = useNarrow(DOCKS_FROM);
-  const overlaid = tight && railed;
+  const overlaid = tight && railed && hideBelow !== 0;
   const collapsed = overlaid || (chosen ?? narrow);
   const [peeked, setPeeked] = useState<{ area: string | undefined; held?: boolean | undefined } | null>(null);
   // Beside the page again, or hidden there as the person left it.
@@ -316,6 +316,19 @@ export function LazyMenu({
   );
 }
 LazyMenu.displayName = "SidebarMenu";
+
+/** A page's row, in both sidebars: its icon and the headings over it share one column. */
+export const SIDEBAR_ROW = "flex h-30 min-w-0 items-center gap-8 rounded-sidebar px-8 text-start text-body transition-control focus-ring-inset coarse:h-36";
+
+/** A page opened by its address, a link in a text or a search may have its row outside the list's view. */
+export function useShowsCurrent(row: React.RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    const list = active && row.current?.closest<HTMLElement>("[data-sidebar-list]");
+    if (!list || !row.current) return;
+    const [box, own] = [list.getBoundingClientRect(), row.current.getBoundingClientRect()];
+    if (own.top < box.top || own.bottom > box.bottom) list.scrollTop += own.top - box.top - (box.height - own.height) / 2;
+  }, [row, active]);
+}
 
 export function useCut(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
   const [cut, setCut] = useState(false);

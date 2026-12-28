@@ -16,6 +16,7 @@ import {
   ProviderBadge,
   RequestTimeline,
   Section,
+  ShareBar,
   Skeleton,
   StatusCode,
   Switch,
@@ -23,7 +24,6 @@ import {
   Tag,
   Text,
   Tooltip,
-  UsageBreakdown,
   icons,
 } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -136,7 +136,11 @@ export function LogBody({
         size="md"
         icon={icons.requestLog}
         title={t("logs.inspector.notFound", "This request doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("logs.inspector.back", "Back to requests")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("logs.inspector.back", "Back to requests")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={entry} title={t("logs.inspector.loadFailed", "Couldn't load this request.")} />
@@ -172,7 +176,14 @@ export function LogBody({
 
 function NoRight({ org, project }: { org: string; project: string }) {
   const needs = useNeedsRight(org, project);
-  return <Empty size="sm" title={t("logs.inspector.noContentRight", "You can't see request content")} description={needs("logs.content.view")} />;
+  return (
+    <Empty
+      size="compact"
+      className="mt-16"
+      title={t("logs.inspector.noContentRight", "You can't see request content")}
+      description={needs("logs.content.view")}
+    />
+  );
 }
 
 const known = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n);
@@ -191,26 +202,23 @@ const STATUS_OF_KIND: Record<string, readonly number[]> = {
 
 const restatesStatus = (kind: string, status: number) => !!STATUS_OF_KIND[kind]?.includes(status);
 
-// A phone leaves little room beside the labels, so a long value takes more lines there instead of losing its end.
-const WHOLE_ON_PHONE = "max-sm:whitespace-normal max-sm:wrap-anywhere";
-
-function Long({ children, mono }: { children: string; mono?: boolean }) {
+function Id({ children }: { children: string }) {
   return (
-    <Text truncate mono={mono} variant={mono ? "small" : "body"} className={WHOLE_ON_PHONE}>
+    <Text mono variant="small">
       {children}
     </Text>
   );
 }
 
 function Named({ name, id }: { name: string; id: string }) {
-  if (name === id) return <Long mono>{id}</Long>;
+  if (name === id) return <Id>{id}</Id>;
   return (
-    <span className="flex min-w-0 items-baseline gap-x-8 max-sm:flex-wrap">
-      <span className={`min-w-0 sm:shrink-0 ${WHOLE_ON_PHONE}`}>{name}</span>
-      <Text mono variant="small" tone="secondary" truncate className={`max-w-full ${WHOLE_ON_PHONE}`}>
+    <>
+      <span className="me-8">{name}</span>
+      <Text mono variant="small" tone="secondary" className="inline-block">
         {id}
       </Text>
-    </span>
+    </>
   );
 }
 
@@ -220,15 +228,15 @@ function ClientSessionSection({ session: c, onFilter }: { session: LogClientSess
   return (
     <Section title={t("logs.inspector.session", "Session")} spacing="none">
       <KeyValue
-        className="-my-8"
         items={[
           {
             label: t("logs.filter.session", "Session"),
             value: (
               <Filtered label={t("logs.inspector.onlySession", "Show only this session's requests")} onFilter={only({ client_session: c.id })}>
-                <Long mono>{c.id}</Long>
+                {c.id}
               </Filtered>
             ),
+            mono: true,
             copy: c.id,
           },
           ...(c.request_class ? [{ label: t("logs.filter.requestKind", "Request kind"), value: requestClassLabel(c.request_class) }] : []),
@@ -241,9 +249,10 @@ function ClientSessionSection({ session: c, onFilter }: { session: LogClientSess
                       label={t("logs.inspector.onlyUserPrompt", "Show only the requests of this user prompt")}
                       onFilter={only({ client_session: c.id, client_prompt: c.prompt_id })}
                     >
-                      <Long mono>{c.prompt_id}</Long>
+                      {c.prompt_id}
                     </Filtered>
                   ),
+                  mono: true,
                   copy: c.prompt_id,
                 },
               ]
@@ -270,9 +279,10 @@ function ClientSessionSection({ session: c, onFilter }: { session: LogClientSess
                       label={t("logs.inspector.onlyParentAgent", "Show only the requests of the agent that started it")}
                       onFilter={only({ client_session: c.id, client_agent: c.parent_agent_id })}
                     >
-                      <Long mono>{c.parent_agent_id}</Long>
+                      {c.parent_agent_id}
                     </Filtered>
                   ),
+                  mono: true,
                 },
               ]
             : []),
@@ -285,9 +295,9 @@ function ClientSessionSection({ session: c, onFilter }: { session: LogClientSess
 // A value with a button that narrows the list to the requests that share it.
 function Filtered({ children, label, onFilter }: { children: ReactNode; label: string; onFilter: () => void }) {
   return (
-    <span className="flex min-w-0 items-center gap-4">
-      <span className="flex min-w-0">{children}</span>
-      <Button size="xs" variant="ghost" icon={icons.filter} aria-label={label} onClick={onFilter} />
+    <span className="flex min-w-0 items-start gap-4">
+      <span className="min-w-0">{children}</span>
+      <Button size="xs" variant="ghost" icon={icons.filter} aria-label={label} onClick={onFilter} className="-my-2" />
     </span>
   );
 }
@@ -330,15 +340,8 @@ export function labelDetail(l: RouteLabelView): string {
     : t("logs.inspector.labelIn", "{model}, in {duration}", { model, duration });
 }
 
-function Opens({ href, children, mono }: { href: string | undefined; children: string; mono?: boolean }) {
-  const text = <Long {...(mono ? { mono } : {})}>{children}</Long>;
-  return href ? (
-    <Link href={href} className="flex min-w-0">
-      {text}
-    </Link>
-  ) : (
-    text
-  );
+function Opens({ href, children }: { href: string | undefined; children: string }) {
+  return href ? <Link href={href}>{children}</Link> : children;
 }
 
 function Overview({
@@ -388,7 +391,7 @@ function Overview({
   return (
     <div className="mt-24 flex flex-col gap-32">
       {e.source === "observed" && (
-        <Banner tone="info" title={t("logs.inspector.observed", "Observed, not routed")}>
+        <Banner title={t("logs.inspector.observed", "Observed, not routed")}>
           {t(
             "logs.inspector.observedHint",
             "{source} reported this request; it went straight to the provider, so Kaeso logged and counted it but couldn't route, limit or stop it.",
@@ -409,7 +412,6 @@ function Overview({
       {e.error_kind && (
         <Section title={t("logs.inspector.outcome", "Outcome")} spacing="none">
           <KeyValue
-            className="-my-8"
             items={[
               {
                 label: common.status(),
@@ -427,7 +429,6 @@ function Overview({
                         ? t("logs.inspector.messageFrom", "Message from {provider}", { provider: message.provider })
                         : t("logs.inspector.message", "Message"),
                       value: <CodeText text={message.text} />,
-                      wrap: true,
                     },
                   ]
                 : []),
@@ -499,47 +500,40 @@ function Overview({
         <Section title={t("logs.inspector.timing", "Timing")} spacing="none">
           <div className="flex flex-col gap-16">
             {known(e.ttfb_ms) && known(e.duration_ms) && <RequestTimeline ttfbMs={e.ttfb_ms} totalMs={e.duration_ms} className="w-full" />}
-            {timing.length > 0 && <KeyValue className="-my-8" items={timing} />}
+            {timing.length > 0 && <KeyValue items={timing} />}
           </div>
         </Section>
       )}
       <Section title={t("logs.inspector.route", "Route")} spacing="none">
         <KeyValue
-          className="-my-8"
           items={[
             {
               label: t("logs.inspector.format", "Format"),
               value:
-                !e.egress_dialect || e.ingress_dialect === e.egress_dialect ? (
-                  dialectLabel(e.ingress_dialect)
-                ) : (
-                  <Long>{`${dialectLabel(e.ingress_dialect)} → ${dialectLabel(e.egress_dialect)}`}</Long>
-                ),
+                !e.egress_dialect || e.ingress_dialect === e.egress_dialect
+                  ? dialectLabel(e.ingress_dialect)
+                  : `${dialectLabel(e.ingress_dialect)} → ${dialectLabel(e.egress_dialect)}`,
             },
             {
-              label:
-                e.requested_model === e.model
-                  ? common.model()
-                  : t("logs.inspector.modelRequestedAs", "Model, requested as {model}", { model: e.requested_model }),
-              value: e.model ? (
+              label: common.model(),
+              value: e.model && (
                 <Filtered label={t("logs.inspector.onlyModel", "Show only requests to this model")} onFilter={only({ model: e.model, provider: e.provider })}>
                   {targets.model ? (
-                    <Link href={targets.model} className="min-w-0">
+                    <Link href={targets.model}>
                       <Named name={name} id={e.model} />
                     </Link>
                   ) : (
                     <Named name={name} id={e.model} />
                   )}
                 </Filtered>
-              ) : (
-                "—"
               ),
             },
+            ...(e.requested_model === e.model ? [] : [{ label: t("logs.inspector.requestedAs", "Requested as"), value: e.requested_model, mono: true }]),
             {
               label: common.provider(),
-              value: e.provider ? <ProviderBadge provider={e.provider} name={providers.name(e.provider)} withName size="sm" /> : "—",
+              value: e.provider && <ProviderBadge provider={e.provider} name={providers.name(e.provider)} withName size="sm" />,
             },
-            ...(e.reasoning_effort ? [{ label: t("logs.param.reasoningEffort", "Reasoning effort"), value: <Long mono>{e.reasoning_effort}</Long> }] : []),
+            ...(e.reasoning_effort ? [{ label: t("logs.param.reasoningEffort", "Reasoning effort"), value: e.reasoning_effort, mono: true }] : []),
             ...(e.media
               ? [
                   {
@@ -563,11 +557,10 @@ function Overview({
                     label: t("logs.inspector.alias", "Alias"),
                     value: (
                       <Filtered label={t("logs.inspector.onlyAlias", "Show only requests to this alias")} onFilter={only({ alias: e.alias })}>
-                        <Opens href={targets.alias} mono>
-                          {e.alias}
-                        </Opens>
+                        <Opens href={targets.alias}>{e.alias}</Opens>
                       </Filtered>
                     ),
+                    mono: true,
                   },
                 ]
               : []),
@@ -580,13 +573,13 @@ function Overview({
               value: (
                 <span className="flex min-w-0 flex-col gap-4">
                   <Filtered label={t("logs.inspector.onlyLabel", "Show only requests with this label")} onFilter={only({ route_label: l.label })}>
-                    {l.label === ELSE ? <Long>{t("logs.routeLabel.else", "Else")}</Long> : <Long mono>{l.label}</Long>}
+                    {l.label === ELSE ? t("logs.routeLabel.else", "Else") : <Id>{l.label}</Id>}
                   </Filtered>
                   <Text variant="small" tone="secondary">
                     {labelDetail(l)}
                   </Text>
                   {l.request_id && (
-                    <Link href={targets.log(l.request_id)} className="flex min-w-0">
+                    <Link href={targets.log(l.request_id)}>
                       <Text variant="small">{t("logs.inspector.openDecision", "Open the decision request")}</Text>
                     </Link>
                   )}
@@ -602,11 +595,12 @@ function Overview({
                         label={t("logs.inspector.onlyPrompt", "Show only requests with this prompt version")}
                         onFilter={only({ prompt: e.prompt.id, prompt_version: e.prompt.version })}
                       >
-                        <Opens href={targets.prompt} mono>
+                        <Opens href={targets.prompt}>
                           {t("logs.inspector.promptVersion", "{name} v{version}", { name: e.prompt.name, version: e.prompt.version })}
                         </Opens>
                       </Filtered>
                     ),
+                    mono: true,
                   },
                 ]
               : []),
@@ -614,7 +608,8 @@ function Overview({
               ? [
                   {
                     label: t("logs.inspector.line", "Model line"),
-                    value: <Long mono>{e.line}</Long>,
+                    value: e.line,
+                    mono: true,
                   },
                 ]
               : []),
@@ -628,7 +623,7 @@ function Overview({
                           <span key={`${i}-${f.catalogue_model_id}`} className="flex min-w-0 flex-col">
                             <span className="flex min-w-0 items-center gap-8">
                               <StatusCode code={f.status} />
-                              <Long mono>{f.model}</Long>
+                              <Id>{f.model}</Id>
                             </span>
                             <Text variant="small" tone="secondary">
                               {f.skipped
@@ -677,7 +672,8 @@ function Overview({
               : []),
             {
               label: t("logs.inspector.upstreamRequest", "Upstream request"),
-              value: e.upstream_request_id ? <Long mono>{e.upstream_request_id}</Long> : "—",
+              value: e.upstream_request_id,
+              mono: true,
               ...(e.upstream_request_id ? { copy: e.upstream_request_id } : {}),
             },
           ]}
@@ -685,7 +681,6 @@ function Overview({
       </Section>
       <Section title={t("logs.inspector.sentBy", "Sent by")} spacing="none">
         <KeyValue
-          className="-my-8"
           items={[
             {
               label: e.principal_kind === "service_account" ? t("logs.inspector.serviceAccount", "Service account") : t("logs.filter.member", "Member"),
@@ -702,7 +697,7 @@ function Overview({
               label: t("logs.filter.group", "Group"),
               value: (
                 <Filtered label={t("logs.inspector.onlyGroup", "Show only requests from this group")} onFilter={only({ group: g })}>
-                  <Long>{groupNames.name(g)}</Long>
+                  {groupNames.name(g)}
                 </Filtered>
               ),
             })),
@@ -712,7 +707,7 @@ function Overview({
                   value: (
                     <Filtered label={t("logs.inspector.onlySource", "Show only requests this source reported")} onFilter={only({ source_id: e.source_id })}>
                       {targets.source ? (
-                        <Link href={targets.source} className="flex min-w-0">
+                        <Link href={targets.source}>
                           <ReportedBy source={sources.source(e.source_id)} />
                         </Link>
                       ) : (
@@ -741,15 +736,13 @@ function Overview({
                         }
                       : {
                           label: t("logs.column.key", "Key"),
-                          value: e.key_id ? (
+                          value: e.key_id && (
                             <Filtered label={t("logs.inspector.onlyKey", "Show only requests with this key")} onFilter={only({ key: e.key_id })}>
                               <Opens href={targets.key}>{keyName(e.key_id)}</Opens>
                             </Filtered>
-                          ) : (
-                            "—"
                           ),
                         },
-            { label: t("logs.inspector.clientIp", "Client IP"), value: <Long mono>{e.client_ip}</Long> },
+            { label: t("logs.inspector.clientIp", "Client IP"), value: e.client_ip, mono: true },
             ...(e.client
               ? [
                   {
@@ -774,9 +767,10 @@ function Overview({
                         label={t("logs.inspector.onlyRepository", "Show only requests from this repository")}
                         onFilter={only({ repository: e.repository })}
                       >
-                        <Long mono>{e.repository}</Long>
+                        {e.repository}
                       </Filtered>
                     ),
+                    mono: true,
                     copy: e.repository,
                   },
                 ]
@@ -787,25 +781,25 @@ function Overview({
                     label: t("logs.inspector.branch", "Branch"),
                     value: (
                       <Filtered label={t("logs.inspector.onlyBranch", "Show only requests from this branch")} onFilter={only({ branch: e.branch })}>
-                        <Long mono>{e.branch}</Long>
+                        {e.branch}
                       </Filtered>
                     ),
+                    mono: true,
                     copy: e.branch,
                   },
                 ]
               : []),
             {
               label: t("logs.column.userAgent", "User agent"),
-              value: e.user_agent ? <Named name={describeUserAgent(e.user_agent)} id={e.user_agent} /> : "—",
+              value: e.user_agent && <Named name={describeUserAgent(e.user_agent)} id={e.user_agent} />,
               ...(e.user_agent ? { copy: e.user_agent } : {}),
             },
             ...(e.tags.length
               ? [
                   {
                     label: t("logs.inspector.tags", "Tags"),
-                    span: "row" as const,
                     value: (
-                      <span className="flex flex-wrap gap-4">
+                      <span className="-my-2 flex flex-wrap gap-4 coarse:gap-y-12">
                         {e.tags.map((tag) => (
                           <Tag key={tag} size="sm" onClick={only({ tag })} aria-label={t("logs.inspector.onlyTag", "Show only requests tagged {tag}", { tag })}>
                             {tag}
@@ -824,7 +818,6 @@ function Overview({
       {e.guardrails.length > 0 && (
         <Section title={t("logs.inspector.guardrails", "Guardrails")} spacing="none">
           <KeyValue
-            className="-my-8"
             items={e.guardrails.map((g) => ({
               label: g.name,
               value: (
@@ -864,7 +857,6 @@ function Overview({
       {sp && (
         <Section title={t("logs.inspector.stream", "Stream")} spacing="none">
           <KeyValue
-            className="-my-8"
             items={[
               { label: t("logs.inspector.events", "Events"), value: formatNumber(sp.events) },
               { label: t("logs.inspector.bytesSent", "Bytes sent"), value: formatBytes(sp.bytes) },
@@ -903,7 +895,7 @@ function Overview({
                 />
               </Text>
             )}
-            <UsageBreakdown
+            <ShareBar
               tokens={
                 embeddings
                   ? { input: u.input_tokens }
@@ -916,7 +908,7 @@ function Overview({
                     }
               }
             />
-            {caching.length > 0 && <KeyValue className="-my-8" items={caching} />}
+            {caching.length > 0 && <KeyValue items={caching} />}
           </div>
         </Section>
       )}
@@ -944,7 +936,7 @@ function RequestTab({ e, Conversation, Decision }: { e: LogEntryView; Conversati
   const readable = useMemo(() => forReading(body), [body]);
   const modelApi = useModelApiOrigin();
   const curl = useMemo(() => curlCommand(e, modelApi), [e, modelApi]);
-  if (!e.content) return <NotLogged observed={e.source === "observed"} />;
+  if (!e.content) return <NotLogged observed={e.source === "observed"} className="mt-16" />;
   const embeddings = embeddingsView(e.ingress_dialect, body);
   const decision = decisionView(e.ingress_dialect, body);
   const mapped = !!(view || embeddings || decision);
@@ -1003,7 +995,7 @@ function RequestTab({ e, Conversation, Decision }: { e: LogEntryView; Conversati
             )}
             {view.params.length > 0 && (
               <Section title={t("logs.inspector.parameters", "Parameters")} spacing="none">
-                <KeyValue className="-my-8" items={view.params.map((p) => ({ label: p.label, value: <Long mono>{p.value}</Long> }))} />
+                <KeyValue items={view.params.map((p) => ({ label: p.label, value: p.value, mono: true }))} />
               </Section>
             )}
           </>
@@ -1075,31 +1067,29 @@ function ReplyTab({ e, Conversation, Answers }: { e: LogEntryView; Conversation:
   const view = useMemo(() => replyView(reply), [reply]);
   const media = useMemo(() => collectMedia(reply), [reply]);
   const readable = useMemo(() => forReading(reply), [reply]);
-  if (!e.content) return <NotLogged observed={e.source === "observed"} />;
+  if (!e.content) return <NotLogged observed={e.source === "observed"} className="mt-16" />;
   if (isEmbedding(e)) {
     return (
-      <div className="mt-24">
-        <Empty
-          size="sm"
-          title={t("logs.inspector.noVectors", "Vectors aren't kept")}
-          description={t("logs.inspector.noVectorsHint", "Embedding replies are numbers only; the log keeps their usage, not the vectors.")}
-        />
-      </div>
+      <Empty
+        size="compact"
+        className="mt-16"
+        title={t("logs.inspector.noVectors", "Vectors aren't kept")}
+        description={t("logs.inspector.noVectorsHint", "Embedding replies are numbers only; the log keeps their usage, not the vectors.")}
+      />
     );
   }
   if (reply === null || reply === undefined) {
     return (
-      <div className="mt-24">
-        <Empty
-          size="sm"
-          title={t("logs.inspector.noReply", "No reply")}
-          description={
-            e.error_kind
-              ? t("logs.inspector.failedBeforeReply", "The request failed before a reply arrived.")
-              : t("logs.inspector.noReplyStored", "No reply was stored for this request.")
-          }
-        />
-      </div>
+      <Empty
+        size="compact"
+        className="mt-16"
+        title={t("logs.inspector.noReply", "No reply")}
+        description={
+          e.error_kind
+            ? t("logs.inspector.failedBeforeReply", "The request failed before a reply arrived.")
+            : t("logs.inspector.noReplyStored", "No reply was stored for this request.")
+        }
+      />
     );
   }
   const decided = decisionAnswers(reply);
@@ -1119,11 +1109,7 @@ function ReplyTab({ e, Conversation, Answers }: { e: LogEntryView; Conversation:
   return (
     <div className="mt-24 flex flex-col gap-24">
       <TabHeader control={view && <Switch size="sm" label={t("logs.inspector.showRaw", "Show raw")} checked={raw} onCheckedChange={setRaw} />}>
-        {view && (
-          <Tag size="sm" className="shrink-0">
-            {e.error_kind ? t("logs.inspector.incomplete", "Incomplete") : view.stop}
-          </Tag>
-        )}
+        {view && <Badge>{e.error_kind ? t("logs.inspector.incomplete", "Incomplete") : view.stop}</Badge>}
         <Text variant="small" tone="secondary">
           {e.stream
             ? e.error_kind

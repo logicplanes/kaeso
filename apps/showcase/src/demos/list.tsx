@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   List,
   Avatar,
   Badge,
   Button,
   Empty,
+  Icon,
   InsetContent,
+  Meter,
   PortalContainer,
   SelectionAction,
   icons,
@@ -13,7 +15,7 @@ import {
   type ListItemData,
 } from "@logicplanes/kaeso-ui";
 import { useFormatters } from "@logicplanes/kaeso-ui/i18n";
-import { keys, members, NOW } from "~/fixtures/kaeso";
+import { keys, members, models, NOW } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
 function LastUsed({ at }: { at: string | Date }) {
@@ -21,6 +23,13 @@ function LastUsed({ at }: { at: string | Date }) {
   return <>{formatRelative(at, NOW, { utc: true })}</>;
 }
 
+const keyRows: ListItemData[] = keys.map((k) => ({
+  id: k.id,
+  title: k.name,
+  subtitle: <span className="mono text-small">{k.redacted}</span>,
+  meta: <span className="text-small text-fg-secondary">{k.access === "platform" ? "Platform" : "Inference"}</span>,
+  date: <LastUsed at={k.lastUsed} />,
+}));
 const groups: ListGroup[] = (["active", "disabled", "expired"] as const).map((state) => ({
   id: state,
   title: state[0]!.toUpperCase() + state.slice(1),
@@ -29,18 +38,9 @@ const groups: ListGroup[] = (["active", "disabled", "expired"] as const).map((st
   items: keys
     .filter((k) => k.state === state)
     .map((k) => ({
-      id: k.id,
-      title: k.name,
-      subtitle: <span className="mono text-small">{k.redacted}</span>,
-      meta: <span className="text-small text-fg-secondary">{k.access === "platform" ? "Platform" : "Inference"}</span>,
-      date: <LastUsed at={k.lastUsed} />,
+      ...keyRows.find((row) => row.id === k.id)!,
       avatar: <Avatar name={k.owner} size={20} decorative />,
-      actions: (
-        <>
-          <Button variant="ghost" icon={icons.copy} aria-label="Copy key id" size="xs" />
-          <Button variant="ghost" icon={icons.more} aria-label="More" size="xs" />
-        </>
-      ),
+      actions: <Button variant="ghost" icon={icons.copy} aria-label="Copy key id" size="xs" />,
     })),
 }));
 
@@ -69,10 +69,29 @@ export const meta = {
     "While loading, the grid is aria-busy and shows rows shaped like items.",
     "Lists over 100 rows are virtualized.",
   ],
+  instead: [
+    { when: "Figures one compares column by column", use: "data-table" },
+    { when: "Settings one changes in place", use: "settings-group" },
+    { when: "The facts about one thing", use: "key-value" },
+    { when: "One to pick in a form", use: "select" },
+  ],
 };
 export const examples = [
   { id: "keys", title: "Keys by state", fn: "Keys" },
-  { id: "settings", title: "In a settings column", fn: "InSettings" },
+  { id: "limits", title: "Limits", fn: "Limits", description: "What a row has to say at its end can be more than words: here, how much of a limit is used." },
+];
+export const kinds = [
+  { name: "With headings", says: "where the figures at the end don't explain themselves", fn: "WithHeadings", wide: true },
+  { name: "Rows of two lines", says: "for people, servers and events", fn: "TwoLines", wide: true },
+  { name: "Close rows", says: "in a sheet, for what belongs to one thing", fn: "Close", wide: true },
+  { name: "In a card", says: "on a page of settings", fn: "InSettings", wide: true },
+];
+export const conditions = [
+  { name: "Selecting", fn: "Selecting", wide: true },
+  { name: "Off", fn: "Off", wide: true },
+  { name: "Loading", fn: "Loading", wide: true },
+  { name: "Empty", fn: "Nothing", wide: true },
+  { name: "More to load", fn: "More", wide: true },
 ];
 
 function Column({ width = "w-760", children }: { width?: string; children: ReactNode }) {
@@ -102,14 +121,133 @@ const memberRows: ListItemData[] = members.map((m) => ({
   id: m.id,
   title: m.name,
   subtitle: m.email,
-  leading: <Avatar name={m.name} size={20} decorative />,
+  leading: <Avatar name={m.name} size={32} decorative />,
   meta: <Badge>{m.preset}</Badge>,
 }));
 export function InSettings() {
   return (
-    <Column>
-      <List aria-label="Members" items={memberRows} />
-    </Column>
+    <div className="w-full">
+      <InsetContent>
+        <List aria-label="Invitations" items={invitations} />
+      </InsetContent>
+    </div>
+  );
+}
+const limits: ListGroup[] = [
+  {
+    id: "project",
+    title: "Project",
+    items: [
+      {
+        id: "l1",
+        title: "Spend budget",
+        subtitle: "Per month",
+        glyph: <Icon icon={icons.budget} size="sm" />,
+        meta: <Used value={0.64} says="$321.00 of $500.00" />,
+      },
+      { id: "l2", title: "Request rate", subtitle: "Per minute", glyph: <Icon icon={icons.limit} size="sm" />, meta: <Used value={0.09} says="54 of 600" /> },
+    ],
+  },
+  {
+    id: "keys",
+    title: "Keys",
+    items: [
+      {
+        id: "l3",
+        title: "ci-runner",
+        subtitle: "Tokens per day",
+        glyph: <Icon icon={icons.limit} size="sm" />,
+        meta: <Used value={0.86} says="430K of 500K" />,
+      },
+    ],
+  },
+];
+function Used({ value, says }: { value: number; says: string }) {
+  return (
+    <span className="flex items-center gap-8 text-small text-fg-secondary tabular">
+      {says}
+      <Meter className="w-120" aria-label={says} value={value} />
+    </span>
+  );
+}
+export function Limits() {
+  return (
+    <div className="w-full">
+      <List aria-label="Limits" stackOnPhone groups={limits} onOpen={() => undefined} />
+    </div>
+  );
+}
+export function WithHeadings() {
+  return (
+    <div className="w-full">
+      <List
+        aria-label="Models"
+        headings={{ title: "Model", date: "Price per 1M", phone: "Price per 1M" }}
+        onOpen={() => undefined}
+        items={models.slice(0, 3).map((m) => ({
+          id: m.id,
+          title: m.name,
+          subtitle: <span className="mono text-small">{m.model}</span>,
+          date: `$${m.input} / $${m.output}`,
+        }))}
+      />
+    </div>
+  );
+}
+export function TwoLines() {
+  return (
+    <div className="w-full">
+      <List aria-label="Members" density="comfortable" items={memberRows.slice(0, 3)} onOpen={() => undefined} />
+    </div>
+  );
+}
+export function Close() {
+  return (
+    <div className="w-full">
+      <List aria-label="Keys of Ada Okafor" density="compact" items={keyRows.slice(0, 3)} />
+    </div>
+  );
+}
+export function Selecting() {
+  const [selected, setSelected] = useState(new Set([keyRows[1]!.id]));
+  return (
+    <div className="w-full">
+      <List aria-label="Keys" items={keyRows.slice(0, 3)} selectable selected={selected} onSelectedChange={setSelected} selectionBar={false} />
+    </div>
+  );
+}
+export function Off() {
+  return (
+    <div className="w-full">
+      <List aria-label="Keys" items={keyRows.slice(0, 2).map((k, i) => ({ ...k, disabled: i === 1 }))} onOpen={() => undefined} />
+    </div>
+  );
+}
+export function Loading() {
+  return (
+    <div className="w-full">
+      <List aria-label="Keys" items={[]} loading ghost={{ meta: 1 }} />
+    </div>
+  );
+}
+export function Nothing() {
+  return (
+    <div className="w-full">
+      <List
+        aria-label="Keys"
+        items={[]}
+        ghost={{ meta: 1 }}
+        empty={<Empty title="No keys yet" description="Apps send a key with every request." actions={<Button leadingIcon={icons.add}>Create key</Button>} />}
+      />
+    </div>
+  );
+}
+export function More() {
+  const [n, setN] = useState(2);
+  return (
+    <div className="w-full">
+      <List aria-label="Keys" items={keyRows.slice(0, n)} hasMore={n < keyRows.length} onLoadMore={() => setN((x) => x + 2)} />
+    </div>
   );
 }
 export function Keys() {
@@ -118,6 +256,7 @@ export function Keys() {
       <List
         aria-label="Keys"
         groups={groups}
+        onOpen={() => undefined}
         selectable
         selectionActions={
           <>
@@ -164,6 +303,7 @@ function RowStates({ prefix }: { prefix: string }) {
           <List
             aria-label={s.label}
             items={s.disabled ? one.map((i) => ({ ...i, disabled: true })) : one}
+            onOpen={() => undefined}
             selectable
             selectionBar={false}
             {...(s.force ? { "data-force-row": s.force } : {})}
@@ -175,6 +315,7 @@ function RowStates({ prefix }: { prefix: string }) {
           <List
             aria-label={s.label}
             items={one}
+            onOpen={() => undefined}
             selectable
             selectionBar={false}
             selected={new Set([firstId])}
@@ -222,7 +363,7 @@ export function States() {
             headings={{ title: "Model", meta: "Price per 1M", date: "Released" }}
             items={[
               { id: "m_1", title: "Claude Haiku 5.5", meta: "$0.10 / $0.50", date: "Oct 2026" },
-              { id: "m_2", title: "GPT-6 Sol", meta: "$2 / $10", date: "Sep 2026" },
+              { id: "m_2", title: "GPT-6.2 Sol", meta: "$2 / $10", date: "Sep 2026" },
             ]}
           />
         </div>
@@ -268,8 +409,8 @@ export function States() {
             density="compact"
             idWidth={120}
             items={[
-              { id: "a", title: "checkout-default", displayId: "gpt-5-mini", children: [{ id: "b", title: "Fallback", displayId: "claude-haiku-4-5" }] },
-              { id: "c", title: "support-triage", displayId: "claude-sonnet-4-5", disabled: true, date: "Paused" },
+              { id: "a", title: "checkout-default", displayId: "gpt-6-luna", children: [{ id: "b", title: "Fallback", displayId: "claude-haiku-5-5" }] },
+              { id: "c", title: "support-triage", displayId: "claude-sonnet-5-6", disabled: true, date: "Paused" },
             ]}
           />
           <InsetContent>
@@ -279,7 +420,7 @@ export function States() {
               items={[
                 {
                   id: "m",
-                  title: "Claude Sonnet 4.5",
+                  title: "Claude Sonnet 5.6",
                   subtitle:
                     "Anthropic's balanced model for agents and coding. Supports tools, vision, PDFs and extended reasoning with up to 64,000 output tokens.",
                 },

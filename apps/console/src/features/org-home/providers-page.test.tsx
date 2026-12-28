@@ -22,6 +22,8 @@ const CREDENTIALS = "orgs/:org/credentials";
 const production = credential({ projects: [{ id: PROJECT, name: "Checkout assistant", priority: 1, weight: 1 }] });
 const staging = credential({ id: "cred_staging", name: "Staging", is_default: false, created_at: "2026-10-01T12:00:00Z" });
 
+const named = (...names: string[]) => names.map((name, i) => ({ id: `${OTHER_PROJECT}${i || ""}`, name, priority: 1, weight: 1 }));
+
 function keys(list: CredentialView[]) {
   on("GET", CREDENTIALS, { data: list });
 }
@@ -793,17 +795,17 @@ describe("organization providers", () => {
     expect(within(dialog).getByText("Also uses OpenAI production")).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: /Gone project/ })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: /Support triage/ })).not.toBeChecked();
-    expect(within(dialog).queryByRole("textbox", { name: /^(Priority|Weight) in/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("spinbutton", { name: /^(Priority|Weight) in/ })).not.toBeInTheDocument();
     await user.click(checkout);
     expect(within(dialog).getByText(/^Keys with priority 1 are used first/)).toBeInTheDocument();
-    const priority = within(dialog).getByRole("textbox", { name: "Priority in Checkout assistant" });
+    const priority = within(dialog).getByRole("spinbutton", { name: "Priority in Checkout assistant" });
     expect(priority).toHaveValue("1");
     await user.clear(priority);
     await user.type(priority, "101");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Assign" }), "Give each priority and weight from 1 to 100");
     await user.clear(priority);
     await user.type(priority, "2");
-    const weight = within(dialog).getByRole("textbox", { name: "Weight in Checkout assistant" });
+    const weight = within(dialog).getByRole("spinbutton", { name: "Weight in Checkout assistant" });
     expect(weight).toHaveValue("1");
     await user.clear(weight);
     await hoverReason(user, within(dialog).getByRole("button", { name: "Assign" }), "Give each priority and weight from 1 to 100");
@@ -822,8 +824,8 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
     const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
-    expect(within(dialog).getByRole("textbox", { name: "Priority in Checkout assistant" })).toHaveValue("3");
-    expect(within(dialog).getByRole("textbox", { name: "Weight in Checkout assistant" })).toHaveValue("20");
+    expect(within(dialog).getByRole("spinbutton", { name: "Priority in Checkout assistant" })).toHaveValue("3");
+    expect(within(dialog).getByRole("spinbutton", { name: "Weight in Checkout assistant" })).toHaveValue("20");
     await user.click(within(dialog).getByRole("button", { name: "Assign" }));
     await waitFor(() =>
       expect(requests("PUT", "orgs/:org/credentials/:credential/projects").map((r) => r.body)).toEqual([
@@ -838,13 +840,13 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
     const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
-    const priority = within(dialog).getByRole("textbox", { name: "Priority in Checkout assistant" });
+    const priority = within(dialog).getByRole("spinbutton", { name: "Priority in Checkout assistant" });
     await user.clear(priority);
     await user.type(priority, "2");
     await user.keyboard("{Escape}");
     await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name: "Go back" }));
     expect(
-      within(await screen.findByRole("dialog", { name: "Assign to projects" })).getByRole("textbox", { name: "Priority in Checkout assistant" }),
+      within(await screen.findByRole("dialog", { name: "Assign to projects" })).getByRole("spinbutton", { name: "Priority in Checkout assistant" }),
     ).toHaveValue("2");
   });
 
@@ -1104,7 +1106,8 @@ describe("organization providers", () => {
       signedIn();
       keys([
         production,
-        { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 }] },
+        { ...staging, projects: named("Support triage") },
+        { ...staging, id: "cred_shared", name: "Shared", projects: named("Alpha", "Beta", "Support triage") },
         credential({ id: "cred_refused", name: "Evals", is_default: false, refused_at: "2026-10-14T11:00:00Z" }),
       ]);
       const { user } = await renderApp(PATH);
@@ -1130,28 +1133,31 @@ describe("organization providers", () => {
       expect(within(await row("OpenAI production")).getAllByText("Default", { exact: true })).toHaveLength(1);
       act(() => showTooltipsAtOnce(true));
       try {
-        await user.hover(within(await table()).getByText(wholeText("Projects: Support triage · Last used: Never · Added: Ada Okafor (you), 1 Oct 2026")));
-        expect(await screen.findAllByText("Support triage", { exact: true })).not.toHaveLength(0);
+        // Two names have room; the third is only counted, so the whole line stands in a tooltip, by keyboard too.
+        const counted = within(await table()).getByText(wholeText("Projects: Alpha, Beta and 1 more · Last used: Never · Added: Ada Okafor (you), 1 Oct 2026"));
+        expect(counted).toHaveAttribute("tabindex", "0");
+        expect(line).not.toHaveAttribute("tabindex");
+        await user.hover(counted);
+        expect(await screen.findByRole("tooltip")).toHaveTextContent(
+          "Projects: Alpha, Beta, Support triage · Last used: Never · Added: Ada Okafor (you), 1 Oct 2026",
+        );
       } finally {
         act(() => showTooltipsAtOnce(false));
       }
     });
 
-    it("shows a tooltip only for keys with assigned projects", async () => {
+    it("names every project in a tooltip only where the column counts some of them", async () => {
       signedIn();
-      keys([credential({ projects: [] }), { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 }] }]);
+      keys([credential({ projects: named("Alpha", "Beta", "Support triage") }), { ...staging, projects: named("Support triage") }]);
       const { user } = await renderApp(PATH);
       await row("Staging");
       act(() => showTooltipsAtOnce(true));
       try {
-        await user.hover(within(await table()).getByText("Every unassigned project"));
         await user.hover(within(await table()).getByText("Support triage"));
-        await waitFor(() => expect(screen.getAllByText("Support triage", { exact: true }).length).toBeGreaterThan(1));
-        expect(screen.getByRole("tooltip")).toHaveTextContent("Support triage");
-        await user.unhover(within(await table()).getByText("Support triage"));
-        await user.hover(within(await table()).getByText("Every unassigned project"));
-        expect(screen.getAllByText("Every unassigned project", { exact: true })).toHaveLength(1);
-        expect(screen.queryAllByRole("tooltip").filter((tip) => tip.textContent?.includes("Every unassigned project"))).toHaveLength(0);
+        await user.hover(within(await table()).getByText(/^Alpha, Beta and 1 more/));
+        expect(await screen.findByRole("tooltip")).toHaveTextContent("Alpha, Beta, Support triage");
+        await user.hover(within(await table()).getByText("Support triage"));
+        await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
       } finally {
         act(() => showTooltipsAtOnce(false));
       }

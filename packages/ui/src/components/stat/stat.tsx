@@ -21,6 +21,7 @@ import { Skeleton } from "../skeleton/skeleton.js";
 import { TruncatedText } from "../text/truncated.js";
 import { useUiText } from "../../i18n/context.js";
 
+/** @deprecated The next minor release removes it with `Stat`; a `Readout` has `KAESO_READOUT_VARIANTS`. */
 export const KAESO_STAT_VARIANTS = {
   variant: {
     plain: { classes: "", description: "A number with its unit and change, in a row of numbers (default)" },
@@ -34,8 +35,10 @@ export const KAESO_STAT_VARIANTS = {
     sm: { classes: "text-title", description: "20/26 for dense rows" },
   },
 } as const;
+/** @deprecated The next minor release removes it with `Stat`; a `Readout` has `KAESO_READOUT_DEFAULT_VARIANTS`. */
 export const KAESO_STAT_DEFAULT_VARIANTS = { variant: "plain", size: "md" } as const;
 
+/** @deprecated The next minor release removes it with `Stat`; use `ReadoutProps`. */
 export interface StatProps {
   value: ReactNode;
   variant?: keyof typeof KAESO_STAT_VARIANTS.variant | undefined;
@@ -51,6 +54,7 @@ export interface StatProps {
   className?: string | undefined;
 }
 
+/** @deprecated The next minor release removes it; a `Readout` in a `DashboardCell` shows a figure with its change, `MetricTabs` several over the chart they pick. */
 export const Stat = forwardRef<HTMLDivElement, StatProps>(function Stat(props, ref) {
   return props.variant === "tile" ? <StatTile ref={ref} {...props} /> : <PlainStat ref={ref} {...props} />;
 });
@@ -169,6 +173,7 @@ export function statGridFit(needs: number[], width: number, wide: boolean): { st
   return { step: single >= 0 ? single : STAT_VALUE_STEPS.length - 1, single: true, two: false };
 }
 
+/** @deprecated The next minor release removes it with `StatGroup`. */
 export const KAESO_STAT_GROUP_VARIANTS = {
   variant: {
     grid: {
@@ -178,8 +183,10 @@ export const KAESO_STAT_GROUP_VARIANTS = {
     row: { classes: "flex flex-wrap items-baseline gap-x-48 gap-y-16", description: "Plain numbers in a row that wraps" },
   },
 } as const;
+/** @deprecated The next minor release removes it with `StatGroup`. */
 export const KAESO_STAT_GROUP_DEFAULT_VARIANTS = { variant: "grid" } as const;
 
+/** @deprecated The next minor release removes it with `StatGroup`. */
 export interface StatGroupProps {
   children: ReactNode;
   variant?: keyof typeof KAESO_STAT_GROUP_VARIANTS.variant | undefined;
@@ -187,6 +194,7 @@ export interface StatGroupProps {
   className?: string | undefined;
 }
 
+/** @deprecated The next minor release removes it; a `Dashboard` with a `DashboardCell` for each figure stands them side by side. */
 export const StatGroup = forwardRef<HTMLDivElement, StatGroupProps>(function StatGroup({ variant = "grid", children, className, ...props }, ref) {
   if (variant === "row") {
     return (

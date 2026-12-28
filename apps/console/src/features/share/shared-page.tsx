@@ -7,7 +7,6 @@ import {
   CellInset,
   Dashboard,
   DashboardCell,
-  Heading,
   Legend,
   Link,
   Meter,
@@ -97,7 +96,7 @@ export function SharedPage({ token }: { token: string }) {
   if (view.isPending) {
     return (
       <Frame>
-        <Skeleton className="w-320" />
+        <Skeleton shape="line" className="my-10 w-320 max-w-full" />
         <Skeleton announce lines={4} />
       </Frame>
     );
@@ -153,24 +152,22 @@ function SharedBody({ v }: { v: SharedView }) {
     <Frame>
       <header className="flex flex-col gap-8">
         <div className="flex items-baseline gap-8">
-          <Heading level={1} className="min-w-0">
+          <Text as="h1" variant="title-sm" className="min-w-0">
             {v.title}
-          </Heading>
-          <Badge tone="outline" className="shrink-0">
-            {v.live ? t("kaeso.share.liveBadge", "Live") : t("kaeso.share.snapshotBadge", "Snapshot")}
-          </Badge>
+          </Text>
+          <Badge>{v.live ? t("kaeso.share.liveBadge", "Live") : t("kaeso.share.snapshotBadge", "Snapshot")}</Badge>
         </div>
         <Text tone="secondary">{subtitle(v)}</Text>
       </header>
       {v.kind === "budget" ? <Budgets v={v} /> : <Usage v={v} />}
       <footer className="flex flex-wrap items-baseline justify-between gap-x-16 gap-y-8">
-        <Text variant="caption" tone="tertiary">
+        <Text variant="small" tone="secondary">
           {v.expires_at
             ? t("kaeso.share.readOnlyUntil", "A read-only view shared from Kaeso, until {date}.", { date: formatDate(v.expires_at) })
             : t("kaeso.share.readOnly", "A read-only view shared from Kaeso.")}
         </Text>
         {v.made_with_kaeso && (
-          <Text variant="caption" tone="secondary">
+          <Text variant="small" tone="secondary">
             <Link href="https://kaeso.app" variant="action" target="_blank" rel="noopener noreferrer">
               {t("kaeso.share.madeWith", "Made with Kaeso")}
             </Link>
@@ -344,16 +341,19 @@ function Budgets({ v }: { v: SharedView }) {
         const amount = Number(l.amount);
         const ahead = forecast(l, now);
         const use = limitUse(l, (values) => t("kaeso.share.usedOf", "{used} of {amount}", values), CENTS);
+        const title = `${limitName(l)} · ${limitKindLabel(l.kind, l.measure)}`;
         return (
-          <DashboardCell
-            key={i}
-            className={rowAlone(i, v.limits.length) ? "@dashboard-2:col-span-2" : "@dashboard-2:col-span-1"}
-            title={`${limitName(l)} · ${limitKindLabel(l.kind, l.measure)}`}
-          >
+          <DashboardCell key={i} className={rowAlone(i, v.limits.length) ? "@dashboard-2:col-span-2" : "@dashboard-2:col-span-1"} title={title}>
             <CellInset>
               <Meter
                 value={Number(l.used) / amount}
-                label={[windowLabel(l), sharedScope(l)].filter(Boolean).join(" · ")}
+                hard={l.hard}
+                aria-label={title}
+                label={
+                  <Text tone="secondary" truncate>
+                    {[windowLabel(l), sharedScope(l)].filter(Boolean).join(" · ")}
+                  </Text>
+                }
                 valueLabel={<LimitFigure figure={use} />}
                 valueText={use.exact}
                 caption={

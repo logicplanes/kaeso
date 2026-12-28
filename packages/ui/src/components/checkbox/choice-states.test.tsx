@@ -43,7 +43,7 @@ describe("the choice mark", () => {
     const track = block("choice-track");
     expect(track).toContain("--track-off: var(--k-fill-control, var(--k-bg-raised));");
     expect(track).toContain("--thumb-off: var(--k-line-field);");
-    expect(track).toContain("--thumb-shadow: none;");
+    expect(block("choice-thumb")).not.toContain("box-shadow");
     expect(track).not.toContain("--k-shadow-thumb");
     expect(block("slider-thumb")).not.toContain("--k-shadow-thumb");
   });
@@ -103,8 +103,8 @@ describe("Radio", () => {
         <Radio value="eu" label="Europe" description="Frankfurt." />
       </RadioGroup>,
     );
-    expect(screen.getByText("Europe")).toHaveClass("text-fg-disabled");
-    expect(screen.getByText("Frankfurt.")).toHaveClass("text-fg-disabled");
+    expect(screen.getByText("Europe")).toHaveClass("text-fg-tertiary");
+    expect(screen.getByText("Frankfurt.")).toHaveClass("text-fg-tertiary");
   });
   it("shows a card row's keyboard focus on the row and hovers it on the raised tone", () => {
     render(

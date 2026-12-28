@@ -21,6 +21,7 @@ import {
   Status,
   Tabs,
   Text,
+  Toolbar,
   col,
   icons,
 } from "@logicplanes/kaeso-ui";
@@ -53,7 +54,6 @@ type UserState = (typeof STATES)[number];
 
 export type UsersSearch = { q?: string; state?: UserState; user?: string; invite?: boolean; tab?: "invites" };
 
-const STATE_DOT: Record<string, "warning" | "neutral"> = { deactivated: "warning", deleted: "neutral" };
 const CREATED_WIDTH: Record<Locale, number> = { en: 136, de: 144, "zh-CN": 160 };
 const SIGNED_IN_WIDTH: Record<Locale, number> = { en: 128, de: 144, "zh-CN": 128 };
 
@@ -92,9 +92,9 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
               (u: InstanceUserView) => u.managed_by?.name ?? "",
             ),
             col.custom(
-              { id: "state", header: t("instance.state", "State"), size: 104, priority: 1 },
+              { id: "state", header: t("instance.state", "State"), size: 112, priority: 1 },
               (u: InstanceUserView) => u.state,
-              (v: string) => (STATE_DOT[v] ? <Status tone={STATE_DOT[v]}>{userStateLabel(v)}</Status> : <Text>{userStateLabel(v)}</Text>),
+              (v: string) => <Status tone={v === "deactivated" ? "warning" : "neutral"}>{userStateLabel(v)}</Status>,
             ),
             col.text({ id: "twoFactor", header: t("instance.twoFactor", "Two-factor"), size: 104, priority: 4 }, (u: InstanceUserView) =>
               u.totp_enabled ? t("common.on", "On") : t("common.off", "Off"),
@@ -124,7 +124,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
       }
     >
       <Tabs
-        className="mt-16"
+        className="beside:mt-16"
         value={search.tab ?? "users"}
         onValueChange={(next) => void navigate({ to: "/settings/instance/users", search: next === "invites" ? { tab: "invites" } : {}, replace: true })}
       >
@@ -149,22 +149,15 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
               </Tabs>
             }
           >
-            <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-              <Input
-                type="search"
-                size="sm"
-                aria-label={t("instance.searchUsers", "Search users")}
-                placeholder={t("instance.nameOrEmail", "Name or email")}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onClear={() => {
-                  setQ("");
-                  setSearch({ q: undefined });
-                }}
-                onKeyDown={(e) => e.key === "Enter" && setSearch({ q: q.trim() || undefined, user: undefined })}
-                onBlur={() => q.trim() !== (search.q ?? "") && setSearch({ q: q.trim() || undefined })}
-              />
-            </div>
+            <Toolbar.Search
+              aria-label={t("instance.searchUsers", "Search users")}
+              placeholder={t("instance.nameOrEmail", "Name or email")}
+              value={q}
+              onValueChange={setQ}
+              onClear={() => setSearch({ q: undefined })}
+              onKeyDown={(e) => e.key === "Enter" && setSearch({ q: q.trim() || undefined, user: undefined })}
+              onBlur={() => q.trim() !== (search.q ?? "") && setSearch({ q: q.trim() || undefined })}
+            />
           </PageFilters>
           <DataTable
             aria-label={t("instance.users", "Users")}
@@ -183,6 +176,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
                   description={t("instance.searchAnotherNameOrEmail", "Search by another name or email address.")}
                   actions={
                     <Button
+                      size="sm"
                       onClick={() => {
                         setQ("");
                         setSearch({ q: undefined });
@@ -292,23 +286,9 @@ function InviteUserDialog({ onClose }: { onClose: () => void }) {
           ? t("instance.inviteUserHint", "They get a link to create an account, and join no organization until one invites them.")
           : t("instance.inviteUserHintNoMail", "They join no organization until one invites them.")
       }
-      onSubmit={() => !reason && invite.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={invite.isPending}
-            onClick={() => invite.mutate()}
-          >
-            {mails ? t("instance.sendInvitation", "Send invitation") : t("org.invite.create", "Create invitation")}
-          </Button>
-        </>
-      }
+      onSubmit={() => invite.mutate()}
+      submitLabel={mails ? t("instance.sendInvitation", "Send invitation") : t("org.invite.create", "Create invitation")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         {!mails && (
@@ -366,7 +346,11 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
         size="md"
         {...(gone ? { icon: icons.members } : { icon: icons.warning, tone: "error" as const })}
         title={gone ? t("instance.userGone", "This user doesn't exist.") : t("instance.userUnavailable", "This user can't be shown right now.")}
-        actions={<Button onClick={onClose}>{t("instance.backToUsers", "Back to users")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("instance.backToUsers", "Back to users")}
+          </Button>
+        }
       />
     );
   }
@@ -374,7 +358,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
   const self = u.id === session.user.id;
   const deleted = u.state === "deleted";
   return (
-    <div className="flex flex-col gap-24">
+    <div className="flex flex-col gap-32">
       <KeyValue
         items={[
           { label: t("common.email", "Email"), value: u.email ?? t("common.none", "None"), ...(u.email ? { copy: u.email } : {}) },

@@ -1,5 +1,4 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
-import { Collapsible } from "@base-ui/react/collapsible";
+import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../utils/cn.js";
 import { useUiText } from "../../i18n/context.js";
 import { DISCLOSURE_TRIGGER, DisclosureChevron } from "../collapsible/disclosure.js";
@@ -46,6 +45,8 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
   const title = titleProp ?? t("tableOfContents.title", "On this page");
   const [seen, setSeen] = useState(items[0]?.id);
   const list = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(false);
+  const listId = useId();
   useEffect(() => {
     if (active !== undefined || collapsible) return;
     const headings = items.map((i) => document.getElementById(i.id)).filter((el): el is HTMLElement => el !== null);
@@ -110,8 +111,12 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
   );
   if (collapsible)
     return (
-      <Collapsible.Root render={<nav ref={ref} aria-label={title} />} className={cn("flex flex-col", className)}>
-        <Collapsible.Trigger
+      <nav ref={ref} aria-label={title} className={cn("flex flex-col", className)}>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          onClick={() => setOpen(!open)}
           className={cn(
             DISCLOSURE_TRIGGER,
             "-mx-12 min-h-40 w-auto text-small font-medium text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2 coarse:min-h-44",
@@ -119,11 +124,14 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
         >
           <span className="min-w-0 flex-1">{title}</span>
           <DisclosureChevron />
-        </Collapsible.Trigger>
-        <Collapsible.Panel className="collapse-motion">
-          <div className="py-4">{rows}</div>
-        </Collapsible.Panel>
-      </Collapsible.Root>
+        </button>
+        {open && (
+          // As a sidebar's group, the rows take their height at once and fade in.
+          <div id={listId} className="collapse-motion py-4 starting:opacity-0">
+            {rows}
+          </div>
+        )}
+      </nav>
     );
   return (
     <nav ref={ref} aria-label={title} className={cn("flex toc-limits flex-col", className)}>

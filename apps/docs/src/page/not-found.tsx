@@ -9,8 +9,8 @@ export function NotFound() {
   const locale = useSiteLocale();
   usePageTitle(t("notFound.title"));
   return (
-    <AppFrame.Body className="relative flex flex-col">
-      <AppFrame.MenuButton className="absolute top-10 left-12 z-10" />
+    <AppFrame.Body className="flex flex-col">
+      <AppFrame.MenuButton floating />
       <VisuallyHidden>
         <h1>{t("notFound.title")}</h1>
       </VisuallyHidden>
@@ -19,7 +19,7 @@ export function NotFound() {
         title={t("notFound.heading")}
         description={t("notFound.description")}
         actions={
-          <Button variant="primary" href={homePath(locale)}>
+          <Button size="sm" variant="primary" href={homePath(locale)}>
             {t("notFound.action")}
           </Button>
         }

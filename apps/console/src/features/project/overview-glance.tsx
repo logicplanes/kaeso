@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { Avatar, Button, CellInset, DashboardCell, ModelLabel, RankList, StatusCode, Text, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatPercent, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { timeTaken } from "~/format/time-taken";
@@ -21,6 +20,7 @@ import { Limit } from "~/kaeso/overview/limit";
 import { METRICS, rankedBy } from "~/kaeso/overview/metrics";
 import { RecentChanges } from "~/kaeso/overview/recent-changes";
 import { cellSpan } from "~/kaeso/overview/spans";
+import { ToAll } from "~/kaeso/overview/to-all";
 import { useProviders } from "~/kaeso/providers";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
@@ -60,7 +60,6 @@ export function ProjectGlance({ org, project, home, narrow, latest }: Omit<CellP
 function ModelsCell({ org, project, home, className }: CellProps) {
   const rights = useProjectRights(org, project);
   const providers = useProviders(org);
-  const navigate = useNavigate();
   const base = projectPath(org, project);
   const m = METRICS[home.metric];
   const models = useQuery(catalogueQuery(org, project));
@@ -79,20 +78,21 @@ function ModelsCell({ org, project, home, className }: CellProps) {
       title={models.data?.length === 0 ? t("common.models", "Models") : rankedBy("model", home.metric)}
       href={home.link({ view: "models", metric: home.metric })}
       actions={
-        models.data?.length !== 0 && (
-          <Button size="sm" variant="quiet" href={`${base}/models`}>
-            {t("project.home.manage", "Manage")}
-          </Button>
+        models.data?.length !== 0 ? (
+          <ToAll href={`${base}/models`} count={models.data?.length} loading={models.isPending} />
+        ) : (
+          rights.has("models.manage") && (
+            <Button size="sm" variant="quiet" href={`${base}/models?add=true`}>
+              {t("project.home.addModelsAction", "Add models")}
+            </Button>
+          )
         )
       }
     >
       {/* Ranked by the period's usage, the rows wait for those too: drawn with the catalogue alone they came in its
           order and slid into place when the usage landed. */}
       {models.data?.length === 0 ? (
-        <CellEmpty
-          text={t("project.home.noModelsHint", "No models yet; apps may call only the ones listed here")}
-          action={rights.has("models.manage") && { label: t("project.home.addModelsAction", "Add models"), href: `${base}/models?add=true` }}
-        />
+        <CellEmpty>{t("project.home.noModelsHint", "No models yet; apps may call only the ones listed here")}</CellEmpty>
       ) : (
         <RankList
           aria-label={t("common.models", "Models")}
@@ -101,6 +101,7 @@ function ModelsCell({ org, project, home, className }: CellProps) {
           onRetry={models.refetch}
           items={sorted.slice(0, ROWS).map(({ model, amount }) => ({
             id: `${model.provider}/${model.model_id}`,
+            href: `${base}/models?provider=${encodeURIComponent(model.provider)}`,
             label: (
               <ModelLabel
                 className="min-w-0"
@@ -118,7 +119,6 @@ function ModelsCell({ org, project, home, className }: CellProps) {
               : { value: "—" }),
           }))}
           rows={ROWS}
-          onOpen={(id) => void navigate({ href: `${base}/models?provider=${encodeURIComponent(id.slice(0, id.indexOf("/")))}` })}
         />
       )}
     </DashboardCell>
@@ -127,7 +127,6 @@ function ModelsCell({ org, project, home, className }: CellProps) {
 
 function KeysCell({ org, project, home, className }: CellProps) {
   const rights = useProjectRights(org, project);
-  const navigate = useNavigate();
   const base = projectPath(org, project);
   const keys = useQuery(allKeysQuery(org, project));
   // The keys the page behind opens on: a switched-off or expired one is not among them.
@@ -136,32 +135,24 @@ function KeysCell({ org, project, home, className }: CellProps) {
   return (
     <DashboardCell
       className={className}
-      title={
-        list.length
-          ? t("project.home.keys", "{count, plural, one {# API key} other {# API keys}}", { count: list.length })
-          : t("shell.page.apiKeys", "API keys")
-      }
+      title={t("shell.page.apiKeys", "API keys")}
       href={home.link({ view: "keys", metric: home.metric })}
       actions={
-        !none && (
-          <Button size="sm" variant="quiet" href={`${base}/keys`}>
-            {t("project.home.manage", "Manage")}
-          </Button>
+        !none ? (
+          <ToAll href={`${base}/keys`} count={list.length} loading={keys.isPending} />
+        ) : (
+          (rights.has("keys.own.create") || rights.has("keys.all.create")) && (
+            <Button size="sm" variant="quiet" href={`${base}/keys?create=true`}>
+              {t("project.home.createKeyAction", "Create key")}
+            </Button>
+          )
         )
       }
     >
       {none ? (
-        <CellEmpty
-          text={t("project.home.noKeysHint", "No API key yet; apps send one with every request")}
-          action={
-            (rights.has("keys.own.create") || rights.has("keys.all.create")) && {
-              label: t("project.home.createKeyAction", "Create key"),
-              href: `${base}/keys?create=true`,
-            }
-          }
-        />
+        <CellEmpty>{t("project.home.noKeysHint", "No API key yet; apps send one with every request")}</CellEmpty>
       ) : keys.data && !list.length ? (
-        <CellEmpty text={t("project.home.noActiveKeys", "No active API key")} />
+        <CellEmpty>{t("project.home.noActiveKeys", "No active API key")}</CellEmpty>
       ) : (
         <RankList
           aria-label={t("shell.page.apiKeys", "API keys")}
@@ -170,11 +161,11 @@ function KeysCell({ org, project, home, className }: CellProps) {
           onRetry={keys.refetch}
           items={list.slice(0, ROWS).map((k) => ({
             id: k.id,
-            label: <span className="min-w-0 truncate">{keyLabel(k)}</span>,
+            href: `${base}/keys?key=${encodeURIComponent(k.id)}`,
+            label: keyLabel(k),
             secondary: k.last_used_at ? formatRelative(k.last_used_at) : t("project.home.neverUsed", "Never used"),
           }))}
           rows={ROWS}
-          onOpen={(id) => void navigate({ href: `${base}/keys?key=${encodeURIComponent(id)}` })}
         />
       )}
     </DashboardCell>
@@ -183,20 +174,15 @@ function KeysCell({ org, project, home, className }: CellProps) {
 
 function MembersCell({ org, project, home, className }: CellProps) {
   const session = useSession();
-  const navigate = useNavigate();
   const base = projectPath(org, project);
   const members = useQuery(projectMembersQuery(org, project));
   const list = members.data ?? [];
   return (
     <DashboardCell
       className={className}
-      title={t("project.home.members", "{count, plural, one {# member} other {# members}}", { count: list.length })}
+      title={t("common.members", "Members")}
       href={home.link({ view: "members", metric: home.metric })}
-      actions={
-        <Button size="sm" variant="quiet" href={`${base}/members`}>
-          {t("project.home.manage", "Manage")}
-        </Button>
-      }
+      actions={<ToAll href={`${base}/members`} count={list.length} loading={members.isPending} />}
     >
       <RankList
         aria-label={t("common.members", "Members")}
@@ -205,6 +191,7 @@ function MembersCell({ org, project, home, className }: CellProps) {
         onRetry={members.refetch}
         items={list.slice(0, ROWS).map((m) => ({
           id: m.user.id,
+          href: `${base}/members`,
           label: (
             <>
               <Avatar name={m.user.name} size={20} decorative {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} />
@@ -216,7 +203,6 @@ function MembersCell({ org, project, home, className }: CellProps) {
           secondary: grantLabel(m.grant),
         }))}
         empty={t("project.home.noMembers", "No members yet")}
-        onOpen={() => void navigate({ href: `${base}/members` })}
       />
     </DashboardCell>
   );
@@ -234,28 +220,27 @@ function LimitsCell({ org, project, className }: CellProps) {
       className={className}
       title={t("project.overview.limits", "Limits")}
       actions={
-        !(none && rights.has("limits.manage")) && (
-          <Button size="sm" variant="quiet" href={`${base}/limits`}>
-            {t("project.home.manage", "Manage")}
+        none && rights.has("limits.manage") ? (
+          <Button size="sm" variant="quiet" href={`${base}/limits?add=true`}>
+            {t("project.home.addLimit", "Add limit")}
           </Button>
+        ) : (
+          <ToAll href={`${base}/limits`} />
         )
       }
     >
       {limits.isPending ? (
         <RankList aria-label={t("project.overview.limits", "Limits")} items={[]} loading rows={2} />
       ) : none ? (
-        <CellEmpty
-          text={
-            above
-              ? t("project.overview.noOtherLimits", "No other project limits. Keys and members can still have their own.")
-              : t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")
-          }
-          action={rights.has("limits.manage") && { label: t("project.home.addLimit", "Add limit"), href: `${base}/limits?add=true` }}
-        />
+        <CellEmpty>
+          {above
+            ? t("project.overview.noOtherLimits", "No other project limits. Keys and members can still have their own.")
+            : t("project.overview.noLimits", "No project limits. Keys and members can still have their own.")}
+        </CellEmpty>
       ) : (
         <CellInset>
           {limits.isError ? (
-            <LoadFailed size="sm" query={limits} title={t("project.overview.limitsFailed", "The limits couldn't load")} />
+            <LoadFailed size="compact" query={limits} title={t("project.overview.limitsFailed", "The limits couldn't load")} />
           ) : (
             <div className="flex flex-col gap-20">
               {list.map((l) => (
@@ -271,7 +256,6 @@ function LimitsCell({ org, project, className }: CellProps) {
 
 function LiveCell({ org, project, home, latest, className }: CellProps) {
   const [pace] = useState(livePace);
-  const navigate = useNavigate();
   const base = projectPath(org, project);
   const logs = useQuery({ ...latestLogsQuery(org, project), refetchInterval: pace });
   const keys = useQuery(allKeysQuery(org, project, { include_archived: true }));
@@ -297,12 +281,13 @@ function LiveCell({ org, project, home, latest, className }: CellProps) {
   };
   const items: RankItem[] = rows.map((l) => ({
     id: l.id,
+    href: `${base}/logs?log=${encodeURIComponent(l.id)}`,
     label: (
       <>
         <StatusCode code={l.status} />
         {modelOf(l.provider, l.model, l.requested_model)}
         {!phone && (
-          <Text variant="small" tone="tertiary" truncate>
+          <Text variant="small" tone="secondary" truncate>
             {sentWith(l)}
           </Text>
         )}
@@ -323,25 +308,16 @@ function LiveCell({ org, project, home, latest, className }: CellProps) {
     >
       {logs.isError ? (
         <CellInset>
-          <LoadFailed size="sm" query={logs} title={t("project.home.latestFailed", "The latest requests couldn't load")} />
+          <LoadFailed size="compact" query={logs} title={t("project.home.latestFailed", "The latest requests couldn't load")} />
         </CellInset>
       ) : logs.data && rows.length === 0 ? (
-        <CellEmpty
-          text={
-            home.never
-              ? t("project.home.noRequests", "No requests yet; they show here as they arrive")
-              : t("project.home.noneLately", "No requests in the last 30 days")
-          }
-        />
+        <CellEmpty>
+          {home.never
+            ? t("project.home.noRequests", "No requests yet; they show here as they arrive")
+            : t("project.home.noneLately", "No requests in the last 30 days")}
+        </CellEmpty>
       ) : (
-        <RankList
-          fill
-          aria-label={t("project.home.latest", "Latest requests")}
-          items={items}
-          loading={logs.isPending}
-          rows={latest}
-          onOpen={(id) => void navigate({ href: `${base}/logs?log=${encodeURIComponent(id)}` })}
-        />
+        <RankList fill aria-label={t("project.home.latest", "Latest requests")} items={items} loading={logs.isPending} rows={latest} />
       )}
     </DashboardCell>
   );

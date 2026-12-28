@@ -19,9 +19,10 @@ export const docs = {
   },
   DashboardCell: {
     description:
-      "One cell of a `Dashboard`: a quiet label, at most one or two ghost buttons beside it, and its content. Text and numbers sit on the cell's text edge through `Readout` and `CellInset`; `RankList` rows run from the cell's own edge so their hover fills line up with the label.",
+      "One cell of a `Dashboard`: its title, at most one or two quiet buttons beside it, and its content. Text and numbers sit on the cell's text edge through `Readout` and `CellInset`; `RankList` rows run from the cell's own edge so their hover fills line up with the label.",
     props: {
-      actions: 'Ghost buttons that open the page behind the cell: "Request logs", "Limits".',
+      actions:
+        'Quiet, on the title\'s line, ending on the edge of the rows: "All 7" where the cell shows a part of a list, the page\'s name where that page is called something else ("Audit log"), or an icon that changes how the cell shows it. The count stands there, not in the title, so the title holds still while it loads.',
       children: "The cell's content: a `Readout`, then a chart, a meter or a `RankList`.",
       href: "Turns the title into a link with a chevron, to the page that tells the cell's whole story.",
       lead: "What stands above the title, across the cell: `MetricTabs` with `figures` over the chart they pick. Alone in its cell it ends the cell, for figures over a table.",
@@ -48,7 +49,7 @@ export const docs = {
   },
   MetricTabs: {
     description:
-      "The head of a `Dashboard`'s lead chart: a row of quiet pills names the metrics, and under it the chosen one's total stands alone and large, with its change and note. With `figures` every total stands under its name instead, for a page people read at a glance. It decides what the chart below draws; arrow keys, Home and End move between them, and the row of pills scrolls sideways where it doesn't fit. Never a grid of boxed totals: a pill that is chosen has a fill, and a chosen figure stands at full strength over a line in ink.",
+      "The head of a `Dashboard`'s lead chart. With `figures`, as every page of Kaeso has it, each total stands under its name with its change, and the chosen one at full strength over a line in ink. Without it a row of pills names the metrics and only the chosen one's total stands under them. It decides what the chart below draws; arrow keys, Home and End move between them.",
     props: {
       "aria-label": 'The tabs\' accessible name, such as "Metric to chart".',
       controls: "The id of the chart the tabs drive.",
@@ -58,7 +59,7 @@ export const docs = {
         'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days"; with `figures`, `about` says in a tooltip and to screen readers what the change compares, or why there is none, and `trendColor` is the colour of its `trend`.',
       loading: "While the totals load: the pills stay usable, and the headline keeps its height and shows the number's shape.",
       orientation:
-        "Pills over one headline (`horizontal`), or totals in a side column (`vertical`) from 1280px and a two-by-two grid below it, each tab with its number on its own line and its trend underneath.",
+        "Deprecated: the next minor release removes it. Pills over one headline (`horizontal`), or totals in a side column (`vertical`) from 1280px and a two-by-two grid below it, each tab with its number on its own line and its trend underneath.",
       onValueChange: "Called with the chosen tab's id.",
       value: "The chosen tab's id.",
     },
@@ -78,20 +79,20 @@ export const docs = {
   },
   RankList: {
     description:
-      "The top rows of a breakdown, largest first: the label, the share and the number in columns that line up from row to row, with each row's share of the largest drawn behind it in a neutral fill. Rows open something when `onOpen` is set, such as the request logs filtered to that model.",
+      "The top rows of a breakdown, largest first: the name, its share and its number, with a bar behind the name that ends before the figures, so the largest row never reads as a chosen one. A row with an `href` is a link to what it counts, such as the request logs filtered to that model. Without `share` the rows are plain: the latest of something.",
     props: {
       "aria-label": "The list's accessible name.",
-      empty: 'What an empty list says, in the middle of faint, still rows that keep the list\'s room: "Nothing in this period".',
+      empty: 'What an empty list says, in one quiet line where its first row would be: "Nothing in this period".',
       error:
         "Set when the rows couldn't load. With no rows yet it takes the place of the list, so a failure never reads as nothing in this period; rows already shown stay after a failed refresh. A string becomes its title.",
       items:
-        'The rows: `id`, `label`, `value`, `secondary` (the share or a time), `change` against the previous period (a fraction with its `better` side, or a word such as "New"; on a phone it takes the place of `secondary`, so the label keeps its room) and `share` for the bar; leave `share` out for plain rows.',
+        'The rows: `id`, `label` (plain text cuts itself and shows whole on hover), `value`, `secondary` (the share or a time), `change` against the previous period (a fraction with its `better` side, or a word such as "New"; in a narrow list it takes the place of `secondary`, so the name keeps its room), `share` for the bar, and `href` for the page a row leads to.',
       loading: "While the rows load: `rows` lines of their shape.",
       onOpen:
-        "Called with a row's id when it is chosen; without it, rows are plain text, as is a row with `opens: false`. Rows that open something grow to 44px on a touch screen.",
-      fill: "Shares the cell's height among the rows, up to 56px each, so a short list ends with the cells beside it; `rows` then only shapes loading and empty.",
+        "Called with a row's id when it is chosen, for a row that changes something in place, such as a filter; one that leads to a page takes an `href`. Without either, or with `opens: false`, a row is plain text.",
+      fill: "Shares the cell's height among the rows, up to 56px each, so a short list ends with the cells beside it.",
       onRetry: "Loads the rows again; shows Try again under a failure.",
-      rows: "How many lines the list holds room for: the loading state shows that many, an empty list draws that many faintly, and while it can load (`loading` is passed) a short list keeps that room, so nothing under it moves.",
+      rows: "How many lines the list holds room for: the loading state shows that many, and while it can load (`loading` is passed) a short or empty list keeps that room, so nothing under it moves.",
     },
   },
   ModelCard: {

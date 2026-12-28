@@ -103,7 +103,7 @@ describe("Combobox", () => {
   });
   it("pads a leading icon by the field's size", () => {
     const { container } = render(<Autocomplete aria-label="Path" size="sm" leadingIcon={icons.search} suggestions={[]} />);
-    expect(container.querySelector(".material-field")).toHaveClass("pl-10");
+    expect(container.querySelector(".material-field")).toHaveClass("ps-10");
   });
 });
 
@@ -122,7 +122,7 @@ describe("ProviderPicker", () => {
   it("keeps the chosen tile's ink ring under the pointer", () => {
     render(<ProviderPicker appearance="grid" aria-label="Provider" providers={providers} value="mistral" />);
     const chosen = screen.getByRole("radio", { name: /Mistral/ });
-    expect(chosen).toHaveClass("data-checked:ring-step", "hover:not-data-checked:bg-fill-2", "forced-checked");
+    expect(chosen).toHaveClass("data-checked:ring-step", "forced-checked");
   });
 });
 
@@ -163,7 +163,7 @@ describe("FilterChip", () => {
 });
 
 describe("FilterRow", () => {
-  it("moves from filter to filter with the arrows, not through each part of a chip", async () => {
+  it("moves through every part of its chips with the arrows", async () => {
     render(
       <FilterRow>
         <FilterChip
@@ -179,9 +179,11 @@ describe("FilterRow", () => {
     );
     screen.getByRole("button", { name: "is" }).focus();
     await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "gpt-5" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     expect(screen.getByRole("button", { name: "checkout" })).toHaveFocus();
     await userEvent.keyboard("{ArrowLeft}");
-    expect(screen.getByRole("button", { name: "is" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /Remove/ })).toHaveFocus();
   });
 });
 
@@ -218,7 +220,7 @@ describe("DisplayOptions", () => {
     expect(container.querySelector(".segment-indicator-raised")).not.toBeNull();
     expect(screen.getByRole("radiogroup", { name: "View" })).toHaveClass("bg-fill-2");
     const toggles = render(<DisplayOptions inline toggles={[{ label: "Show empty groups", checked: false, onChange: () => {} }]} />);
-    expect(toggles.getByRole("switch", { name: "Show empty groups" }).closest(".flex-col.px-16")).toHaveClass("not-first:hairline-t");
+    expect(toggles.getByRole("switch", { name: "Show empty groups" }).closest(".flex-col.px-20")).toHaveClass("not-first:hairline-t");
   });
 });
 

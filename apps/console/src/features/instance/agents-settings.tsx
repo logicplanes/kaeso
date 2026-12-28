@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Select, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
+import { SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { agentCatalogueQuery, instanceAgentPolicyQuery } from "~/api/queries/agents";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSelect } from "~/kaeso/saved-select";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function AgentsSettings() {
@@ -37,17 +38,15 @@ export function AgentsSettings() {
             title={t("instance.agents.max", "Most on the instance")}
             description={t("instance.agents.maxHint", "Applies to every agent, within its user's own rights.")}
             control={
-              <div className="w-full sm:w-240">
-                <Select
-                  aria-label={t("instance.agents.max", "Most on the instance")}
-                  size="sm"
-                  fullWidth
-                  disabled={save.isPending}
-                  options={cat.data.instance_presets.map((x) => ({ value: x.id, label: x.name, description: x.description }))}
-                  value={p.max}
-                  onValueChange={(max) => save.mutate({ allowed: p.allowed, max })}
-                />
-              </div>
+              <SavedSelect
+                aria-label={t("instance.agents.max", "Most on the instance")}
+                size="sm"
+                fullWidth
+                options={cat.data.instance_presets.map((x) => ({ value: x.id, label: x.name, description: x.description }))}
+                value={p.max}
+                waits={save.isPending}
+                save={(max) => save.mutateAsync({ allowed: p.allowed, max })}
+              />
             }
           />
         )}

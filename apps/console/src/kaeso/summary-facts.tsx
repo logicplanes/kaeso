@@ -14,16 +14,15 @@ export function SummaryFacts({ "aria-label": label, items, loading }: { "aria-la
       <KeyValue
         items={items.map((f) => ({
           label: f.label,
-          wrap: true,
           value: loading ? (
-            <Skeleton shape="line" className="w-96" />
+            <Skeleton shape="line" className="my-4 w-96" />
           ) : (
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-12">
               <Text weight="medium" tabular>
                 {f.value}
               </Text>
               {f.detail && (
-                <Text variant="small" tone="tertiary">
+                <Text variant="small" tone="secondary">
                   {f.detail}
                 </Text>
               )}

@@ -1,5 +1,7 @@
 import type { CodeToken } from "./highlighter.js";
 
+export { softBreaks } from "../../utils/soft-breaks.js";
+
 export type WordPart = Pick<CodeToken, "content" | "className">;
 
 export function splitWords(tokens: readonly WordPart[]): (string | WordPart[])[] {
@@ -24,12 +26,4 @@ function joinContinuation(words: (string | WordPart[])[]): (string | WordPart[])
   if (!Array.isArray(before) || typeof space !== "string" || !Array.isArray(last)) return words;
   if (last.length !== 1 || last[0]?.content !== "\\") return words;
   return [...words.slice(0, -3), [...before, { content: space, className: "" }, ...last]];
-}
-
-// Where a word too long for its line may break: after a run of separators, and between camel-case parts.
-const SOFT_BREAK = /(?<=\S[./_:,({[@=&?-]+)(?=[^\s./_:,(){}[\]@=&?-])|(?<=[a-z\d])(?=[A-Z][a-z])/;
-const LONG = 12;
-
-export function softBreaks(content: string): string[] {
-  return content.length > LONG ? content.split(SOFT_BREAK) : [content];
 }

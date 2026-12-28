@@ -6,7 +6,7 @@ const HYPHENATED_NAME = /\p{L}-|-\p{L}/u;
 
 export const tabularText = (text: string) => !HYPHENATED_NAME.test(text);
 
-function plainText(node: ReactNode): string | undefined {
+export function plainText(node: ReactNode): string | undefined {
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (node === null || node === undefined || typeof node === "boolean") return "";
   if (Array.isArray(node)) {

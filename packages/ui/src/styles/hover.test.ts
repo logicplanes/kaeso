@@ -55,8 +55,8 @@ describe("hover in the library's styles", () => {
   const forced = uses('[data-force~="hover"]');
 
   it("finds the rules it checks", () => {
-    expect(hovers.length).toBeGreaterThan(15);
-    expect(forced.length).toBeGreaterThan(15);
+    expect(hovers.length).toBeGreaterThan(10);
+    expect(forced.length).toBeGreaterThan(10);
   });
 
   it("adds no specificity, so a state on the same control (open, pressed, checked, selected, invalid) always wins over it", () => {

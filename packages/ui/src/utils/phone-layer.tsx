@@ -52,32 +52,26 @@ export function usePopupLayer<T extends HTMLElement>(): { ref: (el: T | null) =>
 
 interface PhoneLayerHeadProps {
   children?: ReactNode | undefined;
-  /** The button that closes it, for a layer whose content has none a screen reader could find. */
-  close?: ReactNode | undefined;
   className?: string | undefined;
 }
 
 /** The head of a phone's layer: the grip it is dragged by, and what it is, since the button that opened it is dimmed. */
-export const PhoneLayerHead = forwardRef<HTMLDivElement, PhoneLayerHeadProps>(function PhoneLayerHead({ children, close, className = "px-10" }, ref) {
+export const PhoneLayerHead = forwardRef<HTMLDivElement, PhoneLayerHeadProps>(function PhoneLayerHead({ children, className = "px-10" }, ref) {
   return (
     <div
       ref={ref}
       data-layer-handle=""
       role="presentation"
       className={cn(
-        "sticky top-0 z-20 flex shrink-0 touch-none flex-col gap-8 bg-raised pt-8 pb-8 font-semibold text-fg select-none sm:hidden",
-        close ? "text-title-sm" : "text-body",
+        "sticky top-0 z-20 flex shrink-0 touch-none flex-col gap-8 bg-raised pt-8 pb-8 text-body font-semibold text-fg select-none sm:hidden",
         className,
       )}
     >
       <span aria-hidden className="h-4 w-36 self-center rounded-pill bg-fill-3 forced-line" />
-      {(children || close) && (
-        <span className="flex min-w-0 items-center justify-between gap-12">
-          {/* The layer carries this name itself. */}
-          <span aria-hidden className="min-w-0 truncate">
-            {children}
-          </span>
-          {close}
+      {/* The layer carries this name itself. */}
+      {children && (
+        <span aria-hidden className="truncate">
+          {children}
         </span>
       )}
     </div>

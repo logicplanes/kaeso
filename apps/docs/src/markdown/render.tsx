@@ -1,4 +1,4 @@
-import { Fragment, useId, useRef, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useId, useRef, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import {
   Banner,
@@ -8,7 +8,6 @@ import {
   Figure,
   Link,
   MODEL_SERVER_SITES,
-  ProviderBadge,
   ScrollArea,
   Separator,
   Table,
@@ -48,7 +47,6 @@ const SHORT_COLUMN = 20;
 const MANY_COLUMNS = 5;
 const NARROW_CELLS = 4;
 const LONG_HEADER = 24;
-const WHOLE_CODE = 16;
 const WHOLE_NAME = 30;
 const WIDE = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]/u;
 
@@ -95,13 +93,9 @@ function inline(xs: Inline[], ctx: Ctx): ReactNode[] {
       case "del":
         return <del key={i}>{inline(x.c, ctx)}</del>;
       case "code":
-        return x.v.length <= (ctx.whole ? WHOLE_NAME : WHOLE_CODE) ? (
-          <Code key={i} shape="rounded" flow={ctx.cell ? "cell" : "text"} className="whitespace-nowrap">
+        return (
+          <Code key={i} flow={ctx.cell ? "cell" : "text"} {...(ctx.whole && x.v.length <= WHOLE_NAME ? { whole: true } : {})}>
             {x.v}
-          </Code>
-        ) : (
-          <Code key={i} shape="rounded" flow={ctx.cell ? "cell" : "text"} className={ctx.cell ? undefined : "wrap-anywhere"}>
-            {codeText(x.v)}
           </Code>
         );
       case "br":
@@ -159,6 +153,11 @@ const PROVIDER_PAGE = /^https:\/\/kpmr\.kaeso\.app\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)
 const withoutSlash = (href: string) => href.replace(/\/$/, "");
 const SERVER_AT = new Map(Object.entries(MODEL_SERVER_SITES).map(([id, site]) => [withoutSlash(site), id]));
 
+// Few pages list providers, and the makers' names and marks behind a tile are as much as all other text parts together.
+// Without a network the row keeps the tile's room empty: a picture that is missing is no reason to lose the page.
+const TileRoom = () => <span className="w-20 shrink-0" />;
+const ProviderTile = lazy<ComponentType<{ provider: string }>>(() => import("./provider-tile").catch(() => ({ default: TileRoom })));
+
 // A row that opens with the link to a provider or a model server shows its tile before the name, as the console does. A long
 // name wraps beside the tile, never under it.
 function withTile([first]: Inline[], name: ReactNode): ReactNode {
@@ -166,9 +165,9 @@ function withTile([first]: Inline[], name: ReactNode): ReactNode {
   if (!id) return name;
   return (
     <span className="flex items-start gap-8">
-      <span aria-hidden className="flex shrink-0">
-        <ProviderBadge provider={id} />
-      </span>
+      <Suspense fallback={<TileRoom />}>
+        <ProviderTile provider={id} />
+      </Suspense>
       <span className="min-w-0">{name}</span>
     </span>
   );

@@ -109,4 +109,13 @@ describe("a layer its owner removes while it is open", () => {
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(screen.getByLabelText("On the page")).toBeChecked();
   });
+
+  it("isn't taken for a dialog by the one that takes its place", async () => {
+    render(<Owner />);
+    await act(async () => {});
+    await remove();
+    expect(copy()).not.toBeNull();
+    expect(copy()?.querySelector("[data-dialog-frame]")).toBeNull();
+    expect(document.querySelector("[data-dialog-frame]")).toBeNull();
+  });
 });

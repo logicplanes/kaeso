@@ -6,7 +6,6 @@ import {
   Button,
   Checkbox,
   CheckboxGroup,
-  Code,
   Input,
   KeyValue,
   Link,
@@ -248,7 +247,6 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
           ? t("orgHome.mcp.clientNeeded", "Paste the client id")
           : t("orgHome.mcp.signInFirst", "Sign in first")
         : undefined;
-  const connectedWord = connected ? connectionWord(connected) : null;
   const signInStep: DialogStep = {
     id: "sign-in",
     title: t("orgHome.mcp.signInTitle", "How does Kaeso sign in?"),
@@ -295,6 +293,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
         {method !== "none" && (
           <Segmented
             aria-label={t("orgHome.mcp.whoseAccount", "Whose account")}
+            fullWidth
             value={mode}
             disabled={!!created}
             onValueChange={(v) => setMode(v === "per_user" ? "per_user" : "shared")}
@@ -340,8 +339,10 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
                 />
               </>
             )}
-            {connectedWord ? (
-              <Status tone={connectedWord.tone}>{connectedWord.label}</Status>
+            {connected ? (
+              <Status tone="success" icon={icons.success}>
+                {connectionWord(connected).label}
+              </Status>
             ) : (
               <Button
                 leadingIcon={icons.openExternal}
@@ -385,11 +386,11 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
             selectionBar={false}
             selected={selected}
             onSelectedChange={setChosen}
-            empty={<Text tone="tertiary">{t("orgHome.mcp.noToolsListed", "The server lists no tools.")}</Text>}
+            empty={<Text tone="secondary">{t("orgHome.mcp.noToolsListed", "The server lists no tools.")}</Text>}
             items={choices.map((c) => ({
               id: c.name,
               textValue: c.name,
-              title: <Code>{c.name}</Code>,
+              title: <Text mono>{c.name}</Text>,
               subtitle: c.title || c.description || undefined,
               ...(hint(c.annotations, "destructiveHint") ? { meta: <Badge tone="warning">{t("orgHome.mcp.destructive", "Destructive")}</Badge> } : {}),
             }))}
@@ -424,6 +425,8 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
   };
 
   const steps = [addressStep, signInStep, ...(choices ? [toolsStep] : []), projectsStep];
+  // Whether there are tools to choose is known once the server lists them, or won't before each member signs in.
+  const counted = !!checked && (!!choices || !shared);
   return (
     <StepDialog
       size="md"
@@ -435,6 +438,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
       submitting={save.isPending}
       onSubmit={() => save.mutate()}
       steps={steps}
+      counted={counted}
     />
   );
 }

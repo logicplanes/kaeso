@@ -1,6 +1,6 @@
-import type { IconName } from "@logicplanes/kaeso-ui";
+import type { IconName } from "./vocabulary.js";
 
-/** Stands in until the library says itself what each icon stands for (`packages/ui/src/icons/meanings.ts`); from then on that file counts and this one goes. */
+/** What each icon of the vocabulary stands for, by where one looks for it. Whatever lists or searches the icons shows these words. */
 export const iconMeanings = {
   Kaeso: {
     overview: "Overview: how things are at a glance",
@@ -8,6 +8,8 @@ export const iconMeanings = {
     chart: "Show it as a chart",
     requestLog: "Request log: what was asked and answered",
     playground: "Playground: try a model",
+    prompt: "A saved prompt",
+    evals: "Evals: test models on a dataset",
     database: "A dataset, or a database",
     key: "API key",
     providerKey: "A provider's key",
@@ -19,6 +21,7 @@ export const iconMeanings = {
     split: "A route that splits its requests",
     classify: "A route by label",
     tools: "Tools a model can use",
+    mcpServer: "MCP server",
     source: "Source: apps that send their usage",
     limit: "Limit, or the best of a route",
     budget: "Spend budget",

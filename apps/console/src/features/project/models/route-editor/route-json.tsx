@@ -1,4 +1,4 @@
-import { Button, Dialog, DiffView } from "@logicplanes/kaeso-ui";
+import { Dialog, DiffView } from "@logicplanes/kaeso-ui";
 import { CodeBlock } from "@logicplanes/kaeso-ui/code-block";
 import type { RouteStep } from "~/api/generated/types";
 import { stableJson } from "~/format/stable-json";
@@ -17,11 +17,6 @@ export function RouteJsonDialog({ open, onOpenChange, name, route }: { open: boo
       size="lg"
       title={t("models.route.jsonTitle", "The route as JSON")}
       description={t("models.route.jsonHint", "Send this as the alias's route on the Platform API to set it from a script.")}
-      footer={
-        <Dialog.Close>
-          <Button>{t("common.close", "Close")}</Button>
-        </Dialog.Close>
-      }
     >
       <CodeBlock lang="json" title={name || t("models.route.newAlias", "New alias")} code={JSON.stringify({ name, route }, null, 2)} collapseAfter={0} />
     </Dialog>
@@ -39,11 +34,6 @@ export function RouteChangesDialog({ open, onOpenChange, saved, draft }: { open:
       size="lg"
       title={t("models.route.changesTitle", "Unsaved changes")}
       description={t("models.route.changesHint", "The saved alias, and what saving would make it; requests take the new route once you save.")}
-      footer={
-        <Dialog.Close>
-          <Button>{t("common.close", "Close")}</Button>
-        </Dialog.Close>
-      }
     >
       <DiffView title={t("models.route.savedToDraft", "Saved → draft")} lang="json" before={stableJson(saved)} after={stableJson(draft)} wrap />
     </Dialog>

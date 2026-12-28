@@ -53,7 +53,13 @@ describe("Combobox", () => {
     expect(await screen.findAllByRole("option")).toHaveLength(100);
     expect(screen.getByText("150 more; type to narrow them down")).toBeInTheDocument();
     await userEvent.type(screen.getByRole("combobox"), "Org 24");
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(11));
+    await waitFor(() => expect(screen.getAllByRole("option")[0]).toHaveTextContent(/^Org 24$/));
+    expect(
+      screen
+        .getAllByRole("option")
+        .slice(1, 11)
+        .map((o) => o.textContent),
+    ).toEqual(Array.from({ length: 10 }, (_, i) => `Org 24${i}`));
     expect(screen.queryByText(/more; type/)).not.toBeInTheDocument();
   });
 
@@ -129,7 +135,7 @@ describe("Combobox right to left", () => {
   });
 });
 
-describe("Autocomplete", () => {
+describe("Autocomplete, deprecated", () => {
   it("suggests values and keeps any text", async () => {
     const onChange = vi.fn();
     render(

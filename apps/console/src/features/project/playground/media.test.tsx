@@ -284,7 +284,7 @@ describe("Playground media", () => {
     signedIn();
     on("GET", MODELS, page([image, playgroundModel()]));
     const { router } = await renderApp(PLAYGROUND);
-    expect(await screen.findByText("gpt-5.4-mini")).toBeInTheDocument();
+    expect(await screen.findByText("GPT-5.4 mini")).toBeInTheDocument();
     await screen.getAllByRole("button", { name: "Add column" })[0]?.click();
     await waitFor(() => expect(router.state.location.search).toEqual({ models: "openai/gpt-5.4-mini,openai/gpt-image-2" }));
   });

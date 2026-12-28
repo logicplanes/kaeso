@@ -6,7 +6,6 @@ import {
   Button,
   Checkbox,
   CheckboxGroup,
-  Code,
   Dialog,
   DialogScope,
   DiffView,
@@ -122,9 +121,13 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
     return isApiError(server.error) && server.error.type === "not_found" ? (
       <Empty
         size="md"
-        icon={icons.instance}
+        icon={icons.mcpServer}
         title={t("orgHome.mcp.notFound", "This server doesn't exist or was deleted.")}
-        actions={<Button onClick={onClose}>{t("orgHome.mcp.backToServers", "Back to servers")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("orgHome.mcp.backToServers", "Back to servers")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={server} title={t("orgHome.mcp.oneLoadFailed", "Couldn't load this server.")} />
@@ -145,13 +148,12 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
     ) : null;
 
   return (
-    <div className="flex flex-col gap-24">
-      <div className="flex items-center justify-between gap-12">
-        <Status tone={status.tone}>{status.label}</Status>
-        {canManage && (
+    <div className="flex flex-col gap-32">
+      {canManage && (
+        <Sheet.Actions>
           <Menu>
             <Menu.Trigger>
-              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("orgHome.mcp.actions", "Server actions")} className="-mr-8" />
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("orgHome.mcp.actions", "Server actions")} />
             </Menu.Trigger>
             <Menu.Content align="end">
               <Menu.Item icon={icons.refresh} onClick={() => refresh.mutate()}>
@@ -165,8 +167,8 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
               </Menu.Item>
             </Menu.Content>
           </Menu>
-        )}
-      </div>
+        </Sheet.Actions>
+      )}
       {held.length > 0 && (
         <Banner
           tone="warning"
@@ -177,12 +179,13 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
       )}
       <KeyValue
         items={[
-          { label: t("orgHome.mcp.address", "Address"), value: s.url, copy: s.url, wrap: true },
+          { label: t("common.status", "Status"), value: <Status tone={status.tone}>{status.label}</Status> },
+          { label: t("orgHome.mcp.address", "Address"), value: s.url, copy: s.url },
           { label: t("orgHome.mcp.handle", "Handle"), value: s.handle, mono: true },
           ...(info ? [{ label: t("orgHome.mcp.serverInfo", "Says it is"), value: info }] : []),
           ...(s.protocol_version ? [{ label: t("orgHome.mcp.protocol", "MCP version"), value: s.protocol_version, mono: true }] : []),
           { label: t("orgHome.mcp.checked", "Checked"), value: s.last_checked_at ? formatRelative(s.last_checked_at) : t("common.never", "Never") },
-          ...(s.last_error ? [{ label: t("orgHome.mcp.lastError", "Last error"), value: s.last_error, wrap: true }] : []),
+          ...(s.last_error ? [{ label: t("orgHome.mcp.lastError", "Last error"), value: s.last_error }] : []),
           {
             label: t("orgHome.added", "Added"),
             value: t("orgHome.addedBy", "{name}, {date}", { name: partyName(s.created_by), date: formatDate(s.created_at) }),
@@ -201,7 +204,9 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         }
       >
         <div className="flex flex-col gap-12">
-          <Status tone={connection.tone}>{connection.label}</Status>
+          <Status tone={connection.tone} wrap>
+            {connection.label}
+          </Status>
           {s.credential_mode === "per_user" && (
             <Text variant="small" tone="secondary">
               {t("orgHome.mcp.perUserHint", "Each person connects their own account under Account › Connections.")}
@@ -247,10 +252,14 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
             const state = toolStateWord(tool.state);
             return {
               id: tool.id,
-              title: <Code>{tool.exposed_name}</Code>,
+              title: <Text mono>{tool.exposed_name}</Text>,
               textValue: tool.exposed_name,
               subtitle: tool.title || tool.description || undefined,
-              meta: <Status tone={state.tone}>{state.label}</Status>,
+              meta: (
+                <Status tone={state.tone} size="sm">
+                  {state.label}
+                </Status>
+              ),
               ...(tool.state === "changed"
                 ? {
                     actions: (
@@ -286,10 +295,14 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
               const word = changeWord(c, partyName);
               return {
                 id: c.id,
-                title: <Code>{c.exposed_name}</Code>,
+                title: <Text mono>{c.exposed_name}</Text>,
                 textValue: c.exposed_name,
                 subtitle: word.detail,
-                meta: <Status tone={word.tone}>{word.label}</Status>,
+                meta: (
+                  <Status tone={word.tone} size="sm">
+                    {word.label}
+                  </Status>
+                ),
                 date: formatRelative(c.detected_at),
               };
             })}
@@ -301,7 +314,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         spacing="none"
         actions={manage(t("orgHome.mcp.chooseProjects", "Choose projects"), () => setAssigning(true))}
       >
-        <Text variant="small" tone={names.length ? "secondary" : "tertiary"}>
+        <Text variant="small" tone="secondary">
           {names.length ? names.join(t("orgHome.listSeparator", ", ")) : t("orgHome.mcp.noProjects", "No project uses this server.")}
         </Text>
       </Section>
@@ -339,10 +352,10 @@ function changeWord(c: McpToolChangeEntry, partyName: (p: PartyRef) => string): 
   const by = c.decided_by && c.decided_by.kind !== "system" ? partyName(c.decided_by) : undefined;
   switch (c.outcome) {
     case "auto_approved":
-      return { tone: "success", label: t("orgHome.mcp.change.autoApproved", "Auto-approved"), detail: undefined };
+      return { tone: "neutral", label: t("orgHome.mcp.change.autoApproved", "Auto-approved"), detail: undefined };
     case "approved":
       return {
-        tone: "success",
+        tone: "neutral",
         label: t("orgHome.mcp.change.approved", "Approved"),
         detail: by ? t("orgHome.mcp.change.approvedBy", "Approved by {name}", { name: by }) : undefined,
       };
@@ -423,8 +436,8 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
       ))}
       <KeyValue
         items={[
-          { label: t("orgHome.mcp.approvedHash", "Approved definition"), value: tool.approved_hash ?? "—", mono: true, wrap: true },
-          { label: t("orgHome.mcp.currentHash", "Current definition"), value: tool.hash, mono: true, wrap: true },
+          { label: t("orgHome.mcp.approvedHash", "Approved definition"), value: tool.approved_hash, mono: true },
+          { label: t("orgHome.mcp.currentHash", "Current definition"), value: tool.hash, mono: true },
         ]}
       />
     </div>
@@ -508,23 +521,9 @@ function EditServerDialog({ org, server, open, onClose }: { org: string; server:
       unsaved={unsaved}
       size="sm"
       title={t("orgHome.mcp.editTitle", "Edit MCP server")}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {t("common.save", "Save")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={t("common.save", "Save")}
+      blockedReason={blocked}
     >
       <div className="flex flex-col gap-16">
         <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
@@ -584,16 +583,7 @@ function ServerProjectsDialog({
       title={t("orgHome.mcp.projectsTitle", "Projects that use it")}
       description={tRich("orgHome.mcp.projectsHint", "Each project still chooses which tools of {name} it offers.", { name: <Named>{server.name}</Named> })}
       onSubmit={() => save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
-            {t("common.save", "Save")}
-          </Button>
-        </>
-      }
+      submitLabel={t("common.save", "Save")}
     >
       <CheckboxGroup aria-label={t("common.projects", "Projects")} value={chosen} onValueChange={setChosen}>
         {projects.map((p) => (
@@ -639,23 +629,9 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
       description={tRich("orgHome.mcp.replaceHint", "Kaeso sends the new header with every call to {name} from now on.", {
         name: <Named>{server.name}</Named>,
       })}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {t("orgHome.mcp.replaceSecret", "Replace secret")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={t("orgHome.mcp.replaceSecret", "Replace secret")}
+      blockedReason={blocked}
     >
       <HeaderFields name={name} value={value} onName={setName} onValue={setValue} />
     </Dialog>

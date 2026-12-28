@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Dialog, Input } from "@logicplanes/kaeso-ui";
+import { Dialog, Input } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectListKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
@@ -32,23 +32,9 @@ export function CreateProjectDialog({ org, onClose }: { org: string; onClose: ()
       size="sm"
       title={t("orgHome.createProject", "Create project")}
       description={t("orgHome.createProjectHint", "You become its admin.")}
-      onSubmit={() => !reason && create.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {t("orgHome.createProject", "Create project")}
-          </Button>
-        </>
-      }
+      onSubmit={() => create.mutate()}
+      submitLabel={t("orgHome.createProject", "Create project")}
+      blockedReason={reason}
     >
       <Input
         label={t("common.name", "Name")}

@@ -1,48 +1,51 @@
 import type * as React from "react";
-import { forwardRef, useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
+import { forwardRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { useTruncated } from "../../hooks/use-truncated.js";
+import { useCutOff } from "../../hooks/use-cut-off.js";
+import { TruncatedText } from "../text/truncated.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { useUiText } from "../../i18n/context.js";
 
-export const TAG_DOT = {
-  "viz-1": "bg-viz-1",
-  "viz-2": "bg-viz-2",
-  "viz-3": "bg-viz-3",
-  "viz-4": "bg-viz-4",
-  "viz-5": "bg-viz-5",
-  "viz-6": "bg-viz-6",
-  "viz-7": "bg-viz-7",
-  "viz-8": "bg-viz-8",
-  success: "bg-success",
-  warning: "bg-warning",
-  danger: "bg-danger",
-  info: "bg-info",
-  neutral: "bg-fg-tertiary",
-} as const;
-export type TagDot = keyof typeof TAG_DOT;
+/** @deprecated The next minor release removes it; a tag has no dot. */
+export type TagDot = `viz-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}` | "success" | "warning" | "danger" | "info" | "neutral";
 
 export const KAESO_TAG_VARIANTS = {
   size: {
-    md: { classes: "h-28 px-10 gap-6 text-small", description: "28px: metadata pills in lists and toolbars (default)" },
-    sm: { classes: "h-24 px-8 gap-4 text-caption", description: "24px: inside table rows" },
+    md: { classes: "h-28 px-10 gap-6 text-small", description: "In a field, a bar or on its own (default)" },
+    sm: { classes: "h-24 px-8 gap-4 text-caption", description: "In a row, or where there are many" },
   },
   variant: {
-    raised: { classes: "bg-raised shadow-control text-fg", description: "Raised with a ring: metadata pills (default)" },
-    outline: { classes: "bg-transparent shadow-ring text-fg-secondary", description: "Ring only: unselected toggle pills" },
-    soft: { classes: "bg-fill-2 text-fg", description: "Filled: selected toggle pills" },
+    raised: { classes: "bg-raised shadow-control text-fg", description: "Ringed: what can be pressed or taken away (chosen by itself)" },
+    soft: { classes: "bg-fill-2 text-fg", description: "Filled: what only stands there (chosen by itself)" },
+    /** @deprecated The next minor release removes it; `pressed` for what is on or off, `Badge` for a word. */
+    outline: { classes: "bg-transparent shadow-ring text-fg-secondary", description: "Deprecated: goes with the next minor release. A ring only" },
   },
 } as const;
 
-export const KAESO_TAG_DEFAULT_VARIANTS = { size: "md", variant: "raised" } as const;
+export const KAESO_TAG_DEFAULT_VARIANTS = {
+  size: "md",
+  /** @deprecated The next minor release removes it with `variant`: a tag looks like what it does. */
+  variant: "raised",
+} as const;
+
+const PRESS = {
+  raised: "material-secondary",
+  outline: "material-ghost shadow-ring text-fg-secondary",
+  soft: "material-soft bg-fill-2",
+  // On or off it has a ring, so it keeps its size; chosen it is filled and its ring is a field's.
+  off: "material-ghost shadow-segment text-fg-secondary hover:text-fg",
+  on: "material-soft bg-fill-2 shadow-selector hover:bg-fill-3",
+} as const;
 
 export interface TagProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
   children: ReactNode;
   size?: keyof typeof KAESO_TAG_VARIANTS.size | undefined;
+  /** @deprecated The next minor release removes it: a tag looks like what it does. */
   variant?: keyof typeof KAESO_TAG_VARIANTS.variant | undefined;
   icon?: IconData | undefined;
+  hint?: ReactNode | undefined;
   onRemove?: ((e: MouseEvent<HTMLButtonElement>) => void) | undefined;
   removeLabel?: string | undefined;
   onClick?: ((e: MouseEvent<HTMLElement>) => void) | undefined;
@@ -52,42 +55,52 @@ export interface TagProps extends Omit<HTMLAttributes<HTMLElement>, "children"> 
 }
 
 export const Tag = forwardRef<HTMLElement, TagProps>(function Tag(
-  { children, size = "md", variant = "raised", icon, onRemove, removeLabel, onClick, pressed, invalid, className, "data-force": force, ...props },
+  { children, size = "md", variant, icon, hint, onRemove, removeLabel, onClick, pressed, invalid, className, "data-force": force, ...props },
   ref,
 ) {
   const t = useUiText();
   const clickable = !!onClick;
   const split = clickable && !!onRemove;
-  const labelRef = useRef<HTMLSpanElement>(null);
-  const truncated = useTruncated(labelRef);
-  const tip = truncated && typeof children === "string";
-  const label = (
-    <span ref={labelRef} className="min-w-0 truncate" {...(tip && !clickable ? { tabIndex: 0 } : {})}>
-      {children}
-    </span>
-  );
-  const look = pressed ? "soft" : variant;
+  const [cut, watch] = useCutOff(clickable);
+  const md = size === "md";
+  const marked = !!icon || !!invalid;
+  const start = marked ? (md ? "ps-8" : "ps-6") : split && (md ? "ps-10" : "ps-8");
   const content = (
     <>
       {invalid && <Icon icon={icons.error} size="xs" label={t("tag.invalid", "Not accepted")} className="text-danger-text" />}
       {icon && <Icon icon={icon} size="xs" className="text-fg-secondary" />}
-      {tip ? (
-        <Tooltip content={children} shape="multiline">
-          {label}
-        </Tooltip>
+      {clickable ? (
+        <span ref={watch} className="min-w-0 truncate">
+          {children}
+        </span>
       ) : (
-        label
+        <TruncatedText hint={hint} className="min-w-0 focus-ring-outer">
+          {children}
+        </TruncatedText>
       )}
     </>
   );
   const forced = force ? { "data-force": force } : {};
-  const press = {
-    type: "button" as const,
-    onClick,
-    ...(pressed !== undefined ? { "aria-pressed": pressed } : {}),
-  };
+  const press = { type: "button" as const, onClick, ...(pressed !== undefined ? { "aria-pressed": pressed } : {}) };
   const Comp = (clickable && !split ? "button" : "span") as "span";
-  return (
+  // The whole button says what is cut off, so it does by keyboard too.
+  const said = (button: React.ReactElement) => (
+    <Tooltip
+      content={
+        hint && cut ? (
+          <>
+            {children} · {hint}
+          </>
+        ) : (
+          (hint ?? children)
+        )
+      }
+      disabled={!hint && !cut}
+    >
+      {button}
+    </Tooltip>
+  );
+  const el = (
     <Comp
       ref={ref as React.Ref<HTMLSpanElement>}
       {...(clickable && !split ? press : {})}
@@ -96,38 +109,33 @@ export const Tag = forwardRef<HTMLElement, TagProps>(function Tag(
         "inline-flex max-w-full shrink-0 items-center rounded-pill font-medium whitespace-nowrap transition-control",
         KAESO_TAG_VARIANTS.size[size].classes,
         clickable
-          ? {
-              raised: "material-secondary",
-              outline:
-                "material-ghost shadow-ring text-fg-secondary hover:bg-transparent hover:text-fg hover:shadow-selector-hover active:bg-fill-1 active:text-fg",
-              soft: "material-soft bg-fill-2 hover:bg-fill-3",
-            }[look]
-          : KAESO_TAG_VARIANTS.variant[look].classes,
-        look !== "raised" && "forced-colors:outline forced-colors:-outline-offset-1",
-        (icon || invalid) && (size === "md" ? "pl-8" : "pl-6"),
-        onRemove && "pr-2",
+          ? PRESS[pressed === undefined ? (variant ?? "raised") : pressed ? "on" : "off"]
+          : KAESO_TAG_VARIANTS.variant[variant ?? (onRemove ? "raised" : "soft")].classes,
+        !clickable && "focus-ring forced-colors:outline forced-colors:-outline-offset-1",
+        start,
+        onRemove && "pe-2",
         clickable && !split && "relative cursor-pointer focus-ring tap-target",
-        split && "pl-0",
+        split && "ps-0",
         invalid && "ring-invalid text-danger-text",
         className,
       )}
       {...props}
     >
-      {split ? (
-        <button
-          {...press}
-          {...forced}
-          className={cn(
-            "relative inline-flex h-full min-w-0 cursor-pointer items-center rounded-pill focus-ring tap-target",
-            size === "md" ? "gap-6" : "gap-4",
-            icon || invalid ? (size === "md" ? "pl-8" : "pl-6") : size === "md" ? "pl-10" : "pl-8",
-          )}
-        >
-          {content}
-        </button>
-      ) : (
-        content
-      )}
+      {split
+        ? said(
+            <button
+              {...press}
+              {...forced}
+              className={cn(
+                "relative inline-flex h-full min-w-0 cursor-pointer items-center rounded-pill focus-ring tap-target",
+                md ? "gap-6" : "gap-4",
+                start,
+              )}
+            >
+              {content}
+            </button>,
+          )
+        : content}
       {onRemove && (
         <button
           type="button"
@@ -141,9 +149,10 @@ export const Tag = forwardRef<HTMLElement, TagProps>(function Tag(
             e.stopPropagation();
             onRemove(e);
           }}
+          // A finger gets more of the tag's end and the full height, never the name beside it.
           className={cn(
-            "relative inline-flex shrink-0 items-center justify-center rounded-pill text-fg-tertiary transition-control focus-ring tap-target hover:bg-fill-2 hover:text-fg",
-            size === "md" ? "size-24" : "size-20",
+            "relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-pill material-ghost text-fg-secondary transition-control focus-ring chip-tap coarse:w-32 hover:text-fg",
+            md ? "size-24" : "size-20",
           )}
         >
           <Icon icon={icons.close} size="xs" />
@@ -151,5 +160,6 @@ export const Tag = forwardRef<HTMLElement, TagProps>(function Tag(
       )}
     </Comp>
   );
+  return clickable && !split ? said(el) : el;
 });
 Tag.displayName = "Tag";

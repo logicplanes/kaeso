@@ -397,16 +397,17 @@ describe("Readout", () => {
 });
 
 describe("RankList", () => {
-  it("puts its words under a dialog's title, where the rows' own padding would push them in", () => {
+  it("puts its words under the title in a dialog and on a phone, where the rows' own padding would push them in", () => {
     const list = <RankList aria-label="Models" items={[{ id: "a", label: "Claude Opus 5.6" }]} />;
     const { rerender } = render(list);
+    expect(screen.getByRole("list")).toHaveClass("foot:-mx-12");
     expect(screen.getByRole("list")).not.toHaveClass("-mx-12");
     rerender(
       <Dialog open title="New models">
         {list}
       </Dialog>,
     );
-    expect(screen.getByRole("list")).toHaveClass("-mx-12", "foot:mx-0");
+    expect(screen.getByRole("list")).toHaveClass("-mx-12");
   });
   const items = [
     { id: "a", label: "Claude Haiku 5.5", value: "31,629", secondary: "53%", share: 0.53 },
@@ -418,24 +419,56 @@ describe("RankList", () => {
     expect(screen.getByRole("listitem")).toHaveClass("flex-1", "max-h-56");
     expect(container.children).toHaveLength(1);
   });
-  it("draws each row's share of the largest behind it and opens a row", () => {
+  it("ends the bars earlier in a list that says each row's share, change and value after its name", () => {
+    const rows = items.map((i) => ({ ...i, change: "New" }));
+    render(<RankList aria-label="Models by requests" items={rows} />);
+    expect(screen.getByRole("list").querySelector(".width-motion")!.parentElement).toHaveClass("w-1/2");
+  });
+  it("draws each row's share of the largest behind its name, ending before the figures, and opens a row", () => {
     const open = vi.fn();
     render(<RankList aria-label="Models by requests" items={items} onOpen={open} />);
     const rows = screen.getAllByRole("button");
     expect(rows[0]).toHaveTextContent("Claude Haiku 5.553%31,629");
     const bars = screen.getByRole("list", { name: "Models by requests" }).querySelectorAll(".width-motion");
     expect((bars[0] as HTMLElement).style.width).toBe("100%");
+    expect(bars[0]!.parentElement).toHaveClass("absolute", "w-3/5");
     expect(Number.parseFloat((bars[1] as HTMLElement).style.width)).toBeCloseTo(15.09, 1);
     fireEvent.click(rows[1]!);
     expect(open).toHaveBeenCalledWith("b");
   });
-  it("keeps a row's plate under the ring of the row the keyboard is on", () => {
+  it("makes a row that leads to a page a link, and still says which was opened", () => {
+    const open = vi.fn();
+    render(
+      <RankList
+        aria-label="Models by requests"
+        items={[{ ...items[0]!, href: "#haiku" }, items[1]!, { id: "c", label: "GPT-6 Sol", href: "#sol", opens: false }]}
+        onOpen={open}
+      />,
+    );
+    const [first] = screen.getAllByRole("link");
+    expect(first).toHaveAttribute("href", "#haiku");
+    expect(first).toHaveTextContent("Claude Haiku 5.553%31,629");
+    fireEvent.click(first!);
+    expect(open).toHaveBeenCalledWith("a");
+    expect(screen.getByRole("button")).toHaveTextContent("GPT-5.4 mini");
+    expect(screen.getAllByRole("link"), "a row that opens nothing isn't one").toHaveLength(1);
+  });
+  it("leads to a page without being told what to do when a row is chosen", () => {
+    render(<RankList aria-label="Models by requests" items={[{ ...items[0]!, href: "#haiku" }, items[1]!]} />);
+    expect(screen.getByRole("link")).toHaveAttribute("href", "#haiku");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+  it("cuts a name given as plain text in its own line instead of letting it wrap over the row under it", () => {
+    render(<RankList aria-label="Keys" items={[{ id: "a", label: "checkout-worker-for-the-nightly-batch-in-europe", value: "12" }]} />);
+    expect(screen.getByText("checkout-worker-for-the-nightly-batch-in-europe")).toHaveClass("truncate", "min-w-0");
+  });
+  it("keeps a row's bar under the ring of the row the keyboard is on", () => {
     render(<RankList aria-label="Models by requests" items={items} onOpen={() => {}} />);
     const [row] = screen.getAllByRole("button");
     expect(row).toHaveClass("isolate", "focus-ring-inset");
     expect(row!.querySelector(".width-motion")!.parentElement).toHaveClass("-z-1");
   });
-  it("draws no plate for a row with nothing, and still a sliver for one with almost nothing", () => {
+  it("draws no bar for a row with nothing, and still a sliver for one with almost nothing", () => {
     render(<RankList aria-label="Projects" items={[...items, { id: "c", label: "Rare", share: 0.0001 }, { id: "d", label: "Quiet", value: "0", share: 0 }]} />);
     const plates = [...screen.getByRole("list", { name: "Projects" }).querySelectorAll<HTMLElement>(".width-motion")];
     expect(plates.map((p) => p.style.width).slice(2)).toEqual(["1%", "0%"]);
@@ -447,13 +480,19 @@ describe("RankList", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(screen.getByText("GPT-5.4 mini").closest("button")).toBeNull();
   });
-  it("grows rows that open something to 44px on a touch screen, and their loading shape with them", () => {
+  it("is 44px a row on a touch screen, loading as loaded, so nothing moves when the rows come", () => {
     const { rerender } = render(<RankList aria-label="Latest requests" items={items} onOpen={() => {}} />);
-    for (const row of screen.getAllByRole("button")) expect(row).toHaveClass("h-36", "coarse:h-44");
-    rerender(<RankList aria-label="Latest requests" items={[]} loading onOpen={() => {}} />);
-    for (const row of screen.getAllByRole("listitem")) expect(row).toHaveClass("coarse:h-44");
-    rerender(<RankList aria-label="Models by requests" items={items} />);
-    for (const row of screen.getAllByRole("listitem")) expect(row.firstElementChild).not.toHaveClass("coarse:h-44");
+    for (const row of screen.getAllByRole("listitem")) expect(row).toHaveClass("min-h-36", "coarse:min-h-44");
+    rerender(<RankList aria-label="Latest requests" items={[]} loading />);
+    for (const row of screen.getAllByRole("listitem")) expect(row).toHaveClass("min-h-36", "coarse:min-h-44");
+  });
+  it("shares the cell's height among loading rows as among the real ones", () => {
+    const { rerender } = render(<RankList fill aria-label="Projects" items={[]} loading rows={2} />);
+    const shape = screen.getAllByRole("listitem")[0]!;
+    expect(shape).toHaveClass("flex-1", "max-h-56");
+    expect(screen.getByRole("list")).toHaveClass("flex-1");
+    rerender(<RankList fill aria-label="Projects" items={items} loading={false} rows={2} />);
+    expect(screen.getAllByRole("listitem")[0]).toHaveClass("flex-1", "max-h-56");
   });
   it("keeps the room of its rows while it can load, empty or short, so nothing under it moves when the rows arrive", () => {
     const room = (c: HTMLElement) => c.querySelectorAll("ol > li, div[aria-hidden] > div").length;
@@ -465,31 +504,27 @@ describe("RankList", () => {
     rerender(<RankList aria-label="Keys" items={items} rows={5} />);
     expect(room(container)).toBe(2);
   });
-  it("draws an empty list as faint, still rows with its sentence in the middle one's place, one row tall", () => {
+  it("says that it is empty in one line where its first row would be, and keeps the rest of its room while it can load", () => {
     const { container, rerender } = render(<RankList aria-label="Keys" items={[]} loading={false} rows={5} empty="Nothing in this period" />);
     const line = screen.getByText("Nothing in this period");
-    expect(line.parentElement!.children).toHaveLength(5);
-    expect([...line.parentElement!.children].indexOf(line)).toBe(2);
-    expect(line).toHaveClass("min-h-36");
-    const faint = container.querySelectorAll<HTMLElement>("div[aria-hidden]");
-    expect(faint).toHaveLength(4);
-    expect([...faint].map((r) => r.style.opacity)).toEqual(["1", "0.8", "0.4", "0.2"]);
+    expect(line).toHaveClass("min-h-36", "coarse:min-h-44", "text-fg-secondary");
+    expect(container.firstElementChild).toBe(line);
+    expect(container.querySelectorAll("div[aria-hidden] > div")).toHaveLength(4);
     expect(container.querySelector(".animate-skeleton")).toBeNull();
-    expect(screen.getByText("Nothing in this period").closest("[aria-busy]")).toBeNull();
-    rerender(<RankList aria-label="Keys" items={[]} rows={3} empty="Nothing in this period" onOpen={() => {}} />);
-    expect(screen.getByText("Nothing in this period")).toHaveClass("min-h-36", "coarse:min-h-44");
-    expect(screen.getByText("Nothing in this period").parentElement!.children).toHaveLength(3);
+    rerender(<RankList aria-label="Keys" items={[]} rows={3} empty="Nothing in this period" />);
+    expect(container.children).toHaveLength(1);
   });
   it("ends every number at the row's right edge, so values line up between rows", () => {
     render(<RankList aria-label="Models by requests" items={items} />);
     for (const value of ["31,629", "4,655"]) {
       const shown = screen.getByText(value).parentElement!;
-      expect(shown).toHaveClass("inline-flex", "justify-end", "min-w-64");
+      expect(shown).toHaveClass("inline-flex", "justify-end", "min-w-(--k-rank-value)");
     }
+    expect(screen.getByRole("list").style.getPropertyValue("--k-rank-value"), "as wide as the longest").toBe("6ch");
   });
   it("ends a value that is a word on the row's right edge too", () => {
     render(<RankList aria-label="Latest requests" items={[{ id: "b", label: "GPT-6 Sol", value: "—" }]} />);
-    expect(screen.getByText("—")).toHaveClass("justify-end", "text-right", "min-w-64");
+    expect(screen.getByText("—")).toHaveClass("justify-end", "text-end");
   });
   it("gives every row's change a column of its own: neutral, better or worse, or a word", () => {
     render(
@@ -506,10 +541,19 @@ describe("RankList", () => {
     const rows = screen.getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Claude Haiku 5.553%↑12%31,629");
     expect(rows[0]).not.toHaveTextContent(/better|worse/);
-    expect(screen.getByText("53%")).toHaveClass("foot:hidden");
+    expect(screen.getByText("53%")).toHaveClass("@max-ranking:hidden");
     expect(rows[1]).toHaveTextContent("↓30% better");
     expect(rows[2]).toHaveTextContent("GPT-6 SolNew12");
     expect(rows[3]).toHaveTextContent(/^Whisper2$/);
+  });
+  it("leaves the name its room in a narrow list: first the share goes, then the change, never a plain row's note", () => {
+    const { rerender } = render(<RankList aria-label="Models" items={[{ ...items[0]!, change: "New" }]} />);
+    expect(screen.getByText("53%")).toHaveClass("@max-ranking:hidden");
+    expect(screen.getByText("New")).toHaveClass("@max-cell-md:hidden");
+    rerender(<RankList aria-label="Models" items={[items[0]!]} />);
+    expect(screen.getByText("53%")).toHaveClass("@max-cell-md:hidden");
+    rerender(<RankList aria-label="Requests" items={[{ id: "a", label: "Claude Haiku 5.5", secondary: "1 h ago" }]} />);
+    expect(screen.getByText("1 h ago").className).not.toContain("hidden");
   });
   it("shows plain rows without bars, its loading shape and its empty state", () => {
     const { rerender } = render(<RankList aria-label="Recent errors" items={[{ id: "x", label: "Provider overloaded", secondary: "1 h ago" }]} />);
@@ -530,7 +574,7 @@ describe("RankList", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
     rerender(<RankList aria-label="Models" items={[]} error="Couldn't load the models" />);
-    expect(screen.getByRole("heading", { name: "Couldn't load the models" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the models");
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     rerender(<RankList aria-label="Models" items={[{ id: "a", label: "GPT-6 Sol", value: "12" }]} error onRetry={onRetry} />);
     expect(screen.getByText("GPT-6 Sol")).toBeInTheDocument();
@@ -603,7 +647,11 @@ describe("dashboard figures", () => {
       </Dashboard>,
     );
     expect(screen.getByRole("group", { name: "Reliability" })).not.toHaveClass("bg-line");
-    expect(screen.getByRole("heading", { name: "Failures by kind" }).closest("section")).toHaveClass("rounded-group", "shadow-xs");
+    const cell = screen.getByRole("heading", { name: "Failures by kind" }).closest("section");
+    expect(cell).toHaveClass("rounded-group", "shadow-xs");
+    expect(screen.getByRole("group", { name: "Reliability" }).parentElement?.innerHTML, "it fills a box with the colour of its text").not.toContain(
+      "forced-line",
+    );
   });
 });
 
@@ -619,5 +667,8 @@ describe("a second line in a cell", () => {
     const [own, second] = [screen.getByRole("heading", { level: 2, name: "Cost" }), screen.getByRole("heading", { level: 3, name: "Per day, UTC" })];
     expect(second.className).toBe(own.className);
     expect(screen.getByRole("button", { name: "View as table" }).closest("header")).toContainElement(second);
+    // What stands at the line's end ends where the cell's words and figures do.
+    expect(second.closest("header")).toHaveClass("pr-12");
+    expect(screen.getByRole("button", { name: "View as table" }).parentElement).toHaveClass("phone-ends-flush");
   });
 });

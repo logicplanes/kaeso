@@ -107,7 +107,7 @@ export function jobResult(job: UpdateJobView): { tone: Tone; label: string; deta
     case "running":
       return { tone: "info", label: t("instance.updates.stateRunning", "Running"), detail: null };
     case "succeeded":
-      return { tone: detail ? "warning" : "success", label: t("instance.updates.stateSucceeded", "Updated"), detail };
+      return { tone: detail ? "warning" : "neutral", label: t("instance.updates.stateSucceeded", "Updated"), detail };
     case "needs_attention":
       return { tone: "danger", label: t("instance.updates.stateNeedsAttention", "Needs attention"), detail };
     case "rolled_back":

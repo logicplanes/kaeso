@@ -10,13 +10,11 @@ import { lazyReady } from "~/shell/lazy-ready";
 const ShareButton = lazyReady(() => import("./share-button").then((m) => m.ShareButton));
 
 export function ShareTrigger({
-  compact,
   quiet,
   disabled,
   disabledReason,
   onClick,
 }: {
-  compact?: boolean | undefined;
   quiet?: boolean | undefined;
   disabled: boolean;
   disabledReason?: string | undefined;
@@ -25,7 +23,7 @@ export function ShareTrigger({
   const bar = useBar();
   const small = usePhone();
   // In the bar of a small window sharing waits behind "…", with whatever else a page can do.
-  if (bar && (compact || quiet))
+  if (bar && quiet)
     return (
       <PhoneActions
         items={[
@@ -50,7 +48,7 @@ export function ShareTrigger({
   );
 }
 
-export function Share({ org, target, ...look }: { org: string; target: ShareTarget; compact?: boolean | undefined; quiet?: boolean | undefined }) {
+export function Share({ org, target, ...look }: { org: string; target: ShareTarget; quiet?: boolean | undefined }) {
   return (
     // While its code loads, the button stands disabled in its place, as it does until the link policy is in, so the header doesn't move.
     <Late stays fallback={<ShareTrigger {...look} disabled />}>

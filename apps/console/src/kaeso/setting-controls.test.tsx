@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Input, SettingsGroup } from "@logicplanes/kaeso-ui";
-import { CopyRow, CopyValue, EmptyRow, SavedField, useDraft } from "./setting-controls";
+import { CopyRow, CopyValue, SavedField, useDraft } from "./setting-controls";
 
 function Name({ saved, onSave, saving = false }: { saved: string; onSave: (name: string) => void; saving?: boolean }) {
   const draft = useDraft(saved);
@@ -126,13 +126,5 @@ describe("values to copy", () => {
     expect(screen.getByText("Register it at the provider.")).toBeInTheDocument();
     expect(screen.getByText("https://kaeso.example.com/callback")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy redirect URL" }).parentElement).toContainElement(screen.getByRole("button", { name: "Switch" }));
-  });
-});
-
-describe("EmptyRow", () => {
-  it("says what is missing in one line, with the action that adds the first", () => {
-    render(<EmptyRow action={<button type="button">Choose</button>}>No guardrails yet.</EmptyRow>);
-    expect(screen.getByRole("group")).toHaveTextContent("No guardrails yet.");
-    expect(screen.getByRole("group")).toContainElement(screen.getByRole("button", { name: "Choose" }));
   });
 });

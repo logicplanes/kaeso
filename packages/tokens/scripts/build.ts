@@ -73,6 +73,8 @@ fixed.push(
   `  --k-skeleton-duration: ${t.motion.skeleton.duration}ms;`,
   `  --k-skeleton-low: ${t.motion.skeleton.low};`,
   `  --k-skeleton-delay: ${t.motion.skeleton.delay}ms;`,
+  `  --k-skeleton-line: ${t.motion.skeleton.line};`,
+  `  --k-skeleton-plate: ${t.motion.skeleton.plate};`,
   `  --k-spinner-turn: ${t.motion.spinner.turn}ms;`,
   `  --k-spinner-delay: ${t.motion.spinner.delay}ms;`,
 );
@@ -84,6 +86,7 @@ fixed.push(
   `  --k-width-auth: ${t.width.auth}px;`,
   `  --k-width-tooltip: ${t.width.tooltipMax}px;`,
   `  --k-width-field-label: ${t.width.fieldLabel}px;`,
+  `  --k-width-kv-label: ${t.width.kvLabel};`,
   `  --k-width-aside: ${t.width.aside}px;`,
   `  --k-width-menu-min: ${t.width.menuMin}px;`,
   `  --k-width-menu-max: ${t.width.menuMax}px;`,
@@ -116,6 +119,8 @@ const colorRoles: Record<string, string> = {
   "raised-pressed": "raised-pressed",
   "fill-2": "fill-2",
   "fill-3": "fill-3",
+  "fill-over-1": "fill-over-1",
+  "fill-over-2": "fill-over-2",
   "line-subtle": "line-subtle",
   line: "line",
   "line-strong": "line-strong",
@@ -184,6 +189,7 @@ theme.push(
   "  --leading-none: 1;",
   "  --leading-code: 20px;",
   `  --leading-body: ${t.type.body.lineHeight}px;`,
+  `  --leading-read: ${t.readingLeading};`,
 );
 theme.push("  --radius-*: initial;");
 for (const [name, v] of Object.entries(t.radius)) theme.push(`  --radius-${name}: ${v};`);
@@ -199,6 +205,8 @@ theme.push(
   `  --container-tooltip: ${t.width.tooltipMax}px;`,
   `  --container-palette: ${t.width.palette}px;`,
   `  --container-banner: ${t.width.banner}px;`,
+  `  --container-picker: ${t.width.picker}px;`,
+  `  --container-tile-pair: ${t.width.tilePair}px;`,
   `  --container-kv: ${t.width.kv}px;`,
   `  --container-settings-row: ${t.width.settingsRow}px;`,
   `  --container-settings-wide: ${t.width.settingsWide}px;`,
@@ -209,6 +217,7 @@ theme.push(
   `  --container-cell-lg: ${t.width.cellLg}px;`,
   ...Object.entries(t.dashboard.columns).map(([n, px]) => `  --container-dashboard-${n}: ${px}px;`),
   `  --container-figures: ${t.dashboard.figures}px;`,
+  `  --container-ranking: ${t.dashboard.ranking}px;`,
   ...Object.entries(t.dashboard.tabs).map(([n, px]) => `  --container-tabs-${n}: ${px}px;`),
 );
 theme.push("  --breakpoint-*: initial;", "  --breakpoint-sm: 640px;", "  --breakpoint-md: 768px;", "  --breakpoint-lg: 1024px;", "  --breakpoint-xl: 1280px;");

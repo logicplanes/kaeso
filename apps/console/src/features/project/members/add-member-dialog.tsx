@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Avatar, Button, Combobox, Dialog, Text } from "@logicplanes/kaeso-ui";
+import { Avatar, Combobox, Dialog, Text } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { orgMembersQuery } from "~/api/queries/orgs";
 import { useProjectGiver } from "~/auth/givers";
@@ -8,7 +8,6 @@ import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
-import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
 import type { Grant } from "~/kaeso/grant";
 import { GrantEditor } from "~/kaeso/rights-editor";
@@ -51,22 +50,8 @@ export function AddMemberDialog({ org, project, existing, onClose }: { org: stri
       title={t("project.members.add", "Add member")}
       description={t("project.members.addHint", "Someone who is already in the organization; others are invited there first.")}
       onSubmit={submit}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!user}
-            {...(user ? {} : { disabledReason: t("project.members.chooseFirst", "Choose someone to add first.") })}
-            loading={add.isPending}
-            onClick={submit}
-          >
-            {t("project.members.add", "Add member")}
-          </Button>
-        </>
-      }
+      submitLabel={t("project.members.add", "Add member")}
+      blockedReason={user ? null : t("project.members.chooseFirst", "Choose someone to add first.")}
     >
       <div className="flex flex-col gap-16">
         {!orgRights.has("members.view") ? (

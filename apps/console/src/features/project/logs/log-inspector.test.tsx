@@ -121,7 +121,7 @@ describe("LogInspector", () => {
     expect(timing).toHaveTextContent("Stream processing180 µs");
     const route = section(dialog, "Route");
     expect(route).toHaveTextContent("OpenAI Chat Completions → Anthropic Messages");
-    expect(route).toHaveTextContent("Model, requested as fast");
+    expect(route).toHaveTextContent("Requested asfast");
     expect(route).toHaveTextContent("Claude Sonnet 4.5claude-sonnet-4-5");
     expect(route).toHaveTextContent("Anthropic");
     const sentBy = section(dialog, "Sent by");

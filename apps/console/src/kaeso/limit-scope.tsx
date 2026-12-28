@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ProviderBadge, Tag, Tooltip, type ScopePickerModel } from "@logicplanes/kaeso-ui";
+import { ProviderBadge } from "@logicplanes/kaeso-ui";
+import type { ModelPickerOption } from "@logicplanes/kaeso-ui/playground";
 import type { CatalogueModelView, OrgLimitModel } from "~/api/generated/types";
 import { catalogueQuery } from "~/api/queries/models";
 import { useProjectRights } from "~/auth/rights";
@@ -19,7 +20,7 @@ export interface LimitScope {
  * provider's model as `provider/model`. `called` is the provider's model a catalogue entry calls.
  */
 /** A model the scope picker offers, with the provider's model id its requests call. */
-export type ScopeModel = ScopePickerModel & { called: string };
+export type ScopeModel = ModelPickerOption & { called: string };
 
 export const everyRequest = (s: LimitScope) => s.models.length === 0 && s.providers.length === 0;
 
@@ -129,48 +130,23 @@ export function useScopeNames(org: string, project: string) {
   return { providerName: (id: string) => providers.name(id), models };
 }
 
-const CHIPS_SHOWN = 2;
+const SHOWN_IN_A_LINE = 12;
 
-/** A limit's scope as chips with each provider's mark, the rest folded into "+N" with their names in a tooltip. */
-export function ScopeChips({ org, models, scope, compact = false }: { org: string; models: readonly ScopeModel[]; scope: LimitScope; compact?: boolean }) {
-  const providers = useProviders(org);
-  const providerName = (id: string) => providers.name(id);
-  if (everyRequest(scope)) return null;
+/** A limit's scope as words of its line, each behind its provider's mark. What has no room there the line says on hover and focus. */
+export function ScopeNames({ models, scope, providerName }: { models: readonly ScopeModel[]; scope: LimitScope; providerName: (id: string) => string }) {
   const entries = scopeEntries(scope, models, providerName);
-  const shown = entries.slice(0, compact ? 1 : CHIPS_SHOWN);
-  const rest = entries.slice(shown.length);
+  const more = entries.length - SHOWN_IN_A_LINE;
   return (
-    <span className="flex min-w-0 shrink items-center gap-4">
-      {shown.map((e) => (
-        <Tag key={e.key} size="sm" className="min-w-0 max-w-160" {...(e.model ? { title: `${providerName(e.provider)} · ${e.model}` } : {})}>
-          <span className="flex min-w-0 items-center gap-4">
-            {e.provider && (
-              <span aria-hidden className="flex shrink-0">
-                <ProviderBadge provider={e.provider} name={providerName(e.provider)} size="sm" />
-              </span>
-            )}
-            <span className="min-w-0 truncate">{e.name}</span>
-          </span>
-        </Tag>
+    <>
+      {entries.slice(0, SHOWN_IN_A_LINE).map((e, i) => (
+        <Fragment key={e.key}>
+          {i > 0 && t("orgHome.listSeparator", ", ")}
+          {/* No comma stands in the room an owner asks for around its mark. */}
+          {e.provider && <ProviderBadge provider={e.provider} size="sm" decorative className={i > 0 ? "mx-4 align-middle" : "me-4 align-middle"} />}
+          {e.name}
+        </Fragment>
       ))}
-      {rest.length > 0 && (
-        <Tooltip content={new Intl.ListFormat(locale(), { type: "conjunction" }).format(rest.map((e) => e.name))}>
-          <Tag
-            size="sm"
-            variant="outline"
-            tabIndex={0}
-            aria-label={t("kaeso.limitScope.moreNamed", "{count} more: {names}", { count: rest.length, names: rest.map((e) => e.name).join(", ") })}
-          >
-            {t("kaeso.limitScope.plus", "+{count}", { count: rest.length })}
-          </Tag>
-        </Tooltip>
-      )}
-    </span>
+      {more > 0 && t("orgHome.listSeparator", ", ") + t("kaeso.limitScope.more", "{count, plural, one {# more} other {# more}}", { count: more })}
+    </>
   );
-}
-
-/** A project limit's scope as chips, its models named from the project's catalogue. */
-export function ProjectScopeChips({ org, project, scope, compact = false }: { org: string; project: string; scope: LimitScope; compact?: boolean }) {
-  const { models } = useScopeNames(org, project);
-  return <ScopeChips org={org} models={models} scope={scope} compact={compact} />;
 }

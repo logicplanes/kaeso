@@ -10,6 +10,7 @@ export function ProjectHeader({
   org,
   project,
   page,
+  start,
   tabs,
   actions,
 }: {
@@ -17,6 +18,7 @@ export function ProjectHeader({
   project: string;
   page: string;
   path?: string;
+  start?: ReactNode;
   tabs?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -25,7 +27,7 @@ export function ProjectHeader({
   usePageTitle(page, current.data?.name ?? t("common.project", "Project"));
   return (
     <PageHeader
-      start={<AppFrame.MenuButton />}
+      start={start ?? <AppFrame.MenuButton />}
       title={page}
       // Its line stands from the start, so the title doesn't move when the name arrives.
       place={leaving ? <Text tone="danger">{leaving}</Text> : (current.data?.name ?? "\u00a0")}

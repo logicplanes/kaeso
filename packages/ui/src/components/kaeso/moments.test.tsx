@@ -1,31 +1,124 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Button } from "../button/button.js";
+import { Dialog } from "../dialog/dialog.js";
 import { SecretReveal, sdkSnippets } from "./moments.js";
 
-const SECRET = "sk-kso-test-0123456789abcdef";
+const SECRET = "sk-kso-8rZzM2dDGU5seMyY0G3TFPuTZjhQWXaUQACHBZyM6RMZJQYn";
+const SHORT = "sk-kso-8rZzM2…JQYn";
+const URL = "https://kaeso.example.com";
+const field = (name = "Key") => screen.getByRole("textbox", { name });
+const code = () => screen.getByRole("tabpanel");
 
 describe("SecretReveal", () => {
-  it("puts the gateway's URL and the key in a .env file and has the SDK snippets read the key from the environment", () => {
-    render(<SecretReveal secret={SECRET} baseUrl="https://kaeso.example.com" />);
-    expect(screen.getByRole("textbox", { name: "Key" })).toHaveTextContent(SECRET);
+  it("shows the whole key once, and in the code under it only how it begins and ends", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SecretReveal secret={SECRET} baseUrl={URL} />);
+    expect(field()).toHaveTextContent(SECRET);
     expect(screen.getByRole("tab", { name: ".env" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("KAESO_BASE_URL=https://kaeso.example.com/v1")).toBeInTheDocument();
-    expect(screen.getByText(`KAESO_API_KEY=${SECRET}`)).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Python" })).toBeInTheDocument();
+    expect(code()).toHaveTextContent(`KAESO_BASE_URL=${URL}/v1KAESO_API_KEY=${SHORT}`);
+    await user.click(screen.getByRole("tab", { name: "Python" }));
+    expect(code()).toHaveTextContent('os.environ["KAESO_API_KEY"]');
+    expect(container.textContent.split(SECRET)).toHaveLength(2);
+  });
+
+  it("copies the code with the whole key in it, and says that it does", async () => {
+    const user = userEvent.setup();
+    const onCopied = vi.fn();
+    render(<SecretReveal secret={SECRET} baseUrl={URL} onCopied={onCopied} />);
+    await user.click(screen.getByRole("button", { name: "Copy the full code" }));
+    expect(await navigator.clipboard.readText()).toBe(`KAESO_BASE_URL=${URL}/v1\nKAESO_API_KEY=${SECRET}`);
+    expect(onCopied).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the whole key on the clipboard when somebody marks the code and copies it by hand", () => {
+    const onCopied = vi.fn();
+    render(<SecretReveal secret={SECRET} baseUrl={URL} onCopied={onCopied} />);
+    const line = code().querySelector("code > :last-child")!;
+    window.getSelection()?.selectAllChildren(line);
+    const setData = vi.fn();
+    fireEvent.copy(line, { clipboardData: { setData } });
+    expect(setData).toHaveBeenCalledWith("text/plain", `KAESO_API_KEY=${SECRET}`);
+    expect(onCopied).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a secret too short to shorten as it is", () => {
+    render(<SecretReveal secret="sk-kso-1a2b" baseUrl={URL} />);
+    expect(code()).toHaveTextContent("KAESO_API_KEY=sk-kso-1a2b");
+    expect(screen.getByRole("button", { name: "Copy code" })).toBeInTheDocument();
   });
 
   it("highlights the .env file's names apart from their values", async () => {
-    render(<SecretReveal secret={SECRET} baseUrl="https://kaeso.example.com" />);
+    render(<SecretReveal secret={SECRET} baseUrl={URL} />);
     await waitFor(() => expect(screen.getByText("KAESO_API_KEY")).toHaveClass("text-code-property"));
-    expect(screen.getByText(SECRET, { selector: "code span span" })).toHaveClass("text-code-string");
+    expect(screen.getByText(SHORT)).toHaveClass("text-code-string");
   });
 
-  it("warns that the key is shown once before the button that copies it", () => {
-    render(<SecretReveal secret={SECRET} baseUrl="https://kaeso.example.com" snippets={false} />);
-    const warning = screen.getByText("Shown once. Store it now.");
-    const copy = screen.getByRole("button", { name: "Copy key" });
-    expect(warning.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  it("has the button say that the secret is shown once, and that it was copied for as long as it stands there", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { rerender } = render(<SecretReveal secret={SECRET} />);
+    const button = screen.getByRole("button", { name: "Copy key" });
+    expect(button).toHaveAccessibleDescription("Shown once. Store it now.");
+    await user.click(button);
+    vi.advanceTimersByTime(60_000);
+    expect(button).toHaveAccessibleName("Copied");
+    expect(button).toHaveFocus();
+    expect(screen.getByText("Copied", { selector: "[aria-live=polite]" })).toBeInTheDocument();
+    rerender(<SecretReveal secret="sk-kso-another" />);
+    expect(button).toHaveAccessibleName("Copy key");
+    vi.useRealTimers();
+  });
+
+  it("selects the secret for a keyboard too, and counts copying it by hand", async () => {
+    const user = userEvent.setup();
+    const onCopied = vi.fn();
+    render(<SecretReveal secret={SECRET} onCopied={onCopied} />);
+    await user.tab();
+    expect(field()).toHaveFocus();
+    expect(window.getSelection()?.toString()).toBe(SECRET);
+    await user.copy();
+    expect(onCopied).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("selects the secret and says so where the browser refuses to copy, until it is copied by hand", async () => {
+    const user = userEvent.setup();
+    const onCopied = vi.fn();
+    const refuse = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("refused"));
+    document.execCommand = () => false;
+    render(<SecretReveal secret={SECRET} onCopied={onCopied} />);
+    await user.click(screen.getByRole("button", { name: "Copy key" }));
+    expect(await screen.findByText("Copying didn't work. The text is selected: copy it by hand.")).toBeInTheDocument();
+    expect(onCopied).not.toHaveBeenCalled();
+    expect(field()).toHaveFocus();
+    expect(window.getSelection()?.toString()).toBe(SECRET);
+    await user.copy();
+    expect(onCopied).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Shown once. Store it now.")).toBeInTheDocument();
+    refuse.mockRestore();
+    Reflect.deleteProperty(document, "execCommand");
+  });
+
+  it.each([
+    ["key", "Copy key", "Key for On-call"],
+    ["secret", "Copy secret", "Secret for On-call"],
+    ["token", "Copy token", "Token for On-call"],
+    ["link", "Copy link", "Link for On-call"],
+  ] as const)("calls a %s what it is", (kind, button, name) => {
+    render(<SecretReveal kind={kind} secret={SECRET} name="On-call" />);
+    expect(screen.getByRole("button", { name: button })).toBeInTheDocument();
+    expect(field(name)).toBeInTheDocument();
+  });
+
+  it("has the focus on its button when a dialog opens on it, not on the way out", async () => {
+    render(
+      <Dialog defaultOpen title="Key created" footer={<Button>Done</Button>}>
+        <SecretReveal secret={SECRET} baseUrl={URL} />
+      </Dialog>,
+    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Copy key" })).toHaveFocus());
   });
 
   it("keeps every line of the SDK snippets short enough to read without scrolling, with a full key in it", () => {
@@ -38,26 +131,21 @@ describe("SecretReveal", () => {
 
   it("gives a curl command that works as pasted: it sets the key it reads", async () => {
     const user = userEvent.setup();
-    render(<SecretReveal secret={SECRET} baseUrl="https://kaeso.example.com" />);
+    render(<SecretReveal secret={SECRET} baseUrl={URL} />);
     await user.click(screen.getByRole("tab", { name: "curl" }));
-    const command = screen.getByRole("tabpanel").textContent ?? "";
+    await user.click(screen.getByRole("button", { name: "Copy the full code" }));
+    const command = await navigator.clipboard.readText();
     expect(command.indexOf(`KAESO_API_KEY=${SECRET}`)).toBeGreaterThanOrEqual(0);
     expect(command.indexOf(`KAESO_API_KEY=${SECRET}`)).toBeLessThan(command.indexOf("$KAESO_API_KEY"));
   });
 
-  it("counts the secret as copied by hand and inside a snippet that holds it, and not by one without it", async () => {
+  it("doesn't count a snippet that holds no secret", async () => {
     const user = userEvent.setup();
     const onCopied = vi.fn();
-    render(<SecretReveal secret={SECRET} baseUrl="https://kaeso.example.com" onCopied={onCopied} />);
+    render(<SecretReveal secret={SECRET} baseUrl={URL} onCopied={onCopied} />);
     await user.click(screen.getByRole("tab", { name: "Python" }));
     await user.click(screen.getByRole("button", { name: "Copy code" }));
     expect(onCopied).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("tab", { name: ".env" }));
-    await user.click(screen.getByRole("button", { name: /Copy code|Copied/ }));
-    expect(onCopied).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("textbox", { name: "Key" }));
-    await user.copy();
-    expect(onCopied).toHaveBeenCalledTimes(2);
   });
 
   it("shows other snippets, or none", () => {
@@ -69,8 +157,8 @@ describe("SecretReveal", () => {
       />,
     );
     expect(screen.queryByRole("tab", { name: "Python" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Authorization: Bearer/)).toBeInTheDocument();
+    expect(code()).toHaveTextContent(`Authorization: Bearer ${SHORT}`);
     rerender(<SecretReveal secret={SECRET} baseUrl="https://kaeso.example.com" snippets={false} />);
-    expect(screen.queryByText(/Authorization: Bearer/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("tabpanel")).not.toBeInTheDocument();
   });
 });

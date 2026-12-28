@@ -75,7 +75,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
             title={t("shell.routeError.title", "This page couldn't load")}
             description={isApiError(error) ? error.message : t("shell.routeError.description", "Try again in a moment.")}
             actions={
-              <Button leadingIcon={icons.retry} onClick={() => void retry()}>
+              <Button size="sm" leadingIcon={icons.retry} onClick={() => void retry()}>
                 {t("common.tryAgain", "Try again")}
               </Button>
             }

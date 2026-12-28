@@ -30,7 +30,7 @@ async function place(page: Page) {
 for (const [component, id] of [
   ["alert-dialog", "delete"],
   ["dialog", "form"],
-  ["dialog", "steps"],
+  ["step-dialog", "list"],
   ["layer-dialog", "wizard"],
 ] as const)
   test(`${component} (${id}) is in the middle of the window from its first frame on`, async ({ page }) => {
@@ -83,7 +83,7 @@ test("a dialog grows downwards from where it opened, rises only 24px over the wi
 });
 
 test("in a low window a tall dialog keeps 24px to both edges, and in the app for Mac clear of the line of its buttons", async ({ page }) => {
-  const trigger = await example(page, "dialog", "step-heights");
+  const trigger = await example(page, "step-dialog", "step-heights");
   await page.setViewportSize({ width: 1100, height: 420 });
   await trigger.click();
   await box(page).locator("[data-dialog-footer]").getByRole("button", { name: "Continue" }).click();
@@ -93,7 +93,7 @@ test("in a low window a tall dialog keeps 24px to both edges, and in the app for
   expect(await place(page)).toMatchObject({ top: 52, bottom: 52 });
 });
 
-const PAGES = ["alert-dialog", "dialog", "dialog-scope", "layer-dialog", "command-palette"];
+const PAGES = ["alert-dialog", "dialog", "step-dialog", "dialog-scope", "layer-dialog", "command-palette"];
 
 for (const screen of [
   { name: "a computer", width: 1440, height: 900, touch: false },
@@ -112,7 +112,7 @@ for (const screen of [
       let opened = 0;
       for (const component of PAGES) {
         await open(page, `/components/${component}/examples`);
-        const examples = await page.locator("[id^=ex-]:has(.pv-stage button)").evaluateAll((all) => all.map((el) => ({ id: el.id, buttons: el.querySelectorAll(".pv-stage button").length })));
+        const examples = await page.locator("[id^=ex-]:has(.pv-stage button):not(:has(.pv-stage [data-dialog-frame]))").evaluateAll((all) => all.map((el) => ({ id: el.id, buttons: el.querySelectorAll(".pv-stage button").length })));
         // Counted before the first window opens: an example's window stands in its stage, with buttons of its own until it has closed.
         for (const { id, buttons } of examples)
           for (let i = 0; i < buttons; i++) {

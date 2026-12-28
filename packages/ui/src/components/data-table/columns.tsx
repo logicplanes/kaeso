@@ -84,7 +84,7 @@ function RelativeTime({ value, now, live }: { value: string | Date; now: Date | 
   // The server's clock is gone by the time the page hydrates, so a column without a fixed now shows the date itself until then.
   const shown = live && hydrating ? formatDate(value, { time: true, utc }) : formatRelative(value, now, { utc });
   return (
-    <Tooltip content={`${exact} · ${formatDate(value, { time: true, utc: true })}`} shape="multiline">
+    <Tooltip content={`${exact} · ${formatDate(value, { time: true, utc: true })}`}>
       <span className="text-fg-secondary">
         <time dateTime={new Date(value).toISOString()}>{shown}</time>
         <span className="sr-only"> {exact}</span>
@@ -121,7 +121,16 @@ export const col = {
       ),
     ),
   status: <T,>(b: Base<T>, get: Accessor<T, { tone: NonNullable<StatusProps["tone"]>; label: string }>) =>
-    make(b, get, (v) => <Status tone={v.tone}>{v.label}</Status>, { text: undefined }),
+    make(
+      b,
+      get,
+      (v) => (
+        <Status tone={v.tone}>
+          <TruncatedText>{v.label}</TruncatedText>
+        </Status>
+      ),
+      { text: undefined },
+    ),
   avatar: <T,>(b: Base<T>, get: Accessor<T, { name: string; src?: string | undefined }>) =>
     make(
       b,

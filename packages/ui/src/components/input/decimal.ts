@@ -50,7 +50,42 @@ export function localizeDecimal(v: string, seps: DecimalSeparators = ENGLISH): s
   return seps.decimal === "." ? v : v.replace(".", seps.decimal);
 }
 
-export function ungroup(v: string, seps: DecimalSeparators = ENGLISH): string {
-  const out = seps.group === "." ? v : v.split(seps.group).join("");
-  return seps.decimal === "." ? out : out.split(seps.decimal).join(".");
+/**
+ * What someone typed or pasted, as a decimal string, or null when it is no number. A phone's keypad offers the decimal sign
+ * of its own region, whatever language the page is in, so both signs count as one wherever they can't part thousands. A mark
+ * that stands alone before three digits can be either: `alone` says what it is where the field knows, else the language does.
+ */
+export function readDecimal(text: string, seps: DecimalSeparators = ENGLISH, alone?: "decimal" | "group" | undefined): string | null {
+  const v = text
+    .normalize("NFKC")
+    .replace(/[\s'’\p{Sc}]/gu, "")
+    .replace("。", ".")
+    .replace("−", "-");
+  const marks: string[] = v.match(/[.,]/g) ?? [];
+  const last = marks.at(-1);
+  if (!last) return isDecimal(v) ? v : null;
+  const other = last === "." ? "," : ".";
+  const cut = v.lastIndexOf(last);
+  if (marks.includes(other)) {
+    const whole = v.slice(0, cut);
+    return marks.indexOf(last) === marks.length - 1 && inThousands(whole, other) ? plain(whole, v.slice(cut + 1)) : null;
+  }
+  if (marks.length > 1) return inThousands(v, last) || (last === seps.group && THOUSANDS_SO_FAR.test(v)) ? plain(v) : null;
+  const parts = alone ? alone === "group" : last === seps.group;
+  return parts && /^-?[1-9]\d{0,2}.\d{3}$/.test(v) ? plain(v) : plain(v.slice(0, cut), v.slice(cut + 1));
+}
+
+const THOUSANDS_SO_FAR = /^-?\d{1,3}(?:[.,]\d{3})+[.,]?\d*$/;
+const inThousands = (v: string, mark: string) => (mark === "." ? /^-?\d{1,3}(?:\.\d{3})+$/ : /^-?\d{1,3}(?:,\d{3})+$/).test(v);
+
+function plain(whole: string, frac?: string): string | null {
+  const v = whole.replace(/[.,]/g, "") + (frac === undefined ? "" : `.${frac}`);
+  return isDecimal(v) ? v : null;
+}
+
+/** What is left when someone goes: "1." is 1, ".5" is 0.5, and a sign alone is nothing. */
+export function tidyDecimal(v: string): string {
+  if (!/\d/.test(v)) return "";
+  const p = split(v);
+  return `${p.neg ? "-" : ""}${p.int}${p.frac ? `.${p.frac}` : ""}`;
 }

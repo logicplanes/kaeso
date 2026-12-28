@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { longestLifetime } from "~/kaeso/expiry-picker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Button, Dialog, DialogScope, Empty, Input, KeyDisplay, KeyValue, Link, Menu, Skeleton, StepDialog, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Empty, Input, KeyValue, Link, Menu, Sheet, Skeleton, StepDialog, icons } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
@@ -22,7 +22,7 @@ import { ModelAccessSection } from "~/kaeso/model-access-section";
 import { ToolAccessSection } from "~/kaeso/tool-access-section";
 import { expiryDetail } from "./expiry";
 import { keyQuery } from "./key-sheet";
-import { asKeyState, usePartyName } from "./party";
+import { usePartyName } from "./party";
 import { useProjectRights } from "~/auth/rights";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
@@ -96,7 +96,11 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
         size="md"
         icon={icons.key}
         title={t("keys.notFound", "This key doesn't exist or was removed.")}
-        actions={<Button onClick={onClose}>{t("keys.backToKeys", "Back to keys")}</Button>}
+        actions={
+          <Button size="sm" onClick={onClose}>
+            {t("keys.backToKeys", "Back to keys")}
+          </Button>
+        }
       />
     ) : (
       <LoadFailed size="md" query={key} title={t("keys.loadFailed", "Couldn't load this key.")} />
@@ -113,22 +117,21 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
   const rotateBlocked = k.state === "disabled" ? t("keys.rotateDisabled", "Enable the key before you rotate it.") : null;
 
   return (
-    <div className="flex flex-col gap-24">
-      <div className="flex items-center justify-between gap-12">
-        <KeyDisplay redacted={k.redacted} state={asKeyState(k.state)} copy />
-        {k.state !== "archived" && canManage && (
+    <div className="flex flex-col gap-32">
+      {k.state !== "archived" && canManage && (
+        <Sheet.Actions>
           <Menu>
             <Menu.Trigger>
-              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} className="-mr-8" />
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} />
             </Menu.Trigger>
             <Menu.Content align="end">
               {k.state === "disabled" ? (
-                <Menu.Item icon={icons.show} onClick={() => toggle.mutate("enable")}>
+                <Menu.Item icon={icons.success} onClick={() => toggle.mutate("enable")}>
                   {t("keys.enable", "Enable")}
                 </Menu.Item>
               ) : (
                 k.state === "active" && (
-                  <Menu.Item icon={icons.hide} onClick={() => toggle.mutate("disable")}>
+                  <Menu.Item icon={icons.blocked} onClick={() => toggle.mutate("disable")}>
                     {t("keys.disable", "Disable")}
                   </Menu.Item>
                 )
@@ -151,8 +154,8 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
               </Menu.Item>
             </Menu.Content>
           </Menu>
-        )}
-      </div>
+        </Sheet.Actions>
+      )}
       <KeyValue
         items={[
           { label: t("keys.for", "For"), value: partyName(k.principal) },
@@ -163,13 +166,12 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
           {
             label: common.created(),
             value: t("keys.createdBy", "{date} by {name}", { date: formatDate(k.created_at), name: partyName(k.created_by) }),
-            wrap: true,
           },
-          { label: common.expires(), value: k.expires_at ? expiryDetail(k.expires_at) : common.never(), wrap: true },
+          { label: common.expires(), value: k.expires_at ? expiryDetail(k.expires_at) : common.never() },
           { label: common.lastUsed(), value: k.last_used_at ? formatRelative(k.last_used_at) : common.never() },
           ...(k.replaced_by ? [{ label: t("keys.replacedBy", "Replaced by"), value: <KeyLink org={org} project={project} keyId={k.replaced_by} /> }] : []),
           ...(k.rotated_from ? [{ label: t("keys.rotatedFrom", "Rotated from"), value: <KeyLink org={org} project={project} keyId={k.rotated_from} /> }] : []),
-          { label: t("keys.id", "Id"), value: k.id, copy: k.id },
+          { label: t("keys.id", "Id"), value: k.id, copy: k.id, mono: true },
         ]}
       />
       <SheetLinks org={org} project={project} requests={{ key: k.id }} target={k.id} />
@@ -315,23 +317,9 @@ function RenameKeyDialog({
       size="sm"
       title={t("keys.renameTitle", "Rename key")}
       description={t("keys.renameHint", "The secret stays the same, so apps keep working.")}
-      onSubmit={() => !reason && rename.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={rename.isPending}
-            onClick={() => rename.mutate()}
-          >
-            {t("common.rename", "Rename")}
-          </Button>
-        </>
-      }
+      onSubmit={() => rename.mutate()}
+      submitLabel={t("common.rename", "Rename")}
+      blockedReason={reason}
     >
       <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={100} autoFocus />
     </Dialog>

@@ -1,6 +1,6 @@
 import { forwardRef, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { warnStylingClassName } from "../../utils/dev.js";
-import { useField, useFieldControl, withField, type FieldWrapProps } from "../field/field.js";
+import { useFieldControl, type FieldWrapProps } from "../field/use-field-control.js";
 import { InputGroup, INPUT_ICON_SIZE, type InputSize } from "./input-group.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { Kbd } from "../kbd/kbd.js";
@@ -11,7 +11,7 @@ export const KAESO_INPUT_VARIANTS = {
   size: {
     sm: { classes: "h-32", description: "32px: toolbars and compact forms" },
     md: { classes: "h-36", description: "36px: the default" },
-    lg: { classes: "h-40", description: "40px" },
+    lg: { classes: "h-40", description: "40px: for older code only" },
     xl: { classes: "h-48", description: "48px: sign-in and setup forms" },
   },
 } as const;
@@ -44,23 +44,23 @@ const BaseInput = forwardRef<HTMLInputElement, BaseProps>(function BaseInput(pro
     trailing,
     invalid,
     align,
-    label,
-    description,
+    label: _label,
+    description: _description,
     error,
-    optional,
+    optional: _optional,
     required,
-    layout,
+    layout: _layout,
     className,
-    disabled,
+    disabled: _disabled,
     readOnly,
     id,
     "data-force": force,
     ...rest
   } = props;
   warnStylingClassName("Input", className);
-  const field = useField();
   const fc = useFieldControl(props);
-  const inner = (
+  const { disabled } = fc;
+  return fc.wrap(
     <InputGroupFromField
       size={size}
       leadingIcon={leadingIcon}
@@ -71,7 +71,7 @@ const BaseInput = forwardRef<HTMLInputElement, BaseProps>(function BaseInput(pro
       disabled={disabled}
       readOnly={readOnly}
       force={force}
-      className={label || description || error ? undefined : className}
+      className={fc.className}
     >
       <InputGroup.Input
         ref={ref}
@@ -84,10 +84,8 @@ const BaseInput = forwardRef<HTMLInputElement, BaseProps>(function BaseInput(pro
         {...(invalid || error ? { "aria-invalid": true } : {})}
         {...rest}
       />
-    </InputGroupFromField>
+    </InputGroupFromField>,
   );
-  if (field) return inner;
-  return withField({ label, description, error, optional, required, layout, id: fc.wrapId ?? id, disabled, className }, inner);
 });
 BaseInput.displayName = "Input";
 
@@ -153,6 +151,7 @@ const SearchField = forwardRef<HTMLInputElement, InputProps>(function SearchFiel
   const controlled = value !== undefined;
   const current = controlled ? String(value) : inner;
   const input = useRef<HTMLInputElement | null>(null);
+  const clearable = current !== "" && !props.readOnly && !props.disabled;
   const clear = () => {
     const el = input.current;
     if (!controlled) setInner("");
@@ -180,17 +179,14 @@ const SearchField = forwardRef<HTMLInputElement, InputProps>(function SearchFiel
         onChange?.(e);
       }}
       onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === "Escape" && current) {
+        // The Escape that gives up a word in an input method is not one for the field; Safari marks it with 229 alone.
+        if (e.key === "Escape" && clearable && !e.nativeEvent.isComposing && e.keyCode !== 229) {
           e.stopPropagation();
           clear();
         }
         onKeyDown?.(e);
       }}
-      trailing={
-        current && !props.readOnly && !props.disabled ? (
-          <InputGroup.Button icon={icons.close} aria-label={t("searchInput.clear", "Clear search")} onClick={clear} />
-        ) : undefined
-      }
+      trailing={clearable ? <InputGroup.Button icon={icons.close} aria-label={t("searchInput.clear", "Clear search")} onClick={clear} /> : undefined}
       suffix={
         !current && shortcut ? (
           <Kbd keys={shortcut} className={props["data-force"]?.includes("focus") ? "invisible" : "group-focus-within/field:invisible"} />

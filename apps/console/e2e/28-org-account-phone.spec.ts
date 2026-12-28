@@ -129,3 +129,20 @@ test("the organization's pages, its settings, the account and the instance fit a
   expect(await sideways(phone)).toEqual([]);
   await phone.context().close();
 });
+
+test("on a tablet, a number saved by itself shows whole beside its steppers", async ({ browser, page }) => {
+  await signInWithPassword(page, OWNER.email, NEW_PASSWORD);
+  await expectSignedIn(page);
+  const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, storageState: await page.context().storageState() });
+  const tablet = await context.newPage();
+  for (const path of ["/settings/instance/general", "/settings/instance/logging"]) {
+    await tablet.goto(path);
+    const fields = tablet.getByRole("spinbutton");
+    await expect(fields.first()).toBeVisible();
+    for (const field of await fields.all()) {
+      const cut = await field.evaluate((el: { clientWidth: number; scrollWidth: number }) => el.scrollWidth - el.clientWidth);
+      expect(cut, `${path}: ${await field.inputValue()} is cut`).toBe(0);
+    }
+  }
+  await context.close();
+});

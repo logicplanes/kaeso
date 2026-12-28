@@ -35,6 +35,7 @@ function usage(byFrom: Record<string, UsageRow[]>, byGroup: Partial<Record<strin
 }
 
 const metric = (name: string) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
+const section = (title: string) => screen.getByRole("heading", { name: title }).closest("section") as HTMLElement;
 const cell = (title: string) => screen.getByRole("link", { name: title }).closest("section") as HTMLElement;
 
 describe("the project overview", () => {
@@ -248,7 +249,8 @@ describe("the project overview", () => {
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage({});
     const { unmount } = await renderApp(projectPath());
-    expect(await screen.findByRole("heading", { name: "1 API key" })).toBeInTheDocument();
+    // One key is not "All 1".
+    await waitFor(() => expect(within(section("API keys")).getByRole("link", { name: "See all" })).toHaveTextContent("See all"));
     expect(screen.getByRole("list", { name: "API keys" })).not.toHaveTextContent("old-batch");
     unmount();
 
@@ -410,7 +412,7 @@ describe("the project overview", () => {
       return new Promise((resolve) => answers.push(() => resolve({ data: [usageRow({ key, requests: 7 })] })));
     });
     const { user } = await renderApp(projectPath());
-    const model = async () => within(await screen.findByRole("list", { name: "Models" })).findByRole("button");
+    const model = async () => within(await screen.findByRole("list", { name: "Models" })).findByRole("link");
     await waitFor(async () => expect(await model()).toHaveTextContent(/100%$/));
     await user.click(screen.getByRole("radio", { name: "7d" }));
     const dashes = async () => {
@@ -490,8 +492,8 @@ describe("the project overview", () => {
     );
     await renderApp(`${projectPath()}?metric=errors`);
     const models = await screen.findByRole("list", { name: "Models" });
-    await waitFor(() => expect(within(models).getAllByRole("button")[0]).toHaveTextContent(/gpt-5\.4-mini.*40$/));
-    expect(within(models).getAllByRole("button")[1]).toHaveTextContent(/2$/);
+    await waitFor(() => expect(within(models).getAllByRole("link")[0]).toHaveTextContent(/gpt-5\.4-mini.*40$/));
+    expect(within(models).getAllByRole("link")[1]).toHaveTextContent(/2$/);
   });
 
   it("still charts the days before when the period itself had no requests", async () => {
@@ -538,7 +540,7 @@ describe("the project overview", () => {
     const { user, router } = await renderApp(projectPath());
 
     const latest = await screen.findByRole("list", { name: "Latest requests" });
-    const row = await within(latest).findByRole("button", { name: /checkout-web/ });
+    const row = await within(latest).findByRole("link", { name: /checkout-web/ });
     expect(row).toHaveTextContent("200");
     expect(row).toHaveTextContent("gpt-5.4-mini");
     expect(row).toHaveTextContent("2 min ago");
@@ -604,11 +606,11 @@ describe("the project overview", () => {
     await renderApp(projectPath());
 
     const latest = await screen.findByRole("list", { name: "Latest requests" });
-    const row = await within(latest).findByRole("button", { name: /gpt-5\.4-mini/ });
+    const row = await within(latest).findByRole("link", { name: /gpt-5\.4-mini/ });
     expect(row).toHaveTextContent("2 min ago");
     expect(row).not.toHaveTextContent("1.3 s");
     expect(row).not.toHaveTextContent("checkout-web");
-    expect(await within(latest).findByRole("button", { name: /claude-opus-5-5/ })).not.toHaveTextContent("Claude Code");
+    expect(await within(latest).findByRole("link", { name: /claude-opus-5-5/ })).not.toHaveTextContent("Claude Code");
     expect(requests("GET", "orgs/:org/projects/:project/sources")).toHaveLength(0);
   });
 
@@ -622,9 +624,9 @@ describe("the project overview", () => {
     await renderApp(projectPath());
     await waitFor(() => expect(held.length).toBeGreaterThan(0));
     expect(await screen.findByRole("list", { name: "Models" })).toHaveAttribute("aria-busy", "true");
-    expect(within(screen.getByRole("list", { name: "Models" })).queryAllByRole("button")).toHaveLength(0);
+    expect(within(screen.getByRole("list", { name: "Models" })).queryAllByRole("link")).toHaveLength(0);
     held.splice(0).forEach((r) => r({ data: [usageRow({ key: "openai/gpt-5.4-mini", requests: 30 })] }));
-    await waitFor(() => expect(within(screen.getByRole("list", { name: "Models" })).getAllByRole("button")[0]).toHaveTextContent("gpt-5.4-mini"));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Models" })).getAllByRole("link")[0]).toHaveTextContent("gpt-5.4-mini"));
   });
 
   it("shows the project's limits, its models by use, its keys by last use and its members", async () => {
@@ -649,11 +651,11 @@ describe("the project overview", () => {
     await renderApp(projectPath());
 
     const models = await screen.findByRole("list", { name: "Models" });
-    await waitFor(() => expect(within(models).getAllByRole("button")[0]).toHaveTextContent("75%"));
-    expect(within(models).getAllByRole("button")[0]).toHaveTextContent("gpt-5.4-mini");
+    await waitFor(() => expect(within(models).getAllByRole("link")[0]).toHaveTextContent("75%"));
+    expect(within(models).getAllByRole("link")[0]).toHaveTextContent("gpt-5.4-mini");
     expect(
       within(models)
-        .getAllByRole("button")
+        .getAllByRole("link")
         .map((b) => b.textContent),
     ).toEqual([
       expect.stringContaining("gpt-5.4-mini"),
@@ -662,18 +664,19 @@ describe("the project overview", () => {
       expect.stringContaining("b-model"),
     ]);
     const keys = screen.getByRole("list", { name: "API keys" });
-    expect(within(keys).getAllByRole("button")[0]).toHaveTextContent("checkout-web");
+    expect(within(keys).getAllByRole("link")[0]).toHaveTextContent("checkout-web");
     expect(await screen.findByRole("list", { name: "Members" })).toHaveTextContent("Developer");
     const limits = screen.getByRole("heading", { name: "Limits" }).closest("section") as HTMLElement;
-    expect(screen.getAllByText("Hard limit")).toHaveLength(1);
+    expect(screen.getAllByText("Hard")).toHaveLength(1);
     expect(limits).toHaveTextContent("No other project limits. Keys and members can still have their own.");
     expect(within(limits).getByRole("link", { name: "Add limit" })).toHaveAttribute("href", `${projectPath("limits")}?add=true`);
-    expect(screen.getAllByRole("link", { name: "Manage" }).map((l) => l.getAttribute("href"))).toEqual([
-      projectPath("models"),
-      projectPath("keys"),
-      projectPath("members"),
-    ]);
-    for (const link of screen.getAllByRole("link", { name: "Manage" })) {
+    for (const [title, words, page] of [
+      ["Models by requests", "All 4", "models"],
+      ["API keys", "All 3", "keys"],
+      ["Members", "See all", "members"],
+    ] as const) {
+      const link = within(section(title)).getByRole("link", { name: words });
+      expect(link).toHaveAttribute("href", projectPath(page));
       expect(link, "a cell's link reads quieter than the cell's title").toHaveClass("text-fg-secondary");
     }
   });
@@ -778,7 +781,7 @@ describe("the project overview", () => {
     on("GET", "orgs/:org/projects/:project/logs", () => apiError(500, "api_error", "The log store is down."));
     await renderApp(projectPath());
     expect(await screen.findByText("No project limits. Keys and members can still have their own.")).toBeInTheDocument();
-    const failed = await screen.findByRole("heading", { name: "The latest requests couldn't load" });
+    const failed = await screen.findByText("The latest requests couldn't load");
     expect(within(failed.closest("[role=alert]") as HTMLElement).getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
@@ -809,8 +812,8 @@ describe("the project overview", () => {
     );
     await renderApp(projectPath());
     const latest = await screen.findByRole("list", { name: "Latest requests" });
-    await waitFor(() => expect(within(latest).getAllByRole("button")).toHaveLength(2));
-    const [play, gone] = within(latest).getAllByRole("button");
+    await waitFor(() => expect(within(latest).getAllByRole("link")).toHaveLength(2));
+    const [play, gone] = within(latest).getAllByRole("link");
     expect(play).toHaveTextContent(/GPT mini.*Playground.*1\.3 s/);
     expect(gone).toHaveTextContent("fast");
     expect(gone).toHaveTextContent("—");
@@ -833,8 +836,8 @@ describe("the project overview", () => {
     );
     await renderApp(projectPath());
     const latest = await screen.findByRole("list", { name: "Latest requests" });
-    await waitFor(() => expect(within(latest).getByRole("button", { name: /Claude Code \(source\)/ })).toBeInTheDocument());
-    const [seen, hidden, keyless, api] = within(latest).getAllByRole("button");
+    await waitFor(() => expect(within(latest).getByRole("link", { name: /Claude Code \(source\)/ })).toBeInTheDocument());
+    const [seen, hidden, keyless, api] = within(latest).getAllByRole("link");
     expect(seen).toHaveTextContent(/claude-opus-5-5.*Claude Code \(source\).*1\.3 s/);
     expect(hidden).toHaveTextContent("A source");
     expect(api).toHaveTextContent("checkout-web");
@@ -853,19 +856,19 @@ describe("the project overview", () => {
     usage({});
     const { user, router } = await renderApp(projectPath());
 
-    await user.click(await within(await screen.findByRole("list", { name: "Models" })).findByRole("button", { name: /Claude Sonnet 4\.5/ }));
+    await user.click(await within(await screen.findByRole("list", { name: "Models" })).findByRole("link", { name: /Claude Sonnet 4\.5/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("models")));
     expect(router.state.location.searchStr).toBe("?provider=anthropic");
 
     await router.navigate({ to: projectPath() });
-    await user.click(await within(await screen.findByRole("list", { name: "API keys" })).findByRole("button", { name: /checkout-web/ }));
+    await user.click(await within(await screen.findByRole("list", { name: "API keys" })).findByRole("link", { name: /checkout-web/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("keys")));
     expect(router.state.location.searchStr).toBe("?key=key_web");
 
     await router.navigate({ to: projectPath() });
     const members = await screen.findByRole("list", { name: "Members" });
-    expect(await within(members).findByRole("button", { name: /Ada Okafor \(you\)/ })).toBeInTheDocument();
-    await user.click(within(members).getByRole("button", { name: /Grace Hopper/ }));
+    expect(await within(members).findByRole("link", { name: /Ada Okafor \(you\)/ })).toBeInTheDocument();
+    await user.click(within(members).getByRole("link", { name: /Grace Hopper/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("members")));
   });
 
@@ -884,7 +887,7 @@ describe("the project overview", () => {
     usage({});
     const { user, router } = await renderApp(projectPath());
     const changes = await screen.findByRole("list", { name: "Recent changes" });
-    const rows = await within(changes).findAllByRole("button", { name: /Key created/ });
+    const rows = await within(changes).findAllByRole("link", { name: /Key created/ });
     expect(rows).toHaveLength(2);
     expect(requests("GET", "orgs/:org/projects/:project/audit-log").map((r) => r.query.get("limit"))).toEqual(["5"]);
     await user.click(rows[0] as HTMLElement);

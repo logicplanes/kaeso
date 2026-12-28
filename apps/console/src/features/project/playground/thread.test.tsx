@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { UserMessageProps } from "@logicplanes/kaeso-ui/playground";
 import { playgroundModel } from "~/test/fixtures/project-logs";
 import { applyEvent, newResponse, type ResponseState, type Turn } from "./responses";
@@ -53,6 +54,29 @@ describe("Thread", () => {
       />,
     );
     expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(1);
+  });
+
+  it("keeps the focus in the reply that a retry replaces", async () => {
+    const view = (turn: Turn) => (
+      <Thread turns={[finished("One", "Answer one."), turn]} model={null} label="GPT-5.4 mini" threadKey="col1" onRetry={() => undefined} />
+    );
+    const { rerender } = render(view(finished("Two", "Answer two.")));
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    rerender(view({ id: "again", prompt: "Two", response: newResponse(0) }));
+    const reply = screen.getAllByRole("article", { name: "GPT-5.4 mini response" }).at(-1);
+    expect(reply).toHaveAttribute("aria-busy", "true");
+    expect(reply).toHaveFocus();
+  });
+
+  it("holds Edit's row while a reply comes, so the reply stands still when it ends", () => {
+    const view = (busy: boolean) => (
+      <Thread turns={[finished("One", "Answer one.")]} model={null} label="GPT-5.4 mini" threadKey="col1" onRetry={null} onEdit={() => undefined} busy={busy} />
+    );
+    const { rerender } = render(view(true));
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.getByText("Edit")).toBeInTheDocument();
+    rerender(view(false));
+    expect(screen.getByRole("button", { name: "Edit" })).toBeVisible();
   });
 
   it("says a decision stopped before the model answered", () => {

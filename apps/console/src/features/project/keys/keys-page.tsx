@@ -1,23 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  AppFrame,
-  Avatar,
-  Button,
-  Combobox,
-  Empty,
-  FilterRow,
-  icons,
-  Input,
-  KeyDisplay,
-  Link,
-  List,
-  Menu,
-  Select,
-  Text,
-  type ListGroup,
-} from "@logicplanes/kaeso-ui";
+import { AppFrame, Button, Combobox, Empty, icons, KeyDisplay, Link, List, Menu, Select, Text, Toolbar, type ListGroup } from "@logicplanes/kaeso-ui";
 import { allKeysQuery, keyFilter } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { accessLabel, keyStateLabel } from "~/format/labels";
@@ -42,6 +26,7 @@ import { ProvisionedKeys, WaitingKeys } from "~/kaeso/key-provisions";
 import { docsPage } from "~/format/docs";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
 import { NameOnItsWay } from "~/kaeso/by-id";
+import { PartyAvatar } from "~/kaeso/party-avatar";
 
 const CreateKeyDialog = onPress(
   () => import("~/kaeso/create-key-flow"),
@@ -114,7 +99,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
           const expiry = expiryText(k);
           const due = tight ? expiryDue(k) : null;
           const who = partyLabel(k.principal);
-          const picture = who.waits ? <span className="w-20 shrink-0" aria-hidden /> : <Avatar name={who.name} src={who.avatarUrl} size={20} />;
+          const picture = who.waits ? <span className="w-20 shrink-0" aria-hidden /> : <PartyAvatar kind={k.principal.kind} label={who} decorative={owners} />;
           const expires = (
             <Text variant="small" tone={expiry.soon ? "warning" : "secondary"} truncate>
               {expiry.text}
@@ -135,7 +120,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 {who.waits ? (
                   <NameOnItsWay />
                 ) : (
-                  <Text variant="small" tone="tertiary" truncate>
+                  <Text variant="small" tone="secondary" truncate>
                     {who.name}
                   </Text>
                 )}
@@ -184,31 +169,30 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
     ...(accounts.data ?? []).map((a) => ({ value: `sa:${a.id}`, label: serviceAccountName(a.name) })),
   ];
 
-  const controls = (
-    <>
-      {(ownersLoading || ownerOptions.length > 0) && (
-        <div className="min-w-0 sm:w-200">
-          <Combobox
-            aria-label={t("keys.whose", "Whose keys")}
-            size={phone ? "md" : "sm"}
-            loading={ownersLoading}
-            placeholder={t("keys.everyones", "Everyone's keys")}
-            options={ownerOptions}
-            value={owner ?? null}
-            onValueChange={(v: string | null) => setSearch({ owner: v ?? undefined })}
-          />
-        </div>
-      )}
-      <Select
-        aria-label={t("keys.sort", "Sort")}
+  const ownerFilter = (ownersLoading || ownerOptions.length > 0) && (
+    <div className="min-w-0 sm:w-200">
+      <Combobox
+        aria-label={t("keys.whose", "Whose keys")}
         size={phone ? "md" : "sm"}
-        fullWidth={phone}
-        icon={icons.sort}
-        value={search.sort ?? "name"}
-        onValueChange={(v) => setSearch({ sort: isKeySort(v) ? v : undefined })}
-        options={keySortOptions()}
+        loading={ownersLoading}
+        clearable
+        placeholder={t("keys.everyones", "Everyone's keys")}
+        options={ownerOptions}
+        value={owner ?? null}
+        onValueChange={(v: string | null) => setSearch({ owner: v ?? undefined })}
       />
-    </>
+    </div>
+  );
+  const order = (
+    <Select
+      aria-label={t("keys.sort", "Sort")}
+      size={phone ? "md" : "sm"}
+      fullWidth={phone}
+      icon={icons.sort}
+      value={search.sort ?? "name"}
+      onValueChange={(v) => setSearch({ sort: isKeySort(v) ? v : undefined })}
+      options={keySortOptions()}
+    />
   );
 
   const more = [
@@ -247,7 +231,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               </Menu>
             ) : (
               more.map((a) => (
-                <Button key={a.label} size="sm" onClick={a.run}>
+                <Button key={a.label} size="sm" variant={!bare && canCreate ? "ghost" : "secondary"} onClick={a.run}>
                   {a.label}
                 </Button>
               ))
@@ -261,42 +245,42 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
           </Reach>
         }
       />
-      <AppFrame.Body padding="list">
-        {!bare && (
-          <FilterRow>
-            <div className="min-w-0 max-sm:flex-1 sm:w-240">
-              <Input
-                type="search"
-                size="sm"
+      <AppFrame.Body
+        padding="list"
+        top={
+          !bare && (
+            <Toolbar end={!phone && order}>
+              <Toolbar.Search
                 aria-label={t("keys.search", "Search keys")}
                 placeholder={t("keys.nameOrKey", "Name or key")}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onClear={() => setQuery("")}
+                onValueChange={setQuery}
               />
-            </div>
-            {phone ? (
-              <PhoneFilters
-                set={
-                  owner
-                    ? [
-                        {
-                          id: "owner",
-                          label: t("keys.heading.owner", "Owner"),
-                          value: ownerOptions.find((o) => o.value === owner)?.label ?? "…",
-                          onRemove: () => setSearch({ owner: undefined }),
-                        },
-                      ]
-                    : []
-                }
-              >
-                {controls}
-              </PhoneFilters>
-            ) : (
-              controls
-            )}
-          </FilterRow>
-        )}
+              {phone ? (
+                <PhoneFilters
+                  set={
+                    owner
+                      ? [
+                          {
+                            id: "owner",
+                            label: t("keys.heading.owner", "Owner"),
+                            value: ownerOptions.find((o) => o.value === owner)?.label ?? "…",
+                            onRemove: () => setSearch({ owner: undefined }),
+                          },
+                        ]
+                      : []
+                  }
+                >
+                  {ownerFilter}
+                  {order}
+                </PhoneFilters>
+              ) : (
+                ownerFilter
+              )}
+            </Toolbar>
+          )
+        }
+      >
         {scope === "active" && !narrowed && (
           <>
             <WaitingKeys project={project} />
@@ -312,6 +296,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               {...(scope === "all" ? { groups } : { items: groups.flatMap((g) => g.items) })}
               loading={keys.isPending}
               keepSubtitle
+              activeRowId={search.key}
               onOpen={(item) => setSearch({ key: item.id })}
               headings={{
                 title: t("keys.heading.key", "Key"),
@@ -331,13 +316,21 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                   <Empty
                     title={t("keys.noneForFilters", "No keys match these filters")}
                     description={t("keys.noneForFiltersHint", "Remove a filter or clear the search to see more keys.")}
-                    actions={<Button onClick={clearFilters}>{t("keys.clearFilters", "Clear filters")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={clearFilters}>
+                        {t("keys.clearFilters", "Clear filters")}
+                      </Button>
+                    }
                   />
                 ) : query.trim() ? (
                   <Empty
                     title={t("keys.noneForSearch", "No keys match “{query}”", { query: query.trim() })}
                     description={t("keys.noneForSearchHint", "Search by another name or the start of a key.")}
-                    actions={<Button onClick={clearFilters}>{t("keys.clearSearch", "Clear search")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={clearFilters}>
+                        {t("keys.clearSearch", "Clear search")}
+                      </Button>
+                    }
                   />
                 ) : scope === "archived" ? (
                   <Empty
@@ -348,7 +341,11 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                   <Empty
                     title={t("keys.noneActive", "No active keys")}
                     description={t("keys.noneActiveHint", "Disabled and expired keys are under All.")}
-                    actions={<Button onClick={() => setSearch({ scope: "all" })}>{t("keys.showAll", "Show all keys")}</Button>}
+                    actions={
+                      <Button size="sm" onClick={() => setSearch({ scope: "all" })}>
+                        {t("keys.showAll", "Show all keys")}
+                      </Button>
+                    }
                   />
                 ) : (
                   <Empty
@@ -357,12 +354,14 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                     actions={
                       <>
                         {canCreate && (
-                          <Button variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+                          <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
                             {t("keys.create", "Create key")}
                           </Button>
                         )}
                         {rights.has("keys.own.create") && (
-                          <Button onClick={() => setConnecting(true)}>{t("keys.connectTools", "Connect a coding tool")}</Button>
+                          <Button size="sm" onClick={() => setConnecting(true)}>
+                            {t("keys.connectTools", "Connect a coding tool")}
+                          </Button>
                         )}
                         <Link variant="action" href={docsPage("/console/api-keys")} external>
                           {t("keys.readAbout", "Read about keys")}

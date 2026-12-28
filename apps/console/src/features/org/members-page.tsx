@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Badge, Button, Empty, List, Input, Select, Tabs, icons } from "@logicplanes/kaeso-ui";
+import { Avatar, Badge, Button, Empty, List, Select, Tabs, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { invitesQuery, orgMembersQuery } from "~/api/queries/orgs";
 import { useMembership, useOrgRights, useSession } from "~/auth/session";
@@ -73,7 +73,7 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
       }
     >
       <Tabs
-        className="mt-16"
+        className="beside:mt-16"
         value={tab}
         onValueChange={(next) =>
           void navigate({
@@ -93,7 +93,7 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
           <Tabs.Tab value="roles">{t("org.members.roles", "Roles")}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="members">
-          <MembersPanel org={org} role={search.role} onRole={(role) => setSearch({ role })} onOpen={(member) => setSearch({ member })} />
+          <MembersPanel org={org} member={search.member} role={search.role} onRole={(role) => setSearch({ role })} onOpen={(member) => setSearch({ member })} />
         </Tabs.Panel>
         <Tabs.Panel value="groups">
           <GroupsPanel
@@ -141,11 +141,13 @@ function MembersPanel({
   org,
   role,
   onRole,
+  member,
   onOpen,
 }: {
   org: string;
   role: string | undefined;
   onRole: (role: string | undefined) => void;
+  member: string | undefined;
   onOpen: (member: string) => void;
 }) {
   const session = useSession();
@@ -183,6 +185,12 @@ function MembersPanel({
   return (
     <>
       <PageFilters>
+        <Toolbar.Search
+          aria-label={t("org.members.search", "Search members")}
+          placeholder={t("org.members.nameOrEmail", "Name or email")}
+          value={query}
+          onValueChange={setQuery}
+        />
         <Select
           aria-label={common.role()}
           size="sm"
@@ -201,17 +209,6 @@ function MembersPanel({
             ...(role && !roles.some((r) => r.id === role) ? [{ value: role, label: role }] : []),
           ]}
         />
-        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-          <Input
-            type="search"
-            size="sm"
-            aria-label={t("org.members.search", "Search members")}
-            placeholder={t("org.members.nameOrEmail", "Name or email")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery("")}
-          />
-        </div>
       </PageFilters>
       <Reach opens={[MemberBody]}>
         <List
@@ -221,6 +218,7 @@ function MembersPanel({
           items={items}
           loading={members.isPending}
           ghost={!members.isError && { leading: true, meta: 1 }}
+          activeRowId={member}
           onOpen={(item) => onOpen(item.id)}
           empty={
             members.isError ? (
@@ -229,13 +227,21 @@ function MembersPanel({
               <Empty
                 title={t("org.members.noneMatch", "No members match “{query}”", { query: query.trim() })}
                 description={t("org.members.searchAnother", "Search by another name or email address.")}
-                actions={<Button onClick={() => setQuery("")}>{t("org.members.clearSearch", "Clear search")}</Button>}
+                actions={
+                  <Button size="sm" onClick={() => setQuery("")}>
+                    {t("org.members.clearSearch", "Clear search")}
+                  </Button>
+                }
               />
             ) : role ? (
               <Empty
                 title={t("org.members.noneWithRole", "No members with the {role} role", { role: roles.find((r) => r.id === role)?.name ?? role })}
                 description={t("org.members.noneWithRoleHint", "Choose another role, or every role, to see the others.")}
-                actions={<Button onClick={() => onRole(undefined)}>{t("org.members.clearFilters", "Clear filters")}</Button>}
+                actions={
+                  <Button size="sm" onClick={() => onRole(undefined)}>
+                    {t("org.members.clearFilters", "Clear filters")}
+                  </Button>
+                }
               />
             ) : (
               <Empty title={t("org.members.none", "No members")} />

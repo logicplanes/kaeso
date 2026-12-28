@@ -9,7 +9,6 @@ import { fieldError } from "~/api/field-error";
 import type { components } from "~/api/generated/schema";
 import { browserInfo } from "~/format/browser";
 import { locale, t, type Locale } from "~/i18n";
-import { disabledUntil } from "./disabled-until";
 
 type Feedback = components["schemas"]["Feedback"];
 type FeedbackInfo = components["schemas"]["FeedbackInfo"];
@@ -155,9 +154,6 @@ function FeedbackForm({ open, onClose, message, setMessage }: { open: boolean; o
         : reply && !address.trim()
           ? t("shell.feedback.addressFirst", "Enter the address Kaeso may answer at")
           : undefined;
-  const submit = () => {
-    if (!why) send.mutate(body);
-  };
   const refusal = send.error;
   const fieldParams = ["message", "reply_to", "kind"];
   const general = refusal && !(refusal.param && fieldParams.includes(refusal.param)) ? refusal.message : null;
@@ -206,18 +202,10 @@ function FeedbackForm({ open, onClose, message, setMessage }: { open: boolean; o
       size="md"
       title={title}
       description={t("shell.feedback.description", "Tell Kaeso's maintainers what went wrong or what you'd like; this install sends it to {host}.", { host })}
-      onSubmit={submit}
+      onSubmit={() => send.mutate(body)}
       footerStart={privacyLink}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button variant="primary" loading={send.isPending} {...disabledUntil(why)} onClick={submit}>
-            {t("shell.feedback.send", "Send feedback")}
-          </Button>
-        </>
-      }
+      submitLabel={t("shell.feedback.send", "Send feedback")}
+      blockedReason={why}
     >
       <div className="flex flex-col gap-16">
         {reason && <Banner tone="warning">{reason}</Banner>}
@@ -241,7 +229,7 @@ function FeedbackForm({ open, onClose, message, setMessage }: { open: boolean; o
           rows={5}
           maxRows={12}
           autoFocus
-          disabled={send.isPending}
+          readOnly={send.isPending}
           description={
             over > 0 ? undefined : t("shell.feedback.count", "{count} of {max} characters", { count: formatNumber(length), max: formatNumber(i.max_message) })
           }

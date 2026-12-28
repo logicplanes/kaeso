@@ -108,11 +108,12 @@ describe("organization MCP servers", () => {
     const github = await row("GitHub");
     expect(github).toHaveTextContent("Sends Authorization");
     expect(github).toHaveTextContent("No project");
-    expect(github).toHaveTextContent("Unreachable");
+    // Why it didn't answer is said by keyboard and to a screen reader too.
+    expect(within(github).getByText("Unreachable")).toHaveAccessibleDescription("Nothing answered.");
     const docs = await row("Docs");
     expect(docs).toHaveTextContent("Not checked yet");
     expect(docs).toHaveTextContent("proj_gone");
-    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 192px /);
+    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 160px /);
     await user.click(screen.getByRole("button", { name: "Add server" }));
     expect(await screen.findByRole("dialog", { name: "Add MCP server" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
@@ -125,7 +126,7 @@ describe("organization MCP servers", () => {
     signedIn();
     serve([mcpServer({ auth_method: "none", connection: null }), mcpServer({ id: "mcp_docs", name: "Docs", auth_method: "none", connection: null })]);
     await renderApp(PATH);
-    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 192px 128px /);
+    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 160px 128px /);
   });
 
   it("widens the Connection column for the account a server is connected as, up to 208px", async () => {
@@ -133,7 +134,7 @@ describe("organization MCP servers", () => {
     serve([mcpServer(), mcpServer({ id: "mcp_long", name: "Long", connection: mcpConnection({ account: "release-notes-drafter@northwind.example.com" }) })]);
     await renderApp(PATH);
     expect(await row("X")).toHaveTextContent("Connected as @kaesoapp");
-    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 192px 208px /);
+    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 160px 208px /);
   });
 
   it("adds a server and opens it", async () => {
@@ -224,6 +225,7 @@ describe("an MCP server's sheet", () => {
     await user.click(await row("X"));
     const s = await sheet("X");
     expect(await within(s).findByText("Working")).toBeInTheDocument();
+    expect(within(s).getByText("Status")).toBeInTheDocument();
     expect(within(s).getByText("1 tool waits for review")).toBeInTheDocument();
     expect(within(s).getByText("https://mcp.x.example/mcp")).toBeInTheDocument();
     expect(within(s).getByText("x-mcp 1.2.0")).toBeInTheDocument();

@@ -29,7 +29,7 @@ import { itemMatch } from "./match.js";
 
 export const KAESO_COMMAND_LIST_VARIANTS = {
   height: {
-    popover: { classes: "picker-limits", description: "At most 480px or 70% of the window, shrinking to its rows: a popover (default)" },
+    popover: { classes: "picker-limits flex-auto", description: "At most 480px or 70% of the window, shrinking to its rows: a popover (default)" },
     inline: {
       classes: "max-h-360 rounded-group bg-raised shadow-xs",
       description: "Its rows' height up to 360px, kept while searching: on a dialog's own plate from edge to edge, elsewhere in a raised frame",
@@ -37,20 +37,20 @@ export const KAESO_COMMAND_LIST_VARIANTS = {
     fill: { classes: "min-h-0 flex-1", description: "Fills its parent: a phone sheet or a command palette" },
   },
   size: {
-    md: { classes: "", description: "A 44px search over 34px rows (default)" },
+    md: { classes: "", description: "A 44px search over 32px rows (default)" },
     lg: {
       classes: "",
-      description: "A 52px search over 34px rows (48px for a finger), its icon on the rows' icon line and its text on their labels' line: the command palette",
+      description: "A 52px search over 32px rows (48px for a finger), its icon on the rows' icon line and its text on their labels' line: the command palette",
     },
   },
 } as const;
 
 const SIZES = {
-  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 34, finger: 44, row2: 52, item: "", render: "gap-8", caption: "px-16", phone: "foot:mx-10" },
+  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 32, finger: 44, row2: 52, item: "", render: "gap-8", caption: "px-16", phone: "foot:mx-10" },
   lg: {
     search: "h-52 gap-10 px-18",
     input: "text-body-lg font-regular",
-    row: 34,
+    row: 32,
     finger: 48,
     row2: 52,
     item: "h-full gap-10 px-12",
@@ -109,6 +109,8 @@ export interface CommandListProps {
   /** In the place of the search's icon. */
   searchLead?: ReactNode | undefined;
   searchPrefix?: ReactNode | undefined;
+  /** At the end of the search's line, such as what it searches in. */
+  searchEnd?: ReactNode | undefined;
   loading?: boolean | undefined;
   onInputKeyDown?: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
   size?: keyof typeof KAESO_COMMAND_LIST_VARIANTS.size | undefined;
@@ -228,6 +230,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     footer,
     searchLead,
     searchPrefix,
+    searchEnd,
     loading,
     onInputKeyDown,
     size = "md",
@@ -344,9 +347,14 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   }, [rowHeight, virtualizer, virtual]);
   const reveal = (row: number, align: "auto" | "center") => {
     if (virtual) return virtualizer.scrollToIndex(row, { align });
+    const el = scroller.current;
+    if (align === "center") {
+      // Nobody asked for the row: the list goes to it, never the page the list stands in.
+      if (el) el.scrollTop = (offsets[row] ?? 0) - (el.clientHeight - sizeOf(rows[row], heights)) / 2;
+      return;
+    }
     const option = options.find((o) => o.row === row);
-    const el = option ? document.getElementById(optionId(options.indexOf(option))) : null;
-    el?.scrollIntoView?.({ block: align === "auto" ? "nearest" : "center" });
+    if (option) document.getElementById(optionId(options.indexOf(option)))?.scrollIntoView?.({ block: "nearest" });
   };
   useEffect(() => {
     const row = options[active]?.row;
@@ -368,8 +376,8 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   useLayoutEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    const row = options[active]?.row;
-    if (row !== undefined && row > 0) reveal(row, "center");
+    // The first one is in sight as it is, and asking for it would scroll a page the list stands in.
+    if (activeRow !== undefined) reveal(activeRow, "center");
   });
   const listShown = useRef(shownFor.list);
   useLayoutEffect(() => {
@@ -546,7 +554,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     >
       {loading && (
         <span aria-hidden className="absolute inset-x-0 top-0 h-2 overflow-hidden">
-          <span className="block h-full w-1/3 animate-indeterminate bg-fg-tertiary reduced:w-full reduced-pulse" />
+          <span className="block h-full w-1/3 animate-indeterminate bg-fg-tertiary" />
         </span>
       )}
       <div
@@ -579,6 +587,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
           onKeyDown={onKeyDown}
           className={cn("min-w-0 flex-1 bg-transparent text-ellipsis text-fg outline-none placeholder:text-fg-tertiary", look.input)}
         />
+        {searchEnd}
       </div>
       {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-8 px-4 py-6 hairline-b-strong foot:px-8">{toolbar}</div>}
       <div
@@ -592,7 +601,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         onScroll={(e) => markEdges(e.currentTarget)}
         // Its fade begins under the group's name, which stays in sight.
         style={{ ["--k-more-top" as string]: labelled ? `${HEADER}px` : "0px", ["--k-more-start" as string]: labelled ? `${HEADER}px` : "0px" }}
-        className={cn("min-h-0 overflow-y-auto overscroll-contain scroll-more scrollbar-quiet", height === "popover" ? "flex-initial" : "flex-1")}
+        className={cn("@container min-h-0 overflow-y-auto overscroll-contain scroll-more scrollbar-quiet", height === "popover" ? "flex-auto" : "flex-1")}
       >
         {empty ? (
           <div

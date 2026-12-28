@@ -116,14 +116,21 @@ const md = [
 mkdirSync(join(root, "ai"), { recursive: true });
 writeFileSync(join(root, "ai/tokens.md"), `${md.join("\n")}\n`);
 
-const groupsScript = `import(${JSON.stringify(join(root, "src/icons/groups.ts"))}).then((m) => process.stdout.write(JSON.stringify(m.ICON_GROUPS)));`;
-const groups = JSON.parse(execFileSync(join(root, "node_modules/.bin/tsx"), ["--eval", groupsScript], { cwd: root, encoding: "utf8" }));
+const meaningsScript = `import(${JSON.stringify(join(root, "src/icons/meanings.ts"))}).then((m) => process.stdout.write(JSON.stringify(m.iconMeanings)));`;
+const groups = JSON.parse(execFileSync(join(root, "node_modules/.bin/tsx"), ["--eval", meaningsScript], { cwd: root, encoding: "utf8" }));
 const icons = [
   "# Icon vocabulary",
   "",
-  `Version ${pkg.version}. Generated from \`src/icons/vocabulary.ts\`; do not edit. Use the name, never an icon picked by look: \`icons.key\` always means a key. Every icon is Kaeso's own drawing. Rules: \`foundations/icons.md\`.`,
+  `Version ${pkg.version}. Generated from \`src/icons/meanings.ts\`; do not edit. Use the name, never an icon picked by look: \`icons.key\` always means a key. Every icon is Kaeso's own drawing. Rules: \`foundations/icons.md\`.`,
   "",
-  ...Object.entries(groups).flatMap(([group, names]) => [`## ${group}`, "", names.map((n) => `\`${n}\``).join(", "), ""]),
+  ...Object.entries(groups).flatMap(([group, meanings]) => [
+    `## ${group}`,
+    "",
+    ...table(
+      ["Name", "Stands for"],
+      Object.entries(meanings).map(([n, says]) => [code(n), says]),
+    ),
+  ]),
 ];
 writeFileSync(join(root, "ai/icons.md"), `${icons.join("\n")}\n`);
 console.log("references: ai/tokens.md, ai/icons.md");

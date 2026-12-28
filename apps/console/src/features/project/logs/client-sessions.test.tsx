@@ -243,25 +243,25 @@ describe("client sessions", () => {
     const { user, router } = await renderApp(projectPath("logs"));
     await screen.findAllByRole("row", { name: /200 OK/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    expect(screen.queryByRole("menuitem", { name: "Agent" })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("menuitem", { name: "Session" }));
+    expect(screen.queryByRole("option", { name: "Agent" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("option", { name: "Session" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "1f0c6a44" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "User prompt" }));
+    await user.click(await screen.findByRole("option", { name: "User prompt" }));
     const prompts = await screen.findAllByRole("menuitemradio");
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).toHaveTextContent("0d6a9f6e");
     await user.keyboard("{Escape}{Escape}");
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Agent" }));
+    await user.click(await screen.findByRole("option", { name: "Agent" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Explore · agent-7c2e" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION, client_agent: AGENT }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Request kind" }));
+    await user.click(await screen.findByRole("option", { name: "Request kind" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Compaction" }));
     await waitFor(() => expect(lastQuery(LOGS)).toMatchObject({ client_session: SESSION, client_agent: AGENT, client_request_class: "compaction" }));
 

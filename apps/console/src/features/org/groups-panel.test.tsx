@@ -4,6 +4,7 @@ import type { GroupDetail, GroupView } from "~/api/generated/types";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
 import { OTHER_USER, member, notifications, paged } from "~/test/fixtures/org";
 import { apiError, noContent, on, requests, type ApiRequest } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { catalogueModel } from "~/test/fixtures/project";
 
@@ -53,6 +54,14 @@ describe("organization groups", () => {
     expect(long).toHaveTextContent(LONG);
     expect(long).toHaveTextContent("Made in Kaeso");
     expect(long).toHaveTextContent("1 member");
+  });
+
+  it("on a phone, says a group's members beside its last sync", async () => {
+    asPhone();
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    await renderApp(PATH);
+    expect(await screen.findByText(/^2 members\s· Synced 18 Dec 2026$/)).toBeInTheDocument();
   });
 
   it("shows a group SCIM manages without ways to change it", async () => {
@@ -398,9 +407,16 @@ describe("organization groups", () => {
     on("GET", "orgs/:org/projects", paged([project()]));
     on("GET", "orgs/:org/projects/:project/models", paged([catalogueModel()]));
     on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: { role: null, projects: [{ project: PROJECT, role: "developer", models: [] }] } }));
-    await renderApp(`${PATH}&group=grp_scim`);
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
     const sheet = await screen.findByRole("dialog", { name: "Engineering" });
     expect(await within(sheet).findByText("No model: the models it listed left the catalogue. Choose some here.")).toBeInTheDocument();
+    const picker = within(sheet).getByRole("button", { description: "Models in project 1" });
+    expect(picker).toHaveTextContent("No model");
+    await user.click(picker);
+    const every = await screen.findByRole("option", { name: "Every model in the catalogue" });
+    expect(every).toHaveAttribute("aria-selected", "false");
+    await user.click(every);
+    expect(picker).toHaveTextContent("Every model in the catalogue");
   });
 
   it("moves a project's grant to another project and takes the organization role away", async () => {

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -14,6 +13,7 @@ import {
   List,
   RightsMatrix,
   Section,
+  Sheet,
   Skeleton,
   Text,
   Textarea,
@@ -66,19 +66,7 @@ function cantManage(
   return missing.length ? t("org.role.notHeld", "You can't change it: you don't hold {rights}", { rights: rightNames(cat, [...new Set(missing)]) }) : undefined;
 }
 
-export function RoleBody({
-  org,
-  role,
-  footer,
-  onClose,
-  onDuplicate,
-}: {
-  org: string;
-  role: RoleView;
-  footer: HTMLElement | null;
-  onClose: () => void;
-  onDuplicate: (role: RoleView) => void;
-}) {
+export function RoleBody({ org, role, onClose, onDuplicate }: { org: string; role: RoleView; onClose: () => void; onDuplicate: (role: RoleView) => void }) {
   const navigate = useNavigate();
   const needs = useNeedsRight(org);
   const rights = useOrgRights(org);
@@ -233,44 +221,40 @@ export function RoleBody({
           </Button>
         </div>
       )}
-      {footer &&
-        createPortal(
-          <>
-            {role.scope === "org" && !previewing && (
-              <Button
-                onClick={() =>
-                  unsaved.ask(() => {
-                    setDraft(null);
-                    void startViewAs(viewAsRole(org, role));
-                  })
-                }
-              >
-                {t("org.role.viewAs", "View as role")}
-              </Button>
-            )}
-            {rights.has("roles.manage") && <Button onClick={() => unsaved.ask(() => onDuplicate(role))}>{t("org.role.duplicate", "Duplicate")}</Button>}
-            {custom && !reason && (
-              <>
-                <Button disabled={!changed} onClick={() => setDraft(null)}>
-                  {common.cancel()}
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={!changed || !!saveReason}
-                  {...(changed && saveReason ? { disabledReason: saveReason } : {})}
-                  loading={save.isPending}
-                  onClick={() => {
-                    if (role.holders) setConfirming(true);
-                    else save.mutate(editing);
-                  }}
-                >
-                  {t("org.saveRole", "Save role")}
-                </Button>
-              </>
-            )}
-          </>,
-          footer,
+      <Sheet.Footer>
+        {role.scope === "org" && !previewing && (
+          <Button
+            onClick={() =>
+              unsaved.ask(() => {
+                setDraft(null);
+                void startViewAs(viewAsRole(org, role));
+              })
+            }
+          >
+            {t("org.role.viewAs", "View as role")}
+          </Button>
         )}
+        {rights.has("roles.manage") && <Button onClick={() => unsaved.ask(() => onDuplicate(role))}>{t("org.role.duplicate", "Duplicate")}</Button>}
+        {custom && !reason && (
+          <>
+            <Button disabled={!changed} onClick={() => setDraft(null)}>
+              {common.cancel()}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!changed || !!saveReason}
+              {...(changed && saveReason ? { disabledReason: saveReason } : {})}
+              loading={save.isPending}
+              onClick={() => {
+                if (role.holders) setConfirming(true);
+                else save.mutate(editing);
+              }}
+            >
+              {t("org.saveRole", "Save role")}
+            </Button>
+          </>
+        )}
+      </Sheet.Footer>
       <DialogScope open={confirming}>
         <SaveRoleDialog org={org} role={role} draft={editing} onSaved={() => setDraft(null)} open={confirming} onOpenChange={setConfirming} />
       </DialogScope>

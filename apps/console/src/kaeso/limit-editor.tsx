@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Collapsible, Field, NumberInput, ScopePicker, Segmented, Select, Switch, TagInput } from "@logicplanes/kaeso-ui";
+import { Collapsible, Field, NumberInput, Segmented, Select, Switch, TagInput } from "@logicplanes/kaeso-ui";
+import { ModelPicker } from "@logicplanes/kaeso-ui/playground";
 import type { LimitView, OrgLimitView } from "~/api/generated/types";
 import { orgQuery } from "~/api/queries/orgs";
 import { useInstanceZone } from "~/api/instance-zone";
@@ -279,7 +280,7 @@ export function LimitEditor({
       value={value.alert_thresholds.map(String)}
       onValueChange={(tags) =>
         set({
-          alert_thresholds: [...new Set(tags.map(Number).filter((n) => Number.isInteger(n)))].sort((a, b) => a - b),
+          alert_thresholds: [...new Set(tags.map((v) => Number(v.replace(/(\d)%$/, "$1"))).filter((n) => Number.isInteger(n)))].sort((a, b) => a - b),
         })
       }
       validate={(v) =>
@@ -311,9 +312,12 @@ export function LimitEditor({
             label={t("kaeso.limitEditor.amount", "Amount")}
             value={value.amount}
             onValueChange={(amount) => set({ amount })}
+            hideStepper
             min="0"
             step={value.kind === "spend_budget" ? "0.01" : "1"}
-            {...(value.kind === "spend_budget" ? { prefix: currencySymbol(currency), align: "start" } : { unit: limitUnit(value.kind, currency) })}
+            {...(value.kind === "spend_budget"
+              ? { prefix: currencySymbol(currency) }
+              : { loneMark: "thousands" as const, unit: limitUnit(value.kind, currency) })}
             {...(rate ? { description: t("kaeso.limitEditor.rateHint", "Counted over a sliding minute; requests above it are refused.") } : {})}
             {...(!fixedKind && onlyPerSession(value.kind)
               ? { description: t("kaeso.limitEditor.eachSession", "Counted for each agent session on its own.") }
@@ -347,11 +351,16 @@ export function LimitEditor({
         {preview}
       </div>
       {!countsEverything(value.kind) && (
-        <ScopePicker
+        <ModelPicker
+          multiple
+          wholeProviders
+          appearance="default"
+          size="md"
+          fullWidth
           label={t("kaeso.limitEditor.scope", "Counts requests to")}
-          everyLabel={t("kaeso.limitEditor.everyRequest", "Every provider and model")}
+          allLabel={t("kaeso.limitEditor.everyRequest", "Every provider and model")}
           providers={providers}
-          models={[...models]}
+          options={[...models]}
           value={{ models: value.models, providers: value.providers }}
           onValueChange={(scope) => set({ models: scope.models, providers: scope.providers })}
           description={
@@ -395,7 +404,6 @@ export function LimitEditor({
                     description={t("kaeso.limitEditor.windowHint", "A calendar period starts afresh; a rolling one counts the last hours or days.")}
                   >
                     <Segmented
-                      aria-label={t("kaeso.limitEditor.window", "Window")}
                       value={rolling ? "rolling" : "calendar"}
                       onValueChange={(w) => set({ rolling: w === "rolling" ? (value.period === "hour" ? 24 : 7) : null })}
                       options={[
@@ -408,6 +416,7 @@ export function LimitEditor({
                 )}
                 {rolling && (
                   <NumberInput
+                    loneMark="decimal"
                     label={value.period === "hour" ? t("kaeso.limitEditor.lastHours", "Last hours") : t("kaeso.limitEditor.lastDays", "Last days")}
                     description={length && t("kaeso.limitEditor.rollingHint", "The last {length}, freeing up hour by hour.", { length })}
                     value={value.rolling ? String(value.rolling) : ""}
@@ -442,6 +451,7 @@ export function LimitEditor({
                 )}
                 {calendar && value.period === "month" && (
                   <NumberInput
+                    loneMark="decimal"
                     label={t("kaeso.limitEditor.startsOnDay", "Starts on day")}
                     description={t("kaeso.limitEditor.startsOnDayHint", "1 to 28, so every month has it.")}
                     value={value.reset_day ? String(value.reset_day) : ""}

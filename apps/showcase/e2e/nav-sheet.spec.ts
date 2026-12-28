@@ -56,7 +56,7 @@ test.describe("phone width", () => {
 
     offline = false;
     await toggle.tap();
-    await expect(sheet(page).getByRole("button", { name: "Overview" })).toBeVisible();
+    await expect(sheet(page).getByRole("link", { name: "Overview" })).toBeVisible();
     expect(asked).toHaveLength(before + 2);
     expect(new Set(asked).size, "a failed address is never asked again").toBe(asked.length);
   });
@@ -83,18 +83,18 @@ test.describe("phone width", () => {
     await expect(sheet(page)).toHaveCount(0);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.tap();
-    await expect(sheet(page).getByRole("button", { name: "Overview" })).toBeVisible();
+    await expect(sheet(page).getByRole("link", { name: "Overview" })).toBeVisible();
   });
 });
 
 test("the collapsed sidebar never peeks after the pointer left before the sheet's code arrived", async ({ page }) => {
   const held = await holdSheet(page);
   await page.goto("/components/app-frame");
-  const frame = page.locator("main").getByRole("navigation", { name: "Main" }).first();
+  const frame = page.locator("main [data-app-frame]", { hasText: "How limits work" }).first();
   await frame.scrollIntoViewIfNeeded();
   await hydrated(page);
   await frame.getByRole("button", { name: "Collapse sidebar" }).click();
-  const expand = page.getByRole("button", { name: "Expand sidebar" }).first();
+  const expand = frame.getByRole("button", { name: "Expand sidebar" });
   await expect(expand).toBeVisible();
 
   await page.clock.install();
@@ -107,5 +107,5 @@ test("the collapsed sidebar never peeks after the pointer left before the sheet'
   await expect(sheet(page)).toHaveCount(0);
 
   await expand.hover();
-  await expect(sheet(page).getByRole("button", { name: "Overview" })).toBeVisible();
+  await expect(sheet(page).getByRole("link", { name: "Request flow" })).toBeVisible();
 });

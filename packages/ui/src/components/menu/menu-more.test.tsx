@@ -91,7 +91,7 @@ describe("Menu parts", () => {
     fireEvent.contextMenu(screen.getByText("Row"));
     expect(await screen.findByRole("menuitem", { name: "Copy id" })).toBeInTheDocument();
     expect(screen.getByText("Right-click actions")).toBeInTheDocument();
-    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(onOpenChange).toHaveBeenCalledWith(true, "trigger-press");
   });
 });
 
@@ -114,5 +114,31 @@ describe("Menu part refs", () => {
     expect(separator.current).toBe(screen.getByRole("separator"));
     expect(header.current).toHaveTextContent("Ada Lovelaceowner@example.com");
     expect(area.current).toContainElement(screen.getByText("production"));
+  });
+});
+
+describe("Menu in its place", () => {
+  it("stands open without taking the focus, and stays when an entry is chosen", async () => {
+    render(
+      <>
+        <input aria-label="Search" />
+        <Menu inline>
+          <Menu.Trigger>
+            <button>Key actions</button>
+          </Menu.Trigger>
+          <Menu.Content header={<Menu.Header name="checkout-web" />}>
+            <Menu.Item>Rename</Menu.Item>
+          </Menu.Content>
+        </Menu>
+      </>,
+    );
+    const search = screen.getByRole("textbox", { name: "Search" });
+    search.focus();
+    const rename = await screen.findByRole("menuitem", { name: "Rename" });
+    expect(screen.getByRole("menu").closest("[data-base-ui-portal]")).toBeNull();
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(search).toHaveFocus();
+    await userEvent.click(rename);
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
   });
 });

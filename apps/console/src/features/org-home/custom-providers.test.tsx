@@ -93,6 +93,9 @@ async function pickSoftware(user: Awaited<ReturnType<typeof renderApp>>["user"],
 
 const table = () => screen.findByRole("table", { name: "Custom providers" });
 
+/** The dialog, once it shows the step with this heading. */
+const findStep = async (name: RegExp) => (await screen.findByRole("region", { name })).closest("[role=dialog]") as HTMLElement;
+
 describe("custom providers", () => {
   it("lists the organization's providers with their address, format, use and a built-in they replace", async () => {
     signedIn();
@@ -143,10 +146,10 @@ describe("custom providers", () => {
     await user.click(await screen.findByRole("button", { name: "Add custom provider" }));
     const dialog = await screen.findByRole("dialog", { name: "Add custom provider" });
     const vllm = await within(dialog).findByRole("radio", { name: /vLLM/ });
-    await waitFor(() => expect(vllm.querySelector(`[role=img] ${drawnFor("vllm")}`)).not.toBeNull());
+    await waitFor(() => expect(vllm.querySelector(`[aria-hidden=true] ${drawnFor("vllm")}`)).not.toBeNull());
     const other = within(dialog).getByRole("radio", { name: /Other server or proxy/ });
     expect(other.querySelector("svg")).not.toBeNull();
-    expect(other.querySelector("[role=img]")).toHaveTextContent("");
+    expect(other.querySelector("[aria-hidden=true]")).toHaveTextContent("");
     expect(dialog).toHaveClass("w-720");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Choose what runs the server");
     await pickSoftware(user, dialog, "Ollama");
@@ -718,6 +721,23 @@ describe("custom providers", () => {
     });
   });
 
+  it("says a refused option's reason under it, beside what it is for", async () => {
+    signedIn();
+    withCustom([customProvider()]);
+    on("PATCH", ONE, apiError(400, "invalid_request", "The server answers no embeddings.", { param: "embeddings" }));
+    const { user } = await renderApp(PATH);
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Research vLLM" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Research vLLM" });
+    const option = within(dialog).getByRole("switch", { name: "Also serves embeddings" });
+    expect(option).not.toHaveAttribute("aria-invalid");
+    await user.click(option);
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(option).toHaveAttribute("aria-invalid", "true"));
+    expect(option).toHaveAccessibleDescription("In the OpenAI Embeddings format, at /v1/embeddings. The server answers no embeddings.");
+  });
+
   it("keeps an edit's refusal beside its field until the field changes, and closes on Cancel", async () => {
     signedIn();
     withCustom([customProvider()]);
@@ -910,7 +930,7 @@ describe("a custom provider's models", () => {
     expect(requests("GET", "orgs/:org/projects/:project/models/search").filter((r) => r.query.get("provider") === "research-vllm")).toEqual([]);
     await user.click(within(dialog).getByRole("gridcell", { name: /Llama-3.3-70B/ }));
 
-    const custom = await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ });
+    const custom = await findStep(/Add a model from Research vLLM/);
     expect(within(custom).getByText(/Kaeso can't know these values for Research vLLM/)).toBeInTheDocument();
     expect(within(custom).queryByText("Saved values override KPMR for this project only.")).not.toBeInTheDocument();
     await user.click(within(custom).getAllByRole("checkbox", { name: "Text" })[0] as HTMLElement);
@@ -984,7 +1004,7 @@ describe("a custom provider's models", () => {
     ).toBeInTheDocument();
     await user.click(await within(dialog).findByRole("gridcell", { name: /Llama-3.3-70B-Instruct/ }));
 
-    const custom = await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ });
+    const custom = await findStep(/Add a model from Research vLLM/);
     expect(
       within(custom).getByText("Kaeso filled in what Research vLLM and KPMR say about meta-llama/Llama-3.3-70B-Instruct; check it and set its prices."),
     ).toBeInTheDocument();
@@ -1044,7 +1064,7 @@ describe("a custom provider's models", () => {
     expect(await within(dialog).findByText("The custom provider `research-vllm` has no model listing; type the model id instead.")).toBeInTheDocument();
     expect(within(dialog).queryByText(/fail until someone adds a key/)).not.toBeInTheDocument();
     await user.click(within(dialog).getAllByRole("button", { name: "Type a model id" })[0] as HTMLElement);
-    expect(await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ })).toBeInTheDocument();
+    expect(await findStep(/Add a model from Research vLLM/)).toBeInTheDocument();
   });
 
   it("narrows the listed ids by the search, says when none match, and takes an id typed by hand", async () => {
@@ -1065,7 +1085,7 @@ describe("a custom provider's models", () => {
     await user.type(within(dialog).getByRole("searchbox", { name: "Search models" }), "qwen");
     expect(await within(dialog).findByText("Research vLLM lists no model with that name; type its id instead.")).toBeInTheDocument();
     await user.keyboard("{Meta>}{Enter}{/Meta}");
-    const custom = await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ });
+    const custom = await findStep(/Add a model from Research vLLM/);
     const id = within(custom).getByRole("combobox", { name: "Model id" });
     await user.type(id, "qwen3-32b");
     expect(within(custom).getByText(/Kaeso can't know these values for Research vLLM/)).toBeInTheDocument();
@@ -1087,7 +1107,7 @@ describe("a custom provider's models", () => {
     await user.click(await screen.findByRole("option", { name: /^Research vLLM/ }));
     expect(await within(dialog).findByText("Every model Research vLLM lists is in the catalogue already.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Type a model id" }));
-    expect(await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ })).toBeInTheDocument();
+    expect(await findStep(/Add a model from Research vLLM/)).toBeInTheDocument();
   });
 
   it("leaves a provider without a key out of the provider key dialog", async () => {

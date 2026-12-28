@@ -250,8 +250,8 @@ for (const [width, height] of [
   });
 
 for (const [what, use, row, beside] of [
-  ["a small window on a computer", { viewport: { width: 390, height: 844 } }, 32, false],
-  ["a window of 768px", { viewport: { width: 768, height: 900 } }, 32, true],
+  ["a small window on a computer", { viewport: { width: 390, height: 844 } }, 30, false],
+  ["a window of 768px", { viewport: { width: 768, height: 900 } }, 30, true],
   ["a tablet held upright", { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }, 36, true],
 ] as const)
   test.describe(what, () => {
@@ -266,14 +266,15 @@ for (const [what, use, row, beside] of [
       await expect(page.locator("[data-site-nav]")).toHaveCount(0);
       const box = (await list.getByRole("link", { name: "Segmented" }).boundingBox())!;
       expect(box.height).toBe(row);
-      expect(box.width).toBeLessThan(260);
+      // Over the page it is a sheet of its own width, 320 for a finger and for long names.
+      expect(box.width).toBeLessThan(beside ? 260 : 320);
       if (beside) expect((await page.getByRole("main").boundingBox())!.x).toBeGreaterThanOrEqual(232);
     });
   });
 
 test("a frame that is only a part of the page shows its sidebar from 1024px of the window", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 900 });
-  await open(page, "/components/app-frame");
+  await open(page, "/components/sidebar");
   const frame = page.locator('[data-app-frame="parent"]').first();
   await expect(frame.locator("[data-sidebar-root]")).toHaveCount(0);
   await expect(frame.getByRole("button", { name: "Open navigation" }).first()).toBeVisible();

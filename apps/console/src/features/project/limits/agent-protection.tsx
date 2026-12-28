@@ -10,7 +10,7 @@ import { useSendsEmail } from "~/auth/sends-email";
 import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
-import { useEdited } from "~/kaeso/unsaved";
+import { useAskIf } from "~/kaeso/unsaved";
 
 export const agentProtectionQuery = (org: string, project: string) =>
   queryOptions({
@@ -76,41 +76,18 @@ const number = (v: string) => (v === "" ? 0 : Number(v));
 
 export function AgentProtectionDialog({ org, project, canManage, onClose }: { org: string; project: string; canManage: boolean; onClose: () => void }) {
   const query = useQuery(agentProtectionQuery(org, project));
-  if (!query.data)
-    return (
-      <Dialog open onOpenChange={(o) => !o && onClose()} size="md" title={t("limits.protection.title", "Agent protection")}>
-        {query.isError ? (
-          <LoadFailed query={query} title={t("limits.protection.loadFailed", "Agent protection couldn't load")} size="sm" />
-        ) : (
-          <Skeleton shape="line" lines={6} announce={t("limits.protection.loading", "Loading agent protection")} />
-        )}
-      </Dialog>
-    );
-  return <Editor key={query.data.revision} org={org} project={project} view={query.data} canManage={canManage} onClose={onClose} />;
-}
-
-function Editor({
-  org,
-  project,
-  view,
-  canManage,
-  onClose,
-}: {
-  org: string;
-  project: string;
-  view: AgentProtectionView;
-  canManage: boolean;
-  onClose: () => void;
-}) {
-  const needs = useNeedsRight(org, project);
-  const [draft, setDraft] = useState<AgentProtectionSettings>(() => toUpdate(view));
-  const unsaved = useEdited(draft);
+  const view = query.data;
+  const stored = view && toUpdate(view);
+  // What is entered belongs to the settings it was made from: another revision starts from what is stored then.
+  const [edited, setEdited] = useState<{ revision: AgentProtectionView["revision"]; draft: AgentProtectionSettings } | null>(null);
+  const draft = edited && edited.revision === view?.revision ? edited.draft : stored;
+  const unsaved = useAskIf(JSON.stringify(draft) !== JSON.stringify(stored));
   const save = useApiMutation({
-    mutationFn: async (d: AgentProtectionSettings): Promise<AgentProtectionView> =>
+    mutationFn: async ({ of, draft }: { of: AgentProtectionView; draft: AgentProtectionSettings }): Promise<AgentProtectionView> =>
       data(
         await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/agent-protection", {
-          params: { path: { org, project }, header: ifMatch(view) },
-          body: d,
+          params: { path: { org, project }, header: ifMatch(of) },
+          body: draft,
         }),
       ),
     invalidates: [["orgs", org, "projects", project, "agent-protection"]],
@@ -119,18 +96,7 @@ function Editor({
       toast.success(t("limits.protection.saved", "Agent protection saved"));
     },
   });
-  const locked = canManage ? undefined : needs("limits.manage");
-  const problem = protectionProblem(draft);
-  const set = (patch: Partial<AgentProtectionSettings>) => setDraft((d) => ({ ...d, ...patch }));
-  const lock = locked ? { disabled: true, disabledReason: locked } : {};
-  const slows = RULES.some((r) => draft[r].action === "slow");
-  // A rule's numbers are out of sight while it is off, so one that can't be saved goes back to what is stored.
-  const act = (rule: RuleId, action: string) =>
-    setDraft((d) => {
-      const next = { ...d, [rule]: { ...d[rule], action } };
-      if (action === "off" && protectionProblem({ ...view, [rule]: next[rule] })) next[rule] = { ...view[rule], action } as never;
-      return RULES.some((r) => next[r].action === "slow") || whole(next.slow_seconds, 1, 60) ? next : { ...next, slow_seconds: view.slow_seconds };
-    });
+  const change = (next: AgentProtectionSettings) => view && setEdited({ revision: view.revision, draft: next });
   return (
     <Dialog
       open
@@ -140,83 +106,106 @@ function Editor({
       size="md"
       title={t("limits.protection.title", "Agent protection")}
       description={t("limits.protection.hint", "Brakes for agents that keep going; each rule watches one session's requests.")}
-      onSubmit={() => canManage && !problem && save.mutate(draft)}
-      footer={
-        canManage ? (
-          <>
-            <Button className="mr-auto" onClick={() => setDraft(view.recommended)}>
-              {t("limits.protection.recommended", "Use recommended")}
-            </Button>
-            <Dialog.Close>
-              <Button>{t("common.cancel", "Cancel")}</Button>
-            </Dialog.Close>
-            <Button
-              variant="primary"
-              disabled={!!problem}
-              {...(problem ? { disabledReason: problem } : {})}
-              loading={save.isPending}
-              onClick={() => save.mutate(draft)}
-            >
-              {t("common.save", "Save")}
-            </Button>
-          </>
-        ) : (
-          <Dialog.Close>
-            <Button>{t("common.close", "Close")}</Button>
-          </Dialog.Close>
-        )
-      }
+      {...(view && draft && canManage
+        ? {
+            onSubmit: () => save.mutate({ of: view, draft }),
+            submitLabel: t("common.save", "Save"),
+            blockedReason: protectionProblem(draft),
+            footerStart: <Button onClick={() => change(view.recommended)}>{t("limits.protection.recommended", "Use recommended")}</Button>,
+          }
+        : {})}
     >
-      <div className="flex flex-col gap-16">
-        {IN_A_ROW.map((rule) => (
-          <Rule key={rule} rule={rule} action={draft[rule].action} onActionChange={(action) => act(rule, action)} locked={locked}>
-            <NumberInput
-              label={t("limits.protection.after", "After")}
-              unit={t("limits.protection.inARow", "in a row")}
-              value={String(draft[rule].after)}
-              onValueChange={(v) => set({ [rule]: { ...draft[rule], after: number(v) } })}
-              min="3"
-              max="1000"
-              step="1"
-              {...lock}
-            />
-          </Rule>
-        ))}
-        <Rule rule="bursts" action={draft.bursts.action} onActionChange={(action) => act("bursts", action)} locked={locked}>
+      {view && draft ? (
+        <Rules org={org} project={project} view={view} draft={draft} canManage={canManage} onChange={change} />
+      ) : query.isError ? (
+        <LoadFailed query={query} title={t("limits.protection.loadFailed", "Agent protection couldn't load")} size="compact" />
+      ) : (
+        <Skeleton shape="line" lines={6} announce={t("limits.protection.loading", "Loading agent protection")} />
+      )}
+    </Dialog>
+  );
+}
+
+function Rules({
+  org,
+  project,
+  view,
+  draft,
+  canManage,
+  onChange,
+}: {
+  org: string;
+  project: string;
+  view: AgentProtectionView;
+  draft: AgentProtectionSettings;
+  canManage: boolean;
+  onChange: (draft: AgentProtectionSettings) => void;
+}) {
+  const needs = useNeedsRight(org, project);
+  const locked = canManage ? undefined : needs("limits.manage");
+  const set = (patch: Partial<AgentProtectionSettings>) => onChange({ ...draft, ...patch });
+  const lock = locked ? { disabled: true, disabledReason: locked } : {};
+  const slows = RULES.some((r) => draft[r].action === "slow");
+  // A rule's numbers are out of sight while it is off, so one that can't be saved goes back to what is stored.
+  const act = (rule: RuleId, action: string) => {
+    const next = { ...draft, [rule]: { ...draft[rule], action } };
+    if (action === "off" && protectionProblem({ ...view, [rule]: next[rule] })) next[rule] = { ...view[rule], action } as never;
+    onChange(RULES.some((r) => next[r].action === "slow") || whole(next.slow_seconds, 1, 60) ? next : { ...next, slow_seconds: view.slow_seconds });
+  };
+  return (
+    <div className="flex flex-col gap-16">
+      {IN_A_ROW.map((rule) => (
+        <Rule key={rule} rule={rule} action={draft[rule].action} onActionChange={(action) => act(rule, action)} locked={locked}>
           <NumberInput
-            label={t("limits.protection.atLeast", "At least")}
-            unit={t("limits.protection.perMinute", "a minute")}
-            value={String(draft.bursts.per_minute)}
-            onValueChange={(v) => set({ bursts: { ...draft.bursts, per_minute: number(v) } })}
-            min="10"
-            step="1"
-            {...lock}
-          />
-          <NumberInput
-            label={t("limits.protection.timesUsual", "Times its usual")}
-            unit="×"
-            value={String(draft.bursts.factor)}
-            onValueChange={(v) => set({ bursts: { ...draft.bursts, factor: number(v) } })}
-            min="2"
-            max="100"
+            loneMark="thousands"
+            label={t("limits.protection.after", "After")}
+            unit={t("limits.protection.inARow", "in a row")}
+            value={String(draft[rule].after)}
+            onValueChange={(v) => set({ [rule]: { ...draft[rule], after: number(v) } })}
+            min="3"
+            max="1000"
             step="1"
             {...lock}
           />
         </Rule>
-        {slows && (
-          <NumberInput
-            label={t("limits.protection.slowSeconds", "A slowed session's requests wait")}
-            unit={t("limits.protection.seconds", "seconds")}
-            value={String(draft.slow_seconds)}
-            onValueChange={(v) => set({ slow_seconds: number(v) })}
-            min="1"
-            max="60"
-            step="1"
-            {...lock}
-          />
-        )}
-      </div>
-    </Dialog>
+      ))}
+      <Rule rule="bursts" action={draft.bursts.action} onActionChange={(action) => act("bursts", action)} locked={locked}>
+        <NumberInput
+          loneMark="thousands"
+          label={t("limits.protection.atLeast", "At least")}
+          unit={t("limits.protection.perMinute", "a minute")}
+          value={String(draft.bursts.per_minute)}
+          onValueChange={(v) => set({ bursts: { ...draft.bursts, per_minute: number(v) } })}
+          min="10"
+          step="1"
+          {...lock}
+        />
+        <NumberInput
+          loneMark="decimal"
+          label={t("limits.protection.timesUsual", "Times its usual")}
+          unit="×"
+          value={String(draft.bursts.factor)}
+          onValueChange={(v) => set({ bursts: { ...draft.bursts, factor: number(v) } })}
+          min="2"
+          max="100"
+          step="1"
+          {...lock}
+        />
+      </Rule>
+      {slows && (
+        <NumberInput
+          loneMark="decimal"
+          label={t("limits.protection.slowSeconds", "A slowed session's requests wait")}
+          unit={t("limits.protection.seconds", "seconds")}
+          value={String(draft.slow_seconds)}
+          onValueChange={(v) => set({ slow_seconds: number(v) })}
+          min="1"
+          max="60"
+          step="1"
+          {...lock}
+        />
+      )}
+    </div>
   );
 }
 

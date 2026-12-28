@@ -1,21 +1,26 @@
 import type * as React from "react";
-import { createContext, forwardRef, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, forwardRef, Fragment, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
+import { Button } from "../button/button.js";
+import { Tooltip } from "../tooltip/tooltip.js";
 import { useOnPlate } from "../../utils/inset.js";
 import { useCopy } from "../../hooks/use-copy.js";
+import { copyText } from "../../utils/copy-text.js";
+import { useFormatters } from "../../i18n/formatters.js";
 import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_JSON_VIEW_VARIANTS = {
   surface: {
-    well: { classes: "rounded-group bg-fill-1 p-16", description: "On a flat plate: a fill, no ring (default)" },
-    plain: { classes: "", description: "No surface" },
+    well: { classes: "rounded-group bg-fill-1 px-8 py-16", description: "On a flat plate: a fill, no ring (default)" },
+    plain: { classes: "-mx-8", description: "No surface" },
   },
 } as const;
 export const KAESO_JSON_VIEW_DEFAULT_VARIANTS = { surface: "well" } as const;
 
-type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
+type Json = string | number | boolean | null | undefined | Json[] | { [k: string]: Json };
+type Key = string | number;
 
 export interface JsonViewProps {
   value: unknown;
@@ -25,268 +30,353 @@ export interface JsonViewProps {
   className?: string | undefined;
 }
 
+const INDENT = 16;
+
+// A text past either starts folded, or a system prompt pushes the rest of the request out of sight.
+const LONG_LINES = 24;
+const LONG_CHARS = 2000;
+
+const childrenOf = (v: Json): [Key, Json][] => (Array.isArray(v) ? v.map((x, i) => [i, x]) : v !== null && typeof v === "object" ? Object.entries(v) : []);
+
+const PLAIN_KEY = /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u;
+function pathOf(parent: string, key: Key): string {
+  if (typeof key === "number") return `${parent}[${key}]`;
+  if (!PLAIN_KEY.test(key)) return `${parent}[${JSON.stringify(key)}]`;
+  return parent ? `${parent}.${key}` : key;
+}
+
+const cut = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, chars).replace(/[\ud800-\udbff]$/, "")}…` : text);
+const isLong = (text: string) => text.length > LONG_CHARS || text.split("\n", LONG_LINES + 1).length > LONG_LINES;
+const beginning = (text: string) => cut(text.split("\n", 4).join("\n"), 280).replace(/…?$/, "…");
+
+/** What a folded object or array begins with, so that one tells the user's message from the system's without opening either. */
+function glimpse(v: Json): string {
+  if (typeof v === "string") return JSON.stringify(cut(v, 60));
+  if (v === null || typeof v !== "object") return String(v);
+  const empty = !childrenOf(v).length;
+  return Array.isArray(v) ? (empty ? "[]" : "[…]") : empty ? "{}" : "{…}";
+}
+
+/** The paths of everything that has the text in it, or in something under it. */
+function pathsWith(value: Json, query: string): Set<string> {
+  const found = new Set<string>();
+  const has = (text: string) => text.toLowerCase().includes(query);
+  const look = (v: Json, path: string): boolean => {
+    const children = childrenOf(v);
+    let hit = !children.length && has(String(v));
+    for (const [k, child] of children) hit = look(child, pathOf(path, k)) || (typeof k === "string" && has(k)) || hit;
+    if (hit) found.add(path);
+    return hit;
+  };
+  look(value, "");
+  return found;
+}
+
 interface Tree {
-  active: string;
-  setActive: (path: string) => void;
+  defaultDepth: number;
+  query: string;
+  found: Set<string>;
   announce: (text: string) => void;
 }
-const TreeContext = createContext<Tree>({ active: "", setActive: () => undefined, announce: () => undefined });
+const TreeContext = createContext<Tree>({ defaultDepth: 2, query: "", found: new Set(), announce: () => undefined });
 
-function Mark({ text, query }: { text: string; query?: string | undefined }) {
-  if (!query) return <>{text}</>;
-  const i = text.toLowerCase().indexOf(query.toLowerCase());
-  if (i < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, i)}
-      <mark className="rounded-cell bg-warning-tint text-inherit ring-mark">{text.slice(i, i + query.length)}</mark>
-      {text.slice(i + query.length)}
-    </>
-  );
+/** Text as JSON writes it, line breaks and tabs both written and made. What a person marks and copies is the text itself, without the escapes. */
+function Escaped({ text }: { text: string }) {
+  const escape = (c: string) => <span className="text-code-punctuation select-none">{c}</span>;
+  return text.split(/([\\"\p{Cc}])/u).map((part, i) => (
+    <Fragment key={i}>
+      {i % 2 === 0 ? (
+        part
+      ) : part === "\n" ? (
+        <>
+          {escape("\\n")}
+          <br />
+        </>
+      ) : part === '"' || part === "\\" || part === "\t" ? (
+        <>
+          {escape(part === "\t" ? "\\t" : "\\")}
+          {part}
+        </>
+      ) : (
+        escape(JSON.stringify(part).slice(1, -1))
+      )}
+    </Fragment>
+  ));
 }
 
-function Scalar({ v, query }: { v: Json; query?: string | undefined }) {
-  if (v === null || typeof v === "boolean") return <span className="text-code-constant">{String(v)}</span>;
-  if (typeof v === "number") return <span className="text-code-constant tabular">{v}</span>;
+function Marked({ text }: { text: string }) {
+  const { query } = useContext(TreeContext);
+  if (!query) return <Escaped text={text} />;
+  const parts: ReactNode[] = [];
+  const lower = text.toLowerCase();
+  let from = 0;
+  for (let at = lower.indexOf(query); at >= 0; at = lower.indexOf(query, from)) {
+    parts.push(
+      <Escaped key={from} text={text.slice(from, at)} />,
+      <mark key={`${at}m`} className="rounded-cell bg-warning-tint text-inherit ring-mark">
+        <Escaped text={text.slice(at, at + query.length)} />
+      </mark>,
+    );
+    from = at + query.length;
+  }
+  return [...parts, <Escaped key={from} text={text.slice(from)} />];
+}
+
+function RowActions({ value, path }: { value: Json; path: string }) {
+  const t = useUiText();
+  const label = path ? t("jsonView.copyValue", "Copy value") : t("jsonView.copy", "Copy JSON");
   return (
-    <span className="text-code-string wrap-anywhere">
-      "<Mark text={String(v)} query={query} />"
+    <span
+      aria-hidden
+      className={cn(
+        "absolute top-2 right-8 flex rounded-cell opacity-0 coarse:py-6 group-hover/row:opacity-100 group-focus-within/row:opacity-100",
+        path ? "bg-fill-2 coarse:gap-20" : "group-hover/code:opacity-100 coarse:opacity-100",
+      )}
+      // The row keeps the focus, and with it its place for the arrow keys.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <RowAction icon={icons.copy} label={label} done={t("copyButton.copied", "Copied")} text={() => textOf(value)} />
+      {path && (
+        <RowAction
+          icon={icons.code}
+          label={t("jsonView.copyPath", "Copy path {path}", { path })}
+          done={t("jsonView.pathCopied", "Path copied")}
+          text={() => path}
+        />
+      )}
     </span>
   );
 }
 
-function useCopyPath(path: string) {
+const textOf = (value: Json) => (typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? ""));
+
+function RowAction({ icon, label, done, text }: { icon: typeof icons.copy; label: string; done: string; text: () => string }) {
   const { copied, copy } = useCopy();
   const { announce } = useContext(TreeContext);
-  const t = useUiText();
-  return {
-    copied,
-    copyPath: () => {
-      void copy(path).then((ok) => ok && announce(t("jsonView.pathCopied", "Path copied")));
-    },
-  };
-}
-
-function CopyPath({ path, copied, onCopy }: { path: string; copied: boolean; onCopy: () => void }) {
-  const t = useUiText();
+  const [hover, setHover] = useState(false);
   return (
-    <button
-      type="button"
-      tabIndex={-1}
-      aria-hidden
-      title={copied ? t("jsonView.pathCopied", "Path copied") : t("jsonView.copyPath", "Copy path {path}", { path })}
-      onClick={(e) => {
-        e.stopPropagation();
-        onCopy();
-      }}
-      className={cn(
-        "relative ml-8 inline-flex size-20 shrink-0 cursor-pointer items-center justify-center rounded-pill text-fg-tertiary tap-target transition-control hover:bg-fill-2 hover:text-fg group-hover/row:opacity-100 group-focus-within/row:opacity-100",
-        copied ? "text-fg opacity-100" : "opacity-0",
-      )}
-    >
-      <Icon icon={copied ? icons.check : icons.copy} size="xs" />
-    </button>
+    <Tooltip content={copied ? done : label} open={copied || hover} onOpenChange={setHover}>
+      <Button
+        tooltip={false}
+        tabIndex={-1}
+        size="xs"
+        variant="ghost"
+        icon={copied ? icons.check : icon}
+        aria-label={label}
+        className="-my-4"
+        onClick={() => void copy(text()).then((ok) => ok && announce(done))}
+      />
+    </Tooltip>
   );
 }
 
-const isInside = (path: string, branch: string) => path !== branch && (branch === "" || path.startsWith(`${branch}.`) || path.startsWith(`${branch}[`));
-
-function moveFocus(from: HTMLElement, key: string): boolean {
-  const tree = from.closest("[role=tree]");
-  if (!tree) return false;
-  const items = [...tree.querySelectorAll<HTMLElement>("[role=treeitem]")];
-  const i = items.indexOf(from);
-  const next =
-    key === "ArrowDown" ? items[i + 1] : key === "ArrowUp" ? items[i - 1] : key === "Home" ? items[0] : key === "End" ? items[items.length - 1] : undefined;
-  if (!next) return key === "ArrowDown" || key === "ArrowUp" || key === "Home" || key === "End";
-  next.focus();
-  return true;
+function Count({ value }: { value: Json }) {
+  const t = useUiText();
+  const { formatNumber } = useFormatters();
+  const count = typeof value === "string" ? value.length : childrenOf(value).length;
+  const n = formatNumber(count);
+  if (typeof value === "string") return t("jsonView.characters", "{count, plural, one {{n} character} other {{n} characters}}", { count, n });
+  return Array.isArray(value)
+    ? t("jsonView.items", "{count, plural, one {{n} item} other {{n} items}}", { count, n })
+    : t("jsonView.keys", "{count, plural, one {{n} key} other {{n} keys}}", { count, n });
 }
 
-function Node({
-  name,
-  value,
-  path,
-  depth,
-  open: initialOpen,
-  query,
-  last,
-}: {
-  name?: string | number | undefined;
-  value: Json;
-  path: string;
-  depth: number;
-  open: number;
-  query?: string | undefined;
-  last: boolean;
-}) {
-  const [open, setOpen] = useState(depth < initialOpen);
+function Node({ name, value, path, depth, last }: { name?: Key | undefined; value: Json; path: string; depth: number; last: boolean }) {
   const t = useUiText();
-  const tree = useContext(TreeContext);
-  const { copied, copyPath } = useCopyPath(path);
-  const isObj = value !== null && typeof value === "object";
-  const entries: [string | number, Json][] = isObj ? (Array.isArray(value) ? value.map((v, i) => [i, v]) : Object.entries(value)) : [];
-  const keyLabel: ReactNode =
-    name === undefined ? null : typeof name === "number" ? (
-      <span className="text-fg-tertiary tabular">{name}: </span>
-    ) : (
-      <span className="text-code-property">
-        "<Mark text={name} query={query} />"<span className="text-code-punctuation">: </span>
-      </span>
+  const { defaultDepth, query, found, announce } = useContext(TreeContext);
+  const children = childrenOf(value);
+  const long = typeof value === "string" && isLong(value);
+  const folds = long || children.length > 0;
+  const [chosen, setChosen] = useState(!long && depth < defaultDepth);
+  // While one searches, what has the text in it is open; one's own folding of it holds for this search only.
+  const [searched, setSearched] = useState({ query: "", open: true });
+  const searching = !!query && found.has(path);
+  const open = folds && (searching ? searched.query !== query || searched.open : chosen);
+  // The buttons of a row come with the first pointer or focus on it: a body has thousands of rows.
+  const [met, setMet] = useState(!depth);
+  const toggle = () => (searching ? setSearched({ query, open: !open }) : setChosen(!open));
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget || !(e.metaKey || e.ctrlKey) || !(e.key.toLowerCase() === "c" || (e.altKey && e.code === "KeyC"))) return;
+    if (getSelection()?.isCollapsed === false) return;
+    const ofPath = e.altKey && !!path;
+    e.preventDefault();
+    void copyText(ofPath ? path : textOf(value)).then(
+      (ok) => ok && announce(ofPath ? t("jsonView.pathCopied", "Path copied") : t("copyButton.copied", "Copied")),
     );
-  const comma = last ? "" : ",";
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    if (!next && isInside(tree.active, path)) tree.setActive(path);
   };
-  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return;
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && path) {
-      e.preventDefault();
-      copyPath();
-      return;
-    }
-    if (isObj && (e.key === "Enter" || e.key === " ")) {
-      e.preventDefault();
-      toggle(!open);
-      return;
-    }
-    if (isObj && e.key === "ArrowRight") {
-      e.preventDefault();
-      if (!open) setOpen(true);
-      else if (entries.length) moveFocus(e.currentTarget, "ArrowDown");
-      return;
-    }
-    if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      if (isObj && open) toggle(false);
-      else e.currentTarget.parentElement?.parentElement?.closest<HTMLElement>("[data-json-node]")?.querySelector<HTMLElement>("[role=treeitem]")?.focus();
-      return;
-    }
-    if (moveFocus(e.currentTarget, e.key)) e.preventDefault();
-  };
-  const item = {
-    role: "treeitem",
-    "aria-level": depth + 1,
-    tabIndex: tree.active === path ? 0 : -1,
-    onKeyDown,
-    onFocus: (e: React.FocusEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget) tree.setActive(path);
-    },
-  } as const;
-  if (!isObj) {
-    return (
-      <div data-json-node="">
-        <div {...item} className="group/row flex min-h-20 items-start rounded-cell focus-ring-inset" style={{ paddingLeft: depth * 16 + 20 }}>
-          <span className="min-w-0">
-            {keyLabel}
-            <Scalar v={value} query={query} />
-            <span className="text-fg-tertiary">{comma}</span>
-          </span>
-          {path && <CopyPath path={path} copied={copied} onCopy={copyPath} />}
-        </div>
-      </div>
-    );
-  }
-  const [o, c] = Array.isArray(value) ? ["[", "]"] : ["{", "}"];
+
+  const [opening, closing] = Array.isArray(value) ? ["[", "]"] : ["{", "}"];
+  const comma = !last && ",";
   return (
-    <div data-json-node="">
-      <div {...item} aria-expanded={open} className="group/row flex min-h-20 items-start rounded-cell focus-ring-inset" style={{ paddingLeft: depth * 16 }}>
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden
-          onClick={() => toggle(!open)}
-          className="relative inline-flex size-20 shrink-0 cursor-pointer items-center justify-center rounded-pill text-fg-tertiary tap-target hover:bg-fill-2 hover:text-fg"
+    <>
+      <div
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-expanded={folds ? open : undefined}
+        tabIndex={depth ? -1 : 0}
+        className={cn("group/row relative flex min-h-20 items-start rounded-cell px-8 hover:bg-fill-2 coarse:py-6 focus-ring-inset", folds && "cursor-pointer")}
+        onPointerEnter={() => setMet(true)}
+        onFocus={() => setMet(true)}
+        onKeyDown={onKeyDown}
+        // Not after dragging over the row's words to mark them.
+        onClick={folds ? (e) => (!e.detail || getSelection()?.isCollapsed !== false) && toggle() : undefined}
+      >
+        {depth > 0 && (
+          <span aria-hidden className="flex h-20 w-16 shrink-0 items-center" style={{ marginLeft: (depth - 1) * INDENT }}>
+            {folds && <Icon icon={icons.chevronRight} size="xs" className={cn("transition-control", open && "rotate-90")} />}
+          </span>
+        )}
+        <span
+          className={cn("min-w-120 flex-1", children.length && !open ? "truncate" : "pr-48 pl-16 -indent-16 whitespace-pre-wrap wrap-anywhere coarse:pr-16")}
         >
-          <Icon icon={icons.chevronRight} size="xs" className={cn("collapse-turn", open && "rotate-90")} />
-        </button>
-        <span className="min-w-0">
-          {keyLabel}
-          <span className="text-fg-tertiary">{o}</span>
-          {!open && (
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={() => setOpen(true)}
-              className="relative mx-4 cursor-pointer rounded-code px-4 text-fg-tertiary tap-target hover:bg-fill-2 hover:text-fg"
-            >
-              {Array.isArray(value)
-                ? t("jsonView.items", "{count, plural, one {{n} item} other {{n} items}}", { count: entries.length, n: String(entries.length) })
-                : t("jsonView.keys", "{count, plural, one {{n} key} other {{n} keys}}", { count: entries.length, n: String(entries.length) })}
-            </button>
+          {typeof name === "number" ? (
+            <span className="tabular select-none">{name}: </span>
+          ) : (
+            name !== undefined && (
+              <>
+                "<Marked text={name} />
+                ":{" "}
+              </>
+            )
           )}
-          {!open && (
-            <span className="text-fg-tertiary">
-              {c}
+          {children.length ? (
+            open ? (
+              opening
+            ) : (
+              <>
+                {opening}{" "}
+                {children
+                  .slice(0, 6)
+                  .map(([k, v]) => (typeof k === "number" ? glimpse(v) : `${JSON.stringify(k)}: ${glimpse(v)}`))
+                  .join(", ")}
+                {children.length > 6 && ", …"} {closing}
+                {comma}
+              </>
+            )
+          ) : (
+            <>
+              {typeof value === "string" ? (
+                <bdi className="text-fg">
+                  "<Marked text={long && !open ? beginning(value) : value} />"
+                </bdi>
+              ) : value !== null && typeof value === "object" ? (
+                opening + closing
+              ) : (
+                <span className="text-code-constant tabular">
+                  <Marked text={String(value)} />
+                </span>
+              )}
               {comma}
-            </span>
+              {long && !open && (
+                <span className="select-none">
+                  {" "}
+                  <Count value={value} />
+                </span>
+              )}
+            </>
           )}
         </span>
-        {path && <CopyPath path={path} copied={copied} onCopy={copyPath} />}
+        {children.length > 0 && !open && (
+          <span className="shrink-0 pl-16 select-none group-hover/row:opacity-0">
+            <Count value={value} />
+          </span>
+        )}
+        {met && <RowActions value={value} path={path} />}
       </div>
-      {open && (
+      {open && children.length > 0 && (
         <>
-          {entries.map(([k, v], i) => (
-            <Node
-              key={k}
-              name={k}
-              value={v}
-              path={typeof k === "number" ? `${path}[${k}]` : path ? `${path}.${k}` : String(k)}
-              depth={depth + 1}
-              open={initialOpen}
-              query={query}
-              last={i === entries.length - 1}
-            />
+          {children.map(([k, v], i) => (
+            <Node key={k} name={k} value={v} path={pathOf(path, k)} depth={depth + 1} last={i === children.length - 1} />
           ))}
-          <div aria-hidden className="min-h-20 text-fg-tertiary" style={{ paddingLeft: depth * 16 + 20 }}>
-            {c}
+          <div aria-hidden className="min-h-20 coarse:py-6" style={{ paddingLeft: depth * INDENT + 8 }}>
+            {closing}
             {comma}
           </div>
         </>
       )}
-    </div>
+    </>
   );
 }
 
+const rowsOf = (tree: HTMLElement) => [...tree.querySelectorAll<HTMLElement>("[role=treeitem]")];
+const levelOf = (row: HTMLElement | undefined) => Number(row?.getAttribute("aria-level") ?? 0);
+
+function walk(e: React.KeyboardEvent<HTMLElement>) {
+  const row = e.target as HTMLElement;
+  if (row.getAttribute("role") !== "treeitem" || e.metaKey || e.ctrlKey || e.altKey) return;
+  const rows = rowsOf(e.currentTarget);
+  const at = rows.indexOf(row);
+  const open = row.getAttribute("aria-expanded");
+  const next = rows[at + 1];
+  if (e.key === "ArrowDown") next?.focus();
+  else if (e.key === "ArrowUp") rows[at - 1]?.focus();
+  else if (e.key === "Home") rows[0]?.focus();
+  else if (e.key === "End") rows.at(-1)?.focus();
+  else if (e.key === "ArrowRight") {
+    if (open === "false") row.click();
+    else if (levelOf(next) > levelOf(row)) next?.focus();
+  } else if (e.key === "ArrowLeft") {
+    if (open === "true") row.click();
+    else rows.findLast((r, i) => i < at && levelOf(r) < levelOf(row))?.focus();
+  } else if ((e.key === "Enter" || e.key === " ") && open) row.click();
+  else return;
+  e.preventDefault();
+}
+
 export const JsonView = forwardRef<HTMLDivElement, JsonViewProps>(function JsonView(
-  { value, defaultDepth = 2, query, surface: chosenSurface, className },
+  { value, defaultDepth = 2, query: typed = "", surface: chosenSurface, className },
   ref,
 ) {
   const t = useUiText();
   const plate = useOnPlate();
   const surface = chosenSurface ?? (plate ? "plain" : "well");
-  const [active, setActive] = useState("");
   const [said, setSaid] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!root.current?.querySelector('[role=treeitem][tabindex="0"]')) setActive("");
-  }, [value]);
+  const query = typed.toLowerCase();
   const tree = useMemo<Tree>(
     () => ({
-      active,
-      setActive,
+      defaultDepth,
+      query,
+      found: query ? pathsWith(value as Json, query) : new Set(),
       announce: (text) => {
         setSaid("");
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setSaid(text), 50);
       },
     }),
-    [active],
+    [value, query, defaultDepth],
   );
+  // The tree is one tab stop, on the row last focused. It moves in the page itself: a state of the tree would draw every row again.
+  useLayoutEffect(() => {
+    const rows = root.current ? rowsOf(root.current) : [];
+    if (rows[0] && !rows.some((r) => r.tabIndex === 0)) rows[0].tabIndex = 0;
+  });
   return (
     <div
       ref={ref}
+      dir="ltr"
       className={cn(
-        "mono overflow-x-auto overscroll-x-contain text-small leading-code text-fg scrollbar-quiet",
+        "group/code mono overflow-x-auto overscroll-x-contain text-small leading-code text-code-punctuation scrollbar-quiet",
         KAESO_JSON_VIEW_VARIANTS.surface[surface].classes,
         className,
       )}
     >
       <TreeContext.Provider value={tree}>
-        <div ref={root} role="tree" aria-label={t("jsonView.label", "JSON")}>
-          <Node value={value as Json} path="" depth={0} open={defaultDepth} query={query} last />
+        <div
+          ref={root}
+          role="tree"
+          aria-label={t("jsonView.label", "JSON")}
+          onKeyDown={walk}
+          onFocus={(e) => {
+            if (e.target.getAttribute("role") !== "treeitem") return;
+            for (const r of e.currentTarget.querySelectorAll<HTMLElement>('[tabindex="0"]')) r.tabIndex = -1;
+            e.target.tabIndex = 0;
+          }}
+        >
+          <Node value={value as Json} path="" depth={0} last />
         </div>
       </TreeContext.Provider>
       <div role="status" className="sr-only">

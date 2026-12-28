@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
   Button,
-  Code,
   CodeBlock,
   CopyButton,
   Dialog,
@@ -30,7 +29,6 @@ import { hostOf, portalUrl } from "~/kaeso/mcp-servers";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
-import { common } from "~/i18n/common";
 
 const VSCODE_CONFIG = ".vscode/mcp.json";
 const CLIENTS: readonly ClientMark[] = ["claude", "chatgpt", "cursor", "github-copilot"];
@@ -86,7 +84,14 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
         description={t("project.tools.addressHint", "Clients add this address and sign in with a Kaeso account.")}
       >
         <SettingsGroup>
-          <SettingsRow title={<Code>{url}</Code>} control={<CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />} />
+          <SettingsRow
+            title={
+              <Text mono className="wrap-anywhere">
+                {url}
+              </Text>
+            }
+            control={<CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />}
+          />
         </SettingsGroup>
       </Section>
       <Section
@@ -131,11 +136,6 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
         size={shown === "claude" ? "md" : "sm"}
         title={t("project.tools.connectTitle", "Add this portal to {client}", { client: clientName(shown) })}
         description={t("project.tools.connectLead", "The client asks you to sign in to Kaeso and to allow it.")}
-        footer={
-          <Dialog.Close>
-            <Button>{common.close()}</Button>
-          </Dialog.Close>
-        }
       >
         <Steps client={shown} url={url} />
       </Dialog>

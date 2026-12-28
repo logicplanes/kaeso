@@ -1,5 +1,5 @@
 import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
-import { AppFrame, FilterRow, SettingsGroup, SettingsRow, Section, Skeleton } from "@logicplanes/kaeso-ui";
+import { AppFrame, SettingsGroup, SettingsRow, Section, Skeleton, Toolbar } from "@logicplanes/kaeso-ui";
 import { usePageTitle } from "./title";
 import { useBar } from "./use-phone";
 
@@ -8,9 +8,9 @@ import { useBar } from "./use-phone";
 const PageAction = createContext<ReactNode>(null);
 
 /** The row of tabs and filters over a settings page's list, with the page's action at its right end. */
-export function PageFilters(props: Omit<ComponentProps<typeof FilterRow>, "action" | "ref">) {
+export function PageFilters(props: Omit<ComponentProps<typeof Toolbar>, "action" | "ref">) {
   const action = useContext(PageAction);
-  return <FilterRow {...props} {...(action ? { action } : {})} />;
+  return <Toolbar {...props} {...(action ? { action } : {})} />;
 }
 
 /**
@@ -46,12 +46,12 @@ export function SettingsPage({
 // The room a row's control takes; a field drops under the text on a phone.
 const CONTROLS = {
   field: "h-32 w-240",
-  number: "h-32 w-240 sm:w-160",
-  select: "h-32 w-240 sm:w-160",
+  number: "h-32 w-240 sm:w-160 sm:coarse:w-200",
+  select: "h-32 w-240",
   button: "h-32 w-64",
   switch: "h-20 w-36",
-  value: "h-20 w-64",
-  id: "h-24 w-240",
+  value: "w-64",
+  id: "w-240",
 } as const;
 
 /** A row still loading, with the texts it will have, so it breaks into as many lines as they do in every language and at every width. */
@@ -70,7 +70,7 @@ interface LoadingShape {
 type LoadingSection = LoadingShape & { title?: ReactNode; description?: string };
 
 /** The heading of a section whose name comes with its settings. */
-export const headingLoading = <Skeleton shape="line" className="w-96" />;
+export const headingLoading = <Skeleton shape="word" className="w-96" />;
 
 /** Rows that take the place of a section's own while they load. */
 export function RowsLoading({ rows, lines = 2, announce = true }: LoadingShape & { announce?: boolean }) {
@@ -87,7 +87,7 @@ export function RowsLoading({ rows, lines = 2, announce = true }: LoadingShape &
             </>
           }
           description={hint ? <Skeleton text={hint} /> : lines === 2 && !title ? <Skeleton shape="word" className="w-240 max-w-full" /> : undefined}
-          control={control && <Skeleton shape="control" className={CONTROLS[control]} />}
+          control={control && <Skeleton shape={control === "value" || control === "id" ? "line" : "control"} className={CONTROLS[control]} />}
         />
       ))}
     </SettingsGroup>

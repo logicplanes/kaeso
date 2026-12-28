@@ -80,15 +80,13 @@ describe("ModelsPage", () => {
     expect(cells()).toEqual([
       "Anthropic2",
       "claude-haiku-4-5No longer listed1.5M$1 / $5Oct 2025",
-      "Claude Sonnet 4.5claude-sonnet-4-5Overridden 1fast+2200K$3 / $15Sep 2025",
+      "Claude Sonnet 4.5claude-sonnet-4-5Overridden 1200K$3 / $15Sep 2025",
       "OpenAI2",
       "GPT-5gpt-5——Aug 2025",
       "text-embedding-3Custom—$0.13—",
     ]);
     expect(screen.getByRole("tab", { name: /Catalogue/ })).toHaveTextContent("4");
     expect(await screen.findByRole("tab", { name: /Aliases/ })).toHaveTextContent("1");
-    // Beside the sidebar, a laptop's window leaves the list less room than a tablet's: the aliases wait for a wide one, so a model's name never gives way to them.
-    expect(screen.getByText("fast").closest(".hidden")).toHaveClass("2xl:contents");
   });
 
   it("shows a missing price as a dash", async () => {
@@ -185,7 +183,7 @@ describe("ModelsPage", () => {
     const { user, router } = await renderApp(projectPath("models"));
 
     await screen.findByRole("gridcell", { name: /claude-haiku-4-5/ });
-    expect(screen.queryByRole("button", { description: "Provider" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Provider" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Filters" }));
     const panel = await screen.findByRole("dialog", { name: "Filters" });
     await user.click(within(panel).getByRole("button", { name: "Only overridden" }));
@@ -193,7 +191,7 @@ describe("ModelsPage", () => {
     await user.click(within(panel).getByRole("combobox", { name: "Status" }));
     await user.click(await screen.findByRole("option", { name: "Deprecated" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ overridden: true, status: "deprecated" }));
-    expect(within(panel).getByRole("button", { description: "Provider" })).toHaveTextContent("All providers");
+    expect(within(panel).getByRole("combobox", { name: "Provider" })).toHaveTextContent("All providers");
     // The order hides nothing, so it isn't counted.
     await user.click(within(panel).getByRole("combobox", { name: "Sort" }));
     await user.click(await screen.findByRole("option", { name: "Input price" }));
@@ -231,7 +229,7 @@ describe("ModelsPage", () => {
     const { user, router } = await renderApp(projectPath("models"));
 
     await screen.findByText("gpt-5");
-    const provider = screen.getByRole("button", { description: "Provider" });
+    const provider = screen.getByRole("combobox", { name: "Provider" });
     expect(provider).toHaveTextContent("All providers");
     await user.click(provider);
     await user.click(await screen.findByRole("option", { name: /^OpenAI/ }));

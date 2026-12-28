@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogScope, Field, Input, KeyValue, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, DialogScope, Empty, Field, Input, KeyValue, NumberInput, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { FeedbackView, LogEntryView } from "~/api/generated/types";
@@ -56,13 +56,11 @@ export function FeedbackSection({ org, project, e, keyName }: { org: string; pro
       }
     >
       {e.feedback.length === 0 ? (
-        <Text tone="secondary">{t("logs.feedback.none", "No scores yet")}</Text>
+        <Empty size="compact" title={t("logs.feedback.none", "No scores yet")} />
       ) : (
         <KeyValue
           items={e.feedback.map((f) => ({
             label: f.name,
-            span: "row" as const,
-            wrap: true,
             value: (
               <span className="flex min-w-0 flex-col gap-4">
                 <Text>{scoreText(f)}</Text>
@@ -118,7 +116,7 @@ function ScoreDialog({
   const [name, setName] = useState(DEFAULT_NAME);
   const [comment, setComment] = useState("");
   const unsaved = useEdited([number, name, comment]);
-  const value = Number(number.replace(",", "."));
+  const value = Number(number);
   const numberOk = number.trim() !== "" && Number.isFinite(value) && value >= 0 && value <= 1;
   const save = useApiMutation({
     mutationFn: async () =>
@@ -150,23 +148,9 @@ function ScoreDialog({
       size="sm"
       title={t("logs.feedback.dialogTitle", "Score request")}
       description={t("logs.feedback.dialogHint", "Yes counts as 1, No as 0; a score replaces an earlier one of the same name.")}
-      onSubmit={() => !blocked && save.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {t("logs.feedback.save", "Save score")}
-          </Button>
-        </>
-      }
+      onSubmit={() => save.mutate()}
+      submitLabel={t("logs.feedback.save", "Save score")}
+      blockedReason={blocked}
     >
       <div className="flex flex-col gap-16">
         <Input
@@ -180,7 +164,6 @@ function ScoreDialog({
         />
         <Field label={t("logs.feedback.score", "Score")}>
           <Segmented
-            aria-label={t("logs.feedback.score", "Score")}
             value={verdict}
             onValueChange={(v) => setVerdict(v as Verdict)}
             fullWidth
@@ -192,12 +175,13 @@ function ScoreDialog({
           />
         </Field>
         {verdict === "number" && (
-          <Input
+          <NumberInput
+            loneMark="decimal"
             label={t("logs.feedback.numberLabel", "Score from 0 to 1")}
             value={number}
-            onChange={(e) => setNumber(e.target.value)}
-            inputMode="decimal"
-            autoComplete="off"
+            onValueChange={setNumber}
+            min="0"
+            step="0.1"
             {...(number && numberError ? { error: numberError } : {})}
           />
         )}

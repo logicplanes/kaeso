@@ -20,7 +20,7 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 | `--k-duration-dialog`, `--k-duration-close-dialog`   | Dialogs opening, closing                                              |
 | `--k-duration-sheet`, `--k-duration-close-sheet`     | Sheets opening, closing; the sidebar sliding in and out               |
 | `--k-duration-toast-in`, `--k-duration-toast-out`    | A toast arriving, leaving                                             |
-| `--k-duration-indicator`                             | Tab and segment indicators, the switch thumb                          |
+| `--k-duration-indicator`                             | Tab and segment indicators, the switch thumb; from the keyboard 0     |
 | `--k-duration-disclosure`                            | A collapsible opening; it closes in four fifths of it                 |
 | `--k-duration-chart`                                 | Chart values changing                                                 |
 | `--k-duration-roll`                                  | A number's digits rolling to a new value                              |
@@ -49,7 +49,8 @@ Loading keeps one beat of 600ms on the pulse easing. The spinner is three routes
 
 - A busy control says so at once (`aria-busy`, clicks ignored); its spinner waits out the 300ms delay, then stays at least 400ms so it never flickers. `useDelayedLoading` times any other indicator the same way.
 - A page's own indicator that goes away with the page can wait out the delay in CSS alone: `show-after-delay`.
-- A skeleton is the shape of the page, not an indicator: it takes its place at once but stays unseen for 150ms (`--k-skeleton-delay`), so a load faster than that shows nothing and nothing moves when it lands.
+- A skeleton is the shape of the page, not an indicator: it takes its place at once but stays unseen for 150ms (`--k-skeleton-delay`), so a load faster than that shows nothing and nothing moves when it lands. Then it comes in `--k-duration-sheet`, so one that ends right after doesn't flash. A skeleton that takes over from another, a sheet's content from the sheet or a page's parts from the page, goes on in the same breath instead of hiding again; `Skeleton` sees to that by itself.
+- Its bars are a share of the color of the words they stand for, more for a line than for a plate, so a title leads its sentence before either is there. Set the text's tone on the parent, never a fill on the skeleton.
 - With reduced motion the ring holds still and the light passes from route to route by opacity alone; skeletons hold still.
 
 ## Rules
@@ -57,7 +58,7 @@ Loading keeps one beat of 600ms on the pulse easing. The spinner is three routes
 - A pressed button scales to 0.96 and back, and never when it is disabled; `static` keeps one still where the movement would distract. With reduced motion it only darkens.
 - A layer moves by the same few pixels whatever its size; one that only scaled would jump more the bigger it is. Popups (menus, popovers, selects, tooltips) come 4px from their trigger and from 0.98 at it (`transform-origin` from Base UI's `--transform-origin`); dialogs rise 6px from 0.985; sheets slide from their edge. Each says in `--k-away` where it is while it isn't there, and the class `away` plays the way in and out, also for a dialog that is mounted already open. One its owner removes while it is open leaves as a copy nothing can reach (`utils/last-look.ts`).
 - A surface is opaque before it has arrived (`--k-duration-fast` for the opacity), so the page's text never shows through its own for long.
-- The first tooltip waits 500ms; the next one opens at once and without motion while one has just been shown.
+- The first tooltip waits 500ms, unless what it explains is pressed and does nothing else; the next one opens at once and without motion while one has just been shown.
 - Every dialog stands in the middle of the window, the whole window and not the page beside a sidebar, also while its content loads. Once somebody has pressed or typed in it, its head holds still: a dialog whose content changes grows or shrinks downwards from the size it has, a phone's sheet upwards, in `--k-duration-dialog` on the `drawer` curve, which moves in its first frame; its foot rides on the edge. With its foot 24px from the window's edge it rises as far as it has to, then its body scrolls. Searching in its list never makes it lower. Another page, which is a new step or layer or a dialog with another title, stands in the middle again; its way there and its height are one movement (`utils/window-middle.ts`). A window of another size has it in its middle at once. While a pointer presses something in it, the movement waits for the click, so a button never slides away from under it. Keep one dialog open through a task, and change its content, rather than closing one dialog and opening another. A new layer or step is there in the first frame, never beside the old one or after an empty one, and settles by 8px from the side it lies on.
 - A collapsible opens in height and light together, and what stands under it moves along; it closes a little faster. In a dialog the dialog grows with it. From the keyboard and with reduced motion it is open or closed at once.
 - Hover effects only exist where a fine pointer can hover (`@media (hover: hover) and (pointer: fine)`), so a tap never leaves one behind.

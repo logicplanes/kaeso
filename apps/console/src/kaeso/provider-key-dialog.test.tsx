@@ -67,7 +67,7 @@ function expectKeyHint(dialog: HTMLElement, host: string, url: string, page: str
   const hint = link.closest("p") as HTMLElement;
   expect(hint.textContent?.replace(/\u2060? \(opens in a new tab\)/, "")).toBe(`Create one at ${host} under ${page}; it starts with ${prefix}.`);
   expect(link).toHaveAccessibleName(`${host} (opens in a new tab)`);
-  expect(within(hint).getByText(prefix)).toHaveClass("text-nowrap");
+  expect(within(hint).getByText(prefix)).toHaveClass("whitespace-nowrap");
 }
 
 async function choose(user: Awaited<ReturnType<typeof renderUi>>["user"], dialog: HTMLElement, provider: string) {

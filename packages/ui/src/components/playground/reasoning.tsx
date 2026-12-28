@@ -26,10 +26,19 @@ export interface ReasoningProps {
   "data-force"?: string | undefined;
 }
 
+/** More of a line than any screen shows: a model may write one without an end. */
+const SHOWN = 400;
+
 function lastLine(text: string) {
   const lines = text.trim().split("\n");
   for (let i = lines.length - 1; i >= 0; i--) {
-    const l = (lines[i] ?? "").replace(/[*_`#>]+/g, "").trim();
+    // Only the marks go: the # of an order and the _ of a name are part of what is thought.
+    const l = (lines[i] ?? "")
+      .slice(0, SHOWN)
+      .replace(/^\s*(?:#{1,6}|>|[-*+])\s+/, "")
+      .replace(/\*\*|`/g, "")
+      .replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?!\w)/g, "$1$2")
+      .trim();
     if (l) return l;
   }
   return "";
@@ -60,7 +69,7 @@ export const Reasoning = forwardRef<HTMLDivElement, ReasoningProps>(function Rea
       className={className}
       data-force={force}
     >
-      {children ?? <Markdown text={text} size="small" tone="secondary" streaming={live} collapseAfter={0} wrapCode className="min-w-0" />}
+      {children ?? <Markdown text={text} size="small" tone="secondary" streaming={live} collapseAfter={0} wrapCode className="min-w-0 text-wrap" />}
     </ReasoningFrame>
   );
 });

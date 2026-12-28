@@ -3,7 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 import { ModelPicker } from "../playground/model-picker.js";
-import { KAESO_IDENTITY_VARIANTS, ModelLabel, ProviderBadge } from "./identity.js";
+import { KAESO_PROVIDER_BADGE_VARIANTS, ModelLabel, ProviderBadge } from "./identity.js";
 import { brandMarks } from "./brands.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { ProviderPicker } from "./provider-picker.js";
@@ -42,8 +42,8 @@ describe.skipIf(!mark)("Docker's symbol", () => {
     expect(tile).not.toHaveClass("bg-raised");
   });
 
-  it.each(Object.keys(KAESO_IDENTITY_VARIANTS.provider).filter((size) => size !== "page"))("gives way to the provider icon in a %s tile", async (size) => {
-    render(<ProviderBadge provider={DOCKER} name={NAME} size={size as keyof typeof KAESO_IDENTITY_VARIANTS.provider} />);
+  it.each(Object.keys(KAESO_PROVIDER_BADGE_VARIANTS.size).filter((size) => size !== "page"))("gives way to the provider icon in a %s tile", async (size) => {
+    render(<ProviderBadge provider={DOCKER} name={NAME} size={size as keyof typeof KAESO_PROVIDER_BADGE_VARIANTS.size} />);
     await loaded();
     const tile = screen.getByRole("img", { name: NAME });
     expect(symbols(tile)).toHaveLength(0);

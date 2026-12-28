@@ -11,9 +11,9 @@ const providers: ScopePickerProvider[] = [
 ];
 
 const models: ScopePickerModel[] = [
-  { value: "cm_opus", provider: "anthropic", model: "claude-opus-5-5", name: "Claude Opus 5.5" },
-  { value: "cm_sonnet", provider: "anthropic", model: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
-  { value: "cm_haiku", provider: "anthropic", model: "claude-haiku-4-5", name: "Claude Haiku 4.5" },
+  { value: "cm_opus", provider: "anthropic", model: "claude-opus-5-6", name: "Claude Opus 5.6" },
+  { value: "cm_sonnet", provider: "anthropic", model: "claude-sonnet-5-6", name: "Claude Sonnet 5.6" },
+  { value: "cm_haiku", provider: "anthropic", model: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
   { value: "cm_gpt", provider: "openai", model: "gpt-5.4", name: "GPT-5.4" },
   { value: "cm_mini", provider: "openai", model: "gpt-5.4-mini", name: "GPT-5.4 mini" },
   { value: "cm_flash", provider: "deepseek", model: "deepseek-flash" },
@@ -22,8 +22,11 @@ const models: ScopePickerModel[] = [
 
 export const meta = {
   title: "ScopePicker",
-  description: "Choosing what a limit counts: every request, or any mix of providers and models, shown as removable chips.",
-  group: "Fields",
+  description: "What a limit counts: every request, or any mix of providers and models.",
+  moved: {
+    to: "model-picker",
+    says: "ScopePicker is deprecated: the next minor release removes it. A ModelPicker with multiple, wholeProviders and fullWidth is the same field, with the chosen ones on it.",
+  },
   entry: "kaeso",
   import: "ScopePicker",
   keyboard: [

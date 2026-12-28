@@ -1,8 +1,8 @@
 import { forwardRef } from "react";
-import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { BrandPicture, fitting, hasBrandMark, tileFor, useBrandMark } from "./brand-mark.js";
+import type { IconData } from "../icon/icon.js";
+import { fitting, hasBrandMark, useBrandMark } from "./brand-mark.js";
+import { MARK_TILE, MarkTile } from "./mark-tile.js";
 import { SOURCE_MARK_LOOKS, SOURCE_MARKS } from "./source-marks.js";
 
 export { SOURCE_MARK_LOOKS, SOURCE_MARKS };
@@ -10,19 +10,13 @@ export { SOURCE_MARK_LOOKS, SOURCE_MARKS };
 /** The tile is a provider tile, in the same four sizes. */
 export const KAESO_SOURCE_BADGE_VARIANTS = {
   size: {
-    sm: { classes: "size-16 rounded-cell", description: "16px, inside table cells" },
-    md: { classes: "size-20 rounded-avatar", description: "20px (default)" },
-    lg: { classes: "size-28 rounded-org", description: "28px" },
-    xl: { classes: "size-40 rounded-textarea", description: "40px: a source's own page" },
+    sm: { classes: MARK_TILE.sm.classes, description: "16px, inside table cells" },
+    md: { classes: MARK_TILE.md.classes, description: "20px (default)" },
+    lg: { classes: MARK_TILE.lg.classes, description: "28px" },
+    xl: { classes: MARK_TILE.xl.classes, description: "40px: a source's own page" },
   },
 } as const;
 export const KAESO_SOURCE_BADGE_DEFAULT_VARIANTS = { size: "md" } as const;
-
-const SOURCE_ICONS: Readonly<Record<string, IconData>> = {
-  litellm: icons.gateway,
-  openrouter: icons.gateway,
-  http: icons.api,
-};
 
 /** Each kind's product name, which no language translates. */
 export const SOURCE_NAMES: Readonly<Record<string, string>> = {
@@ -37,8 +31,11 @@ export const SOURCE_NAMES: Readonly<Record<string, string>> = {
   grok: "Grok Build TUI",
 };
 
-const TILE = { sm: 16, md: 20, lg: 28, xl: 40 } as const;
-const ICON_SIZE = { sm: "size-10", md: "size-12", lg: "size-16", xl: "size-24" } as const;
+const SOURCE_ICONS: Readonly<Record<string, IconData>> = {
+  litellm: icons.gateway,
+  openrouter: icons.gateway,
+  http: icons.api,
+};
 
 export interface SourceBadgeProps {
   /** The source's kind, such as `claude_code`, or a client app's id; one without a mark shows the source icon. */
@@ -59,35 +56,21 @@ export const SourceBadge = forwardRef<HTMLSpanElement, SourceBadgeProps>(functio
   ref,
 ) {
   const label = name?.trim() || SOURCE_NAMES[kind] || kind;
-  const { mark: found, pending, onError } = useBrandMark(hasBrandMark("source", kind) ? "source" : "client", kind);
-  const mark = fitting(found, TILE[size]);
-  const { className: ground, ...theme } = tileFor(mark);
-  const tile = (
-    <span
-      aria-hidden={withName || decorative || undefined}
-      {...(!withName && !decorative ? { role: "img", "aria-label": label } : {})}
-      data-source={kind}
-      {...theme}
-      className={cn("inline-flex shrink-0 items-center justify-center text-fg", KAESO_SOURCE_BADGE_VARIANTS.size[size].classes, ground)}
-    >
-      {mark ? (
-        <BrandPicture mark={mark} tile={TILE[size]} onError={onError} />
-      ) : pending ? null : (
-        <Icon icon={SOURCE_ICONS[kind] ?? icons.source} className={ICON_SIZE[size]} />
-      )}
-    </span>
-  );
-  if (!withName)
-    return (
-      <span ref={ref} className={cn("inline-flex", className)}>
-        {tile}
-      </span>
-    );
+  const { mark, pending, onError } = useBrandMark(hasBrandMark("source", kind) ? "source" : "client", kind);
   return (
-    <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center text-body text-fg", size === "xl" ? "gap-12" : "gap-8", className)}>
-      {tile}
-      <span className="min-w-0 truncate">{label}</span>
-    </span>
+    <MarkTile
+      ref={ref}
+      size={size}
+      label={label}
+      name={withName ? label : undefined}
+      decorative={decorative}
+      mark={fitting(mark, MARK_TILE[size].px)}
+      pending={pending}
+      icon={SOURCE_ICONS[kind] ?? icons.source}
+      onError={onError}
+      source={kind}
+      className={className}
+    />
   );
 });
 SourceBadge.displayName = "SourceBadge";

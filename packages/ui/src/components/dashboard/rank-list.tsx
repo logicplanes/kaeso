@@ -6,22 +6,30 @@ import { Empty } from "../empty/empty.js";
 import { Button } from "../button/button.js";
 import { icons } from "../../icons/vocabulary.js";
 import { useUiText } from "../../i18n/context.js";
+import { useLinkComponent } from "../../utils/link-provider.js";
 import { Delta } from "../stat/delta.js";
+import { TruncatedText } from "../text/truncated.js";
 import type { Change } from "./dashboard.js";
 import { SwapValue, textOf } from "./swap-value.js";
 
 export interface RankItem {
   id: string;
+  /** Who or what the row counts; plain text ends in an ellipsis where it has no room. */
   label: ReactNode;
   value?: ReactNode | undefined;
-  /** Draws the row's share of the largest row as a quiet plate behind its words; leave it out for a plain row. */
+  /** Draws the row's share of the largest row as a quiet bar behind its name; leave it out for a plain row. */
   share?: number | undefined;
   secondary?: ReactNode | undefined;
   /** The row's change against the previous period, in a column of its own; a word such as "New" where there is nothing to compare with. */
   change?: Change | string | undefined;
+  /** The page the row leads to: the row is a link then, which opens in a new tab too. `onOpen` still hears of it. */
+  href?: string | undefined;
   /** `false` keeps this row plain text in a list whose rows open something. */
   opens?: boolean | undefined;
 }
+
+export const KAESO_RANK_LIST_VARIANTS = {} as const;
+export const KAESO_RANK_LIST_DEFAULT_VARIANTS = {} as const;
 
 const SKELETON_WIDTHS = ["w-160", "w-120", "w-140", "w-96", "w-112"];
 
@@ -41,8 +49,9 @@ export const RankList = forwardRef<
   }
 >(function RankList({ items, loading, rows = 5, fill, empty, error, onRetry, onOpen, "aria-label": ariaLabel, className }, ref) {
   const t = useUiText();
-  // In a dialog its words stand under the title, as in a cell under the cell's; the rows' plates reach out beside them.
-  const outset = useInDialog() && "-mx-12 foot:mx-0";
+  const Link = useLinkComponent();
+  // The words stand under the title, in a dialog as in a phone's page, and the rows reach out beside them.
+  const outset = useInDialog() ? "-mx-12" : "foot:-mx-12";
   const list = useRef<HTMLOListElement | null>(null);
   const tops = useRef(new Map<string, number>());
   const seen = useRef<Set<string> | null>(null);
@@ -72,22 +81,25 @@ export const RankList = forwardRef<
       r.style.translate = "";
     }
   }, [order]);
+  const line = cn("flex min-h-36 coarse:min-h-44", fill && "max-h-56 flex-1");
+  const rowList = cn("flex flex-col gap-2", outset, fill && "flex-1", className);
   if (loading)
     return (
-      <ol ref={ref} aria-label={ariaLabel} aria-busy className={cn("flex flex-col gap-2", outset, className)}>
+      <ol ref={ref} aria-label={ariaLabel} aria-busy className={rowList}>
         {Array.from({ length: rows }, (_, i) => (
-          <li key={i} className={cn("flex h-36 items-center justify-between gap-12 px-12 foot:h-44 foot:px-0", onOpen && "coarse:h-44")}>
+          <li key={i} className={cn(line, "items-center justify-between gap-12 px-12")}>
             <Skeleton shape="line" className={SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]} />
             <Skeleton shape="line" className="w-48" />
           </li>
         ))}
       </ol>
     );
-  if (error && !loading && items.length === 0)
+  if (error && items.length === 0)
     return (
-      <div className="px-12">
+      <div className="px-12 foot:px-0">
         <Empty
-          size="sm"
+          size="compact"
+          className="py-8"
           tone="error"
           title={typeof error === "string" ? error : t("rankList.loadFailed", "Couldn't load these rows")}
           actions={
@@ -100,122 +112,98 @@ export const RankList = forwardRef<
         />
       </div>
     );
-  // A list that loads keeps the room of its rows whatever it holds, so emptying or a short list moves nothing under it.
-  const spare = (shown: number) =>
-    loading !== undefined && !fill && shown < rows ? (
-      <div aria-hidden className="mt-2 flex flex-col gap-2">
-        {Array.from({ length: rows - shown }, (_, i) => (
-          <div key={i} className={cn("h-36", onOpen && "coarse:h-44")} />
-        ))}
-      </div>
-    ) : null;
-  // An empty list keeps the room of its rows too: faint, still bars, with its sentence in the middle row's place.
+  // A list that loads keeps the room of its rows whatever it holds, so an empty or a short one moves nothing under it.
+  const kept = loading !== undefined && !fill && Math.max(items.length, 1) < rows && (
+    <div aria-hidden className="mt-2 flex flex-col gap-2">
+      {Array.from({ length: rows - Math.max(items.length, 1) }, (_, i) => (
+        <div key={i} className={line} />
+      ))}
+    </div>
+  );
   if (items.length === 0)
     return (
-      <div className="flex flex-col gap-2">
-        {Array.from({ length: rows }, (_, i) =>
-          i === rows >> 1 ? (
-            <p
-              key={i}
-              className={cn(
-                "flex min-h-36 items-center justify-center px-12 text-center text-small text-pretty text-fg-secondary",
-                onOpen && "coarse:min-h-44",
-              )}
-            >
-              {empty}
-            </p>
-          ) : (
-            <div
-              key={i}
-              aria-hidden
-              className={cn("flex h-36 items-center justify-between gap-12 px-12", onOpen && "coarse:h-44")}
-              style={{ opacity: (rows - i) / rows }}
-            >
-              <span className={cn("h-8 rounded-bar bg-fill-2", SKELETON_WIDTHS[i % SKELETON_WIDTHS.length])} />
-              <span className="h-8 w-40 rounded-bar bg-fill-2" />
-            </div>
-          ),
-        )}
-      </div>
+      <>
+        <p className={cn(line, "items-center px-12 text-body text-fg-secondary foot:px-0")}>{empty}</p>
+        {kept}
+      </>
     );
   const max = Math.max(...items.map((i) => i.share ?? 0), 0);
   const changes = items.some((i) => i.change !== undefined);
-  // A column as wide as its longest text, up to the width it has on a larger screen: on a phone the rest is the names' room.
-  const snug = (most: number, column: "secondary" | "value") => `min(${most}px, ${Math.max(...items.map((i) => textOf(i[column]).length)) || most}ch)`;
-  const shown = (
-    <ol
-      ref={(el) => {
-        list.current = el;
-        if (typeof ref === "function") ref(el);
-        else if (ref) ref.current = el;
-      }}
-      aria-label={ariaLabel}
-      className={cn("flex flex-col gap-2", outset, fill && "flex-1", className)}
-      style={{ "--k-rank-note": snug(56, "secondary"), "--k-rank-value": snug(64, "value") } as CSSProperties}
-    >
-      {items.map((item) => {
-        const body = (
-          <>
-            {item.share !== undefined && max > 0 && (
-              <span aria-hidden className="rank-share -z-1">
-                <span className="width-motion" style={{ width: `${item.share > 0 ? Math.max(1, (item.share / max) * 100) : 0}%` }} />
-              </span>
-            )}
-            <span className="relative flex min-w-0 flex-1 items-center gap-8 text-body text-fg">{item.label}</span>
-            {item.secondary !== undefined && (
-              <span
-                className={cn("relative min-w-56 shrink-0 text-right text-small text-fg-tertiary tabular foot:min-w-(--k-rank-note)", changes && "foot:hidden")}
-              >
-                {item.secondary}
-              </span>
-            )}
-            {changes && (
-              <span className="relative min-w-48 shrink-0 text-right text-small text-fg-tertiary tabular">
-                {typeof item.change === "object" ? <Delta {...item.change} /> : item.change}
-              </span>
-            )}
-            {item.value !== undefined && (
-              <SwapValue
-                text={textOf(item.value)}
-                className="relative min-w-64 shrink-0 justify-end text-right text-body font-medium text-fg tabular foot:min-w-(--k-rank-value)"
-              >
-                {item.value}
-              </SwapValue>
-            )}
-          </>
-        );
-        // The plate lies under the row's own outline, or a full one hides the ring of the row the keyboard is on.
-        const row = cn(
-          "relative isolate flex w-full min-w-0 items-center gap-12 rounded-cell-lg px-12 foot:gap-8 foot:px-0",
-          fill ? "h-full foot:min-h-44" : "h-36 foot:h-44",
-          onOpen && (fill ? "coarse:min-h-44" : "coarse:h-44"),
-        );
-        return (
-          <li key={item.id} data-id={item.id} className={cn(fill && "flex max-h-56 min-h-36 flex-1", arrived.current.has(item.id) && "value-swap-in")}>
-            {onOpen && item.opens !== false ? (
-              <button
-                type="button"
-                onClick={() => onOpen(item.id)}
-                className={cn(row, "cursor-pointer text-left transition-control hover:bg-item-hover focus-ring-inset")}
-              >
-                {body}
-              </button>
-            ) : (
-              <div className={row}>{body}</div>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-  const kept = spare(items.length);
-  return kept ? (
+  const digits = Math.max(...items.map((i) => textOf(i.value).length));
+  return (
     <>
-      {shown}
+      <ol
+        ref={(el) => {
+          list.current = el;
+          if (typeof ref === "function") ref(el);
+          else if (ref) ref.current = el;
+        }}
+        aria-label={ariaLabel}
+        className={cn("@container", rowList)}
+        // As wide as the longest value, so what stands before the values lines up from row to row.
+        style={{ "--k-rank-value": `${digits}ch` } as CSSProperties}
+      >
+        {items.map((item) => {
+          const body = (
+            <>
+              {item.share !== undefined && max > 0 && (
+                // It ends before the figures, so the largest row reads as a bar, not as the chosen one.
+                <span aria-hidden className={cn("absolute inset-y-4 start-4 -z-1", changes && item.secondary !== undefined ? "w-1/2" : "w-3/5")}>
+                  <span
+                    className="block h-full rounded-bar bar-track width-motion"
+                    style={{ width: `${item.share > 0 ? Math.max(1, (item.share / max) * 100) : 0}%` }}
+                  />
+                </span>
+              )}
+              <span className="flex min-w-0 flex-1 items-center gap-8 text-body text-fg">
+                {typeof item.label === "string" ? <TruncatedText className="min-w-0">{item.label}</TruncatedText> : item.label}
+              </span>
+              {/* Without room for all the figures the name keeps its own: first the share goes, which the bar draws too, then the change. */}
+              {item.secondary !== undefined && (
+                <span
+                  className={cn(
+                    "shrink-0 text-end text-small text-fg-secondary tabular",
+                    changes ? "@max-ranking:hidden" : item.share !== undefined && "@max-cell-md:hidden",
+                  )}
+                >
+                  {item.secondary}
+                </span>
+              )}
+              {changes && (
+                <span className="min-w-48 shrink-0 @max-cell-md:hidden text-end text-small text-fg-secondary tabular">
+                  {typeof item.change === "object" ? <Delta {...item.change} className="font-regular" /> : item.change}
+                </span>
+              )}
+              {item.value !== undefined && (
+                <SwapValue text={textOf(item.value)} className="min-w-(--k-rank-value) shrink-0 justify-end text-end text-body font-medium text-fg tabular">
+                  {item.value}
+                </SwapValue>
+              )}
+            </>
+          );
+          // The bar lies under the row's own outline, or a full one hides the ring of the row the keyboard is on.
+          const row = "relative isolate flex w-full min-w-0 items-center gap-16 rounded-cell-lg px-12 foot:gap-12";
+          const leads = cn(row, "cursor-pointer text-start transition-control hover:bg-item-hover active:bg-item-pressed focus-ring-inset");
+          const open = onOpen && (() => onOpen(item.id));
+          return (
+            <li key={item.id} data-id={item.id} className={cn(line, arrived.current.has(item.id) && "value-swap-in")}>
+              {item.opens === false || !(item.href || open) ? (
+                <div className={row}>{body}</div>
+              ) : item.href ? (
+                <Link href={item.href} onClick={open} className={leads}>
+                  {body}
+                </Link>
+              ) : (
+                <button type="button" onClick={open} className={leads}>
+                  {body}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
       {kept}
     </>
-  ) : (
-    shown
   );
 });
 RankList.displayName = "RankList";

@@ -122,7 +122,7 @@ const Row = memo(function Row({ item, results, active }: { item: CommandItem; re
   );
   return (
     <>
-      {item.leading ?? (item.icon && <Icon icon={item.icon} size="sm" className={cn(active ? "text-fg" : "text-fg-tertiary", "forced-colors:text-current")} />)}
+      {item.leading ?? (item.icon && <Icon icon={item.icon} size="sm" className={active ? "text-fg" : "text-fg-tertiary"} />)}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-8">
           {name}
@@ -256,7 +256,7 @@ function Palette({
           yields: true,
           render: ({ active }) => (
             <>
-              <Icon icon={icons.chevronDown} size="sm" className={cn(active ? "text-fg" : "text-fg-tertiary", "forced-colors:text-current")} />
+              <Icon icon={icons.chevronDown} size="sm" className={active ? "text-fg" : "text-fg-tertiary"} />
               <span className="text-fg-secondary forced-colors:text-current">{t("commandPalette.more", "{count} more", { count: rest })}</span>
             </>
           ),

@@ -19,7 +19,6 @@ import {
   StepDialog,
   Switch,
   Text,
-  Tooltip,
   VisuallyHidden,
   col,
   icons,
@@ -136,9 +135,7 @@ function ServerSoftware({ servers, server }: { servers: readonly ServerView[]; s
   if (!known || !site) return null;
   return (
     <div className="flex min-w-0 items-center gap-12">
-      <span aria-hidden className="flex">
-        <ProviderBadge provider={`custom:${known.server}`} mark={mark} name={known.name} size="page" />
-      </span>
+      <ProviderBadge provider={`custom:${known.server}`} mark={mark} size="page" decorative />
       <span className="flex min-w-0 flex-col">
         <Link href={site} variant="standalone" external className="max-w-full">
           {known.name}
@@ -156,12 +153,7 @@ function serverOptions(servers: readonly ServerView[]) {
     ...servers.map((s) => ({
       value: s.server as string,
       textValue: s.name,
-      label: (
-        <span className="flex min-w-0 items-center gap-8">
-          <ProviderBadge provider={`custom:${s.server}`} mark={serverMark(s.server)} name={s.name} size="sm" />
-          <span className="min-w-0 truncate">{s.name}</span>
-        </span>
-      ),
+      label: <ProviderBadge provider={`custom:${s.server}`} mark={serverMark(s.server)} name={s.name} size="sm" withName />,
     })),
     { value: OTHER, textValue: t("orgHome.custom.otherServer", "Other server or proxy"), label: t("orgHome.custom.otherServer", "Other server or proxy") },
   ];
@@ -264,20 +256,21 @@ export function CustomProvidersTab({ org, adding, onAddingChange }: { org: strin
         (p: CustomProviderView) => p,
         (p: CustomProviderView) => (
           <span className="flex min-w-0 items-center gap-8 sm:gap-12">
-            <ProviderBadge provider={`custom:${p.id}`} name={p.name} mark={serverMark(p.server)} size="xl" />
+            <ProviderBadge provider={`custom:${p.id}`} mark={serverMark(p.server)} size="xl" decorative />
             <span className="flex min-w-0 flex-col">
               <span className="flex min-w-0 items-center gap-8">
                 <Text weight="medium" truncate>
                   {p.name}
                 </Text>
                 {p.hides_built_in && (
-                  <Tooltip
-                    content={t("orgHome.custom.hidesHint", "Kaeso now has a built-in {name} with this id; this organization keeps using its own.", {
+                  <Badge
+                    tone="warning"
+                    hint={t("orgHome.custom.hidesHint", "Kaeso now has a built-in {name} with this id; this organization keeps using its own.", {
                       name: p.hides_built_in,
                     })}
                   >
-                    <Badge tone="warning">{t("orgHome.custom.hides", "Replaces {name}", { name: p.hides_built_in })}</Badge>
-                  </Tooltip>
+                    {t("orgHome.custom.hides", "Replaces {name}", { name: p.hides_built_in })}
+                  </Badge>
                 )}
               </span>
               {/* Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page. */}
@@ -358,7 +351,7 @@ export function CustomProvidersTab({ org, adding, onAddingChange }: { org: strin
             actions={
               <>
                 {canManage && (
-                  <Button variant="primary" leadingIcon={icons.add} onClick={() => onAddingChange(true)}>
+                  <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => onAddingChange(true)}>
                     {t("orgHome.custom.add", "Add custom provider")}
                   </Button>
                 )}
@@ -598,14 +591,16 @@ function SettingsFields({
       <div className="flex flex-col gap-12">
         <Switch
           label={t("orgHome.custom.embeddings", "Also serves embeddings")}
-          description={fieldError(error, "embeddings") ?? t("orgHome.custom.embeddingsHint", "In the OpenAI Embeddings format, at /v1/embeddings.")}
+          description={t("orgHome.custom.embeddingsHint", "In the OpenAI Embeddings format, at /v1/embeddings.")}
+          error={fieldError(error, "embeddings")}
           checked={draft.embeddings}
           onCheckedChange={(v) => set({ embeddings: v })}
         />
         {counts && (
           <Switch
             label={t("orgHome.custom.countTokens", "Counts tokens")}
-            description={fieldError(error, "count_tokens") ?? t("orgHome.custom.countTokensHint", "Apps can ask it to count a request's input tokens.")}
+            description={t("orgHome.custom.countTokensHint", "Apps can ask it to count a request's input tokens.")}
+            error={fieldError(error, "count_tokens")}
             checked={draft.count_tokens}
             onCheckedChange={(v) => set({ count_tokens: v })}
           />
@@ -621,7 +616,8 @@ function SettingsFields({
         ))}
         <Switch
           label={mediaLabel("decisions")}
-          description={fieldError(error, "decisions") ?? mediaHint("decisions")}
+          description={mediaHint("decisions")}
+          error={fieldError(error, "decisions")}
           checked={draft.media.includes("decisions")}
           onCheckedChange={(v) => set({ media: toggled(draft.media, "decisions", v) })}
         />
@@ -771,6 +767,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
               appearance="grid"
               ordered
               aria-label={t("orgHome.custom.softwareTitle", "What runs the server?")}
+              placeholder={t("orgHome.custom.softwareSearch", "Search server software")}
               providers={[
                 ...servers.map((s) => ({ id: serverMark(s.server) ?? s.server, name: s.name })),
                 {
@@ -778,6 +775,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
                   name: t("orgHome.custom.otherServer", "Other server or proxy"),
                   hint: t("orgHome.custom.otherServerHint", "Kaeso detects the software"),
                   icon: icons.instance,
+                  fallback: true,
                 },
               ]}
               value={software === OTHER ? OTHER : (serverMark(software) ?? null)}
@@ -876,16 +874,8 @@ export function CustomProviderDialog({ org, editing, onClose }: { org: string; e
       title={t("orgHome.custom.editTitle", "Edit {name}", { name: editing.name })}
       description={t("orgHome.custom.editHint", "Kaeso calls it with these settings; a new address, key style or format marks its models unchecked.")}
       onSubmit={submit}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{t("common.cancel", "Cancel")}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!blocked} {...(blocked ? { disabledReason: blocked } : {})} loading={save.isPending} onClick={submit}>
-            {t("common.save", "Save")}
-          </Button>
-        </>
-      }
+      submitLabel={t("common.save", "Save")}
+      blockedReason={blocked}
     >
       <SettingsFields draft={draft} set={set} error={save.error} servers={servers} editing={editing} autoFocus />
     </Dialog>

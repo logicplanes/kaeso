@@ -360,7 +360,7 @@ describe("logColumns", () => {
     expect(within(screen.getByRole("cell")).queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("gives a successful Playground request's tag room sooner than a failed one's", () => {
+  it("gives a successful Playground request's badge room sooner than a failed one's", () => {
     const all = logColumns({
       sourceOf: () => undefined,
       spansDays: true,
@@ -376,9 +376,9 @@ describe("logColumns", () => {
         getRowId={(r) => r.id}
       />,
     );
-    const [ok, failed] = screen.getAllByText("Playground").map((e) => e.closest("[class*=':inline-flex']"));
-    expect(ok).toHaveClass("@cell-sm:inline-flex");
-    expect(failed).toHaveClass("@min-[272px]:inline-flex");
+    const [ok, failed] = screen.getAllByText("Playground").map((e) => e.closest("[class*=':inline-block']"));
+    expect(ok).toHaveClass("@cell-sm:inline-block");
+    expect(failed).toHaveClass("@min-[272px]:inline-block");
   });
 
   it("shows what a media request made in place of tokens it didn't count", () => {
@@ -434,16 +434,16 @@ describe("logColumns", () => {
     );
     const [cached, unmarked, embedding, cachedWithoutMarks, writtenWithoutMarks] = screen.getAllByRole("cell");
     expect(cached).toHaveTextContent("100 / 10· 75%");
-    expect(within(cached as HTMLElement).getByText("· 75%")).toHaveClass("text-fg-tertiary");
+    expect(within(cached as HTMLElement).getByText("· 75%")).toHaveClass("text-fg-secondary");
     expect(unmarked).toHaveTextContent("563,000 / 10· 0%");
     expect(within(unmarked as HTMLElement).getByText("· 0%")).toHaveClass("text-warning-text");
     expect(within(unmarked as HTMLElement).getByRole("img", { name: "No cache breakpoint" })).toBeInTheDocument();
     expect(within(cached as HTMLElement).queryByRole("img")).not.toBeInTheDocument();
     expect(embedding).toHaveTextContent(/^120 \/ 48$/);
     expect(cachedWithoutMarks).toHaveTextContent("100 / 10· 90%");
-    expect(within(cachedWithoutMarks as HTMLElement).getByText("· 90%")).toHaveClass("text-fg-tertiary");
+    expect(within(cachedWithoutMarks as HTMLElement).getByText("· 90%")).toHaveClass("text-fg-secondary");
     expect(writtenWithoutMarks).toHaveTextContent("100 / 10· 0%");
-    expect(within(writtenWithoutMarks as HTMLElement).getByText("· 0%")).toHaveClass("text-fg-tertiary");
+    expect(within(writtenWithoutMarks as HTMLElement).getByText("· 0%")).toHaveClass("text-fg-secondary");
   });
 });
 

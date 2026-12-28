@@ -7,6 +7,7 @@ import { hoverReason, notifications } from "~/test/fixtures/org";
 import { catalogueModel, projectData, projectPath } from "~/test/fixtures/project";
 import { logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { scorerBody } from "./new-eval-dialog";
 import { shownCost } from "~/format/currency";
@@ -211,7 +212,7 @@ describe("eval text", () => {
     expect(stateLabel("other")).toBe("other");
     expect(scorerName("json_schema")).toBe("JSON Schema");
     expect(scorerName("other")).toBe("other");
-    expect(["running", "completed", "budget_exhausted", "failed", "queued"].map(stateTone)).toEqual(["info", "success", "warning", "danger", "neutral"]);
+    expect(["running", "completed", "budget_exhausted", "failed", "queued"].map(stateTone)).toEqual(["info", "neutral", "warning", "danger", "neutral"]);
     expect(progress(run())).toEqual({ ended: 4, total: 4, running: 0, skipped: 0 });
     expect(progressLabel(run())).toBe("4 of 4");
     const busy = run({ state: "running", item_count: 4, candidates: [candidate({ done: 1, open: 3, running: 2 })] });
@@ -233,7 +234,7 @@ describe("eval text", () => {
     const name = (id: string) => `p/${id}`;
     const draft = { type: "exact_match" as const, text: "", pattern: "", schema: "", model: "", rubric: "", threshold: "" };
     expect(scorerBody(draft, name)).toEqual({ type: "exact_match" });
-    expect(scorerBody({ ...draft, threshold: "0,5" }, name)).toEqual({ type: "exact_match", threshold: 0.5 });
+    expect(scorerBody({ ...draft, threshold: "0.5" }, name)).toEqual({ type: "exact_match", threshold: 0.5 });
     expect(scorerBody({ ...draft, threshold: "x" }, name)).toBeUndefined();
     expect(scorerBody({ ...draft, type: "contains" }, name)).toEqual({ type: "contains" });
     expect(scorerBody({ ...draft, type: "contains", text: "yes" }, name)).toEqual({ type: "contains", text: "yes" });
@@ -248,6 +249,17 @@ describe("eval text", () => {
 });
 
 describe("EvalsPage", () => {
+  it("on a phone, says how far an eval is beside its date", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    evalsApi();
+    await renderApp(projectPath("evals"));
+    const row = within(await screen.findByRole("grid", { name: "Evals" })).getByRole("gridcell");
+    expect(row).toHaveTextContent("Completed");
+    expect(row).toHaveTextContent(/4 of 4\s· /);
+  });
+
   it("lists evals with their state and progress, and offers the first one", async () => {
     signedIn();
     projectData();
@@ -556,7 +568,7 @@ describe("the eval forms and sheets", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "Prompt" }));
     await user.click(await screen.findByRole("option", { name: "unlabelled" }));
     expect(within(dialog).getByRole("combobox", { name: "Version" })).toHaveTextContent("v1");
-    await user.type(within(dialog).getByRole("textbox", { name: "Passes at" }), "0.9");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Passes at" }), "0.9");
     await user.click(within(dialog).getByRole("button", { name: "Add scorer" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Scorer 2" }));
     await user.click(await screen.findByRole("option", { name: "Regular expression" }));
@@ -567,8 +579,8 @@ describe("the eval forms and sheets", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "JSON Schema" }), '{{"type": "object"}');
     await user.click(within(dialog).getByRole("button", { name: "Add scorer" }));
     await user.click(within(dialog).getByRole("button", { name: "Remove scorer 4" }));
-    await user.clear(within(dialog).getByRole("textbox", { name: "Calls at once" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Calls at once" }), "2");
+    await user.clear(within(dialog).getByRole("spinbutton", { name: "Calls at once" }));
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Calls at once" }), "2");
     expect(await within(dialog).findByText("About $0.03 for 3 calls")).toBeInTheDocument();
     await user.keyboard(ctrlEnter);
     expect(await within(dialog).findByText("An eval compares candidates that differ.")).toBeInTheDocument();
@@ -636,7 +648,7 @@ describe("the eval forms and sheets", () => {
     expect(within(sheet).getByRole("link", { name: "dset_gone" })).toBeInTheDocument();
     expect(within(sheet).getByText("0 of 0")).toBeInTheDocument();
     expect(within(sheet).getByRole("table", { name: "How the candidates did" })).toHaveTextContent("0% passed, mean 0");
-    await user.click(await within(sheet).findByRole("button", { name: "Show more" }));
+    await user.click(await within(sheet).findByRole("button", { name: "Load more" }));
     const list = within(sheet).getByRole("grid", { name: "Items" });
     expect(await within(list).findByText("Refund?")).toBeInTheDocument();
     expect(list).toHaveTextContent("1: 1 of 1");
@@ -754,8 +766,8 @@ describe("the eval forms and sheets", () => {
     expect(requests("POST", EVALS)).toHaveLength(0);
 
     estimate = { calls: 10000, cost: "640.06", converted_cost: "640.06", currency: "USD", complete: true };
-    await user.clear(within(dialog).getByRole("textbox", { name: "Calls at once" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Calls at once" }), "8");
+    await user.clear(within(dialog).getByRole("spinbutton", { name: "Calls at once" }));
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Calls at once" }), "8");
     await user.click(within(dialog).getByRole("button", { name: "Remove scorer 1" }));
     expect(await within(dialog).findByText("About $640.06 for 10,000 calls")).toBeInTheDocument();
     await user.keyboard(ctrlEnter);

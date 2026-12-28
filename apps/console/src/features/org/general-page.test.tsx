@@ -103,10 +103,11 @@ describe("organization general settings", () => {
     const zone = await screen.findByRole("combobox", { name: "Time zone for limits" });
     await waitFor(() => expect(zone).toHaveValue("The instance's time zone"));
     await user.click(zone);
-    await user.keyboard("{Control>}a{/Control}Tokyo");
+    await user.keyboard("Tokyo");
     await waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(1));
     await user.keyboard("{Enter}");
     expect(await notifications().findByText("Limits now start over in Asia/Tokyo")).toBeInTheDocument();
+    expect(zone).toHaveFocus();
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Time zone for limits" })).toHaveValue("Asia/Tokyo"));
     await user.click(screen.getByRole("combobox", { name: "Time zone for limits" }));
     await user.keyboard("{Control>}a{/Control}instance");
@@ -114,6 +115,28 @@ describe("organization general settings", () => {
     await user.keyboard("{Enter}");
     expect(await notifications().findByText("Limits now start over in the instance's time zone")).toBeInTheDocument();
     expect(requests("PATCH", "orgs/:org").map((r) => r.body)).toEqual([{ limits_time_zone: "Asia/Tokyo" }, { limits_time_zone: null }]);
+  });
+
+  it("shows a chosen time zone at once, keeps the focus while it is saved, and goes back when it is refused", async () => {
+    signedIn();
+    on("GET", "orgs/:org", () => org({ limits_time_zone: "Europe/Berlin" }));
+    let refuse!: () => void;
+    const asked = new Promise<void>((resolve) => (refuse = resolve));
+    on("PATCH", "orgs/:org", async () => {
+      await asked;
+      return apiError(422, "invalid_request", "Kaeso doesn't know that time zone.", { param: "limits_time_zone" });
+    });
+    const { user } = await renderApp(PATH);
+    const zone = await screen.findByRole("combobox", { name: "Time zone for limits" });
+    await user.click(zone);
+    await user.keyboard("Tokyo{Enter}");
+    await waitFor(() => expect(zone).toHaveAttribute("aria-busy", "true"));
+    expect(zone).toHaveValue("Asia/Tokyo");
+    expect(zone).toHaveFocus();
+    refuse();
+    await waitFor(() => expect(zone).toHaveValue("Europe/Berlin"));
+    expect(zone).not.toHaveAttribute("aria-busy");
+    expect(zone).toHaveFocus();
   });
 
   it("shows the limits' time zone to those who can't change it", async () => {
@@ -150,8 +173,9 @@ describe("organization general settings", () => {
     on("GET", "me/exchange-rates", exchangeRates({}, true));
     const { user } = await renderApp(PATH);
 
-    const only = await screen.findByRole("button", { name: "USD" });
-    expect(only).toHaveAttribute("aria-disabled", "true");
+    const only = await screen.findByRole("combobox", { name: "Currency" });
+    await waitFor(() => expect(only).toHaveAttribute("aria-disabled", "true"));
+    expect(only).toHaveTextContent("USD");
     await hoverReason(user, only, "No exchange rates yet: Kaeso fetches the ECB's once a working day");
   });
 
@@ -160,7 +184,9 @@ describe("organization general settings", () => {
     on("GET", "me/exchange-rates", exchangeRates({ fetching: false }, true));
     const { user } = await renderApp(PATH);
 
-    await hoverReason(user, await screen.findByRole("button", { name: "USD" }), "Exchange rates are off on this install");
+    const only = await screen.findByRole("combobox", { name: "Currency" });
+    await waitFor(() => expect(only).toHaveAttribute("aria-disabled", "true"));
+    await hoverReason(user, only, "Exchange rates are off on this install");
   });
 
   it("shows the currency without a choice to people without Edit organization", async () => {

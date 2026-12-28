@@ -172,18 +172,24 @@ describe("Popover", () => {
 });
 
 describe("focusInputOnPress", () => {
-  it("focuses the input when its frame is pressed, not when the press is inside", () => {
+  it("focuses the input when its frame or its icon is pressed, not when a button in it is", () => {
     render(
       <div data-testid="frame" onMouseDown={focusInputOnPress}>
-        <span data-testid="inside">icon</span>
+        <span data-testid="icon">icon</span>
         <input aria-label="Search" />
+        <button type="button">
+          <span data-testid="inside">Clear</span>
+        </button>
       </div>,
     );
-    const frame = screen.getByTestId("frame");
+    const field = screen.getByLabelText("Search");
     screen.getByTestId("inside").dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    expect(screen.getByLabelText("Search")).not.toHaveFocus();
-    frame.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    expect(screen.getByLabelText("Search")).toHaveFocus();
+    expect(field).not.toHaveFocus();
+    for (const part of ["frame", "icon"]) {
+      field.blur();
+      screen.getByTestId(part).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      expect(field).toHaveFocus();
+    }
   });
 
   it("does nothing without an enabled input", () => {

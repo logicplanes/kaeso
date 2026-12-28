@@ -94,6 +94,7 @@ export function ExpiryPicker({
       {value === "date" && (
         <DatePicker
           label={t("kaeso.expiry.date", "Expiry date")}
+          fullWidth
           value={date}
           onValueChange={onDateChange}
           disabledDays={(d) => expiryDayDisabled(pickedDay(d), now, latest)}

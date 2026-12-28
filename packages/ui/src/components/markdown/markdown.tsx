@@ -1,4 +1,4 @@
-import { forwardRef, memo, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, forwardRef, memo, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Lexer, Tokenizer, type Token, type Tokens } from "marked";
 import { cn } from "../../utils/cn.js";
 import { safeHref } from "../../utils/safe-href.js";
@@ -13,18 +13,19 @@ import { Link } from "../link/link.js";
 import { Separator } from "../separator/separator.js";
 import { Table } from "../table/table.js";
 import { Text } from "../text/text.js";
+import { finishBlock } from "./unfinished.js";
 
 export { safeHref };
 
 export const KAESO_MARKDOWN_VARIANTS = {
   size: {
-    lg: { classes: "gap-16", description: "15/22 text, 16px between blocks: a model's response, for reading" },
-    body: { classes: "gap-12", description: "14/20 text, 12px between blocks: responses and prompts (default)" },
-    small: { classes: "gap-8", description: "13/18 text, 8px between blocks: reasoning, tool results, side notes" },
+    lg: { classes: "gap-16 text-body-lg", description: "A model's answer, where reading it is all one does" },
+    body: { classes: "gap-16 text-body", description: "Beside other things: a logged message, a prompt, a README (default)" },
+    small: { classes: "gap-12 text-small", description: "What stands under something else: release notes, reasoning, a reason" },
   },
   tone: {
-    default: { classes: "text-fg", description: "Primary text (default)" },
-    secondary: { classes: "text-fg-secondary", description: "Quieter text: reasoning summaries and quotes" },
+    default: { classes: "text-fg", description: "What one came to read (default)" },
+    secondary: { classes: "text-fg-secondary", description: "What one reads second, such as the thinking before an answer" },
   },
 } as const;
 export const KAESO_MARKDOWN_DEFAULT_VARIANTS = { size: "body", tone: "default" } as const;
@@ -95,10 +96,13 @@ export function extendMarkdown(before: { text: string; tokens: Token[] } | null,
 
 export function previewMarkdown(text: string, limit: number): string {
   if (text.length <= limit) return text;
-  for (const at of ["\n\n", "\n"]) {
-    const cut = text.lastIndexOf(at, limit);
-    if (cut > limit / 2) return text.slice(0, cut);
-  }
+  // The paragraph's end that lies nearest, before or behind: a text cut two words before its full stop looks broken.
+  const before = text.lastIndexOf("\n\n", limit);
+  const behind = text.indexOf("\n\n", limit);
+  if (behind >= 0 && behind < limit * 1.5 && (before <= limit / 2 || behind - limit < limit - before)) return text.slice(0, behind);
+  if (before > limit / 2) return text.slice(0, before);
+  const line = text.lastIndexOf("\n", limit);
+  if (line > limit / 2) return text.slice(0, line);
   const space = text.lastIndexOf(" ", limit);
   return `${text.slice(0, space > limit / 2 ? space : limit).trimEnd()}…`;
 }
@@ -111,29 +115,35 @@ function ExternalLink({ href, title, children }: { href: string; title?: string 
   );
 }
 
-function inline(tokens: Token[] | undefined): ReactNode[] {
+// The one mark for a new line that a table's cell has; everywhere else HTML stays text.
+const BR = /<br\s*\/?>/i;
+
+function inline(tokens: Token[] | undefined, cell = false): ReactNode[] {
   return (tokens ?? []).map((t, i) => {
     switch (t.type) {
       case "text":
-        return "tokens" in t && t.tokens ? <span key={i}>{inline(t.tokens)}</span> : t.text;
+        if ("tokens" in t && t.tokens) return <span key={i}>{inline(t.tokens, cell)}</span>;
+        if (!cell || !BR.test(t.text)) return t.text;
+        return (t.text as string).split(BR).map((line, n) => (
+          <Fragment key={`${i}.${n}`}>
+            {n > 0 && <br />}
+            {line}
+          </Fragment>
+        ));
       case "escape":
         return t.text;
       case "strong":
         return (
           <strong key={i} className="font-semibold">
-            {inline(t.tokens)}
+            {inline(t.tokens, cell)}
           </strong>
         );
       case "em":
-        return <em key={i}>{inline(t.tokens)}</em>;
+        return <em key={i}>{inline(t.tokens, cell)}</em>;
       case "del":
-        return <del key={i}>{inline(t.tokens)}</del>;
+        return <del key={i}>{inline(t.tokens, cell)}</del>;
       case "codespan":
-        return (
-          <Code key={i} flow="text" className="wrap-anywhere">
-            {t.text}
-          </Code>
-        );
+        return <Code key={i}>{t.text}</Code>;
       case "br":
         return <br key={i} />;
       case "link": {
@@ -141,10 +151,10 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
         const href = safeHref(link.href);
         return href ? (
           <ExternalLink key={i} href={href} title={link.title}>
-            {inline(link.tokens)}
+            {inline(link.tokens, cell)}
           </ExternalLink>
         ) : (
-          <span key={i}>{inline(link.tokens)}</span>
+          <span key={i}>{inline(link.tokens, cell)}</span>
         );
       }
       case "image": {
@@ -167,68 +177,92 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
   });
 }
 
-function Task({ done, size }: { done: boolean; size: MarkdownSize }) {
+type Mark = "-" | "x" | " " | `${number}.`;
+
+/** Hangs before the item's first line. The signs are for what one copies: marked and pasted, a list stays one. */
+function Marker({ mark, room }: { mark: Mark; room: Room }) {
   const t = useUiText();
-  return (
-    <span className={cn("flex shrink-0 items-center", LINE[size])}>
-      <span
-        role="img"
-        aria-label={done ? t("markdown.taskDone", "Done") : t("markdown.taskOpen", "Not done")}
-        className={cn("inline-flex size-14 items-center justify-center rounded-checkbox", done ? "bg-ink text-on-ink" : "shadow-selector")}
-      >
-        {done && <Icon icon={icons.check} size="xs" className="size-12" />}
+  if (mark === "-")
+    return (
+      <span aria-hidden data-marker className={MARKER}>
+        <span className="sr-only">-</span>
+        <span className="inline-block h-1 w-12 bg-fg-tertiary align-middle forced-line" />{" "}
       </span>
-    </span>
-  );
+    );
+  if (mark === "x" || mark === " ")
+    return (
+      <span role="img" aria-label={mark === "x" ? t("markdown.taskDone", "Done") : t("markdown.taskOpen", "Not done")} className={MARKER}>
+        <span className="sr-only">{`[${mark}]`}</span>
+        <span
+          className={cn(
+            "inline-flex size-14 items-center justify-center rounded-checkbox align-middle forced-colors:-outline-offset-1 forced-colors:outline",
+            mark === "x" ? "bg-ink text-on-ink" : "shadow-selector",
+          )}
+        >
+          {mark === "x" && <Icon icon={icons.check} size="xs" className="size-12" />}
+        </span>{" "}
+      </span>
+    );
+  return <span className={cn("absolute start-0 pe-6 text-end whitespace-pre text-fg-secondary tabular", room.mark)}>{`${mark} `}</span>;
 }
+const MARKER = "absolute start-0 whitespace-pre";
+
+// For numbers of one, two and three figures.
+const ROOM = [
+  { item: "ps-24", mark: "w-24" },
+  { item: "ps-32", mark: "w-32" },
+  { item: "ps-40", mark: "w-40" },
+] as const;
+type Room = (typeof ROOM)[number];
+
+const isWords = (t: Token | undefined) => t?.type === "text" || t?.type === "paragraph";
+
+interface ItemProps {
+  item: Tokens.ListItem;
+  mark: Mark;
+  room: Room;
+  ctx: Ctx;
+}
+
+const Item = memo(
+  function Item({ item, mark, room, ctx }: ItemProps) {
+    const [first, ...rest] = item.tokens.filter((t) => t.type !== "checkbox" && t.type !== "space");
+    const words = isWords(first);
+    const more = words ? rest : first ? [first, ...rest] : rest;
+    // The first line stands in the item itself: in a block of its own it would be copied without its mark.
+    return (
+      <li dir="auto" className={cn("relative", room.item)}>
+        <Marker mark={mark} room={room} />
+        {words && inline((first as Tokens.Text).tokens ?? [first as Token])}
+        {words && !more.length && ctx.trailing}
+        {more.length > 0 && <div className={cn("flex flex-col gap-8", words && "mt-8")}>{blocks(more, ctx)}</div>}
+      </li>
+    );
+  },
+  (a, b) => a.item.raw === b.item.raw && a.mark === b.mark && a.room === b.room && sameCtx(a.ctx, b.ctx),
+);
 
 function List({ list, ctx }: { list: Tokens.List; ctx: Ctx }) {
   const Tag = list.ordered ? "ol" : "ul";
   const start = typeof list.start === "number" ? list.start : 1;
   const last = list.items.length - 1;
-  const digits = String(start + last).length;
+  const room = ROOM[list.ordered ? Math.min(String(start + last).length, 3) - 1 : 0]!;
   return (
-    <Tag className={cn("flex flex-col", LIST_GAP[ctx.size])}>
+    // Safari takes a list without the browser's own marks for none, unless it says so itself.
+    <Tag role="list" className="flex flex-col gap-8">
       {list.items.map((item, i) => (
-        <li key={i} className="flex gap-12">
-          {item.task ? (
-            <Task done={!!item.checked} size={ctx.size} />
-          ) : list.ordered ? (
-            <Text
-              as="span"
-              aria-hidden
-              variant={TEXT[ctx.size]}
-              weight="regular"
-              tone="tertiary"
-              tabular
-              className="shrink-0 text-right"
-              style={{ minWidth: `${digits + 0.5}ch` }}
-            >
-              {`${start + i}.`}
-            </Text>
-          ) : (
-            <span aria-hidden data-marker className={cn("flex w-12 shrink-0 items-center", LINE[ctx.size])}>
-              <span className="h-1 w-12 bg-fg-tertiary forced-line" />
-            </span>
-          )}
-          <div className="flex min-w-0 flex-1 flex-col gap-4">
-            {blocks(
-              item.tokens.filter((t) => t.type !== "checkbox"),
-              i === last ? ctx : { ...ctx, trailing: null },
-              !item.loose,
-            )}
-          </div>
-        </li>
+        <Item
+          key={i}
+          item={item}
+          room={room}
+          mark={item.task ? (item.checked ? "x" : " ") : list.ordered ? `${start + i}.` : "-"}
+          ctx={i === last || !ctx.trailing ? ctx : { ...ctx, trailing: null }}
+        />
       ))}
     </Tag>
   );
 }
 
-const PROSE = "max-w-prose wrap-break-word";
-
-const TEXT = { lg: "body-lg", body: "body", small: "small" } as const;
-const LINE = { lg: "h-22", body: "h-20", small: "h-18" } as const;
-const LIST_GAP = { lg: "gap-8", body: "gap-6", small: "gap-4" } as const;
 const HEADING_ROOM = { lg: "mt-16", body: "mt-12", small: "mt-8" } as const;
 const HEADING = {
   lg: ["title", "title-sm", "body-lg", "body-lg"],
@@ -236,7 +270,7 @@ const HEADING = {
   small: ["body-lg", "body", "small", "small"],
 } as const;
 
-function block(t: Token, ctx: Ctx, tight: boolean): ReactNode {
+function block(t: Token, ctx: Ctx): ReactNode {
   const tail = ctx.trailing;
   switch (t.type) {
     case "space":
@@ -250,9 +284,10 @@ function block(t: Token, ctx: Ctx, tight: boolean): ReactNode {
         <Text
           as={`h${level}`}
           variant={variant}
+          dir="auto"
           weight={step === 3 ? "medium" : "semibold"}
           tone="inherit"
-          className={cn(HEADING_ROOM[ctx.size], "first:mt-0 wrap-break-word", step === 0 && "pb-8 hairline-b-strong")}
+          className={cn("-mb-4 first:mt-0", HEADING_ROOM[ctx.size])}
         >
           {inline(h.tokens)}
           {tail}
@@ -260,28 +295,20 @@ function block(t: Token, ctx: Ctx, tight: boolean): ReactNode {
       );
     }
     case "paragraph":
+    case "text":
       return (
-        <Text as="p" variant={TEXT[ctx.size]} weight="regular" tone="inherit" className={PROSE}>
-          {inline((t as Tokens.Paragraph).tokens)}
+        <p dir="auto">
+          {inline((t as Tokens.Paragraph).tokens ?? [t])}
           {tail}
-        </Text>
+        </p>
       );
-    case "text": {
-      const x = t as Tokens.Text;
-      return (
-        <Text as={tight ? "div" : "p"} variant={TEXT[ctx.size]} weight="regular" tone="inherit" className={PROSE}>
-          {x.tokens ? inline(x.tokens) : x.text}
-          {tail}
-        </Text>
-      );
-    }
     case "list":
       return <List list={t as Tokens.List} ctx={ctx} />;
     case "code":
       return (
-        <>
+        <div data-wide="">
           <CodeBlock code={(t as Tokens.Code).text} lang={resolveCodeLang((t as Tokens.Code).lang)} wrap={ctx.wrap} />
-        </>
+        </div>
       );
     case "blockquote":
       return (
@@ -292,65 +319,70 @@ function block(t: Token, ctx: Ctx, tight: boolean): ReactNode {
       );
     case "hr":
       return (
-        <>
+        <div>
           <Separator tone="default" className="my-8" />
-        </>
+        </div>
       );
     case "table": {
       const table = t as Tokens.Table;
       const align = (a: Tokens.TableCell["align"]) => (a === "right" ? "end" : "start");
       return (
-        <Table className={ctx.size === "small" ? "text-small" : undefined}>
-          <Table.Head>
-            <Table.Row>
-              {table.header.map((c, j) => (
-                <Table.HeaderCell key={j} align={align(c.align)}>
-                  {inline(c.tokens)}
-                </Table.HeaderCell>
-              ))}
-            </Table.Row>
-          </Table.Head>
-          <Table.Body>
-            {table.rows.map((row, r) => (
-              <Table.Row key={r}>
-                {row.map((c, j) => (
-                  <Table.Cell key={j} align={align(c.align)} className={c.text.length <= 24 ? "whitespace-nowrap" : undefined}>
-                    {inline(c.tokens)}
-                  </Table.Cell>
+        <div data-wide="">
+          <Table className={ctx.size === "small" ? "text-small" : undefined}>
+            <Table.Head>
+              <Table.Row>
+                {table.header.map((c, j) => (
+                  <Table.HeaderCell key={j} align={align(c.align)}>
+                    {inline(c.tokens, true)}
+                  </Table.HeaderCell>
                 ))}
               </Table.Row>
-            ))}
-          </Table.Body>
-        </Table>
+            </Table.Head>
+            <Table.Body>
+              {table.rows.map((row, r) => (
+                <Table.Row key={r}>
+                  {row.map((c, j) => (
+                    <Table.Cell key={j} align={align(c.align)} className={c.text.length <= 24 ? "whitespace-nowrap" : undefined}>
+                      {inline(c.tokens, true)}
+                    </Table.Cell>
+                  ))}
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table>
+        </div>
       );
     }
     default:
       return (
-        <Text as="p" variant={TEXT[ctx.size]} weight="regular" tone="inherit" className={cn(PROSE, "whitespace-pre-wrap")}>
+        <p dir="auto" className="whitespace-pre-wrap">
           {t.raw}
           {tail}
-        </Text>
+        </p>
       );
   }
 }
 
+const sameCtx = (a: Ctx, b: Ctx) => a.size === b.size && a.wrap === b.wrap && a.level === b.level && a.trailing === b.trailing;
+
 const Block = memo(
-  function Block({ token, ctx, tight }: { token: Token; ctx: Ctx; tight: boolean }) {
-    return <>{block(token, ctx, tight)}</>;
+  function Block({ token, ctx }: { token: Token; ctx: Ctx }) {
+    return <>{block(token, ctx)}</>;
   },
-  (a, b) =>
-    a.token.raw === b.token.raw &&
-    a.tight === b.tight &&
-    a.ctx.size === b.ctx.size &&
-    a.ctx.wrap === b.ctx.wrap &&
-    a.ctx.level === b.ctx.level &&
-    a.ctx.trailing === b.ctx.trailing,
+  (a, b) => a.token.raw === b.token.raw && sameCtx(a.ctx, b.ctx),
 );
 
-function blocks(tokens: Token[], ctx: Ctx, tight = false): ReactNode[] {
+function blocks(tokens: Token[], ctx: Ctx): ReactNode[] {
   let last = tokens.length - 1;
   while (last > 0 && tokens[last]?.type === "space") last--;
-  return tokens.map((t, i) => <Block key={i} token={t} tight={tight} ctx={i === last || !ctx.trailing ? ctx : { ...ctx, trailing: null }} />);
+  return tokens.map((t, i) => <Block key={i} token={t} ctx={i === last || !ctx.trailing ? ctx : { ...ctx, trailing: null }} />);
+}
+
+function finished(tokens: Token[]): Token[] {
+  const last = tokens.at(-1);
+  if (!last || last.type === "space") return tokens;
+  const raw = finishBlock(last);
+  return raw === last.raw ? tokens : [...tokens.slice(0, -1), ...lexer().lex(raw)];
 }
 
 export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(function Markdown(
@@ -365,17 +397,36 @@ export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(function Markd
   const tokens = useMemo(() => {
     const out = streaming ? extendMarkdown(streamed.current, shown) : lexMarkdown(shown);
     streamed.current = streaming ? { text: shown, tokens: out } : null;
+    if (streaming) return finished(out);
     let end = out.length;
     if (shown !== text) while (end > 1 && ["space", "heading", "hr"].includes(out[end - 1]?.type ?? "")) end--;
     return out.slice(0, end);
   }, [shown, text, streaming]);
   const ctx = useMemo<Ctx>(() => ({ size, wrap: wrapCode, level: headingLevel, trailing: trailing ?? null }), [size, wrapCode, headingLevel, trailing]);
+  const showAll = (e: MouseEvent<HTMLElement>) => {
+    // The button goes, so the block the text goes on from takes the focus.
+    const from = e.currentTarget.parentElement?.previousElementSibling;
+    if (from instanceof HTMLElement) {
+      from.tabIndex = -1;
+      from.focus({ preventScroll: true });
+    }
+    setAll(true);
+  };
   return (
-    <div ref={ref} className={cn("flex min-w-0 flex-col", KAESO_MARKDOWN_VARIANTS.size[size].classes, KAESO_MARKDOWN_VARIANTS.tone[tone].classes, className)}>
+    <div
+      ref={ref}
+      className={cn(
+        "markdown-blocks flex min-w-0 flex-col font-regular wrap-break-word",
+        KAESO_MARKDOWN_VARIANTS.size[size].classes,
+        "leading-read",
+        KAESO_MARKDOWN_VARIANTS.tone[tone].classes,
+        className,
+      )}
+    >
       {blocks(tokens, ctx)}
       {long && !all && (
         <div>
-          <Button size="sm" variant="secondary" onClick={() => setAll(true)}>
+          <Button size="sm" variant="secondary" onClick={showAll}>
             {t("markdown.showAllCharacters", "Show all {count} characters", { count: text.length })}
           </Button>
         </div>

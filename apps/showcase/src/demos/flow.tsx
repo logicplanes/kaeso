@@ -6,8 +6,8 @@ const columns = [
   [{ id: "app", label: "Your app", icon: icons.code }],
   [{ id: "kaeso", label: "Kaeso gateway", icon: icons.gateway, emphasis: true }],
   [
-    { id: "openai", label: "gpt-5", leading: <ProviderBadge provider="openai" name="OpenAI" /> },
-    { id: "anthropic", label: "claude-sonnet-4-5", leading: <ProviderBadge provider="anthropic" name="Anthropic" /> },
+    { id: "openai", label: "gpt-6.2-sol", leading: <ProviderBadge provider="openai" name="OpenAI" /> },
+    { id: "anthropic", label: "claude-sonnet-5-6", leading: <ProviderBadge provider="anthropic" name="Anthropic" /> },
   ],
 ];
 const edges: [string, string][] = [
@@ -19,7 +19,10 @@ const edges: [string, string][] = [
 export const meta = {
   title: "Flow",
   description: "A node-and-connector diagram for the route: app → Kaeso → provider and model.",
-  group: "Requests and routes",
+  moved: {
+    to: "flow-canvas",
+    says: "Flow is deprecated: the next minor release removes it. FlowCanvas draws a route in a page too, when it is read only.",
+  },
   entry: "flow",
   import: "Flow",
 };
@@ -44,16 +47,16 @@ export function Changes() {
           ["app", "kaeso"],
           ["kaeso", target],
         ]}
-        aria-label={`Requests go from your app through the Kaeso gateway to ${fallback ? "claude-sonnet-4-5" : "gpt-5"}`}
+        aria-label={`Requests go from your app through the Kaeso gateway to ${fallback ? "claude-sonnet-5-6" : "gpt-6.2-sol"}`}
       />
       <Button variant="secondary" size="sm" onClick={() => setFallback(!fallback)}>
-        {fallback ? "Route to gpt-5" : "Route to claude-sonnet-4-5"}
+        {fallback ? "Route to gpt-6.2-sol" : "Route to claude-sonnet-5-6"}
       </Button>
     </div>
   );
 }
 export function Route() {
-  return <Flow columns={columns} edges={edges} aria-label="Requests go from your app through the Kaeso gateway to gpt-5 or claude-sonnet-4-5" />;
+  return <Flow columns={columns} edges={edges} aria-label="Requests go from your app through the Kaeso gateway to gpt-6.2-sol or claude-sonnet-5-6" />;
 }
 export function States() {
   return (

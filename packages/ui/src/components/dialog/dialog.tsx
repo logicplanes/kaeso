@@ -8,16 +8,15 @@ import {
   use,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
   type Ref,
+  type SyntheticEvent,
 } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
@@ -29,11 +28,13 @@ import { icons } from "../../icons/vocabulary.js";
 import { useUiText } from "../../i18n/context.js";
 import { Button } from "../button/button.js";
 import { Input } from "../input/input.js";
-import { focusDialogSection, initialDialogControl } from "./focus.js";
+import { initialDialogControl } from "./focus.js";
+import { pageSlot, usePages } from "./pages.js";
+import { DIALOG_ANSWERS, refusal, useRefused } from "./foot.js";
 import { isTouch, useNoKeyboardYet } from "../../utils/keyboard-field.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
-import { useTurn } from "./turn.js";
+import { moveFocus } from "../../utils/move-focus.js";
 import { useArrives } from "../../hooks/use-arrives.js";
 import { useLastLook } from "../../utils/last-look.js";
 import { usePhoneLayer } from "../../utils/phone-layer.js";
@@ -48,8 +49,12 @@ export const KAESO_DIALOG_VARIANTS = {
     center: { classes: "dialog-middle", description: "The middle of the window (default)" },
     top: { classes: "dialog-middle dialog-line", description: "Its head a sixth down the window. The next minor release removes it" },
   },
+  tone: {
+    default: { classes: "", description: "The button that `submitLabel` names is primary (default)" },
+    danger: { classes: "", description: "It is a danger button, for what stops or removes something" },
+  },
 } as const;
-export const KAESO_DIALOG_DEFAULT_VARIANTS = { size: "md", anchor: "center" } as const;
+export const KAESO_DIALOG_DEFAULT_VARIANTS = { size: "md", anchor: "center", tone: "default" } as const;
 
 const BACKDROP = "fixed inset-0 z-50 bg-overlay backdrop-motion away";
 const DIALOG_VIEWPORT = "foot:phone-dialog-room fixed inset-0 z-50 flex flex-col items-center px-16";
@@ -57,9 +62,10 @@ const DIALOG_POPUP =
   "relative flex dialog-limits min-h-0 shrink-0 flex-col overflow-hidden rounded-dialog layer-tone bg-raised text-fg shadow-dialog outline-none dialog-motion away foot:phone-dialog foot:phone-plate foot:w-full";
 
 const DialogBusy = createContext(false);
-const LayerSlots = createContext({ toolbar: true, footerStart: true });
-/** A dialog whose description only counts its steps shows it on the title's line. */
-export const StepCount = createContext(false);
+/** Which places of the frame the shown page fills, while the other pages' parts stay in them, hidden. */
+export const PageSlots = createContext({ toolbar: true, footerStart: true });
+/** Over a page with a headline of its own the dialog's title is a quiet line, and its description, the count of the steps, on it. */
+export const QuietTitle = createContext(false);
 /** Which of its pages a dialog with steps or layers shows. In any dialog another title is another page too. */
 export const DialogPage = createContext(0);
 
@@ -72,16 +78,27 @@ function keepFocusOnBackdrop(e: MouseEvent<HTMLElement>) {
   if (e.target === e.currentTarget) e.preventDefault();
 }
 
+/** Where each dialog put the focus itself, until somebody presses or types in it: what loads meanwhile may be what they came for. */
+const placed = new WeakMap<Element, Element>();
+const leaveFocus = (e: SyntheticEvent) => void placed.delete(e.currentTarget);
+
+/** Keeps the focus in an open dialog when the control that had it goes, and takes it along when its first field arrives late. */
 function useKeepFocus(box: HTMLElement | null, inline: boolean | undefined) {
-  const rendered = useRef(false);
+  const had = useRef(false);
   useEffect(() => {
-    const first = !rendered.current;
-    rendered.current = true;
     const active = document.activeElement;
-    if (first || inline || !box || (active && active !== document.body) || box.matches("[data-ending-style], [data-closed]")) return;
-    const frame = box.querySelector<HTMLElement>("[data-dialog-frame]");
-    if (frame) initialDialogControl(frame)?.focus({ preventScroll: true });
+    const lost = !active || active === document.body;
+    const frame = box?.querySelector<HTMLElement>("[data-dialog-frame]");
+    // One that takes another's place waits for its own turn: the focus the other gives back comes after its first renders.
+    if (inline || !box || !frame || (lost ? !had.current : active !== placed.get(frame)) || box.matches("[data-ending-style], [data-closed]")) return;
+    // Under another dialog it leaves the focus alone: what somebody types, their password maybe, belongs to the one above.
+    if (box.closest('[inert], [aria-hidden="true"]')) return;
+    const first = initialDialogControl(frame);
+    if (!first || first === active) return;
+    moveFocus(first, { preventScroll: true });
+    if (!lost) placed.set(frame, first);
   });
+  return () => void (had.current = true);
 }
 
 const SINGLE_LINE = new Set(["text", "email", "password", "tel", "url", "number"]);
@@ -124,11 +141,15 @@ export interface DialogProps {
   footerStart?: ReactNode | undefined;
   onSubmit?: (() => void) | undefined;
   hideClose?: boolean | undefined;
+  /** @deprecated The next minor release removes it with LayerDialog; a StepDialog has its way back at the foot. */
   headerStart?: ReactNode | undefined;
   className?: string | undefined;
   inline?: boolean | undefined;
   persistent?: boolean | undefined;
   unsaved?: UnsavedQuestion | null | undefined;
+  submitLabel?: string | undefined;
+  blockedReason?: string | null | undefined;
+  tone?: keyof typeof KAESO_DIALOG_VARIANTS.tone | undefined;
 }
 
 function DialogFrame({
@@ -136,8 +157,11 @@ function DialogFrame({
   description,
   children,
   toolbar,
-  footer,
+  footer: ownFooter,
   footerStart,
+  submitLabel,
+  blockedReason,
+  tone,
   onSubmit,
   hideClose,
   headerStart,
@@ -149,24 +173,42 @@ function DialogFrame({
   rootRef,
 }: DialogProps & { rootRef?: Ref<HTMLDivElement> | undefined }) {
   const { ref, under, scrolled, check } = useScrolledUnder<HTMLDivElement>();
-  const slots = use(LayerSlots);
-  const beside = use(StepCount);
+  const slots = use(PageSlots);
+  const quietTitle = use(QuietTitle);
   const page = `${use(DialogPage)} ${typeof title === "string" ? title : ""}`;
   // Over a foot a line says that there is more; without one, and without a bar on top, its rows fade as a list's do.
-  const fades = !footer && !footerStart && !toolbar;
+  const fades = !ownFooter && !submitLabel && !footerStart && !toolbar;
   const [box, boxRef] = useBox(inline);
   const quiet = useNoKeyboardYet();
   const frameRef = useMemo(() => mergeRefs(quiet.arrived, boxRef, rootRef), [quiet.arrived, boxRef, rootRef]);
   useResizeMotion(box, check, inline || anchor === "top" ? undefined : page);
-  useKeepFocus(box, inline);
+  const focused = useKeepFocus(box, inline);
+  const [refused, refuse] = useRefused(blockedReason);
   const t = useUiText();
   const Title = inline ? "h2" : BaseDialog.Title;
   const closeButton = <Button variant="quiet" size="sm" icon={icons.close} aria-label={t("dialog.close", "Close")} tooltip={false} disabled={!!busy} />;
   const close = hideClose ? null : inline ? closeButton : <BaseDialog.Close render={closeButton} />;
   const Description = inline ? "p" : BaseDialog.Description;
+  const cancel = <Button disabled={!!busy}>{t("alertDialog.cancel", "Cancel")}</Button>;
+  const footer =
+    ownFooter ||
+    (submitLabel && (
+      <div className={DIALOG_ANSWERS}>
+        {inline ? cancel : <BaseDialog.Close render={cancel} />}
+        <Button
+          variant={tone === "danger" ? "danger" : "primary"}
+          loading={!!busy}
+          disabled={!!blockedReason}
+          disabledReason={blockedReason ?? undefined}
+          onClick={() => onSubmit?.()}
+        >
+          {submitLabel}
+        </Button>
+      </div>
+    ));
   return (
     <DialogBusy value={!!busy}>
-      <StepCount value={false}>
+      <QuietTitle value={false}>
         <DialogPage value={0}>
           <div
             ref={frameRef}
@@ -174,25 +216,29 @@ function DialogFrame({
             inert={!inline && quiet.inert}
             className={cn(
               "@container flex min-h-0 flex-col",
-              inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
+              inline ? "max-w-full rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
               KAESO_DIALOG_VARIANTS.size[size].classes,
               className,
             )}
             onKeyDown={(e: KeyboardEvent) => {
               // A key held down answers one question, not the next ones too.
               if (e.key === "Enter" && e.repeat && !(e.target as HTMLElement).matches("textarea, [contenteditable]")) return e.preventDefault();
-              if (onSubmit && !busy && submitsOnEnter(e)) {
+              // A list or a calendar opened from it stands outside it: its keys are its own.
+              if (onSubmit && !busy && e.currentTarget.contains(e.target as Node) && submitsOnEnter(e)) {
                 e.preventDefault();
-                onSubmit();
+                if (!refuse()) onSubmit();
               }
             }}
+            onKeyDownCapture={leaveFocus}
+            onPointerDownCapture={leaveFocus}
+            onFocus={focused}
           >
             <div
               data-dialog-header=""
               data-layer-handle=""
               className={cn(
                 "flex shrink-0 items-start gap-x-12 px-20 pt-20 transition-control",
-                beside ? "pb-8" : "flex-wrap pb-16",
+                quietTitle ? "pb-8" : "flex-wrap pb-16",
                 !inline && "foot:phone-layer-grip",
                 scrolled && !toolbar && !fades && "hairline-b-strong",
               )}
@@ -206,22 +252,22 @@ function DialogFrame({
                 className={cn(
                   "min-w-0",
                   // The count of the steps never breaks; a long task before it gives way.
-                  beside
+                  quietTitle
                     ? "truncate text-body leading-24 font-medium text-fg-secondary"
                     : "flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere",
                 )}
               >
                 {title}
               </Title>
-              {beside && description && (
-                <Description className="flex-1 text-body leading-24 whitespace-nowrap text-fg-tertiary tabular">{description}</Description>
+              {quietTitle && description && (
+                <Description className="flex-1 text-body leading-24 whitespace-nowrap text-fg-secondary tabular">{description}</Description>
               )}
               {close && (
-                <span data-dialog-close="" className="-me-10 -my-4 flex h-32 items-center">
+                <span data-dialog-close="" className="ms-auto -me-10 -my-4 flex h-32 items-center">
                   {close}
                 </span>
               )}
-              {!beside && description && (
+              {!quietTitle && description && (
                 <Description className="basis-full pt-4 text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
               )}
             </div>
@@ -258,29 +304,36 @@ function DialogFrame({
                 className={cn("dialog-actions px-20 pb-20 transition-control", children ? "pt-14 coarse:pt-8" : "pt-4", under && "hairline-t-strong")}
               >
                 {footerStart && (
-                  <div hidden={!slots.footerStart} className="mr-auto flex min-w-0 items-center gap-8">
+                  <div
+                    hidden={!slots.footerStart}
+                    {...(ownFooter ? {} : { "data-foot-start": "" })}
+                    className={ownFooter ? "mr-auto flex max-w-full items-center justify-center gap-8" : "contents"}
+                  >
                     {footerStart}
                   </div>
                 )}
+                {refusal(refused, !!footerStart)}
                 {footer}
               </div>
             )}
           </div>
         </DialogPage>
-      </StepCount>
+      </QuietTitle>
     </DialogBusy>
   );
 }
 
 /** Focuses what a dialog opens on, without scrolling to it: a low window would open below the lines a person has to read first. */
 function focusFirstControl(): boolean {
-  const open = [...document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog]")].pop();
-  const frame = open?.querySelector<HTMLElement>("[data-dialog-frame]");
+  // By its frame: a toast is a dialog too, and may lie behind this one in the page.
+  const frame = [...document.querySelectorAll<HTMLElement>("[data-dialog-frame]")].pop();
+  const open = frame?.closest<HTMLElement>("[role=dialog]");
   const first = (frame && initialDialogControl(frame)) ?? open;
   if (!first) return true;
   // Its content took the focus itself; Base UI's default, the first button, would take it away again.
   if (open?.contains(document.activeElement)) return false;
-  first.focus({ preventScroll: true });
+  moveFocus(first, { preventScroll: true });
+  if (frame) placed.set(frame, first);
   return false;
 }
 
@@ -555,14 +608,16 @@ export interface DialogLayer {
   footerStart?: ReactNode | undefined;
 }
 
-export interface LayerDialogProps extends Omit<DialogProps, "title" | "description" | "children" | "toolbar" | "footer" | "footerStart" | "headerStart"> {
+export interface LayerDialogProps extends Omit<
+  DialogProps,
+  "title" | "description" | "children" | "toolbar" | "footer" | "footerStart" | "headerStart" | "submitLabel" | "blockedReason" | "tone"
+> {
   layers: DialogLayer[];
   layer?: number | undefined;
   onLayerChange?: ((layer: number) => void) | undefined;
 }
 
-const bodyOf = (el: HTMLElement | null | undefined) => el?.closest<HTMLElement>("[data-dialog-body]") ?? null;
-
+/** @deprecated The next minor release removes it: a StepDialog with `step` and without `counted` leads from a list to what was chosen. */
 export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function LayerDialog(
   { layers, layer, onLayerChange, anchor = KAESO_LAYER_DIALOG_DEFAULT_VARIANTS.anchor, ...props },
   ref,
@@ -571,28 +626,7 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
   const t = useUiText();
   const wanted = layer ?? inner;
   const index = wanted > 0 && wanted < layers.length ? wanted : 0;
-  const sections = useRef<(HTMLDivElement | null)[]>([]);
-  const enter = useTurn(index);
-  const focused = useRef<(HTMLElement | null)[]>([]);
-  const tops = useRef<number[]>([]);
-  const left = useRef(index);
-  const shown = useRef(index);
-  if (left.current !== index) {
-    tops.current[left.current] = bodyOf(sections.current[left.current])?.scrollTop ?? 0;
-    left.current = index;
-  }
-  useLayoutEffect(() => {
-    const from = shown.current;
-    shown.current = index;
-    if (from === index) return;
-    const back = index < from;
-    if (!back) focused.current[index] = null;
-    focused.current.length = index + 1;
-    const section = sections.current[index];
-    const body = bodyOf(section);
-    if (body) body.scrollTop = back ? (tops.current[index] ?? 0) : 0;
-    focusDialogSection(section, back ? focused.current[index] : null);
-  }, [index]);
+  const { enter, sections, remember } = usePages(index);
   const go = (i: number) => {
     if (props.busy) return;
     if (layer === undefined) setInner(i);
@@ -601,11 +635,14 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
   const stack = layers.slice(0, index + 1);
   const current = stack[index];
   if (!current) return null;
-  const remember = (i: number) => (e: FocusEvent<HTMLElement>) => {
-    if (e.target instanceof HTMLElement) focused.current[i] = e.target;
-  };
+  const slot = (of: (l: DialogLayer) => ReactNode) =>
+    pageSlot(
+      stack.map((l, i) => [i, of(l)]),
+      index,
+      remember,
+    );
   return (
-    <LayerSlots value={{ toolbar: !!current.toolbar, footerStart: !!current.footerStart }}>
+    <PageSlots value={{ toolbar: !!current.toolbar, footerStart: !!current.footerStart }}>
       <DialogPage value={index}>
         <Dialog
           ref={ref}
@@ -613,39 +650,9 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
           anchor={anchor}
           title={current.title}
           description={current.description}
-          toolbar={
-            stack.some((l) => l.toolbar)
-              ? stack.map((l, i) =>
-                  l.toolbar ? (
-                    <div key={i} hidden={i !== index} className="contents" onFocus={remember(i)}>
-                      {l.toolbar}
-                    </div>
-                  ) : null,
-                )
-              : undefined
-          }
-          footerStart={
-            stack.some((l) => l.footerStart)
-              ? stack.map((l, i) =>
-                  l.footerStart ? (
-                    <div key={i} hidden={i !== index} className="contents" onFocus={remember(i)}>
-                      {l.footerStart}
-                    </div>
-                  ) : null,
-                )
-              : undefined
-          }
-          footer={
-            current.footer
-              ? stack.map((l, i) =>
-                  l.footer ? (
-                    <div key={i} hidden={i !== index} className="contents" onFocus={remember(i)}>
-                      {l.footer}
-                    </div>
-                  ) : null,
-                )
-              : undefined
-          }
+          toolbar={slot((l) => l.toolbar)}
+          footerStart={slot((l) => l.footerStart)}
+          footer={current.footer ? slot((l) => l.footer) : undefined}
           headerStart={
             index > 0 ? (
               <Button
@@ -679,7 +686,7 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
           ))}
         </Dialog>
       </DialogPage>
-    </LayerSlots>
+    </PageSlots>
   );
 });
 LayerDialog.displayName = "LayerDialog";

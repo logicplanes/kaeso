@@ -1,85 +1,72 @@
 import { useState, type ReactNode } from "react";
-import { Menu, ProviderBadge, icons } from "@logicplanes/kaeso-ui";
+import { Button, Checkbox, CheckboxGroup, Field, Icon, Input, Menu, PageHeader, ProviderBadge, Select, icons } from "@logicplanes/kaeso-ui";
 import { FlowCanvas, type FlowCanvasNode } from "@logicplanes/kaeso-ui/flow-canvas";
 import { providerNames } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "FlowCanvas",
-  description: "An editable route drawn as a tree: conditions and splits branch downward, and each model's fallback hangs straight under it.",
+  description: "The way a request takes through Kaeso, drawn from top to bottom: to build it step by step, to follow a request on it, or just to show it.",
   group: "Requests and routes",
   entry: "flow-canvas",
   import: "FlowCanvas",
   barrel: false,
   keyboard: [
     ["Tab", "Reaches the route as one stop, on the selected step or the start"],
-    ["↑ ↓", "Moves to the step's parent or its first branch"],
+    ["↑ ↓", "Moves to the step above or to the first one below"],
     ["← →", "Moves between branches of one step"],
     ["Home, End", "Moves to the start or the last step"],
     ["Enter, Space", "Selects the step, or opens an open slot's menu"],
     ["Escape", "Clears the selection"],
-    ["Delete", "Asks to remove the step"],
+    ["Delete", "Removes the step; the focus goes to the one above"],
     ["Shift F10", "Opens the step's actions"],
-    ["+ − 0", "Zooms in, out, and fits the route to the view"],
+    ["+ − 0", "Zooms in, out, and shows the whole route"],
   ],
   a11y: [
     "The route is a named tree: each step is a tree item with its level and position among its branches, and the tree's description lists the keys.",
-    "Every connection is also written out for screen readers, such as “gpt-5 to claude-sonnet-4-5, Fallback” or “x-plan is paid to gpt-5, Then”.",
-    "A traced request is told in words too: each model on the path carries its try as a badge, and the steps off the path stay in the tree.",
-    "A step's status is a word, never a colour alone; a removed model also draws a red ring around its step.",
-    "A sent request's answer is a word on each step it tried, such as “529 Overloaded” or “200 OK”; the colours of its lines and rings repeat it, and the tree is marked busy while the request is on its way.",
-    "The + between steps is for the pointer; from the keyboard, a step's actions (Shift F10) carry the same choices.",
+    "Every connection is also written out for screen readers, such as “gpt-6.2-sol to claude-sonnet-5-6, Fallback” or “x-plan is paid to gpt-6.2-sol, Then”.",
+    "A step's status is a word, never a color alone: a removed model says so, a sent request's answer reads “529 Overloaded” or “200 OK”, and the tree is marked busy while the request is on its way.",
+    "The focus stays in the route: on a step just added, or on the one above a step just removed.",
+    "The buttons on the lines are for the pointer; from the keyboard, a step's actions (Shift F10) carry the same choices.",
+    "Read only, it is a figure with a name; where it is wider than its place it takes the focus, and the arrow keys scroll it.",
+  ],
+  instead: [
+    { when: "How long each part of one request took", use: "waterfall" },
+    { when: "Steps that someone goes through one after another", use: "step-dialog" },
+    { when: "How traffic or cost splits into shares", use: "share-bar" },
   ],
 };
 
 export const examples = [
-  {
-    id: "editor",
-    title: "Edit a route",
-    description: "Select a step, add a fallback in the open slot under a model, or insert a condition, a split or a model with the + between steps.",
-    fn: "Editor",
-    minHeight: 560,
-  },
-  {
-    id: "fallbacks",
-    title: "A fallback chain",
-    description: "Each fallback hangs under the model before it, in the order the models are tried.",
-    fn: "Fallbacks",
-    minHeight: 480,
-  },
-  {
-    id: "trace",
-    title: "A traced request",
-    description: "The path one request takes stays strong and each model on it says which try it is; the rest turns quieter.",
-    fn: "Traced",
-    minHeight: 560,
-  },
-  {
-    id: "sent",
-    title: "A request that fell back",
-    description: "Each line a sent request took takes the colour of the answer at its end: the model that failed in red, the one that answered in green.",
-    fn: "Sent",
-    minHeight: 560,
-  },
-  { id: "branches", title: "A condition with a split", fn: "Branches", minHeight: 560 },
-  { id: "removed", title: "A removed model", description: "A step whose model is gone says so in words, with a red ring.", fn: "Removed", minHeight: 420 },
+  { id: "editor", title: "Edit a route", fn: "Editor", minHeight: 480 },
   {
     id: "large",
     title: "A large route",
-    description: "Larger than its view, it fits itself once; drag, scroll or zoom to move around.",
+    description:
+      "The first view starts where the route does, at a size one can read. Drag or scroll to move around, or show all of it with the button at the foot.",
     fn: "Large",
-    minHeight: 560,
+    minHeight: 480,
   },
+];
+export const kinds = [
+  { name: "Only to look at", says: "in a text or a card, as high as the route is", fn: "Drawing", wide: true },
+  { name: "With one request's path", says: "to see before sending which steps it takes and which model is tried first", fn: "Traced", wide: true },
+  { name: "With its answers", says: "to see where a request failed and which model took over", fn: "Sent", wide: true },
+];
+export const conditions = [
+  { name: "A model that is gone", fn: "Removed" },
+  { name: "No model chosen yet", fn: "Unchosen" },
+  { name: "A request on its way", fn: "Busy" },
 ];
 
 type Step =
-  | { id: string; type: "model"; provider: string; model: string; fallback?: Step | undefined; removed?: boolean | undefined }
+  | { id: string; type: "model"; provider: string; model: string; fallback?: Step | undefined; status?: FlowCanvasNode["status"] }
   | { id: string; type: "condition"; rule: string; matched: Step; otherwise: Step }
   | { id: string; type: "split"; branches: { weight: number; step: Step }[] };
 
 let next = 100;
 type ModelStep = Extract<Step, { type: "model" }>;
-const fresh = (provider = "anthropic", model = "claude-haiku-4-5"): ModelStep => ({ id: `s${next++}`, type: "model", provider, model });
+const fresh = (provider = "anthropic", model = "claude-haiku-5-5"): ModelStep => ({ id: `s${next++}`, type: "model", provider, model });
 
 function toNode(step: Step): FlowCanvasNode {
   if (step.type === "model")
@@ -90,7 +77,7 @@ function toNode(step: Step): FlowCanvasNode {
       subtitle: providerNames[step.provider],
       leading: <ProviderBadge provider={step.provider} name={providerNames[step.provider]} size="sm" />,
       terminal: true,
-      ...(step.removed ? { status: { tone: "danger" as const, label: "Model removed" } } : {}),
+      status: step.status,
       children: [
         {
           id: `fallback:${step.id}`,
@@ -107,6 +94,7 @@ function toNode(step: Step): FlowCanvasNode {
       kind: "Condition",
       title: step.rule,
       subtitle: "1 rule",
+      leading: <Icon icon={icons.condition} size="sm" />,
       children: [
         { id: `then:${step.id}`, label: "Then", node: toNode(step.matched) },
         { id: `else:${step.id}`, label: "Else", node: toNode(step.otherwise) },
@@ -117,6 +105,7 @@ function toNode(step: Step): FlowCanvasNode {
     kind: "Split",
     title: "By caller",
     subtitle: `${step.branches.length} branches`,
+    leading: <Icon icon={icons.split} size="sm" />,
     children: step.branches.map((b, i) => ({ id: `branch:${step.id}:${i}`, label: `${b.weight}%`, node: toNode(b.step) })),
   };
 }
@@ -125,6 +114,7 @@ const startNode = (alias: string, step: Step): FlowCanvasNode => ({
   id: "start",
   kind: "Start",
   title: alias,
+  leading: <Icon icon={icons.alias} size="sm" />,
   children: [{ id: "root", node: toNode(step) }],
 });
 
@@ -132,14 +122,14 @@ const basic: Step = {
   id: "s1",
   type: "condition",
   rule: "x-plan is paid",
-  matched: { id: "s2", type: "model", provider: "anthropic", model: "claude-opus-4-1" },
-  otherwise: { id: "s3", type: "model", provider: "openai", model: "gpt-5-mini" },
+  matched: { id: "s2", type: "model", provider: "anthropic", model: "claude-opus-5-6" },
+  otherwise: { id: "s3", type: "model", provider: "openai", model: "gpt-6-luna" },
 };
 
 function edit(step: Step, edge: string, insert: boolean, kind: "model" | "condition" | "split"): Step {
   const wrap = (s: Step): Step =>
     kind === "model"
-      ? { ...fresh("openai", "gpt-5"), fallback: s }
+      ? { ...fresh("openai", "gpt-6.2-sol"), fallback: s }
       : kind === "condition"
         ? { id: `s${next++}`, type: "condition", rule: "Uses images", matched: s, otherwise: fresh() }
         : {
@@ -175,66 +165,124 @@ function remove(step: Step, id: string): Step {
   return { ...step, branches: step.branches.map((b) => ({ ...b, step: remove(b.step, id) })) };
 }
 
-function Frame({ children, height = "h-480" }: { children: ReactNode; height?: "h-400" | "h-480" }) {
-  return <div className={`${height} w-full overflow-hidden rounded-frame shadow-frame`}>{children}</div>;
+const support: Step = {
+  id: "t1",
+  type: "condition",
+  rule: "x-plan is enterprise",
+  matched: {
+    id: "t2",
+    type: "model",
+    provider: "anthropic",
+    model: "claude-sonnet-5-6",
+    fallback: { id: "t3", type: "model", provider: "openai", model: "gpt-6.2-sol" },
+  },
+  otherwise: {
+    id: "t4",
+    type: "split",
+    branches: [
+      { weight: 80, step: { id: "t5", type: "model", provider: "openai", model: "gpt-6-luna" } },
+      { weight: 20, step: { id: "t6", type: "model", provider: "anthropic", model: "claude-haiku-5-5" } },
+    ],
+  },
+};
+
+const find = (step: Step, id: string | null): Step | undefined => {
+  if (step.id === id) return step;
+  const below = step.type === "model" ? [step.fallback] : step.type === "condition" ? [step.matched, step.otherwise] : step.branches.map((b) => b.step);
+  return below.flatMap((s) => (s && find(s, id)) ?? [])[0];
+};
+
+function Settings({ step, onRemove }: { step: Step | undefined; onRemove: () => void }) {
+  if (!step)
+    return (
+      <FlowCanvas.Panel title="Alias" description="Apps send its name as model, and the route picks the model that answers.">
+        <Input label="Name" defaultValue="fast" />
+      </FlowCanvas.Panel>
+    );
+  const gone = <Button variant="ghost" size="sm" icon={icons.delete} aria-label="Remove step" onClick={onRemove} />;
+  if (step.type === "condition")
+    return (
+      <FlowCanvas.Panel title="Condition" description="Requests that match the rule take Then; every other request takes Else." actions={gone}>
+        <Input label="Rule" defaultValue={step.rule} />
+      </FlowCanvas.Panel>
+    );
+  if (step.type === "split")
+    return (
+      <FlowCanvas.Panel title="Split" description="Each caller stays on one branch." actions={gone}>
+        {step.branches.map((b, i) => (
+          <Input key={i} label={`Branch ${i + 1}`} defaultValue={`${b.weight}%`} />
+        ))}
+      </FlowCanvas.Panel>
+    );
+  return (
+    <FlowCanvas.Panel title="Model" actions={gone}>
+      <Select label="Model" defaultValue={step.model} options={[{ value: step.model, label: step.model }]} />
+      <Field label="Fall back when">
+        <CheckboxGroup aria-label="Fall back when" defaultValue={["unavailable", "limited"]}>
+          <Checkbox value="unavailable" label="The provider is unavailable" />
+          <Checkbox value="limited" label="A rate limit or budget is reached" />
+          <Checkbox value="unsupported" label="The model can't take the request" />
+        </CheckboxGroup>
+      </Field>
+    </FlowCanvas.Panel>
+  );
 }
 
 export function Editor() {
   const [route, setRoute] = useState<Step>(basic);
   const [selected, setSelected] = useState<string | null>("s2");
-  const add = (edge: string, insert: boolean) => (kind: "model" | "condition" | "split") => setRoute((r) => edit(r, edge, insert, kind));
+  const removeStep = (id: string) => {
+    setRoute((r) => remove(r, id));
+    setSelected(null);
+  };
   return (
-    <Frame>
+    <div className="flex h-480 w-full flex-col overflow-hidden rounded-frame bg-panel shadow-frame">
+      <PageHeader
+        title="fast"
+        start={<Button variant="ghost" size="sm" icon={icons.chevronLeft} aria-label="Back to aliases" />}
+        actions={
+          <Button variant="primary" size="sm">
+            Save
+          </Button>
+        }
+      />
       <FlowCanvas
         aria-label="Route of fast"
         root={startNode("fast", route)}
         selected={selected}
-        onSelect={setSelected}
-        onDelete={(id) => setRoute((r) => remove(r, id))}
-        addMenu={({ edge, insert }) => (
-          <>
-            <Menu.Item icon={icons.model} onClick={() => add(edge, insert)("model")}>
-              Model
+        onSelect={(id) => setSelected(id === "start" ? null : id)}
+        onDelete={removeStep}
+        addMenu={({ edge, insert }) =>
+          (["model", "condition", "split"] as const).map((kind) => (
+            <Menu.Item
+              key={kind}
+              icon={icons[kind]}
+              onClick={() => {
+                const added = `s${next}`;
+                setRoute((r) => edit(r, edge, insert, kind));
+                setSelected(added);
+              }}
+            >
+              {{ model: "Try a model", condition: "Branch on a condition", split: "Split the traffic" }[kind]}
             </Menu.Item>
-            <Menu.Item icon={icons.condition} onClick={() => add(edge, insert)("condition")}>
-              Condition
-            </Menu.Item>
-            <Menu.Item icon={icons.split} onClick={() => add(edge, insert)("split")}>
-              Split
-            </Menu.Item>
-          </>
-        )}
+          ))
+        }
         nodeActions={(id) =>
           id === "start" ? null : (
-            <Menu.Item icon={icons.delete} variant="danger" onClick={() => setRoute((r) => remove(r, id))}>
+            <Menu.Item icon={icons.delete} variant="danger" onClick={() => removeStep(id)}>
               Remove step
             </Menu.Item>
           )
         }
+        inspectorLabel="Step settings"
+        inspector={<Settings key={selected} step={find(route, selected)} onRemove={() => selected && removeStep(selected)} />}
       />
-    </Frame>
+    </div>
   );
 }
 
-export function Fallbacks() {
-  const chain: Step = {
-    id: "f1",
-    type: "model",
-    provider: "openai",
-    model: "gpt-5",
-    fallback: {
-      id: "f2",
-      type: "model",
-      provider: "anthropic",
-      model: "claude-sonnet-4-5",
-      fallback: { id: "f3", type: "model", provider: "groq", model: "llama-3.3-70b-versatile" },
-    },
-  };
-  return (
-    <Frame>
-      <FlowCanvas aria-label="Route of chat-default" root={startNode("chat-default", chain)} />
-    </Frame>
-  );
+export function Drawing() {
+  return <FlowCanvas readOnly background="plain" aria-label="Route of support" root={startNode("support", support)} />;
 }
 
 const tries = (node: FlowCanvasNode, order: Record<string, number>): FlowCanvasNode => ({
@@ -244,28 +292,13 @@ const tries = (node: FlowCanvasNode, order: Record<string, number>): FlowCanvasN
 });
 
 export function Traced() {
-  const route: Step = {
-    id: "t1",
-    type: "condition",
-    rule: "x-plan is enterprise",
-    matched: {
-      id: "t2",
-      type: "model",
-      provider: "anthropic",
-      model: "claude-sonnet-4-5",
-      fallback: { id: "t3", type: "model", provider: "openai", model: "gpt-5" },
-    },
-    otherwise: { id: "t4", type: "model", provider: "openai", model: "gpt-5-mini" },
-  };
   return (
-    <Frame>
-      <FlowCanvas
-        aria-label="Route of support"
-        root={tries(startNode("support", route), { t2: 1, t3: 2 })}
-        trace={["start", "t1", "t2", "t3"]}
-        background="plain"
-      />
-    </Frame>
+    <FlowCanvas
+      readOnly
+      aria-label="Path of a request through support"
+      root={tries(startNode("support", support), { t2: 1, t3: 2 })}
+      trace={["start", "t1", "t2", "t3"]}
+    />
   );
 }
 
@@ -284,76 +317,51 @@ const answered = (node: FlowCanvasNode, outcomes: Record<string, { tone: "succes
 });
 
 export function Sent() {
-  const route: Step = {
-    id: "s1",
-    type: "condition",
-    rule: "x-plan is enterprise",
-    matched: {
-      id: "s2",
-      type: "model",
-      provider: "anthropic",
-      model: "claude-sonnet-4-5",
-      fallback: { id: "s3", type: "model", provider: "openai", model: "gpt-5" },
-    },
-    otherwise: { id: "s4", type: "model", provider: "openai", model: "gpt-5-mini" },
-  };
   return (
-    <Frame>
-      <FlowCanvas
-        aria-label="Route of support"
-        root={answered(startNode("support", route), {
-          s2: { tone: "danger", label: "529 Overloaded" },
-          s3: { tone: "success", label: "200 OK" },
-        })}
-        trace={["start", "s1", "s2", "s3"]}
-        background="plain"
-      />
-    </Frame>
+    <FlowCanvas
+      readOnly
+      aria-label="Answers to a request through support"
+      root={answered(startNode("support", support), {
+        t2: { tone: "danger", label: "529 Overloaded" },
+        t3: { tone: "success", label: "200 OK" },
+      })}
+      trace={["start", "t1", "t2", "t3"]}
+    />
   );
 }
 
-export function Branches() {
-  const route: Step = {
-    id: "b1",
-    type: "condition",
-    rule: "Uses images",
-    matched: {
-      id: "b2",
-      type: "model",
-      provider: "anthropic",
-      model: "claude-sonnet-4-5",
-      fallback: { id: "b3", type: "model", provider: "openai", model: "gpt-5" },
-    },
-    otherwise: {
-      id: "b4",
-      type: "split",
-      branches: [
-        { weight: 90, step: { id: "b5", type: "model", provider: "openai", model: "gpt-5-mini" } },
-        { weight: 10, step: { id: "b6", type: "model", provider: "deepseek", model: "deepseek-chat" } },
-      ],
-    },
-  };
-  return (
-    <Frame>
-      <FlowCanvas aria-label="Route of support" root={startNode("support", route)} selected="b4" />
-    </Frame>
-  );
-}
+const one = (step: Partial<ModelStep>): FlowCanvasNode => startNode("legacy", { id: "r1", type: "model", provider: "openai", model: "gpt-4o", ...step });
 
 export function Removed() {
-  const route: Step = {
+  return <FlowCanvas readOnly background="plain" aria-label="Route of legacy" root={one({ status: { tone: "danger", label: "Model removed" } })} />;
+}
+export function Unchosen() {
+  const root = startNode("legacy", fresh());
+  const node: FlowCanvasNode = {
     id: "r1",
-    type: "model",
-    provider: "openai",
-    model: "gpt-4o",
-    removed: true,
-    fallback: { id: "r2", type: "model", provider: "openai", model: "gpt-5-mini" },
+    kind: "Model",
+    title: "No model yet",
+    leading: <Icon icon={icons.model} size="sm" />,
+    status: { tone: "warning", label: "Choose a model" },
   };
+  return <FlowCanvas readOnly background="plain" aria-label="Route of a new alias" root={{ ...root, title: "New alias", children: [{ id: "root", node }] }} />;
+}
+export function Busy() {
+  return <FlowCanvas readOnly background="plain" busy aria-label="A request on its way to gpt-4o" root={one({})} trace={["start", "r1"]} />;
+}
+export function Long() {
   return (
-    <Frame height="h-400">
-      <FlowCanvas aria-label="Route of legacy" root={startNode("legacy", route)} selected="r1" />
-    </Frame>
+    <FlowCanvas
+      readOnly
+      background="plain"
+      aria-label="Route to a model with a long name"
+      root={one({ provider: "groq", model: "llama-4-maverick-17b-128e-instruct" })}
+    />
   );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  return <div className="h-480 w-full overflow-hidden rounded-frame shadow-frame">{children}</div>;
 }
 
 export function Large() {
@@ -366,8 +374,8 @@ export function Large() {
     type: "condition",
     rule: "Input over 100,000 tokens",
     matched: chain("l2", [
-      ["anthropic", "claude-sonnet-4-5"],
-      ["openai", "gpt-5"],
+      ["anthropic", "claude-sonnet-5-6"],
+      ["openai", "gpt-6.2-sol"],
     ]),
     otherwise: {
       id: "l3",
@@ -376,8 +384,8 @@ export function Large() {
         {
           weight: 70,
           step: chain("l4", [
-            ["openai", "gpt-5-mini"],
-            ["anthropic", "claude-haiku-4-5"],
+            ["openai", "gpt-6-luna"],
+            ["anthropic", "claude-haiku-5-5"],
             ["groq", "llama-3.3-70b-versatile"],
           ]),
         },
@@ -405,84 +413,61 @@ export function Large() {
   );
 }
 
-const forced = (id: string, force: string | undefined, extra?: Partial<FlowCanvasNode>): FlowCanvasNode => ({
-  id: "start",
-  kind: "Start",
-  title: `${id}`,
-  children: [
-    {
-      id: "root",
-      node: {
-        id,
-        kind: "Model",
-        title: "claude-sonnet-4-5",
-        subtitle: "Anthropic",
-        leading: <ProviderBadge provider="anthropic" name="Anthropic" size="sm" />,
-        terminal: true,
-        ...(force ? { "data-force": force } : {}),
-        ...(id === "removed" ? { status: { tone: "danger" as const, label: "Model removed" } } : {}),
-        ...(id === "warning" ? { status: { tone: "warning" as const, label: "Unchecked" } } : {}),
-        children: [{ id: "fb", label: "Fallback", variant: "fallback", addLabel: "Add a fallback" }],
-        ...extra,
-      },
-    },
-  ],
-});
-
-const forcedTone = (id: string, status: { tone: "success" | "danger"; label: string }): FlowCanvasNode => {
-  const start = forced(id, undefined, { status });
-  return { ...start, children: start.children!.map((e) => ({ ...e, tone: status.tone })) };
-};
-
 export function States() {
   const menu = () => <Menu.Item onClick={() => undefined}>Model</Menu.Item>;
+  const state = (title: string, force: string | undefined, extra?: { selected?: string; status?: FlowCanvasNode["status"] }) => {
+    const root = one({ status: extra?.status });
+    const [edge] = root.children!;
+    return (
+      <StateSection key={title} title={title}>
+        <div className="h-320 w-full overflow-hidden rounded-frame shadow-frame">
+          <FlowCanvas
+            aria-label={title}
+            root={{ ...root, children: [{ ...edge!, node: { ...edge!.node!, "data-force": force } }] }}
+            addMenu={menu}
+            nodeActions={(id) => (id === "start" ? null : <Menu.Item>Remove step</Menu.Item>)}
+            onSelect={() => undefined}
+            selected={extra?.selected}
+          />
+        </div>
+      </StateSection>
+    );
+  };
   return (
     <>
-      {(
-        [
-          ["Rest", "rest", undefined],
-          ["Hover", "hover", "hover"],
-          ["Focus", "focus", "focus"],
-          ["Selected", "selected", "selected"],
-          ["Model removed", "removed", undefined],
-          ["Needs a check", "warning", undefined],
-        ] as const
-      ).map(([title, id, force]) => (
-        <StateSection key={id} title={title}>
-          <Frame height="h-400">
-            <FlowCanvas aria-label={`${title} step`} root={forced(id, force)} addMenu={menu} />
-          </Frame>
-        </StateSection>
-      ))}
-      <StateSection title="Traced: the path stays strong, each try has a badge, the rest turns quieter">
-        <Frame height="h-400">
-          <FlowCanvas aria-label="Traced step" root={forced("traced", undefined, { badge: "Try 1" })} trace={["start", "traced"]} />
-        </Frame>
+      {state("Rest", undefined)}
+      {state("Hover", "hover")}
+      {state("Pressed", "pressed")}
+      {state("Focus", "focus")}
+      {state("Selected", undefined, { selected: "r1" })}
+      {state("Selected, its model removed", undefined, { selected: "r1", status: { tone: "danger", label: "Model removed" } })}
+      <StateSection title="Nothing added yet">
+        <div className="h-320 w-full overflow-hidden rounded-frame shadow-frame">
+          <FlowCanvas
+            aria-label="Route of a new alias"
+            root={{ id: "start", kind: "Start", title: "New alias", children: [{ id: "root", label: "First step", addLabel: "Add the first step" }] }}
+            addMenu={menu}
+          />
+        </div>
       </StateSection>
-      <StateSection title="Tried and answered: a green ring, the status in words and a green line">
-        <Frame height="h-400">
-          <FlowCanvas aria-label="Answered step" root={forcedTone("answered", { tone: "success", label: "200 OK" })} trace={["start", "answered"]} />
-        </Frame>
+      <StateSection title="One request's path">
+        <Traced />
       </StateSection>
-      <StateSection title="Tried and failed: a red ring, the status in words and a red line">
-        <Frame height="h-400">
-          <FlowCanvas aria-label="Failed step" root={forcedTone("failed", { tone: "danger", label: "503 Unavailable" })} trace={["start", "failed"]} />
-        </Frame>
+      <StateSection title="Its answers">
+        <Sent />
       </StateSection>
-      <StateSection title="On its way: the path's lines run until the request answers">
-        <Frame height="h-400">
-          <FlowCanvas aria-label="Step a request is on its way to" root={forced("busy", undefined)} trace={["start", "busy"]} busy />
-        </Frame>
+      <StateSection title="Narrower than the route: it scrolls sideways with a fade and takes focus">
+        <div className="w-400 max-w-full">
+          <Drawing />
+        </div>
       </StateSection>
-      <StateSection title="Off a traced path">
-        <Frame height="h-400">
-          <FlowCanvas aria-label="Step off the path" root={forced("off-path", undefined)} trace={["start"]} />
-        </Frame>
-      </StateSection>
-      <StateSection title="Read only: no open slots and no + between steps">
-        <Frame height="h-400">
-          <FlowCanvas aria-label="Read-only step" root={forced("read-only", undefined)} background="plain" />
-        </Frame>
+      <StateSection title="Alone">
+        <div className="grid gap-40 sm:grid-cols-2">
+          <Removed />
+          <Unchosen />
+          <Busy />
+          <Long />
+        </div>
       </StateSection>
     </>
   );

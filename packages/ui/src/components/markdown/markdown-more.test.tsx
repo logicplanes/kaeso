@@ -41,6 +41,7 @@ describe("markdown helpers", () => {
     expect(previewMarkdown("First paragraph here.\n\nSecond paragraph that runs long.", 30)).toBe("First paragraph here.");
     expect(previewMarkdown("Line one is here\nline two goes on and on", 30)).toBe("Line one is here");
     expect(previewMarkdown("words that keep going without any breaks at all", 20)).toBe("words that keep…");
+    expect(previewMarkdown("One sentence, and two words more.\n\nThe next paragraph.", 28)).toBe("One sentence, and two words more.");
     expect(previewMarkdown("abcdefghijklmnopqrstuvwxyz", 10)).toBe("abcdefghij…");
   });
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertDialog, Button, Checkbox, Collapsible, Dialog, Input, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Checkbox, Collapsible, Dialog, Input, NumberInput, Select, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { PromptRole, PromptVersionCreate, PromptVersionView, PromptView } from "~/api/generated/types";
@@ -58,7 +58,7 @@ export const draftOf = (v: PromptVersionView): Draft => ({
   production: v.labels.includes("production"),
 });
 
-const number = (s: string) => (s.trim() === "" ? undefined : Number(s.replace(",", ".")));
+const number = (s: string) => (s.trim() === "" ? undefined : Number(s));
 
 export function versionBody(d: Draft): PromptVersionCreate {
   const used = d.messages.flatMap((m) => placeholders(m.content));
@@ -133,6 +133,7 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
               value={m.content}
               onChange={(e) => message(i, { content: e.target.value })}
               placeholder={t("project.prompts.messagePlaceholder", "Text; write variables as {{name}}")}
+              maxRows={16}
               error={err(`messages[${i}].content`)}
             />
           </div>
@@ -146,7 +147,7 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
       </div>
       {used.length > 0 && (
         <div className="flex flex-col gap-16">
-          <Text variant="caption" tone="tertiary">
+          <Text as="h3" variant="body-lg" weight="semibold">
             {t("project.prompts.variables", "Variables")}
           </Text>
           {used.map((name, i) => (
@@ -178,18 +179,26 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
             onValueChange={(v) => set({ ...draft, effort: v })}
             error={err("settings.reasoning_effort")}
           />
-          <Input
+          <NumberInput
+            loneMark="decimal"
             label={t("project.prompts.temperature", "Temperature")}
-            inputMode="decimal"
+            hideStepper
+            align="start"
+            min="0"
+            step="0.1"
             value={draft.temperature}
-            onChange={(e) => set({ ...draft, temperature: e.target.value })}
+            onValueChange={(temperature) => set({ ...draft, temperature })}
             error={err("settings.temperature")}
           />
-          <Input
+          <NumberInput
             label={t("project.prompts.maxTokens", "Maximum output tokens")}
-            inputMode="numeric"
+            integer
+            hideStepper
+            align="start"
+            min="0"
+            step="1000"
             value={draft.maxTokens}
-            onChange={(e) => set({ ...draft, maxTokens: e.target.value })}
+            onValueChange={(maxTokens) => set({ ...draft, maxTokens })}
             error={err("settings.max_output_tokens")}
           />
         </div>
@@ -246,23 +255,9 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
       description={
         <CodeText text={t("project.prompts.addHint", "Apps name it in a header or in the Responses `prompt` field; its first version starts here.")} />
       }
-      onSubmit={() => !reason && create.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {t("project.prompts.create", "Create prompt")}
-          </Button>
-        </>
-      }
+      onSubmit={() => create.mutate()}
+      submitLabel={t("project.prompts.create", "Create prompt")}
+      blockedReason={reason}
     >
       <div className="flex flex-col gap-16">
         <Input
@@ -337,23 +332,9 @@ export function NewVersionDialog({
             })
           : tRich("project.prompts.newVersionHint", "A change to {name} is its next version; versions never change.", { name: <Named>{prompt.name}</Named> })
       }
-      onSubmit={() => !reason && create.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button
-            variant="primary"
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {t("project.prompts.addVersion", "Add version")}
-          </Button>
-        </>
-      }
+      onSubmit={() => create.mutate()}
+      submitLabel={t("project.prompts.addVersion", "Add version")}
+      blockedReason={reason}
     >
       <VersionFields draft={draft} set={setDraft} error={create.error} at="" />
     </Dialog>
@@ -401,17 +382,9 @@ export function LabelDialog({
       size="sm"
       title={t("project.prompts.labelTitle", "Label {version}", { version: versionName(version) })}
       description={t("project.prompts.labelHint", "Requests that name the label get this version from then on; a label on another version moves here.")}
-      onSubmit={() => !reason && move.mutate()}
-      footer={
-        <>
-          <Dialog.Close>
-            <Button>{common.cancel()}</Button>
-          </Dialog.Close>
-          <Button variant="primary" disabled={!!reason} {...(reason ? { disabledReason: reason } : {})} loading={move.isPending} onClick={() => move.mutate()}>
-            {t("project.prompts.setLabel", "Set label")}
-          </Button>
-        </>
-      }
+      onSubmit={() => move.mutate()}
+      submitLabel={t("project.prompts.setLabel", "Set label")}
+      blockedReason={reason}
     >
       <Input
         label={t("project.prompts.label", "Label")}

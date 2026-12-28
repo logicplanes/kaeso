@@ -1,4 +1,4 @@
-import { Select, SettingsRow } from "@logicplanes/kaeso-ui";
+import { SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectListKey, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
@@ -6,6 +6,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { HintAndReason } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
+import { SavedSelect } from "~/kaeso/saved-select";
 
 /** How many times a step tries its model again, as people read it: never, once, twice or 3 times. */
 export const retriesLabel = (count: number): string =>
@@ -37,17 +38,15 @@ export function RetriesRow({
       title={t("project.retries.title", "Retries")}
       description={<HintAndReason hint={t("project.retries.tryAgainHint", "After a dropped connection, a 5xx or an overload.")} reason={locked} />}
       control={
-        <div className="sm:w-160">
-          <Select
-            aria-label={t("project.retries.title", "Retries")}
-            size="sm"
-            fullWidth
-            value={String(retries)}
-            disabled={!!locked || save.isPending}
-            onValueChange={(v) => save.mutate(Number(v))}
-            options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: retriesLabel(n) }))}
-          />
-        </div>
+        <SavedSelect
+          aria-label={t("project.retries.title", "Retries")}
+          size="sm"
+          fullWidth
+          value={String(retries)}
+          disabled={!!locked}
+          save={(v) => save.mutateAsync(Number(v))}
+          options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: retriesLabel(n) }))}
+        />
       }
     />
   );

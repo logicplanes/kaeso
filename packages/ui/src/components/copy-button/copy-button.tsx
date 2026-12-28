@@ -108,13 +108,7 @@ const CopyField = forwardRef<HTMLDivElement, Omit<CopyButtonProps, "display">>(f
       className={cn("inline-flex min-w-0 max-w-full items-center gap-8", KAESO_COPY_BUTTON_VARIANTS.display.field.classes, FIELD_SIZE[size], className)}
       {...props}
     >
-      {cut ? (
-        <Tooltip content={value} shape="multiline">
-          {shown}
-        </Tooltip>
-      ) : (
-        shown
-      )}
+      {cut ? <Tooltip content={value}>{shown}</Tooltip> : shown}
       <CopyCircle value={value} label={label} size={FIELD_CIRCLE[size]} {...(onCopy ? { onCopy } : {})} />
     </div>
   );
@@ -185,12 +179,7 @@ const InlineCopy = forwardRef<HTMLButtonElement, Omit<CopyButtonProps, "display"
   const t = useUiText();
   const done = t("copyButton.copied", "Copied");
   return (
-    <Tooltip
-      content={copied ? done : cut ? value : (label ?? t("copyButton.copy", "Copy"))}
-      shape={cut && !copied ? "multiline" : "pill"}
-      open={copied || hover}
-      onOpenChange={setHover}
-    >
+    <Tooltip content={copied ? done : cut ? value : (label ?? t("copyButton.copy", "Copy"))} open={copied || hover} onOpenChange={setHover}>
       <button
         ref={buttonRef}
         type="button"

@@ -79,8 +79,8 @@ export function rotationSteps(c: RotationChoices, name: string, maxDays: number 
 }
 
 export function rotatedHint(grace: Grace): string {
-  if (grace === "0") return t("kaeso.rotateKey.rotatedNow", "Copy the new key now: it's shown once, and the old key has stopped working.");
-  if (grace === "1") return t("kaeso.rotateKey.rotatedHour", "Copy the new key now: it's shown once, and the old key stops in 1 hour.");
-  if (grace === "24") return t("kaeso.rotateKey.rotatedDay", "Copy the new key now: it's shown once, and the old key stops in 24 hours.");
-  return t("kaeso.rotateKey.rotatedWeek", "Copy the new key now: it's shown once, and the old key stops in 7 days.");
+  if (grace === "0") return t("kaeso.rotateKey.rotatedNow", "The old key has stopped working.");
+  if (grace === "1") return t("kaeso.rotateKey.rotatedHour", "The old key stops in 1 hour.");
+  if (grace === "24") return t("kaeso.rotateKey.rotatedDay", "The old key stops in 24 hours.");
+  return t("kaeso.rotateKey.rotatedWeek", "The old key stops in 7 days.");
 }

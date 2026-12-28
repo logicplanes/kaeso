@@ -39,7 +39,7 @@ export const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string
           className,
         )}
       >
-        <Icon icon={icons.sidebar} size="sm" />
+        <Icon icon={sheet && !sheet.peek ? icons.close : icons.sidebar} size="sm" />
       </button>
     </Tooltip>
   );

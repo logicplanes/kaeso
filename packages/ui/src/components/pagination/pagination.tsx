@@ -1,7 +1,8 @@
-import { forwardRef, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
+import { forwardRef } from "react";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
+import { LoadMore } from "../data-table/more-rows.js";
 import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_PAGINATION_VARIANTS = {
@@ -51,6 +52,7 @@ function soft(blocked: boolean, run: (() => void) | undefined) {
   };
 }
 
+/** @deprecated The next minor release removes it; `hasMore` and `onLoadMore` on `DataTable` or `List` show Load more under their rows. */
 export const Pagination = forwardRef<HTMLElement, PaginationProps>(function Pagination(
   { variant = "load-more", hasMore, hasPrevious, loading, onLoadMore, onNext, onPrevious, page = 1, pageCount = 1, onPageChange, className },
   ref,
@@ -61,7 +63,7 @@ export const Pagination = forwardRef<HTMLElement, PaginationProps>(function Pagi
   const next = t("pagination.next", "Next page");
 
   if (variant === "load-more") {
-    return <LoadMore ref={ref} label={label} hasMore={!!hasMore} loading={loading} onLoadMore={onLoadMore} className={className} />;
+    return <LoadMore ref={ref} hasMore={hasMore} loading={loading} onLoadMore={onLoadMore} className={className} />;
   }
   if (variant === "cursor") {
     if (!hasMore && !hasPrevious) return null;
@@ -107,42 +109,3 @@ export const Pagination = forwardRef<HTMLElement, PaginationProps>(function Pagi
   );
 });
 Pagination.displayName = "Pagination";
-
-const LoadMore = forwardRef<
-  HTMLElement,
-  { label: string; hasMore: boolean; loading: boolean | undefined; onLoadMore: (() => void) | undefined; className: string | undefined }
->(function PaginationLoadMore({ label, hasMore, loading, onLoadMore, className }, ref) {
-  const t = useUiText();
-  const loadMore = t("pagination.loadMore", "Load more");
-  const [inside, setInside] = useState(false);
-  const [ended, setEnded] = useState(false);
-  const caption = useRef<HTMLParagraphElement>(null);
-  if (hasMore && ended) setEnded(false);
-  if (!hasMore && inside && !ended) setEnded(true);
-  useLayoutEffect(() => {
-    if (ended) caption.current?.focus();
-  }, [ended]);
-  if (!hasMore && !ended) return null;
-  return (
-    <nav
-      ref={ref}
-      aria-label={label}
-      className={cn("flex items-center justify-center gap-12 py-12", className)}
-      onFocus={() => setInside(true)}
-      onBlur={(e: FocusEvent<HTMLElement>) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setInside(false);
-      }}
-    >
-      {hasMore ? (
-        <Button variant="secondary" size="sm" loading={loading} onClick={onLoadMore} reserveLabels={[loadMore]}>
-          {loadMore}
-        </Button>
-      ) : (
-        <p ref={caption} tabIndex={-1} className="flex h-32 items-center text-small text-fg-secondary outline-none">
-          {t("pagination.allShown", "All rows shown")}
-        </p>
-      )}
-    </nav>
-  );
-});
-LoadMore.displayName = "Pagination.LoadMore";

@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AppFrame } from "../app-frame/app-frame.js";
 import { PageHeader } from "./page-header.js";
 import { Tabs } from "../tabs/tabs.js";
 import { readFileSync } from "node:fs";
@@ -48,7 +51,7 @@ describe("PageHeader", () => {
       />,
     );
     const slot = screen.getByRole("tablist").closest(".tabs-room");
-    expect(slot).toHaveClass("ml-8", "flex-1");
+    expect(slot).toHaveClass("ml-8");
     expect(screen.getByRole("banner")).toHaveClass("px-gutter");
   });
 
@@ -67,13 +70,57 @@ describe("PageHeader", () => {
         }
       />,
     );
-    // The tabs start at no width beside the title, so only the room the title leaves is theirs; a title gives way only once
-    // they're down to 14% of the header, from 56px in a small one to 160px in a wide one, so a page's name is never cut short for a tab.
+    // How the two share the room is the browser's to say: the site's layout test measures it.
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.className).not.toMatch(/shrink-/);
-    expect(screen.getByRole("tablist").closest(".tabs-room")).toHaveClass("flex-1");
-    // The box around a back button and the title steps aside, so the back button never shrinks under the tabs.
-    expect(heading.parentElement).toHaveClass("beside:contents");
+    expect(screen.getByRole("tablist").closest(".tabs-room")).not.toBeNull();
+    // Without a box around the title, what stands before it never shrinks under the tabs.
+    expect(heading.parentElement).toBe(screen.getByRole("banner"));
+  });
+});
+
+describe("PageHeader's way back", () => {
+  it("stands before the title and leads where its name says", () => {
+    render(<PageHeader start={<AppFrame.BackButton label="API keys" href="/keys" />} title="Tokens" />);
+    const back = screen.getByRole("link", { name: "API keys" });
+    expect(back).toHaveAttribute("href", "/keys");
+    expect(back.compareDocumentPosition(screen.getByRole("heading", { name: "Tokens" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // The button that brings a collapsed sidebar back stands before it.
+    expect(back.previousElementSibling).toHaveAttribute("data-sidebar-expand");
+  });
+
+  it("takes the menu button's place on a phone", async () => {
+    phone();
+    const leave = vi.fn();
+    render(<PageHeader start={<AppFrame.BackButton label="Back to aliases" onClick={leave} />} title="support" />);
+    expect(screen.queryByRole("button", { name: "Open navigation" })).toBeNull();
+    const back = screen.getByRole("button", { name: "Back to aliases" });
+    expect(back).toHaveAttribute("data-leads-back");
+    await userEvent.click(back);
+    expect(leave).toHaveBeenCalledOnce();
+  });
+});
+
+describe("AppFrame.BackButton", () => {
+  it("leaves the keyboard's place to the menu button of the page it leads to", async () => {
+    phone();
+    function App() {
+      const [inner, setInner] = useState(true);
+      return (
+        <AppFrame sidebar={null}>
+          {inner ? (
+            <PageHeader key="inner" start={<AppFrame.BackButton label="API keys" onClick={() => setInner(false)} />} title="Tokens" />
+          ) : (
+            <PageHeader key="outer" start={<AppFrame.MenuButton />} title="API keys" />
+          )}
+        </AppFrame>
+      );
+    }
+    render(<App />);
+    screen.getByRole("button", { name: "API keys" }).focus();
+    await userEvent.keyboard("{Enter}");
+    const bar = screen.getByRole("heading", { name: "API keys" }).closest<HTMLElement>("[data-page-bar]")!;
+    expect(within(bar).getByRole("button", { name: "Open navigation" })).toHaveFocus();
   });
 });
 
@@ -100,7 +147,7 @@ describe("PageHeader in a small window", () => {
     expect(bar().firstElementChild).toBe(screen.getByRole("button", { name: "Back to aliases" }));
     expect(bar()).toContainElement(screen.getByRole("button", { name: "Save" }));
     const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
-    expect(css).toMatch(/@utility page-head \{\s+@apply h-52 min-h-48 [^}]*@variant bar \{\s+height: auto;/);
+    expect(css).toMatch(/@utility page-head \{\s+@apply h-52 min-h-48 [^@]*@variant bar \{\s+height: auto;/);
   });
 
   it("leaves the place to the sidebar beside a wide window's page", () => {

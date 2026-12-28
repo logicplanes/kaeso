@@ -327,6 +327,9 @@ describe("AppSidebar's rail and panel", () => {
       expect(panel()).toHaveTextContent("Its settings");
       expect(panelWidth()).toBe(248);
       expect(within(nav()).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "true");
+      // Whose pages these are is marked as under the pointer; where the page is, one step more.
+      expect(within(nav()).getByRole("link", { name: "Settings" })).toHaveClass("bg-fill-2");
+      expect(within(nav()).getByRole("link", { name: "Home" })).toHaveClass("bg-fill-3");
       send(within(nav()).getByRole("link", { name: "Home" }), "pointermove");
       act(() => vi.advanceTimersByTime(130));
       expect(panel()).toHaveTextContent("Northwind Labs");
@@ -736,7 +739,7 @@ describe("AppSidebar's title", () => {
   it("holds the name's room while it loads, and says so in the list while its places do", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<AppSidebar.Title>{undefined}</AppSidebar.Title>);
-    expect(document.querySelector(".rounded-pill")).not.toBeNull();
+    expect(document.querySelector(".animate-skeleton")).not.toBeNull();
     rerender(<Project picked={() => undefined} />);
     await user.click(screen.getByRole("button", { name: "Checkout assistant" }));
     expect(await screen.findByRole("listbox", { name: "Switch project" })).toHaveAttribute("aria-busy", "true");

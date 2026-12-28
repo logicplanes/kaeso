@@ -13,13 +13,12 @@ test("an identity provider is connected, and a new person signs in through it", 
   await stepTo(dialog, dialog.getByLabel("Client id"));
   await dialog.getByLabel("Client id").fill("kaeso-console");
   await dialog.getByLabel("Client secret").fill("idp-client-secret");
-  const domains = dialog.getByRole("combobox", { name: "Email domains" });
+  const domains = dialog.getByRole("textbox", { name: "Email domains" });
   await stepTo(dialog, domains);
   await domains.click();
   await domains.fill("example.com");
-  await expect(page.getByRole("option", { name: "Add “example.com”" })).toBeVisible();
   await domains.press("Enter");
-  await expect(dialog.getByText("example.com", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Change example.com" })).toBeVisible();
   await stepTo(dialog, dialog.getByRole("combobox", { name: "People without an invitation" }));
   await dialog.getByRole("combobox", { name: "People without an invitation" }).click();
   await page.getByRole("option", { name: /Join as Member/ }).click();

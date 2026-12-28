@@ -99,7 +99,7 @@ function Scene() {
               title: k.name,
               subtitle: <span className="text-small mono">{k.redacted}</span>,
               leading: <Avatar name={k.owner} size={20} decorative />,
-              meta: <Status tone={k.state === "active" ? "success" : "neutral"}>{words[k.state]}</Status>,
+              meta: <Status tone="neutral">{words[k.state]}</Status>,
               date: used(k),
             }))}
             empty={<Empty size="sm" title={t("No keys match")} />}
@@ -189,7 +189,7 @@ function KeyDetails({ row, t, used, words, onClose, onSwitch }: KeyDetailsProps)
       <KeyValue
         items={[
           { label: t("Key"), value: shown.redacted, mono: true },
-          { label: t("Status"), value: <Status tone={shown.state === "active" ? "success" : "neutral"}>{words[shown.state]}</Status> },
+          { label: t("Status"), value: <Status tone="neutral">{words[shown.state]}</Status> },
           { label: t("Last used"), value: used(shown) },
         ]}
       />

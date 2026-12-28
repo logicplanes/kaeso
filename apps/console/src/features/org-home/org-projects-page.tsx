@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, Empty, FilterRow, List, Input, Select, Sparkline, Text, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, Empty, List, Select, Sparkline, Text, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { orgUsageQuery } from "~/api/queries/usage";
@@ -142,33 +142,31 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
         padding="list"
         top={
           !bare && (
-            <FilterRow>
-              <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
-                <Input
-                  type="search"
-                  size="sm"
-                  aria-label={t("orgHome.searchProjects", "Search projects")}
-                  placeholder={t("orgHome.projectName", "Project name")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onClear={() => setQuery("")}
-                />
-              </div>
-              {seesUsage && (
-                <Select
-                  aria-label={t("orgHome.sort", "Sort")}
-                  size="sm"
-                  icon={icons.sort}
-                  value={sort ?? "name"}
-                  onValueChange={setSort}
-                  options={[
-                    { value: "name", label: t("orgHome.sortName", "Name") },
-                    { value: "requests", label: t("orgHome.sortRequests", "Most requests") },
-                    ...(seesCost ? [{ value: "cost", label: t("orgHome.sortCost", "Highest cost") }] : []),
-                  ]}
-                />
-              )}
-            </FilterRow>
+            <Toolbar
+              end={
+                seesUsage && (
+                  <Select
+                    aria-label={t("orgHome.sort", "Sort")}
+                    size="sm"
+                    icon={icons.sort}
+                    value={sort ?? "name"}
+                    onValueChange={setSort}
+                    options={[
+                      { value: "name", label: t("orgHome.sortName", "Name") },
+                      { value: "requests", label: t("orgHome.sortRequests", "Most requests") },
+                      ...(seesCost ? [{ value: "cost", label: t("orgHome.sortCost", "Highest cost") }] : []),
+                    ]}
+                  />
+                )
+              }
+            >
+              <Toolbar.Search
+                aria-label={t("orgHome.searchProjects", "Search projects")}
+                placeholder={t("orgHome.projectName", "Project name")}
+                value={query}
+                onValueChange={setQuery}
+              />
+            </Toolbar>
           )
         }
       >
@@ -184,7 +182,11 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
                 <Empty
                   title={t("orgHome.noProjectsMatch", "No projects match “{query}”", { query: query.trim() })}
                   description={t("orgHome.searchAnotherProject", "Search by another project name.")}
-                  actions={<Button onClick={() => setQuery("")}>{t("orgHome.clearSearch", "Clear search")}</Button>}
+                  actions={
+                    <Button size="sm" onClick={() => setQuery("")}>
+                      {t("orgHome.clearSearch", "Clear search")}
+                    </Button>
+                  }
                 />
               ) : scope === "archived" ? (
                 <Empty
@@ -201,7 +203,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
                   }
                   actions={
                     canCreate ? (
-                      <Button variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+                      <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
                         {t("orgHome.createProject", "Create project")}
                       </Button>
                     ) : null

@@ -88,7 +88,7 @@ describe("CommandPalette", () => {
     expect(option.parentElement).toHaveStyle({ height: "52px" });
     const marked = [...option.querySelectorAll("[data-found]")].map((m) => m.textContent);
     expect(marked).toEqual(["Rate", "limit", "rate", "limit"]);
-    expect(screen.getByRole("option", { name: "Budgets" }).parentElement).toHaveStyle({ height: "34px" });
+    expect(screen.getByRole("option", { name: "Budgets" }).parentElement).toHaveStyle({ height: "32px" });
   });
 
   it("shows the items as given, in their order, when it doesn't filter: the caller ranks them", () => {

@@ -15,7 +15,7 @@ describe("small parts", () => {
   it("label, heading, timeline, scroll area and skeletons", () => {
     render(
       <>
-        <Label htmlFor="x" optional size="sm">
+        <Label htmlFor="x" optional>
           Name
         </Label>
         <Heading size="display" level={1} balance>
@@ -39,7 +39,7 @@ describe("small parts", () => {
         <Skeleton lines={1} data-testid="one" />
       </>,
     );
-    expect(screen.getByText("Name")).toHaveTextContent("Optional");
+    expect(screen.getByText("Name").closest("label")).toHaveTextContent("Optional");
     expect(screen.getByRole("heading", { level: 1, name: "Kaeso" })).toHaveClass("text-balance");
     expect(screen.getByRole("heading", { name: "Default level" }).tagName).toMatch(/^H\d$/);
     expect(screen.getByText("09:00")).toHaveAttribute("dateTime", "2026-10-15T09:00:00Z");

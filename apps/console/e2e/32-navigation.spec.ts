@@ -234,7 +234,7 @@ test("Back and Forward return a page to where it was scrolled, and a new page op
   await expect(heading(page, "Overview")).toBeVisible();
   // Before its answers are in, the overview is only as tall as its skeleton, and leaving it cancels them, so Back would
   // draw it loading again and the place scrolled to would be past its end.
-  await expect(page.getByRole("list", { name: "Latest requests" }).getByRole("button").first()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Latest requests" }).getByRole("link").first()).toBeVisible();
   await settled(page);
   const body = page.locator("main [data-frame-body]");
   const top = () => body.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);
@@ -641,10 +641,16 @@ test("on a phone, the menu is whole in the frame after the tap and gone in the o
     else held.push(route);
   });
   await atRest(phone);
-  for (const frame of await framesOf(() => menu.getByRole("link", { name: "Webhooks" }).tap())) expect(frame).toMatchObject({ ...still("gone"), name: "Webhooks" });
+  for (const frame of await framesOf(() => menu.getByRole("link", { name: "Webhooks" }).tap()))
+    expect(frame).toMatchObject({ ...still("gone"), name: "Webhooks" });
   released = true;
   await Promise.all(held.map((route) => route.continue()));
-  await expect(phone.getByRole("main").getByRole("button", { name: /webhook/i }).first()).toBeVisible();
+  await expect(
+    phone
+      .getByRole("main")
+      .getByRole("button", { name: /webhook/i })
+      .first(),
+  ).toBeVisible();
   await phone.context().close();
 });
 

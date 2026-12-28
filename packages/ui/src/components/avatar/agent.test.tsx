@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { LocaleContext } from "../../i18n/context.js";
 import de from "../../i18n/locales/de.js";
@@ -41,8 +42,8 @@ describe("an Avatar with an agent", () => {
   it("names the person and the agent that acted for them", () => {
     render(<Avatar name="Ada Okafor" agent={{ name: "Release helper", model: "claude" }} />);
     const picture = screen.getByRole("img", { name: "Ada Okafor via Release helper (Claude)" });
-    expect(picture).toHaveTextContent("AO");
-    expect(glyphOf(picture.querySelector<HTMLElement>("[data-agent-badge]") as HTMLElement)).toBeTruthy();
+    expect(picture).toHaveTextContent(/^A$/);
+    expect(picture.querySelector("svg[data-agent-badge]")).toBeInTheDocument();
     expect(screen.getAllByRole("img")).toHaveLength(1);
   });
 
@@ -50,9 +51,8 @@ describe("an Avatar with an agent", () => {
     for (const size of [20, 24, 28, 32, 40] as const) {
       const { container, unmount } = render(<Avatar name="Ada Okafor" agent={{ name: "Release helper", model: "claude" }} size={size} />);
       const badge = container.querySelector("[data-agent-badge]");
-      expect(badge?.className).toMatch(/\bright-0\b/);
-      expect(badge?.className).toMatch(/\bbottom-0\b/);
-      expect(badge?.className).not.toMatch(/-right-|-bottom-/);
+      expect(badge).toHaveClass("end-0", "bottom-0");
+      expect(badge?.getAttribute("class")).not.toMatch(/-end-|-bottom-/);
       unmount();
     }
   });
@@ -121,13 +121,24 @@ describe("modelName", () => {
 });
 
 describe("an Avatar with an agent, legibility", () => {
-  it("draws a round badge of about 40% that a gap separates from the face on any surface, and says who acted in a tooltip too", () => {
+  it("draws the agent's head at half the face, parted from it by a gap on any surface and at its end in both directions", () => {
     const { container } = render(<Avatar name="Ada Okafor" agent={{ name: "Release helper", model: "claude" }} size={24} />);
-    const badge = container.querySelector("[data-agent-badge]")!;
-    expect(badge).toHaveClass("size-10", "rounded-pill");
+    expect(container.querySelector("[data-agent-badge]")).toHaveClass("size-12", "end-0");
     const face = container.querySelector<HTMLElement>(".cutout")!;
     expect(face.style.getPropertyValue("--k-cut-r")).toBe("7px");
-    expect(face.style.getPropertyValue("--k-cut-x-ltr")).toBe("19px");
-    expect(container.querySelector(".ring-panel")).toBeNull();
+    expect(face.style.getPropertyValue("--k-cut-x-ltr")).toBe("18px");
+    expect(face.style.getPropertyValue("--k-cut-x-rtl")).toBe("6px");
+  });
+
+  it("says who acted to the pointer too", async () => {
+    render(<Avatar name="Ada Okafor" agent={{ name: "Release helper", model: "claude" }} />);
+    await userEvent.setup().hover(screen.getByRole("img"));
+    expect(await screen.findByText("Ada Okafor via Release helper (Claude)")).toBeInTheDocument();
+  });
+
+  it("leaves the reading to the text beside it when decorative", () => {
+    const { container } = render(<Avatar name="Ada Okafor" agent={{ name: "Release helper", model: "claude" }} decorative />);
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
   });
 });

@@ -36,7 +36,7 @@ export function WithMarkdown() {
         {
           role: "assistant",
           content:
-            "Two did:\n\n| Model | Errors | Rate |\n|---|--:|--:|\n| gpt-5 | 41 | 0.9% |\n| claude-haiku-4-5 | 12 | 0.3% |\n\nMost were **429s** from the project's limit. See the [request logs](https://kaeso.example.com/docs/logs).",
+            "Two did:\n\n| Model | Errors | Rate |\n|---|--:|--:|\n| gpt-6.2-sol | 41 | 0.9% |\n| claude-haiku-5-5 | 12 | 0.3% |\n\nMost were **429s** from the project's limit. See the [request logs](https://kaeso.example.com/docs/logs).",
         },
       ]}
     />
@@ -104,7 +104,8 @@ export function States() {
           messages={[
             {
               role: "user",
-              content: "https://kaeso.example.com/orgs/northwind/projects/checkout-web/logs?model=gpt-5&status=429&from=2026-10-01T00:00:00Z&to=2026-10-26",
+              content:
+                "https://kaeso.example.com/orgs/northwind/projects/checkout-web/logs?model=gpt-6.2-sol&status=429&from=2026-10-01T00:00:00Z&to=2026-10-26",
             },
           ]}
         />

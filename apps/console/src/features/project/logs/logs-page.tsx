@@ -255,6 +255,40 @@ const filterLabel = (id: FilterId): string =>
     branch: t("logs.filter.branch", "Branch"),
   })[id];
 
+/** What a filter narrows by: a list this long is read by its parts. */
+const filterGroup = (id: FilterId): string => {
+  switch (id) {
+    case "model":
+    case "requested_model":
+    case "provider":
+    case "alias":
+    case "route_label":
+    case "fell_back":
+    case "ingress":
+    case "egress":
+    case "endpoint":
+      return t("logs.filters.model", "Model and route");
+    case "status":
+    case "failed":
+    case "error":
+    case "error_message":
+    case "stream":
+    case "response_cache":
+    case "min_duration_ms":
+    case "min_cost":
+    case "guardrail_action":
+      return t("logs.filters.outcome", "Outcome and cost");
+    case "prompt":
+    case "prompt_version":
+    case "feedback":
+    case "min_score":
+    case "max_score":
+      return t("logs.filters.prompt", "Prompt and feedback");
+    default:
+      return t("logs.inspector.sentBy", "Sent by");
+  }
+};
+
 // The names an app may send: each alias, and each model's id with and without its provider. A
 // name from the URL that none of them is, such as a deleted alias, stays as the chip's value.
 // The log has no list of every tag, so the filter offers those of the requests loaded, and the
@@ -515,10 +549,11 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   );
   const filterDefs: FilterDef[] = filterIds.map((id) =>
     !isChoice(id)
-      ? { id, label: filterLabel(id), flag: true, value: filters[id] ? "true" : undefined }
+      ? { id, label: filterLabel(id), group: filterGroup(id), flag: true, value: filters[id] ? "true" : undefined }
       : {
           id,
           label: filterLabel(id),
+          group: filterGroup(id),
           value: current(id),
           valueLabel: (v) => valueLabel(id, v),
           ...(id === "model"
@@ -678,32 +713,37 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         keyName={keyName}
         setSearch={setSearch}
         toolbar={
-          <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")}>
+          <Toolbar
+            aria-label={t("logs.filtersLabel", "Filter requests")}
+            end={
+              <>
+                <IdSearch
+                  label={t("logs.openById", "Open a request by id")}
+                  placeholder={t("logs.column.requestId", "Request id")}
+                  onOpen={(id) => setSearch({ log: id })}
+                />
+                {!phone && <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />}
+                <DisplayOptions
+                  trigger={phone ? "ghost" : "secondary"}
+                  rows={phone ? [] : [densityRow(density, setDensity)]}
+                  properties={{
+                    value: columns,
+                    onChange: (v) => {
+                      const next = v as ColumnId[];
+                      setColumns(next);
+                      storeColumns(next);
+                    },
+                    options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
+                    hidden: squeezed,
+                  }}
+                />
+              </>
+            }
+          >
             <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
             {phone && <Toolbar.Spacer />}
             <RangeControls value={filters} onChange={setSearch} />
             <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-            {!phone && <Toolbar.Spacer />}
-            <IdSearch
-              label={t("logs.openById", "Open a request by id")}
-              placeholder={t("logs.column.requestId", "Request id")}
-              onOpen={(id) => setSearch({ log: id })}
-            />
-            {!phone && <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />}
-            <DisplayOptions
-              trigger={phone ? "ghost" : "secondary"}
-              rows={phone ? [] : [densityRow(density, setDensity)]}
-              properties={{
-                value: columns,
-                onChange: (v) => {
-                  const next = v as ColumnId[];
-                  setColumns(next);
-                  storeColumns(next);
-                },
-                options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
-                hidden: squeezed,
-              }}
-            />
           </Toolbar>
         }
         above={
@@ -749,7 +789,11 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             <Empty
               title={t("logs.noMatch", "No requests match these filters")}
               description={t("logs.noMatchHint", "Remove a filter or widen the time range.")}
-              actions={<Button onClick={clearFilters}>{t("logs.clearFilters", "Clear filters")}</Button>}
+              actions={
+                <Button size="sm" onClick={clearFilters}>
+                  {t("logs.clearFilters", "Clear filters")}
+                </Button>
+              }
             />
           ) : (
             <Empty

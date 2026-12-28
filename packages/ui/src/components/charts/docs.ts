@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   BarChart: {
     description:
-      "Bars for comparing values across categories: grouped, stacked, or horizontal for rankings. The category under the pointer, or reached with the arrow keys, shows its tooltip; the legend pills show and hide series.",
+      "Bars for comparing values across categories: side by side, stacked, or across for names too long to stand under a bar. The category under the pointer, or reached with the arrow keys, shows its tooltip; the legend pills show and hide series.",
     props: {
       "aria-label": 'The chart\'s accessible name ("Requests by model").',
       axis: "Where the values stand: `beside` the plot on its right, or `inside` it, where the bars leave room only for the values of the highest and the lowest line. By default `inside` on a phone and `beside` elsewhere; horizontal bars always name their values beside them.",
@@ -15,10 +15,11 @@ export const docs = {
       empty:
         "Shows the empty state (`emptyText`) in place of the data, over the baseline and the category axis. By default it shows when there is no value at all; zeros are data.",
       emptyText: 'What the empty state says. Defaults to "No data for this period" in the provider\'s language.',
+      emphasized: "The one category the chart is about, such as the day a page shows: its bar keeps its color, the others stand in grey around it.",
       error:
         "The data failed to load: the chart keeps its height, hides its legend and table toggle, and says so quietly, with Try again when there is `onRetry` and otherwise a hint to reload the page. A string names what failed and becomes the title; the gateway's message stays in the toast where the request fails.",
       formatValue:
-        "Formats values in the tooltip, the table and beside horizontal bars. Without it, values are written in full and the axis in short form (1.2M); the axis takes the room its widest label needs, and long category names in a ranking end in an ellipsis with the full name on hover.",
+        "Formats values in the tooltip, the table and beside horizontal bars. Without it, values are written in full and the axis in short form (1.2M). The axis ends on a line at or over the highest value; a horizontal bar whose name doesn't fit has the full name in its tooltip.",
       height: "The plot's height in px (240 by default).",
       hideLegend: "Leaves the legend out, for a page that names the series in its own words.",
       highlight: "Highlight a category as the pointer does, with its tooltip: a linked view, or the states pages.",
@@ -27,11 +28,11 @@ export const docs = {
         "The data is loading: the chart keeps its height and is marked busy; data already on screen dims and breathes, and with none yet the plot is a skeleton.",
       onRetry: "Called when Try again is pressed after `error`; without it, the button doesn't show.",
       partial:
-        'Marks the `first` or `last` category as covering only part of its span: its bars are drawn faint with a dashed edge, like a partial line, and its tooltip says "partial". `ongoing` marks the last one as still counting, such as today, and says "so far".',
+        'Marks the `first` or `last` category as covering only part of its span: it is drawn faint in a dashed outline, which the legend names, and its tooltip says "partial". `ongoing` marks the last one as still counting, such as today, and says "so far".',
       series:
         "The bars' series, each with an `id`, a `label`, one value per category and an optional `color`. Colors otherwise come from the series order by `id`; one series takes series 1. Negative values grow down from the zero line. With two or more, the legend shows and hides them.",
       shares:
-        "Shows each series' share of the category's total in the tooltip (on by default). Turn it off when one series is part of another, such as errors within requests.",
+        "Shows each series' share of the category's total in the tooltip, and a stack's total in its heading (on by default). Turn it off when the series don't add up to one thing, such as errors within requests.",
       view: "Shows the chart or its table as the page says, in place of the chart's own View as table, for a page whose header holds that button.",
     },
   },
@@ -88,16 +89,21 @@ export const docs = {
     },
   },
   ShareBar: {
-    description: "One pill split into segments by share, with a legend under it. Use it for a compact breakdown of one whole in a row or a card.",
+    description:
+      "One bar split into the parts of a whole, with each part's name, value and share under it: in columns where all of them fit on one line, else in rows with the figures at the end. Pointing at a part, or the arrow keys, brings it out in the bar and the legend, with its exact value and its share where the legend has no room for them.",
     props: {
-      "aria-label": 'The chart\'s accessible name ("Requests by model").',
-      formatValue: "Formats each segment's value for screen readers, beside its share. Defaults to `formatNumber`.",
-      entries:
-        "The most legend entries the bar shows: it holds their room loading or not, in two columns where every name fits whole, else one entry to a line. Without it the legend flows.",
-      names: "Every name the legend may show, while loading too, so that it takes its columns from the start.",
-      legend: "Shows the legend with each share under the bar (on by default).",
+      "aria-label":
+        'What is divided ("Cost by project"), the start of the bar\'s accessible name, which goes on with every part. With `tokens` it is "Tokens" by itself.',
+      entries: "How many parts the legend holds room for, loading or not, so nothing under it moves when they arrive.",
+      formatShort:
+        "Writes the legend's values shorter, such as 60.4M, while pointing at a part still shows what `formatValue` writes. With `tokens` it does so by itself.",
+      formatValue: "Writes each part's value. Defaults to `formatNumber`.",
+      legend: "Shows the parts with their figures under the bar (on by default).",
       loading: "While the parts load: the bar and its legend in their shape, so nothing under them moves when they arrive.",
-      slices: "The parts of the whole, each with an `id`, a `label`, a `value` and an optional `color`.",
+      names: "Every name the legend may show, while loading too, so that it stands in columns or in rows from the start. It counts with `entries`.",
+      slices: "The parts of the whole, each with an `id`, a `label`, a `value` and an optional `color`. A part of 0 stands in the legend alone.",
+      tokens:
+        "In place of `slices`, the kinds of tokens by count: input, output, cache reads and writes, reasoning, each always in its own color. A kind left out isn't listed, for kinds that can't apply, such as output for embeddings; pass 0 to list it.",
     },
   },
   Sparkline: {
@@ -141,9 +147,9 @@ export const docs = {
       formatTime:
         'Names a point\'s time in the tooltip, the table and for screen readers, where a point stands for more than its instant: "Week of 3 Aug", "Aug 2026".',
       formatValue:
-        "Formats values in the tooltip, the table and on the axis. Without it, values are written in full and the axis in short form (1.2M), and the axis takes the room its widest label needs.",
+        "Formats values in the tooltip, the table and on the axis. Without it, values are written in full and the axis in short form (1.2M), and the axis takes the room its widest label needs. The axis ends on a line over the highest value.",
       height: "The plot's height in px (240 by default).",
-      hideLegend: "Hide the legend (one series).",
+      hideLegend: "Leaves the legend out, for a page that names the series in its own words; a single series never has one.",
       highlight: "Highlight a point in time as the pointer does, with the crosshair and tooltip: a linked view, or the states pages.",
       kind: "`line` draws lines (default), `area` adds a light fill under each line, and `stacked` stacks the areas.",
       loading:
@@ -151,10 +157,11 @@ export const docs = {
       onRetry: "Called when Try again is pressed after `error`; without it, the button doesn't show.",
       partial:
         'Marks the `first` or `last` point as covering only part of its span: the line to it is dashed and its tooltip says "partial". `ongoing` marks the last one as still counting, such as today, and says "so far".',
-      series: "The series, each with an `id`, a `label`, `points` of `t` (a time) and `v`, and an optional `color`.",
+      series:
+        "The series, each with an `id`, a `label`, `points` of `t` (a time) and `v`, and an optional `color`. `dashed` draws one as a row of dots without an area, for a comparison such as the days before.",
       shares:
         "Shows each series' share of the point's total in the tooltip (on by default). Turn it off when one series is part of another, such as errors within requests.",
-      threshold: "A threshold line (a budget) in danger, dashed.",
+      threshold: "A line at a limit, such as a daily budget, with its name written on it; the axis always reaches it.",
       tickAt:
         "`time` labels round times, as many as fit (default). `points` sets each point in the middle of an equal step and labels every nth one, as a bar chart places and labels its categories, so a bar chart of the same days lines up with it.",
       timeZone:
