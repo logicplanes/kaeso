@@ -256,6 +256,28 @@ describe("turning on two-factor authentication", () => {
     expect(screen.queryByRole("dialog", { name: "Store your recovery codes" })).not.toBeInTheDocument();
   });
 
+  it("says at the field itself that a code was refused, and lets none be typed while one is checked", async () => {
+    signedIn();
+    on("GET", "me", me());
+    on("POST", "me/totp", SETUP);
+    let respond: () => void = () => undefined;
+    const refused = apiError(422, "invalid_request", "That code didn't work.", { param: "code" });
+    on("POST", "me/totp/confirm", () => new Promise((resolve) => (respond = () => resolve(refused))));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Set up" }));
+    const dialog = await screen.findByRole("dialog", { name: "Set up two-factor authentication" });
+    await within(dialog).findByText("JBSW Y3DP EHPK 3PXP");
+    const field = within(dialog).getByLabelText("Code from the app");
+    await user.type(field, "123456");
+    await waitFor(() => expect(field).toHaveAttribute("aria-busy", "true"));
+    await user.type(field, "{Backspace}7");
+    expect(field).toHaveValue("123456");
+    respond();
+    await waitFor(() => expect(field).toHaveAccessibleDescription("That code didn't work."));
+    expect(field).toBeInvalid();
+    expect(field).toHaveValue("");
+  });
+
   async function atSetupAfterSkippedSignIn() {
     signedIn();
     on("GET", "me", me());

@@ -160,7 +160,7 @@ function FeedbackForm({ open, onClose, message, setMessage }: { open: boolean; o
   const choices = kinds();
   const placeholder = choices.find((c) => c.value === kind)?.placeholder;
   const privacyLink = privacy ? (
-    <Link href={privacy} external>
+    <Link variant="action" href={privacy} external>
       {t("shell.feedback.privacy", "How Kaeso handles feedback")}
     </Link>
   ) : undefined;
