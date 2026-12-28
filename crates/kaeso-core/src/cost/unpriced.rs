@@ -198,7 +198,7 @@ pub fn unpriced(
     provider_run(request, egress, responses, &Fields::default()).err()
 }
 
-fn shown(text: &str) -> String {
+pub(super) fn shown(text: &str) -> String {
     if text.chars().count() <= SHOWN {
         return text.to_owned();
     }
@@ -207,7 +207,7 @@ fn shown(text: &str) -> String {
     cut
 }
 
-fn client_tool(ty: &str) -> bool {
+pub(super) fn client_tool(ty: &str) -> bool {
     CLIENT_TOOLS.contains(&ty) || CLIENT_TOOL_VERSIONS.iter().any(|v| ty.starts_with(v))
 }
 

@@ -10,7 +10,7 @@ Neben der Antwort des Modells trägt jede Antwort, was Kaeso ergänzt: was sie g
 
 Das Nutzungsobjekt einer Antwort nennt die Kosten der Anfrage. Coding-Tools, SDKs und Evaluierungswerkzeuge zeigen so, was Kaeso berechnet hat, statt die Token selbst zu bepreisen. Chat Completions und Responses tragen sie als `usage.cost`, wie OpenRouter, die Messages-API in `usage` und die Gemini-API in `usageMetadata`.
 
-Ein Stream nennt sie einmal, in der Nutzung, mit der er endet: im Chat-Completions-Chunk, den `stream_options.include_usage` anfordert, in `response.completed`, in `message_delta` oder im letzten Chunk von Gemini. Mit `stream_options.continuous_usage_stats` hat die Nutzung jedes Chunks keine Kosten; der Nutzungs-Chunk am Ende hat sie.
+Ein Stream nennt sie einmal, in der Nutzung, mit der er endet: im Chat-Completions-Chunk, den `stream_options.include_usage` anfordert, in `response.completed`, in `message_delta` oder im letzten Chunk von Gemini. Mit `stream_options.continuous_usage_stats` hat die Nutzung jedes Chunks keine Kosten; der Nutzungs-Chunk am Ende hat sie. Nennt die Anfrage weitere Modelle, fehlen die Kosten im Stream, sofern der Anbieter nicht vorab sagt, welches antwortet: Das zeigt sich erst am Ende. Das Anfrageprotokoll enthält sie.
 
 | Feld | Wert |
 | --- | --- |

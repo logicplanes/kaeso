@@ -51412,7 +51412,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The model a provider's router chose for the request, by the provider's id, when\n`model` is such a router, as `openrouter/auto` is, or the one of the app's own fallback\nlist that answered at OrcaRouter; `null` for other requests.",
+                  "description": "The model a provider's router chose for the request, by the provider's id, when\n`model` is such a router, as `openrouter/auto` is, or a model outside the project that\nthe provider says answered instead of `model`; `null` for other requests.",
                   "example": "openai/gpt-5.4-mini"
                 },
                 "client": {
@@ -55750,7 +55750,7 @@
               "string",
               "null"
             ],
-            "description": "The model a provider's router chose for the request, by the provider's id, when\n`model` is such a router, as `openrouter/auto` is, or the one of the app's own fallback\nlist that answered at OrcaRouter; `null` for other requests.",
+            "description": "The model a provider's router chose for the request, by the provider's id, when\n`model` is such a router, as `openrouter/auto` is, or a model outside the project that\nthe provider says answered instead of `model`; `null` for other requests.",
             "example": "openai/gpt-5.4-mini"
           },
           "client": {

@@ -2053,6 +2053,8 @@ impl Pump {
         if let Some(r) = o.response_model.as_mut().filter(|m| m.is_empty()) {
             r.clone_from(&o.requested_model.clone().unwrap_or_default());
         }
+        self.rec.note_answering();
+        let o = self.rec.outcome();
         o.tool_calls = assembled.tool_calls;
         o.agent_signals.said = assembled.said;
         o.reply = if media { None } else { assembled.response };

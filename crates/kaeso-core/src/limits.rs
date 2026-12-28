@@ -1563,6 +1563,30 @@ impl WorstCase {
         }
     }
 
+    /// The worst of two models of which either may answer the request.
+    #[must_use]
+    pub fn or(self, other: WorstCase) -> WorstCase {
+        WorstCase {
+            tokens: self.tokens.max(other.tokens),
+            output: self.output.max(other.output),
+            nano_usd: self.nano_usd.max(other.nano_usd),
+            bounded: self.bounded && other.bounded,
+            requests: self.requests.max(other.requests),
+        }
+    }
+
+    /// Two models that may both run for the request, one after the other.
+    #[must_use]
+    pub fn and(self, other: WorstCase) -> WorstCase {
+        WorstCase {
+            tokens: self.tokens.saturating_add(other.tokens),
+            output: self.output.saturating_add(other.output),
+            nano_usd: self.nano_usd.saturating_add(other.nano_usd),
+            bounded: self.bounded && other.bounded,
+            requests: self.requests.max(other.requests),
+        }
+    }
+
     pub const FREE: WorstCase = WorstCase {
         output: 0,
         tokens: 0,

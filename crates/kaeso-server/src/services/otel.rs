@@ -1283,6 +1283,7 @@ mod tests {
             response_model: None,
             prices: None,
             price_origin: None,
+            may_answer: Vec::new(),
             stream: false,
             status: 502,
             error_kind: Some("provider_error".into()),

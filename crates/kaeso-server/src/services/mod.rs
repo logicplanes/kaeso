@@ -17,6 +17,7 @@ pub mod dns;
 pub mod evals;
 pub mod exchange_rates;
 pub mod feedback;
+pub mod further_models;
 pub mod google_auth;
 pub mod groups;
 pub mod guardrails;

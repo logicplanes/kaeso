@@ -36,6 +36,7 @@ Beim Hochladen liest Kaeso jede Zeile so, wie der genannte Endpunkt eine Live-An
 
 - Jede Zeile nennt denselben Endpunkt und dasselbe Modell, mit einer eigenen `custom_id` und `method` `POST`, und keinen Stream.
 - Das Modell wird wie bei einer Live-Anfrage aufgelöst, nach Name, `provider/model` oder ID, und der Schlüssel muss es nutzen dürfen. Ein Alias wird abgelehnt: Ein Batch nennt ein Modell.
+- Auch jedes weitere Modell, das eine Anfrage nennt, etwa das eines Werkzeugs, muss der Schlüssel nutzen dürfen ([das Modell](../concepts/request-flow.md#das-modell)).
 - Der Anbieter des Modells führt Batches aus, und der Schlüssel des Projekts für ihn ist ein API-Schlüssel.
 - Die [Guardrails](../console/guardrails.md#was-kaeso-prüft) des Projekts prüfen jede Zeile, und keine von ihnen prüft Antworten: Die Ausgabe eines Batches kommt ungeprüft zurück. Ein Batch nimmt eine Datei nur, wenn jede Anfrage-Guardrail, die das Projekt jetzt nutzt, sie beim Hochladen geprüft hat.
 

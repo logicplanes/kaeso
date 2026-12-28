@@ -36,6 +36,7 @@ When you upload the file, Kaeso reads every line as the endpoint it names reads 
 
 - Every line names the same endpoint and the same model, with a `custom_id` of its own and `method` `POST`, and no stream.
 - The model is resolved like a live request's, by its name, `provider/model` or id, and the key must be allowed it. An alias is refused: a batch names one model.
+- Every further model a request names, such as a tool's, is one the key may use too ([the model](../concepts/request-flow.md#the-model)).
 - The model's provider runs batches, and the project's key for it is an API key.
 - The project's [guardrails](../console/guardrails.md#what-kaeso-checks) check each line, and none of them checks replies: a batch's output comes back unchecked. A batch takes a file only when every request guardrail the project uses now checked it on upload.
 

@@ -1426,6 +1426,8 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>, cuts: C
         Some(user) => member_groups(state, caller.org_id, user).await,
         None => Default::default(),
     };
+    // What a model that declined before this one cost is no measure of media.
+    let media = o.media.as_ref().filter(|m| !m.only_beside());
     let log = LogRow {
         request_id: o.request_id.uuid(),
         org_id: caller.org_id,
@@ -1519,14 +1521,10 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>, cuts: C
                 .collect();
             serde_json::to_string(&redacted).unwrap_or_default()
         },
-        media_unit: o
-            .media
-            .as_ref()
-            .map(|m| m.logged().0.to_owned())
-            .unwrap_or_default(),
-        media_input: o.media.as_ref().map_or(0, |m| m.logged().1),
-        media_output: o.media.as_ref().map_or(0, |m| m.logged().2),
-        media_detail: o.media.as_ref().map(media_detail).unwrap_or_default(),
+        media_unit: media.map(|m| m.logged().0.to_owned()).unwrap_or_default(),
+        media_input: media.map_or(0, |m| m.logged().1),
+        media_output: media.map_or(0, |m| m.logged().2),
+        media_detail: media.map(media_detail).unwrap_or_default(),
         cost_known: crate::services::usage::cost_known(o),
         cost_basis: cost_basis(o).to_owned(),
         source_id: o.source_id.unwrap_or_default(),

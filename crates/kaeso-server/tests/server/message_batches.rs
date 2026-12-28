@@ -396,6 +396,30 @@ async fn a_message_batch_is_refused_by_the_request_that_breaks_the_rules() {
 }
 
 #[tokio::test]
+async fn the_model_of_a_message_batchs_tool_is_held_to_the_projects_models() {
+    let env = env().await;
+    let r = create(
+        &env,
+        &env.key,
+        vec![json!({ "custom_id": "a", "params": {
+            "model": "claude-haiku-4-5",
+            "max_tokens": 50,
+            "messages": [{ "role": "user", "content": "Hi" }],
+            "tools": [{ "type": "advisor_20260301", "name": "advisor", "model": "claude-opus-4-7" }],
+        } })],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
+    assert!(
+        r.text()
+            .contains("You can't use `claude-opus-4-7` in `tools.0.model`;"),
+        "{}",
+        r.text()
+    );
+    assert!(env.mock.received().is_empty());
+}
+
+#[tokio::test]
 async fn a_message_batch_names_what_it_left_out_of_its_requests() {
     let env = env().await;
     env.app

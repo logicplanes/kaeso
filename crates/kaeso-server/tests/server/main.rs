@@ -39,6 +39,7 @@ mod error_copy;
 mod evals;
 mod exchange_rates;
 mod feedback;
+mod further_models;
 mod gateway_overhead;
 mod gemini_apps;
 mod groups;

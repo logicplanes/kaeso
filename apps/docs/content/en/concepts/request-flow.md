@@ -60,6 +60,8 @@ Kaeso looks the model name up in the project's catalogue: first as an alias, the
 
 If the member or the key may not use the model, the request also gets 404. The message is the same as for an unknown name, so a key can't learn which other models the project has. A model its provider has retired gets 410, with the day of its shutdown and the replacement; in an alias, the route falls back to its next step ([model lifecycle](model-lifecycle.md#after-the-shutdown)).
 
+The same holds for every further model the request names for its provider to use: a gateway's fallbacks, such as OpenRouter's `models` or Vercel's `providerOptions.gateway.models`, Claude's `fallbacks`, and the `model` of a tool or plugin the provider runs. Each must be in the project's catalogue and open to the member and the key; the 404 names the field, and an admin can add the model. A name neither the project nor KPMR knows gets 404 when the member or the key has a list of models and 403 under a spend budget, which has no price for it; it passes otherwise. So does a set of models the provider chooses, such as Claude's `fallbacks: "default"` or OpenRouter's `preset`, which gets 400 instead of the 404. When a further model answers, the request counts and costs as that model.
+
 The catalogue entry says what the model can do. Kaeso answers 400 when a request needs something the model lacks:
 
 - images, PDFs, tools, a JSON schema, or `enabled` thinking or a thinking budget;

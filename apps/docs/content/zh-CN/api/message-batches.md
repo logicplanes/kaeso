@@ -103,6 +103,7 @@ Kaeso 不保留结果的副本。应用每次请求时，Kaeso 都从 Anthropic 
 - 每个请求都有自己的 `custom_id`，由 1 到 64 个字母、数字、`_` 或 `-` 组成，其 `params` 是有效的 Messages 请求。
 - 按照 Anthropic 对批处理的要求，请求不含 `stream`、`speed` 和 `fallbacks`，且 `max_tokens` 至少为 1。与实时请求一样，`thread` 会被拒绝。
 - 模型的解析方式与实时请求相同，可以是名称、`provider/model` 或 ID，且密钥必须有权使用它。别名会被拒绝：批处理只能指定一个模型。已停用的模型，或 Anthropic 不向项目密钥提供的模型，同样会被拒绝。
+- 请求指定的其他模型（例如某个工具的模型）也必须是密钥有权使用的（[模型](../concepts/request-flow.md#模型)）。
 - 模型支持每个请求要求的功能，例如工具或思考，且每个工具结果都跟在其工具调用之后。
 - 项目的 Anthropic 密钥是 API 密钥。
 - 项目未使用[防护规则](../console/guardrails.md)。防护规则在每个请求和回复经过时逐一检查，而批处理的请求和回复不会逐一经过。

@@ -45,7 +45,7 @@ OpenAI berechnet, was es von einer Antwort erzeugt hat, auch wenn die App die Si
 
 ### Transkription der Eingabe
 
-OpenAI berechnet die Transkription von Eingabe-Audio (`audio.input.transcription`) zum Preis des Transkriptionsmodells, außerhalb von `response.done`. Kaeso zählt zu den Kosten der Sitzung, was jedes Transkript zum KPMR-Preis dieses Modells kostet, aber nicht dessen Tokens zu den Tokens der Sitzung, denn sie gehören einem anderen Modell. Der Prozentsatz, den ein Projekt vom Katalogpreis zahlt, gilt auch dafür; eigene Preise des Projekts für das Modell der Sitzung nicht. Hat KPMR für das Transkriptionsmodell keinen Preis, sind die Kosten der Sitzung unbekannt.
+OpenAI berechnet die Transkription von Eingabe-Audio (`audio.input.transcription`) zum Preis des Transkriptionsmodells, außerhalb von `response.done`. Kaeso zählt zu den Kosten der Sitzung, was jedes Transkript zum KPMR-Preis dieses Modells kostet, aber nicht dessen Tokens zu den Tokens der Sitzung, denn sie gehören einem anderen Modell. Der Prozentsatz, den ein Projekt vom Katalogpreis zahlt, gilt auch dafür; eigene Preise des Projekts für das Modell der Sitzung nicht. Hat KPMR für das Transkriptionsmodell keinen Preis, sind die Kosten der Sitzung unbekannt. Hat der Schlüssel oder das Mitglied eine Modellliste, muss das Transkriptionsmodell darin stehen, sonst erhält das `session.update`, das es nennt, ein `error`-Ereignis; ohne Liste muss es nicht im Projekt sein.
 
 ## Was Kaeso nicht bedient
 

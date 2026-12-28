@@ -761,6 +761,7 @@ async fn admit_held(
         caller: crate::limits::caller(ids.0, ids.1, ids.2),
         catalogue_model_id: uuid::Uuid::nil(),
         model_id: String::new(),
+        further: Vec::new(),
         provider: Default::default(),
         kind: kaeso_kpp::RequestKind::Generate,
         at,

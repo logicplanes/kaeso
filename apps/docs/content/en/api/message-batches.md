@@ -103,6 +103,7 @@ Kaeso reads every request as `/v1/messages` reads a live one, before anything re
 - Every request has a `custom_id` of its own, 1 to 64 letters, digits, `_` or `-`, and `params` that are a valid Messages request.
 - A request leaves out `stream`, `speed` and `fallbacks` and asks for `max_tokens` of at least 1, as Anthropic requires in a batch. A `thread` is refused, as for a live request.
 - The model is resolved like a live request's, by its name, `provider/model` or id, and the key must be allowed it. An alias is refused: a batch names one model. So is a retired model, or one Anthropic doesn't serve to the project's key.
+- Every further model a request names, such as a tool's, is one the key may use too ([the model](../concepts/request-flow.md#the-model)).
 - The model takes what each request asks of it, such as tools or thinking, and every tool result follows its tool call.
 - The project's Anthropic key is an API key.
 - The project uses no [guardrails](../console/guardrails.md). A guardrail checks each request and reply as it passes, and a batch's requests and replies don't pass one by one.

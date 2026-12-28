@@ -1446,8 +1446,8 @@ pub struct LogView {
     #[doc = "The searches Kaeso capped an uncapped web search at, for a spend budget."]
     pub search_cap: Option<u16>,
     #[doc = "The model a provider's router chose for the request, by the provider's id, when\n\
-        `model` is such a router, as `openrouter/auto` is, or the one of the app's own fallback\n\
-        list that answered at OrcaRouter; `null` for other requests."]
+        `model` is such a router, as `openrouter/auto` is, or a model outside the project that\n\
+        the provider says answered instead of `model`; `null` for other requests."]
     #[schema(example = "openai/gpt-5.4-mini")]
     pub chosen_model: Option<String>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]

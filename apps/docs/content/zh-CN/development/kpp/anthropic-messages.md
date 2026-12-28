@@ -180,7 +180,8 @@ Schema `Message`。
 | `usage.output_tokens` | `usage.output_tokens` | 包含思考。 |
 | `usage.output_tokens_details.thinking_tokens` | `usage.reasoning_tokens` | |
 | `usage.server_tool_use.web_search_requests` | `usage.web_searches` | Anthropic 按次计费的搜索；流的最后一次用量统计该回复的所有搜索。 |
-| 类型为 `compaction` 的 `usage.iterations` | `usage.passes`，并计入 Token 数量 | Anthropic 对压缩计费，但顶层计数不包含它。其他迭代已包含在内。 |
+| 类型为 `compaction` 的 `usage.iterations` | `usage.passes`，并计入 Token 数量 | Anthropic 对压缩计费，但顶层计数不包含它。除拒绝作答的尝试外，其他迭代已包含在内。 |
+| 类型为 `message` 或 `fallback_message`、且模型与最后一个 `fallback_message` 不同的 `usage.iterations` | `declined_attempts`，不计入 Token 数量 | 在回退模型作答之前拒绝作答的尝试。Anthropic 按其自身模型的价格计费，因此网关会加上它的费用。最后一个 `fallback_message` 写明作答的模型（`fallback_that_answered`）。 |
 | `usage.speed: "fast"`、`usage.inference_geo: "us"`、`advisor_message` 迭代 | `usage.billed_as`：`fast`、`us`、`advisor_message` | 不按模型目录价格计费的内容。 |
 | 整个 `usage`（含 `server_tool_use`、`service_tier`、`inference_geo`、`iterations` 和未知键） | `usage.raw`（绑定到其来源） | 对 Anthropic 回复会以相同的键和值重新写出。 |
 

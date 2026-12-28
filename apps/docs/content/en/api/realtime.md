@@ -45,7 +45,7 @@ OpenAI bills what it made of a response, also when the app closes the session in
 
 ### Input transcription
 
-OpenAI bills input audio transcription (`audio.input.transcription`) at the transcription model's price, outside `response.done`. Kaeso adds what each transcript cost at KPMR's price for that model to the session's cost, but not its tokens to the session's tokens, which are another model's. A project's percentage of the catalogue price applies to it; the project's own prices for the session's model don't. A session that used a transcription model KPMR has no price for has an unknown cost.
+OpenAI bills input audio transcription (`audio.input.transcription`) at the transcription model's price, outside `response.done`. Kaeso adds what each transcript cost at KPMR's price for that model to the session's cost, but not its tokens to the session's tokens, which are another model's. A project's percentage of the catalogue price applies to it; the project's own prices for the session's model don't. A session that used a transcription model KPMR has no price for has an unknown cost. For a key or member with a list of models, the transcription model must be in that list, or the `session.update` that names it gets an `error` event; without a list it needn't be in the project.
 
 ## What isn't served
 

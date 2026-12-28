@@ -15,7 +15,7 @@ use kaeso_core::assembler::Replaced;
 use kaeso_core::catalogue::Entry;
 use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved, Via};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
-use kaeso_core::catalogue::{Availability, Effective, Fields, capability};
+use kaeso_core::catalogue::{Availability, Effective, capability};
 use kaeso_core::estimate::{self, OutputCap, Tally};
 use kaeso_core::id::{
     ApiKeyId, CatalogueModelId, OrgId, ProjectId, RequestId, ServiceAccountId, UserId,
@@ -51,6 +51,7 @@ use crate::services::availability::{self, Probe};
 use crate::services::continuity;
 use crate::services::cooldowns;
 use crate::services::credentials::{self, ResolveError as CredentialError};
+use crate::services::further_models;
 use crate::services::guardrails::rules::LogMasks;
 use crate::services::log_media::Keep;
 use crate::services::log_parts;
@@ -217,6 +218,17 @@ impl Recording {
             .saturating_sub(waited)
     }
 
+    // A request one of its further models answered counts and costs as that model, and says nothing
+    // of how the requested one does.
+    pub(super) fn note_answering(&mut self) {
+        let state = self.state.clone();
+        if let Some(o) = self.outcome.as_mut()
+            && further_models::note_answering(&state, o)
+        {
+            self.measuring = None;
+        }
+    }
+
     // An attempt failed at `at`: the time since it sent its request was its provider's. An
     // attempt that failed before sending waited for no provider. Cooldowns only hold a step for
     // later requests and never wait, so no other wait of a step is the provider's.
@@ -337,6 +349,15 @@ impl Recording {
             let sample = self.sample(&o)?;
             Some((at, sample))
         });
+        // A charge only lets go of what the model that answered held, not of what limits on the
+        // request's other models did. A started job keeps its own model's until it is billed.
+        let several = self.reservation.beside.clone().map(|beside| {
+            let mut held = self.reservation.clone();
+            if crate::services::usage::billed_when_done(&o) {
+                held.holds = beside;
+            }
+            (held, o.request_id.to_string())
+        });
         self.state.in_flight.finish(async move {
             if let Some(logging) = logging {
                 match logging.await.and_then(|logged| logged) {
@@ -354,7 +375,18 @@ impl Recording {
             if let Some(sent) = unanswered {
                 sent.charge(&state, &mut o).await;
             }
-            sink.finish_charged(&state, *o, done).await;
+            match several {
+                None => sink.finish_charged(&state, *o, done).await,
+                Some((held, request_id)) => {
+                    let (counted, charged) = tokio::sync::oneshot::channel();
+                    let releasing = async {
+                        let _ = charged.await;
+                        state.limits.release(&state, &held, &request_id).await;
+                        let _ = done.send(());
+                    };
+                    tokio::join!(sink.finish_charged(&state, *o, counted), releasing);
+                }
+            }
             if let Some((at, sample)) = sample {
                 state
                     .measurements
@@ -502,6 +534,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         response_model: None,
         prices: None,
         price_origin: None,
+        may_answer: Vec::new(),
         observed_cost: None,
         stream: false,
         status: 0,
@@ -861,13 +894,15 @@ fn reply_pricer(
 }
 
 // A stream's cost follows the usage it ends with; a stream without one leaves the cost out, as
-// Kaeso estimates its counts only after the app has the end.
+// Kaeso estimates its counts only after the app has the end. So does one that several models may
+// answer, unless its provider said beforehand which one does: the end says it too late.
 fn stream_pricer(
     state: &AppState,
     settings: &response_cache::Settings,
     outcome: &Outcome,
 ) -> kaeso_codecs::Pricer {
-    match shown_cost(state, settings, outcome, false) {
+    let known = outcome.may_answer.is_empty() || outcome.chosen_model.is_some();
+    match shown_cost(state, settings, outcome, false).filter(|_| known) {
         Some(shown) => {
             let shown = shown.into_owned();
             kaeso_codecs::Pricer::new(move |usage| shown.cost(usage))
@@ -1412,7 +1447,7 @@ pub(super) fn refused(u: capability::Unsupported) -> KppError {
 
 // A model the key may not use answers like one that doesn't exist, so a restricted key
 // can't list the project's catalogue by trying names.
-fn no_such_model(model: &str) -> KppError {
+pub(crate) fn no_such_model(model: &str) -> KppError {
     error(
         ErrorKind::NotFound,
         404,
@@ -2368,6 +2403,7 @@ fn begin_attempt(rec: &mut Recording) {
     o.catalogue_model_id = None;
     o.model_id = None;
     o.prices = None;
+    o.may_answer = Vec::new();
     o.price_origin = None;
     o.ttfb = None;
     o.overhead = None;
@@ -3301,6 +3337,29 @@ async fn attempt(
         rec.outcome().source,
         rec.outcome().client_session.as_deref(),
     );
+    // What goes out may name further models, such as a gateway's fallbacks: each is one the caller
+    // may use, and may answer, count and cost in place of the step's own.
+    let dialect = plan.dialect;
+    let named;
+    (req, named) = off_thread(request_bytes, move || {
+        let named = kaeso_core::cost::further_models(&req, dialect);
+        (req, named)
+    })
+    .await
+    .map_err(fail(Stage::Request))?;
+    // Another step's provider may have the model, or not get the field at all.
+    let further = further_models::effective(state, models, caller, entry, named)
+        .map_err(|f| fail(Stage::Capability)(further_models::refusal(&f)))?;
+    if !further.models.is_empty() {
+        rec.outcome().may_answer = std::iter::once(&eff)
+            .chain(&further.models)
+            .map(|m| further_models::MayAnswer::of(m, kind))
+            .collect();
+    }
+    let targets: Vec<kaeso_core::limits::Target<'_>> = std::iter::once(&eff)
+        .chain(&further.models)
+        .map(|m| kaeso_core::limits::Target::new(m.id, &m.model_id, m.provider.id()))
+        .collect();
     let mut provider_run =
         kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
     // A spend budget can't hold a web search the app left uncapped, such as Codex's, so Kaeso
@@ -3313,12 +3372,9 @@ async fn attempt(
         && chatgpt.is_none()
         && let Some(cap) = responses.search_cap()
         && sh.limits.is_some_and(|all| {
-            all.budgets_spend(
-                caller,
-                kaeso_core::limits::Target::new(entry.id, &eff.model_id, eff.provider.id()),
-                timeouts.request,
-                session.as_ref(),
-            )
+            targets
+                .iter()
+                .any(|t| all.budgets_spend(caller, *t, timeouts.request, session.as_ref()))
         })
     {
         let mut capped = req.clone();
@@ -3345,10 +3401,9 @@ async fn attempt(
     // A session's tool call budget counts its replies' tool calls, which a passthrough doesn't read.
     let counts_tool_calls = session.is_some()
         && sh.limits.is_some_and(|all| {
-            all.counts_session_tool_calls(
-                caller,
-                kaeso_core::limits::Target::new(entry.id, &eff.model_id, eff.provider.id()),
-            )
+            targets
+                .iter()
+                .any(|t| all.counts_session_tool_calls(caller, *t))
         });
     if !rec.admitted {
         if session.is_some() && sh.protection.is_on() {
@@ -3361,53 +3416,100 @@ async fn attempt(
         // the worst case it would hold is not worked out.
         let unlimited = !state.limits.admits_unlimited()
             && sh.limits.is_some_and(|all| {
-                let target =
-                    kaeso_core::limits::Target::new(entry.id, &eff.model_id, eff.provider.id());
-                all.admitting(caller, target, timeouts.request).is_empty()
-                    && (session.is_none() || !all.limits_session(caller, target))
+                targets.iter().all(|t| {
+                    all.admitting(caller, *t, timeouts.request).is_empty()
+                        && (session.is_none() || !all.limits_session(caller, *t))
+                })
             });
         if !unlimited {
-            let worst = WorstCase::running(
-                &req,
-                request_bytes,
-                keeping
-                    .as_ref()
-                    .map_or(
-                        0,
-                        crate::services::stored_responses::Keeping::earlier_tokens,
-                    )
-                    .saturating_add(restored_tokens),
-                &kaeso_core::cost::as_asked(&eff.fields, eff.provider.id(), plan.dialect, &req),
-                &eff.provider,
-                provider_run.clone().unwrap_or_default(),
-                eff.input_limit,
-            );
-            let (worst, spend_bounded) = match &req {
-                Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
-                _ => (worst, worst.bounded),
+            let earlier = keeping
+                .as_ref()
+                .map_or(
+                    0,
+                    crate::services::stored_responses::Keeping::earlier_tokens,
+                )
+                .saturating_add(restored_tokens);
+            let run_by = |m: &Effective| {
+                kaeso_core::cost::provider_run(
+                    &req,
+                    plan.dialect,
+                    m.provider.responses(),
+                    &m.fields,
+                )
             };
+            let worst_of = |m: &Effective, req: &Request| {
+                let worst = WorstCase::running(
+                    req,
+                    request_bytes,
+                    earlier,
+                    &kaeso_core::cost::as_asked(&m.fields, m.provider.id(), plan.dialect, req),
+                    &m.provider,
+                    run_by(m).unwrap_or_default(),
+                    m.input_limit,
+                );
+                match req {
+                    Request::Generate(g) if heard => worst.hearing(g, &m.fields),
+                    _ => (worst, worst.bounded),
+                }
+            };
+            // Any of its models may answer the request, so it holds the most any would cost. Those
+            // that Claude tries one after the other are each billed.
+            let attempts = kaeso_core::cost::fallback_attempts(&req, plan.dialect);
+            let (worst, spend_bounded) =
+                further
+                    .models
+                    .iter()
+                    .fold(worst_of(&eff, &req), |(worst, bounded), m| {
+                        let attempt = attempts.iter().find(|a| a.model == m.sent_model());
+                        let (other, other_bounded) = match attempt {
+                            Some(attempt) => worst_of(m, &attempt.of(&req)),
+                            None => worst_of(m, &req),
+                        };
+                        let worst = match attempt {
+                            Some(_) => worst.and(other),
+                            None => worst.or(other),
+                        };
+                        (worst, bounded && other_bounded)
+                    });
+            let unpriced = std::iter::once(&eff)
+                .chain(&further.models)
+                .find_map(|m| {
+                    kaeso_core::cost::unpriced_model(
+                        &m.fields,
+                        &m.by_hand,
+                        if heard {
+                            RequestKind::Transcription
+                        } else {
+                            kind
+                        },
+                        &m.model_id,
+                    )
+                })
+                .or_else(|| provider_run.err())
+                .or_else(|| further.models.iter().find_map(|m| run_by(m).err()))
+                .or_else(|| {
+                    further
+                        .unknown
+                        .as_ref()
+                        .map(kaeso_core::cost::Further::unpriced)
+                });
             let admission = Admission {
                 request_id: rec.outcome().request_id,
                 caller: caller.clone(),
                 catalogue_model_id: entry.id,
                 model_id: eff.model_id.clone(),
+                further: further
+                    .models
+                    .iter()
+                    .map(|m| (m.id, m.model_id.clone()))
+                    .collect(),
                 provider: super::hooks::Serving::of(&eff.provider),
                 kind,
                 at: rec.outcome().started_at,
                 timeout: timeouts.request,
                 worst,
                 spend_bounded,
-                unpriced: kaeso_core::cost::unpriced_model(
-                    &eff.fields,
-                    &eff.by_hand,
-                    if heard {
-                        RequestKind::Transcription
-                    } else {
-                        kind
-                    },
-                    &eff.model_id,
-                )
-                .or(provider_run.err()),
+                unpriced,
                 sends_audio: match &req {
                     Request::Transcription(_) => true,
                     Request::Speech(s) => s.audio.is_some(),
@@ -3883,25 +3985,16 @@ async fn attempt(
     {
         use kaeso_codecs::orcarouter::Choice;
         let o = rec.outcome();
-        if o.router || chosen.by != Choice::Route {
-            // A router has no price of its own: the request costs what the model it chose does,
-            // as does one that a model of the app's own fallback list answered.
-            if chosen.by == Choice::Fallback
-                || o.router && !o.prices.as_ref().is_some_and(Fields::sets_a_price)
-            {
-                // The project's percentage goes along; its own prices are the asked model's.
-                let share = o.price_origin.as_ref().and_then(|origin| origin.share);
-                if share.is_none() {
-                    o.price_origin = Some(kaeso_core::catalogue::prices::PriceOrigin::default());
-                }
-                o.prices = crate::services::catalogue::prices_of(
-                    state,
-                    &entry.provider,
-                    &chosen.model,
-                    share,
-                );
-            }
-            o.chosen_model = Some(chosen.model);
+        if (o.router || chosen.by != Choice::Route)
+            && further_models::answered_by(
+                state,
+                o,
+                &entry.provider,
+                chosen.model,
+                chosen.by == Choice::Fallback,
+            )
+        {
+            rec.measuring = None;
         }
     }
     // Replies and errors from here on carry the provider's id for its support.
@@ -5370,6 +5463,11 @@ pub(crate) fn declared_key_refusal(provider: &ProviderRef, mut err: KppError) ->
 }
 
 async fn record_usage(rec: &mut Recording, reply: &Reply, counter: InputCounter) {
+    record_reply(rec, reply, counter).await;
+    rec.note_answering();
+}
+
+async fn record_reply(rec: &mut Recording, reply: &Reply, counter: InputCounter) {
     rec.outcome().answered = true;
     if let (Reply::Generate(r), Some(kept)) = (reply, rec.kept.as_mut()) {
         kept.response_id = Some(r.id.clone());

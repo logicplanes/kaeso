@@ -10,7 +10,7 @@ order: 2
 
 回复的用量对象会写明请求的费用，因此编程工具、SDK 和评测工具显示的是 Kaeso 实际收取的金额，而不是自行按 Token 计价。Chat Completions 和 Responses 以 `usage.cost` 携带，与 OpenRouter 相同；Messages API 写在 `usage` 中，Gemini API 写在 `usageMetadata` 中。
 
-流式回复只写明一次，写在它结束时的用量中：`stream_options.include_usage` 请求的 Chat Completions 数据块、`response.completed`、`message_delta` 或 Gemini 的最后一个数据块。使用 `stream_options.continuous_usage_stats` 时，每个数据块上的用量不含费用，末尾的用量数据块包含费用。
+流式回复只写明一次，写在它结束时的用量中：`stream_options.include_usage` 请求的 Chat Completions 数据块、`response.completed`、`message_delta` 或 Gemini 的最后一个数据块。使用 `stream_options.continuous_usage_stats` 时，每个数据块上的用量不含费用，末尾的用量数据块包含费用。如果请求还指定了其他模型，流中不写明费用，除非服务商事先说明由哪个模型作答，因为这要到结束时才能知道；请求日志中有该费用。
 
 | 成员 | 值 |
 | --- | --- |
