@@ -23,6 +23,7 @@ export interface ToolbarProps extends HTMLAttributes<HTMLDivElement> {
   tabs?: ReactNode | undefined;
   children?: ReactNode | undefined;
   end?: ReactNode | undefined;
+  filters?: ReactNode | undefined;
   action?: ReactNode | undefined;
   size?: keyof typeof KAESO_TOOLBAR_VARIANTS.size | undefined;
 }
@@ -30,7 +31,7 @@ export interface ToolbarProps extends HTMLAttributes<HTMLDivElement> {
 // Every part is always there, so an action, tabs or a sort that comes or goes doesn't draw the controls anew and lose what
 // is typed in them.
 const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar(
-  { tabs, children, end, action, size: sizeProp, "aria-label": label, className, onKeyDown, onFocus, ...props },
+  { tabs, children, end, filters, action, size: sizeProp, "aria-label": label, className, onKeyDown, onFocus, ...props },
   ref,
 ) {
   const t = useUiText();
@@ -43,7 +44,7 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar(
   const controls = useRef<HTMLDivElement | null>(null);
   const current = useRef<HTMLElement | null>(null);
   const fitting = useFittingAction(action, narrow, beside, { tabs, children, end });
-  const holds = !!children || !!end;
+  const holds = !!children || !!end || !!filters;
   const items = () => (controls.current ? rowItems(controls.current) : []);
   useEffect(() => {
     const bar = controls.current;
@@ -92,6 +93,7 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar(
           >
             <div className={cn("flex min-h-32 min-w-0 flex-1 basis-160 flex-wrap items-center gap-8", !end && last)}>{children}</div>
             {end && <div className={cn("flex max-w-full shrink-0 flex-wrap items-center gap-8", last)}>{end}</div>}
+            {filters && <div className="flex w-full min-w-0 flex-wrap gap-8 coarse:gap-y-12">{filters}</div>}
           </div>
         )}
       </div>

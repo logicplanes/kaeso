@@ -245,7 +245,7 @@ describe("client sessions", () => {
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     expect(screen.queryByRole("option", { name: "Agent" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("option", { name: "Session" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "1f0c6a44" }));
+    await user.click(await screen.findByRole("option", { name: "1f0c6a44" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));

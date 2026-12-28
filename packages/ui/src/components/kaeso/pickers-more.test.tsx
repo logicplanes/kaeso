@@ -83,7 +83,7 @@ describe("date range presets", () => {
 });
 
 describe("FilterChip choices", () => {
-  const values = Array.from({ length: 10 }, (_, i) => ({ value: `m${i}`, label: `model-${i}` }));
+  const values = Array.from({ length: 11 }, (_, i) => ({ value: `m${i}`, label: `model-${i}` }));
 
   it("changes the operator and toggles several values, searching a long list", async () => {
     const onOperator = vi.fn();
@@ -106,10 +106,11 @@ describe("FilterChip choices", () => {
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "is not" }));
     expect(onOperator).toHaveBeenCalledWith("is not");
     await userEvent.click(screen.getByRole("button", { name: "model-1" }));
-    const search = await screen.findByRole("searchbox", { name: "Search model values" });
+    const search = await screen.findByRole("combobox", { name: "Search model values" });
     await userEvent.type(search, "9x");
     await userEvent.type(search, "{Backspace}");
-    await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "model-9" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["model-9"]);
+    await userEvent.click(screen.getAllByRole("option")[0]!);
     expect(onSelected).toHaveBeenLastCalledWith(["m1", "m9"]);
   });
 
@@ -118,13 +119,13 @@ describe("FilterChip choices", () => {
     const { rerender } = render(
       <FilterChip property="Status" operator="is" value="2xx" values={values.slice(0, 3)} selected={["m0"]} onSelectedChange={onSelected} />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "2xx" }));
+    await userEvent.click(screen.getByRole("button", { name: "Status is 2xx" }));
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "model-2" }));
     expect(onSelected).toHaveBeenLastCalledWith(["m2"]);
     rerender(
       <FilterChip property="Status" operator="is" value="2xx" values={values.slice(0, 3)} selected={["m0", "m1"]} multiple onSelectedChange={onSelected} />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "2xx" }));
+    await userEvent.click(screen.getByRole("button", { name: "Status is 2xx" }));
     await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "model-0" }));
     expect(onSelected).toHaveBeenLastCalledWith(["m1"]);
   });

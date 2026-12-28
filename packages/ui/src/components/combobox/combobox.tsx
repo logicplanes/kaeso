@@ -330,6 +330,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
         onBlur={() => !open && setTyped(null)}
         className={cn(
           "min-w-0 flex-1 bg-transparent text-ellipsis text-fg outline-none placeholder:text-fg-tertiary disabled:cursor-not-allowed disabled:text-fg-disabled",
+          // A filter without a choice says what it lets through, "Any actor": that is its answer, not a hint.
+          props.clearable && !disabled && "not-focus:placeholder:text-fg",
           reason && "cursor-not-allowed text-fg-disabled",
           busy && "cursor-progress",
         )}

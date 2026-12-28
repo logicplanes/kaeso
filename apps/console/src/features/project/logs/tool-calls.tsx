@@ -45,7 +45,7 @@ import { onPress } from "~/shell/on-press";
 import { NotLogged } from "./not-logged";
 import { useLiveToolCalls } from "./live";
 import {
-  FilterBar,
+  FilterToolbar,
   IdSearch,
   LiveButton,
   RangeControls,
@@ -291,7 +291,10 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
       <AppFrame.Body
         padding="none"
         top={
-          <Toolbar
+          <FilterToolbar
+            filters={filterDefs}
+            onChange={setFilter}
+            compact={phone}
             aria-label={t("logs.tools.filtersLabel", "Filter tool calls")}
             end={
               <>
@@ -312,8 +315,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
             <KindSwitch value="tools" onChange={(kind) => setSearch({ kind, call: undefined })} />
             {phone && <Toolbar.Spacer />}
             <RangeControls value={search} onChange={setSearch} />
-            <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-          </Toolbar>
+          </FilterToolbar>
         }
       >
         <div ref={scroller} className="flex min-h-0 flex-col">

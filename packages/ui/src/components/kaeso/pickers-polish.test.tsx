@@ -148,12 +148,12 @@ describe("FilterChip", () => {
     render(<FilterChip property="Model" operator="is" value="gpt-5" />);
     const group = screen.getByRole("group", { name: "Filter: Model" });
     expect(within(group).queryByRole("button", { name: "is" })).not.toBeInTheDocument();
-    expect(within(group).getByText("is")).toBeInTheDocument();
+    expect(group).toHaveTextContent(/ is /);
   });
-  it("keeps a long value on one line and truncates it, with the whole value as the segment's name", () => {
+  it("keeps a long value on one line and truncates it, with the whole value as the end of its button's name", () => {
     const value = "claude-sonnet-4-5-20250929-with-extended-thinking";
     render(<FilterChip property="Model" operator="is" value={value} values={[{ value, label: value }]} data-force="hover" />);
-    const segment = screen.getByRole("button", { name: value });
+    const segment = screen.getByRole("button", { name: `Model is ${value}` });
     expect(segment).toHaveClass("whitespace-nowrap");
     expect(segment).toHaveAttribute("data-force", "hover");
     expect(within(segment).getByText(value)).toHaveClass("truncate");
@@ -179,14 +179,14 @@ describe("Toolbar", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(screen.getByRole("button", { name: "gpt-5" })).toHaveFocus();
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
-    expect(screen.getByRole("button", { name: "checkout" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Key is checkout" })).toHaveFocus();
     await userEvent.keyboard("{ArrowLeft}");
     expect(screen.getByRole("button", { name: /Remove/ })).toHaveFocus();
   });
 });
 
 describe("DisplayOptions", () => {
-  it("draws its view switch for a raised surface and no line above a first section", () => {
+  it("draws its view switch for a raised surface", () => {
     const { container } = render(
       <DisplayOptions
         inline
@@ -202,8 +202,6 @@ describe("DisplayOptions", () => {
     );
     expect(container.querySelector(".segment-indicator-raised")).not.toBeNull();
     expect(screen.getByRole("radiogroup", { name: "View" })).toHaveClass("bg-fill-2");
-    const toggles = render(<DisplayOptions inline toggles={[{ label: "Show empty groups", checked: false, onChange: () => {} }]} />);
-    expect(toggles.getByRole("switch", { name: "Show empty groups" }).closest(".flex-col.px-20")).toHaveClass("not-first:hairline-t");
   });
 });
 

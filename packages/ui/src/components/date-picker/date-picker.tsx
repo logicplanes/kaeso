@@ -273,7 +273,7 @@ const PickerField = forwardRef<HTMLDivElement, PickerFieldProps>(function Picker
             <TriggerButton
               ref={trigger}
               size={size}
-              placeholder={shown === undefined}
+              placeholder={shown === undefined && !picker.clearable}
               invalid={!!error}
               disabled={disabled}
               reason={reason}

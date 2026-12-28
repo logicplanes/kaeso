@@ -653,6 +653,7 @@
     .shadow-frame,
     .shadow-xs,
     .shadow-control,
+    .chip-plate,
     .shadow-segment,
     .shadow-panel,
     .shadow-raised,
@@ -1714,6 +1715,11 @@
     --k-gone: 0;
     --k-away: none !important;
   }
+}
+/* A chip in a bar: one ground and one ring around its parts, a phone bar's soft ground there. */
+@utility chip-plate {
+  background-color: var(--k-fill-control, var(--k-bg-raised));
+  box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control));
 }
 /* The button of a chip that can only go covers the whole chip, 44px high for a finger. */
 @utility chip-tap {

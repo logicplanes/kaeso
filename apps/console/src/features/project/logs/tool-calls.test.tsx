@@ -252,7 +252,7 @@ describe("Tool calls in the request logs", () => {
     const pick = async (filter: string, value: string) => {
       await user.click(screen.getByRole("button", { name: "Add filter" }));
       await user.click(await screen.findByRole("menuitem", { name: filter }));
-      await user.click(await screen.findByRole("menuitemradio", { name: value }));
+      await user.click(await screen.findByRole(filter === "Error kind" ? "menuitemradio" : "option", { name: value }));
     };
     await pick("Key", "Web app");
     await pick("MCP server", "GitHub");
@@ -280,9 +280,8 @@ describe("Tool calls in the request logs", () => {
     expect(requests("GET", CALLS)[0]?.query.get("server")).toBe("mcp_gone");
     await user.click(screen.getByRole("button", { name: "Display options" }));
     const options = await screen.findByRole("dialog", { name: "Display options" });
-    await user.click(within(options).getByRole("combobox", { name: "Density" }));
-    await user.click(await screen.findByRole("option", { name: "Compact" }));
-    expect(within(options).getByRole("combobox", { name: "Density" })).toHaveTextContent("Compact");
+    await user.click(within(options).getByRole("radio", { name: "Compact" }));
+    expect(within(options).getByRole("radio", { name: "Compact" })).toBeChecked();
   });
 
   it("opens a call by its id and steps through calls with j and k", async () => {

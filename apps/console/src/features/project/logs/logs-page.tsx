@@ -52,7 +52,7 @@ import {
   ClientChoices,
   type Density,
   densityRow,
-  FilterBar,
+  FilterToolbar,
   type FilterDef,
   IdSearch,
   LiveButton,
@@ -215,6 +215,9 @@ const CHOICE_PATCH: { [K in ChoiceFilterId]: (v: string | undefined) => SearchPa
   repository: (repository) => ({ repository }),
   branch: (branch) => ({ branch }),
 };
+/** Their names say how they compare: “Slower than 5 s”. */
+const COMPARES: ReadonlySet<FilterId> = new Set(["min_score", "max_score", "min_duration_ms", "min_cost"]);
+
 const filterLabel = (id: FilterId): string =>
   ({
     key: t("logs.filter.key", "Key"),
@@ -575,6 +578,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                     }
                   : {
                       values: choice(id),
+                      ...(COMPARES.has(id) ? { operator: "" } : {}),
                       searchable:
                         id === "group" ||
                         id === "alias" ||
@@ -589,6 +593,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                       ...(id === "error_message"
                         ? {
                             operator: t("logs.filter.contains", "contains"),
+                            width: "lg" as const,
                             freeText: (text: string) => t("logs.filter.containsTyped", "Contains “{text}”", { text }),
                           }
                         : {}),
@@ -713,7 +718,10 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         keyName={keyName}
         setSearch={setSearch}
         toolbar={
-          <Toolbar
+          <FilterToolbar
+            filters={filterDefs}
+            onChange={setFilter}
+            compact={phone}
             aria-label={t("logs.filtersLabel", "Filter requests")}
             end={
               <>
@@ -727,6 +735,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                   trigger={phone ? "ghost" : "secondary"}
                   rows={phone ? [] : [densityRow(density, setDensity)]}
                   properties={{
+                    label: t("logs.columns", "Columns"),
                     value: columns,
                     onChange: (v) => {
                       const next = v as ColumnId[];
@@ -743,8 +752,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
             {phone && <Toolbar.Spacer />}
             <RangeControls value={filters} onChange={setSearch} />
-            <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-          </Toolbar>
+          </FilterToolbar>
         }
         above={
           <>

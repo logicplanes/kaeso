@@ -38,13 +38,12 @@ export function PhoneFilters({ set, alone = false, children }: { set: readonly P
         </Popover.Content>
       </Popover>
       {count > 0 && (
-        <div className="order-last flex min-w-0 basis-full flex-wrap gap-8">
+        <div className="order-last flex min-w-0 basis-full flex-wrap gap-8 coarse:gap-y-12">
           {set.map((f) => (
             <FilterChip
               key={f.id}
               property={f.label}
-              operator={t("logs.filter.is", "is")}
-              value={f.value ?? t("logs.filter.yes", "yes")}
+              {...(f.value === undefined ? {} : { operator: t("logs.filter.is", "is"), value: f.value })}
               onRemove={f.onRemove}
             />
           ))}
