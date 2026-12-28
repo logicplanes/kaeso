@@ -5,7 +5,7 @@ import { screenOf } from "../../../test/phone.js";
 import type { Screen } from "../../../test/screen.js";
 import { icons } from "../../icons/vocabulary.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
-import { AppFrame } from "../app-frame/app-frame.js";
+import { AppFrame, PEEK_DELAY } from "../app-frame/app-frame.js";
 import { PageHeader } from "../page-header/page-header.js";
 import { AppSidebar } from "./app-sidebar.js";
 
@@ -21,7 +21,7 @@ await import("./app-sidebar-feel.js");
 
 const STORED = "kaeso:console:collapsed";
 
-function Console({ onPress, page = "#overview", address = "/" }: { onPress?: () => void; page?: string; address?: string }) {
+function Console({ onPress, page = "#overview", address = "/", resizable }: { onPress?: () => void; page?: string; address?: string; resizable?: boolean }) {
   return (
     <AppSidebar.Provider storageKey="console" hideBelow={1080}>
       <AppFrame
@@ -30,6 +30,7 @@ function Console({ onPress, page = "#overview", address = "/" }: { onPress?: () 
             aria-label="Console"
             area="home"
             page={address}
+            resizable={resizable}
             rail={
               <AppSidebar.Rail>
                 <AppSidebar.RailItem icon={icons.home} label="Home" href="#home" area="home" />
@@ -201,6 +202,42 @@ describe("the panel of a small window", () => {
     fireEvent.keyDown(window, { key: "[" });
     fireEvent.click(within(screen.getByRole("navigation", { name: "Console" })).getByRole("link", { name: "Overview" }), { detail: 1 });
     await waitFor(() => expect(panel()).toBe("hidden"));
+  });
+
+  it("stays when the pointer goes from the page's button to what opened over it, as Search does", async () => {
+    await open({ width: 700 });
+    const button = screen.getByRole("button", { name: "Expand sidebar" });
+    await userEvent.click(button);
+    expect(panel()).toBe("over");
+    // Whatever comes over the button takes the pointer from it: the panel itself, or Search a moment later.
+    fireEvent.pointerLeave(button, { pointerType: "mouse" });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(panel()).toBe("over");
+  });
+
+  it("stays when it is asked for while the pointer that rested on the page's button is on its way out", async () => {
+    await open({ width: 700 });
+    const button = screen.getByRole("button", { name: "Expand sidebar" });
+    fireEvent.pointerEnter(button, { pointerType: "mouse", clientX: 80, clientY: 24 });
+    await waitFor(() => expect(panel()).toBe("over"), { timeout: PEEK_DELAY * 2 });
+    fireEvent.pointerLeave(button, { pointerType: "mouse" });
+    fireEvent.keyDown(window, { key: "[" });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(panel()).toBe("over");
+  });
+
+  it("goes by the same rules where its width is fixed", async () => {
+    screenOf({ width: 700 });
+    render(<Console resizable={false} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    await act(() => lazyModulesSettled());
+    fireEvent.keyDown(window, { key: "[" });
+    expect(panel()).toBe("over");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(panel()).toBe("hidden");
+    fireEvent.keyDown(window, { key: "[" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Save" }), { pointerType: "mouse" });
+    expect(panel()).toBe("hidden");
   });
 
   it("leaves a key and a press to a dialog that lies over it, one layer at a time", async () => {

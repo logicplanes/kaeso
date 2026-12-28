@@ -395,7 +395,12 @@ export const MenuButton = forwardRef<HTMLButtonElement, AppFrameMenuButtonProps>
       if (el.ownerDocument.activeElement === el) left.current = performance.now();
     };
   }, [toggle, left]);
-  const { collapsed, setCollapsed, peeking, setPeeking, shortcut, railed } = useSidebar();
+  const { collapsed, setCollapsed, peeking, setPeeking, shortcut, railed, held } = useSidebar();
+  // A panel that was asked for stays when the pointer goes, wherever it goes: to the panel, or to Search that opened over both.
+  const asked = useRef(held);
+  useEffect(() => {
+    asked.current = held;
+  }, [held]);
   const intent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(intent.current), []);
   // Where the pointer was last. A panel that closes over a pointer at rest leaves it on the button, and the browser says it came.
@@ -442,7 +447,7 @@ export const MenuButton = forwardRef<HTMLButtonElement, AppFrameMenuButtonProps>
         }
         const doc = e.currentTarget.ownerDocument;
         intent.current = setTimeout(() => {
-          if (!doc.querySelector("[data-nav-sheet], [data-panel-over]")?.matches(":hover")) setPeeking(false);
+          if (!asked.current && !doc.querySelector("[data-nav-sheet], [data-panel-over]")?.matches(":hover")) setPeeking(false);
         }, PEEK_LEAVE);
       }}
       icon={wide ? icons.sidebar : icons.menu}
