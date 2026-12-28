@@ -68,7 +68,7 @@ export function Working({
           engine: platform === "windows" ? "Docker Desktop" : engineName(engine),
         })}
       >
-        <Button fullWidth size="lg" variant="primary" autoFocus onClick={() => void shell.localTryNow(name)}>
+        <Button fullWidth variant="primary" autoFocus onClick={() => void shell.localTryNow(name)}>
           {t("problem.retry")}
         </Button>
         <Quiet>{cancel}</Quiet>
@@ -222,7 +222,7 @@ function Failed({
   const leave = () => void shell.localDismiss(name).finally(onLeave);
 
   const retry = (
-    <Button fullWidth size="lg" variant="primary" autoFocus={work.action !== "remove"} loading={asked} onClick={() => again()}>
+    <Button fullWidth variant="primary" autoFocus={work.action !== "remove"} loading={asked} onClick={() => again()}>
       {t("problem.retry")}
     </Button>
   );
@@ -294,7 +294,7 @@ function Failed({
       return (
         <Stage alert mark="insecure" title={t("fail.port.title", { port: taken })} hint={t("fail.port.new")}>
           {free !== null && free !== taken ? (
-            <Button fullWidth size="lg" variant="primary" autoFocus loading={asked} onClick={() => again(free)}>
+            <Button fullWidth variant="primary" autoFocus loading={asked} onClick={() => again(free)}>
               {t("fail.port.use", { port: free })}
             </Button>
           ) : (
@@ -326,7 +326,7 @@ function Failed({
           title={details?.version ? t("fail.steps.title.version", { version: details.version }) : t("fail.steps.title")}
           hint={t("fail.steps")}
         >
-          <Button fullWidth size="lg" variant="primary" autoFocus trailingIcon={icons.openExternal} onClick={() => void shell.localOpenNotes(name)}>
+          <Button fullWidth variant="primary" autoFocus trailingIcon={icons.openExternal} onClick={() => void shell.localOpenNotes(name)}>
             {t("fail.steps.read")}
           </Button>
           <Quiet>

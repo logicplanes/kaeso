@@ -317,7 +317,6 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
         <div className="min-w-0 flex-1">
           <Input
             ref={field}
-            size="md"
             type={first ? "text" : "search"}
             inputMode="url"
             autoComplete="off"
@@ -340,7 +339,6 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
         </div>
         <Button
           type="button"
-          size="md"
           variant="primary"
           loading={busy}
           onClick={() => !busy && void add(query)}

@@ -119,7 +119,7 @@ export function SetUp({
             {ready && <p className="mt-8 text-small text-fg-secondary">{t("setUp.answersAt", { port: number })}</p>}
           </div>
         )}
-        <Button type="submit" fullWidth size="lg" variant="primary" autoFocus={!shown} loading={asked} disabled={!ready}>
+        <Button type="submit" fullWidth variant="primary" autoFocus={!shown} loading={asked} disabled={!ready}>
           {t("setUp.submit")}
         </Button>
       </form>
@@ -187,7 +187,7 @@ export function Server({ t, shell, onConnect, onLocal }: Page & { onConnect: (ad
           }}
         />
         <CodeBlock wrap lang="text" code={`curl -fsSL https://kaeso.app/install.sh | sh -s -- --domain ${fits ? typed : "kaeso.example.com"}`} />
-        <Button type="submit" fullWidth size="lg" variant="primary" disabled={!fits} loading={asked}>
+        <Button type="submit" fullWidth variant="primary" disabled={!fits} loading={asked}>
           {t("server.connect")}
         </Button>
       </form>
