@@ -62,9 +62,14 @@ describe("parentConflict", () => {
 
 describe("limitProblem", () => {
   it("accepts up to 10 alert thresholds, as the gateway does", () => {
-    const ten = Array.from({ length: 10 }, (_, i) => (i + 1) * 10);
+    const ten = Array.from({ length: 10 }, (_, i) => String((i + 1) * 10));
     expect(limitProblem({ ...newLimit(), amount: "5", alert_thresholds: ten })).toBeNull();
-    expect(limitProblem({ ...newLimit(), amount: "5", alert_thresholds: [5, ...ten] })).toBe("Set up to 10 alert thresholds.");
+    expect(limitProblem({ ...newLimit(), amount: "5", alert_thresholds: ["5", ...ten] })).toBe("Set up to 10 alert thresholds.");
+  });
+
+  it("refuses an alert threshold that is no whole percent, whatever was typed", () => {
+    for (const typed of ["abc", "0", "101", "12.5", "-5", "1e1"])
+      expect(limitProblem({ ...newLimit(), amount: "5", alert_thresholds: ["50", typed] }), typed).toBe("Alert thresholds are between 1 and 100 percent.");
   });
 
   it("accepts a spend budget of 1,000,000,000 USD and refuses a nano-dollar more", () => {
@@ -88,7 +93,7 @@ describe("limitProblem", () => {
   });
 
   it("ignores thresholds on a rate, which has none", () => {
-    expect(limitProblem({ ...newLimit(), kind: "request_rate", period: "minute", amount: "60", alert_thresholds: [50] })).toBeNull();
-    expect(limitBody({ ...newLimit(), kind: "request_rate", period: "minute", amount: "60", alert_thresholds: [50] }).alert_thresholds).toEqual([]);
+    expect(limitProblem({ ...newLimit(), kind: "request_rate", period: "minute", amount: "60", alert_thresholds: ["50"] })).toBeNull();
+    expect(limitBody({ ...newLimit(), kind: "request_rate", period: "minute", amount: "60", alert_thresholds: ["50"] }).alert_thresholds).toEqual([]);
   });
 });

@@ -441,5 +441,6 @@
   "orgHome.mcp.change.waiting": "等待审核",
   "orgHome.assign": "分配",
   "orgHome.projectNameExample": "结账助手",
-  "orgHome.home.addKey": "添加密钥"
+  "orgHome.home.addKey": "添加密钥",
+  "orgHome.mcp.fixedOnceAdded": "服务器添加后无法更改。"
 }

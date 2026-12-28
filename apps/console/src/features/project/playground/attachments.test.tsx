@@ -83,6 +83,18 @@ describe("Playground attachments", () => {
     broken.mockRestore();
   });
 
+  it("puts a file dropped anywhere on the page into the prompt box", async () => {
+    signedIn();
+    on("GET", MODELS, page([vision]));
+    await renderApp(PLAYGROUND);
+    await screen.findByRole("button", { name: "Attach images or PDFs" });
+    const carried = { dataTransfer: { types: ["Files"], files: [png()], dropEffect: "none" } };
+    const conversation = screen.getByText("Send a prompt below to start.");
+    expect(fireEvent.dragOver(conversation, carried), "the browser would open it otherwise").toBe(false);
+    expect(fireEvent.drop(conversation, carried)).toBe(false);
+    expect(within(await screen.findByRole("list", { name: "Attachments" })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
   it("counts the files already sent and the ones waiting against the size of the next message", async () => {
     signedIn();
     on("GET", MODELS, page([playgroundModel({ input_modalities: ["text", "image"], max_request_bytes: 64 * 1024 + 200 })]));

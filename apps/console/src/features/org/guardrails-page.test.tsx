@@ -208,6 +208,19 @@ describe("guardrails", () => {
     expect(screen.queryByRole("dialog", { name: "New signing secret" })).not.toBeInTheDocument();
   });
 
+  it("has one German word for the signing secret, from the menu to the question before it is gone", async () => {
+    signedIn();
+    on("GET", LIST, paged([guardrail()]));
+    on("POST", `${ONE}/secret`, { guardrail: guardrail(), secret: "whsec_new" });
+    const { user } = await renderApp(PATH, { locale: "de" });
+    await user.click(await screen.findByRole("button", { name: "Aktionen für PII check" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Neues Geheimnis" }));
+    await screen.findByRole("dialog", { name: "Neues Signaturgeheimnis" });
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("alertdialog", { name: "Signaturgeheimnis kopiert?" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("Secret");
+  });
+
   it("deletes a guardrail after asking", async () => {
     signedIn();
     on("GET", LIST, paged([guardrail()]));

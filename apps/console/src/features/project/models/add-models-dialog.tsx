@@ -137,7 +137,12 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
     invalidates,
     onSuccess: (m) => {
       toast(t("models.added", "Added {model}", { model: m.model_id }));
-      close();
+      const ticked = [...selected].filter((id) => id !== m.model_id);
+      if (!ticked.length) return close();
+      setSelected(new Set(ticked));
+      setCustom(emptyCustom());
+      setReview(null);
+      setView("search");
     },
   });
 
@@ -542,7 +547,8 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
     content: <OfferedLines org={org} project={project} provider={provider} name={name} />,
   };
 
-  const unsaved = useAskIf(selected.size > 0 || !!custom.modelId.trim());
+  const revalued = !!review && JSON.stringify(review.draft) !== JSON.stringify(review.start);
+  const unsaved = useAskIf(selected.size > 0 || !!custom.modelId.trim() || revalued);
   const searchStep = ownProvider ? ownStep : kpmrStep;
   const step = { search: searchStep, review: reviewStep, custom: customStep, all: allStep, lines: linesStep }[view];
 
