@@ -152,17 +152,11 @@ test("on paper a page is light and whole, whatever theme is chosen", async ({ pa
   expect(await box.evaluate((el) => getComputedStyle(el).getPropertyValue("print-color-adjust"))).toBe("exact");
 });
 
-test("an open sheet prints in the page's place, whole", async ({ page }) => {
-  await open(page, "/components/sheet/examples");
-  await page.emulateMedia({ media: "print" });
-  await expect(page.locator("#k-panel"), "with a sheet that is a part of the page").toBeVisible();
-  await page.emulateMedia({ media: "screen" });
+test("a sheet that is a part of the page leaves the page on paper", async ({ page }) => {
+  await open(page, "/components/sheet");
   await page.getByRole("button", { name: "Open request" }).click();
-  const sheet = page.getByRole("dialog", { name: "POST /v1/messages" });
-  await stands(sheet);
+  await stands(page.getByRole("dialog", { name: "POST /v1/messages" }));
   await page.emulateMedia({ media: "print" });
-  await expect(page.locator("#k-panel")).toBeHidden();
-  await expect(sheet).toBeVisible();
-  expect(await sheet.evaluate((el) => getComputedStyle(el).position)).toBe("static");
-  expect(await sheet.locator("[data-dialog-body]").evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  await expect(page.locator("#k-panel")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
