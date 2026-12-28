@@ -71,6 +71,14 @@ describe("Meter", () => {
     expect(screen.getByRole("meter").querySelectorAll(".bar-track")).toHaveLength(1);
     expect(screen.getByRole("meter")).not.toHaveAttribute("aria-description");
   });
+  it("keeps a plain share in series 1, however full it is", () => {
+    for (const value of [0.1, 0.9, 1]) {
+      const { unmount } = render(<Meter aria-label="Share of the cost" tone="neutral" value={value} />);
+      expect(screen.getByRole("meter").querySelector(".width-motion")).toHaveClass("bg-viz-1");
+      expect(screen.getByRole("meter")).not.toHaveAttribute("aria-valuetext", expect.stringContaining("limit"));
+      unmount();
+    }
+  });
   it("ends its bar at 3:1 or more against the track in both themes, in every state", () => {
     const track = { light: neutral["fill-2"].light, dark: neutral["fill-3"].dark };
     const fills = { "bg-viz-1": viz[0]!, "bg-viz-2": viz[1]!, "bg-danger": semantic.danger.solid } as const;

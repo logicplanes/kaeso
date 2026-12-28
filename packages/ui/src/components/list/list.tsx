@@ -73,6 +73,8 @@ export interface ListItemData {
   end?: ReactNode | undefined;
   children?: ListItemData[] | undefined;
   disabled?: boolean | undefined;
+  /** `false` keeps this row plain in a list whose rows open something, such as the one that names what the rows under it share. */
+  opens?: boolean | undefined;
 }
 
 export interface ListGroup {
@@ -442,7 +444,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
       if (!row.disabled) toggle(row.id);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (!row.disabled) onOpen?.(row);
+      if (!row.disabled && row.opens !== false) onOpen?.(row);
     } else if (e.key === "Escape" && selectable && selected.size) {
       setSelected(new Set());
     }
@@ -517,7 +519,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         selectOnLeading={selectOnLeading ? (coarse ? "instead" : "over") : undefined}
         selecting={selecting}
         onSelect={() => toggle(f.item.id)}
-        onOpen={onOpen && (() => onOpen(f.item))}
+        onOpen={onOpen && f.item.opens !== false ? () => onOpen(f.item) : undefined}
         onFocus={() => setActive(i)}
         {...(forceRow && i === firstRow ? { "data-force": forceRow } : {})}
       />

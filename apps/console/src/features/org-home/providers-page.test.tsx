@@ -1,11 +1,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { CredentialView } from "~/api/generated/types";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
 import { OTHER_USER, credential, hoverReason, member, notifications, usageRow } from "~/test/fixtures/org";
-import { asPhone } from "~/test/phone";
-import { showTooltipsAtOnce } from "~/test/tooltip-delay";
+import { asPhone, onScreen } from "~/test/phone";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { queryClient } from "~/query";
@@ -28,10 +27,25 @@ function keys(list: CredentialView[]) {
   on("GET", CREDENTIALS, { data: list });
 }
 
-const table = () => screen.findByRole("table", { name: "Provider keys" });
-const spaced = (el: Element) => el.textContent.replaceAll("\u00a0", " ");
-const wholeText = (text: string) => (_: string, el: Element | null) => !!el && spaced(el) === text && ![...el.children].some((c) => spaced(c) === text);
+const table = () => screen.findByRole("grid", { name: "Provider keys" });
 const row = async (name: string | RegExp) => (await within(await table()).findByText(name)).closest('[role="row"]') as HTMLElement;
+
+/** The rows from top to bottom, as they read, without the headings. */
+const lines = async () =>
+  within(await table())
+    .getAllByRole("row")
+    .slice(1)
+    .map((r) => r.textContent);
+
+/** Opens a key's sheet from its row. */
+async function openSheet(user: UserEvent, name: string | RegExp, provider: string) {
+  await user.click(within(await row(name)).getByText(name));
+  const sheet = await screen.findByRole("dialog", { name: provider });
+  await within(sheet).findByRole("heading", { name: "Who uses it" });
+  return sheet;
+}
+
+const fact = (sheet: HTMLElement, label: string) => within(sheet).getByText(label, { exact: true }).parentElement as HTMLElement;
 
 async function openMenu(user: UserEvent, name: string) {
   await user.click(await screen.findByRole("button", { name: `Actions for OpenAI · ${name}` }));
@@ -54,17 +68,11 @@ describe("organization providers", () => {
     expect(screen.getByRole("tab", { name: /Custom providers/ })).toHaveTextContent(/0$/);
   });
 
-  it("lists each provider's keys, who added them, the projects they serve and when they were used", async () => {
+  it("lists the keys by provider and says only what sets one apart; a key's sheet has the rest", async () => {
     signedIn();
     on("GET", "orgs/:org/members", page([member(), member({ user: { id: OTHER_USER, name: "Grace Hopper", email: "grace@example.com" } })]));
     keys([
-      credential({
-        projects: [
-          { id: PROJECT, name: "Checkout assistant", priority: 1, weight: 1 },
-          { id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 },
-          { id: "proj_three", name: "Billing bot", priority: 1, weight: 1 },
-        ],
-      }),
+      credential({ projects: named("Checkout assistant", "Support triage", "Billing bot") }),
       credential({
         id: "cred_staging",
         name: "Staging",
@@ -73,29 +81,122 @@ describe("organization providers", () => {
         last_used_at: new Date(Date.now() - 3 * 3_600_000).toISOString(),
       }),
       credential({ id: "cred_mistral", name: "Mistral main", provider: "mistral", projects: [] }),
+      credential({ id: "cred_groq", name: "Northwind Labs", provider: "groq", last4: "7777" }),
+      credential({ id: "cred_deepseek", name: "One", provider: "deepseek", is_default: false, projects: named("Support triage") }),
+      credential({ id: "cred_xai", name: "Two", provider: "xai", is_default: false, projects: named("Alpha", "Beta") }),
     ]);
+    const { user } = await renderApp(PATH);
+
+    expect(await row("2 keys")).toHaveTextContent("OpenAI");
+    expect(await row("OpenAI production")).toHaveTextContent("Default");
+    expect(await row("OpenAI production")).toHaveTextContent("…9f3c");
+    expect(await row("OpenAI production")).toHaveTextContent("Never");
+    expect(await row("Staging")).toHaveTextContent("No project");
+    expect(await row("Staging")).toHaveTextContent(/3 h ago/);
+    // A provider's only key that serves every project needs no word, and one named like the organization no name on the screen.
+    expect(await row("Mistral main")).not.toHaveTextContent(/Default|project/);
+    expect(await row("Groq")).toHaveTextContent("…7777");
+    expect(within(await row("Groq")).getByText("Northwind Labs")).toHaveClass("sr-only");
+    expect(await row("DeepSeek")).toHaveTextContent("Support triage only");
+    expect(await row("SpaceX")).toHaveTextContent("2 projects only");
+    expect(await table()).not.toHaveTextContent("Ada Okafor");
+
+    const sheet = await openSheet(user, "Staging", "Staging");
+    expect(sheet).toHaveTextContent("No project uses it.");
+    expect(await within(sheet).findByText("15 Oct 2026 by Grace Hopper")).toBeInTheDocument();
+    expect(fact(sheet, "Encrypted with")).toHaveTextContent("Master key mk_1");
+    // The row that names the provider of several keys opens nothing.
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByText("2 keys"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("puts what needs somebody first and then what costs most; by name for who may not see costs", async () => {
+    signedIn();
+    const list = [
+      credential({ id: "cred_a", provider: "anthropic", name: "A" }),
+      credential({ id: "cred_o", provider: "openai", name: "O" }),
+      credential({ id: "cred_o2", provider: "openai", name: "O2", is_default: false }),
+      credential({ id: "cred_g", provider: "groq", name: "G" }),
+      credential({ id: "cred_c", provider: "cerebras", name: "C" }),
+      credential({ id: "cred_m", provider: "mistral", name: "M", refused_at: "2026-10-14T11:00:00Z" }),
+    ];
+    keys(list);
+    const cost = (id: string, amount: string) => usageRow(id, { cost: amount, converted_cost: amount });
+    on("GET", "orgs/:org/usage", page([cost("cred_a", "3"), cost("cred_o", "2"), cost("cred_o2", "1.5"), cost("cred_g", "0")]));
+    const { unmount } = await renderApp(PATH);
+    await waitFor(async () => expect(await table()).toHaveTextContent("$3.50"));
+    expect((await lines()).map((l) => /^(Mistral|OpenAI|Anthropic|Groq|Cerebras)/.exec(l)?.[0])).toEqual([
+      "Mistral",
+      "OpenAI",
+      "OpenAI",
+      "OpenAI",
+      "Anthropic",
+      "Groq",
+      "Cerebras",
+    ]);
+    // Used and free is a zero; not used at all is a dash that says so.
+    expect(await row("Groq")).toHaveTextContent("$0.00");
+    expect(await row("Cerebras")).toHaveTextContent("No requests in 30 days");
+    unmount();
+    queryClient.clear();
+
+    withRights(["org.view", "provider_credentials.view", "usage.org.view"]);
     await renderApp(PATH);
+    await row("Anthropic");
+    expect((await lines()).map((l) => /^(Mistral|OpenAI|Anthropic|Groq|Cerebras)/.exec(l)?.[0])).toEqual([
+      "Mistral",
+      "Anthropic",
+      "Cerebras",
+      "Groq",
+      "OpenAI",
+      "OpenAI",
+      "OpenAI",
+    ]);
+    expect(await table()).not.toHaveTextContent("$");
+    expect(screen.queryByText("The costs couldn't load")).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Cost, 30 days" })).not.toBeInTheDocument();
+  });
 
-    const openai = await row("OpenAI production");
-    expect(openai).toHaveTextContent("OpenAI");
-    expect(openai).toHaveTextContent("…9f3c");
-    expect(openai).toHaveTextContent("Default");
-    expect(openai).toHaveTextContent("Checkout assistant, Support triage and 1 more, and every unassigned project");
-    expect(openai).toHaveTextContent("Ada Okafor (you), 15 Oct 2026");
-    expect(openai).toHaveTextContent("Never");
+  it("waits a moment for the costs, never for good, and keeps the order by name once it stands", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    signedIn();
+    keys([credential({ id: "cred_a", provider: "anthropic", name: "A" }), credential({ id: "cred_o", provider: "openai", name: "O" })]);
+    let answer = () => {};
+    const late = new Promise<void>((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/usage", async () => (await late, page([usageRow("cred_o", { cost: "9", converted_cost: "9" })])));
+    await renderApp(PATH);
+    expect(await table()).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("Anthropic")).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(2_600));
+    const order = async () => (await lines()).map((l) => /^(OpenAI|Anthropic)/.exec(l)?.[0]);
+    expect(await order()).toEqual(["Anthropic", "OpenAI"]);
+    answer();
+    await waitFor(async () => expect(await row("OpenAI")).toHaveTextContent("$9.00"));
+    expect(await order()).toEqual(["Anthropic", "OpenAI"]);
+  });
 
-    const second = await row("Staging");
-    expect(second).toHaveTextContent("No project");
-    expect(second).toHaveTextContent("OpenAI");
-    expect(await within(await table()).findByText("Grace Hopper, 15 Oct 2026")).toBeInTheDocument();
-    expect(second).toHaveTextContent(/ago/);
-
-    expect(within(await table()).queryByText("Anthropic")).not.toBeInTheDocument();
-    expect(within(await table()).queryByText("Groq")).not.toBeInTheDocument();
-
-    const mistral = await row("Mistral main");
-    expect(mistral).toHaveTextContent("Mistral");
-    expect(mistral).toHaveTextContent("Every unassigned project");
+  it("lists the keys by name when the costs can't load, says so, and tries again", async () => {
+    signedIn();
+    keys([credential({ id: "cred_o", provider: "openai", name: "O" }), credential({ id: "cred_a", provider: "anthropic", name: "A" })]);
+    on("GET", "orgs/:org/usage", apiError(400, "invalid_request", "No."));
+    const { user } = await renderApp(PATH);
+    await row("Anthropic");
+    expect((await lines())[0]).toMatch(/^Anthropic/);
+    expect(screen.queryByRole("columnheader", { name: "Cost, 30 days" })).not.toBeInTheDocument();
+    expect(await screen.findByText("The costs couldn't load")).toBeInTheDocument();
+    let answer = () => {};
+    const slow = new Promise<void>((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/usage", async () => (await slow, page([usageRow("cred_o", { cost: "9", converted_cost: "9" })])));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    // While it tries, nothing goes away or moves.
+    expect(screen.getByText("The costs couldn't load")).toBeInTheDocument();
+    expect(await row("Anthropic")).toBeInTheDocument();
+    answer();
+    await waitFor(async () => expect(await row("OpenAI")).toHaveTextContent("$9.00"));
+    expect(screen.queryByText("The costs couldn't load")).not.toBeInTheDocument();
   });
 
   it("shows what each key paid for in 30 days, and nothing of it without the right to see costs", async () => {
@@ -104,7 +205,7 @@ describe("organization providers", () => {
     on("GET", "orgs/:org/usage", page([usageRow(production.id, { cost: "12.5", converted_cost: "12.5" })]));
     const { unmount } = await renderApp(PATH);
     await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50"));
-    expect(await row("Staging")).toHaveTextContent("$0.00");
+    expect(await row("Staging")).toHaveTextContent("No requests in 30 days");
     expect(requests("GET", "orgs/:org/usage").at(-1)?.query.get("group_by")).toBe("billed_to");
     unmount();
     queryClient.clear();
@@ -114,13 +215,15 @@ describe("organization providers", () => {
     expect(await row(production.name)).not.toHaveTextContent("$");
   });
 
-  it("on a phone, lists the keys under their providers like the other lists: name and cost, then account, projects and last use, none of it cut", async () => {
+  it("on a phone, says under each name the one thing that matters most, none of it cut, and opens the rest", async () => {
     asPhone();
     signedIn();
     keys([
       production,
-      { ...staging, name: "Forschung und Entwicklung Süddeutschland", auth_method: "chatgpt", account: "ada@example.com" },
+      { ...staging, name: "Forschung und Entwicklung Süddeutschland", auth_method: "chatgpt", account: "ada@example.com", projects: named("Support triage") },
       credential({ id: "cred_mistral", name: "Mistral main", provider: "mistral", is_default: false, auth_error: "signed_out" }),
+      credential({ id: "cred_groq", name: "Groq main", provider: "groq" }),
+      credential({ id: "cred_xai", name: "Northwind Labs", provider: "xai", last4: "7777", last_used_at: new Date(Date.now() - 3 * 3_600_000).toISOString() }),
     ]);
     on(
       "GET",
@@ -128,23 +231,24 @@ describe("organization providers", () => {
       page([usageRow(production.id, { cost: "12.5", converted_cost: "12.5" }), usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 })]),
     );
     const { user } = await renderApp(PATH);
-    const list = await screen.findByRole("grid", { name: "Provider keys" });
-    const line = (name: string) => within(list).getByText(name).closest("[role=row]") as HTMLElement;
-    await waitFor(() => expect(line(production.name)).toHaveTextContent("$12.50"));
+    const list = await table();
+    await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50"));
     expect(within(list).getByText("Cost, 30 days")).toBeInTheDocument();
-    expect(within(list).getByRole("button", { name: /OpenAI/, expanded: true })).toHaveTextContent("2");
-    expect(line(production.name)).toHaveTextContent("Projects: Checkout assistant, and every unassigned project");
-    const long = line("Forschung und Entwicklung Süddeutschland");
-    expect(long).toHaveTextContent("Account: ada@example.com · Projects: No project");
-    expect(long).toHaveTextContent("Never used");
-    for (const text of [within(long).getByText("Forschung und Entwicklung Süddeutschland"), within(long).getByText(/ada@example/).parentElement])
-      expect(text).toHaveClass("whitespace-normal");
-    expect(long.textContent).toContain("ada@example.com\u00a0· ");
-    // What a person has to do stands in the last use's place.
-    expect(line("Mistral main")).toHaveTextContent(/Unknown.*Signed out/);
-    expect(line("Mistral main")).not.toHaveTextContent("Never used");
-    await openMenu(user, "Forschung und Entwicklung Süddeutschland");
-    expect(screen.getByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
+    expect(await row(production.name)).toHaveTextContent("Default");
+    const long = await row("Forschung und Entwicklung Süddeutschland");
+    expect(long).toHaveTextContent("Support triage only");
+    for (const text of [within(long).getByText("Forschung und Entwicklung Süddeutschland"), within(long).getByText("Support triage only")])
+      expect(text.closest(".truncate, .whitespace-normal")).toHaveClass("whitespace-normal");
+    expect(await row("Groq")).toHaveTextContent("Groq main");
+    // What a person has to do stands first, with the way to do it.
+    expect((await lines())[0]).toMatch(/^Mistral.*Signed outReplace$/);
+    expect(await row("Groq")).toHaveTextContent("Never used");
+    expect(await row("SpaceX")).toHaveTextContent(/…7777.*Used 3 h ago$/);
+    expect(within(await row("Mistral")).getByRole("button", { name: "Replace: Mistral · Mistral main" })).toBeInTheDocument();
+    const sheet = await openSheet(user, "Forschung und Entwicklung Süddeutschland", "Forschung und Entwicklung Süddeutschland");
+    expect(fact(sheet, "Account")).toHaveTextContent("ada@example.com");
+    await user.click(within(sheet).getByRole("button", { name: /^Actions for/ }));
+    expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
   });
 
   it("on a phone, names no cost to people who may not see it, and says when the keys couldn't load", async () => {
@@ -152,47 +256,17 @@ describe("organization providers", () => {
     withRights(["provider_credentials.view"]);
     keys([production]);
     await renderApp(PATH);
-    const list = await screen.findByRole("grid", { name: "Provider keys" });
+    const list = await table();
     await within(list).findByText(production.name);
     expect(within(list).queryByText("Cost, 30 days")).not.toBeInTheDocument();
     expect(list).not.toHaveTextContent("$");
-  });
-
-  describe("beside the sidebar", () => {
-    afterEach(() => vi.restoreAllMocks());
-
-    it.each([
-      [1280, 6],
-      [1536, 7],
-    ])("keeps the last use, and from the usual laptop's width who added a key, in a window %i pixels wide, in every language", async (window, count) => {
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ width: window - 356 }));
-      signedIn();
-      keys([production, staging]);
-      on("GET", "orgs/:org/usage", page([]));
-      for (const language of ["en", "de", "zh-CN"] as const) {
-        const { unmount } = await renderApp(PATH, { locale: language });
-        const heads = async () => (await screen.findAllByRole("columnheader")).map((h) => h.textContent);
-        // Nothing but the key's last characters stands beside its name; that it is the default stands with its projects.
-        const name = screen.getByText(production.name);
-        expect(name.parentElement).toHaveTextContent(new RegExp(`^${production.name}…\\w{4}$`));
-        expect((name.closest("[role=row]") as HTMLElement).textContent).toMatch(/Default|Standard|默认/);
-        // A long name breaks into two lines instead of being cut.
-        for (const name of await screen.findAllByText("OpenAI", { selector: ".line-clamp-2" })) expect(name).toHaveClass("whitespace-normal");
-        const used = { en: "Last used", de: "Zuletzt verwendet", "zh-CN": "上次使用" }[language];
-        const added = { en: "Added", de: "Hinzugefügt", "zh-CN": "添加信息" }[language];
-        await waitFor(async () => expect(await heads(), language).toHaveLength(count));
-        expect(await heads()).toContain(used);
-        expect((await heads()).includes(added)).toBe(window >= 1536);
-        unmount();
-      }
-    });
   });
 
   it("explains provider keys to a new organization and offers to add one", async () => {
     signedIn();
     keys([]);
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("No provider keys yet")).toBeInTheDocument();
+    expect(await screen.findByText("No provider keys yet", {}, { timeout: 1_500 })).toBeInTheDocument();
     expect(screen.getByText("A provider key lets this organization's projects call that provider's models.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Read about provider keys/ })).toHaveAttribute("href", "https://docs.kaeso.app/console/provider-keys");
     await user.click(screen.getByRole("button", { name: "Add provider key" }));
@@ -205,7 +279,7 @@ describe("organization providers", () => {
     withRights(["org.view", "provider_credentials.view"]);
     keys([]);
     await renderApp(PATH);
-    expect(await screen.findByText("No provider keys yet")).toBeInTheDocument();
+    expect(await screen.findByText("No provider keys yet", {}, { timeout: 1_500 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add provider key" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Read about provider keys/ })).toBeInTheDocument();
   });
@@ -223,10 +297,10 @@ describe("organization providers", () => {
     signedIn();
     on("GET", CREDENTIALS, apiError(400, "invalid_request", "The credentials store is locked."));
     const { user } = await renderApp(PATH);
-    expect(await within(await table()).findByText("The provider keys couldn't load")).toBeInTheDocument();
+    expect(await screen.findByText("The provider keys couldn't load")).toBeInTheDocument();
     expect(await notifications().findAllByText("The credentials store is locked.")).not.toHaveLength(0);
     keys([production]);
-    await user.click(within(await table()).getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await row("OpenAI production")).toBeInTheDocument();
     // The route's loader, the page as it opens, and Try again.
     expect(requests("GET", CREDENTIALS)).toHaveLength(3);
@@ -289,8 +363,7 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
 
     const account = await row("Ada's plan");
-    expect(account).toHaveTextContent("ada@example.com");
-    expect(within(account).getByText("ChatGPT")).toBeInTheDocument();
+    expect(account).toHaveTextContent("ChatGPT plan");
     expect(account).not.toHaveTextContent("…");
     expect(account).not.toHaveTextContent("Signed out");
     expect(await row("Old plan")).toHaveTextContent("Signed out");
@@ -307,41 +380,208 @@ describe("organization providers", () => {
     expect(usage).toHaveAttribute("target", "_blank");
     await user.click(within(menu).getByRole("menuitem", { name: "Sign in again" }));
     expect(await screen.findByRole("dialog", { name: /Sign in again to OpenAI · Ada's plan/ })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const sheet = await openSheet(user, "Old plan", "Old plan");
+    expect(fact(sheet, "Account")).toHaveTextContent("grace@example.com");
+    expect(within(sheet).getByText("OpenAI ended this sign-in")).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Sign in again" }));
+    expect(await screen.findByRole("dialog", { name: /Sign in again to OpenAI · Old plan/ })).toBeInTheDocument();
   });
 
-  it("says of a refused key that it is, and to who may replace it since when and where", async () => {
+  it("says of a refused key since when, offers to replace it to who may, and tells the others whom to ask", async () => {
     signedIn();
     const refused = credential({ id: "cred_refused", name: "Staging key", is_default: false, refused_at: "2026-10-14T11:00:00Z" });
     keys([production, refused]);
     const { user, unmount } = await renderApp(PATH);
     const line = await row("Staging key");
-    expect(line).toHaveTextContent("Refused");
-    expect(line).toHaveTextContent("Replace it · since 14 Oct 2026");
-    await hoverReason(user, within(line).getByText("Refused"), /^OpenAI has refused this key since 14 Oct 2026, \d\d:\d\d\.$/);
+    expect(line).toHaveTextContent(/Refused since 14 Oct/);
     expect(await row("OpenAI production")).not.toHaveTextContent("efused");
-    await user.click(within(line).getByRole("link", { name: "Replace it" }));
+    await user.click(within(line).getByRole("button", { name: "Replace: OpenAI · Staging key" }));
     expect(await screen.findByRole("dialog", { name: /Staging key/ })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const sheet = await openSheet(user, "Staging key", "Staging key");
+    expect(within(sheet).getByText("OpenAI refuses this key")).toBeInTheDocument();
+    expect(sheet).toHaveTextContent(/Since 14 Oct 2026, \d\d:\d\d\. Requests with it fail until it is replaced\./);
+    expect(within(sheet).getByRole("button", { name: "Replace" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Test again" })).toBeInTheDocument();
     unmount();
     queryClient.clear();
 
     withRights(["org.view", "provider_credentials.view"]);
-    await renderApp(PATH);
+    const reader = await renderApp(PATH);
     const plain = await row("Staging key");
-    expect(plain).toHaveTextContent("Refused");
-    expect(plain).not.toHaveTextContent("since");
-    expect(within(plain).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(plain).queryByRole("button")).not.toBeInTheDocument();
+    await hoverReason(reader.user, within(plain).getByText(/^Refused/), /^You need Change provider keys; ask/);
+    const read = await openSheet(reader.user, "Staging key", "Staging key");
+    expect(read).toHaveTextContent("You need Change provider keys; ask an owner or admin for it.");
+    for (const name of ["Replace", "Test again", "Change"]) expect(within(read).queryByRole("button", { name })).not.toBeInTheDocument();
   });
 
-  it("on a phone, says it where the last use stands", async () => {
-    asPhone();
+  it("shows the first few of a key's many projects, the others with a press, and a shared one's place in the pool", async () => {
     signedIn();
-    keys([credential({ refused_at: "2026-10-14T11:00:00Z", last_used_at: "2026-10-15T11:00:00Z" })]);
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: `proj_${i}`, name: `Project ${i + 1}`, priority: 2, weight: 3 }));
+    keys([
+      credential({ id: "cred_many", name: "Many", is_default: false, projects: many }),
+      credential({ id: "cred_other", name: "Other", projects: [{ id: "proj_0", name: "Project 1", priority: 1, weight: 1 }] }),
+    ]);
+    const { user } = await renderApp(PATH);
+    const sheet = await openSheet(user, "Many", "Many");
+    expect(
+      within(sheet)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual([
+      expect.stringMatching(/Project 1Priority 2, weight 3$/),
+      expect.stringMatching(/Project 2$/),
+      expect.stringMatching(/Project 3$/),
+      expect.stringMatching(/Project 4$/),
+      expect.stringMatching(/Project 5$/),
+    ]);
+    expect(sheet).toHaveTextContent("Projects without their own OpenAI key use the default key.");
+    await user.click(within(sheet).getByRole("button", { name: "Show 4 more" }));
+    expect(within(sheet).getAllByRole("listitem")).toHaveLength(9);
+    expect(within(sheet).queryByRole("button", { name: /more$/ })).not.toBeInTheDocument();
+  });
+
+  it("says of a key refused today at what time, and of one refused in another year in which", async () => {
+    signedIn();
+    keys([
+      credential({ id: "cred_now", provider: "groq", name: "Now", refused_at: new Date().toISOString() }),
+      credential({ id: "cred_old", provider: "mistral", name: "Old", refused_at: "2024-03-05T12:00:00Z" }),
+    ]);
     await renderApp(PATH);
-    const list = await screen.findByRole("grid", { name: "Provider keys" });
-    const line = within(list).getByText("OpenAI production").closest("[role=row]") as HTMLElement;
-    expect(line).toHaveTextContent("Refused");
-    expect(line).toHaveTextContent(/Replace it · since 14 Oct 2026, \d\d:\d\d/);
-    expect(within(line).getByRole("link", { name: "Replace it" })).toHaveAttribute("href", `/orgs/${ORG}/providers?replace=cred_openai`);
+    expect(await row("Groq")).toHaveTextContent(/Refused since \d\d:\d\d/);
+    expect(await row("Mistral")).toHaveTextContent("Refused since 5 Mar 2024");
+  });
+
+  it("gives the keys more room in a wide window, so they stand nearer to their providers", async () => {
+    signedIn();
+    keys([production]);
+    const screenIs = onScreen({ width: 1440, height: 900, touch: false });
+    await renderApp(PATH);
+    await row("OpenAI");
+    const width = () => parseFloat(within(document.body).getByRole("columnheader", { name: "Key" }).style.width);
+    const usual = width();
+    screenIs({ width: 1920, height: 1080, touch: false });
+    await waitFor(() => expect(width()).toBe(usual + 320));
+  });
+
+  it("tests a key and changes its projects from its sheet", async () => {
+    signedIn();
+    keys([production, staging]);
+    let answer = () => {};
+    const slow = new Promise<void>((resolve) => (answer = resolve));
+    on("POST", "orgs/:org/credentials/:credential/check", async () => (await slow, { result: "ok", models: 3, detail: null }));
+    const { user } = await renderApp(PATH);
+    const sheet = await openSheet(user, "Staging", "Staging");
+    await user.click(within(sheet).getByRole("button", { name: "Test key" }));
+    await waitFor(() => expect(within(sheet).getByRole("button", { name: /Test key/ })).toHaveAttribute("aria-busy", "true"));
+    // Another key's sheet doesn't wait for this one's answer.
+    await user.click(within(await row("OpenAI production")).getByText("OpenAI production"));
+    const other = await screen.findByRole("dialog", { name: "OpenAI production" });
+    expect(await within(other).findByRole("button", { name: "Test key" })).not.toHaveAttribute("aria-busy", "true");
+    answer();
+    expect(await notifications().findByText("OpenAI takes Staging and lists 3 models for it")).toBeInTheDocument();
+    await user.click(within(other).getByRole("button", { name: "Change" }));
+    expect(await screen.findByRole("dialog", { name: "Assign to projects" })).toBeInTheDocument();
+  });
+
+  it("says who can't call a provider that has no default key, and names a gateway that is the account's own", async () => {
+    signedIn();
+    keys([
+      credential({
+        id: "cred_cf",
+        provider: "cloudflare-ai-gateway",
+        name: "CF",
+        is_default: false,
+        projects: named("Checkout assistant"),
+        account_id: "0123",
+        gateway_id: null,
+      }),
+    ]);
+    const { user } = await renderApp(PATH);
+    const sheet = await openSheet(user, "Cloudflare AI Gateway", "Cloudflare AI Gateway");
+    expect(sheet).toHaveTextContent("Projects without their own Cloudflare AI Gateway key can't call Cloudflare AI Gateway.");
+    expect(fact(sheet, "Gateway")).toHaveTextContent("default");
+    await user.click(within(sheet).getByRole("button", { name: /^Actions for/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const edit = await screen.findByRole("dialog", { name: "Edit provider key" });
+    expect(within(edit).getByRole("textbox", { name: /^Gateway/ })).toHaveValue("");
+  });
+
+  it("leaves a new key unasked for whoever may add keys but not test them", async () => {
+    withRights(["org.view", "provider_credentials.view", "provider_credentials.create"]);
+    keys([]);
+    on("POST", "orgs/:org/credentials", credential({ id: "cred_new", provider: "anthropic", name: "Production" }));
+    const { user } = await renderApp(`${PATH}?add=true`);
+    const dialog = await screen.findByRole("dialog", { name: /Add provider key/ });
+    await user.click(await within(dialog).findByRole("radio", { name: "Anthropic" }));
+    await user.type(await within(dialog).findByLabelText("Anthropic API key"), "sk-ant-right");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Production");
+    await user.click(within(dialog).getByRole("button", { name: "Add key" }));
+    await waitFor(() => expect(requests("POST", "orgs/:org/credentials")).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Add provider key/ })).not.toBeInTheDocument());
+    expect(requests("POST", "orgs/:org/credentials/:credential/check")).toHaveLength(0);
+  });
+
+  it("opens the sheet its address names, and says so when the key is gone", async () => {
+    signedIn();
+    keys([production]);
+    const { unmount } = await renderApp(`${PATH}?key=${production.id}`);
+    expect(await screen.findByRole("dialog", { name: "OpenAI" })).toHaveTextContent("And every project without its own OpenAI key.");
+    unmount();
+    await renderApp(`${PATH}?key=cred_gone`);
+    expect(await screen.findByText("This key isn't here anymore.")).toBeInTheDocument();
+  });
+
+  it("doesn't call a key gone while the keys can't load, nor a custom provider that its reader may not see", async () => {
+    signedIn();
+    on("GET", CREDENTIALS, apiError(400, "invalid_request", "The credentials store is locked."));
+    const { unmount } = await renderApp(`${PATH}?key=${production.id}`);
+    expect(within(await screen.findByRole("dialog")).getByText("The provider keys couldn't load")).toBeInTheDocument();
+    expect(screen.queryByText("This key isn't here anymore.")).not.toBeInTheDocument();
+    unmount();
+    queryClient.clear();
+
+    withRights(["org.view", "provider_credentials.view"]);
+    keys([production]);
+    await renderApp(`${PATH}?tab=custom&key=research-vllm`);
+    await row("OpenAI");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("offers a first key at once, without waiting for costs there can't be", async () => {
+    signedIn();
+    keys([]);
+    on("GET", "orgs/:org/usage", () => new Promise(() => {}));
+    await renderApp(PATH);
+    expect(await screen.findByText("No provider keys yet", {}, { timeout: 1_500 })).toBeInTheDocument();
+  });
+
+  it("asks to replace a service principal's secret that ran out, which nobody can sign in to", async () => {
+    signedIn();
+    keys([credential({ id: "cred_azure", name: "Entra", provider: "azure", auth_method: "azure_service_principal", auth_error: "signed_out" })]);
+    const { user } = await renderApp(PATH);
+    const sheet = await openSheet(user, "Azure", "Azure");
+    expect(within(sheet).getByText("Azure refuses this key")).toBeInTheDocument();
+    expect(sheet).toHaveTextContent("Requests with it fail until it is replaced.");
+    expect(sheet).not.toHaveTextContent(/signs? in again/i);
+  });
+
+  it("closes a key's sheet once the key is deleted from it", async () => {
+    signedIn();
+    keys([production, staging]);
+    on("DELETE", "orgs/:org/credentials/:credential", noContent());
+    const { user, router } = await renderApp(PATH);
+    const sheet = await openSheet(user, "Staging", "Staging");
+    await user.click(within(sheet).getByRole("button", { name: /^Actions for/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    keys([production]);
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete key" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Staging" })).not.toBeInTheDocument());
   });
 
   it("reads the keys again after a test, whose answer stands in the row", async () => {
@@ -355,7 +595,7 @@ describe("organization providers", () => {
     await waitFor(async () => expect(await row("OpenAI production")).not.toHaveTextContent("Refused"));
   });
 
-  it("shows a Grok account's product badge, and Experimental and the email on its second line, and offers to sign in again", async () => {
+  it("names a Grok account's plan in its row, Experimental and its email in its sheet, and offers to sign in again", async () => {
     signedIn();
     const grok = credential({ id: "cred_grok", name: "Ada's Grok", provider: "xai", auth_method: "grok", account: "ada@example.com", last4: "" });
     const free = credential({
@@ -372,16 +612,18 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
 
     const account = await row("Ada's Grok");
-    expect(account).toHaveTextContent("ada@example.com");
-    expect(within(account).getByText("Grok")).toBeInTheDocument();
-    expect(account).toHaveTextContent("Stage: Experimental · Account: ada@example.com");
+    expect(account).toHaveTextContent("Grok plan");
     expect(account).not.toHaveTextContent("…");
     expect(account).not.toHaveTextContent("No API access");
     const stopped = await row("Free Grok");
     expect(stopped).toHaveTextContent("No API access");
     expect(stopped).not.toHaveTextContent("Signed out");
-    await hoverReason(user, within(stopped).getByText("No API access"), "This Grok plan has no API access.");
-    expect(within(await row("OpenAI production")).queryByText("Experimental")).not.toBeInTheDocument();
+    const sheet = await openSheet(user, "Free Grok", "Free Grok");
+    expect(sheet).toHaveTextContent("This Grok plan has no API access.");
+    expect(fact(sheet, "Stage")).toHaveTextContent("Experimental");
+    expect(fact(sheet, "Account")).toHaveTextContent("grace@example.com");
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     await user.click(await screen.findByRole("button", { name: "Actions for SpaceX · Ada's Grok" }));
     const menu = await screen.findByRole("menu");
@@ -406,6 +648,14 @@ describe("organization providers", () => {
         .getAllByRole("menuitem")
         .map((i) => i.textContent),
     ).toEqual([expect.stringMatching(/^Manage usage/)]);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    const sheet = await openSheet(user, "Ada's plan", "Ada's plan");
+    expect(within(sheet).getByRole("link", { name: /^Manage usage/ })).toHaveAttribute("href", "https://chatgpt.com/settings/usage");
+    expect(within(sheet).queryByRole("button", { name: "Test" })).not.toBeInTheDocument();
+    await user.click(within(await row("OpenAI production")).getByText("OpenAI production"));
+    const plain = await screen.findByRole("dialog", { name: "OpenAI production" });
+    expect(within(plain).queryByRole("link", { name: /^Manage usage/ })).not.toBeInTheDocument();
   });
 
   it("makes a key the provider's default", async () => {
@@ -519,11 +769,13 @@ describe("organization providers", () => {
     }));
     const { user } = await renderApp(PATH);
 
-    const key = await row("Agent Platform");
-    expect(key).toHaveTextContent("…cafe");
-    expect(key).toHaveTextContent("kaeso@kaeso-example.iam.gserviceaccount.com");
-    expect(key).toHaveTextContent("kaeso-example");
-    expect(key).toHaveTextContent("global");
+    expect(await row("Agent Platform")).toHaveTextContent("…cafe");
+    const sheet = await openSheet(user, "Agent Platform", "Gemini Enterprise Agent Platform");
+    expect(fact(sheet, "Service account")).toHaveTextContent("kaeso@kaeso-example.iam.gserviceaccount.com");
+    expect(fact(sheet, "Project")).toHaveTextContent("kaeso-example");
+    expect(fact(sheet, "Location")).toHaveTextContent("global");
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(await screen.findByRole("button", { name: "Actions for Gemini Enterprise Agent Platform · Agent Platform" }));
     const menu = await screen.findByRole("menu");
     expect(
@@ -555,9 +807,10 @@ describe("organization providers", () => {
     }));
     const { user } = await renderApp(PATH);
 
-    const key = await row("Bedrock");
-    expect(key).toHaveTextContent("Region");
-    expect(key).toHaveTextContent("us-east-1");
+    const sheet = await openSheet(user, "Bedrock", "Amazon Bedrock");
+    expect(fact(sheet, "Region")).toHaveTextContent("us-east-1");
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(await screen.findByRole("button", { name: "Actions for Amazon Bedrock · Bedrock" }));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
@@ -600,14 +853,14 @@ describe("organization providers", () => {
     }));
     const { user } = await renderApp(PATH);
 
-    const key = await row("Signed");
-    expect(key).toHaveTextContent("Access key");
-    expect(key).toHaveTextContent("AKIAIOSFODNN7EXAMPLE");
-    expect(key).toHaveTextContent("Region");
-    expect(key).not.toHaveTextContent("Service account");
-    const assumed = await row("Role");
-    expect(assumed).toHaveTextContent("AWS role");
-    expect(assumed).toHaveTextContent("kaeso-bedrock");
+    const sheet = await openSheet(user, "Signed", "Signed");
+    expect(fact(sheet, "Access key")).toHaveTextContent("AKIAIOSFODNN7EXAMPLE");
+    expect(sheet).not.toHaveTextContent("Service account");
+    // Another row takes the open sheet over.
+    await user.click(screen.getByText("Role"));
+    await waitFor(() => expect(fact(sheet, "AWS role")).toHaveTextContent("kaeso-bedrock"));
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(await screen.findByRole("button", { name: "Actions for Amazon Bedrock · Signed" }));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
@@ -635,12 +888,12 @@ describe("organization providers", () => {
     keys([production, entra]);
     const { user } = await renderApp(PATH);
 
-    const key = await row("Entra");
-    expect(key).toHaveTextContent("Tenant");
-    expect(key).toHaveTextContent("aaaabbbb-0000-cccc-1111-dddd2222eeee");
-    expect(key).toHaveTextContent("example.openai.azure.com");
-    expect(key).toHaveTextContent("Signed out");
-    expect(key).not.toHaveTextContent("Service account");
+    expect(await row("Entra")).toHaveTextContent("Signed out");
+    const sheet = await openSheet(user, "Entra", "Azure");
+    expect(fact(sheet, "Tenant")).toHaveTextContent("aaaabbbb-0000-cccc-1111-dddd2222eeee");
+    expect(fact(sheet, "Endpoint")).toHaveTextContent("example.openai.azure.com");
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(await screen.findByRole("button", { name: "Actions for Azure · Entra" }));
     expect(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Replace" })).toBeInTheDocument();
   });
@@ -664,9 +917,11 @@ describe("organization providers", () => {
     }));
     const { user } = await renderApp(PATH);
 
-    const key = await row("Cloudflare");
-    expect(within(key).getByText("01234567…cdef")).toBeInTheDocument();
-    expect(key).toHaveTextContent("prod-eu");
+    const sheet = await openSheet(user, "Cloudflare", "Cloudflare AI Gateway");
+    expect(fact(sheet, "Account ID")).toHaveTextContent("0123456789abcdef0123456789abcdef");
+    expect(fact(sheet, "Gateway")).toHaveTextContent("prod-eu");
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(await screen.findByRole("button", { name: "Actions for Cloudflare AI Gateway · Cloudflare" }));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
@@ -707,8 +962,10 @@ describe("organization providers", () => {
     }));
     const { user } = await renderApp(PATH);
 
-    const key = await row("Azure prod");
-    expect(key).toHaveTextContent("example.openai.azure.com");
+    const sheet = await openSheet(user, "Azure prod", "Azure");
+    expect(fact(sheet, "Endpoint")).toHaveTextContent("example.openai.azure.com");
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(await screen.findByRole("button", { name: "Actions for Azure · Azure prod" }));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
@@ -961,10 +1218,11 @@ describe("organization providers", () => {
     it("finds keys by provider, key name or project, and says when none match", async () => {
       signedIn();
       keys(many);
+      on("GET", "orgs/:org/usage", page([usageRow("cred_openai", { cost: "12.5", converted_cost: "12.5" })]));
       const { user } = await renderApp(PATH);
       const search = await screen.findByRole("searchbox", { name: "Search provider keys" });
       await user.type(search, "groq");
-      await waitFor(() => expect(within(screen.getByRole("table", { name: "Provider keys" })).getAllByRole("row")).toHaveLength(2));
+      await waitFor(() => expect(within(screen.getByRole("grid", { name: "Provider keys" })).getAllByRole("row")).toHaveLength(2));
       expect(await row("Groq")).toHaveTextContent("Demo");
       await user.clear(search);
       await user.type(search, "support");
@@ -972,6 +1230,8 @@ describe("organization providers", () => {
       expect(within(await table()).queryByText("Staging")).not.toBeInTheDocument();
       await user.clear(search);
       await user.type(search, "staging");
+      // The provider's sum is all of its keys', also of those the search leaves out.
+      expect(await row("1 of 2 keys")).toHaveTextContent("$12.50");
       expect(await row("Staging")).toHaveTextContent("OpenAI");
       await user.clear(search);
       await user.type(search, "nothing like it");
@@ -1019,148 +1279,5 @@ describe("organization providers", () => {
     await user.click(within(await openMenu(user, "OpenAI production")).getByRole("menuitem", { name: "Assign to projects" }));
     const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
     expect(dialog).toHaveTextContent("These projects keep OpenAI · OpenAI production for OpenAI even when another key becomes the default.");
-  });
-
-  it("gives the key room for a signed-in account's second line", async () => {
-    signedIn();
-    keys([production]);
-    await renderApp(PATH);
-    await row("OpenAI production");
-    const header = () => (within(screen.getByRole("table", { name: "Provider keys" })).getAllByRole("row")[0] as HTMLElement).style.gridTemplateColumns;
-    expect(header().split(" ").slice(2, 4)).toEqual(["minmax(236px,", "1fr)"]);
-
-    keys([production, credential({ id: "cred_plan", name: "Ada's plan", is_default: false, auth_method: "chatgpt", account: "ada@example.com", last4: "" })]);
-    await act(() => queryClient.invalidateQueries({ queryKey: ["orgs", ORG, "credentials"] }));
-    await row("Ada's plan");
-    expect(header().split(" ").slice(2, 4)).toEqual(["minmax(456px,", "1fr)"]);
-  });
-
-  describe("in a narrow window", () => {
-    afterEach(() => vi.restoreAllMocks());
-
-    it("fits the provider, the key and its menu in a 375px screen without scrolling sideways", async () => {
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-        width: 327,
-        height: 0,
-        top: 0,
-        left: 0,
-        right: 327,
-        bottom: 0,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      });
-      signedIn();
-      keys([production, staging]);
-      await renderApp(PATH);
-      await row("Staging");
-      const header = within(await table()).getAllByRole("row")[0] as HTMLElement;
-      expect(header.style.gridTemplateColumns).toMatch(/^minmax\(128px, 1fr\) minmax\(128px, 1fr\) /);
-      expect(parseFloat(header.style.minWidth)).toBeLessThanOrEqual(327);
-    });
-  });
-
-  describe("on a tablet", () => {
-    afterEach(() => vi.restoreAllMocks());
-
-    it("folds each key's cost under its name, and says when it is unknown", async () => {
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-        width: 600,
-        height: 0,
-        top: 0,
-        left: 0,
-        right: 600,
-        bottom: 0,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      });
-      signedIn();
-      keys([production, staging, credential({ id: "cred_mistral", name: "Mistral main", provider: "mistral" })]);
-      on(
-        "GET",
-        "orgs/:org/usage",
-        page([
-          usageRow(production.id, { cost: "12.5", converted_cost: "12.5", requests: 9, unpriced: 2 }),
-          usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 }),
-        ]),
-      );
-      await renderApp(PATH);
-      await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50 in 30 days · +2 unknown"));
-      expect(await row("Staging")).toHaveTextContent("$0.00 in 30 days");
-      expect(await row("Mistral main")).toHaveTextContent("Cost unknown");
-    });
-
-    it("shows each key's projects, last use and who added it under its name once their columns give way", async () => {
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-        width: 600,
-        height: 0,
-        top: 0,
-        left: 0,
-        right: 600,
-        bottom: 0,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      });
-      signedIn();
-      keys([
-        production,
-        { ...staging, projects: named("Support triage") },
-        { ...staging, id: "cred_shared", name: "Shared", projects: named("Alpha", "Beta", "Support triage") },
-        credential({ id: "cred_refused", name: "Evals", is_default: false, refused_at: "2026-10-14T11:00:00Z" }),
-      ]);
-      const { user } = await renderApp(PATH);
-      await row("Staging");
-      const headers = within(await table())
-        .getAllByRole("columnheader")
-        .map((h) => h.textContent);
-      expect(headers).not.toContain("Projects");
-      expect(
-        await within(await table()).findByText(wholeText("Projects: Support triage · Last used: Never · Added: Ada Okafor (you), 1 Oct 2026")),
-      ).toBeInTheDocument();
-      expect(
-        within(await table()).getByText(
-          wholeText("Default · Projects: Checkout assistant, and every unassigned project · Last used: Never · Added: Ada Okafor (you), 15 Oct 2026"),
-        ),
-      ).toBeInTheDocument();
-      // A refused key says that instead of who added it, which has no room beside it.
-      expect(within(await table()).getByText(wholeText("Replace it · since 14 Oct 2026 · Projects: No project · Last used: Never"))).toBeInTheDocument();
-      // Its hidden labels ("Projects:") are absolutely placed: the line holds them, so they can't widen the page on a phone.
-      const line = within(await table()).getByText(wholeText("Projects: Support triage · Last used: Never · Added: Ada Okafor (you), 1 Oct 2026"));
-      expect(line).toHaveClass("truncate", "relative");
-      expect(within(line).getAllByText(/:$/, { selector: ".sr-only" }).length).toBeGreaterThan(0);
-      expect(within(await row("OpenAI production")).getAllByText("Default", { exact: true })).toHaveLength(1);
-      act(() => showTooltipsAtOnce(true));
-      try {
-        // Two names have room; the third is only counted, so the whole line stands in a tooltip, by keyboard too.
-        const counted = within(await table()).getByText(wholeText("Projects: Alpha, Beta and 1 more · Last used: Never · Added: Ada Okafor (you), 1 Oct 2026"));
-        expect(counted).toHaveAttribute("tabindex", "0");
-        expect(line).not.toHaveAttribute("tabindex");
-        await user.hover(counted);
-        expect(await screen.findByRole("tooltip")).toHaveTextContent(
-          "Projects: Alpha, Beta, Support triage · Last used: Never · Added: Ada Okafor (you), 1 Oct 2026",
-        );
-      } finally {
-        act(() => showTooltipsAtOnce(false));
-      }
-    });
-
-    it("names every project in a tooltip only where the column counts some of them", async () => {
-      signedIn();
-      keys([credential({ projects: named("Alpha", "Beta", "Support triage") }), { ...staging, projects: named("Support triage") }]);
-      const { user } = await renderApp(PATH);
-      await row("Staging");
-      act(() => showTooltipsAtOnce(true));
-      try {
-        await user.hover(within(await table()).getByText("Support triage"));
-        await user.hover(within(await table()).getByText(/^Alpha, Beta and 1 more/));
-        expect(await screen.findByRole("tooltip")).toHaveTextContent("Alpha, Beta, Support triage");
-        await user.hover(within(await table()).getByText("Support triage"));
-        await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
-      } finally {
-        act(() => showTooltipsAtOnce(false));
-      }
-    });
   });
 });

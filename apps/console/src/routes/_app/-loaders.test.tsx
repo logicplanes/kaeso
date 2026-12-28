@@ -122,7 +122,7 @@ describe("a route's loader on hover, focus or touch", () => {
     await waitFor(() => expect(groupedBy("orgs/:org/usage")).toEqual(["day"]));
   });
 
-  it("starts the organization's MCP servers, provider keys and projects' usage", async () => {
+  it("starts the organization's MCP servers, provider keys with what they cost, and projects' usage", async () => {
     signedIn();
     const { router } = await start();
     await router.preloadRoute({ to: "/orgs/$org/mcp-servers", params: { org: ORG } });
@@ -133,7 +133,7 @@ describe("a route's loader on hover, focus or touch", () => {
         1, 1, 1, 1,
       ]),
     );
-    await waitFor(() => expect(groupedBy("orgs/:org/usage")).toEqual(["project"]));
+    await waitFor(() => expect(groupedBy("orgs/:org/usage").toSorted()).toEqual(["billed_to", "project"]));
   });
 
   it("starts the settings pages' data", async () => {

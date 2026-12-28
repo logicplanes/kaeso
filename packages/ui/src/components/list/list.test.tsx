@@ -100,6 +100,29 @@ describe("List", () => {
     const cell = screen.getByRole("gridcell");
     expect(within(cell).getByTestId("avatar").compareDocumentPosition(within(cell).getByText("Ada")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+  it("keeps a row plain that opens nothing in a list whose rows do, by pointer and by keyboard", async () => {
+    const open = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <List
+        aria-label="Keys"
+        onOpen={(item) => open(item.id)}
+        items={[
+          { id: "maker", title: "Two of one maker", opens: false },
+          { id: "first", title: "First" },
+        ]}
+      />,
+    );
+    const cell = (text: string) => screen.getByText(text).closest("[role=gridcell]")!;
+    expect(cell("Two of one maker")).not.toHaveClass("cursor-pointer");
+    expect(cell("First")).toHaveClass("cursor-pointer");
+    await user.click(screen.getByText("Two of one maker"));
+    await user.keyboard("{Enter}");
+    expect(open).not.toHaveBeenCalled();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(open.mock.calls).toEqual([["first"]]);
+  });
+
   it("is a grid of one-cell rows", () => {
     render(<List aria-label="Keys" items={items} />);
     expect(within(screen.getByRole("grid", { name: "Keys" })).getAllByRole("gridcell")).toHaveLength(3);

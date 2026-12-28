@@ -50,10 +50,14 @@ test("a Grok account becomes a SpaceX key once its code is approved on another d
   await expect(toastText(page, /^(SpaceX · Owner's Grok added|Owner's Grok is the SpaceX default)$/)).toBeVisible();
 
   const row = page.getByRole("row").filter({ hasText: "Owner's Grok" });
-  await expect(row.getByText("owner@example.com")).toBeVisible();
-  await expect(row.getByText("Grok", { exact: true })).toBeVisible();
-  await expect(row.getByText(/Experimental/)).toBeVisible();
-  await page.getByRole("button", { name: "Actions for SpaceX · Owner's Grok" }).click();
+  await expect(row.getByText("Grok plan", { exact: true })).toBeVisible();
+  await row.getByText("Owner's Grok", { exact: true }).click();
+  const key = page.getByRole("dialog", { name: /^(SpaceX|Owner's Grok)$/ });
+  await expect(key.getByText("owner@example.com")).toBeVisible();
+  await expect(key.getByText("Experimental")).toBeVisible();
+  await key.getByRole("button", { name: "Close" }).click();
+  await expect(key).toHaveCount(0);
+  await row.getByRole("button", { name: "Actions for SpaceX · Owner's Grok" }).click();
   await expect(page.getByRole("menuitem", { name: "Sign in again" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Manage usage/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Replace" })).toHaveCount(0);

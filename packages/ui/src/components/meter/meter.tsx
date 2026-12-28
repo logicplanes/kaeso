@@ -13,7 +13,7 @@ export const KAESO_METER_VARIANTS = {
       description:
         "Series 1 until 80%, amber (series 2) after, danger at the limit, or still amber where the limit only alerts; the bar alone carries the color, and the value steps up to the text color (default)",
     },
-    neutral: { classes: "bg-fg-secondary forced-line", description: "A plain share, where more is neither good nor bad" },
+    neutral: { classes: "data-mark bg-viz-1", description: "A plain share, where more is neither good nor bad: series 1, however full" },
   },
 } as const;
 export const KAESO_METER_DEFAULT_VARIANTS = { tone: "auto" } as const;

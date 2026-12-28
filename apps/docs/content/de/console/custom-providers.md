@@ -185,7 +185,7 @@ Einen Anbieter mit einer solchen Adresse hinzuzufügen schlägt fehl mit „`bas
 
 ## Eigenen Anbieter ändern oder löschen
 
-Das Menü eines Anbieters hat **Bearbeiten** und **Löschen**. Bearbeiten ändert alles außer der ID. Eine neue Basis-URL, Schlüsselart oder ein neues Format setzt die [Verfügbarkeit](models-and-aliases.md#verfügbarkeit) seiner Modelle auf **Nicht geprüft** zurück. Bevor ein Anbieter **Kein Schlüssel** nehmen kann, löschen Sie seine Schlüssel.
+Wählen Sie einen Anbieter, um sein Sheet zu öffnen: sein Server, seine Basis-URL, sein API-Format, wie sein Schlüssel gesendet wird, was er noch bedient und wie viele Schlüssel und Modelle er hat. Das Menü eines Anbieters hat **Bearbeiten** und **Löschen**. Bearbeiten ändert alles außer der ID. Eine neue Basis-URL, Schlüsselart oder ein neues Format setzt die [Verfügbarkeit](models-and-aliases.md#verfügbarkeit) seiner Modelle auf **Nicht geprüft** zurück. Bevor ein Anbieter **Kein Schlüssel** nehmen kann, löschen Sie seine Schlüssel.
 
 Einen Anbieter zu löschen löscht auch seine Anbieter-Schlüssel und seine Modelle im Katalog jedes Projekts, mit ihren Aliassen. Anfragen nach diesen Modellen schlagen ab dann fehl. Der Dialog sagt, wie viele Schlüssel und Modelle in wie vielen Projekten wegfallen, und das Audit-Log behält, was entfernt wurde.
 

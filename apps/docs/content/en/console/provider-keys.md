@@ -40,7 +40,7 @@ For Gemini Enterprise Agent Platform, a provider key is either an express mode A
 3. In Kaeso, on **Providers**, choose **Add provider key**, then **Gemini Enterprise Agent Platform**, then **Service account key**.
 4. Paste the key file's contents or choose the file, choose a **Location** and give the key a name. `global` serves the most models; choose a region or `us` or `eu` when the requests must stay there.
 
-Kaeso checks that the file is a service account key whose `token_uri` is `https://oauth2.googleapis.com/token`, and refuses it otherwise. It stores the whole file encrypted like any other key and never shows it again; the list shows the service account's email address, its project, the location and the last four characters of the key's id. For each request, Kaeso signs a token request with the key, trades it at Google for an access token that lasts an hour, and keeps the token in memory until five minutes before it expires. When Google refuses the key, apps get a refused provider key.
+Kaeso checks that the file is a service account key whose `token_uri` is `https://oauth2.googleapis.com/token`, and refuses it otherwise. It stores the whole file encrypted like any other key and never shows it again; the key's sheet shows the service account's email address, its project, the location and the last four characters of the key's id. For each request, Kaeso signs a token request with the key, trades it at Google for an access token that lasts an hour, and keeps the token in memory until five minutes before it expires. When Google refuses the key, apps get a refused provider key.
 
 To call another location, choose **Edit** in the key's menu. To use a new key file for the same service account, choose **Replace**. Delete the file you downloaded once Kaeso has the key.
 
@@ -55,19 +55,19 @@ For Cloudflare AI Gateway, a provider key is a Cloudflare API token, and it name
 
 Third-party models are paid with the account's Unified Billing credits, or with the provider keys stored on the gateway under the alias `default` ([bring your own keys](https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/)). Without either, Cloudflare answers with an empty balance, which apps get as a provider key refused for billing reasons. Workers AI models are billed through Workers AI, also when the account has no credits.
 
-The list shows the account ID and the gateway beside the key. To move the key to another account or gateway, choose **Edit** in its menu.
+The key's sheet shows the account ID and the gateway. To move the key to another account or gateway, choose **Edit** in its menu.
 
 ### Amazon Bedrock keys
 
 For Amazon Bedrock, a provider key names the region its requests run in, and signs in one of three ways. On **Providers**, choose **Add provider key**, then **Amazon Bedrock**, and answer **How does Kaeso sign in to Amazon Bedrock?**:
 
 - **Bedrock API key.** In the [Amazon Bedrock console](https://console.aws.amazon.com/bedrock/), choose **API keys**, then generate a key under **Long-term API keys** or **Short-term API keys** ([Bedrock API keys](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html)). A long-term key starts `ABSK` and lasts until the expiry you set. A short-term key starts `bedrock-api-key-`, lasts at most 12 hours and works only in the region that made it, so replace it in Kaeso before it expires. Paste the key and choose its **Region**: the region whose models the key calls, for a short-term key the one that made it.
-- **Access key.** An IAM user's access key, made in the AWS console under **Security credentials** ([manage access keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html)). Give the **Access key ID** and the **Secret access key**, and for temporary credentials the **Session token**, which stop working when they expire. Kaeso signs each request with them using [Signature Version 4](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv4.html); the list shows the access key ID.
-- **The gateway's AWS identity.** Shown only to instance admins, and only when the install allows it with `aws.ambient_credentials` ([configuration](../self-hosting/configuration.md#provider-calls)). Kaeso signs each request with the AWS identity it runs as: its `AWS_*` environment variables, a web identity token (IAM roles for service accounts on EKS), the ECS or EKS container role, or the EC2 instance role, the order AWS's SDKs use. Give a **Role to assume** to sign in through STS `AssumeRole` instead, with an **External ID** when the role's trust policy asks for one. Kaeso renews the temporary credentials five minutes before they expire. The list shows the role's name, or `gateway` without one.
+- **Access key.** An IAM user's access key, made in the AWS console under **Security credentials** ([manage access keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html)). Give the **Access key ID** and the **Secret access key**, and for temporary credentials the **Session token**, which stop working when they expire. Kaeso signs each request with them using [Signature Version 4](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv4.html); the key's sheet shows the access key ID.
+- **The gateway's AWS identity.** Shown only to instance admins, and only when the install allows it with `aws.ambient_credentials` ([configuration](../self-hosting/configuration.md#provider-calls)). Kaeso signs each request with the AWS identity it runs as: its `AWS_*` environment variables, a web identity token (IAM roles for service accounts on EKS), the ECS or EKS container role, or the EC2 instance role, the order AWS's SDKs use. Give a **Role to assume** to sign in through STS `AssumeRole` instead, with an **External ID** when the role's trust policy asks for one. Kaeso renews the temporary credentials five minutes before they expire. The key's sheet shows the role's name, or `gateway` without one.
 
 The key's identity needs `bedrock:InvokeModel` on the models it calls, and `bedrock:InvokeModelWithResponseStream` for streamed replies ([endpoints](https://docs.aws.amazon.com/bedrock/latest/userguide/endpoints.html)). Which inference profiles a key can call, such as `us.anthropic.claude-sonnet-5` or `global.openai.gpt-6-sol`, depends on its region: a `us.` profile works from regions in the United States, an `eu.` profile from regions in Europe ([cross-Region inference](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html)).
 
-The list shows the region beside the key. To move the key to another region, choose **Edit** in its menu.
+The key's sheet shows the region. To move the key to another region, choose **Edit** in its menu.
 
 ### Azure keys
 
@@ -78,7 +78,7 @@ For Azure, a provider key belongs to one Azure OpenAI or Foundry resource and na
 
 Kaeso calls the resource's OpenAI v1 API, `{endpoint}/openai/v1`. A request names a deployment of the resource: Kaeso sends the model's id, or its **Provider model ID** when the deployment has another name ([change a model's values](models-and-aliases.md#change-a-models-values)).
 
-The list shows the endpoint's host beside the key, and for a service principal its tenant and the client ID's last four characters. To move the key to another resource, choose **Edit** in its menu and give the other resource's endpoint; a new key of the same resource keeps the endpoint.
+The key's sheet shows the endpoint's host, and for a service principal its tenant and the client ID's last four characters. To move the key to another resource, choose **Edit** in its menu and give the other resource's endpoint; a new key of the same resource keeps the endpoint.
 
 ## Sign in with an account
 
@@ -139,9 +139,13 @@ A project can use several keys of one provider, such as accounts whose rate limi
 
 ## Replace, rename or delete a key
 
-The list shows each key's name, its last four characters, the projects that use it, who added it and when it was last used. An account shows its email address and its product, such as **ChatGPT** or **Grok**, instead of the last four characters; a Grok account is also marked **Experimental**. A key's menu has these actions:
+The list shows the keys by provider, with their last four characters, or for an account its plan, and when each was last used. A provider with several keys stands above them, with their sum. A key that serves every project needs no word; one for some projects only says which, or how many, and one that nobody uses says **No project**. A key named like your organization shows its name only in its sheet.
 
-With the rights to see the organization's usage and costs, the list also shows what each key cost in the last 30 days.
+Choose a key to open its sheet: which projects use it, what it cost, when it was last used, who added it, and what it signs in with, such as an account's email address, a region or an endpoint. A Grok account is marked **Experimental** there.
+
+With the rights to see the organization's usage and costs, the list also shows what each key cost in the last 30 days, the provider that cost most first. **$0.00** means that a key was used and cost nothing, a dash that it had no requests. Without those rights, the list is in the order of the names. Keys that need someone always come first.
+
+The key's menu, in its sheet and in a wide window also in the list, has these actions:
 
 - **Test key.** Asks the provider whether it takes the key, by reading its model list with it: it says the provider takes the key, and how many models it lists for it, or shows the provider's refusal, which then also stands in the key's row. Nothing is billed. A provider that lists no models where the key calls it, such as Amazon Bedrock, can't tell; only a model request confirms the key.
 - **Replace.** Takes a new secret for the same key, for example after you rotated it at the provider; for a service account key, a new JSON key file.
@@ -150,7 +154,7 @@ With the rights to see the organization's usage and costs, the list also shows w
 - **Rename.** Changes the name the console shows. For a service account key it's **Edit**, which also changes the location; for a Cloudflare AI Gateway key, **Edit** also changes the account and the gateway, and for an Amazon Bedrock key the region.
 - **Delete.** Removes the key. Its projects without another key of the provider use the default again. For an account, Kaeso also ends its session at OpenAI or xAI.
 
-A key shows **Refused** once its provider answers a request that the key is wrong or revoked, and who may change provider keys also sees since when, with **Replace it** beside it. A missing right for one model, a used-up balance or a rate limit doesn't count. Replacing the key or passing **Test key** clears it at once; otherwise the first request that succeeds clears it, a minute after the refusal at the earliest.
+A key shows **Refused** once its provider answers a request that the key is wrong or revoked, and since when, with **Replace** beside it for who may change provider keys; the others see whom to ask. A missing right for one model, a used-up balance or a rate limit doesn't count. Replacing the key or passing **Test key** clears it at once; otherwise the first request that succeeds clears it, a minute after the refusal at the earliest.
 
 An account shows **Signed out** when the provider has ended its session, for example after its owner disconnected Kaeso in ChatGPT. A Grok account shows **No API access** when xAI refuses its plan. In both cases, its requests fail until someone with **Change provider keys** chooses **Sign in again**.
 

@@ -450,10 +450,10 @@ test("a provider key's name of 16 letters stands whole in a window 1280px wide, 
   answers,
 }) => {
   const name = "Production key 1";
-  for (const [locale, used, standard] of [
-    ["en", "Last used", "Default"],
-    ["de", "Zuletzt verwendet", "Standard"],
-    ["zh-CN", "上次使用", "默认"],
+  for (const [locale, used] of [
+    ["en", "Last used"],
+    ["de", "Zuletzt verwendet"],
+    ["zh-CN", "上次使用"],
   ] as const) {
     const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1280, height: 800 } });
     const tab = await context.newPage();
@@ -473,7 +473,6 @@ test("a provider key's name of 16 letters stands whole in a window 1280px wide, 
     await expect(tab.getByRole("columnheader", { name: used })).toBeVisible();
     const text = tab.getByText(name, { exact: true });
     await expect(text).toBeVisible();
-    await expect(tab.getByRole("row", { name })).toContainText(standard);
     await expect(tab.locator("html")).toHaveAttribute("lang", locale);
     await expect.poll(() => overflow(text), { message: `${locale}: pixels of the name that are cut` }).toBe(0);
     await context.close();

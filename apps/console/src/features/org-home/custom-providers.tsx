@@ -1,27 +1,30 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
   Badge,
   Banner,
   Button,
-  DataTable,
   Dialog,
   DialogScope,
   Empty,
   Input,
+  KeyValue,
   Link,
+  List,
   MODEL_SERVER_SITES,
   Menu,
   ProviderBadge,
   ProviderPicker,
+  Section,
   Select,
+  Sheet,
+  Skeleton,
   StepDialog,
   Switch,
   Text,
-  VisuallyHidden,
-  col,
   icons,
+  type ListItemData,
 } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
@@ -47,7 +50,9 @@ import { useOrgRights } from "~/auth/session";
 import { docsPage } from "~/format/docs";
 import { dialectLabel } from "~/format/labels";
 import { serverMark } from "~/kaeso/providers";
+import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
+import { usePhone } from "~/shell/use-phone";
 import { locale, t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
 import { tRich } from "~/i18n/rich";
@@ -123,9 +128,7 @@ function useServers(org: string): ServerView[] {
   return useQuery(customProviderServersQuery(org)).data ?? [];
 }
 
-function serverName(servers: readonly ServerView[], server: ServerKind | null | undefined): string | undefined {
-  return servers.find((s) => s.server === server)?.name;
-}
+const serverName = (servers: readonly ServerView[], server: string | null | undefined) => servers.find((x) => x.server === server)?.name;
 
 /** The software a custom provider runs, with its mark, its name and its own site. */
 function ServerSoftware({ servers, server }: { servers: readonly ServerView[]; server: string | null | undefined }) {
@@ -209,7 +212,93 @@ export function deleteConsequence(p: CustomProviderView): ReactNode {
   );
 }
 
-export function CustomProvidersTab({ org, adding, onAddingChange }: { org: string; adding: boolean; onAddingChange: (adding: boolean) => void }) {
+const ADDRESS_WIDTH = 280;
+// One width for the heading and the values, with room before it.
+const IN_USE = "w-160 text-right";
+
+const addressText = (url: string) => url.replace(/^https:\/\//, "").replace(/\/$/, "");
+
+function CustomProviderFacts({
+  p,
+  servers,
+  replaces,
+  onEdit,
+}: {
+  p: CustomProviderView;
+  servers: readonly ServerView[];
+  replaces: ReactNode;
+  onEdit?: (() => void) | undefined;
+}) {
+  const name = serverName(servers, p.server);
+  const mark = serverMark(p.server);
+  const site = mark && MODEL_SERVER_SITES[mark];
+  const software =
+    name && site ? (
+      <Link href={site} external>
+        {name}
+      </Link>
+    ) : (
+      name
+    );
+  const also = [
+    p.embeddings && t("orgHome.custom.media.embeddings", "Serves embeddings"),
+    p.count_tokens && t("orgHome.custom.countTokens", "Counts tokens"),
+    ...p.media.map(mediaLabel),
+  ].filter((x) => !!x);
+  return (
+    <div className="flex flex-col gap-32">
+      {replaces && <div>{replaces}</div>}
+      <Section
+        title={t("orgHome.custom.connection", "Connection")}
+        spacing="none"
+        actions={
+          onEdit && (
+            <Button size="sm" onClick={onEdit}>
+              {t("common.edit", "Edit")}
+            </Button>
+          )
+        }
+      >
+        <KeyValue
+          items={[
+            ...(software ? [{ label: t("orgHome.custom.server", "Server"), value: software }] : []),
+            { label: t("orgHome.custom.baseUrl", "Base URL"), value: p.base_url, copy: p.base_url },
+            { label: t("orgHome.custom.format", "API format"), value: dialectLabel(p.generation) },
+            { label: t("orgHome.custom.sentAs", "Key sent as"), value: authLabel(p.auth) },
+          ]}
+        />
+      </Section>
+      {also.length > 0 && (
+        <Section title={t("orgHome.custom.also", "Also")} spacing="none">
+          <ul className="flex flex-col gap-8">
+            {also.map((what) => (
+              <li key={what}>
+                <Text>{what}</Text>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      <Section title={t("orgHome.custom.inUse", "In use")} spacing="none">
+        <Text>{usage(p)}</Text>
+      </Section>
+    </div>
+  );
+}
+
+export function CustomProvidersTab({
+  org,
+  adding,
+  onAddingChange,
+  opened,
+  onOpen,
+}: {
+  org: string;
+  adding: boolean;
+  onAddingChange: (adding: boolean) => void;
+  opened: string | undefined;
+  onOpen: (provider: string | undefined) => void;
+}) {
   const rights = useOrgRights(org);
   const canManage = rights.has("providers.custom.manage");
   const list = useQuery(customProvidersQuery(org));
@@ -217,157 +306,190 @@ export function CustomProvidersTab({ org, adding, onAddingChange }: { org: strin
   const [editing, setEditing] = useState<CustomProviderView | null>(null);
   const [deleting, setDeleting] = useState<CustomProviderView | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [hidden, setHidden] = useState<string[]>([]);
   const rows = useMemo(() => list.data ?? [], [list.data]);
 
-  const columns = useMemo(() => {
-    const menu = (p: CustomProviderView) =>
-      canManage ? (
-        <Menu>
-          <Menu.Trigger>
-            <Button variant="ghost" icon={icons.more} aria-label={t("orgHome.custom.actionsFor", "Actions for {name}", { name: p.name })} size="xs" />
-          </Menu.Trigger>
-          <Menu.Content align="end">
-            <Menu.Item icon={icons.edit} onClick={() => setEditing(p)}>
-              {t("common.edit", "Edit")}
-            </Menu.Item>
-            <Menu.Item
-              icon={icons.delete}
-              variant="danger"
-              onClick={() => {
-                setDeleting(p);
-                setDeleteOpen(true);
-              }}
-            >
-              {t("common.delete", "Delete")}
-            </Menu.Item>
-          </Menu.Content>
-        </Menu>
-      ) : null;
-    const folded = (p: CustomProviderView) =>
-      [
-        { id: "address", label: t("orgHome.custom.baseUrl", "Base URL"), value: p.base_url },
-        { id: "format", label: t("orgHome.custom.format", "API format"), value: dialectLabel(p.generation) },
-        { id: "use", label: t("orgHome.custom.inUse", "In use"), value: usage(p) },
-      ].filter((part) => hidden.includes(part.id));
-    return [
-      col.custom(
-        { id: "provider", header: t("common.provider", "Provider"), size: 240, minWidth: 160, priority: 1, grow: true },
-        (p: CustomProviderView) => p,
-        (p: CustomProviderView) => (
-          <span className="flex min-w-0 items-center gap-8 sm:gap-12">
-            <ProviderBadge provider={`custom:${p.id}`} mark={serverMark(p.server)} size="xl" decorative />
-            <span className="flex min-w-0 flex-col">
-              <span className="flex min-w-0 items-center gap-8">
-                <Text weight="medium" truncate>
-                  {p.name}
-                </Text>
-                {p.hides_built_in && (
-                  <Badge
-                    tone="warning"
-                    hint={t("orgHome.custom.hidesHint", "Kaeso now has a built-in {name} with this id; this organization keeps using its own.", {
-                      name: p.hides_built_in,
-                    })}
-                  >
-                    {t("orgHome.custom.hides", "Replaces {name}", { name: p.hides_built_in })}
-                  </Badge>
-                )}
-              </span>
-              {/* Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page. */}
-              <Text variant="small" tone="secondary" truncate className="relative">
-                <Text variant="small" tone="inherit" mono>
-                  {p.id}
-                </Text>
-                {serverName(servers, p.server) && (
-                  <span>
-                    {t("orgHome.partSeparator", " · ")}
-                    {serverName(servers, p.server)}
-                  </span>
-                )}
-                {folded(p).map((part) => (
-                  <span key={part.id}>
-                    {t("orgHome.partSeparator", " · ")}
-                    <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: part.label })} </VisuallyHidden>
-                    {part.value}
-                  </span>
+  const phone = usePhone();
+  const remove = (p: CustomProviderView) => {
+    setDeleting(p);
+    setDeleteOpen(true);
+  };
+  const menu = (p: CustomProviderView) =>
+    canManage && (
+      <Menu>
+        <Menu.Trigger>
+          <Button variant="ghost" icon={icons.more} aria-label={t("orgHome.custom.actionsFor", "Actions for {name}", { name: p.name })} size="xs" />
+        </Menu.Trigger>
+        <Menu.Content align="end">
+          <Menu.Item icon={icons.edit} onClick={() => setEditing(p)}>
+            {t("common.edit", "Edit")}
+          </Menu.Item>
+          <Menu.Item icon={icons.delete} variant="danger" onClick={() => remove(p)}>
+            {t("common.delete", "Delete")}
+          </Menu.Item>
+        </Menu.Content>
+      </Menu>
+    );
+  const replaces = (p: CustomProviderView) =>
+    p.hides_built_in && (
+      <Badge
+        tone="warning"
+        hint={t("orgHome.custom.hidesHint", "Kaeso now has a built-in {name} with this id; this organization keeps using its own.", {
+          name: p.hides_built_in,
+        })}
+      >
+        {t("orgHome.custom.hides", "Replaces {name}", { name: p.hides_built_in })}
+      </Badge>
+    );
+  const inUse = (p: CustomProviderView) => (
+    <Text variant="small" tone={p.in_use.keys || p.in_use.models ? "secondary" : "tertiary"} {...(phone ? {} : { truncate: true, className: IN_USE })}>
+      {usage(p)}
+    </Text>
+  );
+  const row = (p: CustomProviderView): ListItemData => {
+    const base = { id: p.id, textValue: p.name, leading: <ProviderBadge provider={`custom:${p.id}`} mark={serverMark(p.server)} size="lg" decorative /> };
+    if (phone)
+      return {
+        ...base,
+        title: (
+          <Text variant="touch" weight="medium" className="block wrap-anywhere whitespace-normal">
+            {p.name}
+          </Text>
+        ),
+        subtitle: (
+          <span className="flex min-w-0 flex-col items-start gap-4">
+            <span className="wrap-anywhere whitespace-normal">
+              {addressText(p.base_url)
+                .split(/(?=:\d)/)
+                .map((part, i) => (
+                  <Fragment key={part}>
+                    {i > 0 && <wbr />}
+                    {part}
+                  </Fragment>
                 ))}
-              </Text>
             </span>
+            {replaces(p)}
           </span>
         ),
-      ),
-      col.custom(
-        { id: "address", header: t("orgHome.custom.baseUrl", "Base URL"), size: 280, priority: 2 },
-        (p: CustomProviderView) => p,
-        (p: CustomProviderView) => (
-          <Text variant="small" tone="secondary" truncate>
-            {p.base_url}
+        date: inUse(p),
+      };
+    // A name that says it already, such as "vLLM cluster", needs no second word for it.
+    const runs = serverName(servers, p.server);
+    const software = runs && !p.name.toLocaleLowerCase().includes(runs.toLocaleLowerCase()) ? runs : undefined;
+    return {
+      ...base,
+      title: p.name,
+      badges: (
+        <>
+          <Text variant="small" tone="tertiary" mono>
+            {p.id}
           </Text>
-        ),
+          {software && (
+            <Text variant="small" tone="tertiary">
+              {software}
+            </Text>
+          )}
+          {replaces(p)}
+        </>
       ),
-      col.custom(
-        { id: "format", header: t("orgHome.custom.format", "API format"), size: 200, priority: 2 },
-        (p: CustomProviderView) => p,
-        (p: CustomProviderView) => (
-          <Text variant="small" tone="secondary" truncate>
-            {dialectLabel(p.generation)}
-          </Text>
-        ),
+      column: (
+        <Text variant="small" tone="inherit" truncate>
+          {addressText(p.base_url)}
+        </Text>
       ),
-      col.custom(
-        { id: "use", header: t("orgHome.custom.inUse", "In use"), size: 160, priority: 3 },
-        (p: CustomProviderView) => p,
-        (p: CustomProviderView) => (
-          <Text variant="small" tone={p.in_use.keys || p.in_use.models ? "secondary" : "tertiary"} truncate>
-            {usage(p)}
-          </Text>
-        ),
+      date: dialectLabel(p.generation),
+      end: (
+        <span className="flex items-center gap-12">
+          {inUse(p)}
+          {canManage && <span className="flex w-28 justify-end">{menu(p)}</span>}
+        </span>
       ),
-      col.custom(
-        { id: "actions", header: "", size: 56, priority: 1 },
-        (p: CustomProviderView) => p,
-        (p: CustomProviderView) => menu(p),
-        { align: "end" },
-      ),
-    ].map((c) => ({ ...c, enableSorting: false }));
-  }, [canManage, hidden, servers]);
+    };
+  };
+  const current = rows.find((p) => p.id === opened);
+  const failed = list.isError && rows.length === 0;
 
   return (
     <>
-      <DataTable
-        aria-label={t("orgHome.customProviders", "Custom providers")}
-        data={rows}
-        columns={columns}
-        getRowId={(p) => p.id}
-        onHiddenColumnsChange={setHidden}
-        density="comfortable"
-        loading={list.isPending}
-        error={list.isError && rows.length === 0 ? t("orgHome.custom.failed", "The custom providers couldn't load") : undefined}
-        onRetry={() => void list.refetch()}
-        empty={
-          <Empty
-            title={t("orgHome.custom.empty", "No custom providers yet")}
-            description={t("orgHome.custom.emptyHint", "Add a self-hosted server or an internal proxy that speaks an API format Kaeso knows.")}
-            actions={
-              <>
-                {canManage && (
-                  <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => onAddingChange(true)}>
-                    {t("orgHome.custom.add", "Add custom provider")}
-                  </Button>
-                )}
-                <Link variant="action" href={docsPage("/console/custom-providers")} external>
-                  {t("orgHome.custom.about", "Read about custom providers")}
-                </Link>
-              </>
-            }
-          />
+      {failed ? (
+        <LoadFailed query={list} title={t("orgHome.custom.failed", "The custom providers couldn't load")} />
+      ) : (
+        <List
+          aria-label={t("orgHome.customProviders", "Custom providers")}
+          items={rows.map(row)}
+          loading={list.isPending}
+          columnWidth={ADDRESS_WIDTH}
+          ghost={{ leading: true, subtitle: phone, end: !phone }}
+          headings={{
+            title: t("common.provider", "Provider"),
+            column: t("orgHome.custom.baseUrl", "Base URL"),
+            date: t("orgHome.custom.format", "API format"),
+            end: (
+              <span className="flex gap-12">
+                <span className={IN_USE}>{t("orgHome.custom.inUse", "In use")}</span>
+                {canManage && <span aria-hidden className="w-28" />}
+              </span>
+            ),
+          }}
+          activeRowId={opened}
+          onOpen={(item) => onOpen(item.id)}
+          empty={
+            <Empty
+              title={t("orgHome.custom.empty", "No custom providers yet")}
+              description={t("orgHome.custom.emptyHint", "Add a self-hosted server or an internal proxy that speaks an API format Kaeso knows.")}
+              actions={
+                <>
+                  {canManage && (
+                    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => onAddingChange(true)}>
+                      {t("orgHome.custom.add", "Add custom provider")}
+                    </Button>
+                  )}
+                  <Link variant="action" href={docsPage("/console/custom-providers")} external>
+                    {t("orgHome.custom.about", "Read about custom providers")}
+                  </Link>
+                </>
+              }
+            />
+          }
+        />
+      )}
+      <Sheet
+        open={!!opened}
+        onOpenChange={(o) => !o && onOpen(undefined)}
+        modal={false}
+        size="md"
+        title={
+          current ? (
+            <span className="flex min-w-0 items-center gap-12">
+              <ProviderBadge provider={`custom:${current.id}`} mark={serverMark(current.server)} size="lg" decorative />
+              <span className="min-w-0">{current.name}</span>
+            </span>
+          ) : (
+            t("orgHome.custom.one", "Custom provider")
+          )
         }
-      />
+        {...(current ? { subtitle: current.id, actions: menu(current) } : {})}
+      >
+        {current ? (
+          <CustomProviderFacts p={current} servers={servers} replaces={replaces(current)} {...(canManage ? { onEdit: () => setEditing(current) } : {})} />
+        ) : list.isPending ? (
+          <Skeleton announce shape="fields" />
+        ) : failed ? (
+          <LoadFailed size="md" query={list} title={t("orgHome.custom.failed", "The custom providers couldn't load")} />
+        ) : (
+          <Empty size="md" icon={icons.provider} title={t("orgHome.custom.gone", "This provider isn't here anymore.")} />
+        )}
+      </Sheet>
       {adding && <AddCustomProviderDialog org={org} onClose={() => onAddingChange(false)} />}
       {editing && <CustomProviderDialog org={org} editing={editing} onClose={() => setEditing(null)} />}
       {deleting && (
         <DialogScope open={deleteOpen}>
-          <DeleteProviderDialog org={org} provider={deleting} open={deleteOpen} onOpenChange={setDeleteOpen} />
+          <DeleteProviderDialog
+            org={org}
+            provider={deleting}
+            open={deleteOpen}
+            onOpenChange={setDeleteOpen}
+            onDeleted={() => opened === deleting.id && onOpen(undefined)}
+          />
         </DialogScope>
       )}
     </>
@@ -379,11 +501,13 @@ function DeleteProviderDialog({
   provider,
   open,
   onOpenChange,
+  onDeleted,
 }: {
   org: string;
   provider: CustomProviderView;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onDeleted: () => void;
 }) {
   const remove = useApiMutation({
     mutationFn: async () => {
@@ -394,6 +518,7 @@ function DeleteProviderDialog({
     invalidates: [["orgs", org, "custom-providers"], ["orgs", org, "providers"], ["orgs", org, "credentials"], modelCatalogues],
     onSuccess: () => {
       onOpenChange(false);
+      onDeleted();
       toast(t("orgHome.custom.deleted", "{name} deleted", { name: provider.name }));
     },
     onError: () => onOpenChange(false),
