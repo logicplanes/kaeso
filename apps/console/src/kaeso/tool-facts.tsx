@@ -34,15 +34,22 @@ export function Calls({ count }: { count: number | null | undefined }) {
 /** The one hint a list shows: the server says that the tool can destroy something. */
 export const isDestructive = (annotations: unknown): boolean => hint(annotations, "destructiveHint");
 
-export function DestructiveBadge({ annotations }: { annotations: unknown }) {
+/** Yellow only where the tool can be called: that a tool could destroy something is a trait, that it may is worth a look. */
+export function DestructiveBadge({ annotations, on = false }: { annotations: unknown; on?: boolean }) {
   if (!isDestructive(annotations)) return null;
-  return <Badge tone="warning">{t("project.tools.hint.destructive", "Destructive")}</Badge>;
+  return <Badge tone={on ? "warning" : "neutral"}>{t("project.tools.hint.destructive", "Destructive")}</Badge>;
 }
 
 /** A tool's title in every list: what it does, in its server's own words, else its name. What is off steps back. */
 export function ToolTitle({ does, name, off = false, phone = false }: { does: string | undefined; name: string; off?: boolean; phone?: boolean }) {
   return (
-    <Text truncate variant={phone ? "touch" : "body"} weight="regular" tone={off ? "secondary" : "default"} mono={!does}>
+    <Text
+      {...(phone && does ? { lines: 2 } : { truncate: true })}
+      variant={phone ? "touch" : "body"}
+      weight="regular"
+      tone={off ? "secondary" : "default"}
+      mono={!does}
+    >
       <bdi>{does ?? name}</bdi>
     </Text>
   );

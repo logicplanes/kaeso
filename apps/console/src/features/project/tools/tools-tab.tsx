@@ -87,7 +87,14 @@ export function ToolsTab({
                         ]
                       : []),
                     ...(search.hint
-                      ? [{ id: "hint", label: t("project.tools.hint", "Hint"), value: hintLabel(search.hint), onRemove: () => setSearch({ hint: undefined }) }]
+                      ? [
+                          {
+                            id: "hint",
+                            label: t("project.tools.hint", "Effect"),
+                            value: hintLabel(search.hint),
+                            onRemove: () => setSearch({ hint: undefined }),
+                          },
+                        ]
                       : []),
                   ]}
                 >
@@ -113,10 +120,10 @@ export function ToolsTab({
                   />
                   <Select
                     fullWidth
-                    aria-label={t("project.tools.hint", "Hint")}
+                    aria-label={t("project.tools.hint", "Effect")}
                     value={search.hint ?? "any"}
                     onValueChange={(v) => setSearch({ hint: HINTS.find((h) => h === v) })}
-                    options={[{ value: "any", label: t("project.tools.anyHint", "Any hint") }, ...HINTS.map((h) => ({ value: h, label: hintLabel(h) }))]}
+                    options={[{ value: "any", label: t("project.tools.anyHint", "Any effect") }, ...HINTS.map((h) => ({ value: h, label: hintLabel(h) }))]}
                   />
                 </PhoneFilters>
               ) : (
@@ -140,7 +147,7 @@ export function ToolsTab({
                     {...(search.state ? { onRemove: () => setSearch({ state: undefined }) } : {})}
                   />
                   <FilterChip
-                    property={t("project.tools.hint", "Hint")}
+                    property={t("project.tools.hint", "Effect")}
                     operator={t("logs.filter.is", "is")}
                     value={search.hint ? hintLabel(search.hint) : t("logs.filter.any", "any")}
                     values={HINTS.map((h) => ({ value: h, label: hintLabel(h) }))}

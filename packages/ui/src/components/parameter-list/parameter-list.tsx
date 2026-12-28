@@ -1,4 +1,4 @@
-import { forwardRef, useId, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { useUiText } from "../../i18n/context.js";
 import { icons } from "../../icons/vocabulary.js";
@@ -59,6 +59,19 @@ export const ParameterList = forwardRef<HTMLUListElement, ParameterListProps>(fu
 });
 ParameterList.displayName = "ParameterList";
 
+/** The value in a sentence that names it, as code: "Default query" would read as the name of something. */
+function asCode(said: string, value: string): ReactNode {
+  const at = value ? said.lastIndexOf(value) : -1;
+  if (at < 0) return said;
+  return (
+    <>
+      {said.slice(0, at)}
+      <code className="mono text-caption text-fg">{value}</code>
+      {said.slice(at + value.length)}
+    </>
+  );
+}
+
 function Row({ parameter: p, first }: { parameter: Parameter; first: boolean }) {
   const t = useUiText();
   const [open, setOpen] = useState(false);
@@ -78,7 +91,7 @@ function Row({ parameter: p, first }: { parameter: Parameter; first: boolean }) 
           {p.required
             ? t("parameterList.required", "Required")
             : p.fallback !== undefined
-              ? t("parameterList.default", "Default {value}", { value: p.fallback })
+              ? asCode(t("parameterList.default", "Default {value}", { value: p.fallback }), p.fallback)
               : t("parameterList.optional", "Optional")}
         </span>
       </div>

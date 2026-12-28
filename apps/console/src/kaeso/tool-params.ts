@@ -107,6 +107,20 @@ function word(type: unknown): string | undefined {
   }
 }
 
+// Of what a list is, in the words a sentence needs: "list of objects", not "list of object".
+function several(type: unknown): string | undefined {
+  switch (type) {
+    case "integer":
+      return t("project.tools.type.integers", "whole numbers");
+    case "number":
+      return t("project.tools.type.numbers", "numbers");
+    case "object":
+      return t("project.tools.type.objects", "objects");
+    default:
+      return undefined;
+  }
+}
+
 function typeWords(schema: Json, root: Json, depth: number): string {
   const type = schema.type ?? (isObject(schema.properties) ? "object" : "items" in schema ? "array" : undefined);
   const or = (words: (string | undefined)[]) => {
@@ -114,15 +128,18 @@ function typeWords(schema: Json, root: Json, depth: number): string {
     return each.reduce((a, b) => (a ? t("project.tools.type.or", "{a} or {b}", { a, b }) : b), "");
   };
   if (type === "array") {
-    const of = depth > 0 ? typeWords(resolved(schema.items, root), root, depth - 1) : "";
+    const items = resolved(schema.items, root);
+    if (valuesOf(items).length) return t("project.tools.type.choices", "any of these");
+    const of = depth > 0 ? (several(items.type ?? (isObject(items.properties) ? "object" : undefined)) ?? typeWords(items, root, depth - 1)) : "";
     return of ? t("project.tools.type.listOf", "list of {type}", { type: of }) : t("project.tools.type.list", "list");
   }
+  if (valuesOf(schema).length) return t("project.tools.type.choice", "one of these");
   if (Array.isArray(type)) return or((type as unknown[]).map((one) => (one === "array" ? t("project.tools.type.list", "list") : word(one))));
   const choices = choicesOf(schema);
   if (choices.length && type === undefined && depth > 0) return or(choices.map((c) => typeWords(resolved(c, root), root, depth - 1)));
   const known = word(type);
   if (known && typeof schema.format === "string") return t("project.tools.type.format", "{type}, {format}", { type: known, format: schema.format });
-  return known ?? (valuesOf(schema).length ? t("project.tools.type.choice", "one of these") : "");
+  return known ?? "";
 }
 
 function valuesOf(schema: Json): string[] {
@@ -144,8 +161,9 @@ function ranksOf(required: unknown): Map<string, number> {
   });
 }
 
-function fieldsOf(schema: Json, root: Json, depth: number, meanings: Map<string, string>): Param[] {
+function fieldsOf(schema: Json, root: Json, depth: number, meanings: Map<string, string>, above: readonly unknown[] = []): Param[] {
   if (!isObject(schema.properties)) return [];
+  const path = [...above, schema.properties];
   const names = Object.keys(schema.properties);
   spend(names.length);
   const required = ranksOf(schema.required);
@@ -154,15 +172,17 @@ function fieldsOf(schema: Json, root: Json, depth: number, meanings: Map<string,
   return entries.map(([name, value]) => {
     const own = resolved(value, root);
     const entry = own.type === "array" || "items" in own ? resolved(own.items, root) : own;
+    // An object that holds itself is opened once; what is inside it is what stands above already.
+    const again = isObject(entry.properties) && path.includes(entry.properties);
     const fallback = own.default === undefined || own.default === null ? undefined : written(own.default);
     return {
       name,
-      type: typeWords(own, root, 3),
+      type: again ? t("project.tools.type.again", "{type}, as above", { type: typeWords(own, root, 3) }) : typeWords(own, root, 3),
       required: required.has(name),
       fallback,
       means: text(own.description) ?? meanings.get(name) ?? text(own.title === undefined ? undefined : entry === own ? undefined : entry.description),
       values: valuesOf(entry),
-      fields: depth > 0 ? fieldsOf(entry, root, depth - 1, new Map()) : [],
+      fields: depth > 0 && !again ? fieldsOf(entry, root, depth - 1, new Map(), path) : [],
     };
   });
 }

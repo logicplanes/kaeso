@@ -52,7 +52,6 @@ export function ServersTab({
   onTools: (server: string) => void;
 }) {
   const rights = useProjectRights(org, project);
-  const phone = usePhone();
   const canManage = rights.has("tools.manage");
   const servers = useQuery(projectServersQuery(org, project));
   const [stopping, setStopping] = useState<ProjectMcpServerView | null>(null);
@@ -65,7 +64,7 @@ export function ServersTab({
       <AppFrame.Body
         padding="list"
         top={
-          <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")} action={!phone && <UseServer org={org} project={project} />}>
+          <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")}>
             <Select
               aria-label={t("project.tools.sort", "Sort")}
               size="sm"
@@ -196,8 +195,8 @@ function setServers(org: string, project: string, servers: string[]) {
   return api.PUT("/platform/v1/orgs/{org}/projects/{project}/mcp-servers", { params: { path: { org, project } }, body: { servers } });
 }
 
-/** Takes one of the organization's servers into the project: in the tab's toolbar, or as a phone's `primary` button beside the title. */
-export function UseServer({ org, project, primary = false }: { org: string; project: string; primary?: boolean }) {
+/** Takes one of the organization's servers into the project: what the tab of servers is for, so its page's first button. */
+export function UseServer({ org, project }: { org: string; project: string }) {
   const canManage = useProjectRights(org, project).has("tools.manage");
   const canPick = useOrgRights(org).has("mcp_servers.view");
   const needs = useNeedsRight(org);
@@ -214,7 +213,7 @@ export function UseServer({ org, project, primary = false }: { org: string; proj
     },
   });
   const label = t("project.tools.useServer", "Use a server");
-  if (!canManage || (primary && !canPick)) return null;
+  if (!canManage) return null;
   if (!canPick)
     return (
       <Button size="sm" leadingIcon={icons.add} disabled disabledReason={needs("mcp_servers.view")}>
@@ -235,7 +234,7 @@ export function UseServer({ org, project, primary = false }: { org: string; proj
         if (picked) add.mutate({ id: picked.id, name: picked.name });
       }}
       trigger={
-        <Button size="sm" {...(primary ? { variant: "primary" as const } : {})} leadingIcon={icons.add} loading={add.isPending}>
+        <Button size="sm" variant="primary" leadingIcon={icons.add} loading={add.isPending}>
           {label}
         </Button>
       }

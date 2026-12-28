@@ -36,7 +36,7 @@ Das Sheet listet die Tool-Änderungen des Servers, die neueste zuerst, jeweils m
 
 ## Ein geändertes Tool prüfen
 
-Ändert ein Server, der nicht automatisch freigibt, ein Tool, zeigt das Sheet, wie viele Tools warten, und listet sie zuerst, jedes mit **Prüfen**. Die Prüfung zeigt, was sich an Titel, Beschreibung, Ein- und Ausgabeschema und Hinweisen geändert hat, mit dem Hash der freigegebenen und der aktuellen Definition unter **Prüfsummen**. Sie zeigt immer die ganze Beschreibung, auch wenn sich nur etwas anderes geändert hat, und schreibt Zeichen aus, die niemand sieht, etwa `[U+202E]`, denn ein Modell liest auch sie.
+Ändert ein Server, der nicht automatisch freigibt, ein Tool, zeigt das Sheet, wie viele Tools warten, und listet sie zuerst, jedes mit **Prüfen**. Die Prüfung zeigt, was sich an Titel, Beschreibung, Ein- und Ausgabeschema und Hinweisen geändert hat, mit dem Hash der freigegebenen und der aktuellen Definition unter **Prüfsummen**. Sie nennt jede Adresse, die mit der Änderung dazukommt, zeigt immer die ganze Beschreibung, auch wenn sich nur etwas anderes geändert hat, und schreibt Zeichen aus, die niemand sieht, etwa `[U+202E]`, denn ein Modell liest auch sie.
 
 - **Änderung freigeben** gibt die geprüfte Definition frei. Projekte, in denen das Tool an ist, bieten es wieder an.
 - **Aus lassen** hält das Tool zurück und schaltet es in jedem Projekt aus.

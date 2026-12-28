@@ -9,10 +9,10 @@ order: 16
 ## Turn tools on
 
 1. Open the project's **Tools** page. The **Tools** tab lists each server's tools under the server: what a tool does, in the first sentence of its server's description, its name, its calls in the last 7 days and its switch. Press a server's line to fold its tools away; with 40 tools or more, servers start folded, except those that need something or the only one. Kaeso remembers in your browser which ones you fold.
-2. Find a tool by searching its full name, title or description, or filter by **Server**, **State** and **Hint**. The list marks tools that are **Destructive**, which can delete or overwrite things. Hints are what the server claims, not guarantees.
+2. Find a tool by searching its full name, title or description, or filter by **Server**, **State** and **Effect**. The list marks tools that are **Destructive**, which can delete or overwrite things. What a tool does is what its server claims, not a guarantee.
 3. Turn a tool on with its switch, and the portal offers it at once. For every tool of a server, open the count at the end of the server's line, such as **11 of 14 on**, and choose **Turn all on** or **Turn all off**; **Undo** in the message puts back what was on before.
 
-A server that needs something says so on its line: **Signed out**, **Unreachable**, or how many tools wait for review. If you may manage MCP servers, that leads to the server under [Organization MCP servers](mcp-servers.md). A tool that **Waits for review** isn't offered: its switch is grey until an admin [reviews its new definition](mcp-servers.md#review-a-changed-tool), then it goes back to what it was. **Turn all off** turns it off for good.
+A server that needs something says so on its line: **Signed out**, **Unreachable**, or how many tools wait for review. If you may manage MCP servers, that leads to the server under [Organization MCP servers](mcp-servers.md). A tool that **Waits for review** isn't offered: its switch is grey until an admin [reviews its new definition](mcp-servers.md#review-a-changed-tool), then it goes back to what it was. If you may review it, the words lead there. **Turn all off** turns it off for good.
 
 Choose a tool to see:
 
@@ -31,7 +31,7 @@ The **Servers** tab lists the servers the project uses, with their connection, t
 
 ## Connect a client
 
-The **Connect** tab, or **Connect a client** in the header, shows the portal address, such as `https://kaeso.example.com/mcp/proj_…`, with a copy button.
+The **Connect** tab shows the portal address, such as `https://kaeso.example.com/mcp/proj_…`, with a copy button.
 
 1. Choose **Add** beside the client: Claude, ChatGPT, Grok Build (formerly Cursor) or GitHub Copilot. The dialog shows that client's steps with the address filled in.
 2. Add the address in the client. The client opens your browser, where you sign in to Kaeso.

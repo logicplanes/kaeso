@@ -26,7 +26,7 @@ describe("what a tool takes", () => {
     // What is required comes first, in the order the server asks for it.
     expect(brief(params)).toEqual([
       ["url", "text, uri", "required"],
-      ["tags", "list of text", "required"],
+      ["tags", "any of these", "required"],
       ["limit", "whole number", "10"],
       ["deep", "yes or no", "false"],
       ["ratio", "number", "optional"],
@@ -56,7 +56,7 @@ describe("what a tool takes", () => {
         lost: { $ref: "#/$defs/Nowhere" },
       },
     });
-    expect(brief(params).map((p) => p[1])).toEqual(["object", "list of object", "object", "", ""]);
+    expect(brief(params).map((p) => p[1])).toEqual(["object", "list of objects", "object", "", ""]);
     expect(params[0]?.means).toBe("The days.");
     expect(brief(params[0]?.fields ?? [])).toEqual([["from", "text", "required"]]);
     expect(brief(params[1]?.fields ?? [])).toEqual([["from", "text", "required"]]);
@@ -64,6 +64,16 @@ describe("what a tool takes", () => {
       ["from", "text", "required"],
       ["to", "text", "optional"],
     ]);
+  });
+
+  it("opens an object that holds itself once, and says so where it comes again", () => {
+    const filter = { type: "object", properties: { field: { type: "string" }, and: { type: "array", items: { $ref: "#/$defs/F" } } } };
+    const [query] = paramsOf({ $defs: { F: filter }, properties: { query: { $ref: "#/$defs/F" }, same: { $ref: "#/$defs/F" } } });
+    expect(brief(query?.fields ?? [])).toEqual([
+      ["field", "text", "optional"],
+      ["and", "list of objects, as above", "optional"],
+    ]);
+    expect(query?.fields[1]?.fields).toEqual([]);
   });
 
   it("ends in a schema that refers to itself", () => {

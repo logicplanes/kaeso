@@ -34,10 +34,10 @@ export function serverWord(s: McpServerView): Word {
 }
 
 export function connectionWord(s: McpServerView): Word {
-  if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in") };
+  if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in needed") };
   if (s.credential_mode === "per_user") return { tone: "neutral", label: t("orgHome.mcp.connection.perUser", "Each person signs in") };
   const c = s.connection;
-  if (!c) return { tone: "warning", label: t("orgHome.mcp.connection.missing", "Not signed in") };
+  if (!c) return { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
   if (c.signed_out || s.status === "signed_out") return { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
   if (c.kind === "header") return { tone: "neutral", label: t("orgHome.mcp.connection.header", "Sends {header}", { header: c.header_name ?? "" }) };
   return c.account
@@ -45,14 +45,18 @@ export function connectionWord(s: McpServerView): Word {
     : { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") };
 }
 
+/**
+ * Whether no call to a server's tools can sign in. The last check can find a key refused while the connection still counts as made;
+ * where each person signs in, one of them being signed out says nothing about the others.
+ */
+export const isSignedOut = (s: ProjectMcpServerView): boolean =>
+  s.credential_mode !== "per_user" && (s.status === "signed_out" || (s.auth_method !== "none" && !s.connected));
+
 export function projectServerWord(s: ProjectMcpServerView): Word {
-  // The last check can find a key refused while the connection still counts as made. Where each person signs in, it says nothing about the others.
-  if (s.status === "signed_out" && s.credential_mode !== "per_user") return statusWord(s.status);
-  if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in") };
+  if (isSignedOut(s)) return statusWord("signed_out");
+  if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in needed") };
   if (s.credential_mode === "per_user") return { tone: "neutral", label: t("orgHome.mcp.connection.perUser", "Each person signs in") };
-  return s.connected
-    ? { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") }
-    : { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
+  return { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") };
 }
 
 export type Hint = "read_only" | "destructive" | "open_world";

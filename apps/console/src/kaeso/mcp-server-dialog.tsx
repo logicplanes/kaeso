@@ -386,6 +386,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
         ) : (
           <List
             aria-label={t("orgHome.mcp.tools", "Tools")}
+            wrapTitle
             selectable
             selectionBar={false}
             fillSelected={false}

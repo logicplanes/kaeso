@@ -1,13 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Button, Tabs, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Tabs } from "@logicplanes/kaeso-ui";
 import { portalGrantsQuery, projectServersQuery, projectToolsQuery } from "~/api/queries/tools";
 import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { usePageCreateAction } from "~/shell/create-action";
 import { onTab, useReach } from "~/shell/on-press";
 import { ProjectHeader } from "~/shell/project-header";
-import { usePhone } from "~/shell/use-phone";
 import type { Hint } from "~/kaeso/mcp-servers";
 import { ServersTab, UseServer, type ServersSort } from "./servers-tab";
 import { ToolBody, ToolSheet } from "./tool-sheet";
@@ -36,7 +35,6 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
   const grants = useQuery(portalGrantsQuery(org, project));
   const setSearch = (patch: SearchPatch<ToolsSearch>) =>
     void navigate({ to: "/orgs/$org/projects/$project/tools", params: { org, project }, search: patchSearch(search, patch), replace: true });
-  const phone = usePhone();
   // Whichever tab is open first, the other parts are there by the time someone presses.
   const reachParts = useReach([ToolBody, ConnectTab]);
   const connect = () => setSearch({ tab: "connect", tool: undefined });
@@ -69,17 +67,7 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
             </Tabs.List>
           </Tabs>
         }
-        actions={
-          phone && tab === "servers" ? (
-            <UseServer org={org} project={project} primary />
-          ) : (
-            tab !== "connect" && (
-              <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={connect}>
-                {connectLabel}
-              </Button>
-            )
-          )
-        }
+        actions={tab === "servers" && <UseServer org={org} project={project} />}
       />
       {tab === "tools" ? (
         <ToolsTab org={org} project={project} search={search} setSearch={setSearch} />

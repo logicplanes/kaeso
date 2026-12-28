@@ -152,7 +152,9 @@ describe("Project › Tools", () => {
     // Nothing of it is offered now, so nothing is counted as on.
     expect(within(await list()).getByText("0 of 2 on")).toBeInTheDocument();
     await user.click(within(await rowOf("x__search")).getByText("search"));
-    expect(await screen.findByRole("switch", { name: "Offered again once the change is approved" })).toHaveAttribute("aria-disabled", "true");
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__search") });
+    expect(within(sheet).getByText("Nobody can call it until an admin approves the change; then the portal offers it again.")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("has no column of calls where request logs are off", async () => {
@@ -359,7 +361,7 @@ describe("Project › Tools", () => {
     expect(await shownTools()).toEqual(["x__get_me"]);
     await user.click(screen.getByRole("button", { name: "Remove the State filter" }));
     await waitFor(() => expect(window.location.search).not.toContain("state="));
-    await user.click(screen.getByRole("button", { name: "Remove the Hint filter" }));
+    await user.click(screen.getByRole("button", { name: "Remove the Effect filter" }));
     await user.click(screen.getByRole("button", { name: "Remove the Server filter" }));
     await waitFor(() => expect(window.location.search).toBe(""));
     for (const [words, found] of [
@@ -397,8 +399,8 @@ describe("Project › Tools", () => {
     await list();
     for (const [chip, option, param] of [
       ["Server", "X", "server=mcp_x"],
-      ["State", "Changed", "state=changed"],
-      ["Hint", "Destructive", "hint=destructive"],
+      ["State", "Waits for review", "state=changed"],
+      ["Effect", "Destructive", "hint=destructive"],
     ] as const) {
       await user.click(within(screen.getByRole("group", { name: `Filter: ${chip}` })).getByRole("button", { name: "any" }));
       await user.click(await screen.findByRole("menuitemradio", { name: option }));
@@ -475,7 +477,7 @@ describe("Project › Tools", () => {
     expect(within(sheet).getByRole("button", { name: "Copy the tool's name" })).toBeInTheDocument();
     expect(within(sheet).getByText("Northwind X posts")).not.toHaveClass("mono");
     const takes = within(within(sheet).getByRole("list", { name: "What it takes" })).getAllByRole("listitem");
-    expect(takes.map((li) => li.textContent)).toEqual(["texttextRequiredWhat to post", "audiencetextDefault allallfriends"]);
+    expect(takes.map((li) => li.textContent)).toEqual(["texttextRequiredWhat to post", "audienceone of theseDefault allallfriends"]);
     expect(within(sheet).getByRole("button", { name: /Input schema/ })).toHaveAttribute("aria-expanded", "false");
     expect(within(sheet).getByText("It can delete or overwrite things.")).toBeInTheDocument();
     expect(within(sheet).getByText("It reaches beyond the server, such as to the web.")).toBeInTheDocument();
@@ -490,7 +492,7 @@ describe("Project › Tools", () => {
     await waitFor(() => expect(window.location.search).not.toContain("tool="));
     await user.click(within(await list()).getByText("The get_me tool"));
     const second = await screen.findByRole("dialog", { name: toolNamed("x__get_me") });
-    expect(within(second).getByText("For people and keys with Use tools whose tool access includes it.")).toBeInTheDocument();
+    expect(within(second).getByText("For everyone with the right to use tools, unless their tool access leaves it out.")).toBeInTheDocument();
     expect(within(second).getByText("Nothing: it is called without any values.")).toBeInTheDocument();
   });
 
@@ -516,12 +518,23 @@ describe("Project › Tools", () => {
     expect(within(sheet).getByRole("link", { name: "Review the change" })).toHaveAttribute("href", expect.stringContaining("/mcp-servers?server=mcp_x"));
   });
 
+  it("says in the tool's sheet that its server is signed out, with the way there for who may go", async () => {
+    signedIn();
+    tools({ list: [getMe], servers: [projectServer({ connected: false, status: "signed_out" })] });
+    await renderApp(projectPath("tools?tool=tool_get_me"));
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__get_me") });
+    expect(await within(sheet).findByText("X is signed out")).toBeInTheDocument();
+    expect(within(sheet).getByRole("link", { name: "Open the server" })).toHaveAttribute("href", expect.stringContaining("/mcp-servers?server=mcp_x"));
+    // Its description is one sentence, which stands at the top already.
+    expect(within(sheet).queryByText("Whole description")).not.toBeInTheDocument();
+  });
+
   it("explains a changed tool to people who can't review it", async () => {
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "mcp_servers.view" && r !== "mcp_servers.manage"));
     tools({ list: [changed] });
     await renderApp(projectPath("tools?tool=tool_search"));
     const sheet = await screen.findByRole("dialog", { name: toolNamed("x__search") });
-    expect(within(sheet).getByText("The portal offers it again once an admin approves the change.")).toBeInTheDocument();
+    expect(within(sheet).getByText("Nobody can call it until an admin approves the change; then the portal offers it again.")).toBeInTheDocument();
     expect(within(sheet).queryByRole("link", { name: "Review the change" })).not.toBeInTheDocument();
   });
 
@@ -534,18 +547,17 @@ describe("Project › Tools", () => {
 });
 
 describe("Project › Tools › Servers", () => {
-  it("on a phone, the button beside the title does what the open tab is for", async () => {
+  it("has one button beside its title, for the tab whose work it is", async () => {
     asPhone();
     signedIn();
     tools();
     on("GET", SERVERS, page([mcpServer()]));
     const { user } = await renderApp(projectPath("tools"));
     await list();
-    expect(screen.getByRole("button", { name: "Connect a client" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use a server" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: /Servers/ }));
     await user.click(await screen.findByRole("button", { name: "Use a server" }));
     expect(await screen.findByRole("dialog", { name: "Use a server" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Connect a client" })).toBeNull();
   });
 
   it("on a phone, offers no button for a server to who can't choose one", async () => {
@@ -568,7 +580,7 @@ describe("Project › Tools › Servers", () => {
     for (const [field, option] of [
       ["Server", "X"],
       ["State", "Off"],
-      ["Hint", "Destructive"],
+      ["Effect", "Destructive"],
     ] as const) {
       await user.click(within(sheet).getByRole("combobox", { name: field }));
       await user.click(await screen.findByRole("option", { name: option }));
@@ -578,7 +590,7 @@ describe("Project › Tools › Servers", () => {
     await user.click(await screen.findByRole("option", { name: "Every server" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ state: "off", hint: "destructive" }));
     await user.keyboard("{Escape}");
-    for (const name of ["State", "Hint"]) await user.click(await screen.findByRole("button", { name: `Remove the ${name} filter` }));
+    for (const name of ["State", "Effect"]) await user.click(await screen.findByRole("button", { name: `Remove the ${name} filter` }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
@@ -709,7 +721,7 @@ describe("Project › Tools › Connect", () => {
     });
     on("DELETE", `${PORTAL_GRANTS}/:grant`, noContent);
     const { user } = await renderApp(projectPath("tools"));
-    await user.click(await screen.findByRole("button", { name: "Connect a client" }));
+    await user.click(await screen.findByRole("tab", { name: /^Connect/ }));
     expect(await screen.findByText(`${window.location.origin}/mcp/proj_checkout`)).toBeInTheDocument();
     for (const [client, text] of [
       ["Claude", "In Claude, open Settings › Connectors, choose Add custom connector and paste the portal address."],
@@ -786,6 +798,5 @@ describe("Project › Tools › Connect", () => {
     await screen.findByRole("grid", { name: "Servers" });
     await user.keyboard("c");
     await waitFor(() => expect(window.location.search).toContain("tab=connect"));
-    expect(screen.queryByRole("button", { name: "Connect a client" })).not.toBeInTheDocument();
   });
 });

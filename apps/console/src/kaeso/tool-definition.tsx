@@ -3,7 +3,7 @@ import { Badge, Collapsible, JsonView, ParameterList, Section, Text, type Parame
 import { t } from "~/i18n";
 import type { ToolFacts } from "./tool-facts";
 import { isBare, readParams, takesNothing, type Param } from "./tool-params";
-import { claimsOf } from "./tool-text";
+import { claimsOf, firstSentence } from "./tool-text";
 import { valueWithUnseen, withUnseen } from "./unseen";
 
 function ToolInput({ tool }: { tool: ToolFacts }) {
@@ -100,7 +100,9 @@ export function ToolDefinition({ tool, output, children }: { tool: ToolFacts; ou
       {output != null && <ToolOutput schema={output} />}
       <ToolClaims annotations={tool.annotations} />
       {children}
-      {tool.description?.trim() && <ToolDescription description={tool.description.trim()} />}
+      {tool.description?.trim() && withUnseen(tool.description).trim() !== firstSentence(tool.description) && (
+        <ToolDescription description={tool.description.trim()} />
+      )}
     </>
   );
 }

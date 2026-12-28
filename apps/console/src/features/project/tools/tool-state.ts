@@ -11,7 +11,7 @@ export function stateOf(tool: ProjectToolView): ToolState {
 }
 
 export function stateWord(state: ToolState): { tone: "warning" | "neutral"; label: string } {
-  if (state === "changed") return { tone: "warning", label: t("project.tools.state.changed", "Changed") };
+  if (state === "changed") return { tone: "warning", label: t("project.tools.waitsForReview", "Waits for review") };
   if (state === "on") return { tone: "neutral", label: t("project.tools.state.on", "On") };
   return { tone: "neutral", label: t("project.tools.state.off", "Off") };
 }

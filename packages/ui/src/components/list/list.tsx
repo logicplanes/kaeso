@@ -133,6 +133,7 @@ export interface ListProps {
   selectable?: boolean | undefined;
   selectOnLeading?: boolean | undefined;
   fillSelected?: boolean | undefined;
+  wrapTitle?: boolean | undefined;
   selected?: Set<string> | undefined;
   onSelectedChange?: ((selected: Set<string>) => void) | undefined;
   idWidth?: 48 | 64 | 80 | 96 | 120 | undefined;
@@ -189,6 +190,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     selectable,
     selectOnLeading,
     fillSelected = true,
+    wrapTitle = false,
     selected: selectedProp,
     onSelectedChange,
     idWidth,
@@ -511,6 +513,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         current={f.item.id === activeRowId}
         selectable={!!selectable}
         fillSelected={fillSelected}
+        wrapTitle={wrapTitle && phone}
         selectOnLeading={selectOnLeading ? (coarse ? "instead" : "over") : undefined}
         selecting={selecting}
         onSelect={() => toggle(f.item.id)}
@@ -816,6 +819,7 @@ export interface ListRowProps {
   /** The box takes the place of the row's picture: `over` it while it is wanted, or `instead` of it. */
   selectOnLeading?: "over" | "instead" | undefined;
   fillSelected?: boolean | undefined;
+  wrapTitle?: boolean | undefined;
   selecting?: boolean | undefined;
   onSelect?: (() => void) | undefined;
   onOpen?: (() => void) | undefined;
@@ -846,6 +850,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     selectable,
     selectOnLeading,
     fillSelected = true,
+    wrapTitle = false,
     selecting,
     onSelect,
     onOpen,
@@ -884,7 +889,9 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
         {item.title}
       </Text>
     ) : (
-      <span className={cn("min-w-0 truncate font-medium", off ? "text-inherit" : "text-fg", stacked && "max-w-full")}>{item.title}</span>
+      <span className={cn("min-w-0 font-medium", wrapTitle ? "line-clamp-2" : "truncate", off ? "text-inherit" : "text-fg", stacked && "max-w-full")}>
+        {item.title}
+      </span>
     );
   const wraps = stacked && wrapSubtitle;
   const noted = !!item.note && !stacked && !lines;
@@ -1012,7 +1019,9 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
                   title
                 )}
                 {second &&
-                  (stacked ? (
+                  (stacked && item.badges && crowded ? (
+                    <span className={cn("flex min-w-0 max-w-full text-small", off ? "text-fg-disabled" : "text-fg-secondary")}>{second}</span>
+                  ) : stacked ? (
                     <TruncatedText
                       wrap={wraps}
                       className={cn(

@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type ReactNode } from "react";
-import { Button, Empty, Link, List, Menu, Status, Text, icons, type ListGroup } from "@logicplanes/kaeso-ui";
+import { Button, Empty, Link, List, Menu, Text, icons, type ListGroup } from "@logicplanes/kaeso-ui";
 import type { ProjectMcpServerView, ProjectToolView } from "~/api/generated/types";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
@@ -7,7 +7,7 @@ import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { hintsOf } from "~/kaeso/mcp-servers";
 import { SavedSwitch } from "~/kaeso/saved-switch";
-import { ServerState, needsOf, offeredOf } from "~/kaeso/server-state";
+import { Need, ServerState, needsOf, offeredOf } from "~/kaeso/server-state";
 import { Calls, DestructiveBadge, isDestructive, ServerMark, ToolTitle } from "~/kaeso/tool-facts";
 import { nameParts, whatItDoes } from "~/kaeso/tool-text";
 import type { SearchPatch } from "~/search";
@@ -30,17 +30,13 @@ function foldedAtFirst(tools: readonly ReadTool[], servers: readonly ProjectMcpS
 }
 
 /** What sets a tool apart from the others: that it waits, or that it can destroy something. */
-function marksOf(tool: ProjectToolView): ReactNode {
+function marksOf(org: string, tool: ProjectToolView): ReactNode {
   const waits = tool.state === "changed";
   const destroys = isDestructive(tool.annotations);
   return waits || destroys ? (
     <>
-      {waits && (
-        <Status tone="warning" size="sm">
-          {t("project.tools.waitsForReview", "Waits for review")}
-        </Status>
-      )}
-      <DestructiveBadge annotations={tool.annotations} />
+      {waits && <Need org={org} server={tool.server} word={{ tone: "warning", label: t("project.tools.waitsForReview", "Waits for review") }} />}
+      <DestructiveBadge annotations={tool.annotations} on={tool.offered} />
     </>
   ) : undefined;
 }
@@ -198,7 +194,7 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
             id: x.id,
             textValue: x.exposed_name,
             title: <ToolTitle does={does} name={name} off={!x.enabled} phone={phone} />,
-            badges: marksOf(x),
+            badges: marksOf(org, x),
             column: does ? client : "",
             ...(counted ? { date: <Calls count={x.calls_7d} /> } : {}),
             end: (
@@ -220,6 +216,7 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
   return (
     <List
       density={phone ? "comfortable" : "default"}
+      wrapTitle
       aria-label={t("project.tools.title", "Tools")}
       headings={{
         title: t("project.tools.whatItDoes", "What it does"),

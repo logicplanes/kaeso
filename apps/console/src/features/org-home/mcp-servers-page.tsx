@@ -13,6 +13,7 @@ import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { AddServerDialog } from "~/kaeso/mcp-server-dialog";
 import { hostOf, serverWord, type Word } from "~/kaeso/mcp-servers";
+import { toReview } from "~/kaeso/server-state";
 import { withUnseen } from "~/kaeso/unseen";
 import { ServerMark } from "~/kaeso/tool-facts";
 import { usePageCreateAction } from "~/shell/create-action";
@@ -54,7 +55,7 @@ function phoneRow(s: McpServerView): ListItemData {
     subtitle: hostOf(s.url),
     meta: (
       <>
-        {s.tools.changed > 0 && <Badge tone="warning">{t("orgHome.mcp.changedCount", "{count} changed", { count: s.tools.changed })}</Badge>}
+        {s.tools.changed > 0 && <Badge tone="warning">{toReview(s.tools.changed)}</Badge>}
         <Status tone={word.tone} size="sm">
           {word.label}
         </Status>
@@ -142,14 +143,16 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           ),
         ),
         col.custom(
-          { id: "tools", header: t("orgHome.mcp.tools", "Tools"), size: list.some((s) => s.tools.changed > 0) ? 144 : 80, priority: 2 },
+          { id: "tools", header: t("orgHome.mcp.tools", "Tools"), size: list.some((s) => s.tools.changed > 0) ? 200 : 80, priority: 2 },
           (s: McpServerView) => s.tools,
           (tools: McpServerView["tools"]) => (
             <span className="flex items-center gap-8">
-              <Text variant="small" tone={tools.total ? "default" : "tertiary"}>
-                {tools.total}
-              </Text>
-              {tools.changed > 0 && <Badge tone="warning">{t("orgHome.mcp.changedCount", "{count} changed", { count: tools.changed })}</Badge>}
+              <span className="flex w-24 justify-end">
+                <Text variant="small" tabular tone={tools.total ? "default" : "tertiary"}>
+                  {tools.total}
+                </Text>
+              </span>
+              {tools.changed > 0 && <Badge tone="warning">{toReview(tools.changed)}</Badge>}
             </span>
           ),
         ),

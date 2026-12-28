@@ -1,8 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { SavedSwitch } from "~/kaeso/saved-switch";
+import { queryClient } from "~/query";
 import { ORG, project, signedIn } from "~/test/fixtures";
 import { instanceFeedback, instanceSettings, instanceUser, updates, usageReport } from "~/test/fixtures/instance-account";
-import { PORTAL_GRANTS, PROJECT_SERVERS, PROJECT_TOOLS, projectServer, projectTool } from "~/test/fixtures/mcp";
 import { notificationSettings } from "~/test/fixtures/notifications";
 import { logSettings, notifications, security, sso } from "~/test/fixtures/org";
 import { externalSource, logSettings as projectLogSettings, projectData, projectPath } from "~/test/fixtures/project";
@@ -238,26 +241,33 @@ describe("a switch that saves", () => {
   });
 
   it("keeps what was saved until a list the answer isn't has been read again, then shows what that says", async () => {
-    signedIn();
-    projectData();
-    on("GET", PROJECT_SERVERS, page([projectServer()]));
-    on("GET", PORTAL_GRANTS, page([]));
-    let read: (reply: unknown) => void = () => {};
+    let read: (on: boolean) => void = () => {};
     let saved = false;
-    on("GET", PROJECT_TOOLS, () => (saved ? new Promise((resolve) => (read = resolve)) : page([projectTool({ enabled: true })])));
-    on("PATCH", PROJECT_TOOLS, () => {
-      saved = true;
-      return page([]);
-    });
-    const { user } = await renderApp(projectPath("tools"));
-    const tool = await screen.findByRole("switch", { name: /^Offer / });
-    expect(tool).toBeChecked();
-    await user.click(tool);
-    expect(await notifications().findByText(/ is off$/)).toBeInTheDocument();
-    expect(tool).not.toBeChecked();
-    expect(tool).not.toHaveAttribute("data-saving");
+    const list = {
+      queryKey: ["a list the answer isn't"],
+      queryFn: () => (saved ? new Promise<boolean>((resolve) => (read = resolve)) : Promise.resolve(true)),
+    };
+    function Setting() {
+      const now = useQuery(list);
+      const save = () => {
+        saved = true;
+        void queryClient.invalidateQueries({ queryKey: list.queryKey });
+        return Promise.resolve();
+      };
+      return now.isSuccess && <SavedSwitch aria-label="Setting" checked={now.data} save={save} />;
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Setting />
+      </QueryClientProvider>,
+    );
+    const setting = await screen.findByRole("switch", { name: "Setting" });
+    expect(setting).toBeChecked();
+    await userEvent.click(setting);
+    await waitFor(() => expect(setting).not.toHaveAttribute("data-saving"));
+    expect(setting).not.toBeChecked();
     // Somebody turned it on again in the meantime.
-    read(page([projectTool({ enabled: true })]));
-    await waitFor(() => expect(tool).toBeChecked());
+    read(true);
+    await waitFor(() => expect(setting).toBeChecked());
   });
 });

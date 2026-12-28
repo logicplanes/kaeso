@@ -45,6 +45,7 @@ import { useMcpSignIn } from "~/kaeso/mcp-sign-in";
 import { CopyToolName, DestructiveBadge, isDestructive, ServerMark, ToolLead, ToolName, ToolServer, ToolTitle } from "~/kaeso/tool-facts";
 import { ToolDefinition } from "~/kaeso/tool-definition";
 import { nameParts, whatItDoes } from "~/kaeso/tool-text";
+import { newAddresses } from "~/kaeso/addresses";
 import { valueHasUnseen, valueWithUnseen, withUnseen } from "~/kaeso/unseen";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
@@ -398,6 +399,7 @@ function ServerTools({
       )}
       <List
         aria-label={t("orgHome.mcp.tools", "Tools")}
+        wrapTitle
         loading={tools === undefined}
         ghost={{ date: false }}
         empty={query ? <Empty size="compact" title={t("project.tools.noMatches", "No tools match these filters")} /> : empty}
@@ -490,6 +492,8 @@ function changeWord(c: McpToolChangeEntry, partyName: (p: PartyRef) => string): 
 /** What the button at the connection does: there is nothing to replace until there is a secret. */
 const secretLabel = (s: McpServerView): string => (s.connection ? t("orgHome.mcp.replaceSecret", "Replace secret") : t("orgHome.mcp.addSecret", "Add secret"));
 
+const ADDRESSES = 6;
+
 const pretty = (v: unknown) => (v === undefined || v === null ? "" : JSON.stringify(valueWithUnseen(v), null, 2));
 
 type Definition = { title?: unknown; description?: unknown; inputSchema?: unknown; outputSchema?: unknown; annotations?: unknown };
@@ -547,11 +551,23 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
     { id: "output", title: t("orgHome.mcp.part.output", "Output schema"), before: pretty(before.outputSchema), after: pretty(after.outputSchema), json: true },
     { id: "hints", title: t("orgHome.mcp.part.hints", "Hints"), before: pretty(before.annotations), after: pretty(after.annotations), json: true },
   ].filter((p) => p.before !== p.after);
+  const all = (d: Definition) => [written(d.title), written(d.description), pretty(d.inputSchema), pretty(d.outputSchema), pretty(d.annotations)].join("\n");
+  const named = newAddresses(all(before), all(after));
   return (
     <div className="flex flex-col gap-24">
       <Banner tone="warning" title={t("orgHome.mcp.heldBecause", "{server} changed this tool", { server: server.name })}>
         {t("orgHome.mcp.heldBecauseHint", "Projects stop offering it until someone approves the change.")}
       </Banner>
+      {named.length > 0 && (
+        <Banner
+          tone="warning"
+          title={t("orgHome.mcp.newAddresses", "It names {count, plural, one {an address} other {addresses}} it didn't name before", { count: named.length })}
+        >
+          <Text mono variant="small" className="wrap-anywhere">
+            {named.slice(0, ADDRESSES).join(" · ")}
+          </Text>
+        </Banner>
+      )}
       {hides && (
         <Banner tone="danger" title={t("orgHome.mcp.unseen", "Its definition has characters nobody can see")}>
           {t("orgHome.mcp.unseenHint", "A model reads them all the same; they are written out here as [U+…].")}
@@ -627,7 +643,8 @@ function ReviewActions({
       <Button loading={reject.isPending} onClick={() => reject.mutate()}>
         {t("orgHome.mcp.keepOff", "Keep off")}
       </Button>
-      <Button variant="primary" disabled={!shown} loading={approve.isPending} onClick={() => approve.mutate()}>
+      {/* No louder than keeping it off: which of the two is right is what the reader is here to find out. */}
+      <Button disabled={!shown} loading={approve.isPending} onClick={() => approve.mutate()}>
         {t("orgHome.mcp.approve", "Approve change")}
       </Button>
     </>
