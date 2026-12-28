@@ -11,13 +11,28 @@ interface Place {
   dialog?: boolean;
 }
 
+interface El {
+  tagName: string;
+  textContent: string | null;
+  parentElement: El | null;
+  clientWidth: number;
+  scrollWidth: number;
+  closest(selector: string): El | null;
+  getBoundingClientRect(): { left: number; right: number; width: number; height: number };
+}
+interface InPage {
+  document: { documentElement: El; querySelectorAll(selector: string): Iterable<El> };
+  getComputedStyle(el: El): { overflowX: string };
+}
+
 // Runs in the page: what makes it scroll sideways at the screen's width. Wide content may scroll inside its own container, never the page.
-const sideways = (screenWidth: number) => `((width) => {
-  const found = [];
-  const describe = (el) => "<" + el.tagName.toLowerCase() + "> " + JSON.stringify((el.textContent ?? "").trim().replace(/\\s+/g, " ").slice(0, 40));
-  if (document.documentElement.scrollWidth > width) found.push("the page is " + document.documentElement.scrollWidth + "px wide");
+function sideways(width: number): string[] {
+  const { document, getComputedStyle } = globalThis as unknown as InPage;
+  const found: string[] = [];
+  const describe = (el: El) => `<${el.tagName.toLowerCase()}> ${JSON.stringify((el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40))}`;
+  if (document.documentElement.scrollWidth > width) found.push(`the page is ${document.documentElement.scrollWidth}px wide`);
   for (const body of document.querySelectorAll("main > div.overflow-y-auto"))
-    if (body.scrollWidth > body.clientWidth + 1) found.push("the page body scrolls sideways: " + body.scrollWidth + "px in " + body.clientWidth + "px");
+    if (body.scrollWidth > body.clientWidth + 1) found.push(`the page body scrolls sideways: ${body.scrollWidth}px in ${body.clientWidth}px`);
   for (const el of document.querySelectorAll("body *")) {
     const box = el.getBoundingClientRect();
     if (!box.width || !box.height || (box.right <= width + 1 && box.left >= -1) || el.closest("[aria-hidden=true]")) continue;
@@ -26,10 +41,10 @@ const sideways = (screenWidth: number) => `((width) => {
       const around = up.getBoundingClientRect();
       held = /(hidden|auto|scroll|clip)/.test(getComputedStyle(up).overflowX) && around.right <= width + 1 && around.left >= -1;
     }
-    if (!held) found.push(describe(el) + " reaches " + Math.round(box.left) + "–" + Math.round(box.right) + "px");
+    if (!held) found.push(`${describe(el)} reaches ${Math.round(box.left)}–${Math.round(box.right)}px`);
   }
   return [...new Set(found)].slice(0, 8);
-})(${screenWidth})`;
+}
 
 async function visitAll(browser: Browser, page: Page, places: Place[], device: keyof typeof devices, width: number, height: number) {
   const { defaultBrowserType: _, ...emulated } = devices[device];
@@ -49,7 +64,7 @@ async function visitAll(browser: Browser, page: Page, places: Place[], device: k
     await expect(phone.locator("[aria-busy=true]")).toHaveCount(0);
     await phone.evaluate("document.fonts.ready.then(() => true)");
     await atRest(phone);
-    for (const problem of (await phone.evaluate(sideways(width))) as string[]) problems.push(`${place.name}: ${problem}`);
+    for (const problem of await phone.evaluate(sideways, width)) problems.push(`${place.name}: ${problem}`);
   }
   await context.close();
   expect(problems, `pages that scroll sideways at ${width}px`).toEqual([]);

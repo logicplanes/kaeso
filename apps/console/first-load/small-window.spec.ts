@@ -166,7 +166,10 @@ test.describe("turning a tablet, across 1024 and 640px and back", () => {
     for (const width of WIDTHS) {
       await tab.setViewportSize({ width, height: 820 });
       // WebKit names the new width before the page has taken its shape, and a check would read the one it had.
-      await tab.waitForFunction(`innerWidth === ${width} && new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn(true))))`);
+      await tab.waitForFunction((to) => {
+        const { innerWidth, requestAnimationFrame } = globalThis as unknown as { innerWidth: number; requestAnimationFrame(then: () => void): number };
+        return innerWidth === to && new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn(true))));
+      }, width);
       await check(`at ${width}px`);
     }
   };
@@ -454,7 +457,7 @@ test("a provider key's name of 16 letters stands whole in a window 1280px wide, 
   ] as const) {
     const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1280, height: 800 } });
     const tab = await context.newPage();
-    await tab.addInitScript({ content: `localStorage.setItem("kaeso:locale", "${locale}")` });
+    await tab.addInitScript((to) => localStorage.setItem("kaeso:locale", to), locale);
     await served(tab, answers);
     // The account's language wins over the browser's once the shell's late parts are in: with another one, the page would change it.
     await tab.route(/\/auth\/session(\?|$)/, async (route) => {
