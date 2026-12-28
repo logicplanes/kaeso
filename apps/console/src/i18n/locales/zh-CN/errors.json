@@ -449,6 +449,7 @@
   "errors.ssoLinkedElsewhere": "此 SSO 身份已关联到另一个 Kaeso 账户。",
   "errors.ssoOtherAccount": "您在身份提供商以其他人的身份登录；请在那里以您本人身份登录。",
   "errors.ssoOwnRedirectAlready": "此连接已在使用该组织自己的重定向 URL。",
+  "errors.ssoOwnersAddTrust": "只有所有者可以为已连接的身份提供商添加证书或元数据地址。",
   "errors.ssoSignedInAsOther": "此浏览器已登录另一个账户；请先退出登录，然后重新登录。",
   "errors.ssoNeedsDomain": "请至少指定一个通过此身份提供商登录的邮箱域名。",
   "errors.ssoCannotConfirm": "身份提供商无法确认近期登录；请使用密码或电子邮件登录链接。",

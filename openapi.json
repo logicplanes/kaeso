@@ -36339,7 +36339,7 @@
           "orgs"
         ],
         "summary": "Sets up or replaces the SSO connection. The provider's discovery\ndocument or SAML metadata is read first, so a mistake shows now, not at sign-in.",
-        "description": "A new `protocol`, `issuer` (for SAML, entity id) or `client_id` ends every session the previous provider signed in to the org, and the agents and portal grants approved in them, since that provider no longer vouches for them. While SSO is required, a new `protocol` or `issuer` is refused.\n\n**Right:** `security.sso.manage` on the organization in the path; a console session only, signed in within the last 15 minutes.",
+        "description": "A new `protocol`, `issuer` (for SAML, entity id) or `client_id` ends every session the previous provider signed in to the org, and the agents and portal grants approved in them, since that provider no longer vouches for them. While SSO is required, a new `protocol` or `issuer` is refused. Under the same entity id, only an owner adds a signing certificate or another metadata address. When someone else connects a provider, accounts waiting for their first single sign-on, and for SAML those linked to the same entity id before, must be linked again.\n\n**Right:** `security.sso.manage` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "putOrgsOrgSecuritySso",
         "parameters": [
           {

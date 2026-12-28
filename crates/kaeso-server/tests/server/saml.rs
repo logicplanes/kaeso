@@ -590,6 +590,139 @@ async fn pasted_metadata_is_pasted_again_while_the_provider_lists_both_certifica
     t.s.cleanup().await;
 }
 
+/// An admin of the organization who isn't its owner.
+async fn admin(t: &Setup) -> Owner {
+    let (cookie, user_id) = common::join(
+        &t.app,
+        &t.owner,
+        json!({ "email": "grace@example.com", "role": "admin" }),
+        "Grace",
+    )
+    .await;
+    Owner {
+        org_id: t.owner.org_id.clone(),
+        cookie,
+        user_id,
+    }
+}
+
+async fn disconnect(app: &App, who: &Owner) {
+    app.call(
+        Method::DELETE,
+        &format!("/orgs/{}/security/sso", who.org_id),
+        None,
+        Some(&who.cookie),
+    )
+    .await
+    .expect_status(StatusCode::NO_CONTENT);
+}
+
+async fn user_signed_in(app: &App, r: &common::Resp) -> String {
+    let cookie = r.cookie();
+    assert!(cookie.is_some(), "{}", location(r));
+    let cookie = cookie.unwrap();
+    let who = app.get("/auth/session", &cookie).await;
+    who.body["user"]["id"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn only_an_owner_adds_what_a_connected_provider_signs_with() {
+    let t = setup().await;
+    let admin = admin(&t).await;
+    let with = |saml: Value| json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": saml });
+    let pasted = |t: &Setup| with(json!({ "metadata_xml": t.idp.metadata_xml() }));
+    let ada = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    let ada = user_signed_in(&t.app, &ada).await;
+
+    let elsewhere = with(json!({ "metadata_url": format!("{}?v=2", t.idp.metadata_url()) }));
+    for (what, body) in [
+        ("another address", elsewhere),
+        ("both certificates", {
+            t.idp.rotate();
+            pasted(&t)
+        }),
+        ("only a new certificate", {
+            t.idp.replace_key();
+            pasted(&t)
+        }),
+    ] {
+        let r = save(&t.app, &admin, body).await;
+        assert_eq!(r.status, StatusCode::FORBIDDEN, "{what}: {:?}", r.body);
+        assert_eq!(
+            r.body["error"]["message"],
+            "Only owners can add a certificate or metadata address to a connected provider.",
+            "{what}"
+        );
+    }
+    let r = save(
+        &t.app,
+        &admin,
+        with(json!({ "name_attribute": "displayName" })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "the rest is theirs: {:?}", r.body);
+    let stored = with(json!({ "metadata_url": t.idp.metadata_url() }));
+    let r = save(&t.app, &admin, stored).await;
+    assert_eq!(r.status, StatusCode::OK, "the stored address: {:?}", r.body);
+    let r = save(&t.app, &admin, pasted(&t)).await;
+    assert_eq!(r.status, StatusCode::OK, "nothing new in it: {:?}", r.body);
+
+    t.idp.replace_key();
+    let r = save(&t.app, &t.owner, pasted(&t)).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let again = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert_eq!(
+        user_signed_in(&t.app, &again).await,
+        ada,
+        "links stay when an owner changes the certificate"
+    );
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
+async fn accounts_follow_to_a_newly_connected_provider_only_when_an_owner_connects_it() {
+    let t = setup().await;
+    let admin = admin(&t).await;
+    let ada = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    let ada = user_signed_in(&t.app, &ada).await;
+
+    disconnect(&t.app, &t.owner).await;
+    connect(&t.app, &t.owner, &t.idp, json!({})).await;
+    let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert_eq!(user_signed_in(&t.app, &r).await, ada);
+
+    disconnect(&t.app, &admin).await;
+    connect(&t.app, &admin, &t.idp, json!({})).await;
+    let r = sign_in(&t.app, &t.idp, "ada@acme.example").await;
+    assert_refused(&r, "link_required", "linked under the same entity id");
+    let last = sso_updates(&t.app).await;
+    assert_eq!(last.last().unwrap()["accounts_unlinked"], 1, "{last:?}");
+
+    let waiting = "INSERT INTO sso_identities (org_id, user_id) VALUES ($1, $2)";
+    let other = MockSamlIdp::start().await;
+    for (who, follows) in [(&admin, false), (&t.owner, true)] {
+        sqlx::query(waiting)
+            .bind(common::uuid(&t.owner.org_id))
+            .bind(common::uuid(&ada))
+            .execute(&t.app.state.pg)
+            .await
+            .unwrap();
+        disconnect(&t.app, who).await;
+        connect(&t.app, who, &other, json!({})).await;
+        let r = sign_in(&t.app, &other, "ada@acme.example").await;
+        if follows {
+            assert_eq!(user_signed_in(&t.app, &r).await, ada);
+        } else {
+            assert_refused(
+                &r,
+                "link_required",
+                "an account waiting for its first sign-in",
+            );
+        }
+    }
+    t.s.cleanup().await;
+}
+
 #[tokio::test]
 async fn unusable_saml_settings_are_refused() {
     let s = TestServices::start().await;
