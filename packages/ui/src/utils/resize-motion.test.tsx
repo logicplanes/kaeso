@@ -32,6 +32,7 @@ interface FakeAnimation {
   cancelled: boolean;
   pause: () => void;
   play: () => void;
+  playState: AnimationPlayState;
   currentTime: number;
   onfinish: (() => void) | null;
 }
@@ -40,9 +41,6 @@ let size = { w: 560, h: 300 };
 let reached = { w: 0, h: 0 };
 let tokens: Record<string, string> = {};
 let runs: FakeAnimation[] = [];
-// The room over a box that stands in the middle; at a phone's foot there is none.
-const ROOM = 24;
-let above = '""';
 
 function Box({ rows, onSettle, page }: { rows: string[]; onSettle?: () => void; page?: string | undefined }) {
   const [box, setBox] = useState<HTMLElement | null>(null);
@@ -74,9 +72,10 @@ function animate(keyframes: Keyframe[], options: KeyframeAnimationOptions) {
     options,
     cancelled: false,
     currentTime: 0,
+    playState: "running",
     onfinish: null,
-    pause: vi.fn(),
-    play: vi.fn(),
+    pause: vi.fn(() => (run.playState = "paused")),
+    play: vi.fn(() => (run.playState = "running")),
     cancel() {
       run.cancelled = true;
     },
@@ -96,7 +95,6 @@ const finish = (run: FakeAnimation) => act(() => run.onfinish?.());
 beforeEach(() => {
   FakeObserver.all = [];
   runs = [];
-  above = '""';
   size = { w: 560, h: 300 };
   tokens = { "--k-duration-dialog": "200ms", "--k-ease-drawer": "cubic-bezier(0.32, 0.72, 0, 1)" };
   vi.stubGlobal("ResizeObserver", FakeObserver);
@@ -105,8 +103,6 @@ beforeEach(() => {
     return {
       width: `${shown.w}px`,
       height: `${shown.h}px`,
-      paddingTop: `${ROOM}px`,
-      content: above,
       getPropertyValue: (name: string) => tokens[name] ?? "",
     } as unknown as CSSStyleDeclaration;
   });
@@ -193,27 +189,84 @@ describe("useResizeMotion", () => {
     expect(screen.getByTestId("frame").style.cssText).toBe("");
     expect(settled).toHaveBeenCalledOnce();
   });
-  it("stands still while it is pressed, so the button under the finger gets its click, and goes on after it", () => {
-    vi.useFakeTimers();
-    render(<Box rows={["Name"]} />);
-    observer().fire();
-    change({ h: 420 });
-    box().dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    expect(runs[0]!.pause).toHaveBeenCalledOnce();
-    window.dispatchEvent(new Event("pointerup"));
-    expect(runs[0]!.play, "not before the click").not.toHaveBeenCalled();
-    vi.runAllTimers();
-    expect(runs[0]!.play).toHaveBeenCalledOnce();
-    vi.useRealTimers();
-  });
-  it("stays still under a press also when its parts are laid out anew meanwhile", () => {
-    render(<Box rows={["Name"]} />);
-    observer().fire();
-    change({ w: 720, h: 420 });
-    box().dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    observer().fire();
-    expect(runs).toHaveLength(2);
-    expect(runs[1]!.pause).toHaveBeenCalledOnce();
+  describe("while it is pressed", () => {
+    const press = (button = 0) => act(() => void box().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button })));
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("stands still, so the button under the finger gets its click, and goes on after it", () => {
+      render(<Box rows={["Name"]} />);
+      observer().fire();
+      change({ h: 420 });
+      press();
+      expect(runs[0]!.pause).toHaveBeenCalledOnce();
+      window.dispatchEvent(new Event("pointerup"));
+      expect(runs[0]!.play, "not before the click").not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(runs[0]!.play).toHaveBeenCalledOnce();
+    });
+    it("stays still also when its parts are laid out anew meanwhile", () => {
+      render(<Box rows={["Name"]} />);
+      observer().fire();
+      change({ w: 720, h: 420 });
+      press();
+      observer().fire();
+      expect(runs).toHaveLength(2);
+      expect(runs[1]!.pause).toHaveBeenCalledOnce();
+    });
+    it("waits with what arrives only then, and moves once the press is over", () => {
+      render(<Box rows={["Name"]} />);
+      observer().fire();
+      press();
+      change({ h: 420 });
+      expect(runs[0]!.keyframes[0]).toEqual({ width: "560px", height: "300px" });
+      expect(runs[0]!.pause).toHaveBeenCalledOnce();
+      window.dispatchEvent(new Event("pointercancel"));
+      vi.runAllTimers();
+      expect(runs[0]!.play).toHaveBeenCalledOnce();
+    });
+    it("waits with reduced motion too, and then has its new size at once, also when it is told of it twice", () => {
+      vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), addEventListener() {}, removeEventListener() {} }));
+      render(<Box rows={["Name"]} />);
+      observer().fire();
+      press();
+      change({ h: 420 });
+      observer().fire();
+      expect(runs.map((run) => run.options.duration)).toEqual([1, 1]);
+      expect(runs[1]!.pause).toHaveBeenCalledOnce();
+      window.dispatchEvent(new Event("pointerup"));
+      change({ h: 500 });
+      expect(runs, "what the click itself changes doesn't wait").toHaveLength(2);
+    });
+    it("stops a part that opens inside it, and lets it go on only if it still does", () => {
+      render(<Box rows={["Name", "Expiry"]} />);
+      const part = (text: string) => {
+        const run = animate([], {});
+        const el = screen.getByText(text);
+        el.className = "collapse-motion";
+        Object.assign(el, { getAnimations: () => [run] });
+        return run;
+      };
+      const [opens, closed] = [part("Name"), part("Expiry")];
+      press();
+      expect([opens.playState, closed.playState]).toEqual(["paused", "paused"]);
+      closed.playState = "idle";
+      window.dispatchEvent(new Event("pointerup"));
+      vi.runAllTimers();
+      expect(opens.play).toHaveBeenCalledOnce();
+      expect(closed.play).not.toHaveBeenCalled();
+    });
+    it("counts the main button alone, and a press that opens the browser's menu is over with it", () => {
+      render(<Box rows={["Name"]} />);
+      observer().fire();
+      press(2);
+      change({ h: 420 });
+      expect(runs[0]!.pause).not.toHaveBeenCalled();
+      press();
+      window.dispatchEvent(new Event("contextmenu"));
+      change({ h: 500 });
+      expect(runs[1]!.pause).not.toHaveBeenCalled();
+    });
   });
   it("reads the duration token whether a stylesheet writes it in seconds or milliseconds", () => {
     tokens["--k-duration-dialog"] = " .2s";
@@ -279,7 +332,7 @@ describe("useResizeMotion", () => {
     change({ h: 360 });
     expect(runs).toHaveLength(1);
   });
-  it("snaps while a list or menu anchored to a field is open or closing, so the popup never chases a moving field", () => {
+  it("snaps while a list, a menu or a calendar anchored to a field is open or closing, so the popup never chases a moving field", () => {
     render(<Box rows={["Name"]} />);
     observer().fire();
     const positioner = document.createElement("div");
@@ -294,6 +347,9 @@ describe("useResizeMotion", () => {
     change({ h: 300 });
     expect(runs).toHaveLength(1);
     shown.mockReturnValue([new DOMRect(0, 0, 200, 300)] as unknown as DOMRectList);
+    positioner.innerHTML = '<div role="dialog"><table role="grid"></table></div>';
+    change({ h: 420 });
+    expect(runs).toHaveLength(1);
     positioner.innerHTML = '<div role="tooltip"></div>';
     change({ h: 360 });
     expect(runs).toHaveLength(2);
@@ -354,168 +410,77 @@ describe("useResizeMotion", () => {
   });
 });
 
-describe("a box that stands in the middle of the window", () => {
-  // A window of 768px: the room over the box is as high as `--k-head` says, or as that under it, and gives way 24px over the foot.
-  const room = () => box().parentElement!;
-  const top = (el: HTMLElement) => {
-    const free = window.innerHeight - 2 * ROOM - size.h;
-    const head = /^0 1 (.+)px$/.exec(el.parentElement!.style.getPropertyValue("--k-head"));
-    return ROOM + (head ? Math.min(Number(head[1]), free) : free / 2);
-  };
+describe("a box over the page", () => {
   const open = () => {
     const view = render(<Box rows={["Name"]} page="0" />);
     observer().fire();
     return view;
   };
-  const turn = (view: ReturnType<typeof render>, page: string | undefined, h: number) => {
+  const turn = (view: ReturnType<typeof render>, page: string, h: number) => {
     size = { w: 560, h };
     view.rerender(<Box rows={["Name"]} page={page} />);
   };
-  const use = (event: "click" | "keydown" | "input") => act(() => void screen.getByTestId("frame").dispatchEvent(new Event(event, { bubbles: true })));
+  const search = (type = "search") => {
+    const field = Object.assign(document.createElement("input"), { type });
+    screen.getByTestId("frame").append(field);
+    act(() => void field.dispatchEvent(new Event("input", { bubbles: true })));
+    field.remove();
+  };
   const resizeWindow = (height: number) => {
     vi.stubGlobal("innerHeight", height);
     act(() => void window.dispatchEvent(new Event("resize")));
   };
-  beforeEach(() => {
-    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
-      return top(this);
-    });
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => size.h);
-    vi.stubGlobal("innerHeight", 768);
-  });
+  const onPhone = () => vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("coarse"), addEventListener() {}, removeEventListener() {} }));
 
-  it("stays there while it loads, and keeps its head where it is once somebody pressed or typed in it", () => {
+  it("leaves its place to its styles, whatever was pressed or typed in it", () => {
     open();
-    expect(box().offsetTop).toBe((768 - 300) / 2);
+    for (const event of ["click", "keydown", "input"]) act(() => void screen.getByTestId("frame").dispatchEvent(new Event(event, { bubbles: true })));
     change({ h: 420 });
-    expect(box().offsetTop).toBe(174);
-    expect(runs[0]!.keyframes[0]).toHaveProperty("marginTop", "60px");
-    finish(runs[0]!);
-    use("keydown");
-    change({ h: 500 });
-    expect(box().offsetTop).toBe(174);
-    expect(runs[1]!.keyframes[0]).not.toHaveProperty("marginTop");
-    finish(runs[1]!);
-    change({ h: 200 });
-    expect(box().offsetTop).toBe(174);
-  });
-  it.each(["click", "keydown", "input"] as const)("counts a %s in it as its use", (event) => {
-    open();
-    use(event);
-    change({ h: 420 });
-    expect(box().offsetTop).toBe(234);
+    expect(runs[0]!.keyframes).toEqual([
+      { width: "560px", height: "300px" },
+      { width: "560px", height: "420px" },
+    ]);
+    expect(box().style.cssText + box().parentElement!.style.cssText).toBe("");
   });
   it("keeps its height while somebody searches in its list, until another page or a window of another size", () => {
-    const search = (type: string) => {
-      const field = Object.assign(document.createElement("input"), { type });
-      screen.getByTestId("frame").append(field);
-      act(() => void field.dispatchEvent(new Event("input", { bubbles: true })));
-      field.remove();
-    };
     const view = open();
     search("text");
     expect(box().style.minHeight, "a field that filters nothing").toBe("");
-    search("search");
+    search();
     expect(box().style.minHeight).toBe("300px");
     size = { w: 560, h: 340 };
-    search("search");
+    search();
     expect(box().style.minHeight, "as high as when the search began").toBe("300px");
     turn(view, "1", 200);
     expect(box().style.minHeight).toBe("");
-    search("search");
+    search();
     resizeWindow(1000);
     expect(box().style.minHeight).toBe("");
   });
   it("leaves its height alone at a phone's foot, where the keyboard needs the room", () => {
-    above = "none";
+    onPhone();
     open();
-    const field = Object.assign(document.createElement("input"), { type: "search" });
-    screen.getByTestId("frame").append(field);
-    act(() => void field.dispatchEvent(new Event("input", { bubbles: true })));
+    search();
     expect(box().style.minHeight).toBe("");
   });
-  it("finds the middle again with another page, in one movement with its size, however near it is", () => {
-    const view = open();
-    use("click");
-    turn(view, "1", 280);
-    expect(box().offsetTop).toBe(244);
-    expect(runs[0]!.keyframes[0]).toHaveProperty("marginTop", "-10px");
-    finish(runs[0]!);
-    turn(view, "2", 500);
-    expect(box().offsetTop).toBe(134);
-    expect(runs[1]!.keyframes).toEqual([
-      { width: "560px", height: "280px", marginTop: "110px" },
-      { width: "560px", height: "500px", marginTop: "0px" },
-    ]);
-  });
-  it("holds a page that was too tall for its head at the place it rose to, so the next one starts from there", () => {
-    const view = open();
-    turn(view, "1", 720);
-    expect(box().offsetTop).toBe(24);
-    expect(runs[0]!.keyframes[0]).toHaveProperty("marginTop", "210px");
-    finish(runs[0]!);
-    turn(view, "0", 300);
-    expect(box().offsetTop).toBe(234);
-    expect(runs[1]!.keyframes[0]).toHaveProperty("marginTop", "-210px");
-  });
-  it("finds it again at once when the window changes its size, also on its way", () => {
-    open();
-    change({ h: 400 });
-    resizeWindow(1000);
-    expect(runs[0]!.cancelled).toBe(true);
-    expect(box().offsetTop).toBe(300);
-    expect(runs).toHaveLength(1);
-  });
-  it("doesn't move while it closes, nor where it has no room over it, as at a phone's foot", () => {
-    const view = open();
-    box().setAttribute("data-ending-style", "");
-    turn(view, "1", 600);
-    expect(box().offsetTop).toBe(144);
-    expect(runs).toEqual([]);
-    view.unmount();
-    above = "none";
-    size = { w: 560, h: 300 };
-    const phone = open();
-    turn(phone, "1", 600);
-    expect(room().style.getPropertyValue("--k-head")).toBe("");
-    expect(runs[0]!.keyframes[0]).not.toHaveProperty("marginTop");
-  });
-  it("takes the next change up again after the window changed its size, and says that it has settled", () => {
+  it("has its new size at once when the window changes its own, also on its way, and moves again with the next change", () => {
     const settled = vi.fn();
     render(<Box rows={["Name"]} page="0" onSettle={settled} />);
     observer().fire();
     change({ h: 400 });
     settled.mockClear();
     resizeWindow(1000);
+    expect(runs[0]!.cancelled).toBe(true);
     expect(settled).toHaveBeenCalledOnce();
+    expect(runs).toHaveLength(1);
     change({ h: 460 });
     expect(runs).toHaveLength(2);
   });
   it("goes on moving at a phone's foot when the window changes its size", () => {
-    above = "none";
+    onPhone();
     open();
     change({ h: 400 });
     resizeWindow(600);
     expect(runs[0]!.cancelled).toBe(false);
-  });
-  it("starts anew from where it is when a page has the very height it was growing to, but another place", () => {
-    const view = open();
-    use("click");
-    change({ h: 500 });
-    reached = { w: 560, h: 380 };
-    turn(view, "1", 500);
-    expect(box().offsetTop).toBe(134);
-    expect(runs[1]!.keyframes[0]).toEqual({ width: "560px", height: "380px", marginTop: "100px" });
-  });
-  it("gives the room over it back to the stylesheet when it stands in the middle no more", () => {
-    const view = open();
-    expect(room().style.getPropertyValue("--k-head")).toBe("0 1 210px");
-    turn(view, undefined, 300);
-    expect(room().style.getPropertyValue("--k-head")).toBe("");
-  });
-  it("leaves a box without a page alone", () => {
-    render(<Box rows={["Name"]} />);
-    resizeWindow(1000);
-    expect(room().style.getPropertyValue("--k-head")).toBe("");
   });
 });
