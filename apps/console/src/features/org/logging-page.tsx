@@ -473,6 +473,8 @@ const jobKind = (k: string): string =>
         ? t("org.logging.kindShrinkContent", "Shorter content retention")
         : k;
 
+const jobPeriod = (from: string, to: string): string => `${fullDayLabel(utcDay(new Date(from)))} – ${fullDayLabel(utcDay(new Date(Date.parse(to) - 1)))}`;
+
 function Deletions({ org }: { org: string }) {
   const rights = useOrgRights(org);
   const jobs = useQuery(logDeletionsQuery(org));
@@ -510,23 +512,26 @@ function Deletions({ org }: { org: string }) {
             <Table.Head>
               <Table.Row>
                 <Table.HeaderCell>{t("org.logging.kind", "Kind")}</Table.HeaderCell>
-                <Table.HeaderCell>{t("org.logging.period", "Period")}</Table.HeaderCell>
-                <Table.HeaderCell>{common.project()}</Table.HeaderCell>
+                <Table.HeaderCell className={PHONE_HIDDEN}>{t("org.logging.period", "Period")}</Table.HeaderCell>
+                <Table.HeaderCell className={PHONE_HIDDEN}>{common.project()}</Table.HeaderCell>
                 <Table.HeaderCell>{t("org.logging.state", "State")}</Table.HeaderCell>
-                <Table.HeaderCell align="end">{t("org.logging.doneAt", "Done")}</Table.HeaderCell>
+                <Table.HeaderCell align="end" className={NUMBER}>
+                  {t("org.logging.doneAt", "Done")}
+                </Table.HeaderCell>
               </Table.Row>
             </Table.Head>
             <Table.Body>
               {list.map((j) => (
                 <Table.Row key={j.id}>
-                  <Table.Cell>{jobKind(j.kind)}</Table.Cell>
-                  <Table.Cell>{`${fullDayLabel(utcDay(new Date(j.from)))} – ${fullDayLabel(utcDay(new Date(Date.parse(j.to) - 1)))}`}</Table.Cell>
-                  <Table.Cell>{name(j.project_id)}</Table.Cell>
                   <Table.Cell>
-                    <span className="flex flex-col gap-4">
-                      <Status tone={j.state === "done" ? "neutral" : "info"}>
-                        {j.state === "done" ? t("org.logging.done", "Done") : t("org.logging.queued", "Queued")}
-                      </Status>
+                    <span className="flex flex-col gap-2">
+                      {jobKind(j.kind)}
+                      <Text variant="small" tone="secondary" className="break-keep sm:hidden">
+                        {jobPeriod(j.from, j.to)}
+                      </Text>
+                      <Text variant="small" tone="secondary" className="sm:hidden">
+                        {name(j.project_id)}
+                      </Text>
                       {j.last_error && (
                         <Text variant="small" tone="secondary">
                           {t("org.logging.retrying", "Retrying: {error}", { error: j.last_error })}
@@ -534,7 +539,16 @@ function Deletions({ org }: { org: string }) {
                       )}
                     </span>
                   </Table.Cell>
-                  <Table.Cell align="end">{j.done_at ? formatDate(j.done_at) : t("org.logging.notYet", "Not yet")}</Table.Cell>
+                  <Table.Cell className={PHONE_HIDDEN}>{jobPeriod(j.from, j.to)}</Table.Cell>
+                  <Table.Cell className="hidden sm:table-cell">{name(j.project_id)}</Table.Cell>
+                  <Table.Cell className={NUMBER}>
+                    <Status tone={j.state === "done" ? "neutral" : "info"}>
+                      {j.state === "done" ? t("org.logging.done", "Done") : t("org.logging.queued", "Queued")}
+                    </Status>
+                  </Table.Cell>
+                  <Table.Cell align="end" className={NUMBER}>
+                    {j.done_at ? formatDate(j.done_at) : t("org.logging.notYet", "Not yet")}
+                  </Table.Cell>
                 </Table.Row>
               ))}
             </Table.Body>
