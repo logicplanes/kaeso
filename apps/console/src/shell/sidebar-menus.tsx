@@ -146,7 +146,6 @@ export function AccountMenu({ org, onCreate }: { org: string | undefined; onCrea
         </Menu.LinkItem>
       )}
       <LegalMenuItems legal={session.legal} />
-      <Menu.Separator />
       {desktopShell() && (
         <Menu.Item icon={icons.swap} onClick={switchInstance}>
           {t("shell.switchInstance", "Switch")}
@@ -163,7 +162,6 @@ function LegalMenuItems({ legal }: { legal: LegalLinksView }) {
   if (!anyLegalLink(legal)) return null;
   return (
     <>
-      <Menu.Separator />
       {legal.imprint_url && (
         <Menu.LinkItem icon={icons.legal} href={legal.imprint_url} external>
           {t("shell.legal.imprint", "Legal notice")}
