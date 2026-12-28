@@ -23,7 +23,7 @@ import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { Markdown } from "@logicplanes/kaeso-ui/markdown";
 import { api, data } from "~/api/client";
 import type { ReleaseView, UpdateChannel, UpdateJobView, UpdateMode, UpdateSchedule, UpdatesView, UpdateWeekday } from "~/api/generated/types";
-import { updateJobsQuery, updatesQuery } from "~/api/queries/instance";
+import { instanceFeedbackQuery, updateJobsQuery, updatesQuery, usageReportQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { httpsHref } from "~/format/links";
 import { toast } from "~/shell/toast";
@@ -54,6 +54,11 @@ export function InstanceUpdatesPage() {
     refetchInterval: (q) => (q.state.data?.job?.state === "running" ? 5_000 : false),
   });
   const u = updates.data;
+  // All asked for at once, shown from top to bottom: a section waits until the one above has its height, or its loading rows
+  // would push it away, or pull it up, just as somebody presses something in it.
+  const jobs = useInfiniteQuery(updateJobsQuery);
+  const report = useQuery(usageReportQuery);
+  useQuery(instanceFeedbackQuery);
   return (
     <InstancePage title={t("instance.updates.title", "Updates")} actions={<StarOnGitHub stars={u?.github_stars} loading={!u && updates.isPending} />}>
       <PageSection title={t("instance.version", "Version")}>
@@ -70,8 +75,8 @@ export function InstanceUpdatesPage() {
           <UpdateSettings u={u} />
           {u.latest && <Latest u={u} latest={u.latest} />}
           <History />
-          <UsageReportSettings />
-          <FeedbackSettings />
+          {!jobs.isPending && <UsageReportSettings />}
+          {!jobs.isPending && !report.isPending && <FeedbackSettings />}
         </>
       ) : (
         !updates.isError && (
