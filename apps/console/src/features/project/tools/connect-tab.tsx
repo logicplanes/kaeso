@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
   Button,
+  ClientLogo,
   CodeBlock,
   CopyButton,
   Dialog,
@@ -13,6 +14,7 @@ import {
   SettingsGroup,
   SettingsRow,
   Text,
+  useHasClientLogo,
   type ClientMark,
 } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
@@ -23,9 +25,12 @@ import { portalGrantsQuery } from "~/api/queries/tools";
 import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { usePartyName } from "~/features/project/keys/party";
+import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
 import { LastUsed } from "~/kaeso/last-used";
 import { hostOf, portalUrl } from "~/kaeso/mcp-servers";
+import { ServerMark } from "~/kaeso/tool-facts";
+import { withUnseen } from "~/kaeso/unseen";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -76,72 +81,89 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
   const url = portalUrl(project);
   const [client, setClient] = useState<ClientMark | null>(null);
   const [shown, setShown] = useState<ClientMark>("claude");
+  // One client with a logo beside one without looks as if a picture had failed to load.
+  const showsLogos = CLIENTS.every(useHasClientLogo());
   return (
-    <div className="@container w-full">
-      <Section
-        spacing="settings"
-        title={t("project.tools.address", "Portal address")}
-        description={t("project.tools.addressHint", "Clients add this address and sign in with a Kaeso account.")}
-      >
-        <SettingsGroup>
-          <SettingsRow
-            title={
-              <Text mono className="wrap-anywhere">
-                {url}
-              </Text>
-            }
-            control={<CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />}
-          />
-        </SettingsGroup>
-      </Section>
-      <Section
-        spacing="settings"
-        title={t("project.tools.addToClient", "Add to a client")}
-        description={t("project.tools.addToClientHint", "Each person signs in and allows the client in their browser.")}
-      >
-        <SettingsGroup>
-          {CLIENTS.map((c) => (
+    // The column of the project's Settings, which has the gutter within it.
+    <div className="mx-auto mt-8 w-full max-w-settings">
+      <div className="@container mx-gutter mb-24">
+        <Section
+          spacing="settings"
+          title={t("project.tools.address", "Portal address")}
+          description={t("project.tools.addressHint", "Clients add this address and sign in with a Kaeso account.")}
+        >
+          <SettingsGroup>
             <SettingsRow
-              key={c}
-              title={clientName(c)}
+              title={
+                <Text mono className="wrap-anywhere">
+                  {url}
+                </Text>
+              }
+              control={<CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />}
+            />
+          </SettingsGroup>
+        </Section>
+        <Section
+          spacing="settings"
+          title={t("project.tools.addToClient", "Add to a client")}
+          description={t("project.tools.addToClientHint", "Each person signs in and allows the client in their browser.")}
+        >
+          <SettingsGroup>
+            {CLIENTS.map((c) => (
+              <SettingsRow
+                key={c}
+                title={
+                  showsLogos ? (
+                    <span className="flex items-center gap-12">
+                      <ClientLogo client={c} />
+                      {clientName(c)}
+                    </span>
+                  ) : (
+                    clientName(c)
+                  )
+                }
+                control={
+                  <Button
+                    size="sm"
+                    aria-label={t("account.connectClient", "Add to {client}", { client: clientName(c) })}
+                    onClick={() => {
+                      setShown(c);
+                      setClient(c);
+                    }}
+                  >
+                    {t("project.tools.addClient", "Add")}
+                  </Button>
+                }
+              />
+            ))}
+            <SettingsRow
+              title={t("project.tools.ownAgent", "Your own agent")}
+              description={t("project.tools.ownAgentHint", "Calls the portal with an API key that may use tools.")}
               control={
-                <Button
-                  size="sm"
-                  aria-label={t("account.connectClient", "Add to {client}", { client: clientName(c) })}
-                  onClick={() => {
-                    setShown(c);
-                    setClient(c);
-                  }}
-                >
-                  {t("project.tools.addClient", "Add")}
+                <Button size="sm" href={`/orgs/${org}/projects/${project}/keys?create=true`}>
+                  {t("project.tools.createKey", "Create an API key")}
                 </Button>
               }
             />
-          ))}
-          <SettingsRow
-            title={t("project.tools.ownAgent", "Your own agent")}
-            description={t("project.tools.ownAgentHint", "Calls the portal with an API key that may use tools.")}
-            control={
-              <Button size="sm" href={`/orgs/${org}/projects/${project}/keys?create=true`}>
-                {t("project.tools.createKey", "Create an API key")}
-              </Button>
-            }
-          />
-        </SettingsGroup>
-      </Section>
-      <ConnectedClients org={org} project={project} />
-      <Dialog
-        open={client !== null}
-        onOpenChange={(open) => !open && setClient(null)}
-        size={shown === "claude" ? "md" : "sm"}
-        title={t("project.tools.connectTitle", "Add this portal to {client}", { client: clientName(shown) })}
-        description={t("project.tools.connectLead", "The client asks you to sign in to Kaeso and to allow it.")}
-      >
-        <Steps client={shown} url={url} />
-      </Dialog>
+          </SettingsGroup>
+        </Section>
+        <ConnectedClients org={org} project={project} />
+        <Dialog
+          open={client !== null}
+          onOpenChange={(open) => !open && setClient(null)}
+          size={shown === "claude" ? "md" : "sm"}
+          title={t("project.tools.connectTitle", "Add this portal to {client}", { client: clientName(shown) })}
+          description={t("project.tools.connectLead", "The client asks you to sign in to Kaeso and to allow it.")}
+        >
+          <Steps client={shown} url={url} />
+        </Dialog>
+      </div>
     </div>
   );
 }
+
+/** A client registers itself, so its name is a stranger's text like any other. */
+const nameOf = (grant: PortalGrantView): string => withUnseen(grant.client_name);
 
 function ConnectedClients({ org, project }: { org: string; project: string }) {
   const rights = useProjectRights(org, project);
@@ -156,19 +178,26 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
       <List
         inset
         density="comfortable"
+        // The address it receives sign-ins at is what tells a client from one that only takes its name.
+        wrapSubtitle
         aria-label={t("project.tools.connected", "Connected clients")}
         loading={grants.isPending}
         empty={
-          <Empty
-            size="compact"
-            title={t("project.tools.noClients", "No clients connected yet")}
-            description={t("project.tools.noClientsHint", "Clients appear here once someone signs in to the portal from them.")}
-          />
+          grants.isError ? (
+            <LoadFailed query={grants} title={t("project.tools.clientsFailed", "The connected clients couldn't load")} />
+          ) : (
+            <Empty
+              size="compact"
+              title={t("project.tools.noClients", "No clients connected yet")}
+              description={t("project.tools.noClientsHint", "Clients appear here once someone signs in to the portal from them.")}
+            />
+          )
         }
         items={list.map((g) => ({
           id: g.id,
-          textValue: g.client_name,
-          title: g.client_name,
+          textValue: nameOf(g),
+          leading: <ServerMark name={nameOf(g)} size={32} />,
+          title: nameOf(g),
           subtitle: t("project.tools.clientFor", "{person} · receives sign-ins at {host}", {
             person: partyName({ kind: "user", id: g.user }),
             host: hostOf(g.redirect_uri),
@@ -221,7 +250,7 @@ function Disconnect({
     invalidates: [projectToolViews(org)],
     onSuccess: () => {
       onOpenChange(false);
-      toast(t("project.tools.disconnected", "{client} disconnected", { client: grant.client_name }));
+      toast(t("project.tools.disconnected", "{client} disconnected", { client: nameOf(grant) }));
     },
     onError: () => onOpenChange(false),
   });
@@ -232,7 +261,7 @@ function Disconnect({
       tone="warning"
       title={t("project.tools.disconnectTitle", "Disconnect client?")}
       description={tRich("project.tools.disconnectHint", "{client} is signed out at once and has to sign in again to call tools.", {
-        client: <Named>{grant.client_name}</Named>,
+        client: <Named>{nameOf(grant)}</Named>,
       })}
       confirmLabel={t("project.tools.disconnect", "Disconnect")}
       loading={remove.isPending}

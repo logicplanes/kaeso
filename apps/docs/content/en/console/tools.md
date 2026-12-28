@@ -8,22 +8,30 @@ order: 16
 
 ## Turn tools on
 
-1. Open the project's **Tools** page. The **Tools** tab lists each server's tools, with the server's connection and how many of its tools are on.
-2. Find a tool by searching its name or description, or filter by **Server**, **State** and **Hint**. Hints such as **Read-only** and **Destructive** are what the server claims, not guarantees.
-3. Turn a tool on with its switch, or every tool of a server with **Turn all on** at the server's header; **Turn all off** turns them off again. A tool's state changes to **On**, and the portal offers it at once.
+1. Open the project's **Tools** page. The **Tools** tab lists each server's tools under the server: what a tool does, in the first sentence of its server's description, its name, its calls in the last 7 days and its switch. Press a server's line to fold its tools away; with 40 tools or more, servers start folded, except those that need something or the only one. Kaeso remembers in your browser which ones you fold.
+2. Find a tool by searching its full name, title or description, or filter by **Server**, **State** and **Effect**. The list marks tools that are **Destructive**, which can delete or overwrite things. What a tool does is what its server claims, not a guarantee.
+3. Turn a tool on with its switch, and the portal offers it at once. For every tool of a server, open the count at the end of the server's line, such as **11 of 14 on**, and choose **Turn all on** or **Turn all off**; **Undo** in the message puts back what was on before.
 
-A tool that shows **Changed** waits for an admin to review its new definition under [Organization MCP servers](mcp-servers.md#review-a-changed-tool), and can't be turned on until then. Choose a tool to see its details, its input schema, its calls in the last 7 days, **Who can use it** and **See its calls**, which opens [request logs](request-logs.md) filtered to it.
+A server that needs something says so on its line: **Signed out**, **Unreachable**, or how many tools wait for review. If you may manage MCP servers, that leads to the server under [Organization MCP servers](mcp-servers.md). A tool that **Waits for review** isn't offered: its switch is grey until an admin [reviews its new definition](mcp-servers.md#review-a-changed-tool), then it goes back to what it was. If you may review it, the words lead there. **Turn all off** turns it off for good.
+
+Choose a tool to see:
+
+- its full name for clients, with a button to copy it;
+- **What it takes**: each parameter with its type, whether it's required or its default, and what it means. Where the input schema doesn't say, the meaning comes from the parameter list in the server's description. **Input schema** holds the JSON;
+- **What the server claims**, each hint with what it means. When a server doesn't say whether a tool changes or deletes anything, neither does Kaeso;
+- its calls, with **See its calls**, which opens [request logs](request-logs.md) filtered to it;
+- the server's **Whole description**.
 
 ## Use a server
 
-The **Servers** tab lists the servers the project uses, with their connection, the share of tools on and their calls in the last 7 days. **Sort** orders them by **Name**, **Tools on**, **Calls in 7 days** or **Last used**.
+The **Servers** tab lists the servers the project uses, with their connection, their calls in the last 7 days and how many of their tools are on; choose one to see its tools. **Sort** orders them by **Name**, **Tools on**, **Calls in 7 days** or **Last used**.
 
 - **Use a server** adds one of the organization's servers. Its tools start off. You also need `mcp_servers.view`.
 - **Stop using** takes the server's tools out of the portal. Using it again starts with every tool off.
 
 ## Connect a client
 
-The **Connect** tab, or **Connect a client** in the header, shows the portal address, such as `https://kaeso.example.com/mcp/proj_…`, with a copy button.
+The **Connect** tab shows the portal address, such as `https://kaeso.example.com/mcp/proj_…`, with a copy button.
 
 1. Choose **Add** beside the client: Claude, ChatGPT, Grok Build (formerly Cursor) or GitHub Copilot. The dialog shows that client's steps with the address filled in.
 2. Add the address in the client. The client opens your browser, where you sign in to Kaeso.

@@ -1,6 +1,7 @@
 import type { McpProbeProblem, McpServerProbeView, McpServerStatus, McpServerView, McpToolState, ProjectMcpServerView } from "~/api/generated/types";
 import { instanceOrigin } from "~/auth/addresses";
 import { t } from "~/i18n";
+import { withUnseen } from "./unseen";
 
 type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 export type Word = { tone: Tone; label: string };
@@ -21,11 +22,22 @@ export function hostOf(url: string): string {
   }
 }
 
+/**
+ * What a server's connection is, or what stops it: that Kaeso can't reach it or isn't signed in. The organization's list says it
+ * here alone, since the time of the last check says nothing about it.
+ */
+export function serverWord(s: McpServerView): Word {
+  const status = statusWord(s.status);
+  if (status.tone === "danger") return status;
+  // A server without a sign-in, or one whose key the server no longer takes: the connection itself still looks whole.
+  return s.status === "signed_out" && s.credential_mode !== "per_user" && s.auth_method === "none" ? status : connectionWord(s);
+}
+
 export function connectionWord(s: McpServerView): Word {
-  if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in") };
+  if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in needed") };
   if (s.credential_mode === "per_user") return { tone: "neutral", label: t("orgHome.mcp.connection.perUser", "Each person signs in") };
   const c = s.connection;
-  if (!c) return { tone: "warning", label: t("orgHome.mcp.connection.missing", "Not signed in") };
+  if (!c) return { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
   if (c.signed_out || s.status === "signed_out") return { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
   if (c.kind === "header") return { tone: "neutral", label: t("orgHome.mcp.connection.header", "Sends {header}", { header: c.header_name ?? "" }) };
   return c.account
@@ -33,12 +45,18 @@ export function connectionWord(s: McpServerView): Word {
     : { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") };
 }
 
+/**
+ * Whether no call to a server's tools can sign in. The last check can find a key refused while the connection still counts as made;
+ * where each person signs in, one of them being signed out says nothing about the others.
+ */
+export const isSignedOut = (s: ProjectMcpServerView): boolean =>
+  s.credential_mode !== "per_user" && (s.status === "signed_out" || (s.auth_method !== "none" && !s.connected));
+
 export function projectServerWord(s: ProjectMcpServerView): Word {
-  if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in") };
+  if (isSignedOut(s)) return statusWord("signed_out");
+  if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in needed") };
   if (s.credential_mode === "per_user") return { tone: "neutral", label: t("orgHome.mcp.connection.perUser", "Each person signs in") };
-  return s.connected
-    ? { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") }
-    : { tone: "warning", label: t("orgHome.mcp.connection.signedOut", "Signed out") };
+  return { tone: "neutral", label: t("orgHome.mcp.connection.connected", "Connected") };
 }
 
 export type Hint = "read_only" | "destructive" | "open_world";
@@ -124,11 +142,17 @@ export const fatalProblem = (problem: McpProbeProblem | null | undefined): boole
 export function serverInfoText(info: unknown): string | null {
   if (!info || typeof info !== "object") return null;
   const o = info as Record<string, unknown>;
-  const name = typeof o.title === "string" ? o.title : typeof o.name === "string" ? o.name : null;
+  const name = withUnseen(typeof o.title === "string" ? o.title : typeof o.name === "string" ? o.name : "");
   if (!name) return null;
-  return typeof o.version === "string" ? t("orgHome.mcp.serverVersion", "{name} {version}", { name, version: o.version }) : name;
+  return typeof o.version === "string" ? t("orgHome.mcp.serverVersion", "{name} {version}", { name, version: withUnseen(o.version) }) : name;
 }
 
-export function hint(annotations: unknown, key: "readOnlyHint" | "destructiveHint" | "openWorldHint"): boolean {
-  return !!annotations && typeof annotations === "object" && (annotations as Record<string, unknown>)[key] === true;
+type Annotation = "readOnlyHint" | "destructiveHint" | "idempotentHint" | "openWorldHint";
+
+/** What a server says for one of its hints; a hint of the wrong type says nothing. */
+export function valueOf(annotations: unknown, key: Annotation): boolean | undefined {
+  const value = !!annotations && typeof annotations === "object" ? (annotations as Record<string, unknown>)[key] : undefined;
+  return typeof value === "boolean" ? value : undefined;
 }
+
+export const hint = (annotations: unknown, key: Annotation): boolean => valueOf(annotations, key) === true;

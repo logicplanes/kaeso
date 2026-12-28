@@ -9,6 +9,7 @@ import { sendTraffic } from "./traffic.mjs";
 const stack = STACKS.dev;
 const { gateway: GATEWAY, mail: MAIL, clickhouse: CLICKHOUSE } = urls(stack);
 const CLICKHOUSE_URL = `http://kaeso:kaeso@${new URL(CLICKHOUSE).host}/?database=kaeso`;
+const MCP_URL = process.env.KAESO_SEED_MCP_URL ?? "http://mcp:8080";
 const PASSWORD = "correct horse battery staple";
 const OWNER = { name: "Ada Okafor", email: "owner@example.com", org: "Northwind Labs" };
 const PEOPLE = [
@@ -229,11 +230,11 @@ async function buildOrg() {
   const ci = await owner.post(`${checkout}/service-accounts`, { name: "ci-runner", role: "developer" });
 
   const keys = [];
-  const addKey = async (project, path, name, by = owner) => {
-    const created = await by.post(`orgs/${org}/projects/${project.id}/${path}`, { name, expires_in_days: 90 });
+  const addKey = async (project, path, name, by = owner, more = {}) => {
+    const created = await by.post(`orgs/${org}/projects/${project.id}/${path}`, { name, expires_in_days: 90, ...more });
     keys.push({ project, name, secret: created.secret });
   };
-  await addKey(projects[0], "keys", "checkout-web");
+  await addKey(projects[0], "keys", "checkout-web", owner, { tools: true });
   await addKey(projects[0], `service-accounts/${worker.id}/keys`, "checkout-worker");
   await addKey(projects[0], `service-accounts/${ci.id}/keys`, "ci-smoke-tests");
   await addKey(projects[1], "keys", "triage-bot");
@@ -250,6 +251,8 @@ async function buildOrg() {
     await owner.post(`orgs/${org}/projects/${projects[3].id}/members`, { user_id: person.id, role: "developer" });
     await addKey(projects[3], "keys", name, person.session);
   }
+
+  await addServers(owner, org, projects[0].id);
 
   // Customer conversations, search queries and research stay out of the request log; support and
   // internal tools keep their content, and support answers repeated emails from the response cache.
@@ -272,6 +275,84 @@ async function buildOrg() {
   };
 
   return { org, projects, keys, people, addLimits };
+}
+
+// Three made-up MCP servers (stack/mcp-samples.mjs), with the tools a shop's team would turn on.
+async function addServers(owner, org, project) {
+  const off = new Set(["delete_site", "submit_sitemap", "delete_issue", "sync"]);
+  for (const [handle, name, header] of [
+    ["web", "Web search"],
+    ["search-insights", "Search insights"],
+    ["tracker", "Issue tracker", { name: "Authorization", value: "Bearer sample-tracker-token" }],
+  ]) {
+    const path = { web: "web", "search-insights": "insights", tracker: "tracker" }[handle];
+    const server = await owner.post(`orgs/${org}/mcp-servers`, {
+      handle,
+      name,
+      url: `${MCP_URL}/${path}/mcp`,
+      auth_method: header ? "header" : "none",
+      projects: [project],
+    });
+    if (header) await owner.post(`orgs/${org}/mcp-servers/${server.id}/connection`, { header });
+  }
+  let listed = [];
+  for (let i = 0; new Set(listed.map((tool) => tool.server)).size < 3; i++) {
+    if (i === 60) throw new Error("the MCP servers' tools weren't listed in time");
+    if (i > 0) await sleep(500);
+    listed = (await owner.get(`orgs/${org}/projects/${project}/tools`)).data;
+  }
+  await owner.patch(`orgs/${org}/projects/${project}/tools`, { tools: listed.map((tool) => ({ id: tool.id, enabled: !off.has(tool.name) })) });
+}
+
+// A week's worth of calls to them, through the project's portal.
+async function callTools(key) {
+  const calls = {
+    web__search_web: 61,
+    web__fetch_page: 34,
+    search_insights__get_search_analytics: 27,
+    search_insights__list_properties: 19,
+    search_insights__compare_search_periods: 12,
+    search_insights__get_performance_overview: 8,
+    search_insights__batch_page_inspection: 3,
+    tracker__search_issues: 118,
+    tracker__create_issue: 41,
+  };
+  const version = "2026-07-28";
+  let sent = 0;
+  for (const [name, count] of Object.entries(calls))
+    for (let i = 0; i < count; i += 10)
+      await Promise.all(
+        Array.from({ length: Math.min(10, count - i) }, async () => {
+          const res = await fetch(`${GATEWAY}/mcp/${key.project.id}`, {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${key.secret}`,
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+              "mcp-protocol-version": version,
+              "mcp-method": "tools/call",
+              "mcp-name": name,
+            },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: ++sent,
+              method: "tools/call",
+              params: {
+                name,
+                arguments: {},
+                _meta: {
+                  "io.modelcontextprotocol/protocolVersion": version,
+                  "io.modelcontextprotocol/clientInfo": { name: "checkout-web", version: "1.0.0" },
+                  "io.modelcontextprotocol/clientCapabilities": {},
+                },
+              },
+            }),
+          });
+          const answer = await res.text();
+          if (!res.ok || /"error"/.test(answer)) throw new Error(`calling ${name} answered ${res.status}: ${answer.slice(0, 300)}`);
+        }),
+      );
+  return sent;
 }
 
 function clients(key) {
@@ -642,6 +723,7 @@ const history = await writeHistory({
 await addLimits(await limitsFor(keyRows));
 const mediaSent = await media(keys);
 const labelled = await labels(keys);
+const toolCalls = await callTools(keys.find((key) => key.name === "checkout-web"));
 psql(stack, backdate(people, projects) + (await lastUsed()));
 console.log(`seed: ${OWNER.org} (${org}) with ${projects.length} projects, ${people.length + 1} members, ${keys.length + 1} keys`);
 console.log(`seed: ${history.written} requests over 70 days, ${history.contents} of them with content (${sent} conversations sent through the gateway for it)`);
@@ -649,5 +731,6 @@ console.log(
   `seed: Anthropic overload ${history.outageDay} days ago, autumn sale ${history.saleDay} days ago, reindex rate limits ${history.reindexIncident} days ago`,
 );
 console.log(`seed: ${mediaSent} media requests: images and transcripts`);
+console.log(`seed: ${toolCalls} calls to the tools of three sample MCP servers`);
 console.log(`seed: ${labelled} support requests labelled by the triage alias's decision model`);
 console.log(`seed: sign in at ${stack.publicUrl}/sign-in as ${OWNER.email} with the password "${PASSWORD}"`);

@@ -9,6 +9,7 @@ export const KAESO_TEXT_VARIANTS = {
     small: { classes: "text-small", description: "The second line: who, when, how many, and what explains the line above" },
     body: { classes: "text-body", description: "Names, values, sentences (default)" },
     "body-lg": { classes: "text-body-lg font-medium", description: "The sentence that leads a page; with `semibold` the heading of a section" },
+    touch: { classes: "text-touch", description: "The first line of a phone's row, as large as its fields" },
     "title-sm": { classes: "text-title-sm font-semibold", description: "The title of a window, or of a page with a bar" },
     title: { classes: "text-title font-semibold", description: "The title of a page with nothing on it yet" },
     "title-lg": { classes: "text-title-lg font-semibold", description: "The title of a settings page, or of a page that stands alone, such as sign-in" },

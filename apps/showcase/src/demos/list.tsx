@@ -7,9 +7,11 @@ import {
   Empty,
   Icon,
   InsetContent,
+  Menu,
   Meter,
   PortalContainer,
   SelectionAction,
+  Switch,
   icons,
   type ListGroup,
   type ListItemData,
@@ -84,6 +86,7 @@ export const kinds = [
   { name: "With headings", says: "where the figures at the end don't explain themselves", fn: "WithHeadings", wide: true },
   { name: "Rows of two lines", says: "for people, servers and events", fn: "TwoLines", wide: true },
   { name: "Close rows", says: "in a sheet, for what belongs to one thing", fn: "Close", wide: true },
+  { name: "Groups with a mark", says: "for things that belong to one place each, with one control for all of a place's", fn: "Marked", wide: true },
   { name: "In a card", says: "on a page of settings", fn: "InSettings", wide: true },
 ];
 export const conditions = [
@@ -205,6 +208,73 @@ export function Close() {
   return (
     <div className="w-full">
       <List aria-label="Keys of Ada Okafor" density="compact" items={keyRows.slice(0, 3)} />
+    </div>
+  );
+}
+const servers = [
+  {
+    id: "web",
+    name: "Web search",
+    state: "Connected",
+    tools: [
+      ["fetch_page", "Read a web page as clean Markdown", 34, true],
+      ["search_web", "Search the web for any topic", 61, true],
+    ],
+  },
+  {
+    id: "tracker",
+    name: "Issue tracker",
+    state: "No sign-in",
+    tools: [
+      ["create_issue", "Create an issue in a team's backlog", 41, true],
+      ["delete_issue", "Delete an issue with its comments and files", 0, false],
+    ],
+  },
+] as const;
+export function Marked() {
+  const [on, setOn] = useState(new Set<string>(servers.flatMap((s) => s.tools.filter((t) => t[3]).map((t) => t[0]))));
+  const turn = (names: readonly string[], to: boolean) => setOn((now) => new Set([...[...now].filter((n) => !names.includes(n)), ...(to ? names : [])]));
+  return (
+    <div className="w-full">
+      <List
+        aria-label="Tools"
+        headings={{ title: "What it does", column: "Name", date: "Calls, 7 days", end: "On" }}
+        columnWidth={120}
+        onOpen={() => undefined}
+        groups={servers.map((s) => {
+          const names = s.tools.map((t) => t[0]);
+          return {
+            id: s.id,
+            title: s.name,
+            leading: <Avatar kind="org" name={s.name} size={24} decorative />,
+            state: s.state,
+            date: s.tools.reduce((sum, t) => sum + t[2], 0),
+            end: (
+              <span className="-me-8 flex shrink-0">
+                <Menu>
+                  <Menu.Trigger>
+                    <Button variant="ghost" size="xs" trailingIcon={icons.chevronDown}>
+                      {`${names.filter((n) => on.has(n)).length} of ${names.length} on`}
+                    </Button>
+                  </Menu.Trigger>
+                  <Menu.Content align="end">
+                    <Menu.Item onClick={() => turn(names, true)}>Turn all on</Menu.Item>
+                    <Menu.Item onClick={() => turn(names, false)}>Turn all off</Menu.Item>
+                  </Menu.Content>
+                </Menu>
+              </span>
+            ),
+            items: s.tools.map(([name, does, calls]) => ({
+              id: name,
+              title: does,
+              badges: name === "delete_issue" && <Badge tone="warning">Destructive</Badge>,
+              column: <span className="mono">{name}</span>,
+              date: calls,
+              end: <Switch size="sm" aria-label={`Offer ${name}`} checked={on.has(name)} onCheckedChange={(to) => turn([name], to)} />,
+            })),
+          };
+        })}
+      />
     </div>
   );
 }

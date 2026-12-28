@@ -1,28 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AlertDialog,
-  AppFrame,
-  Button,
-  DialogScope,
-  Empty,
-  Link,
-  List,
-  Menu,
-  Meter,
-  SearchMenu,
-  Select,
-  Status,
-  Text,
-  Toolbar,
-  icons,
-} from "@logicplanes/kaeso-ui";
+import { AlertDialog, AppFrame, Button, DialogScope, Empty, Link, List, Menu, SearchMenu, Select, Text, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { docsPage } from "~/format/docs";
 import { api, data } from "~/api/client";
 import type { ProjectMcpServerView } from "~/api/generated/types";
 import { projectToolViews } from "~/api/queries/invalidation";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
-import { projectServersQuery } from "~/api/queries/tools";
+import { projectServersQuery, projectToolsQuery } from "~/api/queries/tools";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
@@ -30,8 +15,9 @@ import { useOrgRights } from "~/auth/session";
 import { LoadFailed, type Retryable } from "~/features/org/load-failed";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
-import { LastUsed } from "~/kaeso/last-used";
-import { hostOf, projectServerWord } from "~/kaeso/mcp-servers";
+import { hostOf } from "~/kaeso/mcp-servers";
+import { ServerState, needsOf, offeredOf } from "~/kaeso/server-state";
+import { Calls, ServerMark } from "~/kaeso/tool-facts";
 import type { SearchPatch } from "~/search";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
@@ -63,22 +49,22 @@ export function ServersTab({
   project: string;
   search: ToolsSearch;
   setSearch: (patch: SearchPatch<ToolsSearch>) => void;
-  onTools: () => void;
+  onTools: (server: string) => void;
 }) {
   const rights = useProjectRights(org, project);
-  const phone = usePhone();
   const canManage = rights.has("tools.manage");
   const servers = useQuery(projectServersQuery(org, project));
   const [stopping, setStopping] = useState<ProjectMcpServerView | null>(null);
   const [stopOpen, setStopOpen] = useState(false);
   const sort = search.sort ?? "name";
-  const list = servers.data ?? [];
+  const tools = useQuery(projectToolsQuery(org, project));
+  const list = (servers.data ?? []).map((s) => ({ ...s, tools_on: offeredOf(s, tools.data) }));
   return (
     <>
       <AppFrame.Body
         padding="list"
         top={
-          <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")} action={!phone && <UseServer org={org} project={project} />}>
+          <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")}>
             <Select
               aria-label={t("project.tools.sort", "Sort")}
               size="sm"
@@ -96,6 +82,7 @@ export function ServersTab({
         }
       >
         <Servers
+          org={org}
           list={sorted(list, sort)}
           pending={servers.isPending}
           failed={servers.isError ? servers : undefined}
@@ -117,6 +104,7 @@ export function ServersTab({
 }
 
 function Servers({
+  org,
   list,
   pending,
   failed,
@@ -124,21 +112,28 @@ function Servers({
   onTools,
   onStop,
 }: {
+  org: string;
   list: ProjectMcpServerView[];
   pending: boolean;
   failed: Retryable | undefined;
   canManage: boolean;
-  onTools: () => void;
+  onTools: (server: string) => void;
   onStop: (s: ProjectMcpServerView) => void;
 }) {
+  const phone = usePhone();
+  const counted = !phone && list.some((s) => s.calls_7d != null);
   if (failed) return <LoadFailed query={failed} title={t("project.tools.serversFailed", "The servers couldn't load")} />;
   return (
     <List
       density="comfortable"
-      wrapSubtitle
       aria-label={t("project.tools.tabServers", "Servers")}
       loading={pending}
-      ghost={{ meta: 2 }}
+      headings={{
+        title: t("project.tools.server", "Server"),
+        date: t("project.tools.calls7dShort", "Calls, 7 days"),
+        end: t("project.tools.sortOn", "Tools on"),
+      }}
+      ghost={{ leading: true, meta: 0, date: !phone, end: true }}
       empty={
         <Empty
           title={t("project.tools.noServers", "No servers yet")}
@@ -150,71 +145,58 @@ function Servers({
           }
         />
       }
-      onOpen={onTools}
-      items={list.map((s) => {
-        const word = projectServerWord(s);
-        return {
-          id: s.id,
-          textValue: s.name,
-          title: s.name,
-          subtitle: hostOf(s.url),
-          meta: (
-            <span className="flex flex-wrap items-center gap-x-16 gap-y-4">
-              <Status tone={word.tone} size="sm">
-                {word.label}
-              </Status>
-              <span className="flex shrink-0 items-center gap-8">
-                <Text variant="small" tone="secondary" tabular className="text-nowrap">
-                  {t("project.tools.onCount", "{on} of {total} on", { on: s.tools_on, total: s.tools })}
-                </Text>
-                <Meter
-                  tone="neutral"
-                  value={s.tools ? s.tools_on / s.tools : 0}
-                  aria-label={t("project.tools.onCount", "{on} of {total} on", { on: s.tools_on, total: s.tools })}
-                  className="hidden w-80 md:flex"
-                />
-              </span>
-              {s.calls_7d != null && (
-                <Text variant="small" tone="secondary" tabular className="shrink-0 text-nowrap sm:max-md:hidden">
-                  {t("project.tools.calls7dCount", "{count, plural, one {# call} other {# calls}} in 7 days", { count: s.calls_7d })}
-                </Text>
-              )}
-            </span>
-          ),
-          date: <LastUsed at={s.last_call_at} />,
-          ...(canManage
-            ? {
-                actions: (
-                  <Menu>
-                    <Menu.Trigger>
-                      <Button
-                        variant="ghost"
-                        icon={icons.more}
-                        size="xs"
-                        aria-label={t("project.tools.serverActions", "Actions for {name}", { name: s.name })}
-                      />
-                    </Menu.Trigger>
-                    <Menu.Content align="end">
-                      <Menu.Item icon={icons.delete} variant="danger" onClick={() => onStop(s)}>
-                        {t("project.tools.stopUsing", "Stop using")}
-                      </Menu.Item>
-                    </Menu.Content>
-                  </Menu>
-                ),
-              }
-            : {}),
-        };
-      })}
+      onOpen={(item) => onTools(item.id)}
+      items={list.map((s) => ({
+        id: s.id,
+        textValue: s.name,
+        leading: <ServerMark name={s.name} size={32} />,
+        title: (
+          <Text truncate variant={phone ? "touch" : "body"} weight="medium">
+            {s.name}
+          </Text>
+        ),
+        subtitle: phone && needsOf(s).length > 0 ? undefined : usedAt(s),
+        badges: phone && needsOf(s).length === 0 ? undefined : <ServerState org={org} server={s} first={phone} />,
+        ...(counted ? { date: <Calls count={s.calls_7d} /> } : {}),
+        end: (
+          <Text variant="small" tone="secondary" tabular>
+            {t("project.tools.onCount", "{on} of {total} on", { on: s.tools_on, total: s.tools })}
+          </Text>
+        ),
+        ...(canManage
+          ? {
+              actions: (
+                <Menu>
+                  <Menu.Trigger>
+                    <Button variant="ghost" icon={icons.more} size="xs" aria-label={t("project.tools.serverActions", "Actions for {name}", { name: s.name })} />
+                  </Menu.Trigger>
+                  <Menu.Content align="end">
+                    <Menu.Item icon={icons.delete} variant="danger" onClick={() => onStop(s)}>
+                      {t("project.tools.stopUsing", "Stop using")}
+                    </Menu.Item>
+                  </Menu.Content>
+                </Menu>
+              ),
+            }
+          : {}),
+      }))}
     />
   );
+}
+
+/** Where a server answers and when it was last called, on one line; without request logs only the first is known. */
+function usedAt(s: ProjectMcpServerView): string {
+  const host = hostOf(s.url);
+  if (s.last_call_at) return t("project.tools.hostUsed", "{host} · used {when}", { host, when: formatRelative(s.last_call_at) });
+  return s.calls_7d == null ? host : t("project.tools.hostUnused", "{host} · not used in 7 days", { host });
 }
 
 function setServers(org: string, project: string, servers: string[]) {
   return api.PUT("/platform/v1/orgs/{org}/projects/{project}/mcp-servers", { params: { path: { org, project } }, body: { servers } });
 }
 
-/** Takes one of the organization's servers into the project: in the tab's toolbar, or as a phone's `primary` button beside the title. */
-export function UseServer({ org, project, primary = false }: { org: string; project: string; primary?: boolean }) {
+/** Takes one of the organization's servers into the project: what the tab of servers is for, so its page's first button. */
+export function UseServer({ org, project }: { org: string; project: string }) {
   const canManage = useProjectRights(org, project).has("tools.manage");
   const canPick = useOrgRights(org).has("mcp_servers.view");
   const needs = useNeedsRight(org);
@@ -231,7 +213,7 @@ export function UseServer({ org, project, primary = false }: { org: string; proj
     },
   });
   const label = t("project.tools.useServer", "Use a server");
-  if (!canManage || (primary && !canPick)) return null;
+  if (!canManage) return null;
   if (!canPick)
     return (
       <Button size="sm" leadingIcon={icons.add} disabled disabledReason={needs("mcp_servers.view")}>
@@ -252,7 +234,7 @@ export function UseServer({ org, project, primary = false }: { org: string; proj
         if (picked) add.mutate({ id: picked.id, name: picked.name });
       }}
       trigger={
-        <Button size="sm" {...(primary ? { variant: "primary" as const } : {})} leadingIcon={icons.add} loading={add.isPending}>
+        <Button size="sm" variant="primary" leadingIcon={icons.add} loading={add.isPending}>
           {label}
         </Button>
       }

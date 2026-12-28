@@ -12,6 +12,9 @@ import { NOW, PROJECT, USER } from "../fixtures";
 
 export const obj = (value: Record<string, unknown>) => value as Record<string, never>;
 
+/** The accessible name of a tool's sheet: its whole name. The test's reading puts a space where the name may break; a browser's doesn't. */
+export const toolNamed = (exposed: string) => (name: string) => name.replaceAll(" ", "") === exposed;
+
 export const SERVERS = "orgs/:org/mcp-servers";
 export const SERVER = `${SERVERS}/:server`;
 export const SERVER_TOOLS = `${SERVER}/tools`;

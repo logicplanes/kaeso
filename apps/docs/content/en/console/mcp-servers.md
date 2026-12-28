@@ -4,7 +4,7 @@ description: Add the organization's MCP servers, sign in to them and review the 
 order: 17
 ---
 
-**MCP servers** lists the servers your organization's projects can take tools from. Each row shows the server's address, its handle, how Kaeso is connected, its tools and the projects that use it. You need `mcp_servers.view` to see the page (with each address's path and query masked, since an address can hold the server's key) and `mcp_servers.manage` to see full addresses or change it ([MCP portal](../concepts/mcp-portal.md) explains the parts).
+**MCP servers** lists the servers your organization's projects can take tools from. Each row shows the server's address, its handle, how Kaeso is connected or what stops it, its tools, the projects that use it and when Kaeso last checked it. You need `mcp_servers.view` to see the page (with each address's path and query masked, since an address can hold the server's key) and `mcp_servers.manage` to see full addresses or change it ([MCP portal](../concepts/mcp-portal.md) explains the parts).
 
 ## Add a server
 
@@ -24,7 +24,7 @@ Kaeso signs in only at `https` addresses from the server's sign-in metadata, or 
 
 ## Sign in again or replace the secret
 
-Choose a server to open its sheet. Under **Connection**, **Sign in again** starts a new OAuth sign-in, and **Replace secret** sets a new header. A server that refuses Kaeso's sign-in shows **Signed out** until someone does.
+Choose a server to open its sheet, which shows its status, its connection and its tools; choose a tool to see [everything its definition says](tools.md#turn-tools-on). Under **Connection**, **Sign in again** starts a new OAuth sign-in, and **Replace secret** sets a new header. A server that refuses Kaeso's sign-in shows **Signed out** until someone does.
 
 For a server where each person signs in, the sheet lists no connection: every person connects their own account under **Settings** › **Account** › **Connections**. The server's tools appear once the first person has connected.
 
@@ -36,7 +36,7 @@ The sheet lists the server's tool changes, newest first, each with what became o
 
 ## Review a changed tool
 
-When a server that doesn't auto-approve changes a tool, the sheet shows how many tools wait, and the tool shows **Changed** with **Review**. The review shows what changed in the title, description, input and output schema and hints, with the approved and the current definition's hash.
+When a server that doesn't auto-approve changes a tool, the sheet shows how many tools wait, and lists them first, each with **Review**. The review shows what changed in the title, description, input and output schema and hints, with the approved and the current definition's hash under **Fingerprints**. It points out addresses the change brings in, always shows the whole description, also when only something else changed, and writes out characters nobody can see, such as `[U+202E]`, since a model reads them too.
 
 - **Approve change** approves the definition you reviewed. Projects that have the tool on offer it again.
 - **Keep off** keeps the tool held and turns it off in every project.

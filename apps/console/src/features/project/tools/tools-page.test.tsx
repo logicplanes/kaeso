@@ -1,10 +1,22 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PortalGrantView, ProjectMcpServerView, ProjectToolView } from "~/api/generated/types";
-import { ALL_ORG_RIGHTS, ALL_PROJECT_RIGHTS, signedIn, withRights } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ALL_PROJECT_RIGHTS, ORG, signedIn, withRights } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
-import { PORTAL_GRANTS, PROJECT_SERVERS, PROJECT_TOOLS, SERVERS, mcpServer, obj, portalGrant, projectServer, projectTool } from "~/test/fixtures/mcp";
+import {
+  PORTAL_GRANTS,
+  PROJECT_SERVERS,
+  PROJECT_TOOLS,
+  SERVERS,
+  mcpServer,
+  obj,
+  portalGrant,
+  projectServer,
+  projectTool,
+  toolNamed,
+} from "~/test/fixtures/mcp";
 import { me, projectData, projectPath } from "~/test/fixtures/project";
+import { defined } from "~/test/defined";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
@@ -33,6 +45,18 @@ function tools({
 }
 
 const list = () => screen.findByRole("grid", { name: "Tools" });
+/** A tool's row, by the switch in it, which has its whole name. */
+const rowOf = async (exposed: string) =>
+  defined(
+    within(await list())
+      .getByRole("switch", { name: `Offer ${exposed}` })
+      .closest<HTMLElement>("[role=row]"),
+  );
+const shownTools = async () =>
+  within(await list())
+    .getAllByRole("switch")
+    .map((s) => s.getAttribute("aria-label")?.replace("Offer ", ""));
+const head = async (server: string) => within(await list()).getByRole("button", { name: server });
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -83,74 +107,261 @@ describe("Project › Tools", () => {
     });
     await renderApp(projectPath("tools"));
     const grid = await list();
-    expect(within(grid).getByText("X")).toBeInTheDocument();
+    expect(await head("X")).toBeInTheDocument();
     expect(within(grid).queryByText("Connected")).not.toBeInTheDocument();
-    expect(within(grid).queryByText("1 of 2 on")).not.toBeInTheDocument();
-    expect(within(grid).getByText("Signed out")).toBeInTheDocument();
+    expect(within(grid).getByRole("link", { name: "Signed out" })).toHaveAttribute("href", `/orgs/${ORG}/mcp-servers?server=mcp_linear`);
+    // Its calls are one press away; a phone's row has no room for a figure that isn't what one came for.
+    expect(within(grid).queryByText(/calls in 7 days/)).not.toBeInTheDocument();
   });
 
-  it("lists each server's tools with their switch, hints, state and calls", async () => {
+  it("says what each tool does, its name without the server's prefix, how often it was called and whether it is on", async () => {
     signedIn();
     tools({ list: [post, getMe, changed, projectTool({ name: "old", state: "removed" })] });
     on("PATCH", PROJECT_TOOLS, page([]));
     const { user } = await renderApp(projectPath("tools"));
     const grid = await list();
-    expect(within(grid).getByText("X")).toBeInTheDocument();
-    expect(within(grid).getByText("Connected")).toBeInTheDocument();
-    expect(within(grid).getByText("1 of 2 on")).toBeInTheDocument();
-    const row = (name: string) => within(grid).getByRole("row", { name: new RegExp(name) });
-    expect(row("x__create_post")).toHaveTextContent("Destructive");
-    expect(row("x__create_post")).toHaveTextContent("Open world");
-    // On and off are the switch's to say, not a word's beside it.
-    expect(within(row("x__create_post")).getByRole("switch")).not.toBeChecked();
-    expect(within(row("x__get_me")).getByRole("switch")).toBeChecked();
-    expect(within(row("x__create_post")).queryByText("Off")).not.toBeInTheDocument();
-    expect(row("x__create_post")).toHaveTextContent("0 calls");
-    expect(row("x__get_me")).toHaveTextContent("Read-only");
-    expect(row("x__get_me")).toHaveTextContent("3 calls");
-    expect(row("x__search")).toHaveTextContent("Changed");
-    expect(within(grid).queryByText("x__old")).not.toBeInTheDocument();
-    expect(screen.getByText("1 tool waits for review")).toBeInTheDocument();
-    await hoverReason(user, within(row("x__search")).getByRole("switch"), "Waits for review");
-    await user.click(within(row("x__create_post")).getByRole("switch", { name: "Offer x__create_post" }));
+    for (const name of ["What it does", "Name", "Calls, 7 days", "On"]) expect(within(grid).getByRole("columnheader", { name })).toBeInTheDocument();
+    // A server that needs nothing says nothing; how it signs in stands on the Servers tab.
+    expect(within(grid).queryByText("Connected")).not.toBeInTheDocument();
+    const row = await rowOf("x__create_post");
+    // The first sentence of its description in every row, also where the server gives a title.
+    expect(row).toHaveTextContent(/^The create_post toolDestructivecreate_post0 calls in 7 days$/);
+    expect(await rowOf("x__get_me")).toHaveTextContent(/^The get_me toolget_me3 calls in 7 days$/);
+    // A tool without a word goes by its name, once.
+    expect(await rowOf("x__search")).toHaveTextContent(/^searchWaits for review0 calls in 7 days$/);
+    expect(within(row).getByRole("switch")).not.toBeChecked();
+    expect(await shownTools()).toEqual(["x__create_post", "x__get_me", "x__search"]);
+    await user.click(within(row).getByRole("switch"));
     expect(await notifications().findByText("x__create_post is on")).toBeInTheDocument();
     expect(requests("PATCH", PROJECT_TOOLS)[0]?.body).toEqual({ tools: [{ id: "tool_create_post", enabled: true }] });
-    await user.click(within(row("x__get_me")).getByRole("switch"));
+    await user.click(within(await rowOf("x__get_me")).getByRole("switch"));
     expect(await notifications().findByText("x__get_me is off")).toBeInTheDocument();
   });
 
-  it("turns every tool of a server on or off at once, leaving held tools alone", async () => {
+  it("shows a tool that waits for review as held, not on, and says what it goes back to", async () => {
     signedIn();
-    tools({ list: [post, getMe, changed] });
+    const heldOff = projectTool({ name: "held_off", state: "changed", enabled: false, offered: false });
+    tools({ list: [changed, heldOff] });
     on("PATCH", PROJECT_TOOLS, page([]));
     const { user } = await renderApp(projectPath("tools"));
-    const grid = await list();
-    await user.click(within(grid).getByRole("button", { name: "Turn all on" }));
-    expect(await notifications().findByText("1 tool of X on")).toBeInTheDocument();
-    expect(requests("PATCH", PROJECT_TOOLS)[0]?.body).toEqual({ tools: [{ id: "tool_create_post", enabled: true }] });
-    await user.click(within(grid).getByRole("button", { name: "Turn all off" }));
-    expect(await notifications().findByText("1 tool of X off")).toBeInTheDocument();
-    expect(requests("PATCH", PROJECT_TOOLS)[1]?.body).toEqual({ tools: [{ id: "tool_get_me", enabled: false }] });
+    await list();
+    await hoverReason(user, within(await rowOf("x__held_off")).getByRole("switch"), "Waits for review; it stays off until you turn it on after that");
+    const held = within(await rowOf("x__search")).getByRole("switch");
+    expect(held).toHaveAttribute("aria-disabled", "true");
+    await hoverReason(user, held, "Waits for review; it goes back on once the change is approved");
+    // Nothing of it is offered now, so nothing is counted as on.
+    expect(within(await list()).getByText("0 of 2 on")).toBeInTheDocument();
+    await user.click(within(await rowOf("x__search")).getByText("search"));
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__search") });
+    expect(within(sheet).getByText("Nobody can call it until an admin approves the change; then the portal offers it again.")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("switch")).not.toBeInTheDocument();
   });
 
-  it("offers no bulk switch to someone who may not manage tools", async () => {
+  it("has no column of calls where request logs are off", async () => {
+    signedIn();
+    const uncounted = { calls_7d: null, last_call_at: null };
+    tools({ list: [projectTool(uncounted)], servers: [projectServer(uncounted)] });
+    await renderApp(projectPath("tools"));
+    const grid = await list();
+    expect(within(grid).queryByRole("columnheader", { name: "Calls, 7 days" })).not.toBeInTheDocument();
+    expect(within(grid).queryByText(/calls in 7 days/)).not.toBeInTheDocument();
+  });
+
+  it("turns every tool of a server on or off from its head, a held one only off, and takes it back as it was", async () => {
+    signedIn();
+    const third = projectTool({ name: "like_post", enabled: false, offered: false });
+    tools({ list: [post, getMe, changed, third] });
+    on("PATCH", PROJECT_TOOLS, page([]));
+    const { user } = await renderApp(projectPath("tools"));
+    const choose = async (item: string) => {
+      await user.click(within(await list()).getByRole("button", { name: "1 of 2 on: every tool of X" }));
+      await user.click(await screen.findByRole("menuitem", { name: item }));
+    };
+    await choose("Turn all on");
+    expect(await notifications().findByText("2 tools of X on")).toBeInTheDocument();
+    const both = (enabled: boolean) => ({
+      tools: [
+        { id: "tool_create_post", enabled },
+        { id: "tool_like_post", enabled },
+      ],
+    });
+    expect(requests("PATCH", PROJECT_TOOLS)[0]?.body).toEqual(both(true));
+    await user.click(notifications().getByRole("button", { name: "Undo" }));
+    // Only what was switched goes back: the tool that was on before stays on.
+    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[1]?.body).toEqual(both(false)));
+    await choose("Turn all off");
+    await waitFor(() =>
+      expect(requests("PATCH", PROJECT_TOOLS)[2]?.body).toEqual({
+        tools: [
+          { id: "tool_get_me", enabled: false },
+          { id: "tool_search", enabled: false },
+        ],
+      }),
+    );
+  });
+
+  it("goes by the server's answer for the next press, and keeps only the server busy whose tools are switched", async () => {
+    signedIn();
+    const other = projectTool({ name: "note", server: "mcp_y", server_handle: "y", server_name: "Y", exposed_name: "y__note" });
+    let now = [getMe, projectTool({ name: "like_post" }), other];
+    tools({ list: now, servers: [projectServer(), projectServer({ id: "mcp_y", name: "Y", handle: "y" })] });
+    let answer: () => void = () => undefined;
+    on("PATCH", PROJECT_TOOLS, ({ body }: { body: { tools: { id: string; enabled: boolean }[] } }) => {
+      now = now.map((x) => {
+        const to = body.tools.find((b) => b.id === x.id)?.enabled ?? x.enabled;
+        return { ...x, enabled: to, offered: to };
+      });
+      return new Promise((resolve) => (answer = () => resolve(page(now))));
+    });
+    const { user } = await renderApp(projectPath("tools"));
+    await rowOf("x__get_me");
+    // The list never comes again here: only the answer says what is on.
+    on("GET", PROJECT_TOOLS, () => new Promise(() => undefined));
+    const all = async (of: string) => within(await list()).getByRole("button", { name: new RegExp(`every tool of ${of}$`) });
+    await user.click(within(await rowOf("x__get_me")).getByRole("switch"));
+    await waitFor(async () => expect(await all("X")).toHaveAttribute("aria-busy", "true"));
+    expect(await all("Y")).not.toHaveAttribute("aria-busy", "true");
+    act(() => answer());
+    await waitFor(async () => expect(await all("X")).toHaveAccessibleName("1 of 2 on: every tool of X"));
+    await user.click(await all("X"));
+    await user.click(await screen.findByRole("menuitem", { name: "Turn all off" }));
+    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[1]?.body).toEqual({ tools: [{ id: "tool_like_post", enabled: false }] }));
+    act(() => answer());
+    await user.click(await notifications().findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[2]?.body).toEqual({ tools: [{ id: "tool_like_post", enabled: true }] }));
+    act(() => answer());
+  });
+
+  it("speaks of the tools it shows while a filter hides some of a server's", async () => {
+    signedIn();
+    tools({ list: [post, getMe], servers: [projectServer()] });
+    on("PATCH", PROJECT_TOOLS, page([]));
+    const { user } = await renderApp(projectPath("tools?hint=destructive"));
+    await user.click(within(await list()).getByRole("button", { name: /every tool of X/ }));
+    expect(await screen.findByRole("menuitem", { name: "Turn off the 1 shown" })).toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("menuitem", { name: "Turn on the 1 shown" }));
+    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[0]?.body).toEqual({ tools: [{ id: "tool_create_post", enabled: true }] }));
+  });
+
+  it("shows someone who may not manage tools the same page, without a control for all of them", async () => {
     signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "tools.manage") });
     tools();
     await renderApp(projectPath("tools"));
     const grid = await list();
-    expect(within(grid).queryByRole("button", { name: /Turn all/ })).toBeNull();
+    expect(within(grid).getByText("1 of 2 on")).toBeInTheDocument();
+    expect(within(grid).queryByRole("button", { name: /every tool of/ })).toBeNull();
+    expect(await shownTools()).toHaveLength(2);
+  });
+
+  describe("what a server needs", () => {
+    const servers = [projectServer({ connected: false, status: "signed_out", tools_held: 2 })];
+
+    it("leads to the organization's page of the server for who may do it", async () => {
+      signedIn();
+      tools({ servers });
+      await renderApp(projectPath("tools"));
+      const grid = await list();
+      for (const name of ["Signed out", "2 wait for review"])
+        expect(within(grid).getByRole("link", { name })).toHaveAttribute("href", `/orgs/${ORG}/mcp-servers?server=mcp_x`);
+    });
+
+    it("is a word with the reason for everybody else", async () => {
+      withRights(ALL_ORG_RIGHTS.filter((r) => r !== "mcp_servers.manage"));
+      tools({ servers });
+      await renderApp(projectPath("tools"));
+      const grid = await list();
+      expect(within(grid).queryByRole("link")).not.toBeInTheDocument();
+      expect(within(grid).getByText("Signed out")).toHaveAccessibleDescription(/You need Manage MCP servers/);
+    });
+
+    it("says that a server refused its key, though the connection still counts as made", async () => {
+      signedIn();
+      tools({ servers: [projectServer({ auth_method: "header", connected: true, status: "signed_out" })] });
+      await renderApp(projectPath("tools"));
+      expect(within(await list()).getByRole("link", { name: "Signed out" })).toBeInTheDocument();
+    });
+
+    it("says nothing about one person's sign-in where each person signs in", async () => {
+      signedIn();
+      tools({ servers: [projectServer({ credential_mode: "per_user", status: "signed_out" })] });
+      await renderApp(projectPath("tools"));
+      expect(within(await list()).queryByRole("link")).not.toBeInTheDocument();
+    });
+
+    it("says that a server can't be reached", async () => {
+      signedIn();
+      tools({ servers: [projectServer({ status: "unreachable" })] });
+      await renderApp(projectPath("tools"));
+      expect(within(await list()).getByRole("link", { name: "Unreachable" })).toBeInTheDocument();
+    });
+  });
+
+  describe("folding", () => {
+    const many = (server: string, count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        projectTool({
+          name: `t${i}`,
+          id: `tool_${server}_${i}`,
+          server: `mcp_${server}`,
+          server_handle: server,
+          server_name: server,
+          exposed_name: `${server}__t${i}`,
+        }),
+      );
+    const server = (name: string, more = {}) => projectServer({ id: `mcp_${name}`, name, handle: name, ...more });
+    const open = async () =>
+      within(await list())
+        .getAllByRole("button", { expanded: true })
+        .map((b) => document.getElementById(b.getAttribute("aria-labelledby") ?? "")?.textContent);
+
+    it("shows every tool of a few, wherever the head is pressed to fold them, and remembers it in this browser", async () => {
+      signedIn();
+      tools({ list: [...many("alpha", 2), ...many("bravo", 2)], servers: [server("alpha"), server("bravo")] });
+      const first = await renderApp(projectPath("tools"));
+      expect(await open()).toEqual(["alpha", "bravo"]);
+      await first.user.click(await head("alpha"));
+      expect(await open()).toEqual(["bravo"]);
+      expect(await shownTools()).toEqual(["bravo__t0", "bravo__t1"]);
+      first.unmount();
+      await renderApp(projectPath("tools"));
+      expect(await open()).toEqual(["bravo"]);
+    });
+
+    it("starts folded with many tools, but for a server that needs someone, and a search opens what it finds", async () => {
+      signedIn();
+      tools({
+        list: [...many("alpha", 20), ...many("bravo", 19), ...many("charlie", 1)],
+        servers: [server("alpha"), server("bravo"), server("charlie", { connected: false })],
+      });
+      const { user } = await renderApp(projectPath("tools"));
+      expect(await open()).toEqual(["charlie"]);
+      const search = screen.getByRole("searchbox", { name: "Search tools" });
+      await user.type(search, "__t18");
+      expect(await shownTools()).toEqual(["alpha__t18", "bravo__t18"]);
+      await user.click(await head("alpha"));
+      expect(await shownTools()).toEqual(["bravo__t18"]);
+      await user.clear(search);
+      // What was folded in the search was folded for the search.
+      expect(await open()).toEqual(["charlie"]);
+      expect(window.localStorage.getItem("kaeso:tool-folds")).toBeNull();
+    });
+
+    it("never folds the one server there is", async () => {
+      signedIn();
+      tools({ list: many("alpha", 45), servers: [server("alpha")] });
+      await renderApp(projectPath("tools"));
+      expect(await open()).toEqual(["alpha"]);
+    });
   });
 
   it("searches and filters tools by server, state and hint", async () => {
     signedIn();
     tools({ list: [post, getMe, changed] });
     const { user } = await renderApp(projectPath("tools?server=mcp_x&state=on&hint=read_only"));
-    const grid = await list();
-    expect(within(grid).getByText("x__get_me")).toBeInTheDocument();
-    expect(within(grid).queryByText("x__create_post")).not.toBeInTheDocument();
+    expect(await shownTools()).toEqual(["x__get_me"]);
     for (const [filter, everything] of [
       ["State", "Any state"],
-      ["Hint", "Any hint"],
+      ["Effect", "Any effect"],
       ["Server", "Every server"],
     ] as const) {
       await user.click(screen.getByRole("combobox", { name: filter }));
@@ -158,13 +369,22 @@ describe("Project › Tools", () => {
       await waitFor(() => expect(screen.getByRole("combobox", { name: filter })).toHaveTextContent(everything));
     }
     await waitFor(() => expect(window.location.search).toBe(""));
+    for (const [words, found] of [
+      ["x__create", ["x__create_post"]],
+      ["Create a post", ["x__create_post"]],
+      ["the get_me", ["x__get_me"]],
+    ] as const) {
+      await user.clear(screen.getByRole("searchbox", { name: "Search tools" }));
+      await user.type(screen.getByRole("searchbox", { name: "Search tools" }), words);
+      expect(await shownTools()).toEqual(found);
+    }
     await user.type(screen.getByRole("searchbox", { name: "Search tools" }), "nothing like it");
     expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
+    await waitFor(async () => expect(await shownTools()).toContain("x__create_post"));
     await user.type(screen.getByRole("searchbox", { name: "Search tools" }), "nothing like it");
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
+    await waitFor(async () => expect(await shownTools()).toContain("x__create_post"));
   });
 
   it("names a server from the address that the project no longer uses by its id, and clears the filter", async () => {
@@ -174,7 +394,7 @@ describe("Project › Tools", () => {
     expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Server" })).toHaveTextContent("mcp_gone");
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
+    await waitFor(async () => expect(await shownTools()).toContain("x__create_post"));
   });
 
   it("filters by what one chooses", async () => {
@@ -184,8 +404,8 @@ describe("Project › Tools", () => {
     await list();
     for (const [filter, option, param] of [
       ["Server", "X", "server=mcp_x"],
-      ["State", "Changed", "state=changed"],
-      ["Hint", "Destructive", "hint=destructive"],
+      ["State", "Waits for review", "state=changed"],
+      ["Effect", "Destructive", "hint=destructive"],
     ] as const) {
       await user.click(screen.getByRole("combobox", { name: filter }));
       await user.click(await screen.findByRole("option", { name: option }));
@@ -237,49 +457,111 @@ describe("Project › Tools", () => {
     signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "tools.manage") });
     tools();
     const { user } = await renderApp(projectPath("tools"));
-    const grid = await list();
-    await hoverReason(user, within(within(grid).getByRole("row", { name: /x__get_me/ })).getByRole("switch"), /Manage tools/);
+    await hoverReason(user, within(await rowOf("x__get_me")).getByRole("switch"), /Manage tools/);
   });
 
-  it("opens a tool with its details, schema and calls", async () => {
+  it("opens a tool with what it takes, what its server claims, its calls and the whole description", async () => {
     signedIn();
-    tools({ list: [{ ...post, server_name: "Northwind X posts" }, getMe, changed] });
+    const described = {
+      ...post,
+      server_name: "Northwind X posts",
+      description: "Posts a message to X. Counts against the daily limit.\n\nArgs:\n    text: What to post\n    when: Not in the schema",
+      input_schema: obj({
+        type: "object",
+        required: ["text"],
+        properties: { audience: { type: "string", enum: ["all", "friends"], default: "all" }, text: { type: "string" } },
+      }),
+    };
+    tools({ list: [described, getMe, changed] });
+    on("PATCH", PROJECT_TOOLS, page([]));
     const { user } = await renderApp(projectPath("tools"));
-    await user.click(within(await list()).getByText("x__create_post"));
-    const sheet = await screen.findByRole("dialog", { name: "x__create_post" });
-    // The server's name has its row; the code font under a sheet's title is for ids.
-    expect(within(sheet).getByRole("heading", { name: "x__create_post" }).closest("[data-sheet-header]")).toHaveTextContent(/^x__create_post$/);
-    expect(within(sheet).getByText("create_post")).toBeInTheDocument();
-    expect(within(sheet).getByText("Destructive")).toBeInTheDocument();
+    await user.click(within(await list()).getByText("Posts a message to X"));
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__create_post") });
+    // One line says the whole name; copying it takes all of it.
+    expect(within(sheet).getByRole("heading", { level: 2, name: toolNamed("x__create_post") })).toHaveTextContent("x__create_post");
+    expect(within(sheet).getByRole("button", { name: "Copy the tool's name" })).toBeInTheDocument();
+    expect(within(sheet).getByText("Northwind X posts")).not.toHaveClass("mono");
+    const takes = within(within(sheet).getByRole("list", { name: "What it takes" })).getAllByRole("listitem");
+    expect(takes.map((li) => li.textContent)).toEqual(["texttextRequiredWhat to post", "audienceone of theseDefault allallfriends"]);
+    expect(within(sheet).getByRole("button", { name: /Input schema/ })).toHaveAttribute("aria-expanded", "false");
+    expect(within(sheet).getByText("It can delete or overwrite things.")).toBeInTheDocument();
+    expect(within(sheet).getByText("It reaches beyond the server, such as to the web.")).toBeInTheDocument();
     expect(within(sheet).getByText("Calls in 7 days")).toBeInTheDocument();
     expect(within(sheet).getByText("Never")).toBeInTheDocument();
-    expect(within(sheet).getByText("The create_post tool.")).toBeInTheDocument();
-    expect(within(sheet).getByText("Input schema")).toBeInTheDocument();
-    expect(within(sheet).getByText("Nobody: the portal doesn't offer it now.")).toBeInTheDocument();
+    expect(within(sheet).getByText(/Counts against the daily limit/).textContent).toBe(described.description);
+    expect(within(sheet).getByText("Nobody can call it now.")).toBeInTheDocument();
     expect(within(sheet).getByRole("link", { name: "See its calls" })).toHaveAttribute("href", expect.stringContaining("call_tool=x__create_post"));
+    await user.click(within(sheet).getByRole("switch", { name: "Offered in this project" }));
+    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[0]?.body).toEqual({ tools: [{ id: "tool_create_post", enabled: true }] }));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(window.location.search).not.toContain("tool="));
-    await user.click(within(await list()).getByText("x__get_me"));
-    const second = await screen.findByRole("dialog", { name: "x__get_me" });
-    expect(within(second).getByText("People and keys with Use tools whose tool access includes it.")).toBeInTheDocument();
+    await user.click(within(await list()).getByText("The get_me tool"));
+    const second = await screen.findByRole("dialog", { name: toolNamed("x__get_me") });
+    expect(within(second).getByText("For everyone with the right to use tools, unless their tool access leaves it out.")).toBeInTheDocument();
+    expect(within(second).getByText("Nothing: it is called without any values.")).toBeInTheDocument();
   });
+
+  it.each([null, "broken", { anyOf: [{ required: ["a"] }, 3] }, { properties: { a: { anyOf: "x" }, b: null } }])(
+    "opens a tool whose schema is %j",
+    async (schema) => {
+      signedIn();
+      tools({ list: [{ ...getMe, input_schema: schema as never, calls_7d: null }] });
+      await renderApp(projectPath("tools?tool=tool_get_me"));
+      const sheet = await screen.findByRole("dialog", { name: toolNamed("x__get_me") });
+      expect(within(sheet).getByRole("heading", { name: "What it takes" })).toBeInTheDocument();
+      expect(within(sheet).getByRole("button", { name: /Input schema/ })).toBeInTheDocument();
+      expect(within(sheet).queryByText("Calls in 7 days")).not.toBeInTheDocument();
+    },
+  );
 
   it("sends people who may review to a changed tool's server", async () => {
     signedIn();
     tools({ list: [changed] });
     await renderApp(projectPath("tools?tool=tool_search"));
-    const sheet = await screen.findByRole("dialog", { name: "x__search" });
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__search") });
     expect(within(sheet).getByText("X changed this tool")).toBeInTheDocument();
     expect(within(sheet).getByRole("link", { name: "Review the change" })).toHaveAttribute("href", expect.stringContaining("/mcp-servers?server=mcp_x"));
+  });
+
+  it("says in the tool's sheet that its server is signed out, with the way there for who may go", async () => {
+    signedIn();
+    tools({ list: [getMe], servers: [projectServer({ connected: false, status: "signed_out" })] });
+    await renderApp(projectPath("tools?tool=tool_get_me"));
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__get_me") });
+    expect(await within(sheet).findByText("X is signed out")).toBeInTheDocument();
+    expect(within(sheet).getByRole("link", { name: "Open the server" })).toHaveAttribute("href", expect.stringContaining("/mcp-servers?server=mcp_x"));
+    // Its description is one sentence, which stands at the top already.
+    expect(within(sheet).queryByText("Whole description")).not.toBeInTheDocument();
   });
 
   it("explains a changed tool to people who can't review it", async () => {
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "mcp_servers.view" && r !== "mcp_servers.manage"));
     tools({ list: [changed] });
     await renderApp(projectPath("tools?tool=tool_search"));
-    const sheet = await screen.findByRole("dialog", { name: "x__search" });
-    expect(within(sheet).getByText("The portal offers it again once an admin approves the change.")).toBeInTheDocument();
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__search") });
+    expect(within(sheet).getByText("Nobody can call it until an admin approves the change; then the portal offers it again.")).toBeInTheDocument();
     expect(within(sheet).queryByRole("link", { name: "Review the change" })).not.toBeInTheDocument();
+  });
+
+  it("says that a changed tool stays off after the review when it was off before", async () => {
+    signedIn();
+    tools({ list: [{ ...changed, enabled: false }] });
+    await renderApp(projectPath("tools?tool=tool_search"));
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__search") });
+    expect(within(sheet).getByText(/it stays off after that until you turn it on/)).toBeInTheDocument();
+  });
+
+  it("shows a tool to someone who may manage neither it nor its server, with the reason at the switch and no way to the server", async () => {
+    withRights(
+      ALL_ORG_RIGHTS.filter((r) => r !== "mcp_servers.manage"),
+      { projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "tools.manage") },
+    );
+    tools({ list: [{ ...post, enabled: true, offered: true }], servers: [projectServer({ connected: false, status: "signed_out" })] });
+    await renderApp(projectPath("tools?tool=tool_create_post"));
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__create_post") });
+    expect(within(sheet).getByText("X is signed out")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("link", { name: "Open the server" })).not.toBeInTheDocument();
+    expect(within(sheet).getByRole("switch", { name: /Offered in this project/ })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("says when an opened tool is gone", async () => {
@@ -291,18 +573,17 @@ describe("Project › Tools", () => {
 });
 
 describe("Project › Tools › Servers", () => {
-  it("on a phone, the button beside the title does what the open tab is for", async () => {
+  it("has one button beside its title, for the tab whose work it is", async () => {
     asPhone();
     signedIn();
     tools();
     on("GET", SERVERS, page([mcpServer()]));
     const { user } = await renderApp(projectPath("tools"));
     await list();
-    expect(screen.getByRole("button", { name: "Connect a client" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use a server" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: /Servers/ }));
     await user.click(await screen.findByRole("button", { name: "Use a server" }));
     expect(await screen.findByRole("dialog", { name: "Use a server" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Connect a client" })).toBeNull();
   });
 
   it("on a phone, offers no button for a server to who can't choose one", async () => {
@@ -325,7 +606,7 @@ describe("Project › Tools › Servers", () => {
     for (const [field, option] of [
       ["Server", "X"],
       ["State", "Off"],
-      ["Hint", "Destructive"],
+      ["Effect", "Destructive"],
     ] as const) {
       await user.click(within(sheet).getByRole("combobox", { name: field }));
       await user.click(await screen.findByRole("option", { name: option }));
@@ -335,7 +616,7 @@ describe("Project › Tools › Servers", () => {
     await user.click(await screen.findByRole("option", { name: "Every server" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ state: "off", hint: "destructive" }));
     await user.keyboard("{Escape}");
-    for (const name of ["State", "Hint"]) await user.click(await screen.findByRole("button", { name: `Remove the ${name} filter` }));
+    for (const name of ["State", "Effect"]) await user.click(await screen.findByRole("button", { name: `Remove the ${name} filter` }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
@@ -361,6 +642,7 @@ describe("Project › Tools › Servers", () => {
     expect(x).toHaveTextContent("mcp.x.example");
     expect(x).toHaveTextContent("Connected");
     expect(x).toHaveTextContent("4 calls in 7 days");
+    expect(x).toHaveTextContent("1 of 2 on");
     expect(within(grid).getByRole("row", { name: /^Docs/ })).toHaveTextContent("No sign-in");
     await user.click(screen.getByRole("button", { name: "Use a server" }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Find a server" })).toHaveFocus());
@@ -371,7 +653,8 @@ describe("Project › Tools › Servers", () => {
     expect(await notifications().findByText("GitHub is in use; turn its tools on")).toBeInTheDocument();
     expect(requests("PUT", PROJECT_SERVERS)[0]?.body).toEqual({ servers: ["mcp_x", "mcp_docs", "mcp_github"] });
     await user.click(within(screen.getByRole("grid", { name: "Servers" })).getByText("Docs"));
-    await waitFor(() => expect(window.location.search).not.toContain("tab="));
+    // A server's row leads to its tools.
+    await waitFor(() => expect(window.location.search).toBe("?server=mcp_docs"));
   });
 
   it("sorts the servers by name, calls, last use or tools on", async () => {
@@ -388,14 +671,10 @@ describe("Project › Tools › Servers", () => {
     const names = () =>
       within(screen.getByRole("grid", { name: "Servers" }))
         .getAllByRole("row")
-        .map((r) => r.textContent?.match(/^(Alpha|Bravo|Charlie|Delta)/)?.[1]);
+        .slice(1)
+        .map((r) => r.textContent?.match(/Alpha|Bravo|Charlie|Delta/)?.[0]);
     await screen.findByRole("grid", { name: "Servers" });
     expect(names()).toEqual(["Alpha", "Bravo", "Charlie", "Delta"]);
-    expect(
-      within(screen.getByRole("grid", { name: "Servers" }))
-        .getByRole("row", { name: /^Alpha/ })
-        .querySelector('[role="meter"]'),
-    ).toHaveAttribute("aria-valuenow", "33");
     const sort = screen.getByRole("combobox", { name: "Sort" });
     await user.click(sort);
     await user.click(await screen.findByRole("option", { name: "Calls in 7 days" }));
@@ -411,6 +690,26 @@ describe("Project › Tools › Servers", () => {
     await user.click(sort);
     await user.click(await screen.findByRole("option", { name: "Name" }));
     await waitFor(() => expect(window.location.search).not.toContain("sort="));
+  });
+
+  it("says where a server answers when nothing is known of its calls, and on a phone what it needs instead", async () => {
+    signedIn();
+    const servers = [
+      projectServer({ calls_7d: null, last_call_at: null }),
+      projectServer({ id: "mcp_y", name: "Notes", connected: false, calls_7d: 0, last_call_at: null }),
+    ];
+    tools({ servers });
+    await renderApp(projectPath("tools?tab=servers"));
+    expect(within(await screen.findByRole("grid", { name: "Servers" })).getByText("mcp.x.example")).toBeInTheDocument();
+    expect(screen.getByText("mcp.x.example · not used in 7 days")).toBeInTheDocument();
+    cleanup();
+    asPhone();
+    await renderApp(projectPath("tools?tab=servers"));
+    const row = within(await screen.findByRole("grid", { name: "Servers" }))
+      .getByText("Notes")
+      .closest("[role=row]");
+    expect(row).toHaveTextContent("Signed out");
+    expect(row).not.toHaveTextContent("mcp.x.example");
   });
 
   it("stops using a server", async () => {
@@ -468,7 +767,7 @@ describe("Project › Tools › Connect", () => {
     });
     on("DELETE", `${PORTAL_GRANTS}/:grant`, noContent);
     const { user } = await renderApp(projectPath("tools"));
-    await user.click(await screen.findByRole("button", { name: "Connect a client" }));
+    await user.click(await screen.findByRole("tab", { name: /^Connect/ }));
     expect(await screen.findByText(`${window.location.origin}/mcp/proj_checkout`)).toBeInTheDocument();
     for (const [client, text] of [
       ["Claude", "In Claude, open Settings › Connectors, choose Add custom connector and paste the portal address."],
@@ -503,6 +802,19 @@ describe("Project › Tools › Connect", () => {
     expect(requests("DELETE", `${PORTAL_GRANTS}/:grant`)[0]?.params.grant).toBe("pgr_claude");
   });
 
+  it("writes out what a client hides in the name it gave itself, wherever the name stands", async () => {
+    signedIn();
+    tools({ grants: [portalGrant({ client_name: "Clau\u200bde\u202e" })] });
+    on("DELETE", `${PORTAL_GRANTS}/:grant`, noContent);
+    const { user } = await renderApp(projectPath("tools?tab=connect"));
+    const named = "Clau[U+200B]de[U+202E]";
+    await user.click(within(await screen.findByRole("row", { name: (name) => name.startsWith(named) })).getByRole("button", { name: "Disconnect" }));
+    const alert = await screen.findByRole("alertdialog", { name: "Disconnect client?" });
+    expect(alert).toHaveTextContent(named);
+    await user.click(within(alert).getByRole("button", { name: "Disconnect" }));
+    expect(await notifications().findByText(`${named} disconnected`)).toBeInTheDocument();
+  });
+
   it("closes the confirmation when disconnecting fails, and names the right it needs", async () => {
     signedIn();
     tools({ grants: [portalGrant()] });
@@ -519,6 +831,15 @@ describe("Project › Tools › Connect", () => {
     await renderApp(projectPath("tools?tab=connect"));
     await screen.findAllByText(/^Connected /);
     expect(screen.queryByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
+  });
+
+  it("says when the connected clients couldn't load, not that there are none", async () => {
+    signedIn();
+    tools();
+    on("GET", PORTAL_GRANTS, apiError(403, "permission_denied", "You can't see these clients."));
+    await renderApp(projectPath("tools?tab=connect"));
+    expect(await screen.findByText("The connected clients couldn't load")).toBeInTheDocument();
+    expect(screen.queryByText("No clients connected yet")).not.toBeInTheDocument();
   });
 
   it("explains a portal without clients", async () => {
@@ -545,6 +866,5 @@ describe("Project › Tools › Connect", () => {
     await screen.findByRole("grid", { name: "Servers" });
     await user.keyboard("c");
     await waitFor(() => expect(window.location.search).toContain("tab=connect"));
-    expect(screen.queryByRole("button", { name: "Connect a client" })).not.toBeInTheDocument();
   });
 });

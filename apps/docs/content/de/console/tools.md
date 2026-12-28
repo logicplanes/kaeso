@@ -8,22 +8,30 @@ order: 16
 
 ## Tools einschalten
 
-1. Öffnen Sie die Seite **Tools** des Projekts. Der Tab **Tools** listet die Tools jedes Servers, mit der Verbindung des Servers und wie viele seiner Tools an sind.
-2. Finden Sie ein Tool über seinen Namen oder seine Beschreibung, oder filtern Sie nach **Server**, **Zustand** und **Hinweis**. Hinweise wie **Nur lesend** und **Destruktiv** sind Angaben des Servers, keine Garantien.
-3. Schalten Sie ein Tool mit seinem Schalter ein, oder alle Tools eines Servers mit **Alle einschalten** in der Kopfzeile des Servers; **Alle ausschalten** schaltet sie wieder aus. Der Zustand eines Tools wechselt zu **An**, und das Portal bietet es sofort an.
+1. Öffnen Sie die Seite **Tools** des Projekts. Der Tab **Tools** listet die Tools jedes Servers unter dem Server: was ein Tool tut, im ersten Satz der Beschreibung seines Servers, seinen Namen, seine Aufrufe der letzten 7 Tage und seinen Schalter. Drücken Sie auf die Zeile eines Servers, um seine Tools einzuklappen; ab 40 Tools sind die Server zunächst eingeklappt, außer denen, die etwas brauchen, oder dem einzigen. Kaeso merkt sich in Ihrem Browser, welche Sie einklappen.
+2. Finden Sie ein Tool über seinen vollen Namen, seinen Titel oder seine Beschreibung, oder filtern Sie nach **Server**, **Zustand** und **Wirkung**. Die Liste kennzeichnet Tools, die **Destruktiv** sind, also Dinge löschen oder überschreiben können. Was ein Tool tut, gibt sein Server an; eine Garantie ist das nicht.
+3. Schalten Sie ein Tool mit seinem Schalter ein, und das Portal bietet es sofort an. Für alle Tools eines Servers öffnen Sie die Zahl am Ende seiner Zeile, etwa **11 von 14 an**, und wählen Sie **Alle einschalten** oder **Alle ausschalten**; **Rückgängig** in der Meldung stellt wieder her, was vorher an war.
 
-Ein Tool mit **Geändert** wartet darauf, dass ein Admin seine neue Definition unter [MCP-Server der Organisation](mcp-servers.md#ein-geändertes-tool-prüfen) prüft, und lässt sich bis dahin nicht einschalten. Wählen Sie ein Tool, um seine Details, sein Eingabeschema, seine Aufrufe der letzten 7 Tage, **Wer es nutzen darf** und **Aufrufe ansehen** zu sehen, das die [Anfrageprotokolle](request-logs.md) gefiltert auf das Tool öffnet.
+Ein Server, der etwas braucht, sagt es in seiner Zeile: **Abgemeldet**, **Nicht erreichbar** oder wie viele Tools auf Prüfung warten. Dürfen Sie MCP-Server verwalten, führt das zum Server unter [MCP-Server der Organisation](mcp-servers.md). Ein Tool mit **Wartet auf Prüfung** wird nicht angeboten: Sein Schalter ist grau, bis ein Admin [seine neue Definition geprüft](mcp-servers.md#ein-geändertes-tool-prüfen) hat, dann steht er wieder wie zuvor. Dürfen Sie sie prüfen, führen die Worte dorthin. **Alle ausschalten** schaltet es dauerhaft aus.
+
+Wählen Sie ein Tool, um Folgendes zu sehen:
+
+- seinen vollen Namen für Clients, mit einer Schaltfläche zum Kopieren;
+- **Was es entgegennimmt**: jeden Parameter mit seinem Typ, ob er erforderlich ist oder welchen Standard er hat, und was er bedeutet. Sagt das Eingabeschema es nicht, stammt die Bedeutung aus der Parameterliste in der Beschreibung des Servers. **Eingabeschema** enthält das JSON;
+- **Was der Server angibt**, jeden Hinweis mit seiner Bedeutung. Sagt ein Server nicht, ob ein Tool etwas ändert oder löscht, sagt Kaeso es auch nicht;
+- seine Aufrufe, mit **Aufrufe ansehen**, das die [Anfrageprotokolle](request-logs.md) gefiltert auf das Tool öffnet;
+- die **Ganze Beschreibung** des Servers.
 
 ## Einen Server nutzen
 
-Der Tab **Server** listet die Server, die das Projekt nutzt, mit ihrer Verbindung, dem Anteil eingeschalteter Tools und ihren Aufrufen der letzten 7 Tage. **Sortieren** ordnet sie nach **Name**, **Tools an**, **Aufrufe in 7 Tagen** oder **Zuletzt genutzt**.
+Der Tab **Server** listet die Server, die das Projekt nutzt, mit ihrer Verbindung, ihren Aufrufen der letzten 7 Tage und der Zahl ihrer eingeschalteten Tools; wählen Sie einen, um seine Tools zu sehen. **Sortieren** ordnet sie nach **Name**, **Tools an**, **Aufrufe in 7 Tagen** oder **Zuletzt genutzt**.
 
 - **Einen Server nutzen** fügt einen Server der Organisation hinzu. Seine Tools sind zunächst aus. Sie brauchen dafür auch `mcp_servers.view`.
 - **Nicht mehr nutzen** nimmt die Tools des Servers aus dem Portal. Nutzen Sie ihn wieder, sind alle Tools aus.
 
 ## Einen Client verbinden
 
-Der Tab **Verbinden** oder **Client verbinden** in der Kopfzeile zeigt die Portaladresse, etwa `https://kaeso.example.com/mcp/proj_…`, mit einer Schaltfläche zum Kopieren.
+Der Tab **Verbinden** zeigt die Portaladresse, etwa `https://kaeso.example.com/mcp/proj_…`, mit einer Schaltfläche zum Kopieren.
 
 1. Wählen Sie **Hinzufügen** neben dem Client: Claude, ChatGPT, Grok Build (früher Cursor) oder GitHub Copilot. Der Dialog zeigt die Schritte dieses Clients mit der Adresse.
 2. Fügen Sie die Adresse im Client hinzu. Der Client öffnet Ihren Browser, in dem Sie sich bei Kaeso anmelden.

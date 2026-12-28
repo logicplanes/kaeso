@@ -1,19 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Button, Tabs, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Tabs } from "@logicplanes/kaeso-ui";
 import { portalGrantsQuery, projectServersQuery, projectToolsQuery } from "~/api/queries/tools";
 import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { usePageCreateAction } from "~/shell/create-action";
+import { onTab, useReach } from "~/shell/on-press";
 import { ProjectHeader } from "~/shell/project-header";
-import { usePhone } from "~/shell/use-phone";
 import type { Hint } from "~/kaeso/mcp-servers";
-import { ConnectTab } from "./connect-tab";
 import { ServersTab, UseServer, type ServersSort } from "./servers-tab";
-import { ToolSheet } from "./tool-sheet";
+import { ToolBody, ToolSheet } from "./tool-sheet";
+import type { ToolState } from "./tool-state";
 import { ToolsTab } from "./tools-tab";
 
-export type ToolState = "on" | "off" | "changed";
+const ConnectTab = onTab(
+  () => import("./later-parts"),
+  (m) => m.ConnectTab,
+);
 
 export interface ToolsSearch {
   tab?: "servers" | "connect";
@@ -32,7 +35,8 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
   const grants = useQuery(portalGrantsQuery(org, project));
   const setSearch = (patch: SearchPatch<ToolsSearch>) =>
     void navigate({ to: "/orgs/$org/projects/$project/tools", params: { org, project }, search: patchSearch(search, patch), replace: true });
-  const phone = usePhone();
+  // The parts that aren't shown at first are there by the time someone presses.
+  const reachParts = useReach([ToolBody, ConnectTab]);
   const connect = () => setSearch({ tab: "connect", tool: undefined });
   const connectLabel = t("project.tools.connect", "Connect a client");
   usePageCreateAction(tab === "connect" ? null : { label: connectLabel, run: connect });
@@ -44,7 +48,12 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
         page={t("project.tools.title", "Tools")}
         path="tools"
         tabs={
-          <Tabs variant="pill" value={tab} onValueChange={(v) => setSearch({ tab: v === "servers" || v === "connect" ? v : undefined, tool: undefined })}>
+          <Tabs
+            {...reachParts}
+            variant="pill"
+            value={tab}
+            onValueChange={(v) => setSearch({ tab: v === "servers" || v === "connect" ? v : undefined, tool: undefined })}
+          >
             <Tabs.List aria-label={t("project.tools.title", "Tools")}>
               <Tabs.Tab value="tools" {...(tools.data ? { count: tools.data.length } : {})}>
                 {t("project.tools.tabTools", "Tools")}
@@ -58,24 +67,14 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
             </Tabs.List>
           </Tabs>
         }
-        actions={
-          phone && tab === "servers" ? (
-            <UseServer org={org} project={project} primary />
-          ) : (
-            tab !== "connect" && (
-              <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={connect}>
-                {connectLabel}
-              </Button>
-            )
-          )
-        }
+        actions={tab === "servers" && <UseServer org={org} project={project} />}
       />
       {tab === "tools" ? (
         <ToolsTab org={org} project={project} search={search} setSearch={setSearch} />
       ) : tab === "servers" ? (
-        <ServersTab org={org} project={project} search={search} setSearch={setSearch} onTools={() => setSearch({ tab: undefined })} />
+        <ServersTab org={org} project={project} search={search} setSearch={setSearch} onTools={(server) => setSearch({ tab: undefined, server })} />
       ) : (
-        <AppFrame.Body padding="page">
+        <AppFrame.Body padding="list">
           <ConnectTab org={org} project={project} />
         </AppFrame.Body>
       )}

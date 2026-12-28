@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -6,6 +6,7 @@ import {
   Button,
   Checkbox,
   CheckboxGroup,
+  Collapsible,
   Dialog,
   DialogScope,
   DiffView,
@@ -37,11 +38,18 @@ import { useOrgPartyName } from "~/features/org/party";
 import type { PartyRef } from "~/kaeso/party";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
-import { HANDLE, MAX_HANDLE, type Word, toolPrefix, connectionWord, hostOf, serverInfoText, statusWord, toolStateWord } from "~/kaeso/mcp-servers";
+import { countOf, namesOf, usingServer } from "~/kaeso/server-projects";
+import { HANDLE, MAX_HANDLE, type Word, toolPrefix, connectionWord, serverInfoText, statusWord, toolStateWord } from "~/kaeso/mcp-servers";
 import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
 import { useMcpSignIn } from "~/kaeso/mcp-sign-in";
+import { CopyToolName, DestructiveBadge, isDestructive, ServerMark, ToolLead, ToolName, ToolServer, ToolTitle } from "~/kaeso/tool-facts";
+import { ToolDefinition } from "~/kaeso/tool-definition";
+import { nameParts, whatItDoes } from "~/kaeso/tool-text";
+import { SEARCHED, newAddresses, textsOf } from "~/kaeso/addresses";
+import { valueHasUnseen, valueWithUnseen, withUnseen } from "~/kaeso/unseen";
 import { toast } from "~/shell/toast";
+import { usePhone } from "~/shell/use-phone";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -56,8 +64,16 @@ export function McpServerSheet({ org, serverId, onClose }: { org: string; server
       onOpenChange={(o) => !o && onClose()}
       modal={false}
       size="md"
-      title={server.data?.name ?? t("orgHome.mcp.server", "Server")}
-      {...(server.data ? { subtitle: hostOf(server.data.url) } : {})}
+      title={
+        server.data ? (
+          <span className="flex min-w-0 items-center gap-12">
+            <ServerMark name={server.data.name} />
+            <span className="min-w-0">{server.data.name}</span>
+          </span>
+        ) : (
+          t("orgHome.mcp.server", "Server")
+        )
+      }
     >
       {serverId && <ServerBody key={serverId} org={org} serverId={serverId} onClose={onClose} />}
     </Sheet>
@@ -70,13 +86,14 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
   const canManage = rights.has("mcp_servers.manage");
   const server = useQuery(mcpServerQuery(org, serverId));
   const tools = useQuery(mcpServerToolsQuery(org, serverId));
-  const projects = useQuery(orgProjectsQuery(org));
+  const projects = useQuery(orgProjectsQuery(org, true));
   const partyName = useOrgPartyName(org);
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [reviewing, setReviewing] = useState<McpToolView | null>(null);
+  const [opened, setOpened] = useState<McpToolView | null>(null);
   const [confirmingAuto, setConfirmingAuto] = useState(false);
   const changes = useQuery(mcpToolChangesQuery(org, serverId));
   const signIn = useMcpSignIn(org);
@@ -138,7 +155,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
   const held = (tools.data ?? []).filter((x) => x.state === "changed");
   const heldCount = tools.data ? held.length : s.tools.changed;
   const info = serverInfoText(s.server_info);
-  const names = s.projects.map((id) => all.find((p) => p.id === id)?.name ?? id);
+  const using = usingServer(s, all);
   const shared = s.auth_method !== "none" && s.credential_mode === "shared";
   const manage = (label: string, onClick: () => void, extra: { loading?: boolean } = {}) =>
     canManage ? (
@@ -179,18 +196,16 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
       )}
       <KeyValue
         items={[
-          { label: t("common.status", "Status"), value: <Status tone={status.tone}>{status.label}</Status> },
-          { label: t("orgHome.mcp.address", "Address"), value: s.url, copy: s.url },
-          { label: t("orgHome.mcp.handle", "Handle"), value: s.handle, mono: true },
-          ...(info ? [{ label: t("orgHome.mcp.serverInfo", "Says it is"), value: info }] : []),
-          ...(s.protocol_version ? [{ label: t("orgHome.mcp.protocol", "MCP version"), value: s.protocol_version, mono: true }] : []),
+          // That it is signed out stands once, at the connection, beside what signs it in again.
+          ...(s.status === "signed_out" && connection.tone === "warning"
+            ? []
+            : [
+                { label: t("common.status", "Status"), value: <Status tone={status.tone}>{status.label}</Status> },
+                ...(s.last_error ? [{ label: t("orgHome.mcp.lastError", "Last error"), value: withUnseen(s.last_error) }] : []),
+              ]),
           { label: t("orgHome.mcp.checked", "Checked"), value: s.last_checked_at ? formatRelative(s.last_checked_at) : t("common.never", "Never") },
-          ...(s.last_error ? [{ label: t("orgHome.mcp.lastError", "Last error"), value: s.last_error }] : []),
-          {
-            label: t("orgHome.added", "Added"),
-            value: t("orgHome.addedBy", "{name}, {date}", { name: partyName(s.created_by), date: formatDate(s.created_at) }),
-          },
-          { label: t("orgHome.mcp.id", "Id"), value: s.id, copy: s.id, mono: true },
+          { label: t("orgHome.mcp.address", "Address"), value: s.url, copy: s.url },
+          { label: t("orgHome.mcp.toolNames", "Tool names"), value: t("orgHome.mcp.startWith", "Start with {prefix}", { prefix: toolPrefix(s.handle) }) },
         ]}
       />
       <Section
@@ -199,8 +214,12 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         actions={
           shared &&
           (s.auth_method === "oauth"
-            ? manage(t("orgHome.mcp.signInAgain", "Sign in again"), () => signIn.start(async () => s.id), { loading: signIn.starting })
-            : manage(t("orgHome.mcp.replaceSecret", "Replace secret"), () => setReplacing(true)))
+            ? manage(
+                s.connection ? t("orgHome.mcp.signInAgain", "Sign in again") : t("orgHome.mcp.signInOnce", "Sign in"),
+                () => signIn.start(async () => s.id),
+                { loading: signIn.starting },
+              )
+            : manage(secretLabel(s), () => setReplacing(true)))
         }
       >
         <div className="flex flex-col gap-12">
@@ -210,6 +229,11 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
           {s.credential_mode === "per_user" && (
             <Text variant="small" tone="secondary">
               {t("orgHome.mcp.perUserHint", "Each person connects their own account under Settings › Account › Connections.")}
+            </Text>
+          )}
+          {s.status === "signed_out" && s.connection && s.last_error && (
+            <Text variant="small" tone="secondary" className="wrap-anywhere">
+              {withUnseen(s.last_error)}
             </Text>
           )}
           {shared && s.connection && <McpConnectionFacts connection={s.connection} />}
@@ -230,48 +254,26 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         spacing="none"
         actions={manage(t("orgHome.mcp.refresh", "Check for new tools"), () => refresh.mutate(), { loading: refresh.isPending })}
       >
-        <List
-          aria-label={t("orgHome.mcp.tools", "Tools")}
-          loading={tools.isPending}
-          empty={
-            <Empty
-              size="compact"
-              title={t("orgHome.mcp.noTools", "No tools listed yet")}
-              description={
-                s.credential_mode === "per_user"
-                  ? t("orgHome.mcp.noToolsPerUser", "Tools appear once someone connects an account.")
-                  : t("orgHome.mcp.noToolsHint", "Tools appear once Kaeso can sign in and list them.")
-              }
-            />
-          }
-          onOpen={(item) => {
-            const tool = tools.data?.find((x) => x.id === item.id);
-            if (tool?.state === "changed") setReviewing(tool);
-          }}
-          items={(tools.data ?? []).map((tool) => {
-            const state = toolStateWord(tool.state);
-            return {
-              id: tool.id,
-              title: <Text mono>{tool.exposed_name}</Text>,
-              textValue: tool.exposed_name,
-              subtitle: tool.title || tool.description || undefined,
-              meta: (
-                <Status tone={state.tone} size="sm">
-                  {state.label}
-                </Status>
-              ),
-              ...(tool.state === "changed"
-                ? {
-                    actions: (
-                      <Button size="xs" onClick={() => setReviewing(tool)}>
-                        {t("orgHome.mcp.review", "Review")}
-                      </Button>
-                    ),
-                  }
-                : {}),
-            };
-          })}
-        />
+        {tools.isError ? (
+          <LoadFailed size="md" query={tools} title={t("orgHome.mcp.toolsFailed", "The tools couldn't load")} />
+        ) : (
+          <ServerTools
+            handle={s.handle}
+            tools={tools.data}
+            onOpen={(tool) => (tool.state === "changed" ? setReviewing(tool) : setOpened(tool))}
+            empty={
+              <Empty
+                size="compact"
+                title={t("orgHome.mcp.noTools", "No tools listed yet")}
+                description={
+                  s.credential_mode === "per_user"
+                    ? t("orgHome.mcp.noToolsPerUser", "Tools appear once someone connects an account.")
+                    : t("orgHome.mcp.noToolsHint", "Tools appear once Kaeso can sign in and list them.")
+                }
+              />
+            }
+          />
+        )}
       </Section>
       <Section title={t("orgHome.mcp.toolChanges", "Tool changes")} spacing="none">
         <div className="flex flex-col gap-16">
@@ -315,8 +317,30 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         actions={manage(t("orgHome.mcp.chooseProjects", "Choose projects"), () => setAssigning(true))}
       >
         <Text variant="small" tone="secondary">
-          {names.length ? names.join(t("orgHome.listSeparator", ", ")) : t("orgHome.mcp.noProjects", "No project uses this server.")}
+          {!projects.data ? (
+            projects.isPending ? (
+              <Skeleton shape="word" className="w-120" />
+            ) : (
+              "—"
+            )
+          ) : (
+            (namesOf(using) ?? t("orgHome.mcp.noProjects", "No project uses this server."))
+          )}
         </Text>
+      </Section>
+      <Section title={t("orgHome.mcp.details", "Details")} spacing="none">
+        <KeyValue
+          items={[
+            { label: t("orgHome.mcp.handle", "Handle"), value: s.handle, mono: true },
+            ...(info ? [{ label: t("orgHome.mcp.serverInfo", "Says it is"), value: info }] : []),
+            ...(s.protocol_version ? [{ label: t("orgHome.mcp.protocol", "MCP version"), value: s.protocol_version, mono: true }] : []),
+            {
+              label: t("orgHome.added", "Added"),
+              value: t("orgHome.addedBy", "{name}, {date}", { name: partyName(s.created_by), date: formatDate(s.created_at) }),
+            },
+            { label: t("orgHome.mcp.id", "Id"), value: s.id, copy: s.id, mono: true },
+          ]}
+        />
       </Section>
       <DialogScope open={editing}>
         <EditServerDialog org={org} server={s} open={editing} onClose={() => setEditing(false)} />
@@ -328,8 +352,9 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         <ReplaceSecretDialog org={org} server={s} open={replacing} onClose={() => setReplacing(false)} />
       </DialogScope>
       <DialogScope open={deleting}>
-        <DeleteServerDialog org={org} server={s} open={deleting} onOpenChange={setDeleting} onDeleted={onClose} />
+        <DeleteServerDialog org={org} server={s} count={countOf(using)} open={deleting} onOpenChange={setDeleting} onDeleted={onClose} />
       </DialogScope>
+      <ToolDetailSheet server={s} tool={opened} onClose={() => setOpened(null)} />
       <ToolReviewSheet org={org} server={s} tool={reviewing} canManage={canManage} onClose={() => setReviewing(null)} />
       <AlertDialog
         open={confirmingAuto}
@@ -345,6 +370,105 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         onConfirm={() => setAutoApprove.mutateAsync({ on: true, server: s })}
       />
     </div>
+  );
+}
+
+// Beyond this a search is quicker than scrolling.
+const SEARCHED_FROM = 12;
+
+/** A server's tools in its sheet: the same row as on a project's page, two lines high, and what isn't as it should be beside it. */
+function ServerTools({
+  handle,
+  tools,
+  onOpen,
+  empty,
+}: {
+  handle: string;
+  tools: McpToolView[] | undefined;
+  onOpen: (tool: McpToolView) => void;
+  empty: ReactNode;
+}) {
+  const [query, setQuery] = useState("");
+  const phone = usePhone();
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  // What waits for a decision comes first, however long the list is.
+  const all = [...(tools ?? [])].sort((a, b) => Number(b.state === "changed") - Number(a.state === "changed"));
+  const shown = all.filter((x) => words.every((w) => [x.exposed_name, x.name, x.title ?? "", x.description].some((f) => f.toLocaleLowerCase().includes(w))));
+  return (
+    <div className="flex flex-col gap-8">
+      {all.length >= SEARCHED_FROM && (
+        <Input
+          type="search"
+          size="sm"
+          aria-label={t("project.tools.search", "Search tools")}
+          placeholder={t("project.tools.searchPlaceholder", "Tool or description")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      <List
+        aria-label={t("orgHome.mcp.tools", "Tools")}
+        wrapTitle
+        loading={tools === undefined}
+        ghost={{ date: false }}
+        empty={query ? <Empty size="compact" title={t("project.tools.noMatches", "No tools match these filters")} /> : empty}
+        onOpen={(item) => {
+          const tool = all.find((x) => x.id === item.id);
+          if (tool) onOpen(tool);
+        }}
+        items={shown.map((tool) => {
+          const { name } = nameParts(tool.exposed_name, handle);
+          const does = whatItDoes(tool);
+          const state = toolStateWord(tool.state);
+          return {
+            id: tool.id,
+            textValue: tool.exposed_name,
+            title: <ToolTitle does={does} name={name} off={tool.state === "removed"} phone={phone} />,
+            badges: isDestructive(tool.annotations) ? <DestructiveBadge annotations={tool.annotations} /> : undefined,
+            column: does ? (
+              <Text mono variant="small" tone="secondary">
+                {name}
+              </Text>
+            ) : (
+              ""
+            ),
+            ...(tool.state === "active"
+              ? {}
+              : {
+                  end:
+                    tool.state === "changed" ? (
+                      <Button size="xs" onClick={() => onOpen(tool)}>
+                        {t("orgHome.mcp.review", "Review")}
+                      </Button>
+                    ) : (
+                      <Status tone={state.tone} size="sm">
+                        {state.label}
+                      </Status>
+                    ),
+                }),
+          };
+        })}
+      />
+    </div>
+  );
+}
+
+function ToolDetailSheet({ server, tool, onClose }: { server: McpServerView; tool: McpToolView | null; onClose: () => void }) {
+  return (
+    <Sheet
+      open={!!tool}
+      onOpenChange={(o) => !o && onClose()}
+      size="md"
+      title={tool ? <ToolName exposed={tool.exposed_name} handle={server.handle} /> : ""}
+      {...(tool ? { subtitle: <ToolServer name={server.name} annotations={tool.annotations} />, actions: <CopyToolName exposed={tool.exposed_name} /> } : {})}
+    >
+      {tool && (
+        <div key={tool.id} className="flex flex-col gap-32">
+          <ToolLead tool={tool} />
+          <ToolDefinition tool={tool} output={tool.output_schema} />
+        </div>
+      )}
+    </Sheet>
   );
 }
 
@@ -374,7 +498,12 @@ function changeWord(c: McpToolChangeEntry, partyName: (p: PartyRef) => string): 
   }
 }
 
-const pretty = (v: unknown) => (v === undefined || v === null ? "" : JSON.stringify(v, null, 2));
+/** What the button at the connection does: there is nothing to replace until there is a secret. */
+const secretLabel = (s: McpServerView): string => (s.connection ? t("orgHome.mcp.replaceSecret", "Replace secret") : t("orgHome.mcp.addSecret", "Add secret"));
+
+const ADDRESSES = 6;
+
+const pretty = (v: unknown) => (v === undefined || v === null ? "" : JSON.stringify(valueWithUnseen(v), null, 2));
 
 type Definition = { title?: unknown; description?: unknown; inputSchema?: unknown; outputSchema?: unknown; annotations?: unknown };
 
@@ -396,8 +525,13 @@ function ToolReviewSheet({
       open={!!tool}
       onOpenChange={(o) => !o && onClose()}
       size="lg"
-      title={tool ? t("orgHome.mcp.reviewTitle", "Review {tool}", { tool: tool.exposed_name }) : ""}
-      {...(tool ? { footer: <ReviewActions org={org} server={server} tool={tool} canManage={canManage} onDone={onClose} /> } : {})}
+      title={tool ? <ToolName exposed={tool.exposed_name} handle={server.handle} /> : ""}
+      {...(tool
+        ? {
+            subtitle: <ToolServer name={server.name} annotations={tool.annotations} />,
+            footer: <ReviewActions org={org} server={server} tool={tool} canManage={canManage} onDone={onClose} />,
+          }
+        : {})}
     >
       {tool && <ReviewBody key={tool.id} org={org} server={server} tool={tool} />}
     </Sheet>
@@ -410,13 +544,16 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
   if (change.isError) return <LoadFailed size="md" query={change} title={t("orgHome.mcp.changeFailed", "This change couldn't load")} />;
   const before = (change.data.approved ?? {}) as Definition;
   const after = change.data.current as Definition;
+  const written = (v: unknown) => withUnseen(typeof v === "string" ? v : "");
+  const description = written(after.description);
+  const hides = valueHasUnseen([after.title, after.description, after.inputSchema, after.outputSchema, after.annotations]);
   const parts: { id: string; title: string; before: string; after: string; json: boolean }[] = [
-    { id: "title", title: t("orgHome.mcp.part.title", "Title"), before: String(before.title ?? ""), after: String(after.title ?? ""), json: false },
+    { id: "title", title: t("orgHome.mcp.part.title", "Title"), before: written(before.title), after: written(after.title), json: false },
     {
       id: "description",
       title: t("orgHome.mcp.part.description", "Description"),
-      before: String(before.description ?? ""),
-      after: String(after.description ?? ""),
+      before: written(before.description),
+      after: description,
       json: false,
     },
     { id: "input", title: t("orgHome.mcp.part.input", "Input schema"), before: pretty(before.inputSchema), after: pretty(after.inputSchema), json: true },
@@ -428,19 +565,81 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
       <Banner tone="warning" title={t("orgHome.mcp.heldBecause", "{server} changed this tool", { server: server.name })}>
         {t("orgHome.mcp.heldBecauseHint", "Projects stop offering it until someone approves the change.")}
       </Banner>
+      <NewAddresses before={before} after={after} />
+      {hides && (
+        <Banner tone="danger" title={t("orgHome.mcp.unseen", "Its definition has characters nobody can see")}>
+          {t("orgHome.mcp.unseenHint", "A model reads them all the same; they are written out here as [U+…].")}
+        </Banner>
+      )}
       {tool.long_description && (
         <Banner tone="info">{t("orgHome.mcp.longDescription", "Its description is longer than 2,000 characters; read all of it before you approve.")}</Banner>
       )}
       {parts.map((p) => (
-        <DiffView key={p.id} title={p.title} before={p.before} after={p.after} wrap {...(p.json ? { lang: "json" as const } : {})} />
+        // Nothing of a text is folded away: what stands between two changes may be what the reader has to see.
+        <DiffView key={p.id} title={p.title} before={p.before} after={p.after} wrap {...(p.json ? { lang: "json" as const } : { context: Infinity })} />
       ))}
-      <KeyValue
-        items={[
-          { label: t("orgHome.mcp.approvedHash", "Approved definition"), value: tool.approved_hash, mono: true },
-          { label: t("orgHome.mcp.currentHash", "Current definition"), value: tool.hash, mono: true },
-        ]}
-      />
+      {description && !parts.some((p) => p.id === "description") && (
+        <Section title={t("orgHome.mcp.sameDescription", "Description, unchanged")} spacing="none">
+          <Text as="div" variant="small" className="whitespace-pre-wrap wrap-anywhere">
+            <bdi>{description}</bdi>
+          </Text>
+        </Section>
+      )}
+      <Collapsible title={t("orgHome.mcp.fingerprints", "Fingerprints")} keepMounted={false}>
+        <KeyValue
+          items={[
+            {
+              label: t("orgHome.mcp.approvedHash", "Approved definition"),
+              value: change.data.tool.approved_hash,
+              mono: true,
+              ...(change.data.tool.approved_hash ? { copy: change.data.tool.approved_hash } : {}),
+            },
+            { label: t("orgHome.mcp.currentHash", "Current definition"), value: change.data.tool.hash, mono: true, copy: change.data.tool.hash },
+          ]}
+        />
+      </Collapsible>
     </div>
+  );
+}
+
+/** Points out the addresses a change brings in: the first few at once, the others behind a button that says how many they are. */
+function NewAddresses({ before, after }: { before: Definition; after: Definition }) {
+  const [open, setOpen] = useState(false);
+  const { named, long } = useMemo(() => {
+    const text = (d: Definition) => textsOf(valueWithUnseen([d.title, d.description, d.inputSchema, d.outputSchema, d.annotations]));
+    const now = text(after);
+    return { named: newAddresses(text(before), now), long: now.length > SEARCHED };
+  }, [before, after]);
+  const more = named.length - ADDRESSES;
+  return (
+    <>
+      {named.length > 0 && (
+        <Banner
+          tone="warning"
+          title={t("orgHome.mcp.newAddresses", "It names {count, plural, one {an address} other {addresses}} it didn't name before", { count: named.length })}
+        >
+          <ul className="flex flex-col">
+            {named.slice(0, open ? undefined : ADDRESSES).map((address) => (
+              <li key={address}>
+                <Text mono variant="small" className="wrap-anywhere">
+                  <bdi>{address}</bdi>
+                </Text>
+              </li>
+            ))}
+          </ul>
+          {more > 0 && (
+            <Button variant="link" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? t("kaeso.share.fewer", "Show fewer") : t("orgHome.mcp.moreAddresses", "and {count} more", { count: more })}
+            </Button>
+          )}
+        </Banner>
+      )}
+      {long && (
+        <Banner tone="info">
+          {t("orgHome.mcp.longDefinition", "Its definition is too long to search all of it for addresses; look through the rest yourself before you approve.")}
+        </Banner>
+      )}
+    </>
   );
 }
 
@@ -458,8 +657,11 @@ function ReviewActions({
   onDone: () => void;
 }) {
   const path = { params: { path: { org, server: server.id, tool: tool.id } } };
+  // What is approved is what the review shows, never a definition that came after it.
+  const change = useQuery(mcpToolChangeQuery(org, server.id, tool.id));
+  const shown = change.isError ? undefined : change.data?.tool.hash;
   const approve = useApiMutation({
-    mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/mcp-servers/{server}/tools/{tool}/approve", { ...path, body: { hash: tool.hash } })),
+    mutationFn: async (hash: string) => data(await api.POST("/platform/v1/orgs/{org}/mcp-servers/{server}/tools/{tool}/approve", { ...path, body: { hash } })),
     invalidates: [SERVERS(org), projectToolViews(org)],
     onSuccess: (x) => {
       toast.success(t("orgHome.mcp.approved", "{tool} approved", { tool: x.exposed_name }));
@@ -480,7 +682,8 @@ function ReviewActions({
       <Button loading={reject.isPending} onClick={() => reject.mutate()}>
         {t("orgHome.mcp.keepOff", "Keep off")}
       </Button>
-      <Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate()}>
+      {/* No louder than keeping it off: which of the two is right is what the reader is here to find out. */}
+      <Button loading={approve.isPending} {...(shown ? { onClick: () => approve.mutate(shown) } : { disabled: true })}>
         {t("orgHome.mcp.approve", "Approve change")}
       </Button>
     </>
@@ -565,10 +768,11 @@ function ServerProjectsDialog({
       ),
     invalidates: [SERVERS(org), projectToolViews(org)],
     onSuccess: (s) => {
+      const count = countOf(usingServer(s, projects));
       toast(
-        s.projects.length === 0
+        count === 0
           ? t("orgHome.mcp.unassigned", "No project uses {name} now", { name: s.name })
-          : t("orgHome.mcp.assigned", "{name} is in {count, plural, one {# project} other {# projects}}", { name: s.name, count: s.projects.length }),
+          : t("orgHome.mcp.assigned", "{name} is in {count, plural, one {# project} other {# projects}}", { name: s.name, count }),
       );
       onClose();
     },
@@ -586,9 +790,11 @@ function ServerProjectsDialog({
       submitLabel={t("common.save", "Save")}
     >
       <CheckboxGroup aria-label={t("common.projects", "Projects")} value={chosen} onValueChange={setChosen}>
-        {projects.map((p) => (
-          <Checkbox key={p.id} value={p.id} label={p.name} />
-        ))}
+        {projects
+          .filter((p) => !p.archived_at)
+          .map((p) => (
+            <Checkbox key={p.id} value={p.id} label={p.name} />
+          ))}
       </CheckboxGroup>
     </Dialog>
   );
@@ -609,7 +815,11 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
     invalidates: [SERVERS(org), projectToolViews(org)],
     onSuccess: (answer) => {
       setValue("");
-      toast.success(t("orgHome.mcp.secretReplaced", "The secret of {name} was replaced", { name: answer.server.name }));
+      toast.success(
+        server.connection
+          ? t("orgHome.mcp.secretReplaced", "The secret of {name} was replaced", { name: answer.server.name })
+          : t("orgHome.mcp.secretAdded", "{name} has its secret", { name: answer.server.name }),
+      );
       onClose();
     },
   });
@@ -625,12 +835,12 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
       size="sm"
-      title={t("orgHome.mcp.replaceTitle", "Replace secret")}
+      title={secretLabel(server)}
       description={tRich("orgHome.mcp.replaceHint", "Kaeso sends the new header with every call to {name} from now on.", {
         name: <Named>{server.name}</Named>,
       })}
       onSubmit={() => save.mutate()}
-      submitLabel={t("orgHome.mcp.replaceSecret", "Replace secret")}
+      submitLabel={secretLabel(server)}
       blockedReason={blocked}
     >
       <HeaderFields name={name} value={value} onName={setName} onValue={setValue} />
@@ -641,12 +851,15 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
 function DeleteServerDialog({
   org,
   server,
+  count,
   open,
   onOpenChange,
   onDeleted,
 }: {
   org: string;
   server: McpServerView;
+  /** How many projects lose its tools. */
+  count: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted: () => void;
@@ -672,7 +885,7 @@ function DeleteServerDialog({
       description={tRich(
         "orgHome.mcp.deleteHint",
         "{count, plural, =0 {No project uses {name}} one {# project stops offering the tools of {name}} other {# projects stop offering the tools of {name}}}; its sign-ins are removed.",
-        { count: server.projects.length, name: <Named>{server.name}</Named> },
+        { count, name: <Named>{server.name}</Named> },
       )}
       confirmLabel={t("orgHome.mcp.delete", "Delete server")}
       loading={remove.isPending}

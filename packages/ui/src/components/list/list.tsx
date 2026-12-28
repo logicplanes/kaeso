@@ -3,6 +3,7 @@ import {
   forwardRef,
   useCallback,
   useContext,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -64,6 +65,12 @@ export interface ListItemData {
   date?: ReactNode | undefined;
   avatar?: ReactNode | undefined;
   actions?: ReactNode | undefined;
+  /** What sets the row apart, such as a badge or a status: beside the title, or on the line under it where the list is too narrow for columns. */
+  badges?: ReactNode | undefined;
+  /** A second value in a column of its own, such as the name programs use; where the list is too narrow for the column it is the line under the title. */
+  column?: ReactNode | undefined;
+  /** A control that always stands at the row's end, such as a switch, in one column with the group's own. */
+  end?: ReactNode | undefined;
   children?: ListItemData[] | undefined;
   disabled?: boolean | undefined;
 }
@@ -79,6 +86,14 @@ export interface ListGroup {
   addLabel?: string | undefined;
   actions?: ReactNode | undefined;
   defaultCollapsed?: boolean | undefined;
+  /** A picture or mark: the head becomes a line of its own, as high as two lines of text and pressed anywhere to fold. */
+  leading?: ReactNode | undefined;
+  /** With `leading`: what state the group is in, beside its title; a link in it can be pressed for itself. */
+  state?: ReactNode | undefined;
+  /** With `leading`: its figure, over the rows' dates. */
+  date?: ReactNode | undefined;
+  /** With `leading`: one control for the whole group, over the rows' own. */
+  end?: ReactNode | undefined;
 }
 
 type Flat = { kind: "header"; group: ListGroup; key: string } | { kind: "row"; item: ListItemData; depth: 0 | 1; lastChild: boolean; key: string };
@@ -93,10 +108,16 @@ export interface ListGhost {
   date?: boolean | undefined;
   /** A picture or mark before the title. */
   leading?: boolean | undefined;
+  /** The groups' heads carry a mark. */
+  marks?: boolean | undefined;
+  /** A control at each row's end. */
+  end?: boolean | undefined;
 }
 
 export interface ListHeadings {
   title?: ReactNode | undefined;
+  column?: ReactNode | undefined;
+  end?: ReactNode | undefined;
   meta?: ReactNode | undefined;
   date?: ReactNode | undefined;
   /** What the figures at the end of a phone's rows are, such as "Cost, 30 days"; a phone draws no headings without it. */
@@ -111,6 +132,8 @@ export interface ListProps {
   activeRowId?: string | undefined;
   selectable?: boolean | undefined;
   selectOnLeading?: boolean | undefined;
+  fillSelected?: boolean | undefined;
+  wrapTitle?: boolean | undefined;
   selected?: Set<string> | undefined;
   onSelectedChange?: ((selected: Set<string>) => void) | undefined;
   idWidth?: 48 | 64 | 80 | 96 | 120 | undefined;
@@ -119,6 +142,9 @@ export interface ListProps {
   keepSubtitle?: boolean | undefined;
   stackOnPhone?: boolean | undefined;
   inset?: boolean | undefined;
+  columnWidth?: number | undefined;
+  collapsed?: ReadonlySet<string> | undefined;
+  onCollapsedChange?: ((collapsed: Set<string>) => void) | undefined;
   virtualizeAbove?: number | undefined;
   selectionActions?: ReactNode | undefined;
   selectionBar?: boolean | undefined;
@@ -139,6 +165,8 @@ const ID_W = { 48: "w-48", 64: "w-64", 80: "w-80", 96: "w-96", 120: "w-120" } as
 const pageRow = (padded: boolean) => (padded ? "px-0 max-sm:-mx-16" : "px-gutter max-sm:px-0");
 
 const NARROW = 520;
+// What a title needs beside a column of its own: with less it is cut so early that the line under it is the better place.
+const TITLE_ROOM = 760;
 const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex], [contenteditable=true]";
 const TEXT_ENTRY = "input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]";
 
@@ -161,6 +189,8 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     activeRowId,
     selectable,
     selectOnLeading,
+    fillSelected = true,
+    wrapTitle = false,
     selected: selectedProp,
     onSelectedChange,
     idWidth,
@@ -169,6 +199,9 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     keepSubtitle = false,
     stackOnPhone = false,
     inset: insetProp,
+    columnWidth = 200,
+    collapsed: collapsedProp,
+    onCollapsedChange,
     virtualizeAbove = 100,
     selectionActions,
     selectionBar = true,
@@ -196,7 +229,12 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     },
     [selectedProp, onSelectedChange],
   );
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set((groups ?? []).filter((g) => g.defaultCollapsed).map((g) => g.id)));
+  const [collapsedInner, setCollapsedInner] = useState<ReadonlySet<string>>(() => new Set((groups ?? []).filter((g) => g.defaultCollapsed).map((g) => g.id)));
+  const collapsed = collapsedProp ?? collapsedInner;
+  const setCollapsed = (s: Set<string>) => {
+    if (!collapsedProp) setCollapsedInner(s);
+    onCollapsedChange?.(s);
+  };
   const [active, setActive] = useState(-1);
   const [anchor, setAnchor] = useState<number | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -207,6 +245,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const width = useLayoutWidth(root);
   const phone = useCompact();
   const narrow = phone || (!!width && width < NARROW);
+  const columned = !narrow && (!width || width >= TITLE_ROOM + columnWidth);
 
   const flat = useMemo<Flat[]>(() => {
     const rows = (list: ListItemData[]): Flat[] =>
@@ -219,31 +258,33 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   }, [items, groups, collapsed]);
   const rowKeys = useMemo(() => flat.flatMap((f) => (f.kind === "row" ? [f.key] : [])), [flat]);
   const firstRow = flat.findIndex((f) => f.kind === "row");
-  const dated = flat.some((f) => f.kind === "row" && f.item.date !== undefined);
+  const marked = !!groups?.some((g) => g.leading);
+  const dated = (groups?.some((g) => g.date !== undefined) ?? false) || flat.some((f) => f.kind === "row" && f.item.date !== undefined);
+  const ended = (groups?.some((g) => g.end) ?? false) || flat.some((f) => f.kind === "row" && !!f.item.end);
   const acted = !narrow && flat.some((f) => f.kind === "row" && !!f.item.actions);
   const none = groups ? groups.every((g) => g.items.length === 0) : (items ?? []).length === 0;
   // An empty list on a page draws faint rows around its message; in a card it is the card's one row, and in a sheet or a dialog it stands alone.
   const ghosted = none && !!empty && !loading && !!ghost && !inset && !padded;
   const headable = !!headings && (!narrow || (phone && !!headings.phone));
   const headed = headable && (!none || ghosted);
-  const shape: RowShape = { ...(ghost || undefined), density, card: inset, narrow, two: density === "comfortable" || inset || narrow };
+  const shape: RowShape = {
+    ...(ghost || undefined),
+    density,
+    card: inset,
+    narrow,
+    two: density === "comfortable" || inset || narrow || (headings?.column !== undefined && !columned),
+  };
 
   const virtual = flat.length > virtualizeAbove;
   const coarse = useCoarsePointer();
   // A finger has no hover, so there the box always stands, in a column of its own and in place of the picture.
   const boxColumn = !!selectable && !(selectOnLeading && !coarse);
-  const estimateSize = (i: number) =>
-    flat[i]?.kind === "header"
-      ? i === 0
-        ? 36
-        : 52
-      : phone && !wrapSubtitle && !stackOnPhone
-        ? 56
-        : narrow || density === "comfortable"
-          ? 64
-          : density === "compact" && !coarse
-            ? 36
-            : 44;
+  const estimateSize = (i: number) => {
+    const f = flat[i];
+    if (f?.kind === "header") return f.group.leading ? (narrow ? 64 : 56) : i === 0 ? 36 : 52;
+    if (f && (f.item.column !== undefined || f.item.badges) && !columned && !narrow && density !== "comfortable") return 56;
+    return phone && !wrapSubtitle && !stackOnPhone ? 56 : narrow || density === "comfortable" ? 64 : density === "compact" && !coarse ? 36 : 44;
+  };
   const [rowsModule, retryRows] = useLazyModuleRetried(virtualRows, virtual);
   const VirtualRows = rowsModule?.VirtualRows;
   const scrollTo = useRef<((index: number) => void) | null>(null);
@@ -259,9 +300,14 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
       el.focus();
       clearOfBar(el, bar.current);
     };
-    const now = line();
-    if (now) reach(now);
-    else requestAnimationFrame(() => reach(line()));
+    // A long list draws the line only once it has scrolled there, which can take more than one frame.
+    let frames = 6;
+    const look = () => {
+      const now = line();
+      if (now) reach(now);
+      else if (frames-- > 0) requestAnimationFrame(look);
+    };
+    look();
   };
   // The line focus was last in. When an action takes that line out of the list (a key disabled
   // under Active, an item archived), focus would fall to the page, also when the row's menu or its
@@ -291,10 +337,10 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const columns = (["date", "actions"] as const).filter((c) => !narrow && (c === "date" ? dated : acted));
-    for (const c of ["date", "actions"] as const) if (!columns.includes(c)) el.style.removeProperty(`--k-list-${c}`);
+    const columns = (["date", "actions", "end"] as const).filter((c) => !narrow && { date: dated, actions: acted, end: ended }[c]);
+    for (const c of ["date", "actions", "end"] as const) if (!columns.includes(c)) el.style.removeProperty(`--k-list-${c}`);
     if (!columns.length) return;
-    const widest = { date: 0, actions: 0 };
+    const widest = { date: 0, actions: 0, end: 0 };
     const measure = () => {
       for (const c of columns) {
         for (const d of el.querySelectorAll<HTMLElement>(`[data-list-${c}]`)) widest[c] = Math.max(widest[c], d.getBoundingClientRect().width);
@@ -311,13 +357,17 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
       live = false;
       watch.disconnect();
     };
-  }, [flat, narrow, dated, acted]);
-  const hadVirtualRows = useRef(!!VirtualRows);
+  }, [flat, narrow, dated, acted, ended]);
+  // A list that grows past `virtualizeAbove`, or falls below it, as folding a group can do, is drawn anew: the line that had focus
+  // gets it back.
+  const drawn = virtual ? (VirtualRows ? "virtual" : "first") : "all";
+  const wasDrawn = useRef(drawn);
   useLayoutEffect(() => {
-    if (VirtualRows && !hadVirtualRows.current && active >= 0 && document.activeElement === document.body) {
-      root.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.focus();
-    }
-    hadVirtualRows.current = !!VirtualRows;
+    if (wasDrawn.current === drawn) return;
+    wasDrawn.current = drawn;
+    // Only what had focus until now: one that was left long ago would pull the page back to it.
+    const at = lastFocus.current ? flat.findIndex((f) => f.key === lastFocus.current?.key) : -1;
+    if (at >= 0 && document.activeElement === document.body) focusLine(at);
   });
   useLayoutEffect(() => {
     const el = root.current;
@@ -402,20 +452,35 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     const focused = document.activeElement;
     if (selecting && focused instanceof HTMLElement && root.current?.contains(focused)) clearOfBar(focused, bar.current);
   }, [selecting]);
+  const fold = (id: string) => {
+    const s = new Set(collapsed);
+    if (s.has(id)) s.delete(id);
+    else s.add(id);
+    setCollapsed(s);
+  };
   const render = (f: Flat, i: number) =>
-    f.kind === "header" ? (
+    f.kind === "header" && f.group.leading ? (
+      <MarkedHeader
+        key={f.key}
+        group={f.group}
+        collapsed={collapsed.has(f.group.id)}
+        onToggle={() => fold(f.group.id)}
+        narrow={narrow}
+        stacked={narrow || (headings?.column !== undefined && !columned)}
+        dated={dated && !narrow}
+        ended={ended}
+        index={i}
+        active={i === tabStop}
+        onFocus={() => setActive(i)}
+      />
+    ) : f.kind === "header" ? (
       <GroupHeader
         key={f.key}
         title={f.group.title}
         glyph={f.group.glyph}
         count={f.group.count === false ? undefined : (f.group.count ?? f.group.items.length)}
         collapsed={collapsed.has(f.group.id)}
-        onToggle={() => {
-          const s = new Set(collapsed);
-          if (s.has(f.group.id)) s.delete(f.group.id);
-          else s.add(f.group.id);
-          setCollapsed(s);
-        }}
+        onToggle={() => fold(f.group.id)}
         onAdd={f.group.onAdd}
         addLabel={f.group.addLabel}
         actions={f.group.actions}
@@ -440,10 +505,15 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         phone={phone && !stackOnPhone}
         dated={dated}
         acted={acted}
+        ended={ended}
+        columnWidth={columned ? columnWidth : undefined}
+        underMark={marked && !narrow}
         active={i === tabStop}
         selected={selected.has(f.item.id)}
         current={f.item.id === activeRowId}
         selectable={!!selectable}
+        fillSelected={fillSelected}
+        wrapTitle={wrapTitle && phone}
         selectOnLeading={selectOnLeading ? (coarse ? "instead" : "over") : undefined}
         selecting={selecting}
         onSelect={() => toggle(f.item.id)}
@@ -490,6 +560,8 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
               headings={phone ? { title: headings.title, meta: headings.phone } : headings}
               dated={!phone && (dated || (ghosted && ghost.date !== false))}
               acted={acted}
+              ended={ended || (ghosted && !!ghost.end)}
+              columnWidth={columned ? columnWidth : undefined}
               selectable={boxColumn}
             />
           )}
@@ -513,7 +585,10 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
               getScrollElement={() => scrollParent(root.current)}
               scrollTo={scrollTo}
               row={(i) => render(flat[i]!, i)}
-              measure={narrow || density === "comfortable"}
+              measure={
+                narrow || density === "comfortable" || (!columned && flat.some((f) => f.kind === "row" && (f.item.column !== undefined || !!f.item.badges)))
+              }
+              sizes={`${narrow} ${columned}`}
             />
           ) : virtual ? (
             <FirstRows count={flat.length} estimateSize={estimateSize} row={(i) => render(flat[i]!, i)} />
@@ -543,18 +618,22 @@ const Headed = createContext(false);
 
 // As wide as the widest row's actions, in every row and under no heading of its own.
 const ACTIONS_COLUMN = { minWidth: "var(--k-list-actions, 0px)" };
+const DATE_COLUMN = { minWidth: "max(112px, var(--k-list-date, 0px))" };
+const END_COLUMN = { minWidth: "max(96px, var(--k-list-end, 0px))" };
 
 interface HeadingsProps {
   headings: ListHeadings;
   dated: boolean;
   acted: boolean;
+  ended: boolean;
+  columnWidth: number | undefined;
   selectable: boolean;
 }
 
 // The line under it is a table's: strong, and on a phone as wide as the rows' own.
 const headLine = (card: boolean) => cn("flex h-36 items-center gap-12 rule-b", card ? "px-20" : "px-12 max-sm:mx-16 max-sm:px-0");
 
-function Headings({ headings, dated, acted, selectable }: HeadingsProps) {
+function Headings({ headings, dated, acted, ended, columnWidth, selectable }: HeadingsProps) {
   const card = useInset();
   const padded = useGutterPadded();
   return (
@@ -569,10 +648,20 @@ function Headings({ headings, dated, acted, selectable }: HeadingsProps) {
             {headings.meta}
           </span>
         )}
+        {columnWidth !== undefined && headings.column && (
+          <span role="columnheader" className="shrink-0 truncate" style={{ width: columnWidth }}>
+            {headings.column}
+          </span>
+        )}
         {acted && <span aria-hidden className="-ml-4 shrink-0" style={ACTIONS_COLUMN} />}
         {dated && (
-          <span role="columnheader" className="shrink-0 text-right whitespace-nowrap" style={{ minWidth: "max(112px, var(--k-list-date, 0px))" }}>
+          <span role="columnheader" className="shrink-0 text-right whitespace-nowrap" style={DATE_COLUMN}>
             {headings.date}
+          </span>
+        )}
+        {ended && (
+          <span role="columnheader" className="shrink-0 text-right whitespace-nowrap" style={END_COLUMN}>
+            {headings.end}
           </span>
         )}
       </div>
@@ -627,7 +716,14 @@ function LoadingRows({ shape, headed, grouped }: { shape: RowShape; headed: bool
       )}
       {grouped && (
         <div className={shape.card ? "bg-fill-1" : pageRow(padded)}>
-          <div className={cn("flex h-36 items-center", shape.card ? "px-20" : "px-12 max-sm:px-16")}>
+          <div
+            className={cn(
+              "flex items-center gap-12",
+              shape.marks ? cn("row-rule", shape.narrow ? "h-64 ps-40" : "h-56 ps-36") : "h-36",
+              shape.card ? "px-20" : !shape.marks && "px-12 max-sm:px-16",
+            )}
+          >
+            {shape.marks && <Skeleton className="size-24 shrink-0 rounded-avatar" />}
             <Bar w={96} />
           </div>
         </div>
@@ -671,6 +767,7 @@ function shapedRows({ density, card, narrow, two, ...shape }: RowShape, count: n
             !roomy && two && subtitle ? "h-56" : card && density === "default" ? "h-48" : KAESO_LIST_VARIANTS.density[density].classes,
           )}
         >
+          {shape.marks && !narrow && <span className="w-48 shrink-0" />}
           {shape.leading && block("leading", roomy ? "size-32 rounded-avatar" : "size-20 rounded-avatar")}
           <span className={cn("flex min-w-0", two ? "flex-col gap-8" : "items-center gap-12")}>
             <Bar ghost={ghost} w={TITLES[i % TITLES.length]! * (narrow ? 0.75 : 1)} />
@@ -681,6 +778,11 @@ function shapedRows({ density, card, narrow, two, ...shape }: RowShape, count: n
           {shape.date !== false && (
             <span className="flex shrink-0 justify-end" style={{ minWidth: narrow ? 0 : "max(112px, var(--k-list-date, 0px))" }}>
               <Bar ghost={ghost} w={56 + (i % 3) * 8} />
+            </span>
+          )}
+          {shape.end && (
+            <span className="flex shrink-0 justify-end" style={narrow ? undefined : END_COLUMN}>
+              {block("end", "h-16 w-28 rounded-pill")}
             </span>
           )}
         </div>
@@ -703,6 +805,12 @@ export interface ListRowProps {
   dated?: boolean | undefined;
   /** Whether a row of the list has actions, so that every row keeps their column. */
   acted?: boolean | undefined;
+  /** Whether a row or a group of the list has a control at its end, so that every row keeps the column. */
+  ended?: boolean | undefined;
+  /** The width of the column for `item.column`; without one it stands under the title. */
+  columnWidth?: number | undefined;
+  /** The groups' heads carry a mark: the row's text starts under their titles. */
+  underMark?: boolean | undefined;
   active?: boolean | undefined;
   selected?: boolean | undefined;
   /** Its detail is open beside the list. */
@@ -710,6 +818,8 @@ export interface ListRowProps {
   selectable?: boolean | undefined;
   /** The box takes the place of the row's picture: `over` it while it is wanted, or `instead` of it. */
   selectOnLeading?: "over" | "instead" | undefined;
+  fillSelected?: boolean | undefined;
+  wrapTitle?: boolean | undefined;
   selecting?: boolean | undefined;
   onSelect?: (() => void) | undefined;
   onOpen?: (() => void) | undefined;
@@ -731,11 +841,16 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     phone = false,
     dated = false,
     acted = false,
+    ended = false,
+    columnWidth,
+    underMark = false,
     active,
     selected,
     current,
     selectable,
     selectOnLeading,
+    fillSelected = true,
+    wrapTitle = false,
     selecting,
     onSelect,
     onOpen,
@@ -752,10 +867,34 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   const paired = narrow && !wrapSubtitle && (phone || density === "comfortable");
   const roomy = paired || (density === "comfortable" && !(narrow && wrapSubtitle));
   const lines = narrow && !roomy && !!(item.meta || item.date);
-  const stacked = (card || narrow || roomy) && !!item.subtitle;
+  // A row whose value is missing stays as high as the others, whose value stands under the title.
+  const off = !!item.disabled;
+  const crowded = columnWidth === undefined;
+  const under = item.column !== undefined && crowded;
+  const line = item.subtitle ?? (under ? item.column || undefined : undefined);
+  const second =
+    item.badges && crowded ? (
+      <span className="flex min-w-0 items-center gap-8">
+        {line && <span className="min-w-0 truncate">{line}</span>}
+        {/* A badge is higher than the line it stands on; the row isn't. */}
+        <span className={cn("flex shrink-0 items-center gap-8", line && "-my-2")}>{item.badges}</span>
+      </span>
+    ) : (
+      line
+    );
+  const stacked = (card || narrow || roomy || under || (crowded && !!item.badges)) && !!second;
+  const title =
+    typeof item.title === "string" ? (
+      <Text truncate weight="medium" tone={off ? "inherit" : "default"} className={cn("min-w-0 shrink", stacked && "max-w-full")}>
+        {item.title}
+      </Text>
+    ) : (
+      <span className={cn("min-w-0 font-medium", wrapTitle ? "line-clamp-2" : "truncate", off ? "text-inherit" : "text-fg", stacked && "max-w-full")}>
+        {item.title}
+      </span>
+    );
   const wraps = stacked && wrapSubtitle;
   const noted = !!item.note && !stacked && !lines;
-  const off = !!item.disabled;
   const picks = !!selecting && !!selectable;
   const opens = picks || !!onOpen;
   const leading = selectable && selectOnLeading === "instead" ? undefined : item.leading;
@@ -811,17 +950,18 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             ? "min-h-56 py-8"
             : density === "comfortable"
               ? KAESO_LIST_VARIANTS.density.comfortable.classes
-              : stacked || lines || wraps
+              : stacked || lines || wraps || under
                 ? "min-h-56 py-8"
                 : card && density === "default"
                   ? "h-48"
                   : KAESO_LIST_VARIANTS.density[density].classes,
-          rowTone(card, !!(selected || current), opens),
+          rowTone(card, !!((selected && fillSelected) || current), opens),
           "forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-solid",
           off && "pointer-events-none text-fg-disabled",
         )}
       >
         {!over && box}
+        {underMark && <span aria-hidden className="w-48 shrink-0" />}
         {depth === 1 && (
           <span aria-hidden className="relative -ml-4 h-full w-16 shrink-0 self-stretch">
             <span className={cn("absolute left-6 w-1 bg-line-strong forced-line", lastChild ? "top-0 h-1/2" : "inset-y-0")} />
@@ -870,15 +1010,18 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
                     : cn("flex min-w-0", !noted && "flex-1", !lines && "row-gives:min-w-1/3", stacked ? "flex-col items-start gap-2" : "items-baseline gap-8"),
                 )}
               >
-                {typeof item.title === "string" ? (
-                  <Text truncate weight="medium" tone={off ? "inherit" : "default"} className={cn("min-w-0 shrink", stacked && "max-w-full")}>
-                    {item.title}
-                  </Text>
+                {item.badges && !crowded ? (
+                  <span className="flex min-w-0 max-w-full items-center gap-12">
+                    {title}
+                    <span className={cn("flex shrink-0 items-center gap-8", off && "opacity-50")}>{item.badges}</span>
+                  </span>
                 ) : (
-                  <span className={cn("min-w-0 truncate font-medium", off ? "text-inherit" : "text-fg", stacked && "max-w-full")}>{item.title}</span>
+                  title
                 )}
-                {item.subtitle &&
-                  (stacked ? (
+                {second &&
+                  (stacked && item.badges && crowded ? (
+                    <span className={cn("flex min-w-0 max-w-full text-small", off ? "text-fg-disabled" : "text-fg-secondary")}>{second}</span>
+                  ) : stacked ? (
                     <TruncatedText
                       wrap={wraps}
                       className={cn(
@@ -887,7 +1030,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
                         lines && (item.actions || trailing) && "col-span-2",
                       )}
                     >
-                      {item.subtitle}
+                      {second}
                     </TruncatedText>
                   ) : keepSubtitle ? (
                     <span className={cn("min-w-min flex-1 basis-0 text-small whitespace-nowrap", off ? "text-fg-disabled" : "text-fg-secondary")}>
@@ -933,6 +1076,12 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
         {!lines && !paired && item.meta && (
           <span className={cn("flex shrink-0 items-center gap-6 row-gives:min-w-0 row-gives:shrink", off && "opacity-50")}>{item.meta}</span>
         )}
+        {columnWidth !== undefined && item.column !== undefined && (
+          <span className={cn("flex min-w-0 shrink-0", off && "opacity-50")} style={{ width: columnWidth }}>
+            {/* As wide as its longest value, so nothing is measured in every row; a value that may be longer still brings its own ellipsis. */}
+            <span className={cn("min-w-0 truncate text-small", off ? "text-fg-disabled" : "text-fg-secondary")}>{item.column}</span>
+          </span>
+        )}
         {/* Their own place beside the metadata, never over it: its badges explain themselves under the pointer. */}
         {!lines && !paired && (item.actions || acted) && (
           <span className={cn("flex shrink-0 justify-end", (item.meta || acted) && "-ml-4")} style={acted ? ACTIONS_COLUMN : undefined}>
@@ -949,12 +1098,19 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
         {!lines && !paired && (item.date || dated) && (
           <span
             className={cn("shrink-0 text-right text-small whitespace-nowrap", figures(item.date), off ? "text-fg-disabled" : "text-fg-secondary")}
-            style={{ minWidth: "max(112px, var(--k-list-date, 0px))" }}
+            style={DATE_COLUMN}
           >
             <span data-list-date="">{item.date}</span>
           </span>
         )}
         {!lines && trailing}
+        {(item.end || (ended && !narrow)) && (
+          <span className="flex shrink-0 justify-end" style={narrow ? undefined : END_COLUMN}>
+            <span data-list-end="" className="flex shrink-0 items-center">
+              {item.end}
+            </span>
+          </span>
+        )}
       </div>
     </div>
   );
@@ -1023,6 +1179,80 @@ export const GroupHeader = forwardRef<HTMLDivElement, GroupHeaderProps>(function
   );
 });
 GroupHeader.displayName = "GroupHeader";
+
+interface MarkedHeaderProps {
+  group: ListGroup;
+  collapsed: boolean;
+  onToggle: () => void;
+  narrow: boolean;
+  /** Its state stands under its title, as the rows' second line does. */
+  stacked: boolean;
+  dated: boolean;
+  ended: boolean;
+  index: number;
+  active: boolean;
+  onFocus: () => void;
+}
+
+// The button lies under the whole line, so the line folds wherever it is pressed but on what has a job of its own.
+function MarkedHeader({ group, collapsed, onToggle, narrow, stacked, dated, ended, index, active, onFocus }: MarkedHeaderProps) {
+  const card = useInset();
+  const padded = useGutterPadded();
+  const headed = useContext(Headed);
+  const title = useId();
+  const state = group.state && <span className="pointer-events-auto flex shrink-0 items-center gap-12 text-small">{group.state}</span>;
+  return (
+    <div role="row" aria-rowindex={index + (headed ? 2 : 1)} onFocus={onFocus} className={card ? cn("px-0", index > 0 && "hairline-t") : pageRow(padded)}>
+      <div
+        role="gridcell"
+        data-line-end=""
+        className={cn(
+          "relative flex items-center gap-12 text-body transition-control",
+          narrow ? "h-64" : "h-56",
+          card ? "px-20" : "px-12 row-rule max-sm:px-16",
+          rowTone(card, false, true),
+        )}
+      >
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          aria-labelledby={title}
+          data-index={index}
+          tabIndex={active ? 0 : -1}
+          onClick={onToggle}
+          className="absolute inset-0 cursor-pointer focus-ring-inset"
+        />
+        <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-12">
+          <span className="flex shrink-0 items-center gap-8">
+            <Icon icon={icons.chevronRight} size="sm" className={cn("collapse-turn text-fg-tertiary", !collapsed && "rotate-90")} />
+            {group.leading}
+          </span>
+          <span className={cn("flex min-w-0", stacked ? "flex-col items-start gap-2" : "items-baseline gap-12")}>
+            <span id={title} className="min-w-0 max-w-full truncate font-medium text-fg">
+              {group.title}
+            </span>
+            {state}
+          </span>
+        </span>
+        {dated && (
+          <span
+            className={cn("pointer-events-none relative shrink-0 text-right text-small whitespace-nowrap text-fg-secondary", figures(group.date))}
+            style={DATE_COLUMN}
+          >
+            <span data-list-date="">{group.date}</span>
+          </span>
+        )}
+        {ended && (
+          <span className="pointer-events-none relative flex shrink-0 justify-end" style={narrow ? undefined : END_COLUMN}>
+            <span data-list-end="" className="pointer-events-auto flex shrink-0 items-center">
+              {group.end}
+            </span>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export interface SelectionBarProps {
   count: number;

@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Badge, Button, DataTable, DialogScope, Empty, Link, List, Status, Text, col, icons, type ListItemData } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
-import type { McpServerView, ProjectView } from "~/api/generated/types";
+import type { McpServerView } from "~/api/generated/types";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -12,7 +12,11 @@ import { useOrgRights } from "~/auth/session";
 import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { AddServerDialog } from "~/kaeso/mcp-server-dialog";
-import { connectionWord, hostOf, statusWord, type Word } from "~/kaeso/mcp-servers";
+import { hostOf, serverWord, type Word } from "~/kaeso/mcp-servers";
+import { namesOf, usingServer } from "~/kaeso/server-projects";
+import { toReview } from "~/kaeso/server-state";
+import { withUnseen } from "~/kaeso/unseen";
+import { ServerMark } from "~/kaeso/tool-facts";
 import { usePageCreateAction } from "~/shell/create-action";
 import { OrgHeader } from "~/shell/org-header";
 import { usePhone } from "~/shell/use-phone";
@@ -35,33 +39,27 @@ export function signInToast(result: SignInResult, server: string | undefined) {
   else toast.error(t("orgHome.mcp.signInFailed", "The sign-in to {name} didn't finish; try again.", { name }));
 }
 
-const projectNames = (s: McpServerView, projects: ProjectView[]) =>
-  s.projects.map((id) => projects.find((p) => p.id === id)?.name ?? id).join(t("orgHome.listSeparator", ", "));
-
 function phoneRow(s: McpServerView): ListItemData {
-  const connection = connectionWord(s);
-  const checked = statusWord(s.status);
+  const word = serverWord(s);
   return {
     id: s.id,
     textValue: s.name,
-    title: s.name,
+    leading: <ServerMark name={s.name} size={32} />,
+    title: (
+      <Text truncate variant="touch" weight="medium">
+        {s.name}
+      </Text>
+    ),
     subtitle: hostOf(s.url),
     meta: (
       <>
-        {s.tools.changed > 0 && <Badge tone="warning">{t("orgHome.mcp.changedCount", "{count} changed", { count: s.tools.changed })}</Badge>}
-        <Status tone={connection.tone} size="sm">
-          {connection.label}
+        {s.tools.changed > 0 && <Badge tone="warning">{toReview(s.tools.changed)}</Badge>}
+        <Status tone={word.tone} size="sm">
+          {word.label}
         </Status>
       </>
     ),
-    date:
-      s.status === "ok" ? (
-        t("orgHome.mcp.toolCount", "{count, plural, one {# tool} other {# tools}}", { count: s.tools.total })
-      ) : (
-        <Status tone={checked.tone} size="sm">
-          {checked.label}
-        </Status>
-      ),
+    date: t("orgHome.mcp.toolCount", "{count, plural, one {# tool} other {# tools}}", { count: s.tools.total }),
   };
 }
 
@@ -72,11 +70,11 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
   const canView = rights.has("mcp_servers.view");
   const canManage = rights.has("mcp_servers.manage");
   const servers = useQuery({ ...mcpServersQuery(org), enabled: canView });
-  const projects = useQuery({ ...orgProjectsQuery(org), enabled: canView });
+  const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: canView });
   const phone = usePhone();
   const [adding, setAdding] = useState(!!search.add);
   const list = useMemo(() => servers.data ?? [], [servers.data]);
-  const all = useMemo(() => projects.data ?? [], [projects.data]);
+  const all = projects.data;
   const addLabel = t("orgHome.mcp.add", "Add server");
   usePageCreateAction(canView && canManage ? { label: addLabel, run: () => setAdding(true) } : null);
 
@@ -97,21 +95,24 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           { id: "server", header: t("orgHome.mcp.server", "Server"), size: 240, minWidth: 160, priority: 1, grow: true },
           (s: McpServerView) => s,
           (s: McpServerView) => (
-            <span className="flex min-w-0 flex-col">
-              <Text weight="medium" truncate>
-                {s.name}
-              </Text>
-              <Text variant="small" tone="secondary" truncate>
-                {hostOf(s.url)}
-              </Text>
+            <span className="flex min-w-0 items-center gap-12">
+              <ServerMark name={s.name} size={32} />
+              <span className="flex min-w-0 flex-col">
+                <Text weight="medium" truncate>
+                  {s.name}
+                </Text>
+                <Text variant="small" tone="secondary" truncate>
+                  {hostOf(s.url)}
+                </Text>
+              </span>
             </span>
           ),
         ),
         col.custom(
-          { id: "handle", header: t("orgHome.mcp.handle", "Handle"), size: 160, priority: 2 },
+          { id: "handle", header: t("orgHome.mcp.handle", "Handle"), size: 144, priority: 3 },
           (s: McpServerView) => s.handle,
           (handle: string) => (
-            <Text variant="small" mono truncate>
+            <Text variant="small" tone="secondary" mono truncate>
               {handle}
             </Text>
           ),
@@ -126,62 +127,52 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
               208,
               columnWidth(
                 t("orgHome.mcp.connection", "Connection"),
-                list.map((s) => connectionWord(s).label),
+                list.map((s) => serverWord(s).label),
                 { min: 112, max: 208 },
               ) + 16,
             ),
             priority: 1,
           },
-          (s: McpServerView) => connectionWord(s),
-          (word: Word) => (
-            <Status tone={word.tone} size="sm">
+          (s: McpServerView) => ({ ...serverWord(s), why: s.last_error }),
+          (word: Word & { why?: string | null | undefined }) => (
+            <Status tone={word.tone} size="sm" hint={word.tone === "neutral" ? undefined : word.why && withUnseen(word.why)}>
               {word.label}
             </Status>
           ),
         ),
         col.custom(
-          { id: "tools", header: t("orgHome.mcp.tools", "Tools"), size: 136, priority: 2 },
+          { id: "tools", header: t("orgHome.mcp.tools", "Tools"), size: list.some((s) => s.tools.changed > 0) ? 168 : 80, priority: 2 },
           (s: McpServerView) => s.tools,
           (tools: McpServerView["tools"]) => (
             <span className="flex items-center gap-8">
-              <Text variant="small" tone={tools.total ? "default" : "tertiary"}>
-                {tools.total}
-              </Text>
-              {tools.changed > 0 && <Badge tone="warning">{t("orgHome.mcp.changedCount", "{count} changed", { count: tools.changed })}</Badge>}
+              <span className="flex w-24 justify-end">
+                <Text variant="small" tabular tone={tools.total ? "default" : "tertiary"}>
+                  {tools.total}
+                </Text>
+              </span>
+              {tools.changed > 0 && <Badge tone="warning">{toReview(tools.changed)}</Badge>}
             </span>
           ),
         ),
         col.custom(
-          { id: "projects", header: t("common.projects", "Projects"), size: 208, minWidth: 184, priority: 3, grow: true },
-          (s: McpServerView) => s,
-          (s: McpServerView) =>
-            s.projects.length ? (
-              <Text variant="small" tone="secondary" truncate>
-                {projectNames(s, all)}
-              </Text>
-            ) : (
-              <Text variant="small" tone="tertiary">
-                {t("orgHome.noProject", "No project")}
+          { id: "projects", header: t("common.projects", "Projects"), size: 200, minWidth: 160, priority: 2, grow: true },
+          // Until the names are there nothing is said: a count of projects one can't see would be wrong.
+          (s: McpServerView) => all && (namesOf(usingServer(s, all)) ?? null),
+          (names: string | null | undefined) =>
+            names === undefined ? null : (
+              <Text variant="small" tone={names ? "secondary" : "tertiary"} truncate>
+                {names ?? t("orgHome.noProject", "No project")}
               </Text>
             ),
         ),
         col.custom(
-          { id: "checked", header: t("orgHome.mcp.checked", "Checked"), size: 168, priority: 2 },
-          (s: McpServerView) => s,
-          (s: McpServerView) => {
-            const word = statusWord(s.status);
-            if (s.status === "ok" && s.last_checked_at)
-              return (
-                <Text variant="small" tone="secondary">
-                  {formatRelative(s.last_checked_at)}
-                </Text>
-              );
-            return (
-              <Status tone={word.tone} size="sm" hint={s.last_error}>
-                {word.label}
-              </Status>
-            );
-          },
+          { id: "checked", header: t("orgHome.mcp.checked", "Checked"), size: 136, priority: 3 },
+          (s: McpServerView) => s.last_checked_at,
+          (at: string | null | undefined) => (
+            <Text variant="small" tone={at ? "secondary" : "tertiary"}>
+              {at ? formatRelative(at) : t("common.never", "Never")}
+            </Text>
+          ),
         ),
       ].map((c) => ({ ...c, enableSorting: false })),
     [all, list],

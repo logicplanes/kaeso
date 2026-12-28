@@ -1,7 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Badge,
   Banner,
   Button,
   Checkbox,
@@ -30,9 +29,13 @@ import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
 import { useAskIf, useEdited } from "~/kaeso/unsaved";
 import { toast } from "~/shell/toast";
+import { usePhone } from "~/shell/use-phone";
 import { HeaderFields } from "./mcp-header-fields";
 import { HANDLE, MAX_HANDLE, toolPrefix, connectionWord, fatalProblem, hint, hostOf, problemText, serverInfoText, signInLabel } from "./mcp-servers";
 import { useMcpSignIn } from "./mcp-sign-in";
+import { DestructiveBadge, isDestructive, ToolTitle } from "./tool-facts";
+import { whatItDoes } from "./tool-text";
+import { withUnseen } from "./unseen";
 
 type DialogStep = ComponentProps<typeof StepDialog>["steps"][number];
 type Method = "none" | "header" | "oauth";
@@ -42,11 +45,12 @@ type Choice = { name: string; title?: string | null | undefined; description?: s
 const nameFrom = (probe: McpServerProbeView): string => {
   const info = probe.server_info as Record<string, unknown> | null | undefined;
   const named = typeof info?.title === "string" ? info.title : typeof info?.name === "string" ? info.name : null;
-  return (named ?? hostOf(probe.url).replace(/^mcp\./, "")).slice(0, 100);
+  return withUnseen(named ?? hostOf(probe.url).replace(/^mcp\./, "")).slice(0, 100);
 };
 
 export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; open: boolean; onClose: () => void; onAdded: (s: McpServerView) => void }) {
   const projects = useQuery(orgProjectsQuery(org));
+  const phone = usePhone();
   const [url, setUrl] = useState("");
   const [probe, setProbe] = useState<{ url: string; view: McpServerProbeView } | null>(null);
   const [name, setName] = useState("");
@@ -382,17 +386,25 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
         ) : (
           <List
             aria-label={t("orgHome.mcp.tools", "Tools")}
+            wrapTitle
             selectable
             selectionBar={false}
+            fillSelected={false}
             selected={selected}
             onSelectedChange={setChosen}
             empty={<Text tone="secondary">{t("orgHome.mcp.noToolsListed", "The server lists no tools.")}</Text>}
             items={choices.map((c) => ({
               id: c.name,
               textValue: c.name,
-              title: <Text mono>{c.name}</Text>,
-              subtitle: c.title || c.description || undefined,
-              ...(hint(c.annotations, "destructiveHint") ? { meta: <Badge tone="warning">{t("orgHome.mcp.destructive", "Destructive")}</Badge> } : {}),
+              title: <ToolTitle does={whatItDoes(c)} name={withUnseen(c.name)} phone={phone} />,
+              badges: isDestructive(c.annotations) ? <DestructiveBadge annotations={c.annotations} /> : undefined,
+              column: whatItDoes(c) ? (
+                <Text mono variant="small" tone="secondary">
+                  {withUnseen(c.name)}
+                </Text>
+              ) : (
+                ""
+              ),
             }))}
           />
         )}
