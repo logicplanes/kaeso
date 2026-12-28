@@ -947,6 +947,15 @@ const messages = (): Rule[] => [
   rule("errors.customProvider.listingKeyRefused", (v) =>
     t("errors.customProvider.listingKeyRefused", "The custom provider `{provider}` refused this project's key; check it under Providers.", v),
   ),
+  rule("errors.customProvider.listingAsksForKey", (v) =>
+    t("errors.customProvider.listingAsksForKey", "The custom provider `{provider}` asks for a key; set how it signs in under Providers.", v),
+  ),
+  rule("errors.customProvider.listingNotAllowed", (v) =>
+    t("errors.customProvider.listingNotAllowed", "The custom provider `{provider}` doesn't let this project's key list models; type the model id.", v),
+  ),
+  rule("errors.customProvider.listingBilling", (v) =>
+    t("errors.customProvider.listingBilling", "The custom provider `{provider}` did not list its models for billing reasons; check its account.", v),
+  ),
   rule("errors.customProvider.noListing", (v) =>
     t("errors.customProvider.noListing", "The custom provider `{provider}` has no model listing; type the model id instead.", v),
   ),
@@ -1839,6 +1848,27 @@ const messages = (): Rule[] => [
     t(
       "errors.modelApi.customKeyRefused",
       "The custom provider `{provider}` refused this project's key; ask an organization admin to check it under Providers.",
+      v,
+    ),
+  ),
+  rule("errors.modelApi.customNotAllowed", (v) =>
+    t(
+      "errors.modelApi.customNotAllowed",
+      "The custom provider `{provider}` doesn't allow this request with this project's key, for example for this model, plan or region; ask an organization admin to check it under Providers.",
+      v,
+    ),
+  ),
+  rule("errors.modelApi.customNotAllowedKeyless", (v) =>
+    t(
+      "errors.modelApi.customNotAllowedKeyless",
+      "The custom provider `{provider}` doesn't allow this request, for example for this model or without a key; an organization admin sets how it signs in under Providers.",
+      v,
+    ),
+  ),
+  rule("errors.modelApi.customBilling", (v) =>
+    t(
+      "errors.modelApi.customBilling",
+      "The custom provider `{provider}` refused this request for billing or quota reasons; ask an organization admin to check the account there.",
       v,
     ),
   ),

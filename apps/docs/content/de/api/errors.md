@@ -467,6 +467,9 @@ Ein [eigener Anbieter](../console/custom-providers.md) erhält Meldungen, die ih
 | Seine Adresse ist nicht erlaubt | 502 | „The custom provider `…` is at an address this install does not allow; ask its operator.“ |
 | Er hat den Schlüssel des Projekts abgelehnt | 502 | „The custom provider `…` refused this project's key; ask an organization admin to check it under Providers.“ |
 | Er will einen Schlüssel, nimmt in Kaeso aber keinen | 502 | „The custom provider `…` asks for a key; an organization admin sets how it signs in under Providers.“ |
+| Er erlaubt die Anfrage mit dem Schlüssel des Projekts nicht | 502 | „The custom provider `…` doesn't allow this request with this project's key, for example for this model, plan or region; ask an organization admin to check it under Providers.“ |
+| Er erlaubt die Anfrage nicht und nimmt in Kaeso keinen Schlüssel | 502 | „The custom provider `…` doesn't allow this request, for example for this model or without a key; an organization admin sets how it signs in under Providers.“ |
+| Das Konto dort hat kein Guthaben oder Kontingent mehr | 502 | „The custom provider `…` refused this request for billing or quota reasons; ask an organization admin to check the account there.“ |
 | Seine Antwort ist nicht in seinem Format | 502 | „The custom provider `…` answered in a form `…` cannot read; check its API format.“ |
 
 Antwortet der Anbieter mit einem Fehler in seinem Format, erhält Ihre App diesen Fehler wie bei jedem Anbieter. Das Anfrageprotokoll behält, was der Anbieter gesagt hat.

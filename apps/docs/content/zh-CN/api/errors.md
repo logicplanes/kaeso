@@ -467,6 +467,9 @@ OpenAI 和 Anthropic 的 SDK，以及基于它们构建的编程智能体，会�
 | 它的地址不被允许 | 502 | “The custom provider `…` is at an address this install does not allow; ask its operator.” |
 | 它拒绝了项目的密钥 | 502 | “The custom provider `…` refused this project's key; ask an organization admin to check it under Providers.” |
 | 它需要密钥，但在 Kaeso 中设为不使用密钥 | 502 | “The custom provider `…` asks for a key; an organization admin sets how it signs in under Providers.” |
+| 它不允许用项目的密钥发出该请求 | 502 | “The custom provider `…` doesn't allow this request with this project's key, for example for this model, plan or region; ask an organization admin to check it under Providers.” |
+| 它不允许该请求，且在 Kaeso 中设为不使用密钥 | 502 | “The custom provider `…` doesn't allow this request, for example for this model or without a key; an organization admin sets how it signs in under Providers.” |
+| 该服务商处的账户已无余额或配额 | 502 | “The custom provider `…` refused this request for billing or quota reasons; ask an organization admin to check the account there.” |
 | 它的回复不符合其格式 | 502 | “The custom provider `…` answered in a form `…` cannot read; check its API format.” |
 
 当服务商以其格式返回错误时，您的应用会像对待任何服务商一样收到该错误。请求日志保留服务商的原话。

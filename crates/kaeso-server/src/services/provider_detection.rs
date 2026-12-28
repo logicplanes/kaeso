@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -161,6 +162,54 @@ fn detected(models: Vec<ModelInfo>) -> Vec<DetectedModel> {
     out
 }
 
+// Gateways of the new-api family say in their OpenAI-style listing which formats each model
+// takes; the one in Anthropic's form can't, and names every model.
+// https://github.com/QuantumNous/new-api/blob/main/controller/model.go
+const FORMATS: &str = "supported_endpoint_types";
+
+// Whether, by the server's own word, Messages can't be the one format for the models it `lists`
+// in Anthropic's form while Chat Completions can. new-api writes `openai` for models that generate
+// no text too; its image models say so beside it, its embeddings models only by their id.
+fn needs_chat(models: &[ModelInfo], listed: &[ModelInfo]) -> bool {
+    let listed: HashSet<&str> = listed.iter().map(|m| m.id.as_str()).collect();
+    let (mut only_chat, mut only_messages) = (false, false);
+    for m in models {
+        if !listed.contains(m.id.as_str()) || m.id.to_lowercase().contains("embed") {
+            continue;
+        }
+        let Some(formats) = m
+            .extras
+            .fields
+            .get(FORMATS)
+            .and_then(|raw| serde_json::from_str::<Vec<String>>(raw.get()).ok())
+        else {
+            continue;
+        };
+        let takes = |format: &str| formats.iter().any(|f| f == format);
+        if takes("image-generation") {
+            continue;
+        }
+        match (takes("openai"), takes("anthropic")) {
+            (true, false) => only_chat = true,
+            (false, true) => only_messages = true,
+            _ => {}
+        }
+    }
+    only_chat && !only_messages
+}
+
+fn fill_limits(models: &mut [DetectedModel], other: Vec<ModelInfo>) {
+    let named = detected(other);
+    for m in models {
+        if let Ok(at) = named.binary_search_by(|n| n.id.cmp(&m.id))
+            && let Some(n) = named.get(at)
+        {
+            m.context_limit = m.context_limit.or(n.context_limit);
+            m.output_limit = m.output_limit.or(n.output_limit);
+        }
+    }
+}
+
 struct Prober<'a> {
     state: &'a AppState,
     base_url: &'a Url,
@@ -234,6 +283,19 @@ impl Prober<'_> {
         self.listed(auth, &mut query, status, &headers, &body)
             .await
             .map(|listing| (listing, server))
+    }
+
+    // The listing without Anthropic's headers, from a server that then writes it in OpenAI's form.
+    async fn openai_listing(&self, auth: CustomAuth) -> Option<Vec<ModelInfo>> {
+        let (status, headers, body) = self
+            .page(auth, DialectId::OpenAiChat, &ModelsQuery::default())
+            .await
+            .ok()?;
+        let decoded = |dialect| dispatch::decode_models(dialect, status, &headers, &body).ok();
+        if decoded(DialectId::AnthropicMessages).is_some_and(|l| !l.models.is_empty()) {
+            return None;
+        }
+        decoded(DialectId::OpenAiChat).map(|l| l.models)
     }
 
     async fn listed(
@@ -451,7 +513,19 @@ async fn settings(
     let Some((mut auth, listing, header)) = listed else {
         return Err(refusal);
     };
-    if fixed.auth.is_none()
+    let (other, only_chat) = match &listing {
+        Listing::Anthropic(listed) => {
+            let other = prober.openai_listing(auth).await;
+            let only_chat = other.as_deref().is_some_and(|m| needs_chat(m, listed));
+            (other, only_chat)
+        }
+        _ => (None, false),
+    };
+    let chat = fixed.generation.is_none()
+        && only_chat
+        && prober.offers(auth, CHAT_COMPLETIONS_PATH).await?;
+    if !chat
+        && fixed.auth.is_none()
         && auth == CustomAuth::Bearer
         && matches!(listing, Listing::Anthropic(_))
         && matches!(
@@ -481,12 +555,16 @@ async fn settings(
         listing => {
             let g = match fixed.generation {
                 Some(g) => g,
+                None if chat => DialectId::OpenAiChat,
                 None => prober.generation(auth, &listing).await?,
             };
-            let models = match listing {
+            let mut models = match listing {
                 Listing::Anthropic(m) | Listing::OpenAi(m) => Some(detected(m)),
                 Listing::Missing | Listing::Refused => None,
             };
+            if let (Some(models), Some(other)) = (&mut models, other) {
+                fill_limits(models, other);
+            }
             (auth, g, models)
         }
     };

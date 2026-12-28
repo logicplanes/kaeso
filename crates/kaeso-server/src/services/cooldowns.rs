@@ -51,6 +51,9 @@ pub struct Held {
     // long again, so the next hit in a row finds it and holds longer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backoff_ms: Option<u64>,
+    // The account is out of credit or quota, which its free models don't need.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub credit: bool,
 }
 
 impl Held {
@@ -76,6 +79,8 @@ enum Scope {
     Provider(String),
     /// One provider key of the project's pool.
     Key(Uuid),
+    /// One provider key of the pool, for one free model that reached its own limit.
+    KeyModel(Uuid, Uuid),
 }
 
 type Key = (Uuid, Scope);
@@ -99,12 +104,23 @@ fn valkey_key(valkey: &Valkey, (project, scope): &Key) -> String {
         Scope::Model(model) => valkey.key(&format!("cooldown:{project}:m:{model}")),
         Scope::Provider(provider) => valkey.key(&format!("cooldown:{project}:p:{provider}")),
         Scope::Key(key) => valkey.key(&format!("cooldown:{project}:k:{key}")),
+        Scope::KeyModel(key, model) => valkey.key(&format!("cooldown:{project}:k:{key}:m:{model}")),
     }
 }
 
-fn longest<'a>(found: impl Iterator<Item = &'a Held>, now: OffsetDateTime) -> Option<Held> {
-    found
-        .filter(|h| h.until > now)
+// What holds a step: its model's record or its provider's, whichever lasts longer. An empty
+// account holds only the models that cost something.
+fn holding(
+    provider: Option<&Held>,
+    model: Option<&Held>,
+    now: OffsetDateTime,
+    free: impl FnOnce() -> bool,
+) -> Option<Held> {
+    let lasts = |h: &&Held| h.until > now;
+    let provider = provider.filter(lasts).filter(|h| !(h.credit && free()));
+    provider
+        .into_iter()
+        .chain(model.filter(lasts))
         .max_by_key(|h| h.until)
         .cloned()
 }
@@ -134,19 +150,28 @@ impl Memory {
         }
     }
 
-    pub fn held(&self, step: &Step<'_>, now: OffsetDateTime) -> Option<Held> {
-        let map = self.lock();
-        longest(step.keys().iter().filter_map(|k| map.get(k)), now)
+    pub fn held(
+        &self,
+        step: &Step<'_>,
+        now: OffsetDateTime,
+        free: impl FnOnce() -> bool,
+    ) -> Option<Held> {
+        let (provider, model) = {
+            let map = self.lock();
+            let [provider, model] = step.keys().map(|k| map.get(&k).cloned());
+            (provider, model)
+        };
+        holding(provider.as_ref(), model.as_ref(), now, free)
     }
 
     fn get(&self, key: &Key) -> Option<Held> {
         self.lock().get(key).cloned()
     }
 
-    pub fn release(&self, step: &Step<'_>) {
+    fn release(&self, keys: &[Key]) {
         let mut map = self.lock();
-        for key in step.keys() {
-            map.remove(&key);
+        for key in keys {
+            map.remove(key);
         }
     }
 
@@ -182,8 +207,14 @@ impl Lookup {
         self.found.insert(step.key(reach), held);
     }
 
-    pub fn held(&self, step: &Step<'_>, now: OffsetDateTime) -> Option<Held> {
-        longest(step.keys().iter().filter_map(|k| self.found.get(k)), now)
+    pub fn held(
+        &self,
+        step: &Step<'_>,
+        now: OffsetDateTime,
+        free: impl FnOnce() -> bool,
+    ) -> Option<Held> {
+        let [provider, model] = step.keys().map(|k| self.found.get(&k));
+        holding(provider, model, now, free)
     }
 
     // A plan limit's record outlives its hold to lengthen the next one, so a step with any
@@ -294,16 +325,21 @@ impl Cooldowns {
         }
     }
 
-    /// Holds one provider key of a project's pool, so its requests draw the pool's other keys.
+    /// Holds one provider key of a project's pool, so its requests draw the pool's other keys;
+    /// with `only`, the requests for that model.
     pub async fn hold_key(
         &self,
         valkey: &Valkey,
         project: Uuid,
         key: Uuid,
+        only: Option<Uuid>,
         held: Held,
         now: OffsetDateTime,
     ) {
-        let at = (project, Scope::Key(key));
+        let at = match only {
+            Some(model) => (project, Scope::KeyModel(key, model)),
+            None => (project, Scope::Key(key)),
+        };
         self.memory.hold_at(at.clone(), held.clone(), now);
         let left = (held.until - now).whole_milliseconds();
         let (Ok(px), Ok(value)) = (u64::try_from(left), serde_json::to_string(&held)) else {
@@ -322,33 +358,43 @@ impl Cooldowns {
         }
     }
 
-    /// Which of a pool's keys are held, in the order given.
+    /// Which of a pool's keys are held for a model, in the order given.
     pub async fn held_keys(
         &self,
         valkey: &Valkey,
         project: Uuid,
         keys: &[Uuid],
+        model: Uuid,
         now: OffsetDateTime,
+        free: impl Fn() -> bool,
     ) -> Vec<bool> {
-        let at: Vec<Key> = keys.iter().map(|k| (project, Scope::Key(*k))).collect();
+        let at: Vec<Key> = keys
+            .iter()
+            .flat_map(|k| [Scope::Key(*k), Scope::KeyModel(*k, model)])
+            .map(|scope| (project, scope))
+            .collect();
         let names: Vec<String> = at.iter().map(|k| valkey_key(valkey, k)).collect();
         let mut conn = valkey.conn();
         let read: Result<Vec<Option<String>>, redis::RedisError> =
             redis::cmd("MGET").arg(&names).query_async(&mut conn).await;
-        match read {
+        let found: Vec<Option<Held>> = match read {
             Ok(values) => values
                 .into_iter()
-                .map(|v| {
-                    v.and_then(|v| serde_json::from_str::<Held>(&v).ok())
-                        .is_some_and(|h| h.until > now)
-                })
+                .map(|v| v.and_then(|v| serde_json::from_str::<Held>(&v).ok()))
                 .collect(),
             Err(e) => {
                 tracing::warn!(error = %e, "cannot read held provider keys from Valkey; using this gateway's own");
-                let found = self.memory.snapshot(&at, now);
-                at.iter().map(|k| found.contains_key(k)).collect()
+                let mut found = self.memory.snapshot(&at, now);
+                at.iter().map(|k| found.remove(k)).collect()
             }
-        }
+        };
+        found
+            .chunks(2)
+            .map(|held| {
+                let [key, model] = [0, 1].map(|i| held.get(i).and_then(Option::as_ref));
+                holding(key, model, now, &free).is_some()
+            })
+            .collect()
     }
 
     /// How long a reached plan limit holds the account: the wait the provider states, or the
@@ -382,12 +428,30 @@ impl Cooldowns {
 
     // A route that read the step's keys before its first step and found no record sends no DEL;
     // a hold another request sets after that read is newer than this answer and lasts until it lapses.
-    pub async fn release(&self, valkey: &Valkey, step: &Step<'_>, seen: &Lookup) {
-        self.memory.release(step);
+    pub async fn release(
+        &self,
+        valkey: &Valkey,
+        step: &Step<'_>,
+        seen: &Lookup,
+        now: OffsetDateTime,
+        free: impl FnOnce() -> bool,
+    ) {
+        let [provider, model] = step.keys();
+        // The answer of a free model doesn't say that the account has credit again. A route of one
+        // step asks nothing about its provider, so there only this gateway's own memory tells.
+        let credit = |h: Option<&Held>| h.is_some_and(|h| h.credit && h.until > now);
+        let keeps =
+            credit(seen.found.get(&provider)) || credit(self.memory.get(&provider).as_ref());
+        let keys = if keeps && free() {
+            vec![model]
+        } else {
+            vec![provider, model]
+        };
+        self.memory.release(&keys);
         if !seen.may_hold(step) {
             return;
         }
-        let names: Vec<String> = step.keys().iter().map(|k| valkey_key(valkey, k)).collect();
+        let names: Vec<String> = keys.iter().map(|k| valkey_key(valkey, k)).collect();
         let mut conn = valkey.conn();
         let deleted: Result<(), redis::RedisError> =
             redis::cmd("DEL").arg(&names).query_async(&mut conn).await;
@@ -462,6 +526,7 @@ mod tests {
             reason: Reason::Limited,
             status: 402,
             error_kind: "billing".into(),
+            credit: false,
             error_message: "Your credit balance is too low.".into(),
             backoff_ms: None,
         }
@@ -477,13 +542,41 @@ mod tests {
         let m = Memory::default();
         let (reach, long) = provider(ErrorKind::Billing).unwrap();
         m.hold(&at(FABLE), reach, held(now + long), now);
-        assert_eq!(m.held(&at(OPUS), now).unwrap().status, 402);
+        assert_eq!(m.held(&at(OPUS), now, || false).unwrap().status, 402);
         let other = Step {
             provider: "openai",
             ..at(OPUS)
         };
-        assert_eq!(m.held(&other, now), None);
-        assert_eq!(m.held(&at(OPUS), now + long), None);
+        assert_eq!(m.held(&other, now, || false), None);
+        assert_eq!(m.held(&at(OPUS), now + long, || false), None);
+    }
+
+    #[test]
+    fn an_empty_balance_holds_only_what_costs_and_any_other_refusal_free_models_too() {
+        let now = OffsetDateTime::UNIX_EPOCH;
+        let m = Memory::default();
+        let empty = Held {
+            credit: true,
+            ..held(now + ACCOUNT)
+        };
+        m.hold(&at(FABLE), Reach::Provider, empty.clone(), now);
+        assert!(m.held(&at(OPUS), now, || false).is_some());
+        assert_eq!(m.held(&at(OPUS), now, || true), None);
+        m.hold(&at(OPUS), Reach::Model, held(now + MODEL), now);
+        assert!(
+            m.held(&at(OPUS), now, || true).is_some(),
+            "a free model's own hold stands"
+        );
+        m.hold(&at(FABLE), Reach::Provider, held(now + ACCOUNT), now);
+        assert!(m.held(&at(FABLE), now, || true).is_some());
+        let written = serde_json::to_string(&empty).unwrap();
+        assert_eq!(serde_json::from_str::<Held>(&written).unwrap(), empty);
+        assert!(
+            !serde_json::to_string(&held(now))
+                .unwrap()
+                .contains("\"credit\":"),
+            "gateways from before read the record as they did"
+        );
     }
 
     #[test]
@@ -491,10 +584,10 @@ mod tests {
         let now = OffsetDateTime::UNIX_EPOCH;
         let m = Memory::default();
         m.hold(&at(FABLE), Reach::Model, held(now + MODEL), now);
-        assert!(m.held(&at(FABLE), now).is_some());
-        assert_eq!(m.held(&at(OPUS), now), None);
-        m.release(&at(FABLE));
-        assert_eq!(m.held(&at(FABLE), now), None);
+        assert!(m.held(&at(FABLE), now, || false).is_some());
+        assert_eq!(m.held(&at(OPUS), now, || false), None);
+        m.release(&at(FABLE).keys());
+        assert_eq!(m.held(&at(FABLE), now, || false), None);
     }
 
     #[test]
@@ -542,12 +635,15 @@ mod tests {
             .memory()
             .hold(&at(FABLE), Reach::Model, held(now + MODEL), now);
         let alone = cooldowns.lookup(&unreachable, &[at(FABLE)], now).await;
-        assert_eq!(alone.held(&at(FABLE), now), None);
+        assert_eq!(alone.held(&at(FABLE), now, || false), None);
         let both = cooldowns
             .lookup(&unreachable, &[at(FABLE), at(OPUS)], now)
             .await;
-        assert_eq!(both.held(&at(FABLE), now).map(|h| h.status), Some(402));
-        assert_eq!(both.held(&at(OPUS), now), None);
+        assert_eq!(
+            both.held(&at(FABLE), now, || false).map(|h| h.status),
+            Some(402)
+        );
+        assert_eq!(both.held(&at(OPUS), now, || false), None);
         assert!(
             both.may_hold(&at(OPUS)),
             "Valkey gave no answer, so its record may be there"
@@ -600,7 +696,7 @@ mod tests {
         }
         let later = now + MODEL;
         m.hold(&at(FABLE), Reach::Model, held(later + MODEL), later);
-        assert!(m.held(&at(FABLE), later).is_some());
+        assert!(m.held(&at(FABLE), later, || false).is_some());
     }
 
     #[test]

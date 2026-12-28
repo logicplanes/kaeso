@@ -5187,3 +5187,38 @@ fn empty_modality_lists_from_kpmr_are_unknown_except_a_decision_models_output() 
         "The model `decide-1` is a decision model; send it to `/v1/decisions` or `/v1/systemone`."
     );
 }
+
+#[test]
+fn a_model_is_free_when_every_price_it_names_is_zero_and_it_names_one() {
+    let fields = |v: serde_json::Value| serde_json::from_value::<Fields>(v).unwrap();
+    for (prices, free) in [
+        (
+            serde_json::json!({ "input_price": "0", "output_price": "0.000" }),
+            true,
+        ),
+        (serde_json::json!({ "input_price": "0" }), true),
+        (serde_json::json!({}), false),
+        (
+            serde_json::json!({ "input_price": "0", "output_price": "0.01" }),
+            false,
+        ),
+        (
+            serde_json::json!({ "input_price": "0", "output_price": "0", "cache_read_price": "0.1" }),
+            false,
+        ),
+        (
+            serde_json::json!({ "unit_prices": [{ "per": "image", "of": "output", "usd": "0" }] }),
+            true,
+        ),
+        (
+            serde_json::json!({ "input_price": "0", "unit_prices": [{ "per": "image", "of": "output", "usd": "0.04" }] }),
+            false,
+        ),
+        (
+            serde_json::json!({ "input_price": "0", "price_tiers": [{ "context_above": 200000, "input_price": "1" }] }),
+            false,
+        ),
+    ] {
+        assert_eq!(fields(prices.clone()).is_free(), free, "{prices}");
+    }
+}
