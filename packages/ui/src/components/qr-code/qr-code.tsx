@@ -1,6 +1,7 @@
-import { forwardRef, useMemo } from "react";
+import { forwardRef, useMemo, type ReactNode } from "react";
 import { encode } from "uqr";
 import { cn } from "../../utils/cn.js";
+import { Skeleton } from "../skeleton/index.js";
 
 export const KAESO_QR_CODE_VARIANTS = {
   size: {
@@ -11,16 +12,26 @@ export const KAESO_QR_CODE_VARIANTS = {
 export const KAESO_QR_CODE_DEFAULT_VARIANTS = { size: "md" } as const;
 
 export interface QRCodeProps {
-  value: string;
+  value?: string | undefined;
   label: string;
+  expired?: ReactNode | undefined;
   /** @deprecated The next minor release removes it; leave it out, every code is 160px. */
   size?: keyof typeof KAESO_QR_CODE_VARIANTS.size | undefined;
   className?: string | undefined;
 }
 
-export const QRCode = forwardRef<SVGSVGElement, QRCodeProps>(function QRCode({ value, label, size = "md", className }, ref) {
+export const QRCode = forwardRef<SVGSVGElement, QRCodeProps>(function QRCode({ value, label, expired, size = "md", className }, ref) {
+  const place = cn("shrink-0", KAESO_QR_CODE_VARIANTS.size[size].classes, className);
+  if (expired) return <div className={cn("flex items-center justify-center rounded-well bg-fill-1 shadow-ring", place)}>{expired}</div>;
+  if (!value) return <Skeleton className={place} />;
+  return <Code ref={ref} value={value} label={label} className={place} />;
+});
+QRCode.displayName = "QRCode";
+
+const Code = forwardRef<SVGSVGElement, { value: string; label: string; className: string }>(function Code({ value, label, className }, ref) {
   const { path, extent } = useMemo(() => {
-    const { data, size: n } = encode(value, { ecc: "M", border: 4 });
+    // The fewest modules the value fits in, so each is as large as it can be; what room is left over goes into correction.
+    const { data, size: n } = encode(value, { ecc: "L", boostEcc: true, border: 4 });
     let d = "";
     data.forEach((row, y) => row.forEach((dark, x) => dark && (d += `M${x} ${y}h1v1h-1z`)));
     return { path: d, extent: n };
@@ -32,10 +43,9 @@ export const QRCode = forwardRef<SVGSVGElement, QRCodeProps>(function QRCode({ v
       role="img"
       aria-label={label}
       shapeRendering="crispEdges"
-      className={cn("block shrink-0 rounded-well bg-scan text-on-scan shadow-ring", KAESO_QR_CODE_VARIANTS.size[size].classes, className)}
+      className={cn("block rounded-well bg-scan text-on-scan shadow-ring", className)}
     >
       <path d={path} fill="currentColor" />
     </svg>
   );
 });
-QRCode.displayName = "QRCode";

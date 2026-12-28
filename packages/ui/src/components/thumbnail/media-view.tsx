@@ -1,77 +1,108 @@
 import { forwardRef, useState } from "react";
+import { useHydrating } from "../../hooks/use-hydrating.js";
 import { useUiText } from "../../i18n/context.js";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
+import { Button } from "../button/button.js";
 import { Icon } from "../icon/icon.js";
-import { Thumbnail } from "./thumbnail.js";
+import { TruncatedText } from "../text/truncated.js";
+import { PictureButton } from "./picture.js";
 
 export const KAESO_MEDIA_VIEW_VARIANTS = {
   kind: {
-    image: { classes: "", description: "A thumbnail that opens to the whole image in place, and closes again (default)" },
-    audio: { classes: "w-full max-w-400", description: "The browser's audio player" },
-    video: { classes: "w-full max-w-560 rounded-well bg-fill-1", description: "The browser's video player on a cut plate" },
-    file: {
-      classes: "flex-row items-center gap-12",
-      description: "Nothing to play: a file mark on a cut plate beside the name, the detail and the download",
-    },
+    image: { classes: "", description: "The whole picture on a plate; pressed, it opens in a window (default)" },
+    audio: { classes: "col-span-full", description: "The browser's audio player" },
+    video: { classes: "col-span-full", description: "The browser's video player on a 16:9 plate" },
+    file: { classes: "col-span-full", description: "Nothing to show or play: a plate with the file's mark, its name and what it is" },
+  },
+  size: {
+    md: { classes: "", description: "240px for a picture, 480px for the others: a file among others, such as one sent with a message (default)" },
+    lg: { classes: "", description: "As wide as its place, a picture square: a file somebody came for, such as what a model made" },
   },
 } as const;
-export const KAESO_MEDIA_VIEW_DEFAULT_VARIANTS = { kind: "image" } as const;
+export const KAESO_MEDIA_VIEW_DEFAULT_VARIANTS = { kind: "image", size: "md" } as const;
 
 export interface MediaViewProps {
-  src: string;
+  /** Without an address there is only the file's name and what it was, such as for one that wasn't kept. */
+  src?: string | undefined;
   label: string;
+  alt?: string | undefined;
   kind?: keyof typeof KAESO_MEDIA_VIEW_VARIANTS.kind | undefined;
+  size?: keyof typeof KAESO_MEDIA_VIEW_VARIANTS.size | undefined;
   detail?: string | undefined;
   filename?: string | undefined;
   download?: string | undefined;
   className?: string | undefined;
 }
 
+const MARKS = { image: icons.vision, audio: icons.audio, video: icons.file, file: icons.file } as const;
+
 export const MediaView = forwardRef<HTMLElement, MediaViewProps>(function MediaView(
-  { src, label, kind = "image", detail, filename, download, className },
+  { src, label, alt, kind = "image", size = "md", detail, filename, download, className },
   ref,
 ) {
   const t = useUiText();
-  const [open, setOpen] = useState(false);
-  const classes = KAESO_MEDIA_VIEW_VARIANTS.kind[kind].classes;
-  const link = (
-    <a
-      href={download ?? src}
-      download={filename ?? ""}
-      className="relative -mx-2 inline-flex tap-target items-center gap-4 self-center rounded-code px-2 font-medium text-fg no-underline outline-offset-0 transition-control focus-ring hover:opacity-60"
-    >
-      <Icon icon={icons.download} size="xs" />
-      {t("mediaView.download", "Download")}
-    </a>
-  );
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const hydrating = useHydrating();
+  const failed = !!src && src === failedSrc;
+  const shown = src && !failed ? kind : "file";
+  const says = [detail, failed && t("mediaView.failed", "Can't be opened here")].filter(Boolean).join(" · ");
+  const large = size === "lg";
+  const loads = {
+    src,
+    onError: () => setFailedSrc(src),
+    // One that failed before hydration fired its error event before React listened for it.
+    ref: (el: HTMLImageElement | HTMLMediaElement | null) => {
+      if (hydrating && el && ("naturalWidth" in el ? el.complete && el.naturalWidth === 0 : el.error)) setFailedSrc(src);
+    },
+  };
   return (
-    <figure ref={ref} className={cn("flex min-w-0 flex-col items-start gap-8", kind === "file" && classes, className)}>
-      {kind === "file" && (
-        <span aria-hidden className="flex size-40 shrink-0 items-center justify-center rounded-well bg-fill-1 text-fg-secondary">
-          <Icon icon={icons.file} size="md" />
-        </span>
+    <figure
+      ref={ref}
+      className={cn(
+        "flex w-full min-w-0 text-small",
+        shown === "file" ? "min-h-56 items-center gap-8 rounded-group bg-fill-1 px-12 py-8" : "flex-col gap-8",
+        !large && (shown === "image" ? "max-w-240" : "max-w-480"),
+        KAESO_MEDIA_VIEW_VARIANTS.kind[shown].classes,
+        className,
       )}
-      {kind === "image" && (
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={open ? t("mediaView.shrink", "View smaller: {label}", { label }) : t("mediaView.enlarge", "View larger: {label}", { label })}
-          onClick={() => setOpen(!open)}
-          className="inline-flex max-w-full cursor-pointer rounded-well transition-control focus-ring"
+    >
+      {shown === "file" && <Icon icon={/\.pdf$/i.test(filename ?? label) ? icons.pdf : MARKS[kind]} className="text-fg-secondary" />}
+      {shown === "image" && src && (
+        <PictureButton
+          src={src}
+          label={label}
+          alt={alt}
+          detail={detail}
+          filename={filename}
+          download={download}
+          className={cn("relative w-full rounded-group bg-fill-1 hover:bg-fill-2 active:bg-fill-3", large ? "aspect-square" : "h-160")}
         >
-          {open ? (
-            <img src={src} alt={label} className="max-h-480 max-w-full rounded-well object-contain image-outline" />
-          ) : (
-            <Thumbnail src={src} alt={label} />
-          )}
-        </button>
+          {/* Placed, so that its height is one a share can be taken of: WebKit takes none of a height that comes from a ratio. */}
+          <span className="absolute inset-8 flex items-center justify-center">
+            <img {...loads} alt={alt ?? label} decoding="async" className="max-h-full max-w-full rounded-well bg-scan image-outline" />
+          </span>
+        </PictureButton>
       )}
-      {kind === "audio" && <audio controls preload="metadata" src={src} aria-label={label} className={classes} />}
-      {kind === "video" && <video controls preload="metadata" playsInline src={src} aria-label={label} className={classes} />}
-      <figcaption className="flex min-w-0 flex-wrap items-baseline gap-x-12 gap-y-4 text-small text-fg-secondary">
-        <span className="min-w-0 wrap-anywhere">{detail ? t("mediaView.caption", "{label} ({detail})", { label, detail }) : label}</span>
-        {link}
+      {shown === "audio" && <audio {...loads} controls preload="metadata" aria-label={label} className="h-40 w-full" />}
+      {shown === "video" && (
+        <video {...loads} controls preload="metadata" playsInline aria-label={label} className="aspect-16/9 w-full rounded-group bg-fill-1 object-contain" />
+      )}
+      <figcaption data-line-end="" className={cn("flex min-w-0 gap-8", shown === "file" ? "flex-1 items-center" : "items-start px-12")}>
+        <span className="flex min-w-0 flex-1 flex-wrap gap-x-8 py-3">
+          <TruncatedText className="max-w-full font-medium text-fg">{label}</TruncatedText>
+          {says && <span className="text-fg-secondary">{says}</span>}
+        </span>
+        {src && (
+          <Button
+            size="xs"
+            variant="quiet"
+            icon={icons.download}
+            aria-label={t("mediaResponse.download", "Download {name}", { name: label })}
+            href={download ?? src}
+            download={filename ?? ""}
+          />
+        )}
       </figcaption>
     </figure>
   );

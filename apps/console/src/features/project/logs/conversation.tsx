@@ -1,6 +1,7 @@
-import { Badge, Banner, JsonView, Link, Tag, Separator, Text, Thumbnail, icons, type ConversationMessage } from "@logicplanes/kaeso-ui";
-import { KeptMedia } from "./kept-media";
-import { leftOutLabel } from "./left-out";
+import { Badge, Banner, JsonView, Link, MediaView, Separator, Text, type ConversationMessage } from "@logicplanes/kaeso-ui";
+import type { ReactNode } from "react";
+import { Files, KeptMedia, LeftOutMedia } from "./kept-media";
+import { formatName } from "./left-out";
 import type { LogBlock, LogMessage } from "./render";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
@@ -41,163 +42,171 @@ function webHref(src: string): string | null {
   return href && /^https?:/.test(href) ? href : null;
 }
 
-function ImageInput({ src, alt, mediaType }: { src: string | undefined; alt: string | undefined; mediaType: string | undefined }) {
-  if (src && DATA_IMAGE.test(src)) return <Thumbnail src={src} alt={alt ?? t("logs.conversation.imageInput", "Image input")} />;
-  const href = src ? webHref(src) : null;
-  if (href)
-    return (
-      <Link href={href} external target="_blank" rel="noopener noreferrer nofollow" className="w-max max-w-full wrap-anywhere">
-        {t("logs.conversation.imageFrom", "Image from {host}", { host: new URL(href).host })}
-      </Link>
-    );
+function WebFile({ href, children }: { href: string; children: string }) {
   return (
-    <Tag icon={icons.vision} className="w-max">
-      {mediaType ?? t("logs.conversation.image", "Image")}
-    </Tag>
+    <Link href={href} external target="_blank" rel="noopener noreferrer nofollow" className="col-span-full mx-12 w-max max-w-full wrap-anywhere">
+      {children}
+    </Link>
+  );
+}
+
+function ImageInput({ src, alt, mediaType }: { src: string | undefined; alt: string | undefined; mediaType: string | undefined }) {
+  const href = src ? webHref(src) : null;
+  if (href) return <WebFile href={href}>{t("logs.conversation.imageFrom", "Image from {host}", { host: new URL(href).host })}</WebFile>;
+  return (
+    <MediaView
+      src={src && DATA_IMAGE.test(src) ? src : undefined}
+      label={alt ?? t("logs.conversation.image", "Image")}
+      detail={formatName(mediaType ?? "") || undefined}
+    />
   );
 }
 
 function VideoInput({ src, mediaType }: { src: string | undefined; mediaType: string | undefined }) {
   const href = src ? webHref(src) : null;
-  if (href)
-    return (
-      <Link href={href} external target="_blank" rel="noopener noreferrer nofollow" className="w-max max-w-full wrap-anywhere">
-        {t("logs.conversation.videoFrom", "Video from {host}", { host: new URL(href).host })}
-      </Link>
-    );
+  if (href) return <WebFile href={href}>{t("logs.conversation.videoFrom", "Video from {host}", { host: new URL(href).host })}</WebFile>;
+  return <MediaView kind="video" label={t("logs.conversation.video", "Video")} detail={formatName(mediaType ?? "") || undefined} />;
+}
+
+const FILES = new Set<LogBlock["type"]>(["image", "document", "audio", "video", "left_out", "kept"]);
+
+function Said({ transcript, children }: { transcript: string | undefined; children: ReactNode }) {
+  if (!transcript) return children;
   return (
-    <Tag icon={icons.file} className="w-max">
-      {mediaType ?? t("logs.conversation.video", "Video")}
-    </Tag>
+    <div className="col-span-full flex min-w-0 flex-col gap-8">
+      {children}
+      <Markdown text={transcript} className="mx-12" />
+    </div>
   );
 }
 
 function Blocks({ blocks }: { blocks: LogBlock[] }) {
+  // Files sent one after the other stand together, as they do in the message somebody wrote.
+  const runs: { files: boolean; from: number; blocks: LogBlock[] }[] = [];
+  blocks.forEach((b, from) => {
+    const files = FILES.has(b.type);
+    const last = runs.at(-1);
+    if (files && last?.files) last.blocks.push(b);
+    else runs.push({ files, from, blocks: [b] });
+  });
   return (
     <div className="flex min-w-0 flex-col gap-12">
-      {blocks.map((b, i) => {
-        switch (b.type) {
-          case "text":
-            return <Markdown key={i} text={b.text} className="mx-12" />;
-          case "tool_call":
-            return (
-              <div key={i} className="flex flex-col gap-8">
-                <Text variant="small" weight="medium" tone="secondary" className="flex min-w-0 flex-wrap items-baseline gap-x-8 mx-12">
-                  {/* One element: the space between the words is the sentence's own, not the row's gap. */}
-                  <span>
-                    {tRich("logs.conversation.called", "Called {tool}", {
-                      tool: (
-                        <Text as="span" variant="small" mono>
-                          {b.name}
-                        </Text>
-                      ),
-                    })}
-                  </span>
-                  {b.id && (
-                    <Text as="span" variant="small" mono tone="secondary">
-                      {b.id}
-                    </Text>
-                  )}
-                </Text>
-                <JsonView value={b.arguments} defaultDepth={3} />
-              </div>
-            );
-          case "tool_result":
-            return (
-              <div key={i} className="mx-12 flex gap-16">
-                <Separator aria-hidden orientation="vertical" tone="default" />
-                <div className="flex min-w-0 flex-1 flex-col gap-8">
-                  <Text variant="small" weight="medium" tone="secondary" className="flex flex-wrap items-center gap-x-8">
-                    {t("logs.conversation.result", "Result")}
-                    {b.tool_call_id && (
-                      <Text as="span" variant="small" mono tone="secondary">
-                        {b.tool_call_id}
-                      </Text>
-                    )}
-                    {b.is_error && <Badge tone="danger">{t("logs.inspector.error", "Error")}</Badge>}
-                  </Text>
-                  {typeof b.content !== "string" ? (
-                    <Blocks blocks={b.content} />
-                  ) : isJson(b.content) ? (
-                    <Text as="pre" variant="small" mono className="whitespace-pre-wrap wrap-anywhere">
-                      {b.content}
-                    </Text>
-                  ) : (
-                    <Markdown text={b.content} />
-                  )}
-                </div>
-              </div>
-            );
-          case "reasoning":
-            return (
-              <Reasoning
-                key={i}
-                title={t("logs.conversation.reasoning", "Reasoning")}
-                hint={
-                  b.redacted
-                    ? t("logs.conversation.redacted", "Redacted by the provider")
-                    : b.text
-                      ? undefined
-                      : t("logs.conversation.hidden", "Hidden by the display setting")
-                }
-                text={b.text}
-              >
-                {b.redacted ? (
-                  <Text variant="small" tone="secondary">
-                    {t("logs.conversation.redactedHint", "The provider redacted this reasoning; only its encrypted form was returned.")}
-                  </Text>
-                ) : b.text ? undefined : (
-                  <Text variant="small" tone="secondary">
-                    {t("logs.conversation.hiddenHint", "The model reasoned, but the request did not ask to show its reasoning.")}
-                  </Text>
-                )}
-              </Reasoning>
-            );
-          case "image":
-            return <ImageInput key={i} src={b.src} alt={b.alt} mediaType={b.media_type} />;
-          case "document":
-            return (
-              <Tag key={i} icon={/\.pdf$/i.test(b.name ?? "") ? icons.pdf : icons.file} className="w-max">
-                {b.name ?? t("logs.conversation.document", "Document")}
-              </Tag>
-            );
-          case "audio":
-            return (
-              <div key={i} className="flex flex-col gap-8">
-                <Tag icon={icons.audio} className="w-max">
-                  {b.media_type ?? t("logs.conversation.audio", "Audio")}
-                </Tag>
-                {b.transcript && <Markdown text={b.transcript} className="mx-12" />}
-              </div>
-            );
-          case "video":
-            return <VideoInput key={i} src={b.src} mediaType={b.media_type} />;
-          case "left_out":
-            return (
-              <div key={i} className="flex flex-col gap-8">
-                <Text variant="small" tone="secondary" className="mx-12">
-                  {leftOutLabel(b.media, b.name)}
-                </Text>
-                {b.transcript && <Markdown text={b.transcript} className="mx-12" />}
-              </div>
-            );
-          case "kept":
-            return (
-              <div key={i} className="flex flex-col gap-8">
-                <KeptMedia media={b.media} name={b.name} index={i} />
-                {b.transcript && <Markdown text={b.transcript} className="mx-12" />}
-              </div>
-            );
-          case "refusal":
-            return (
-              <Banner key={i} tone="warning" title={t("logs.conversation.refused", "The model refused.")}>
-                {b.text}
-              </Banner>
-            );
-        }
+      {runs.map(({ files, from, blocks: run }) => {
+        const drawn = run.map((b, i) => <Block key={from + i} block={b} index={from + i} />);
+        return files ? <Files key={from}>{drawn}</Files> : drawn;
       })}
     </div>
   );
+}
+
+function Block({ block: b, index: i }: { block: LogBlock; index: number }) {
+  switch (b.type) {
+    case "text":
+      return <Markdown text={b.text} className="mx-12" />;
+    case "tool_call":
+      return (
+        <div className="flex flex-col gap-8">
+          <Text variant="small" weight="medium" tone="secondary" className="flex min-w-0 flex-wrap items-baseline gap-x-8 mx-12">
+            {/* One element: the space between the words is the sentence's own, not the row's gap. */}
+            <span>
+              {tRich("logs.conversation.called", "Called {tool}", {
+                tool: (
+                  <Text as="span" variant="small" mono>
+                    {b.name}
+                  </Text>
+                ),
+              })}
+            </span>
+            {b.id && (
+              <Text as="span" variant="small" mono tone="secondary">
+                {b.id}
+              </Text>
+            )}
+          </Text>
+          <JsonView value={b.arguments} defaultDepth={3} />
+        </div>
+      );
+    case "tool_result":
+      return (
+        <div className="mx-12 flex gap-16">
+          <Separator aria-hidden orientation="vertical" tone="default" />
+          <div className="flex min-w-0 flex-1 flex-col gap-8">
+            <Text variant="small" weight="medium" tone="secondary" className="flex flex-wrap items-center gap-x-8">
+              {t("logs.conversation.result", "Result")}
+              {b.tool_call_id && (
+                <Text as="span" variant="small" mono tone="secondary">
+                  {b.tool_call_id}
+                </Text>
+              )}
+              {b.is_error && <Badge tone="danger">{t("logs.inspector.error", "Error")}</Badge>}
+            </Text>
+            {typeof b.content !== "string" ? (
+              <Blocks blocks={b.content} />
+            ) : isJson(b.content) ? (
+              <Text as="pre" variant="small" mono className="whitespace-pre-wrap wrap-anywhere">
+                {b.content}
+              </Text>
+            ) : (
+              <Markdown text={b.content} />
+            )}
+          </div>
+        </div>
+      );
+    case "reasoning":
+      return (
+        <Reasoning
+          title={t("logs.conversation.reasoning", "Reasoning")}
+          hint={
+            b.redacted
+              ? t("logs.conversation.redacted", "Redacted by the provider")
+              : b.text
+                ? undefined
+                : t("logs.conversation.hidden", "Hidden by the display setting")
+          }
+          text={b.text}
+        >
+          {b.redacted ? (
+            <Text variant="small" tone="secondary">
+              {t("logs.conversation.redactedHint", "The provider redacted this reasoning; only its encrypted form was returned.")}
+            </Text>
+          ) : b.text ? undefined : (
+            <Text variant="small" tone="secondary">
+              {t("logs.conversation.hiddenHint", "The model reasoned, but the request did not ask to show its reasoning.")}
+            </Text>
+          )}
+        </Reasoning>
+      );
+    case "image":
+      return <ImageInput src={b.src} alt={b.alt} mediaType={b.media_type} />;
+    case "document":
+      return <MediaView kind="file" label={b.name ?? t("logs.conversation.document", "Document")} />;
+    case "audio":
+      return (
+        <Said transcript={b.transcript}>
+          <MediaView kind="audio" label={t("logs.conversation.audio", "Audio")} detail={formatName(b.media_type ?? "") || undefined} />
+        </Said>
+      );
+    case "video":
+      return <VideoInput src={b.src} mediaType={b.media_type} />;
+    case "left_out":
+      return (
+        <Said transcript={b.transcript}>
+          <LeftOutMedia media={b.media} name={b.name} />
+        </Said>
+      );
+    case "kept":
+      return (
+        <Said transcript={b.transcript}>
+          <KeptMedia media={b.media} name={b.name} index={i} />
+        </Said>
+      );
+    case "refusal":
+      return (
+        <Banner tone="warning" title={t("logs.conversation.refused", "The model refused.")}>
+          {b.text}
+        </Banner>
+      );
+  }
 }
 
 export default function Conversation({ messages }: { messages: LogMessage[] }) {

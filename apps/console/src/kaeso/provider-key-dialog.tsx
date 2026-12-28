@@ -595,6 +595,12 @@ export function ProviderKeyDialog({
     />
   );
   const nameMissing = !replace && !name.trim();
+  const askForCode = {
+    loading: begin.isPending,
+    disabled: nameMissing,
+    ...(nameMissing ? { disabledReason: t("kaeso.providerKey.nameBlocked", "Give the key a name") } : {}),
+    onClick: () => begin.mutate({ tab: null, inputs: inputs.current }),
+  };
   const deviceStep: DialogStep = {
     id: "account",
     title: t("kaeso.providerKey.signInTitle", "Sign in with your {product} account", { product }),
@@ -609,18 +615,25 @@ export function ProviderKeyDialog({
     content: (
       <div className="flex flex-col items-start gap-12">
         {nameField}
-        {!waiting && (
-          <Button
-            leadingIcon={icons.session}
-            loading={begin.isPending}
-            disabled={nameMissing}
-            {...(nameMissing ? { disabledReason: t("kaeso.providerKey.nameBlocked", "Give the key a name") } : {})}
-            onClick={() => begin.mutate({ tab: null, inputs: inputs.current })}
-          >
-            {device ? t("kaeso.providerKey.newCode", "Get a new code") : t("kaeso.providerKey.getCode", "Get a sign-in code")}
+        {!device && (
+          <Button leadingIcon={icons.session} {...askForCode}>
+            {t("kaeso.providerKey.getCode", "Get a sign-in code")}
           </Button>
         )}
-        {device && <DeviceCode device={device} product={product} left={left} every={every} state={state} />}
+        {device && (
+          <DeviceCode
+            device={device}
+            product={product}
+            left={left}
+            every={every}
+            state={state}
+            renew={
+              <Button size="sm" {...askForCode}>
+                {t("kaeso.providerKey.newCode", "Get a new code")}
+              </Button>
+            }
+          />
+        )}
       </div>
     ),
   };

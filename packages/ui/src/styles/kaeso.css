@@ -2612,6 +2612,10 @@
   max-height: calc(100dvh - 2 * max(24px, var(--k-shell-titlebar, 0px)));
   max-width: calc(100vw - 32px);
 }
+/* A picture in a dialog is seen whole: what its head, its foot and the room around it take is left free. */
+@utility picture-limits {
+  max-height: calc(100dvh - 224px);
+}
 /* A dialog opens in the middle of the window, between two rooms of one height. `--k-head` keeps the one above it as it was then
    (utils/window-middle.ts), so it grows downwards; 24px over the window's foot that room gives way and the dialog rises, and as
    high as the window lets it, its body scrolls. The app for Mac has the line of its buttons above, and as much is free below. */

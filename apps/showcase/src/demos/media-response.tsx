@@ -4,7 +4,8 @@ import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "MediaResponse",
-  description: "What an image, speech, sound or video model made, in a response's place: images in a grid, audio and video in players, each with Download.",
+  description:
+    "What an image, speech, sound or video model made, in a response's place: images that open in a window, audio and video in players, each with its name and a download.",
   moved: { to: "media-view", says: "MediaResponse is a part of the Playground: what an image, sound or video model made." },
   entry: "playground",
   import: "MediaResponse",
@@ -62,17 +63,16 @@ export function States() {
         <MediaResponse kind="audio" status="running" />
       </StateSection>
       <StateSection title="Audio">
-        <MediaResponse
-          kind="audio"
-          items={[{ src: "data:audio/mpeg;base64,", name: "speech.mp3" }]}
-          footer={<ResponseMetrics duration={1320} cost="0.000225" />}
-        />
+        <MediaResponse kind="audio" items={[{ src: "/demos/rattle.mp3", name: "sound.mp3" }]} footer={<ResponseMetrics duration={1320} cost="0.000225" />} />
       </StateSection>
       <StateSection title="A video job waiting to start">
         <MediaResponse kind="video" status="pending" onCancel={none} />
       </StateSection>
       <StateSection title="A video job, 40% done">
         <MediaResponse kind="video" status="running" progress={40} onCancel={none} />
+      </StateSection>
+      <StateSection title="A video">
+        <MediaResponse kind="video" items={[{ src: "/demos/parcel.webm", name: "video-1.webm" }]} footer={metrics} onRetry={none} />
       </StateSection>
       <StateSection title="Stopped">
         <MediaResponse kind="video" status="stopped" onRetry={none} />

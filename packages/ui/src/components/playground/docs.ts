@@ -81,7 +81,7 @@ export const docs = {
   },
   MediaResponse: {
     description:
-      "Used inside Kaeso; no component to choose. What an image, speech, sound or video model made, in the place a text response takes: images in a grid of squares, audio in a player a row tall, a video in a 16:9 player, each with Download. While it is made, quiet placeholders of the same size hold the room; a video job shows its progress, the seconds it has taken and Cancel. A stop or a failure reads as in ResponseView.",
+      "Used inside Kaeso; no component to choose. What an image, speech, sound or video model made, in the place a text response takes: images on square plates that open in a window, audio in a player a row tall, a video in a 16:9 player, each with its name and Download under it. While it is made, quiet placeholders of the same size hold the room; a video job shows its progress, the seconds it has taken and Cancel. A stop or a failure reads as in ResponseView.",
     props: {
       "aria-label": 'The response\'s accessible name ("GPT Image 2 response" in a comparison). Defaults to "Response" in the provider\'s language.',
       error: 'Why it failed, shown under "No response" with status "error".',

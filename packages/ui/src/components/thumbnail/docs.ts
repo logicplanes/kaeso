@@ -3,19 +3,21 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   MediaView: {
     description:
-      "An image, an audio clip, a video or a file someone sent or a model made, with a line that names it and a download: an image is a thumbnail that opens to the whole image in place, audio and video play in the browser's own player, and a file that can only be downloaded stands beside a file mark on a cut plate. The download carries its arrow.",
+      "An image, an audio clip, a video or a file someone sent or a model made, with its name, what it is and a download. An image is whole, never cropped, on a soft plate, and opens in a window as large as it fits; one much higher than wide opens at its full width and scrolls. Audio and video play in the browser's own player. A file that can only be downloaded, one the browser can't open and one that wasn't kept are the same plate with a mark, the name and what is known. Several stand in a grid of two columns: an image takes one, everything else both.",
     props: {
-      detail: "What the file is, after its name: its format, dimensions and size.",
+      alt: "What an image shows, for screen readers, when the label only names it: the prompt it was made from.",
+      detail: "What the file is, after its name: its format, dimensions and size, and why it isn't there.",
       download: "The address the download saves from, when it isn't the one shown or played, such as a blob: URL beside an image's data: URL.",
       filename: "The name the download saves under; without it the browser chooses one.",
       kind: "What the file is: an image, audio, a video, or a file that can only be downloaded.",
-      label: "What the file is or shows, in words: the caption, the image's text alternative and the player's accessible name.",
-      src: "The file's address: a data: URL for an image, a blob: URL for audio and video where the content security policy allows no other.",
+      label: "The file's name, or what it is where it has none: under the image, over its window and the player's accessible name.",
+      size: "How large it stands: a file among others, or what somebody came for, as wide as its place.",
+      src: "The file's address: a data: URL for an image, a blob: URL for audio and video where the content security policy allows no other. Without one, such as for a file that wasn't kept, there is no download.",
     },
   },
   Thumbnail: {
     description:
-      "A square image someone sent, such as a photo in a conversation: cropped to fill, on a cut plate (radius 6) with a hairline just inside its edge; when it can't load, its text alternative shows instead, at the plate's foot like a caption.",
+      "Deprecated: the next minor release removes it. MediaView shows an image whole, with its name and a download. A square image someone sent, cropped to fill; when it can't load, its text alternative shows instead.",
     props: {
       alt: "What the image shows, read by screen readers and shown in its place when it can't load.",
       size: "The width and height: 64, 120 or 160 pixels.",
