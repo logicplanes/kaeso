@@ -4802,15 +4802,15 @@
       "kind": "recording",
       "owner": "Kaeso",
       "product": "The README's demo of the console",
-      "source": "A screen recording of Kaeso's console made with `pnpm demo` on 2026-12-25. Its provider picker shows Kaeso's provider icon beside each provider's name, Kaeso's own drawings for Amazon Bedrock and Baidu Qianfan, and Cartesia's symbol, as the console does. Its provider list and request log show the provider icon alone.",
+      "source": "A screen recording of Kaeso's console made with `pnpm demo` on 2026-12-28. It shows no other company's logo: its provider picker has Kaeso's provider icon beside each provider's name, and Kaeso's own drawings for Amazon Bedrock, Baidu Qianfan and fal. Its provider list and request log show the provider icon alone.",
       "files": [
         {
           "file": ".github/assets/demo-light.gif",
-          "sha256": "13a22d18f66521c68bf5c64663f0cd90ab8a9bff7bb6c6c95854302ab28edb51"
+          "sha256": "129fb5a1a13144bb27f6baa9c23705e6e1b489d06494268248ac9b16581be226"
         },
         {
           "file": ".github/assets/demo-dark.gif",
-          "sha256": "dfb4013158d20d12a4da085eb56b9e9f142ba5f8aaf8d72d37311de076a4edfe"
+          "sha256": "8c5aaf5af69de244779e1351d6bbbe17121fd8208ff86251af247b864974cc10"
         }
       ],
       "basis": "Kaeso's own recording."
