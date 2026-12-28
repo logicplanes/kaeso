@@ -27,6 +27,54 @@ async function place(page: Page) {
   }));
 }
 
+/** From now on, how far the dialog's middle is from the window's in every painted frame, and how high it is. */
+const watch = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { seen: { off: number; height: number }[] };
+    w.seen = [];
+    const painted = new MessageChannel();
+    painted.port1.onmessage = () => {
+      const r = document.querySelector("[role=dialog][data-open]")?.getBoundingClientRect();
+      if (r) w.seen.push({ off: Math.abs(r.top + r.height / 2 - innerHeight / 2), height: r.height });
+      requestAnimationFrame(() => painted.port2.postMessage(null));
+    };
+    painted.port2.postMessage(null);
+  });
+const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: { off: number; height: number }[] }).seen);
+
+/** What a dialog holds gets this much higher, as when an answer or a list comes in. */
+const arrives = (page: Page, height: number) =>
+  box(page).evaluate((el, height) => {
+    const body = el.querySelector("[data-dialog-body]") ?? el;
+    const part = document.createElement("div");
+    part.style.cssText = `height: ${height}px; flex: none`;
+    (body.lastElementChild ?? body).append(part);
+  }, height);
+
+/** The same, with the dialog held `at` ms into the way it sets out on: a slow machine may paint no frame between its ends. */
+async function setsOut(page: Page, height: number, at: number) {
+  const held = box(page).evaluate(
+    (el, at) =>
+      new Promise<{ ways: { duration: unknown; heights: number[] }[]; height: number; off: number }>((resolve) => {
+        const out = new MutationObserver(() => {
+          out.disconnect();
+          const ways = el.getAnimations().map((way) => {
+            way.pause();
+            way.currentTime = at;
+            const effect = way.effect as KeyframeEffect;
+            return { duration: effect.getTiming().duration, heights: effect.getKeyframes().map((k) => parseFloat(String(k.height))) };
+          });
+          const r = el.getBoundingClientRect();
+          resolve({ ways, height: r.height, off: Math.abs(r.top + r.height / 2 - innerHeight / 2) });
+        });
+        out.observe(el, { attributeFilter: ["data-resizing"] });
+      }),
+    at,
+  );
+  await arrives(page, height);
+  return held;
+}
+
 for (const [component, id] of [
   ["alert-dialog", "delete"],
   ["dialog", "form"],
@@ -52,33 +100,82 @@ for (const [component, id] of [
     expect(Math.max(...off)).toBeLessThanOrEqual(1);
   });
 
-test("a dialog grows downwards from where it opened, rises only 24px over the window's edge, and a window of another size has it in its middle", async ({
+test("a dialog is in the middle in every frame while it grows and shrinks, after typing and pressing in it too, and in a window of another size", async ({
   page,
 }) => {
   await (await example(page, "dialog", "changing")).click();
-  const more = box(page).getByRole("checkbox", { name: "Add them to projects now" });
   const opened = await place(page);
-  await more.click();
+  await watch(page);
+  await box(page).getByRole("textbox", { name: "Email address" }).pressSequentially("ana@northwind.example");
+  let from = opened.height;
+  // The second comes while the first is on its way, and goes on from there.
+  for (const height of [40, 160]) {
+    const { ways, ...at } = await setsOut(page, height, 60);
+    expect(ways).toEqual([{ duration: 200, heights: [expect.closeTo(from, 0), expect.any(Number)] }]);
+    expect(at.height, "it moves there").toBeGreaterThan(from + 1);
+    expect(at.height, "it moves there").toBeLessThan(ways[0]!.heights[1]! - 1);
+    expect(at.off).toBeLessThanOrEqual(1);
+    from = at.height;
+  }
+  await box(page).evaluate((el) => el.getAnimations().forEach((way) => way.play()));
   const grown = await place(page);
-  expect(grown.height).toBeGreaterThan(opened.height + 40);
-  expect(grown.top).toBe(opened.top);
-  await more.click();
-  expect((await place(page)).top).toBe(opened.top);
+  const growing = (await seen(page)).map((f) => f.height);
+  expect(growing, "both changes are one way up").toEqual(growing.toSorted((a, b) => a - b));
+  expect(grown.height).toBeGreaterThan(opened.height + 200);
+  await box(page).getByRole("checkbox", { name: "Add them to projects now" }).click();
+  expect((await place(page)).height).toBeGreaterThan(grown.height + 40);
+  await box(page).getByRole("checkbox", { name: "Add them to projects now" }).click();
+  expect((await place(page)).height).toBe(grown.height);
+  expect(Math.max(...(await seen(page)).map((f) => f.off))).toBeLessThanOrEqual(1);
 
-  // Room for what it holds now and for little more.
-  await page.setViewportSize({ width: 1440, height: Math.max(opened.height + 80, grown.height + 50) });
-  const low = await place(page);
-  expect(low.offY).toBeLessThanOrEqual(1);
-  await more.click();
-  const risen = await place(page);
-  expect(risen.top).toBeLessThan(low.top);
-  expect(risen.bottom).toBe(24);
-  expect(risen.height, "it rises before its body scrolls").toBe(grown.height);
+  for (const size of [
+    { width: 1440, height: grown.height + 50 },
+    { width: 1000, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    const at = await place(page);
+    expect(at.offX).toBeLessThanOrEqual(1);
+    expect(at.offY).toBeLessThanOrEqual(1);
+    expect(at.height).toBe(grown.height);
+  }
+});
 
-  await page.setViewportSize({ width: 1000, height: 800 });
-  const wide = await place(page);
-  expect(wide.offX).toBeLessThanOrEqual(1);
-  expect(wide.offY).toBeLessThanOrEqual(1);
+test("what is pressed stays under the pointer when something arrives meanwhile, and gets its click", async ({ page }) => {
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await (await example(page, "dialog", "changing")).click();
+    const opened = await place(page);
+    const check = box(page).getByRole("checkbox", { name: "Add them to projects now" });
+    const at = async () => (await check.boundingBox())!.y;
+    const before = await at();
+    await check.hover();
+    await page.mouse.down();
+    await arrives(page, 160);
+    await page.waitForTimeout(400);
+    expect(Math.abs((await at()) - before)).toBeLessThanOrEqual(1);
+    await page.mouse.up();
+    await expect(check).toBeChecked();
+    const grown = await place(page);
+    expect(grown.height).toBeGreaterThan(opened.height + 160);
+    expect(grown.offY).toBeLessThanOrEqual(1);
+  }
+});
+
+test("a list open from a field in it goes with the field when something arrives", async ({ page }) => {
+  await (await example(page, "step-dialog", "result")).click();
+  await place(page);
+  await box(page).getByRole("textbox", { name: "Name" }).fill("checkout-web");
+  await box(page).getByRole("button", { name: "Continue" }).click();
+  await place(page);
+  const field = box(page).getByRole("combobox", { name: "Expires" });
+  await field.click();
+  const list = page.locator("[data-select-popup]");
+  await stands(list);
+  const apart = async () => (await list.boundingBox())!.y - (await field.boundingBox())!.y;
+  const [before, top] = [await apart(), (await field.boundingBox())!.y];
+  await arrives(page, 160);
+  await expect.poll(async () => (await field.boundingBox())!.y).toBeLessThan(top - 40);
+  await expect.poll(async () => Math.abs((await apart()) - before)).toBeLessThanOrEqual(1);
 });
 
 test("in a low window a tall dialog keeps 24px to both edges, and in the app for Mac clear of the line of its buttons", async ({ page }) => {
@@ -104,7 +201,7 @@ for (const screen of [
   test.describe(screen.name, () => {
     test.use({ viewport: { width: screen.width, height: screen.height }, hasTouch: screen.touch });
 
-    test("every example's window has its place", async ({ page }) => {
+    test("every example's window has its place, also once something was typed in it and it has grown", async ({ page }) => {
       const off: string[] = [];
       await page.exposeFunction(OFF_PLACE, (message: string) => off.push(message));
       await page.addInitScript({ content: WATCH_WINDOWS });
@@ -120,6 +217,9 @@ for (const screen of [
             await hydrated(page);
             await trigger.click();
             await stands(box(page));
+            await page.keyboard.press("Shift");
+            await arrives(page, 120);
+            await atRest(page);
             await page.waitForTimeout(300);
             opened++;
             await page.keyboard.press("Escape");
@@ -131,16 +231,30 @@ for (const screen of [
     });
   });
 
-test("a window beside its place is told", async ({ page }) => {
-  const off: string[] = [];
-  await page.exposeFunction(OFF_PLACE, (message: string) => off.push(message));
-  await page.addInitScript({ content: WATCH_WINDOWS });
-  const trigger = await example(page, "alert-dialog", "delete");
-  await page.evaluate(() => {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync("[role=alertdialog] { left: 12px }");
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+for (const { name, rule, says } of [
+  { name: "from the start", rule: "[role=dialog] { left: 12px }", says: /^the window “Invite member” is 12px beside the middle/ },
+  { name: "only once it has grown after typing", rule: ".dialog-middle { justify-content: flex-start; padding-top: var(--at) }", says: /px below the middle/ },
+])
+  test(`a window beside its place ${name} is told`, async ({ page }) => {
+    const off: string[] = [];
+    await page.exposeFunction(OFF_PLACE, (message: string) => off.push(message));
+    await page.addInitScript({ content: WATCH_WINDOWS });
+    await (await example(page, "dialog", "changing")).click();
+    const { top } = await place(page);
+    await page.evaluate(
+      ({ rule, top }) => {
+        document.documentElement.style.setProperty("--at", `${top}px`);
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(rule);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      },
+      { rule, top },
+    );
+    if (name !== "from the start") {
+      await box(page).getByRole("textbox", { name: "Email address" }).pressSequentially("ana");
+      await page.waitForTimeout(300);
+      expect(off).toEqual([]);
+      await arrives(page, 160);
+    }
+    await expect.poll(() => off).toEqual([expect.stringMatching(says)]);
   });
-  await trigger.click();
-  await expect.poll(() => off).toEqual([expect.stringMatching(/^the window “Delete this key\?” is 12px beside the middle/)]);
-});

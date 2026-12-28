@@ -19,7 +19,7 @@ export const meta = {
     "The focus goes to the first field, also to one that loads after the dialog has opened, and back to the trigger when it closes. Without a field it goes to the main button, or to the safe one, such as Cancel, when the main one destroys or is off. On a touch screen a field to type in never takes it by itself, since that would bring the keyboard up; the dialog has it then.",
     "The title names the dialog; the description is its accessible description.",
     "When Enter can't send it yet, the reason stands beside the buttons and is announced, and the focus stays in the field.",
-    "It opens in the middle of the window and keeps its head there while its content changes; the body scrolls between head and foot when the content is taller than the screen. With reduced motion the size changes at once.",
+    "It is in the middle of the window, also while its content changes; the body scrolls between head and foot when the content is taller than the screen. With reduced motion the size changes at once.",
   ],
   instead: [
     { when: "A longer task, or a list first and then what was chosen", use: "step-dialog" },

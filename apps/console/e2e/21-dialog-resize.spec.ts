@@ -117,8 +117,6 @@ async function atTheFoot(dialog: Locator) {
 
 const geometryOf = (dialog: Locator) =>
   dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
-/** Where the open dialog's head stands, and stays while what it holds changes; null on a phone, where its foot does. */
-const heldTop = async (page: Page, dialog: Locator) => ((await onPhone(page)) ? null : (await geometryOf(dialog)).top);
 
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   if (await onPhone(page)) return atTheFoot(dialog);
@@ -128,7 +126,7 @@ async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   const g = await geometryOf(dialog);
   expect(g.top).toBeGreaterThanOrEqual(23);
   expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
-  expect(g.bottom).toBeGreaterThanOrEqual(15);
+  expect(Math.abs(g.cy)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
   expect(g.fixed).toBe("");
   return g;
@@ -175,29 +173,11 @@ const footHeld = ({ samples }: Motion) => {
 };
 
 const DESKTOP = { width: 1440, height: 900 };
-/** How near a dialog comes to the window's foot: one that grows further moves its top edge up instead. */
-const EDGE = 24;
-
-/** `top` is where the dialog's top edge stays while there is room under it; null on a phone, where its foot does. */
-function expectAnchoredAndSmooth(motion: Motion, top: number | null, key: "h" | "w" = "h") {
-  if (top === null) expect(footHeld(motion)).toBe(true);
-  else {
-    const last = Math.min(top, DESKTOP.height - EDGE - (motion.samples.at(-1)?.h ?? 0));
-    for (const s of motion.samples) {
-      expect(s.top).toBeLessThanOrEqual(top + 1);
-      expect(s.top).toBeGreaterThanOrEqual(last - 1);
-    }
-  }
-  expectSmooth(motion, key);
-}
-
-/** Another step takes the dialog to the middle of the window, one way; on a phone its foot stands still. */
-function expectTurned(motion: Motion, phone: boolean, height: number) {
-  if (phone) return expect(footHeld(motion)).toBe(true);
-  const tops = motion.samples.map((s) => s.top);
-  const towards = Math.sign((tops.at(-1) ?? 0) - (tops[0] ?? 0));
-  expect(tops.slice(1).filter((top, i) => (top - (tops[i] ?? 0)) * towards < -1)).toEqual([]);
-  expect(Math.abs(motion.samples.at(-1)?.cy ?? Infinity)).toBeLessThanOrEqual(height / 20);
+/** Whatever makes a dialog grow or shrink, it is in the middle of the window in every frame; on a phone its foot stands still. */
+function expectInPlace(motion: Motion, phone: boolean) {
+  expect(motion.samples.length).toBeGreaterThan(0);
+  if (phone) expect(footHeld(motion)).toBe(true);
+  else expect(Math.max(...motion.samples.map((s) => Math.abs(s.cy)))).toBeLessThanOrEqual(1);
 }
 
 function expectSmooth(motion: Motion, key: "h" | "w") {
@@ -265,7 +245,7 @@ for (const viewport of [
         for (const heading of ["Which app signs people in?", "Which email domains sign in with it?"]) {
           const motion = await record(page, () => footerButton(dialog, "Continue").click());
           await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
-          expectTurned(motion, viewport.name === "phone", viewport.height);
+          expectInPlace(motion, viewport.name === "phone");
           if (moved(motion)) expectSmooth(motion, "h");
           heights.push((await anchoredAtNaturalSize(page, dialog)).height);
           if (heights.length > 2) break;
@@ -274,11 +254,11 @@ for (const viewport of [
           await anchoredAtNaturalSize(page, dialog);
         }
         const back = await record(page, () => footerButton(dialog, "Back").click());
-        expectTurned(back, viewport.name === "phone", viewport.height);
+        expectInPlace(back, viewport.name === "phone");
         expect(Math.abs((await anchoredAtNaturalSize(page, dialog)).height - (heights[1] ?? 0))).toBeLessThanOrEqual(1);
       });
 
-      test("creating a key: its closed part opens smoothly, with its top edge (on a phone its foot) held, and the key is shown once in the same dialog", async ({
+      test("creating a key: its closed part opens smoothly, in the middle of the window (on a phone at its foot), and the key is shown once in the same dialog", async ({
         page,
       }) => {
         await signInAsOwner(page);
@@ -294,17 +274,17 @@ for (const viewport of [
         await expect(dialog).toBeVisible();
         await dialog.getByLabel("Name").fill(`resize-${viewport.name}-${colorScheme}`);
         await anchoredAtNaturalSize(page, dialog);
-        const top = await heldTop(page, dialog);
         const opened = await record(page, () => dialog.getByRole("button", { name: "Models and limits" }).click());
         await expect(dialog.getByRole("button", { name: "Add limit" })).toBeVisible();
-        if (moved(opened)) expectAnchoredAndSmooth(opened, top);
+        expectInPlace(opened, viewport.name === "phone");
+        if (moved(opened)) expectSmooth(opened, "h");
         const before = await anchoredAtNaturalSize(page, dialog);
         const reveal = page.getByRole("dialog", { name: "Key created" });
         const morph = await record(page, async () => {
           await footerButton(dialog, "Create key").click();
           await expect(reveal).toBeVisible();
         });
-        expectTurned(morph, viewport.name === "phone", viewport.height);
+        expectInPlace(morph, viewport.name === "phone");
         expectSmooth(morph, "h");
         if (viewport.width > 760) expectSmooth(morph, "w");
         const after = await anchoredAtNaturalSize(page, reveal);
@@ -388,7 +368,7 @@ for (const [viewport, colorScheme] of [
         await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();
       });
       const codes = page.getByRole("dialog", { name: "Store your recovery codes" });
-      expectTurned(motion, viewport.width < 640, viewport.height);
+      expectInPlace(motion, viewport.width < 640);
       if (moved(motion)) expectSmooth(motion, "h");
       await anchoredAtNaturalSize(page, codes);
       await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();

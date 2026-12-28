@@ -3,6 +3,7 @@ import { PROJECT, signedIn, signedOut } from "./fixtures";
 import { fetchStub, on, page, resetNetwork } from "./network";
 import { agents } from "./fixtures/agents";
 import { instanceSettings, key as ownKey, updates } from "./fixtures/instance-account";
+import { probeView, SERVERS } from "./fixtures/mcp";
 import { errorGroup, logRow, logsData } from "./fixtures/project-logs";
 import { apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
 import { methods } from "./fixtures/public";
@@ -35,7 +36,8 @@ export function serve(origin: string, signed: boolean): void {
   on("GET", "orgs/:org/groups", page([]));
   on("GET", "orgs/:org/invites", page([]));
   on("GET", "orgs/:org/limits", page([]));
-  on("GET", "orgs/:org/mcp-servers", page([]));
+  on("GET", SERVERS, page([]));
+  on("POST", `${SERVERS}/probe`, probeView());
   on("GET", "orgs/:org/members", page([]));
   on("GET", "orgs/:org/usage", { data: [usageRow()] });
   on("GET", "orgs/:org/projects/:project/audit-log", page([]));

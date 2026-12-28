@@ -1,12 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
-import { roomOver, toMiddle } from "./window-middle.js";
+import { usePhoneSheet } from "../hooks/use-phone.js";
 
 interface Size {
   w: number;
   h: number;
-  /** Where its head stands, and how far that is from its place while it moves there. */
-  top: number;
-  away: number;
 }
 
 const px = (v: string) => parseFloat(v) || 0;
@@ -14,20 +11,21 @@ const px = (v: string) => parseFloat(v) || 0;
 export const ms = (v: string) => px(v) * (/\ds\s*$/.test(v) ? 1000 : 1);
 const sizeOf = (box: HTMLElement): Size => {
   const s = getComputedStyle(box);
-  return { w: px(s.width), h: px(s.height), top: box.offsetTop, away: px(s.marginTop) };
+  return { w: px(s.width), h: px(s.height) };
 };
-const near = (a: Size, b: Size) => Math.abs(a.h - b.h) < 0.5 && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.away - b.away) < 0.5;
+const near = (a: Size, b: Size) => Math.abs(a.h - b.h) < 0.5 && Math.abs(a.w - b.w) < 0.5;
 const viewport = () => `${window.innerWidth}x${window.innerHeight}`;
 // A part that opens grows by itself, frame by frame, or is there at once from the keyboard, and the box with it. One that
 // comes or goes with the whole content is no part that opens.
 const partHeads = (box: HTMLElement) => new Map([...box.querySelectorAll("[data-part-head]")].map((h) => [h, h.getAttribute("aria-expanded")]));
-const partMoves = (box: HTMLElement) => [...box.querySelectorAll(".collapse-motion")].some((p) => p.getAnimations?.().length);
+const partMotions = (box: HTMLElement) => [...box.querySelectorAll(".collapse-motion")].flatMap((p) => p.getAnimations?.() ?? []);
 const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-const anchoredList = (box: HTMLElement) =>
+const anchoredPopup = (box: HTMLElement) =>
   [...document.querySelectorAll("[data-side][data-align]")].some(
-    (p) => !box.contains(p) && p.getClientRects().length > 0 && p.querySelector("[role=listbox], [role=menu]"),
+    (p) => !box.contains(p) && p.getClientRects().length > 0 && p.querySelector("[role=listbox], [role=menu], [role=grid]"),
   );
-const USES = ["click", "keydown", "input"];
+// On a Mac the press that opens the browser's own menu has no end of its own.
+const PRESS_ENDS = ["pointerup", "pointercancel", "contextmenu"];
 const LEAVING = "[data-ending-style], [data-closed]";
 const isBody = (el: Element) => el.hasAttribute("data-dialog-body");
 
@@ -45,14 +43,15 @@ export function resizeSources(box: Element): Element[] {
   return kids.flatMap((c) => (isBody(c) ? [...c.children] : [c]));
 }
 
-/** Moves a box to the size its content takes. One with a `page` stands in the middle of the window, also while it loads. Its head
-    holds still from the first press or key in it on, and with another page it finds the middle anew, in the same movement. While
-    somebody searches in its list it keeps its height too, or it would shrink to the last row with every letter. */
+/** Moves a box to the size its content takes. One with a `page` lies over the page, in the middle of the window by its styles, so
+    the way there is one movement with its size. While somebody searches in its list it keeps its height, or it would shrink to
+    the last row with every letter, until it shows another page. */
 export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void) | undefined, page?: string | undefined) {
   const settled = useRef(onSettle);
   const sync = useRef<((turned?: boolean) => void) | null>(null);
   const shown = useRef(page);
-  const centred = page !== undefined;
+  const phone = usePhoneSheet();
+  const centred = page !== undefined && !phone;
   useLayoutEffect(() => {
     settled.current = onSettle;
     const turned = shown.current !== page;
@@ -66,8 +65,8 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     let heads = partHeads(box);
     let motion: Animation | null = null;
     let origin: Size | null = null;
+    let lasts = 0;
     let pressed = false;
-    let inUse = false;
     const watched = new Set<Element>();
     const stop = () => {
       motion?.cancel();
@@ -79,11 +78,10 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       for (const body of box.querySelectorAll<HTMLElement>("[data-dialog-body]"))
         if (body.scrollHeight <= body.clientHeight) body.setAttribute("data-resize-clip", "");
       box.setAttribute("data-resizing", "");
-      const moves = from.away !== to.away;
       const run = box.animate(
         [
-          { width: `${from.w}px`, height: `${from.h}px`, ...(moves && { marginTop: `${from.away}px` }) },
-          { width: `${to.w}px`, height: `${to.h}px`, ...(moves && { marginTop: `${to.away}px` }) },
+          { width: `${from.w}px`, height: `${from.h}px` },
+          { width: `${to.w}px`, height: `${to.h}px` },
         ],
         { duration, easing },
       );
@@ -92,6 +90,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       if (pressed) freeze(run);
       motion = run;
       origin = from;
+      lasts = duration;
       run.onfinish = () => {
         if (motion !== run) return;
         stop();
@@ -101,73 +100,58 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     const change = (turned = false) => {
       const running = motion;
       const at = Number(running?.currentTime ?? 0);
-      let from = running ? sizeOf(box) : size;
+      const from = running ? sizeOf(box) : size;
       stop();
-      if (turned) {
-        inUse = false;
-        box.style.minHeight = "";
-      }
-      if (centred && !inUse && !box.matches(LEAVING) && toMiddle(box) && from) from = { ...from, away: from.top - box.offsetTop };
+      if (turned) box.style.minHeight = "";
       const to = sizeOf(box);
       const style = getComputedStyle(box);
       const duration = ms(style.getPropertyValue("--k-duration-dialog"));
       const easing = style.getPropertyValue("--k-ease-drawer").trim() || "ease-out";
-      if (running && origin && size && near(to, size) && Math.abs(to.top - size.top) < 0.5) return play(origin, to, duration, easing, at);
+      if (running && origin && size && near(to, size)) return play(origin, to, lasts, easing, at);
       size = to;
       const resized = view !== (view = viewport());
       const were = heads;
       heads = partHeads(box);
       const parted = [...heads].some(([h, open]) => were.has(h) && were.get(h) !== open);
-      if (
-        !from ||
-        near(from, to) ||
-        resized ||
-        !duration ||
-        reducedMotion() ||
-        anchoredList(box) ||
-        (!turned && (parted || partMoves(box))) ||
-        typeof box.animate !== "function" ||
-        box.matches(LEAVING)
-      ) {
+      const atOnce = reducedMotion() || anchoredPopup(box) || (!turned && (parted || partMotions(box).length > 0));
+      if (!from || near(from, to) || resized || !duration || (atOnce && !pressed) || typeof box.animate !== "function" || box.matches(LEAVING)) {
         settled.current?.();
         return;
       }
-      play(from, to, duration, easing, 0);
+      // What would be there at once waits for the end of a press as well.
+      play(from, to, atOnce ? 1 : duration, easing, 0);
     };
     // What a finger or a pointer is on stands still until the press is over, or the click would go nowhere.
-    const hold = () => {
-      if (!motion || pressed) return;
+    const hold = ({ button }: PointerEvent) => {
+      if (pressed || button) return;
       pressed = true;
-      freeze(motion);
+      const parts = partMotions(box);
+      for (const run of [motion, ...parts]) if (run) freeze(run);
       const release = () => {
-        window.removeEventListener("pointerup", release);
-        window.removeEventListener("pointercancel", release);
+        for (const end of PRESS_ENDS) window.removeEventListener(end, release, true);
+        pressed = false;
         setTimeout(() => {
-          pressed = false;
-          motion?.play();
+          for (const run of [motion, ...parts]) if (run?.playState === "paused") run.play();
         });
       };
-      window.addEventListener("pointerup", release);
-      window.addEventListener("pointercancel", release);
+      for (const end of PRESS_ENDS) window.addEventListener(end, release, true);
     };
     box.addEventListener("pointerdown", hold);
-    const use = ({ type, target }: Event) => {
-      inUse = true;
-      if (type === "input" && size && (target as Element).matches("[type=search]") && roomOver(box)) box.style.minHeight ||= `${size.h}px`;
+    const search = ({ target }: Event) => {
+      if (size && (target as Element).matches("[type=search]")) box.style.minHeight ||= `${size.h}px`;
     };
-    if (centred) for (const kind of USES) box.addEventListener(kind, use);
-    // A window of another size has another middle.
-    const recentre = () => {
-      if (!roomOver(box)) return;
+    // A window of another size may leave it other room, which it takes at once.
+    const refit = () => {
       stop();
       box.style.minHeight = "";
-      toMiddle(box);
       size = sizeOf(box);
       view = viewport();
       settled.current?.();
     };
-    if (centred) window.addEventListener("resize", recentre);
-    else box.parentElement?.style.removeProperty("--k-head");
+    if (centred) {
+      box.addEventListener("input", search);
+      window.addEventListener("resize", refit);
+    }
     const observer = new ResizeObserver(() => change());
     sync.current = (turned) => {
       const now = new Set(resizeSources(box));
@@ -190,8 +174,8 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       sync.current = null;
       observer.disconnect();
       box.removeEventListener("pointerdown", hold);
-      for (const kind of USES) box.removeEventListener(kind, use);
-      window.removeEventListener("resize", recentre);
+      box.removeEventListener("input", search);
+      window.removeEventListener("resize", refit);
       stop();
     };
   }, [box, centred]);
