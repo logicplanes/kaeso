@@ -8,6 +8,7 @@ import {
   problemText,
   projectServerWord,
   serverInfoText,
+  serverWord,
   signInLabel,
   statusWord,
   toolStateWord,
@@ -31,9 +32,9 @@ describe("MCP server words", () => {
       "Connected",
       "Sends Authorization",
       "Sends ",
-      "No sign-in",
+      "No sign-in needed",
       "Each person signs in",
-      "Not signed in",
+      "Signed out",
       "Signed out",
       "Signed out",
     ]);
@@ -46,8 +47,22 @@ describe("MCP server words", () => {
         projectServer({ connected: false }),
         projectServer({ credential_mode: "per_user", connected: true }),
         projectServer({ auth_method: "none" }),
+        // The last check found the key refused; one person who is signed out says nothing about the others.
+        projectServer({ auth_method: "header", connected: true, status: "signed_out" }),
+        projectServer({ credential_mode: "per_user", status: "signed_out" }),
       ].map((s) => projectServerWord(s).label),
-    ).toEqual(["Connected", "Signed out", "Each person signs in", "No sign-in"]);
+    ).toEqual(["Connected", "Signed out", "Each person signs in", "No sign-in needed", "Signed out", "Each person signs in"]);
+  });
+
+  it("names what stops a server before how it is connected", () => {
+    expect(
+      [
+        mcpServer(),
+        mcpServer({ status: "unreachable" }),
+        mcpServer({ status: "error" }),
+        mcpServer({ auth_method: "none", connection: null, status: "signed_out" }),
+      ].map((s) => serverWord(s).label),
+    ).toEqual(["Connected as @kaesoapp", "Unreachable", "Answered with an error", "Signed out"]);
   });
 
   it("names the last check, a tool's state and a sign-in method", () => {
