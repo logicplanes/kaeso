@@ -20,6 +20,7 @@ import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
+import { withUnseen } from "~/kaeso/unseen";
 
 export interface AgentSearch {
   add?: string;
@@ -162,7 +163,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
               </SavedField>
             }
           />
-          {agent.client && agent.client !== agent.name && <SettingsRow title={t("account.agentApp", "App")} value={agent.client} />}
+          {agent.client && agent.client !== agent.name && <SettingsRow title={t("account.agentApp", "App")} value={withUnseen(agent.client)} />}
           {model && <SettingsRow title={t("account.agentModelFamily", "Model family")} value={model} />}
           <SettingsRow title={t("account.agentAdded", "Added")} value={formatDate(agent.created_at)} />
           <SettingsRow title={t("common.lastUsed", "Last used")} value={agent.last_used_at ? formatRelative(agent.last_used_at) : t("common.never", "Never")} />

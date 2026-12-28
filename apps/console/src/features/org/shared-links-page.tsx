@@ -49,7 +49,7 @@ export function SharedLinksPage({ org }: { org: string }) {
   const rights = useOrgRights(org);
   const links = useQuery({ ...sharedLinksQuery(org), enabled: rights.has("usage.share") });
   const policy = useQuery({ ...securityQuery(org), enabled: rights.has("usage.share") }).data?.shared_links;
-  const projects = useQuery(orgProjectsQuery(org));
+  const projects = useQuery(orgProjectsQuery(org, true));
   const party = useOrgPartyName(org);
   const [q, setQ] = useState("");
   const [changing, setChanging] = useState<SharedLinkView>();

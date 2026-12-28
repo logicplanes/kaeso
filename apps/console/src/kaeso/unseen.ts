@@ -22,6 +22,11 @@ const UNSEEN = new RegExp(`(${KEPT})|(${ALIKE})|[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p
 export const withUnseen = (text: string): string =>
   text.replace(UNSEEN, (c, kept?: string) => kept ?? `[U+${Number(c.codePointAt(0)).toString(16).toUpperCase().padStart(4, "0")}]`);
 
+const TURNING = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
+
+/** A name inside a plain sentence, where no element can stand: right-to-left letters in it keep to themselves instead of turning the words beside it. */
+export const isolated = (name: string): string => (TURNING.test(name) ? `\u2068${name}\u2069` : name);
+
 export const hasUnseen = (text: string): boolean => {
   for (const [, kept, alike] of text.matchAll(UNSEEN)) if (kept === undefined && alike === undefined) return true;
   return false;

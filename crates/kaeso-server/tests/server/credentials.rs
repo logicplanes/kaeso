@@ -409,6 +409,58 @@ async fn projects_use_their_assigned_key_then_the_default() {
     assert!(!used["last_used_at"].is_null(), "{used}");
 }
 
+#[tokio::test]
+async fn an_archived_project_no_longer_counts_as_using_a_key() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let org = &owner.org_id;
+    let open = common::first_project(&app, &owner).await;
+    let closed = app
+        .post(
+            &format!("/orgs/{org}/projects"),
+            json!({ "name": "Closed" }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED)
+        .body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let key = create(
+        &app,
+        &owner,
+        json!({ "provider": "openai", "name": "Org", "secret": ORG_SECRET }),
+    )
+    .await;
+    let id = key["id"].as_str().unwrap();
+    let names = |key: &serde_json::Value| -> Vec<String> {
+        key["projects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let both = assign(&app, &owner, id, &[&open, &closed])
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(names(&both.body).len(), 2);
+    app.post(
+        &format!("/orgs/{org}/projects/{closed}/archive"),
+        json!({}),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(names(&listed(&app, &owner).await[0]), [open.as_str()]);
+    let again = assign(&app, &owner, id, &[&open])
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(names(&again.body), [open.as_str()]);
+}
+
 async fn eventually(app: &App, owner: &Owner, project: &str, expected: &str) {
     for _ in 0..100 {
         if secret_of(app, owner, project).await.as_deref() == Ok(expected) {

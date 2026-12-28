@@ -410,6 +410,7 @@ pub async fn delete(db: impl PgExecutor<'_>, org_id: Uuid, id: Uuid) -> Result<b
         == 1)
 }
 
+/// The projects that draw from a key, or from any key. An archived project uses none any more.
 pub async fn assignments(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
@@ -420,7 +421,8 @@ pub async fn assignments(
         "SELECT a.credential_id, a.project_id, p.name AS project_name, p.avatar AS project_avatar, a.priority, a.weight \
          FROM project_provider_keys a \
          JOIN projects p ON p.id = a.project_id \
-         WHERE a.org_id = $1 AND ($2::uuid IS NULL OR a.credential_id = $2) ORDER BY lower(p.name), p.id",
+         WHERE a.org_id = $1 AND p.archived_at IS NULL AND ($2::uuid IS NULL OR a.credential_id = $2) \
+         ORDER BY lower(p.name), p.id",
         org_id,
         credential
     )

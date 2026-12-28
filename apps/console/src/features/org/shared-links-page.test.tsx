@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import type { SharedLinkView } from "~/api/generated/types";
 import { SHARE_URL, sharedLink, sharedView } from "~/test/fixtures/share";
 import { asPhone } from "~/test/phone";
-import { ADMIN_ORG_RIGHTS, ORG, signedIn, whoAmI, withRights } from "~/test/fixtures";
+import { ADMIN_ORG_RIGHTS, ORG, project, signedIn, whoAmI, withRights } from "~/test/fixtures";
 import { member, notifications, paged, security } from "~/test/fixtures/org";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -68,6 +68,15 @@ describe("the organization's shared links", () => {
     await waitFor(() => expect(requests("DELETE", `${LINKS}/:link`).map((r) => r.path)).toEqual([`/platform/v1/orgs/${ORG}/shared-links/shl_1`]));
     expect(await notifications().findByText("October spend no longer works")).toBeInTheDocument();
     await waitFor(() => expect(within(list).queryByText("October spend")).not.toBeInTheDocument());
+  });
+
+  it("names an archived project", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects", page([project({ id: "proj_old", name: "Summer sale", archived_at: "2026-10-01T00:00:00Z" })]));
+    linksApi([sharedLink({ title: "Last summer", project: "proj_old" })]);
+    await renderApp(PATH);
+    const row = (await screen.findByText("Last summer")).closest("[role=row]") as HTMLElement;
+    await waitFor(() => expect(row).toHaveTextContent("Analytics · Summer sale · Last 30 days"));
   });
 
   it("opens a link to change it from its row", async () => {

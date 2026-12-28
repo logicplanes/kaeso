@@ -147,6 +147,15 @@ describe("connecting an agent", () => {
     expect(window.sessionStorage.getItem(PENDING)).toBeNull();
   });
 
+  it("writes out what hides in the name a client gave itself", async () => {
+    signedIn();
+    on("POST", "me/agent-requests/view", { client: "Cl\u3164aude\u202e", redirect_host: "127.0.0.1", expires_at: "2026-10-15T12:15:00Z" });
+    on("GET", "me/agents/catalogue", agents);
+    on("GET", "me/agents/grantable", grantable());
+    await renderApp("/authorize#request=req_tok");
+    expect(await screen.findByRole("heading", { name: "Connect Cl[U+3164]aude[U+202E]" })).toBeInTheDocument();
+  });
+
   it("warns about a client on this computer, says when no tool is on yet, and denies", async () => {
     signedIn();
     on("POST", "me/agent-requests/view", {

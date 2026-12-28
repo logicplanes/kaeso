@@ -15,6 +15,7 @@ import { AGENT_REQUEST_KEY } from "~/auth/user-data";
 import { t } from "~/i18n";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { DEFAULT_PRESET, gainedSensitive, presetDraft, rightLabels, summaryLines, toGrant, type AgentDraft } from "~/kaeso/agent-grant";
+import { isolated, withUnseen } from "~/kaeso/unseen";
 import { PublicPage } from "~/shell/public-page";
 import { usePageTitle } from "~/shell/title";
 import { readStored, writeStored } from "~/storage";
@@ -136,6 +137,9 @@ function Leaving({ host }: { host: string }) {
   );
 }
 
+/** The name a client gave itself, on the page that decides what it gets: nothing in it is hidden, and it can't turn the words beside it. */
+const named = (client: string): string => isolated(withUnseen(client));
+
 function PortalConsent({ token, account, request, portal }: { token: string; account: string; request: AgentRequestView; portal: PortalRequestView }) {
   const [leaving, setLeaving] = useState(false);
   const { busy, submit } = useSubmit();
@@ -158,7 +162,10 @@ function PortalConsent({ token, account, request, portal }: { token: string; acc
   const toolCount = portal.servers.reduce((n, s) => n + s.tools.length, 0);
   return (
     <PublicPage
-      title={t("public.connectPortalTitle", "Connect {client} to {project}", { client: request.client, project: portal.project_name })}
+      title={t("public.connectPortalTitle", "Connect {client} to {project}", {
+        client: named(request.client),
+        project: isolated(portal.project_name),
+      })}
       description={t("public.connectPortalLead", "It calls this project's tools and reads its prompts and resources as you, with your access to them.")}
       footer={
         <Text variant="small" tone="secondary">
@@ -286,11 +293,13 @@ function ConsentForm({
   if (decided) {
     return (
       <PublicPage
-        title={decided === "authorized" ? t("public.deviceConnected", "{name} is connected", { name: shownName }) : t("public.deviceDenied", "Sign-in denied")}
+        title={
+          decided === "authorized" ? t("public.deviceConnected", "{name} is connected", { name: named(shownName) }) : t("public.deviceDenied", "Sign-in denied")
+        }
         description={
           decided === "authorized"
             ? t("public.deviceConnectedHint", "Go back to the device or terminal that showed the code; you can close this tab.")
-            : t("public.deviceDeniedHint", "{name} got no access; you can close this tab.", { name: shownName })
+            : t("public.deviceDeniedHint", "{name} got no access; you can close this tab.", { name: named(shownName) })
         }
       >
         <Button size="xl" fullWidth href="/">
@@ -301,7 +310,7 @@ function ConsentForm({
   }
   return (
     <PublicPage
-      title={t("public.connectAgentTitle", "Connect {name}", { name: shownName })}
+      title={t("public.connectAgentTitle", "Connect {name}", { name: named(shownName) })}
       description={t("public.connectAgentLead", "It acts for you in Kaeso, only with the rights you give it.")}
       footer={
         <Text variant="small" tone="secondary">
@@ -336,7 +345,7 @@ function ConsentForm({
         onChange={setDraft}
         open={customizing}
         onOpenChange={setCustomizing}
-        title={t("kaeso.agents.customizeTitle", "Customize {name}", { name: shownName })}
+        title={t("kaeso.agents.customizeTitle", "Customize {name}", { name: named(shownName) })}
         description={t("public.customizeAgentHint", "Nothing changes until you authorize.")}
       >
         <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} error={fieldError(error, "name")} />
