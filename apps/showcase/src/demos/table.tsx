@@ -1,30 +1,66 @@
-import { Link, Table } from "@logicplanes/kaeso-ui";
-import { models } from "~/fixtures/kaeso";
+import { Empty, Link, ProviderBadge, Section, Table } from "@logicplanes/kaeso-ui";
+import { models, providerNames } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "Table",
-  description: "A plain hairline table for small static data.",
+  description: "A few things side by side that are only read: what models cost, what a setting does, what an install stores.",
   group: "Rows and tables",
   entry: "table",
   import: "Table",
+  keyboard: [
+    ["Tab", "Reaches a table wider than its place, and only such a table"],
+    ["Left Right", "Scrolls it sideways"],
+  ],
+  a11y: [
+    "It is a plain HTML table, so a screen reader says each cell with its column's heading.",
+    "Give it an aria-label or stand it under a heading, so people know which table they are in.",
+  ],
+  instead: [
+    { when: "Rows people sort, filter, choose or open", use: "data-table" },
+    { when: "Things known by their name, with little beside it", use: "list" },
+    { when: "The facts about one thing", use: "key-value" },
+    { when: "Who or what used the most", use: "rank-list" },
+  ],
 };
-export const examples = [
-  { id: "prices", title: "Prices", fn: "Prices" },
-  { id: "tones", title: "Tones", fn: "Tones", description: "A cell's tone colors words that already carry a status. Use it sparingly." },
-  {
-    id: "wrapping",
-    title: "Wrapping",
-    fn: "Wrapping",
-    description: "Long text and links wrap like prose; the row grows and keeps its padding, and one-line rows stay 44px.",
-  },
-  {
-    id: "compact",
-    title: "Compact",
-    fn: "Compact",
-    description: "A reference table of five or more columns puts 8px between them, so it fits the column without scrolling.",
-  },
+export const examples = [{ id: "prices", title: "Prices", fn: "Prices" }];
+export const kinds = [
+  { name: "Sentences", says: "that wrap beside a short name", fn: "Notes", wide: true },
+  { name: "Five columns or more", says: "stand closer together by themselves", fn: "Reference", wide: true },
+  { name: "A state", says: "as a word in its color", fn: "Tones", wide: true },
 ];
+export const conditions = [
+  { name: "Wider than its place: it scrolls sideways", fn: "Narrow" },
+  { name: "Nothing to show yet", fn: "Nothing" },
+];
+export function Prices() {
+  return (
+    <div className="w-640 max-w-full">
+      <Table aria-label="Prices per million tokens">
+        <Table.Head>
+          <Table.Row>
+            <Table.HeaderCell>Model</Table.HeaderCell>
+            <Table.HeaderCell>Provider</Table.HeaderCell>
+            <Table.HeaderCell align="end">Input / M</Table.HeaderCell>
+            <Table.HeaderCell align="end">Output / M</Table.HeaderCell>
+          </Table.Row>
+        </Table.Head>
+        <Table.Body>
+          {models.map((m) => (
+            <Table.Row key={m.id}>
+              <Table.Cell className="whitespace-nowrap">{m.name}</Table.Cell>
+              <Table.Cell>
+                <ProviderBadge provider={m.provider} name={providerNames[m.provider] ?? m.provider} withName size="sm" />
+              </Table.Cell>
+              <Table.Cell align="end">${m.input}</Table.Cell>
+              <Table.Cell align="end">${m.output}</Table.Cell>
+            </Table.Row>
+          ))}
+        </Table.Body>
+      </Table>
+    </div>
+  );
+}
 const limits = [
   {
     key: "checkout-web",
@@ -48,9 +84,9 @@ const limits = [
     link: "Project limits",
   },
 ] as const;
-export function Wrapping() {
+export function Notes() {
   return (
-    <Table className="w-560">
+    <Table aria-label="Limits of the keys">
       <Table.Head>
         <Table.Row>
           <Table.HeaderCell>Key</Table.HeaderCell>
@@ -61,9 +97,9 @@ export function Wrapping() {
       <Table.Body>
         {limits.map((l) => (
           <Table.Row key={l.key}>
-            <Table.Cell className="mono text-small whitespace-nowrap">{l.key}</Table.Cell>
-            <Table.Cell>{l.limit}</Table.Cell>
-            <Table.Cell>
+            <Table.Cell className="whitespace-nowrap">{l.key}</Table.Cell>
+            <Table.Cell className="min-w-120">{l.limit}</Table.Cell>
+            <Table.Cell className="min-w-200">
               {l.note} <Link href={l.href}>{l.link}</Link>
             </Table.Cell>
           </Table.Row>
@@ -72,11 +108,6 @@ export function Wrapping() {
     </Table>
   );
 }
-const providers = [
-  { name: "OpenAI", state: "Reachable", tone: undefined, latency: "412 ms" },
-  { name: "Anthropic", state: "Slower than usual", tone: "warning", latency: "2.1 s" },
-  { name: "Northwind vLLM", state: "Unreachable", tone: "danger", latency: "—" },
-] as const;
 const settings = [
   {
     variable: "KAESO_LISTEN",
@@ -94,9 +125,9 @@ const settings = [
   },
   { variable: "KAESO_TRUSTED_PROXIES", key: "trusted_proxies", type: "list", default: "none", does: "Networks whose X-Forwarded-For the gateway believes." },
 ] as const;
-export function Compact() {
+export function Reference() {
   return (
-    <Table density="compact" className="w-640">
+    <Table aria-label="Settings of the gateway">
       <Table.Head>
         <Table.Row>
           <Table.HeaderCell>Variable</Table.HeaderCell>
@@ -113,16 +144,21 @@ export function Compact() {
             <Table.Cell className="mono text-small">{s.key}</Table.Cell>
             <Table.Cell>{s.type}</Table.Cell>
             <Table.Cell className="mono text-small whitespace-nowrap">{s.default}</Table.Cell>
-            <Table.Cell>{s.does}</Table.Cell>
+            <Table.Cell className="min-w-140">{s.does}</Table.Cell>
           </Table.Row>
         ))}
       </Table.Body>
     </Table>
   );
 }
+const providers = [
+  { name: "OpenAI", state: "Reachable", tone: undefined, latency: "412 ms" },
+  { name: "Anthropic", state: "Slower than usual", tone: "warning", latency: "2.1 s" },
+  { name: "Northwind vLLM", state: "Unreachable", tone: "danger", latency: "–" },
+] as const;
 export function Tones() {
   return (
-    <Table className="w-560">
+    <Table aria-label="Providers">
       <Table.Head>
         <Table.Row>
           <Table.HeaderCell>Provider</Table.HeaderCell>
@@ -142,28 +178,20 @@ export function Tones() {
     </Table>
   );
 }
-export function Prices() {
+export function Narrow() {
   return (
-    <Table className="w-640">
-      <Table.Head>
-        <Table.Row>
-          <Table.HeaderCell>Model</Table.HeaderCell>
-          <Table.HeaderCell align="end">Input / M</Table.HeaderCell>
-          <Table.HeaderCell align="end">Output / M</Table.HeaderCell>
-          <Table.HeaderCell align="end">Cache read / M</Table.HeaderCell>
-        </Table.Row>
-      </Table.Head>
-      <Table.Body>
-        {models.map((m) => (
-          <Table.Row key={m.id}>
-            <Table.Cell className="mono text-small">{m.model}</Table.Cell>
-            <Table.Cell align="end">${m.input}</Table.Cell>
-            <Table.Cell align="end">${m.output}</Table.Cell>
-            <Table.Cell align="end">${m.cacheRead}</Table.Cell>
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table>
+    <div className="w-280">
+      <Prices />
+    </div>
+  );
+}
+export function Nothing() {
+  return (
+    <div className="w-280">
+      <Section title="Storage by project" spacing="none">
+        <Empty size="compact" title="No request logs yet" />
+      </Section>
+    </div>
   );
 }
 export function States() {
@@ -176,15 +204,17 @@ export function States() {
         <Tones />
       </StateSection>
       <StateSection title="Wrapping">
-        <Wrapping />
-      </StateSection>
-      <StateSection title="Compact">
-        <Compact />
-      </StateSection>
-      <StateSection title="At 320px: it scrolls sideways in its own box, under a fade">
-        <div className="w-320">
-          <Prices />
+        <div className="w-560">
+          <Notes />
         </div>
+      </StateSection>
+      <StateSection title="Five columns">
+        <div className="w-640">
+          <Reference />
+        </div>
+      </StateSection>
+      <StateSection title="At 280px: it scrolls sideways in its own box, under a fade">
+        <Narrow />
       </StateSection>
     </>
   );

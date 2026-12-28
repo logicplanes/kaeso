@@ -17,12 +17,12 @@ import { STATUS_TONE_TEXT, type StatusTone } from "../../utils/tone.js";
 
 export const KAESO_TABLE_VARIANTS = {
   align: {
-    start: { classes: "text-left", description: "Text (default)" },
-    end: { classes: "text-right tabular", description: "Numbers" },
+    start: { classes: "text-start", description: "Text (default)" },
+    end: { classes: "text-end tabular", description: "Numbers" },
   },
   density: {
-    default: { classes: "px-12", description: "12px between columns (default)" },
-    compact: { classes: "px-8", description: "8px between columns, for reference tables of five or more columns" },
+    default: { classes: "", description: "By its room: 24px between columns, 16px on a narrow page and from five columns on (default)" },
+    compact: { classes: "px-8", description: "Always 16px between columns" },
   },
 } as const;
 export const KAESO_TABLE_DEFAULT_VARIANTS = { align: "start", density: "default" } as const;
@@ -30,12 +30,12 @@ export const KAESO_TABLE_DEFAULT_VARIANTS = { align: "start", density: "default"
 type Density = keyof typeof KAESO_TABLE_VARIANTS.density;
 const DensityContext = createContext<Density>("default");
 
-const LAST = { start: "last:pr-2", end: "last:pr-0" } as const;
+const LAST = { start: "last:pe-2", end: "last:pe-0" } as const;
 
 export interface TableProps extends HTMLAttributes<HTMLTableElement> {
   density?: Density | undefined;
 }
-const Root = forwardRef<HTMLTableElement, TableProps>(function Table({ density = "default", className, ...props }, ref) {
+const Root = forwardRef<HTMLTableElement, TableProps>(function Table({ density = "default", className, "aria-label": label, ...props }, ref) {
   const t = useUiText();
   const scroller = useRef<HTMLDivElement | null>(null);
   const [overflows, setOverflows] = useState(false);
@@ -49,12 +49,25 @@ const Root = forwardRef<HTMLTableElement, TableProps>(function Table({ density =
   }, []);
   return (
     <DensityContext.Provider value={density}>
-      <div
-        ref={scroller}
-        {...(overflows ? { tabIndex: 0, role: "group", "aria-label": t("table.scrolls", "Table, scrolls sideways") } : {})}
-        className="min-w-0 overflow-x-auto overscroll-x-contain scrollbar-quiet scroll-fade-x focus-ring-inset"
-      >
-        <table ref={ref} className={cn("w-full border-collapse text-body", className)} {...props} />
+      <div className="relative min-w-0">
+        <div
+          ref={scroller}
+          {...(overflows
+            ? {
+                tabIndex: 0,
+                role: "group",
+                "aria-label": label ? t("table.scrollsNamed", "{label}, scrolls sideways", { label }) : t("table.scrolls", "Table, scrolls sideways"),
+              }
+            : {})}
+          className="peer/viewport overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none scrollbar-quiet scroll-fade-x"
+        >
+          <table ref={ref} aria-label={label} className={cn("w-full border-collapse text-body", className)} {...props} />
+        </div>
+        {/* The fade would cut a ring of the box itself, and one inside it would lie on the words. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-code peer-focus-visible/viewport:outline-2 peer-focus-visible/viewport:outline-offset-2 peer-focus-visible/viewport:outline-focus peer-focus-visible/viewport:outline-solid"
+        />
       </div>
     </DensityContext.Provider>
   );
@@ -64,12 +77,12 @@ const Head = forwardRef<HTMLTableSectionElement, HTMLAttributes<HTMLTableSection
   return <thead ref={ref} {...props} />;
 });
 Head.displayName = "Table.Head";
-const Body = forwardRef<HTMLTableSectionElement, HTMLAttributes<HTMLTableSectionElement>>(function TableBody(props, ref) {
-  return <tbody ref={ref} {...props} />;
+const Body = forwardRef<HTMLTableSectionElement, HTMLAttributes<HTMLTableSectionElement>>(function TableBody({ className, ...props }, ref) {
+  return <tbody ref={ref} className={cn("*:h-40", className)} {...props} />;
 });
 Body.displayName = "Table.Body";
-const Row = forwardRef<HTMLTableRowElement, HTMLAttributes<HTMLTableRowElement>>(function TableRow({ className, ...props }, ref) {
-  return <tr ref={ref} className={cn("hairline-b last:shadow-none", className)} {...props} />;
+const Row = forwardRef<HTMLTableRowElement, HTMLAttributes<HTMLTableRowElement>>(function TableRow(props, ref) {
+  return <tr ref={ref} {...props} />;
 });
 Row.displayName = "Table.Row";
 const HeaderCell = forwardRef<
@@ -82,7 +95,7 @@ const HeaderCell = forwardRef<
       ref={ref}
       scope="col"
       className={cn(
-        "h-36 text-caption font-medium text-fg-secondary rule-b first:pl-0",
+        "h-36 table-room text-caption font-medium text-fg-secondary rule-b first:ps-0",
         KAESO_TABLE_VARIANTS.density[density].classes,
         wrap ? "py-8 align-bottom text-balance" : "whitespace-nowrap",
         LAST[align],
@@ -104,7 +117,7 @@ const Cell = forwardRef<HTMLTableCellElement, TableCellProps>(function TableCell
     <td
       ref={ref}
       className={cn(
-        "h-40 py-10 align-baseline text-fg first:pl-0",
+        "table-room py-10 pb-8 text-fg hairline-b first:ps-0",
         KAESO_TABLE_VARIANTS.density[density].classes,
         LAST[align],
         KAESO_TABLE_VARIANTS.align[align].classes,

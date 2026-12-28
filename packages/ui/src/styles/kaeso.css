@@ -1375,6 +1375,23 @@
   }
 }
 
+/* What stands between two columns of a table, and on which line a row's cells stand. */
+@utility table-room {
+  padding-inline: 8px;
+  @media (width >= 40rem) {
+    :where(table:not(:has(th:nth-child(5)))) & {
+      padding-inline: 12px;
+    }
+  }
+  &:where(td) {
+    vertical-align: baseline;
+  }
+  /* A mark's baseline is its picture's, lower than the words of its row. */
+  &:where(:has(svg, img)) {
+    vertical-align: top;
+  }
+}
+
 @utility compare-grid {
   display: grid;
   grid-auto-flow: column;

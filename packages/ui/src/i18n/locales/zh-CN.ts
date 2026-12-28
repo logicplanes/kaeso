@@ -525,6 +525,7 @@ const zhCN: Readonly<Record<string, string>> = {
   "stepDialog.stepAnnouncement": "第 {current} 步，共 {total} 步：{title}",
   "stepDialog.stepOf": "第 {current} 步，共 {total} 步",
   "table.scrolls": "表格，可横向滚动",
+  "table.scrollsNamed": "{label}，可横向滚动",
   "tableOfContents.title": "本页内容",
   "tag.invalid": "无效",
   "tag.remove": "移除",

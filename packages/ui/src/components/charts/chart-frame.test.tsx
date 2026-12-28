@@ -1,6 +1,6 @@
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ChartFrame, ChartLive, ChartTooltip, Legend, Swatch } from "./core.js";
 
@@ -42,6 +42,18 @@ describe("ChartFrame", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "View as table" }));
     expect(screen.getByRole("cell", { name: "2 Oct" })).toHaveClass("whitespace-nowrap");
+  });
+
+  it("keeps its table's headings in sight: they stick to the region that scrolls, with no other scroller between", async () => {
+    render(
+      <ChartFrame label="Tokens" height={200} table={table}>
+        <svg />
+      </ChartFrame>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "View as table" }));
+    const region = screen.getByRole("region", { name: "Tokens, table" });
+    expect(within(region).getAllByRole("columnheader")[0]).toHaveClass("sticky", "top-0");
+    expect(within(region).getByRole("table").parentElement).toBe(region);
   });
 });
 

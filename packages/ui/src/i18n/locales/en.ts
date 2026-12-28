@@ -525,6 +525,7 @@ const en: Readonly<Record<string, string>> = {
   "stepDialog.stepAnnouncement": "Step {current} of {total}: {title}",
   "stepDialog.stepOf": "Step {current} of {total}",
   "table.scrolls": "Table, scrolls sideways",
+  "table.scrollsNamed": "{label}, scrolls sideways",
   "tableOfContents.title": "On this page",
   "tag.invalid": "Not accepted",
   "tag.remove": "Remove",
