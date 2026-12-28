@@ -5,18 +5,24 @@ import { NavWordmark } from "./nav-wordmark.js";
 
 export const KAESO_LOGO_VARIANTS = {
   markSize: {
-    sm: { classes: "h-20", description: "20px high: the minimum in interfaces" },
-    md: { classes: "h-24", description: "24px: compact navigation" },
+    sm: { classes: "h-20", description: "20px high: the smallest" },
+    md: { classes: "h-24", description: "24px (default)" },
     lg: { classes: "h-32", description: "32px" },
-    xl: { classes: "h-48", description: "48px: empty and setup screens" },
+    xl: { classes: "h-48", description: "48px: alone on a page" },
   },
   lockupSize: {
-    sm: { classes: "h-28", description: "28px high (139px wide)" },
-    md: { classes: "h-32", description: "32px: headers" },
-    lg: { classes: "h-40", description: "40px: auth and setup screens" },
+    sm: { classes: "h-28", description: "28px high, 139px wide: the smallest (default)" },
+    md: { classes: "h-32", description: "32px" },
+    lg: { classes: "h-40", description: "40px" },
+  },
+  wordmarkSize: {
+    nav: { classes: "h-12 w-60", description: "12px high, 60px wide: every page and app, top left" },
+    sm: { classes: "h-24 w-auto", description: "24px (default)" },
+    md: { classes: "h-32 w-auto", description: "32px" },
+    lg: { classes: "h-40 w-auto", description: "40px: the head of an About page" },
   },
 } as const;
-export const KAESO_LOGO_DEFAULT_VARIANTS = { markSize: "md", lockupSize: "sm" } as const;
+export const KAESO_LOGO_DEFAULT_VARIANTS = { markSize: "md", lockupSize: "sm", wordmarkSize: "sm" } as const;
 
 type Geometry = { readonly viewBox: string; readonly paths: readonly string[]; readonly wordmarkTransform?: string | undefined };
 interface BaseLogoProps extends Omit<SVGAttributes<SVGSVGElement>, "children"> {
@@ -24,9 +30,9 @@ interface BaseLogoProps extends Omit<SVGAttributes<SVGSVGElement>, "children"> {
   decorative?: boolean | undefined;
 }
 
-function makeSvg(name: string, g: Geometry, defaultTitle: string, base: string) {
+function makeSvg(name: string, g: Geometry) {
   const C = forwardRef<SVGSVGElement, BaseLogoProps & { sizeClass: string }>(function LogoSvg(
-    { title = defaultTitle, decorative, sizeClass, className, ...props },
+    { title = "Kaeso", decorative, sizeClass, className, ...props },
     ref,
   ) {
     return (
@@ -35,7 +41,7 @@ function makeSvg(name: string, g: Geometry, defaultTitle: string, base: string) 
         viewBox={g.viewBox}
         fill="currentColor"
         xmlns="http://www.w3.org/2000/svg"
-        className={cn("block w-auto shrink-0", base, sizeClass, className)}
+        className={cn("block w-auto shrink-0", sizeClass, className)}
         {...(decorative ? { "aria-hidden": true, focusable: false } : { role: "img", "aria-label": title })}
         {...props}
       >
@@ -56,10 +62,9 @@ function makeSvg(name: string, g: Geometry, defaultTitle: string, base: string) 
   return C;
 }
 
-const MarkSvg = makeSvg("Logo.Mark", geometry.mark, "Kaeso", "");
-const IconSvg = makeSvg("Logo.Icon", geometry.markIcon, "Kaeso", "");
-const LockupSvg = makeSvg("Logo.Lockup", geometry.lockup, "Kaeso", "");
-const WordmarkSvg = makeSvg("Logo.Wordmark", geometry.wordmark, "Kaeso", "");
+const MarkSvg = makeSvg("Logo.Mark", geometry.mark);
+const IconSvg = makeSvg("Logo.Icon", geometry.markIcon);
+const LockupSvg = makeSvg("Logo.Lockup", geometry.lockup);
 
 export interface LogoMarkProps extends BaseLogoProps {
   size?: keyof typeof KAESO_LOGO_VARIANTS.markSize | undefined;
@@ -84,33 +89,11 @@ const Lockup = forwardRef<SVGSVGElement, LogoLockupProps>(function Lockup({ size
 Lockup.displayName = "Logo.Lockup";
 
 export interface LogoWordmarkProps extends BaseLogoProps {
-  size?: keyof typeof KAESO_LOGO_VARIANTS.lockupSize | "nav" | undefined;
+  size?: keyof typeof KAESO_LOGO_VARIANTS.wordmarkSize | undefined;
 }
 
-const Wordmark = forwardRef<SVGSVGElement, LogoWordmarkProps>(function Wordmark({ size = "sm", title = "Kaeso", decorative, className, style, ...props }, ref) {
-  if (size === "nav") {
-    return (
-      <NavWordmark
-        ref={ref}
-        title={title}
-        {...(decorative ? { decorative } : {})}
-        {...(className ? { className } : {})}
-        {...(style ? { style } : {})}
-        {...props}
-      />
-    );
-  }
-  return (
-    <WordmarkSvg
-      ref={ref}
-      sizeClass={size === "sm" ? "h-24" : KAESO_LOGO_VARIANTS.lockupSize[size].classes}
-      title={title}
-      {...(decorative ? { decorative } : {})}
-      {...(className ? { className } : {})}
-      {...(style ? { style } : {})}
-      {...props}
-    />
-  );
+const Wordmark = forwardRef<SVGSVGElement, LogoWordmarkProps>(function Wordmark({ size = "sm", className, ...props }, ref) {
+  return <NavWordmark ref={ref} className={cn(KAESO_LOGO_VARIANTS.wordmarkSize[size].classes, className)} {...props} />;
 });
 Wordmark.displayName = "Logo.Wordmark";
 
