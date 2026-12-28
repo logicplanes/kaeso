@@ -40,7 +40,7 @@ Eingebaute Regeln finden Secrets und personenbezogene Daten in einer Anfrage, oh
 | Kartennummern | 13 bis 19 Ziffern, auch mit Leerzeichen oder Bindestrichen, deren Luhn-Prüfung stimmt, als `[CARD_1]` |
 | IP-Adressen | IPv4- und IPv6-Adressen, als `[IP_1]` |
 
-Derselbe Wert erhält innerhalb einer Anfrage immer denselben Platzhalter, sodass das Modell zwei Personen weiterhin unterscheiden kann. Eine Anfrage mit mehr als 250.000 verschiedenen zu maskierenden Werten, ob in der Anfrage oder nur im Protokoll, wird abgelehnt, als hätte eine Regel sie blockiert, und das Protokoll behält nichts von ihrem Inhalt. Überschneiden sich die Werte zweier Detektoren, lehnt einer, der blockiert, die Anfrage trotzdem ab, und einer, der maskiert, maskiert seinen Wert auch in einem Wert, den ein anderer nur zählt. In einer Unterhaltung lesen die Regeln den Text des Systemprompts und der Nachrichten, Tool-Ergebnisse und die Argumente von Tool-Aufrufen; Medien und Tool-Definitionen bleiben, wie sie sind. In anderen Anfragen lesen sie jeden Text, den [die Anfrage](#die-anfrage) aufführt; ein maskierter Wert erreicht das Modell dort als sein Platzhalter, sodass Sprachausgabe den Platzhalter spricht und ein Embedding für ihn steht.
+Derselbe Wert erhält innerhalb einer Anfrage immer denselben Platzhalter, sodass das Modell zwei Personen weiterhin unterscheiden kann. Eine Anfrage mit mehr als 250.000 verschiedenen zu maskierenden Werten, ob in der Anfrage oder nur im Protokoll, wird abgelehnt, als hätte eine Regel sie blockiert, und das Protokoll behält nichts von ihrem Inhalt. Überschneiden sich die Werte zweier Detektoren, lehnt einer, der blockiert, die Anfrage trotzdem ab, und einer, der maskiert, maskiert seinen Wert auch in einem Wert, den ein anderer nur zählt. In einer Unterhaltung lesen die Regeln alles, was [die Tabelle unten](#was-kaeso-prüft) für Chat nennt, und ändern nur die Werte, die sie maskieren; Medien und Tool-Definitionen bleiben, wie sie sind. In anderen Anfragen lesen sie jeden Text, den [die Anfrage](#die-anfrage) aufführt; ein maskierter Wert erreicht das Modell dort als sein Platzhalter, sodass Sprachausgabe den Platzhalter spricht und ein Embedding für ihn steht.
 
 Fügen Sie bis zu 20 eigene Muster hinzu: einen Namen aus Kleinbuchstaben, Ziffern und `_` und einen regulären Ausdruck von höchstens 500 Zeichen in der Syntax von Rusts `regex`-Crate, die in linearer Zeit zur Textlänge sucht. Ein Treffer von `order_id` wird zu `[ORDER_ID_1]`.
 
@@ -55,7 +55,7 @@ Die Anfragephase prüft jede Anfrage, die Text enthält:
 
 | Anfrage | Text, den Kaeso prüft |
 | --- | --- |
-| Chat: OpenAI Chat Completions und Responses, Anthropic Messages, Gemini und der Playground | Der Systemprompt, die Nachrichten, Tool-Ergebnisse und die Argumente von Tool-Aufrufen |
+| Chat: OpenAI Chat Completions und Responses, Anthropic Messages, Gemini und der Playground | Der Systemprompt, die Nachrichten, Tool-Ergebnisse, die Argumente von Tool-Aufrufen, Zitate und der Text in Items und Feldern, die nur eine App oder ein Anbieter schreibt, etwa Ziele, Patches und Agentennachrichten von Codex, die Ergebnisse einer Suche oder eine vorhergesagte Ausgabe |
 | Token-Zählungen | Dasselbe wie bei einer Chat-Anfrage |
 | Embeddings | Jede Texteingabe; eine Eingabe aus Token-IDs geht ungelesen durch |
 | Reranking | Die Abfrage und jedes Dokument |
@@ -69,8 +69,12 @@ Ungeprüft gehen durch:
 
 - Echtzeit-Sitzungen.
 - Transkriptionen, Übersetzungen von Audio und Stimmwechsel.
-- Bilder, Audio, Video und Dokumente in einer Anfrage; eine Guardrail erhält nur ihren Typ und ihre Größe.
-- Tool-Definitionen und Embedding-Eingaben, die als Token-IDs gesendet werden.
+- Bilder, Audio, Video und der Inhalt von Dokumenten in einer Anfrage; eine Guardrail erhält ihren Typ und ihre Größe sowie den Titel und den Kontext eines Dokuments.
+- Namen, Dateinamen, IDs und Adressen in solchen Items und Feldern.
+- Tool-Definitionen, das Schema einer strukturierten Antwort und Embedding-Eingaben, die als Token-IDs gesendet werden.
+- Das Reasoning eines Modells in einer Anfrage oder Antwort; eine Guardrail sieht nur, dass es da ist.
+- Verschlüsselte Inhalte, etwa verschlüsseltes Reasoning, Suchergebnisse oder die Ausgabe eines Codex-Hooks. Nur ihr Anbieter kann sie lesen.
+- Einstellungen und Bezeichnungen neben den Nachrichten, etwa `metadata`, `user` oder der Ort einer Suche.
 - Anfragen außer Chat, die keinen Text enthalten, etwa Bildvariationen; zu ihnen wird keine Guardrail gefragt.
 
 Die Ausgabe eines Batches kommt als Datei zurück, die keine Guardrail liest. Ein Projekt, dessen Guardrails Antworten prüfen, führt deshalb keine Batches in einem der beiden Formate aus: Kaeso lehnt das Hochladen einer Batch-Datei und das Anlegen eines Batches im Format von OpenAI ab, ebenso [Message Batches](../api/message-batches.md) im Format von Anthropic. Ein Projekt, das irgendeine Guardrail nutzt, führt keine Message Batches aus, deren Anfragen ebenfalls nicht geprüft werden.
@@ -83,7 +87,7 @@ Ein Aufrufer über einer seiner Anfrageraten wird abgelehnt, bevor Kaeso die Gua
 
 Die Zeilen einer Batch-Datei werden geprüft, wenn Sie die Datei hochladen, bevor sie an den Anbieter geht. Kaeso prüft zuerst, ob jede Zeile wohlgeformt ist, sodass eine fehlerhafte Datei abgelehnt wird, bevor eine Guardrail gefragt wird; dann fragt es die Guardrails nach je 16 Zeilen auf einmal. Eine blockierte Zeile lehnt die ganze Datei ab, nennt die erste solche Zeile und zählt gegen die Anfrageraten. Eine Zeile, die eine Guardrail umschreibt, wird aus der geprüften Anfrage neu geschrieben; die anderen gehen hinaus, wie Sie sie geschrieben haben. Ein Batch nimmt eine Datei nur, wenn jede Anfrage-Guardrail, die das Projekt jetzt nutzt, sie beim Hochladen geprüft hat; laden Sie eine solche Datei nach dem Hinzufügen einer Guardrail erneut hoch.
 
-Die Antwortphase läuft auf einer ganzen Antwort, bevor Kaeso sie für die App schreibt, auch auf einer Antwort aus dem Antwort-Cache. Eine gestreamte Antwort wird nur geprüft, wenn die Guardrail Streams zurückhält: Kaeso liest dann den ganzen Stream des Anbieters, prüft ihn und streamt ihn an die App, sodass die App länger auf das erste Token wartet.
+Die Antwortphase läuft auf einer ganzen Antwort, bevor Kaeso sie für die App schreibt, auch auf einer Antwort aus dem Antwort-Cache. Eine gestreamte Antwort wird nur geprüft, wenn die Guardrail Streams zurückhält: Kaeso liest dann den ganzen Stream des Anbieters, prüft ihn und streamt ihn an die App, sodass die App länger auf das erste Token wartet. Ein Stream, den der Anbieter mit einem Fehler beendet, wird so weit geprüft, wie er kam. Eine Antwort, die eine Guardrail umschreibt, geht ohne die Wahrscheinlichkeiten ihrer Token (`logprobs`) hinaus, denn diese buchstabieren den ursprünglichen Text.
 
 ## Die Anfrage
 
@@ -119,7 +123,7 @@ Kaeso sendet JSON an die Adresse der Guardrail:
 - `phase` ist `request` oder `reply`. Eine Prüfung der Antwort fügt `reply` hinzu, eine `assistant`-Nachricht mit den Teilen der Antwort.
 - `endpoint` sagt, worum die Anfrage bittet: `chat`, `token_count`, `embedding`, `rerank`, `decision`, `image`, `video`, `speech`, `sound_effect` oder `music`. Ein Dienst, der vor diesem Feld geschrieben wurde, sieht dieselben Nachrichten und Teile wie zuvor.
 - `model` ist der Name, den die App gesendet hat, auch ein Alias. `format` ist das Format der App, und `source` ist `api`, `playground`, `eval`, `batch` oder `test`; ein Test nennt kein Projekt und das Format, in dem die meisten Apps seinen Endpunkt ansprechen.
-- Ein Teil ist `text`, `refusal`, `tool_call` (mit `id`, `name` und `arguments` als JSON-Text), `tool_result` (mit `call_id`, `is_error` und eigenem `content`), `json`, `reasoning` oder `other`. Bilder, Audio, Video und Dokumente sind `image`, `audio`, `video` und `document` mit ihrem `media_type` und ihrer `size` in Bytes, nie mit ihren Bytes.
+- Ein Teil ist `text`, `refusal`, `tool_call` (mit `id`, `name` und `arguments` als JSON-Text), `tool_result` (mit `call_id`, `is_error` und eigenem `content`), `json`, `reasoning` oder `other`. Was nur eine App oder ein Anbieter schreibt, etwa `agent_message` von Codex, ein Zitat oder ein Feld, das Kaeso nicht kennt, ist für jeden seiner Texte ein `text`-Teil nach dem Teil, zu dem es gehört; Texte in Feldern neben den Nachrichten einer Anfrage, etwa eine vorhergesagte Ausgabe, kommen als letzte `user`-Nachricht. Bilder, Audio, Video und Dokumente sind `image`, `audio`, `video` und `document` mit ihrem `media_type` und ihrer `size` in Bytes, nie mit ihren Bytes.
 
 Auch andere Anfragen als Chat kommen als Nachrichten an:
 

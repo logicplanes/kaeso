@@ -1,11 +1,13 @@
 use std::collections::{BTreeMap, HashMap};
 
+use kaeso_codecs::raw_text::Piece;
 use kaeso_core::masking::{LogMask, Masker, Restorer, RuleAction, Scanner, StreamRestore};
 use kaeso_kpp::{
     Block, Delta, Extras, GenerateRequest, RawJson, Reply, Request, Response, StreamEvent,
 };
 
 use super::endpoints::{self, Slot};
+use super::passed_on;
 use crate::model_api::hooks::Outcome;
 
 /// What built-in rules found in a request, for its verdict, its log and its reply.
@@ -26,39 +28,54 @@ pub struct Masked {
     pub restorer: Option<Restorer>,
 }
 
+// Arguments written as text stay JSON, and a number a rule masks becomes a string.
+fn mask_piece(m: &mut Masker<'_>, piece: Piece<'_>) -> Option<String> {
+    match piece {
+        Piece::Json(json) => m.json(json),
+        Piece::Text(text) | Piece::Number(text) => m.text(text),
+        _ => None,
+    }
+}
+
+fn mask_text_of(m: &mut Masker<'_>, text: &mut String) -> bool {
+    m.text(text).map(|out| *text = out).is_some()
+}
+
+fn mask_json_of(m: &mut Masker<'_>, raw: &mut RawJson) -> bool {
+    m.json(raw.get())
+        .and_then(|out| RawJson::from_string(out).ok())
+        .map(|json| *raw = json)
+        .is_some()
+}
+
 fn mask_blocks(m: &mut Masker<'_>, blocks: &mut [Block]) -> bool {
     let mut changed = false;
     for block in blocks {
-        match block {
-            Block::Text(t) => {
-                if let Some(out) = m.text(&t.text) {
-                    t.text = out;
-                    changed = true;
-                }
-            }
-            Block::ToolCall(c) => {
-                if let Some(out) = m.json(c.arguments.get())
-                    && let Ok(json) = RawJson::from_string(out)
-                {
-                    c.arguments = json;
-                    changed = true;
-                }
-            }
-            Block::ToolResult(r) => changed |= mask_blocks(m, &mut r.content),
-            _ => {}
-        }
+        changed |= match block {
+            Block::Text(t) => mask_text_of(m, &mut t.text),
+            Block::Refusal(r) => mask_text_of(m, &mut r.text),
+            Block::ToolCall(c) => mask_json_of(m, &mut c.arguments),
+            Block::Json(j) => mask_json_of(m, &mut j.data),
+            Block::ToolResult(r) => mask_blocks(m, &mut r.content),
+            _ => false,
+        };
+        changed |= passed_on::rewrite_block(block, &mut |piece| mask_piece(m, piece));
     }
     changed
 }
 
-/// Scans the system prompt, the messages' text, tool results and tool call arguments, and masks
-/// what the rules mask. Media and tool definitions stay as they are.
+/// Scans what a request says: the system prompt, the messages, tool results, tool call arguments
+/// and the text in items and fields Kaeso passes on as the app wrote them. Masks what the rules
+/// mask; media, reasoning, settings and tool definitions stay as they are.
 pub fn mask_request(scanner: &Scanner, g: &mut GenerateRequest) -> Masked {
     let mut m = scanner.masker();
     let mut changed = mask_blocks(&mut m, &mut g.system);
     for message in &mut g.messages {
         changed |= mask_blocks(&mut m, &mut message.blocks);
+        changed |=
+            passed_on::rewrite_message(&mut message.extras, &mut |piece| mask_piece(&mut m, piece));
     }
+    changed |= passed_on::rewrite_root(&mut g.extras, &mut |piece| mask_piece(&mut m, piece));
     masked(m, changed)
 }
 
@@ -108,6 +125,7 @@ pub fn mask(scanner: &Scanner, req: &mut Request) -> Masked {
             }
         }
     }
+    changed |= passed_on::rewrite_beside(req, &mut |piece| mask_piece(&mut m, piece));
     masked(m, changed)
 }
 

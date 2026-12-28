@@ -49,7 +49,7 @@ pub(crate) fn first_of(bytes: &[u8], a: u8, b: u8) -> usize {
             .unwrap_or(rest.len())
 }
 
-fn skip_whitespace(text: &[u8], mut at: usize) -> usize {
+pub(crate) fn skip_whitespace(text: &[u8], mut at: usize) -> usize {
     while text.get(at).is_some_and(u8::is_ascii_whitespace) {
         at += 1;
     }

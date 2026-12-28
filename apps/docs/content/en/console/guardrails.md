@@ -40,7 +40,7 @@ Built-in rules find secrets and personal data in a request without a service of 
 | Payment card numbers | 13 to 19 digits, also with spaces or hyphens, whose Luhn check holds, as `[CARD_1]` |
 | IP addresses | IPv4 and IPv6 addresses, as `[IP_1]` |
 
-The same value gets the same placeholder throughout a request, so the model can still tell two people apart. A request with more than 250,000 different values to mask, in the request or only in its log, is refused as if a rule blocked it, and its log keeps no content. Where the values of two detectors overlap, one that blocks still refuses the request, and one that masks still masks its value inside a value another only counts. In a conversation, the rules read the text of the system prompt and the messages, tool results and the arguments of tool calls; media and tool definitions stay as they are. In other requests they read every text [the request](#the-request) lists; a masked value there reaches the model as its placeholder, so speech says the placeholder and an embedding stands for it.
+The same value gets the same placeholder throughout a request, so the model can still tell two people apart. A request with more than 250,000 different values to mask, in the request or only in its log, is refused as if a rule blocked it, and its log keeps no content. Where the values of two detectors overlap, one that blocks still refuses the request, and one that masks still masks its value inside a value another only counts. In a conversation, the rules read everything [the table below](#what-kaeso-checks) lists for chat, and change only the values they mask; media and tool definitions stay as they are. In other requests they read every text [the request](#the-request) lists; a masked value there reaches the model as its placeholder, so speech says the placeholder and an embedding stands for it.
 
 Add up to 20 custom patterns: a name of lowercase letters, digits and `_`, and a regular expression of at most 500 characters in the syntax of Rust's `regex` crate, which matches in time linear in the text. A match of `order_id` becomes `[ORDER_ID_1]`.
 
@@ -55,7 +55,7 @@ The request phase checks every request that carries text:
 
 | Request | Text Kaeso checks |
 | --- | --- |
-| Chat: OpenAI Chat Completions and Responses, Anthropic Messages, Gemini and the Playground | The system prompt, the messages, tool results and the arguments of tool calls |
+| Chat: OpenAI Chat Completions and Responses, Anthropic Messages, Gemini and the Playground | The system prompt, the messages, tool results, the arguments of tool calls, citations, and the text in items and fields only one app or provider writes, such as Codex's goals, patches and messages between agents, a search's results or a predicted output |
 | Token counts | The same as a chat request |
 | Embeddings | Each text input; an input of token ids passes unread |
 | Reranking | The query and each document |
@@ -69,8 +69,12 @@ These pass unchecked:
 
 - Realtime sessions.
 - Transcriptions, translations of audio and voice changes.
-- Images, audio, video and documents inside a request; a guardrail gets their type and size only.
-- Tool definitions, and embeddings inputs sent as token ids.
+- Images, audio, video and what documents inside a request hold; a guardrail gets their type and size, and a document's title and context.
+- Names, file names, ids and addresses in such items and fields.
+- Tool definitions, the schema of a structured reply, and embeddings inputs sent as token ids.
+- A model's reasoning, in a request or a reply; a guardrail sees only that it is there.
+- Encrypted content, such as encrypted reasoning, search results or the output of a Codex hook. Only its provider can read it.
+- Settings and labels beside the messages, such as `metadata`, `user` or a search's location.
 - Requests other than chat that hold no text, such as image variations; no guardrail is asked about them.
 
 A batch's output comes back as a file that no guardrail reads. So a project whose guardrails check replies runs no batches in either format: Kaeso refuses the upload of a batch file and the creation of a batch in OpenAI's format, and [Message Batches](../api/message-batches.md) in Anthropic's format. A project that uses any guardrail runs no Message Batches, whose requests aren't checked either.
@@ -83,7 +87,7 @@ A caller over one of its request rates is refused before Kaeso asks the guardrai
 
 A batch file's lines are checked when you upload the file, before it goes to the provider. Kaeso first checks that every line is well formed, so a malformed file is refused before any guardrail is asked; then it asks the guardrails about 16 lines at a time. A blocked line refuses the whole file, names the first such line and counts against the request rates. A line a guardrail rewrites is written again from the checked request; the others go out as you wrote them. A batch takes a file only when every request guardrail the project uses now checked it on upload; after you add a guardrail, upload such a file again.
 
-The reply phase runs on a whole reply before Kaeso writes it for the app, including a reply from the response cache. A streamed reply is checked only when the guardrail holds streams: Kaeso then reads the provider's whole stream, checks it and streams it to the app, so the app waits longer for the first token.
+The reply phase runs on a whole reply before Kaeso writes it for the app, including a reply from the response cache. A streamed reply is checked only when the guardrail holds streams: Kaeso then reads the provider's whole stream, checks it and streams it to the app, so the app waits longer for the first token. A stream the provider ends with an error is checked as far as it came. A reply a guardrail rewrites goes out without the probabilities of its tokens (`logprobs`), which spell out the text it had.
 
 ## The request
 
@@ -119,7 +123,7 @@ Kaeso posts JSON to the guardrail's address:
 - `phase` is `request` or `reply`. A reply check adds `reply`, one `assistant` message with the reply's parts.
 - `endpoint` says what the request asks for: `chat`, `token_count`, `embedding`, `rerank`, `decision`, `image`, `video`, `speech`, `sound_effect` or `music`. A service written before this field existed sees the same messages and parts as before.
 - `model` is the name the app sent, an alias included. `format` is the app's format, and `source` is `api`, `playground`, `eval`, `batch` or `test`; a test names no project, and the format most apps send its endpoint in.
-- A part is `text`, `refusal`, `tool_call` (with `id`, `name` and `arguments` as JSON text), `tool_result` (with `call_id`, `is_error` and its own `content`), `json`, `reasoning` or `other`. Images, audio, video and documents are `image`, `audio`, `video` and `document` with their `media_type` and `size` in bytes, never their bytes.
+- A part is `text`, `refusal`, `tool_call` (with `id`, `name` and `arguments` as JSON text), `tool_result` (with `call_id`, `is_error` and its own `content`), `json`, `reasoning` or `other`. What only one app or provider writes, such as Codex's `agent_message`, a citation or a field Kaeso doesn't know, is a `text` part for each of its texts, after the part it belongs to; texts in fields beside a request's messages, such as a predicted output, come as a last `user` message. Images, audio, video and documents are `image`, `audio`, `video` and `document` with their `media_type` and `size` in bytes, never their bytes.
 
 Requests other than chat arrive as messages too:
 

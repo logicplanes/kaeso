@@ -4,11 +4,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
+use crate::services::guardrails::contract;
 use axum::body::Body;
 use bytes::Bytes;
 use futures::{Stream as _, StreamExt};
 use kaeso_codecs::{StreamDecoder, StreamEncoder, StreamPassthrough};
-use kaeso_core::assembler::Assembler;
+use kaeso_core::assembler::{Assembler, Replaced};
 use kaeso_core::estimate::{self, OutputCap, Tally};
 use kaeso_core::provider::AccountSignIn;
 use kaeso_kpp::{BlockHeader, DialectId, KppError, Reply, RequestKind, StopReason, StreamEvent};
@@ -847,6 +848,51 @@ fn count_read(tally: &mut Tally, events: &[StreamEvent]) {
 
 fn is_output(event: &StreamEvent) -> bool {
     matches!(event, StreamEvent::BlockDelta(_))
+}
+
+// What the app gets of a held stream, also before it ends in an error or without its last event.
+pub(super) fn said(
+    held: &[Bytes],
+    mut decoder: Box<dyn StreamDecoder>,
+    dialect: DialectId,
+    mut cap: Option<OutputCap>,
+) -> Option<(kaeso_kpp::Response, Replaced)> {
+    let mut asm = Assembler::new(dialect).keeping_replaced();
+    let mut tally = Tally::new();
+    let mut chunks = held.iter();
+    loop {
+        let (events, last) = match chunks.next() {
+            Some(bytes) => (decoder.feed(bytes), false),
+            None => (decoder.finish(), true),
+        };
+        count_read(&mut tally, &events);
+        let events = match cap.as_mut() {
+            Some(c) => c.apply(events),
+            None => events,
+        };
+        for event in &events {
+            asm.feed(event);
+            if !is_output(event) {
+                tally.feed(event);
+            }
+        }
+        if last || cap.as_ref().is_some_and(OutputCap::reached) {
+            break;
+        }
+    }
+    let done = asm.finish();
+    let mut reply = done.response?;
+    if !done.complete
+        && contract::held_reply(&reply, &done.replaced)
+            .content
+            .is_empty()
+    {
+        return None;
+    }
+    if !tally.has_final_usage() {
+        reply.usage = estimate::complete(&reply.usage, &tally, None);
+    }
+    Some((reply, done.replaced))
 }
 
 pub(super) async fn gather(
@@ -1811,6 +1857,7 @@ impl Pump {
                     characters: None,
                     tool_calls: 0,
                     said: None,
+                    replaced: Replaced::new(),
                 }
             }
         };
