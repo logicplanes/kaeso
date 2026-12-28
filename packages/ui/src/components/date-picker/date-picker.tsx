@@ -325,6 +325,12 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
   const f = useFormatters();
   const [date, setDate] = useControllable<Date | null>(value, defaultValue, onValueChange);
   const popup = useLoadedOpen(datePopup);
+  // Each opening shows the chosen day's month, not the one somebody last looked at.
+  const [opening, setOpening] = useState(0);
+  const open = (next: boolean) => {
+    if (next && !popup.open) setOpening((n) => n + 1);
+    popup.setOpen(next);
+  };
   const DatePopup = datePopup.current()?.DatePopup;
   return (
     <PickerField
@@ -333,12 +339,13 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
       shown={date ? formatPickedDay(date, f) : undefined}
       placeholder={placeholder ?? t("datePicker.chooseDate", "Choose a date")}
       popup={popup}
-      onOpenChange={popup.setOpen}
+      onOpenChange={open}
       preload={preloadDatePopup}
       onClear={() => setDate(null)}
     >
       {DatePopup && (
         <DatePopup
+          key={opening}
           date={date}
           onDateChange={setDate}
           onClose={() => popup.setOpen(false)}

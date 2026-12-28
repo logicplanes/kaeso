@@ -12,7 +12,14 @@ import { LeadAlone } from "./lead-alone.js";
 import { SwapValue, textOf } from "./swap-value.js";
 
 // Only the vertical tabs draw trends, so a page with the horizontal ones never loads the chart code for them.
-const Sparkline = lazy(() => import("../charts/sparkline.js").then((m) => ({ default: m.Sparkline })));
+// Without a network the figures stand alone.
+type Trend = typeof import("../charts/sparkline.js").Sparkline;
+const Sparkline = lazy(() =>
+  import("../charts/sparkline.js").then(
+    (m) => ({ default: m.Sparkline }),
+    () => ({ default: (() => null) as unknown as Trend }),
+  ),
+);
 
 export interface MetricTabItem {
   id: string;

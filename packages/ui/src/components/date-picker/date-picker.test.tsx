@@ -452,3 +452,17 @@ describe("the typed ISO field and the calendar agree", () => {
     });
   }
 });
+
+describe("DatePicker, opened again", () => {
+  it("shows the chosen day's month, not the one somebody last looked at", async () => {
+    render(<DatePicker aria-label="Expires" defaultValue={new Date(2026, 9, 20)} />);
+    const field = screen.getByRole("button", { description: "Expires" });
+    await userEvent.click(field);
+    await popoverLoaded();
+    await userEvent.click(screen.getByRole("button", { name: /next month/i }));
+    expect(screen.getByRole("grid", { name: /November 2026/ })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(field);
+    expect(await screen.findByRole("grid", { name: /October 2026/ })).toBeInTheDocument();
+  });
+});

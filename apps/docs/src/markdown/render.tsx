@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useId, useRef, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useId, useRef, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import {
   Banner,
@@ -154,7 +154,9 @@ const withoutSlash = (href: string) => href.replace(/\/$/, "");
 const SERVER_AT = new Map(Object.entries(MODEL_SERVER_SITES).map(([id, site]) => [withoutSlash(site), id]));
 
 // Few pages list providers, and the makers' names and marks behind a tile are as much as all other text parts together.
-const ProviderTile = lazy(() => import("./provider-tile"));
+// Without a network the row keeps the tile's room empty: a picture that is missing is no reason to lose the page.
+const TileRoom = () => <span className="w-20 shrink-0" />;
+const ProviderTile = lazy<ComponentType<{ provider: string }>>(() => import("./provider-tile").catch(() => ({ default: TileRoom })));
 
 // A row that opens with the link to a provider or a model server shows its tile before the name, as the console does. A long
 // name wraps beside the tile, never under it.
@@ -163,7 +165,7 @@ function withTile([first]: Inline[], name: ReactNode): ReactNode {
   if (!id) return name;
   return (
     <span className="flex items-start gap-8">
-      <Suspense fallback={<span className="w-20 shrink-0" />}>
+      <Suspense fallback={<TileRoom />}>
         <ProviderTile provider={id} />
       </Suspense>
       <span className="min-w-0">{name}</span>

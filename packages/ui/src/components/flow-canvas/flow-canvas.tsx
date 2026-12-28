@@ -569,19 +569,24 @@ const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function FlowCanvasSurfac
   };
 
   // A step, slot or button that goes takes the focus with it, and so does the menu it opened: the focus stays in the route,
-  // and goes to a step just added.
+  // and goes to a step just added. While that menu is open and its step is still there, the focus is where it should be,
+  // outside the route.
   const within = useRef(false);
   const before = useRef(layout);
   const latest = useRef({ current, selected });
   latest.current = { current, selected };
+  const stood = useRef(current);
   useLayoutEffect(() => {
     const { items } = before.current;
     before.current = layout;
+    const gone = !layout.items.has(stood.current);
     if (!within.current) return;
     const { current: here, selected: chosen } = latest.current;
     const added = chosen !== null && !items.has(chosen) && layout.items.has(chosen);
-    if (added || !viewport.current?.contains(document.activeElement)) els.current.get(added ? chosen : here)?.focus({ preventScroll: true });
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (added || lost || (gone && !viewport.current?.contains(document.activeElement))) els.current.get(added ? chosen : here)?.focus({ preventScroll: true });
   }, [layout]);
+  useLayoutEffect(() => void (stood.current = current));
 
   const move = (key: string | null | undefined) => {
     if (!key) return;

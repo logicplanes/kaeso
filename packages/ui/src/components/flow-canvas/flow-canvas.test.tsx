@@ -632,6 +632,18 @@ describe("FlowCanvas", () => {
       expect(on("Model one")).toHaveFocus();
     });
 
+    it("leaves the focus in a step's open menu when the route is drawn anew", async () => {
+      const menu = (id: string) => (id === "start" ? null : <Menu.Item onClick={() => undefined}>Remove {id}</Menu.Item>);
+      const { rerender } = render(<FlowCanvas root={chain(["one", "two"])} aria-label="Route" nodeActions={menu} />);
+      await userEvent.tab();
+      await userEvent.keyboard("{ArrowDown}{ArrowDown}{Shift>}{F10}{/Shift}");
+      const item = await screen.findByRole("menuitem", { name: "Remove two" });
+      await userEvent.keyboard("{ArrowDown}");
+      expect(item).toHaveFocus();
+      rerender(<FlowCanvas root={chain(["one", "two"])} aria-label="Route" nodeActions={menu} />);
+      expect(item).toHaveFocus();
+    });
+
     it("stays in the menu of a step's actions, whose arrows don't move through the route", async () => {
       render(<Editing />);
       await userEvent.tab();
