@@ -97,7 +97,7 @@ export function ConnectClients() {
       >
         <div className="flex flex-col gap-16">
           <Steps client={shown} />
-          <Link variant="action" className="self-start" href={docsPage("/api/mcp")} external>
+          <Link variant="action" href={docsPage("/api/mcp")} external>
             {t("account.connectDocs", "Documentation")}
           </Link>
         </div>
