@@ -208,7 +208,7 @@ for (const screen of [
       let opened = 0;
       for (const component of PAGES) {
         await open(page, `/components/${component}/examples`);
-        const examples = await page.locator("[id^=ex-]:has(.pv-stage button):not(:has(.pv-stage [data-dialog-frame]))").evaluateAll((all) => all.map((el) => ({ id: el.id, buttons: el.querySelectorAll(".pv-stage button").length })));
+        const examples = await page.locator("[id^=ex-]:has(.pv-stage button):not(:has(.pv-stage :is([data-dialog-frame], [data-answers])))").evaluateAll((all) => all.map((el) => ({ id: el.id, buttons: el.querySelectorAll(".pv-stage button").length })));
         // Counted before the first window opens: an example's window stands in its stage, with buttons of its own until it has closed.
         for (const { id, buttons } of examples)
           for (let i = 0; i < buttons; i++) {

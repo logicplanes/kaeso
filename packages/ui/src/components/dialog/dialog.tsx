@@ -32,6 +32,7 @@ import { initialDialogControl } from "./focus.js";
 import { DIALOG_ANSWERS, refusal, useRefused } from "./foot.js";
 import { isTouch, useNoKeyboardYet } from "../../utils/keyboard-field.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
+import { typedMatches } from "../../utils/typed-matches.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { moveFocus } from "../../utils/move-focus.js";
 import { useArrives } from "../../hooks/use-arrives.js";
@@ -440,6 +441,7 @@ function AlertFrame({
   rootRef,
   confirmRef,
   cancelRef,
+  fieldRef,
 }: AlertDialogProps & {
   close: () => void;
   busy: boolean;
@@ -447,20 +449,24 @@ function AlertFrame({
   rootRef?: Ref<HTMLDivElement> | undefined;
   confirmRef?: Ref<HTMLButtonElement> | undefined;
   cancelRef?: Ref<HTMLButtonElement> | undefined;
+  fieldRef?: Ref<HTMLInputElement> | undefined;
 }) {
   const [typed, setTyped] = useState("");
   const pending = useRef(false);
   const t = useUiText();
   const [box, boxRef] = useBox(inline);
   const frameRef = useMemo(() => mergeRefs(boxRef, rootRef), [boxRef, rootRef]);
-  useResizeMotion(box, undefined, inline ? undefined : "");
+  const { ref, under, check } = useScrolledUnder<HTMLDivElement>();
+  useResizeMotion(box, check, inline ? undefined : "");
   const cancelLabel = cancelProp ?? t("alertDialog.cancel", "Cancel");
   const [typeBefore, typeAfter = ""] = t("alertDialog.typeToConfirm", "Type {text} to confirm").split("{text}");
   const Title = inline ? "h2" : BaseAlertDialog.Title;
   const Description = inline ? "p" : BaseAlertDialog.Description;
-  const ok = !confirmText || typed === confirmText;
+  const working = busy || !!loading;
+  const ok = !confirmText || typedMatches(typed, confirmText);
+  const [refused, refuse] = useRefused(ok ? null : t("alertDialog.typeExactly", "Enter it exactly as shown, capitals too"));
   const confirm = async () => {
-    if (!ok || loading || pending.current) return;
+    if (working || pending.current || refuse()) return;
     const r = onConfirm();
     if (!(r instanceof Promise)) return close();
     pending.current = true;
@@ -474,7 +480,7 @@ function AlertFrame({
     if (done) close();
   };
   const cancelButton = (
-    <Button key="cancel" ref={cancelRef} disabled={busy || !!loading} variant={tone === "leave" ? "primary" : "secondary"}>
+    <Button key="cancel" ref={cancelRef} disabled={working} variant={tone === "leave" ? "primary" : "secondary"}>
       {cancelLabel}
     </Button>
   );
@@ -486,7 +492,8 @@ function AlertFrame({
       variant={tone === "danger" ? "danger" : tone === "leave" ? "secondary" : "primary"}
       onClick={confirm}
       disabled={!ok}
-      loading={busy || loading}
+      disabledReason={ok ? undefined : [typeBefore, confirmText, typeAfter].join("")}
+      loading={working}
     >
       {confirmLabel}
     </Button>
@@ -496,35 +503,52 @@ function AlertFrame({
       ref={frameRef}
       className={cn(
         "@container flex min-h-0 w-400 flex-col",
-        inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
+        inline ? "max-w-full rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
       )}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || isComposing(e)) return;
+        // The key that opened the question, held a moment too long, is no answer to it.
+        if (e.repeat) e.preventDefault();
+        else if (e.target instanceof HTMLInputElement) void confirm();
+      }}
     >
       {!inline && <div data-layer-handle="" className="absolute inset-x-0 top-0 h-24 foot:phone-layer-grip" />}
-      <div data-dialog-body="" className="flex min-h-0 flex-col gap-20 overflow-y-auto overscroll-contain px-20 pt-20 pb-6 scrollbar-quiet coarse:pb-12">
+      <div
+        ref={ref}
+        data-dialog-body=""
+        className="flex min-h-0 flex-col gap-20 overflow-y-auto overscroll-contain px-20 pt-20 pb-6 scrollbar-quiet coarse:pb-12"
+      >
         <div className="flex flex-col gap-4">
           <Title className="text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
           <Description className="text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
         </div>
         {confirmText && (
-          <Input
-            label={
-              <span className="font-regular">
-                {typeBefore}
-                <span className="mono font-medium select-all">{confirmText}</span>
-                {typeAfter}
-              </span>
-            }
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !isComposing(e)) void confirm();
-            }}
-          />
+          <div>
+            <Input
+              ref={fieldRef}
+              label={
+                <span className="font-regular">
+                  {typeBefore}
+                  <span className="font-medium select-all wrap-anywhere">{confirmText}</span>
+                  {typeAfter}
+                </span>
+              }
+              value={typed}
+              onChange={(e) => !working && setTyped(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+            {refused && <div className="pt-8">{refusal(refused, true)}</div>}
+          </div>
         )}
       </div>
-      <div data-dialog-footer="" data-answers="" className="dialog-actions px-20 pt-14 pb-20 coarse:pt-8">
+      <div
+        data-dialog-footer=""
+        data-answers=""
+        className={cn("dialog-actions px-20 pt-14 pb-20 transition-control coarse:pt-8", under && "hairline-t-strong")}
+      >
         {tone === "leave" ? [sure, cancel] : [cancel, sure]}
       </div>
     </div>
@@ -543,13 +567,14 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
   const [busy, setBusy] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const focus = useRestoreFocus(
-    isOpen,
-    () =>
-      (props.tone === "info" && !props.confirmText && confirmRef.current) ||
-      ((props.tone === "leave" || (props.confirmText && isTouch())) && cancelRef.current) ||
-      true,
-  );
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const focus = useRestoreFocus(isOpen, () => {
+    const first = props.confirmText ? !isTouch() && props.tone !== "leave" && fieldRef : props.tone === "info" && confirmRef;
+    // Without scrolling to it: in a low window the question itself would be out of sight.
+    const control = (first || cancelRef).current;
+    moveFocus(control, { preventScroll: true });
+    return document.activeElement !== control;
+  });
   const container = usePortalContainer();
   const overSheet = use(OverNonModalSheet);
   const settled = useScopedDialog(inline ? false : isOpen);
@@ -578,7 +603,15 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
             className={cn(DIALOG_POPUP, "w-400")}
           >
             <InsetContent inset={false}>
-              <AlertFrame {...props} close={() => setOpen(false)} busy={busy} setBusy={setBusy} confirmRef={confirmRef} cancelRef={cancelRef} />
+              <AlertFrame
+                {...props}
+                close={() => setOpen(false)}
+                busy={busy}
+                setBusy={setBusy}
+                confirmRef={confirmRef}
+                cancelRef={cancelRef}
+                fieldRef={fieldRef}
+              />
             </InsetContent>
           </BaseAlertDialog.Popup>
         </BaseAlertDialog.Viewport>

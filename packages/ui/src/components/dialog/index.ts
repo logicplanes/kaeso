@@ -11,3 +11,4 @@ export { KAESO_STEP_DIALOG_DEFAULT_VARIANTS, KAESO_STEP_DIALOG_VARIANTS, StepDia
 export type { DialogStep, StepDialogControls, StepDialogProps, StepDialogResult } from "./step-dialog.js";
 export { DialogScope, KAESO_DIALOG_SCOPE_DEFAULT_VARIANTS, KAESO_DIALOG_SCOPE_VARIANTS } from "./scope.js";
 export type { DialogScopeProps } from "./scope.js";
+export { typedMatches } from "../../utils/typed-matches.js";

@@ -227,7 +227,7 @@ describe("DialogScope", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await frames();
     expect(screen.getByRole("textbox")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Delete organization" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete organization" })).toHaveAttribute("aria-disabled", "true");
   });
   it("starts a new session for a flow reopened before its dialog has finished closing", async () => {
     const animations = holdAnimations();

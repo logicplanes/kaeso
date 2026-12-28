@@ -3,6 +3,7 @@ const zhCN: Readonly<Record<string, string>> = {
   "agentAttribution.withoutModel": "{name} 通过 {agent}",
   "agentAvatar.unknownModel": "未知",
   "alertDialog.cancel": "取消",
+  "alertDialog.typeExactly": "请完全按所示输入，区分大小写",
   "alertDialog.typeToConfirm": "输入 {text} 以确认",
   "appFrame.expandSidebar": "展开侧边栏",
   "appFrame.navigation": "导航",

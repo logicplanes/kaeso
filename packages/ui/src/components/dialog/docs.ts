@@ -2,11 +2,13 @@ import type { ComponentDocs } from "../../component-docs.js";
 
 export const docs = {
   AlertDialog: {
-    description: "Confirms an irreversible action: names it, explains the consequence, optionally asks for typed confirmation.",
+    description:
+      "A question before something is lost for good: it names the action, says what follows, and can ask to type a name first. It has two answers and nothing else. It is in the middle of the window; on a phone it rises from the foot of the screen.",
     props: {
       cancelLabel: 'Defaults to "Cancel" in the provider\'s language.',
       confirmLabel: 'The confirm label, the verb and object: "Delete key".',
-      confirmText: "Typed confirmation: the person types this to enable the confirm.",
+      confirmText:
+        "What has to be typed before it can be confirmed: the name of what goes, for something that holds a lot. Upper and lower case count; what a keyboard changes by itself, such as curly quotes or a space at the end, doesn't.",
       defaultOpen: "Whether it starts open, when the component keeps its own state.",
       description: "The practical consequence.",
       inline: "Renders in place, without a trigger, for review pages and tests.",

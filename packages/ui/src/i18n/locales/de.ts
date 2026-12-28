@@ -3,6 +3,7 @@ const de: Readonly<Record<string, string>> = {
   "agentAttribution.withoutModel": "{name} über {agent}",
   "agentAvatar.unknownModel": "Unbekannt",
   "alertDialog.cancel": "Abbrechen",
+  "alertDialog.typeExactly": "Genau so eingeben, Groß- und Kleinschreibung zählt",
   "alertDialog.typeToConfirm": "Zur Bestätigung {text} eingeben",
   "appFrame.expandSidebar": "Seitenleiste ausklappen",
   "appFrame.navigation": "Navigation",
