@@ -21,7 +21,11 @@ export function firstSentence(description: string | null | undefined): string {
     const at = text.search(part);
     if (at >= 0) text = text.slice(0, at);
   }
-  text = (text.trim().split(/\n[ \t]*\n/)[0] ?? "").replace(/\s+/g, " ").trim();
+  text = text
+    .trim()
+    .replace(/\n[ \t]*\n.*/s, "")
+    .replace(/\s+/g, " ")
+    .trim();
   let open = 0;
   for (let i = 0; i < text.length; i++) {
     const c = text.charAt(i);

@@ -328,6 +328,7 @@
   "project.tools.noClients": "Noch keine Clients verbunden",
   "project.tools.noClientsHint": "Clients erscheinen hier, sobald sich jemand von ihnen aus am Portal anmeldet.",
   "project.tools.clientFor": "{person} · empfängt Anmeldungen unter {host}",
+  "project.tools.clientsFailed": "Die verbundenen Clients konnten nicht geladen werden",
   "project.tools.connectedAt": "Verbunden {when}",
   "project.tools.disconnect": "Trennen",
   "project.tools.disconnected": "{client} getrennt",

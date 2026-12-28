@@ -328,6 +328,7 @@
   "project.tools.noClients": "尚无已连接的客户端",
   "project.tools.noClientsHint": "有人通过客户端登录门户后，客户端就会显示在这里。",
   "project.tools.clientFor": "{person} · 在 {host} 接收登录",
+  "project.tools.clientsFailed": "无法加载已连接的客户端",
   "project.tools.connectedAt": "{when}连接",
   "project.tools.disconnect": "断开连接",
   "project.tools.disconnected": "已断开 {client}",

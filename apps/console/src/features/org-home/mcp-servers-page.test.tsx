@@ -864,6 +864,48 @@ describe("an MCP server's sheet", () => {
     expect(within(review).queryByRole("button", { name: "Keep off" })).not.toBeInTheDocument();
   });
 
+  it("says what a tool gives back, that one is gone, and that nobody has signed in yet", async () => {
+    signedIn();
+    serve(
+      [mcpServer({ connection: null })],
+      [mcpTool({ output_schema: obj({ type: "object", properties: { id: { type: "string" } } }) }), mcpTool({ name: "old", state: "removed" })],
+    );
+    const { user } = await renderApp(`${PATH}?server=mcp_x`);
+    const s = await sheet("X");
+    expect(within(s).getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(await within(s).findByText("Removed")).toBeInTheDocument();
+    await user.click(within(s).getByText("The get_me tool"));
+    const tool = await sheet(toolNamed("x__get_me"));
+    expect(within(tool).getByRole("heading", { name: "What it gives back" })).toBeInTheDocument();
+    await user.click(within(tool).getByRole("button", { name: /Output schema/ }));
+    expect(within(tool).getByText(/"id"|^id$/)).toBeInTheDocument();
+  });
+
+  it("names no projects while it can't know them, in the list and in the sheet", async () => {
+    signedIn();
+    serve([mcpServer()]);
+    on("GET", "orgs/:org/projects", apiError(403, "permission_denied", "You can't see the projects."));
+    await renderApp(`${PATH}?server=mcp_x`);
+    const s = await sheet("X");
+    expect(await within(s).findByText("—")).toBeInTheDocument();
+    expect(within(s).queryByText("No project uses this server.")).not.toBeInTheDocument();
+    expect(within(await table()).queryByText("No project")).not.toBeInTheDocument();
+  });
+
+  it("says nothing about projects until they are there", async () => {
+    signedIn();
+    serve([mcpServer({ projects: [] })]);
+    let answer: (value: unknown) => void = () => undefined;
+    const late = new Promise((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/projects", () => late);
+    await renderApp(`${PATH}?server=mcp_x`);
+    const s = await sheet("X");
+    expect(await within(s).findByRole("heading", { name: "Projects" })).toBeInTheDocument();
+    expect(within(s).queryByText("No project uses this server.")).not.toBeInTheDocument();
+    answer(page([project()]));
+    expect(await within(s).findByText("No project uses this server.")).toBeInTheDocument();
+  });
+
   it("says when a server is gone or couldn't load", async () => {
     signedIn();
     serve([mcpServer()]);

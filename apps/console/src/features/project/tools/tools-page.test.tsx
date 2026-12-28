@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PortalGrantView, ProjectMcpServerView, ProjectToolView } from "~/api/generated/types";
 import { ALL_ORG_RIGHTS, ALL_PROJECT_RIGHTS, ORG, signedIn, withRights } from "~/test/fixtures";
@@ -543,6 +543,27 @@ describe("Project › Tools", () => {
     expect(within(sheet).queryByRole("link", { name: "Review the change" })).not.toBeInTheDocument();
   });
 
+  it("says that a changed tool stays off after the review when it was off before", async () => {
+    signedIn();
+    tools({ list: [{ ...changed, enabled: false }] });
+    await renderApp(projectPath("tools?tool=tool_search"));
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__search") });
+    expect(within(sheet).getByText(/it stays off after that until you turn it on/)).toBeInTheDocument();
+  });
+
+  it("shows a tool to someone who may manage neither it nor its server, with the reason at the switch and no way to the server", async () => {
+    withRights(
+      ALL_ORG_RIGHTS.filter((r) => r !== "mcp_servers.manage"),
+      { projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "tools.manage") },
+    );
+    tools({ list: [{ ...post, enabled: true, offered: true }], servers: [projectServer({ connected: false, status: "signed_out" })] });
+    await renderApp(projectPath("tools?tool=tool_create_post"));
+    const sheet = await screen.findByRole("dialog", { name: toolNamed("x__create_post") });
+    expect(within(sheet).getByText("X is signed out")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("link", { name: "Open the server" })).not.toBeInTheDocument();
+    expect(within(sheet).getByRole("switch", { name: /Offered in this project/ })).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("says when an opened tool is gone", async () => {
     signedIn();
     tools();
@@ -671,6 +692,26 @@ describe("Project › Tools › Servers", () => {
     await waitFor(() => expect(window.location.search).not.toContain("sort="));
   });
 
+  it("says where a server answers when nothing is known of its calls, and on a phone what it needs instead", async () => {
+    signedIn();
+    const servers = [
+      projectServer({ calls_7d: null, last_call_at: null }),
+      projectServer({ id: "mcp_y", name: "Notes", connected: false, calls_7d: 0, last_call_at: null }),
+    ];
+    tools({ servers });
+    await renderApp(projectPath("tools?tab=servers"));
+    expect(within(await screen.findByRole("grid", { name: "Servers" })).getByText("mcp.x.example")).toBeInTheDocument();
+    expect(screen.getByText("mcp.x.example · not used in 7 days")).toBeInTheDocument();
+    cleanup();
+    asPhone();
+    await renderApp(projectPath("tools?tab=servers"));
+    const row = within(await screen.findByRole("grid", { name: "Servers" }))
+      .getByText("Notes")
+      .closest("[role=row]");
+    expect(row).toHaveTextContent("Signed out");
+    expect(row).not.toHaveTextContent("mcp.x.example");
+  });
+
   it("stops using a server", async () => {
     signedIn();
     tools({ servers: [projectServer(), projectServer({ id: "mcp_docs", name: "Docs" })] });
@@ -790,6 +831,15 @@ describe("Project › Tools › Connect", () => {
     await renderApp(projectPath("tools?tab=connect"));
     await screen.findAllByText(/^Connected /);
     expect(screen.queryByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
+  });
+
+  it("says when the connected clients couldn't load, not that there are none", async () => {
+    signedIn();
+    tools();
+    on("GET", PORTAL_GRANTS, apiError(403, "permission_denied", "You can't see these clients."));
+    await renderApp(projectPath("tools?tab=connect"));
+    expect(await screen.findByText("The connected clients couldn't load")).toBeInTheDocument();
+    expect(screen.queryByText("No clients connected yet")).not.toBeInTheDocument();
   });
 
   it("explains a portal without clients", async () => {

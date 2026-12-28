@@ -661,7 +661,7 @@ function ReviewActions({
   const change = useQuery(mcpToolChangeQuery(org, server.id, tool.id));
   const shown = change.isError ? undefined : change.data?.tool.hash;
   const approve = useApiMutation({
-    mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/mcp-servers/{server}/tools/{tool}/approve", { ...path, body: { hash: shown ?? "" } })),
+    mutationFn: async (hash: string) => data(await api.POST("/platform/v1/orgs/{org}/mcp-servers/{server}/tools/{tool}/approve", { ...path, body: { hash } })),
     invalidates: [SERVERS(org), projectToolViews(org)],
     onSuccess: (x) => {
       toast.success(t("orgHome.mcp.approved", "{tool} approved", { tool: x.exposed_name }));
@@ -683,7 +683,7 @@ function ReviewActions({
         {t("orgHome.mcp.keepOff", "Keep off")}
       </Button>
       {/* No louder than keeping it off: which of the two is right is what the reader is here to find out. */}
-      <Button disabled={!shown} loading={approve.isPending} onClick={() => approve.mutate()}>
+      <Button loading={approve.isPending} {...(shown ? { onClick: () => approve.mutate(shown) } : { disabled: true })}>
         {t("orgHome.mcp.approve", "Approve change")}
       </Button>
     </>

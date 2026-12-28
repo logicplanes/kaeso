@@ -28,10 +28,10 @@ function isHost(host: string, plain: boolean): boolean {
 function addressIn(word: string): string | undefined {
   // `https:example.com` and `mailto:ada@example.com` lead somewhere without the two slashes.
   const said = word.replace(/^[a-z][a-z0-9+.-]{0,30}:(?!\d)(?=[^:]*$)/i, "").replace(/^\/+/, "");
-  if (isIpv6(said.split("/")[0] ?? "")) return said;
+  if (isIpv6(said.replace(/\/.*/s, ""))) return said;
   const [start = "", ...path] = said.split("/");
   const mail = start.split("@");
-  const [host = "", port, ...more] = (mail.at(-1) ?? "").split(":");
+  const [host = "", port, ...more] = start.slice(start.lastIndexOf("@") + 1).split(":");
   if (more.length === 0 && (port === undefined || (/^\d{1,5}$/.test(port) && isPort(port)))) {
     if (isHost(host, port === undefined && path.length === 0 && mail.length === 1)) return said;
     // One word with a number after it is as often `limit:100`: it takes a port of four digits or a path to be an address.
@@ -57,7 +57,7 @@ export function addressesIn(text: string): Map<string, string> {
     .replace(/(?<=[a-z\d-])[。．｡](?=[a-z\d-])/gi, ".")
     .replace(LINK, take)
     .replace(IN_BRACKETS, (all) => {
-      const inside = all.slice(1, all.indexOf("]")).split("%")[0] ?? "";
+      const inside = all.slice(1, all.indexOf("]")).replace(/%.*/s, "");
       if (!isIpv6(inside)) return all;
       add(all.replace(/[.,;:!?]+$/, ""));
       return " ";

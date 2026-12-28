@@ -159,6 +159,43 @@ describe("what a tool takes", () => {
     [{ $ref: "#/a" }],
   ])("gives no fields for %j, and never fails", (schema) => expect(paramsOf(schema, "Args: x: y")).toEqual([]));
 
+  it("finds words for what a schema only implies", () => {
+    const nested = (depth: number): object => (depth ? { type: "array", items: nested(depth - 1) } : { type: "string" });
+    const params = paramsOf({
+      properties: {
+        counts: { type: "array", items: { type: "integer" } },
+        shares: { type: "array", items: { type: "number" } },
+        rows: { items: { properties: { at: { type: "string" } } } },
+        range: { properties: { from: { type: "string" } } },
+        deep: nested(6),
+        way: { oneOf: [{ const: "up" }, { const: "down" }] },
+        either: { oneOf: [{ const: "up" }, { type: "integer" }] },
+        merged: { allOf: [{ type: "string" }, { description: "Both." }] },
+        titled: { title: "Titled", type: "array", items: { type: "string", description: "One of them." } },
+        nothing: { const: undefined },
+        long: { type: "string", default: "x".repeat(1000) },
+      },
+    });
+    const by = Object.fromEntries(params.map((p) => [p.name, p]));
+    expect(by.counts?.type).toBe("list of whole numbers");
+    expect(by.shares?.type).toBe("list of numbers");
+    expect(by.rows).toMatchObject({ type: "list of objects", fields: [{ name: "at" }] });
+    expect(by.range).toMatchObject({ type: "object", fields: [{ name: "from" }] });
+    expect(by.deep?.type).toBe("list of list of list of list");
+    expect(by.way).toMatchObject({ type: "one of these", values: ["up", "down"] });
+    expect(by.either).toMatchObject({ type: "one of these or whole number", values: [] });
+    expect(by.merged).toMatchObject({ type: "text", means: "Both." });
+    expect(by.titled?.means).toBe("One of them.");
+    expect(by.nothing?.values).toEqual([""]);
+    expect(by.long?.fallback).toHaveLength(320);
+  });
+
+  it("leaves a schema that can't be written down to its JSON", () => {
+    const itself: Record<string, unknown> = {};
+    itself["again"] = itself;
+    expect(readParams({ properties: { a: { default: itself } } })).toEqual({ params: [], whole: false });
+  });
+
   it("survives fields of any shape", () => {
     const odd = {
       a: null,
@@ -227,6 +264,11 @@ Returns:
       ["site_url", "Exact URL. Use the property as site_url and filter."],
       ["urls", "List of URLs"],
     ]);
+  });
+
+  it("keeps the first words for a name, takes no empty ones, and reads on past a deeper line that looks like a name", () => {
+    const text = "Args:\n  limit: How many\n      most: 100\n  other: not in the schema\n  limit: Said twice\n  page:  \n";
+    expect([...meaningsIn(text, ["limit", "page"])]).toEqual([["limit", "How many most: 100"]]);
   });
 
   it("gives way to the schema's own words", () => {

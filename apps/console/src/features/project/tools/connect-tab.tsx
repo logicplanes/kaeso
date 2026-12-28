@@ -25,6 +25,7 @@ import { portalGrantsQuery } from "~/api/queries/tools";
 import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { usePartyName } from "~/features/project/keys/party";
+import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
 import { LastUsed } from "~/kaeso/last-used";
 import { hostOf, portalUrl } from "~/kaeso/mcp-servers";
@@ -182,11 +183,15 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
         aria-label={t("project.tools.connected", "Connected clients")}
         loading={grants.isPending}
         empty={
-          <Empty
-            size="compact"
-            title={t("project.tools.noClients", "No clients connected yet")}
-            description={t("project.tools.noClientsHint", "Clients appear here once someone signs in to the portal from them.")}
-          />
+          grants.isError ? (
+            <LoadFailed query={grants} title={t("project.tools.clientsFailed", "The connected clients couldn't load")} />
+          ) : (
+            <Empty
+              size="compact"
+              title={t("project.tools.noClients", "No clients connected yet")}
+              description={t("project.tools.noClientsHint", "Clients appear here once someone signs in to the portal from them.")}
+            />
+          )
         }
         items={list.map((g) => ({
           id: g.id,

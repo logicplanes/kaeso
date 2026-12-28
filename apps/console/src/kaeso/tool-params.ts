@@ -196,10 +196,12 @@ const NAMES = 300;
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** How far in the first word of a line stands, with or without the break before it. */
+const indentOf = (line: string): number => line.replace(/^\n/, "").search(/[^ \t]/);
+
 // Where a line no deeper than the entry begins another one, for a name the schema doesn't have.
 function nextEntry(text: string, depth: number): number | undefined {
-  for (const line of text.matchAll(/\n([ \t]*)(?:[-*][ \t]+)?[\w.-]+(?:[ \t]{0,20}\([^)\n]{0,200}\))?:/g))
-    if ((line[1] ?? "").length <= depth) return line.index;
+  for (const line of text.matchAll(/\n([ \t]*)(?:[-*][ \t]+)?[\w.-]+(?:[ \t]{0,20}\([^)\n]{0,200}\))?:/g)) if (indentOf(line[0]) <= depth) return line.index;
   return undefined;
 }
 
@@ -221,9 +223,9 @@ export function meaningsIn(description: string | null | undefined, names: string
   );
   const at = [...part.matchAll(entry)];
   at.forEach((m, i) => {
-    const name = m[1] ?? "";
+    const name = String(m[1]);
     const rest = part.slice(m.index + m[0].length, at[i + 1]?.index);
-    const means = (lines ? rest.slice(0, nextEntry(rest, /^\n?([ \t]*)/.exec(m[0])?.[1]?.length ?? 0)) : rest).replace(/\s+/g, " ").trim();
+    const means = (lines ? rest.slice(0, nextEntry(rest, indentOf(m[0]))) : rest).replace(/\s+/g, " ").trim();
     if (means && !found.has(name)) found.set(name, means);
   });
   return found;

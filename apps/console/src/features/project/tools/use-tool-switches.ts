@@ -16,6 +16,8 @@ interface Change {
   undo?: boolean;
 }
 
+const serversOf = ({ tools }: Pick<Change, "tools">): string[] => [...new Set(tools.map((x) => x.server))];
+
 /** The servers whose tools are being switched, wherever on the page that began. React Query's own hook for it would load with every page. */
 function useBusyServers(mutationKey: readonly string[]): readonly string[] {
   const cache = useQueryClient().getMutationCache();
@@ -26,7 +28,7 @@ function useBusyServers(mutationKey: readonly string[]): readonly string[] {
     () =>
       cache
         .findAll({ mutationKey: key.split(":"), status: "pending" })
-        .map((m) => (m.state.variables as Change | undefined)?.tools[0]?.server ?? "")
+        .flatMap((m) => serversOf(m.state.variables as Change))
         .join(" "),
   );
   return busy.split(" ");
@@ -50,14 +52,9 @@ export function useToolSwitches(org: string, project: string) {
     answers: projectToolsQuery(org, project),
     invalidates: [projectToolViews(org)],
     onSuccess: (_list, { tools, enabled, server, undo }) => {
-      const [only] = tools;
       if (!server) {
-        if (only)
-          toast(
-            enabled
-              ? t("project.tools.turnedOn", "{tool} is on", { tool: only.exposed_name })
-              : t("project.tools.turnedOff", "{tool} is off", { tool: only.exposed_name }),
-          );
+        const tool = tools.map((x) => x.exposed_name).join(", ");
+        toast(enabled ? t("project.tools.turnedOn", "{tool} is on", { tool }) : t("project.tools.turnedOff", "{tool} is off", { tool }));
         return;
       }
       const said = enabled
@@ -65,7 +62,7 @@ export function useToolSwitches(org: string, project: string) {
         : t("project.tools.turnedAllOff", "{count, plural, one {# tool} other {# tools}} of {server} off", { count: tools.length, server });
       // Only tools that stood the other way were switched, so turning just these back is exactly what was there.
       toast(said, {
-        id: `tools:${only?.server ?? server}`,
+        id: `tools:${serversOf({ tools }).join(" ")}`,
         ...(undo ? {} : { action: { label: t("project.tools.undo", "Undo"), onClick: () => change.mutate({ tools, enabled: !enabled, server, undo: true }) } }),
       });
     },

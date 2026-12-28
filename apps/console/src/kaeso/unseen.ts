@@ -20,7 +20,7 @@ const UNSEEN = new RegExp(`(${KEPT})|(${ALIKE})|[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p
 
 /** The same text with every invisible character written out, such as `[U+202E]`, so that nothing in it can hide. Two different texts stay different. */
 export const withUnseen = (text: string): string =>
-  text.replace(UNSEEN, (c, kept?: string) => kept ?? `[U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}]`);
+  text.replace(UNSEEN, (c, kept?: string) => kept ?? `[U+${Number(c.codePointAt(0)).toString(16).toUpperCase().padStart(4, "0")}]`);
 
 export const hasUnseen = (text: string): boolean => {
   for (const [, kept, alike] of text.matchAll(UNSEEN)) if (kept === undefined && alike === undefined) return true;

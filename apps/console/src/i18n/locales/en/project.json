@@ -669,6 +669,7 @@
   "project.tools.claudeSteps": "In Claude, open Settings › Connectors, choose Add custom connector and paste the portal address.",
   "project.tools.clearFilters": "Clear filters",
   "project.tools.clientFor": "{person} · receives sign-ins at {host}",
+  "project.tools.clientsFailed": "The connected clients couldn't load",
   "project.tools.connect": "Connect a client",
   "project.tools.connectLead": "The client asks you to sign in to Kaeso and to allow it.",
   "project.tools.connectTitle": "Add this portal to {client}",
