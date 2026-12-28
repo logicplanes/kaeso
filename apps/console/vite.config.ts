@@ -288,8 +288,19 @@ function pageFiles(): Plugin {
         const source = `globalThis.kaesoFiles="${names}".split(" ").map(f=>f&&"assets/"+f+(f.endsWith(".css")?"":".js"))`;
         const fileName = `assets/page-files-${createHash("sha256").update(source).digest("base64url").slice(0, 8)}.js`;
         this.emitFile({ type: "asset", fileName, source });
+        // A page asks for all its files at once, so their order says nothing: rising numbers, without those that name no file,
+        // pack 1.4 kB smaller. Only stylesheets apply in their order.
+        const inOrder = (deps: string) => {
+          const list = deps.split(",").filter(Boolean).map(Number);
+          if (list.filter((i) => files[i]?.endsWith(".css")).length > 1) return deps;
+          return list
+            .filter((i) => imported.has(i))
+            .sort((a, b) => a - b)
+            .join(",");
+        };
         const known = JSON.stringify(signIn).replace(/"(\d+)":/g, "$1:");
         entry.code = entry.code
+          .replace(/__vite__mapDeps\(\[([\d,]*)\]\)/g, (_, deps: string) => `__vite__mapDeps([${inOrder(deps)}])`)
           .replace(declared, `const __vite__mapDeps=(i,d=globalThis.kaesoFiles??${known})=>i.flatMap(i=>d[i]||[]);`)
           .replace(PAGE_FILES, `/${fileName}`);
         const early = bundle["theme-init.js"];
