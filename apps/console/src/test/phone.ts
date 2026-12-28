@@ -1,4 +1,5 @@
-import { act, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { onTestFinished, vi } from "vitest";
 import { matchesOn, type Screen } from "../../../../packages/ui/test/screen";
 
@@ -30,3 +31,14 @@ export const builtMenu = (): Promise<HTMLElement> =>
   waitFor(() => document.querySelector<HTMLElement>("[data-nav-sheet][data-waiting]") ?? Promise.reject(new Error("the menu isn't built yet")), {
     timeout: 6000,
   });
+
+/** The button that opens the menu. The frame keeps a bar of its own for windows that draw one, hidden by its stylesheet. */
+export const menuButton = async (): Promise<HTMLElement> => within(await screen.findByRole("main")).findByRole("button", { name: "Open navigation" });
+
+/** Opens the menu and waits until it is open: until then the closed one stands in the page, with what it showed or failed at before. */
+export async function openMenu(user: UserEvent): Promise<void> {
+  await user.click(await menuButton());
+  await waitFor(() => {
+    if (!document.querySelector("[data-nav-sheet][data-open]")) throw new Error("the menu isn't open yet");
+  });
+}
