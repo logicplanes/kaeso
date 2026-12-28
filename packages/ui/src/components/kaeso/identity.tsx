@@ -10,18 +10,18 @@ import { OWN_ICONS } from "./own-drawings.js";
 import type { ProviderMark } from "./provider-marks.js";
 import { modelMaker } from "./model-makers.js";
 import { fitting, hasBrandMark, useBrandMark, type FoundBrandMark } from "./brand-mark.js";
-import { MARK_TILE, MarkTile } from "./mark-tile.js";
+import { MARK_TILE, MarkTile, TILE_LG, TILE_MD, TILE_SM, TILE_XL } from "./mark-tile.js";
 import { useProviderMarkOf } from "../../utils/provider-marks.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 
 export const KAESO_PROVIDER_BADGE_VARIANTS = {
   size: {
-    sm: { classes: MARK_TILE.sm.classes, description: "16px, inside table cells" },
-    md: { classes: MARK_TILE.md.classes, description: "20px (default)" },
-    lg: { classes: MARK_TILE.lg.classes, description: "28px" },
-    xl: { classes: MARK_TILE.xl.classes, description: "40px: a list of providers" },
-    page: { classes: MARK_TILE.page.classes, description: "40px, or as wide as the owner's clear space asks: a provider's own page or card" },
+    sm: { classes: TILE_SM, description: "16px, inside table cells" },
+    md: { classes: TILE_MD, description: "20px (default)" },
+    lg: { classes: TILE_LG, description: "28px" },
+    xl: { classes: TILE_XL, description: "40px: a list of providers" },
+    page: { classes: TILE_XL, description: "40px, or as wide as the owner's clear space asks: a provider's own page or card" },
   },
 } as const;
 export const KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS = { size: "md" } as const;

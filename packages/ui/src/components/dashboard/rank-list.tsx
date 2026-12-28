@@ -1,4 +1,4 @@
-import { Component, forwardRef, useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { Component, forwardRef, useEffect, useRef, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { cn } from "../../utils/cn.js";
 import { useInDialog } from "../../utils/inset.js";
 import { Skeleton } from "../skeleton/skeleton.js";
@@ -43,37 +43,41 @@ function rowsOf(list: HTMLElement | null) {
 }
 
 type Seen = ReadonlyMap<string | undefined, number>;
+type GlideProps = { order: string; list: RefObject<HTMLOListElement | null> };
 
 // Glides the rows from where they are seen to their new places. Only a class hears of a change before the page has it, and only
 // then can that be read: places kept from the last change are wrong once the rows have grown, or are still on their way.
-class RowGlide extends Component<{ order: string; list: RefObject<HTMLOListElement | null> }> {
-  override getSnapshotBeforeUpdate(last: { order: string }): Seen | null {
-    if (last.order === this.props.order) return null;
-    return new Map(rowsOf(this.props.list.current).map(({ row, top }) => [row.dataset.id, top]));
-  }
-  override componentDidUpdate(_props: unknown, _state: unknown, seen: Seen | null) {
-    const list = this.props.list.current;
-    if (!seen?.size || typeof list?.animate !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    for (const { row } of rowsOf(list)) for (const motion of row.getAnimations()) if (motion.id === GLIDE) motion.cancel();
-    const style = getComputedStyle(list);
-    const timing = {
-      id: GLIDE,
-      duration: ms(style.getPropertyValue("--k-duration-chart")),
-      easing: style.getPropertyValue("--k-ease-move").trim() || "ease",
-      // WebKit shows a row whose glide is over where it began, until the next frame; one that holds its end stays there.
-      fill: "forwards",
-    } as const;
-    for (const { row, top } of rowsOf(list)) {
-      const way = (seen.get(row.dataset.id) ?? top) - top;
-      if (Math.abs(way) < 1) continue;
-      const motion = row.animate({ translate: [`0 ${way}px`, "0 0"] }, timing);
-      motion.onfinish = () => motion.cancel();
+// Made with the first list, as a class at the top of the module would stay in every bundle.
+let glide: ComponentType<GlideProps> | undefined;
+const rowGlide = () =>
+  (glide ??= class RowGlide extends Component<GlideProps> {
+    override getSnapshotBeforeUpdate(last: { order: string }): Seen | null {
+      if (last.order === this.props.order) return null;
+      return new Map(rowsOf(this.props.list.current).map(({ row, top }) => [row.dataset.id, top]));
     }
-  }
-  override render() {
-    return null;
-  }
-}
+    override componentDidUpdate(_props: unknown, _state: unknown, seen: Seen | null) {
+      const list = this.props.list.current;
+      if (!seen?.size || typeof list?.animate !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      for (const { row } of rowsOf(list)) for (const motion of row.getAnimations()) if (motion.id === GLIDE) motion.cancel();
+      const style = getComputedStyle(list);
+      const timing = {
+        id: GLIDE,
+        duration: ms(style.getPropertyValue("--k-duration-chart")),
+        easing: style.getPropertyValue("--k-ease-move").trim() || "ease",
+        // WebKit shows a row whose glide is over where it began, until the next frame; one that holds its end stays there.
+        fill: "forwards",
+      } as const;
+      for (const { row, top } of rowsOf(list)) {
+        const way = (seen.get(row.dataset.id) ?? top) - top;
+        if (Math.abs(way) < 1) continue;
+        const motion = row.animate({ translate: [`0 ${way}px`, "0 0"] }, timing);
+        motion.onfinish = () => motion.cancel();
+      }
+    }
+    override render() {
+      return null;
+    }
+  });
 
 export const RankList = forwardRef<
   HTMLOListElement,
@@ -94,6 +98,7 @@ export const RankList = forwardRef<
   const Link = useLinkComponent();
   // The words stand under the title, in a dialog as in a phone's page, and the rows reach out beside them.
   const outset = useInDialog() ? "-mx-12" : "foot:-mx-12";
+  const RowGlide = rowGlide();
   const list = useRef<HTMLOListElement | null>(null);
   const seen = useRef<Set<string> | null>(null);
   const arrived = useRef(new Set<string>());
