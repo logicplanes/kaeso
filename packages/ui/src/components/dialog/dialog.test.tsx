@@ -1096,9 +1096,9 @@ describe("StepDialog", () => {
       const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
       const clear = String.raw`max\(24px, var\(--k-shell-titlebar, 0px\)\)`;
       expect(css).toMatch(new RegExp(String.raw`@utility dialog-limits \{\s*max-height: calc\(100dvh - 2 \* ${clear}\);`));
-      expect(css).toMatch(new RegExp(String.raw`@utility dialog-middle \{\s*padding-block: ${clear};`));
+      expect(css).toMatch(new RegExp(String.raw`@utility dialog-middle \{\s*justify-content: center;\s*padding-block: ${clear};`));
     });
-    it("stands in the middle of the window with every step, and only the room over it says where", async () => {
+    it("stands in the middle of the window with every step, and only its styles say where", async () => {
       render(<Heights heights={[40, 300]} />);
       await frames();
       const dialog = screen.getByRole("dialog");

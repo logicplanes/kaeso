@@ -109,7 +109,7 @@ async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
     expect(g.top).toBeGreaterThanOrEqual(23);
   } else {
     expect(g.top).toBeGreaterThanOrEqual(23);
-    expect(g.bottom).toBeGreaterThanOrEqual(23);
+    expect(Math.abs(g.cy)).toBeLessThanOrEqual(1);
   }
   expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
@@ -118,25 +118,12 @@ async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   return g;
 }
 
-/** While what a dialog holds grows or shrinks its head stands still, on a phone its foot. */
-function expectAnchoredThroughout(page: Page, samples: Sample[]) {
+/** Whatever makes a dialog grow or shrink, it is in the middle of the window in every frame; on a phone its foot stands still. */
+function expectInPlace(page: Page, samples: Sample[]) {
   const phone = isPhone(page);
   expect(samples.length).toBeGreaterThan(3);
   for (const s of samples) {
-    expect(Math.abs(phone ? s.bottom - FLOAT : s.top - samples[0]!.top)).toBeLessThanOrEqual(1);
-    expect(Math.abs(s.cx)).toBeLessThanOrEqual(1);
-  }
-}
-
-/** Another step takes the dialog to the middle of the window, one way and in step with its size; on a phone its foot stands still. */
-function expectTurned(page: Page, samples: Sample[]) {
-  if (isPhone(page)) return expectAnchoredThroughout(page, samples);
-  const [first, last] = [samples[0]!, samples.at(-1)!];
-  expect(samples.length).toBeGreaterThan(3);
-  expect(Math.abs(last.cy)).toBeLessThanOrEqual(page.viewportSize()!.height / 20);
-  for (const s of samples) {
-    const way = last.h === first.h ? 1 : (s.h - first.h) / (last.h - first.h);
-    expect(Math.abs(s.top - (first.top + way * (last.top - first.top)))).toBeLessThanOrEqual(2);
+    expect(Math.abs(phone ? s.bottom - FLOAT : s.cy)).toBeLessThanOrEqual(1);
     expect(Math.abs(s.cx)).toBeLessThanOrEqual(1);
   }
 }
@@ -171,12 +158,12 @@ for (const viewport of [
         const dialog = await openExample(page, "step-heights", "step-dialog");
         const first = await anchoredAtNaturalSize(page, dialog);
         const grow = await record(page, () => press(dialog, "Continue"));
-        expectTurned(page, grow);
+        expectInPlace(page, grow);
         expectSmooth(grow, "h");
         const second = await anchoredAtNaturalSize(page, dialog);
         expect(second.height).toBeGreaterThan(first.height + 40);
         const shrink = await record(page, () => press(dialog, "Back"));
-        expectTurned(page, shrink);
+        expectInPlace(page, shrink);
         expectSmooth(shrink, "h");
         const back = await anchoredAtNaturalSize(page, dialog);
         expect(Math.abs(back.height - first.height)).toBeLessThanOrEqual(1);
@@ -198,10 +185,7 @@ for (const viewport of [
             button("Back").click();
           }),
         );
-        for (const s of samples) {
-          expect(s.top).toBeGreaterThanOrEqual(Math.min(first.top, second.top) - 1);
-          expect(s.top).toBeLessThanOrEqual(Math.max(first.top, second.top) + 1);
-        }
+        expectInPlace(page, samples);
         expectSmooth(samples, "h", second.height - first.height);
         const end = await anchoredAtNaturalSize(page, dialog);
         expect(Math.abs(end.height - first.height)).toBeLessThanOrEqual(1);
@@ -222,7 +206,7 @@ for (const viewport of [
         await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
         expect(await page.evaluate(() => scrollY)).toBe(tall.scrolled);
         const shrink = await record(page, () => press(dialog, "Back"));
-        expectTurned(page, shrink);
+        expectInPlace(page, shrink);
         await anchoredAtNaturalSize(page, dialog);
       });
 
@@ -238,7 +222,7 @@ for (const viewport of [
             button("Create key")?.click();
           }),
         );
-        expectTurned(page, samples);
+        expectInPlace(page, samples);
         await expect(dialog, "the last step is there to be read").toHaveAccessibleName("Create key");
         await press(dialog, "Create key");
         await expect(dialog).toHaveAccessibleName("Key created");
@@ -250,7 +234,7 @@ for (const viewport of [
         await record(page, () => press(dialog, "Continue"));
         const before = await anchoredAtNaturalSize(page, dialog);
         const morph = await record(page, () => press(dialog, "Create key"));
-        expectTurned(page, morph);
+        expectInPlace(page, morph);
         expectSmooth(morph, "h");
         if (viewport.width > 760) expectSmooth(morph, "w");
         await expect(dialog).toHaveAccessibleName("Key created");
@@ -261,22 +245,22 @@ for (const viewport of [
         await expect(dialog.getByRole("button", { name: "Copy key" })).toBeFocused();
       });
 
-      test("a dialog whose content grows and shrinks, an error and revealed fields, keeps its head, or on a phone its foot, at its content's height", async ({ page }) => {
+      test("a dialog whose content grows and shrinks, an error and revealed fields, keeps the middle, or on a phone its foot, at its content's height", async ({ page }) => {
         const dialog = await openExample(page, "changing");
         const first = await anchoredAtNaturalSize(page, dialog);
         const error = await record(page, () => press(dialog, "Send invitation"));
-        expectAnchoredThroughout(page, error);
+        expectInPlace(page, error);
         await expect(dialog.getByText("Enter a full address, like ana@northwind.example")).toBeVisible();
         const withError = await anchoredAtNaturalSize(page, dialog);
         expect(withError.height).toBeGreaterThanOrEqual(first.height);
         const reveal = await record(page, () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
-        expectAnchoredThroughout(page, reveal);
+        expectInPlace(page, reveal);
         expectSmooth(reveal, "h");
         const revealed = await anchoredAtNaturalSize(page, dialog);
         expect(revealed.height).toBeGreaterThan(withError.height + 40);
         await dialog.getByRole("textbox", { name: "Email address" }).fill("ana@northwind.example");
         const hide = await record(page, () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
-        expectAnchoredThroughout(page, hide);
+        expectInPlace(page, hide);
         expectSmooth(hide, "h");
         const last = await anchoredAtNaturalSize(page, dialog);
         expect(last.height).toBeLessThan(withError.height + 1);

@@ -1753,10 +1753,6 @@
 /* A dialog on a phone, the same way: across the screen's foot, its action at the end nearest the thumb. */
 @utility phone-dialog-room {
   justify-content: flex-end;
-  &::before,
-  &::after {
-    content: none;
-  }
   padding: 24px 8px var(--k-foot);
 }
 @utility phone-dialog {
@@ -2665,19 +2661,11 @@
   max-height: calc(100dvh - 2 * max(24px, var(--k-shell-titlebar, 0px)));
   max-width: calc(100vw - 32px);
 }
-/* A dialog opens in the middle of the window, between two rooms of one height. `--k-head` keeps the one above it as it was then
-   (utils/window-middle.ts), so it grows downwards; 24px over the window's foot that room gives way and the dialog rises, and as
-   high as the window lets it, its body scrolls. The app for Mac has the line of its buttons above, and as much is free below. */
+/* A dialog is in the middle of the window, however high it is and in every frame of its way there; as high as the window lets it,
+   its body scrolls. The app for Mac has the line of its buttons above, and as much is free below. */
 @utility dialog-middle {
+  justify-content: center;
   padding-block: max(24px, var(--k-shell-titlebar, 0px));
-  &::before,
-  &::after {
-    content: "";
-    flex: 1;
-  }
-  &::before {
-    flex: var(--k-head, 1);
-  }
 }
 
 @utility sheet-limits-x {
