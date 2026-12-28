@@ -17,8 +17,6 @@ export const KAESO_TAG_VARIANTS = {
 
 export const KAESO_TAG_DEFAULT_VARIANTS = {
   size: "md",
-  /** @deprecated The next minor release removes it with `variant`: a tag looks like what it does. */
-  variant: "raised",
 } as const;
 
 /** A ring where it can be pressed or taken away, a fill where it only stands there. */
