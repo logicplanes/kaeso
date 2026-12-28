@@ -59,7 +59,7 @@ export const PhoneNavLoading = forwardRef<HTMLLIElement, { rows: number }>(funct
     <li ref={ref}>
       <div role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy={open}>
         {Array.from({ length: rows }, (_, i) => (
-          <span key={i} className="flex h-44 items-center gap-12 px-16">
+          <span key={i} className="flex h-44 items-center gap-8 px-8">
             <Skeleton className="size-20 rounded-avatar" />
             <Skeleton shape="line" style={{ width: `${30 + ((i * 37) % 30)}%` }} />
           </span>

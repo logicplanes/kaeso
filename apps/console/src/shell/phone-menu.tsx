@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
-import { Avatar, PhoneNav, icons, useNavigationSheet } from "@logicplanes/kaeso-ui";
+import { Avatar, Button, PhoneNav, icons, useNavigationSheet } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
 import type { ProjectView } from "~/api/generated/types";
@@ -349,20 +349,27 @@ function SettingsPages({ org, marks, onSwitch }: { org: string | undefined; mark
   const signOut = useSignOut();
   const groups = useSettingsGroups(org);
   const { legal } = session;
-  const others = onSwitch && (
-    <PhoneNav.Item icon={icons.swap} stays onClick={onSwitch}>
-      {t("shell.palette.switchOrg", "Switch organization")}
-    </PhoneNav.Item>
-  );
+  const switchOrg = t("shell.palette.switchOrg", "Switch organization");
   const inOrg = groups.some((g) => g.id === "org");
   return (
     <>
       {groups
         .filter((g) => g.owner)
         .map((g) => (
-          <PhoneNav.Group key={g.id} label={g.owner} shape="tiles">
+          <PhoneNav.Group
+            key={g.id}
+            label={g.owner}
+            shape="tiles"
+            action={
+              g.id === "org" &&
+              onSwitch && (
+                <Button variant="ghost" size="sm" leadingIcon={icons.swap} aria-label={switchOrg} onClick={onSwitch}>
+                  {t("shell.switchInstance", "Switch")}
+                </Button>
+              )
+            }
+          >
             <SettingsTiles group={g} marks={marks} />
-            {g.id === "org" && others}
           </PhoneNav.Group>
         ))}
       <PhoneNav.Group shape="tiles">
@@ -371,7 +378,11 @@ function SettingsPages({ org, marks, onSwitch }: { org: string | undefined; mark
           .map((g) => (
             <SettingsTiles key={g.id} group={g} marks={marks} />
           ))}
-        {!inOrg && others}
+        {!inOrg && onSwitch && (
+          <PhoneNav.Item icon={icons.swap} stays onClick={onSwitch}>
+            {switchOrg}
+          </PhoneNav.Item>
+        )}
         {session.feedback && (
           <PhoneNav.Item icon={icons.mail} onClick={openFeedback}>
             {t("shell.feedback", "Send feedback")}
