@@ -481,7 +481,9 @@ function TwoFactorDialog({
             </Field>
             <Text variant="small" tone="secondary">
               {s ? (
-                <Link variant="action" href={s.otpauth_uri}>{t("account.openInApp", "Open in an authenticator app on this device")}</Link>
+                <Link variant="action" href={s.otpauth_uri}>
+                  {t("account.openInApp", "Open in an authenticator app on this device")}
+                </Link>
               ) : (
                 <Skeleton shape="word" className="w-240" />
               )}
