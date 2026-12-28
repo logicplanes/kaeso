@@ -1595,10 +1595,16 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  /* A chart is as wide as it was on the screen. */
-  svg[role="presentation"] {
-    max-width: 100%;
+  /* A chart was drawn for the width its card had on the screen; it takes the sheet's, and its frame its height. */
+  svg[role="presentation"][viewBox] {
+    width: 100%;
     height: auto;
+  }
+  div:has(> div > div > div > svg[role="presentation"][viewBox]) {
+    height: auto !important;
+    & div {
+      position: static;
+    }
   }
   /* The page stands alone and runs over as many sheets as it fills. */
   .frame-ground:not([data-app-frame="parent"]) {
