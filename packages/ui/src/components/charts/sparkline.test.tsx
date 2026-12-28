@@ -116,6 +116,17 @@ describe("Sparkline", () => {
     expect(container.querySelector("[data-line]")!.getAttribute("d")!.match(/M/g)).toHaveLength(2);
   });
 
+  it("may stand in a sentence: nothing in it breaks a paragraph", () => {
+    const complaints = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <p>
+        Requests <Sparkline values={[3, 5, 4, 6]} labels={DAYS} aria-label="Requests per day" />
+      </p>,
+    );
+    expect(complaints).not.toHaveBeenCalled();
+    complaints.mockRestore();
+  });
+
   it("is a line alone in a row, and has a fill where it stands higher", () => {
     const { container, rerender } = render(<Sparkline fluid values={[3, 5, 4]} aria-label="Requests per day" />);
     expect(container.querySelector("[data-area]")).toBeNull();

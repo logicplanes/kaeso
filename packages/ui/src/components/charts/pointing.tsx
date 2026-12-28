@@ -112,11 +112,11 @@ interface ChartLiveProps {
   children?: ReactNode | undefined;
 }
 
-export const ChartLive = forwardRef<HTMLDivElement, ChartLiveProps>(function ChartLive({ children }, ref) {
+export const ChartLive = forwardRef<HTMLSpanElement, ChartLiveProps>(function ChartLive({ children }, ref) {
   return (
-    <div ref={ref} className="sr-only" aria-live="polite" aria-atomic>
+    <span ref={ref} className="sr-only" aria-live="polite" aria-atomic>
       {children}
-    </div>
+    </span>
   );
 });
 ChartLive.displayName = "ChartLive";
