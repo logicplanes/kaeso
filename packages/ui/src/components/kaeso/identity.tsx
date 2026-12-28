@@ -361,7 +361,7 @@ export const RequestTimeline = forwardRef<
       role="img"
       aria-label={t("requestTimeline.label", "Time to first byte {ttfb} of {total} total", { ttfb: fmt(ttfbMs), total: fmt(totalMs) })}
     >
-      <div className="flex h-6 w-full gap-2 overflow-hidden rounded-bar">
+      <div className="flex h-6 w-full gap-2 overflow-hidden rounded-bar prints-fill">
         {ratio > 0 && <span className="h-full bg-viz-1" style={{ width: `${ratio * 100}%` }} />}
         {ratio < 1 && <span className="h-full flex-1 bg-fill-3" />}
       </div>

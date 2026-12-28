@@ -34,12 +34,12 @@ export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage
             </Text>
             <PageActions path={meta.path} examples={examples} />
           </header>
-          {toc.length > FOLDED_CONTENTS && <TableOfContents collapsible items={toc} className="mt-24 xl:hidden" />}
+          {toc.length > FOLDED_CONTENTS && <TableOfContents collapsible items={toc} className="mt-24 xl:hidden print:hidden" />}
           <Separator className={toc.length > FOLDED_CONTENTS ? "mt-12 xl:mt-32" : "mt-32"} />
           {blocks.length > 0 && <Markdown blocks={blocks} className="mt-32" />}
           <PageFooter meta={meta} editBase={editBase} prev={prev} next={next} />
         </article>
-        <div className="hidden w-200 shrink-0 xl:block">{toc.length > 1 && <TableOfContents items={toc} className="sticky top-64" />}</div>
+        <div className="hidden w-200 shrink-0 xl:block print:hidden">{toc.length > 1 && <TableOfContents items={toc} className="sticky top-64" />}</div>
       </div>
     </AppFrame.Body>
   );
@@ -60,7 +60,7 @@ function PageFooter({
   return (
     <footer className="mt-80 flex flex-col gap-40">
       {(prev || next) && (
-        <nav aria-label={t("page.steps")} className="grid grid-cols-2 gap-12">
+        <nav aria-label={t("page.steps")} className="grid grid-cols-2 gap-12 print:hidden">
           <div className="flex min-w-0">
             {prev && <Step to={prev} label={t("page.previous")} name={t("page.previousStep").replace("{title}", prev.title)} />}
           </div>

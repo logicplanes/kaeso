@@ -96,7 +96,7 @@ const Face = forwardRef<HTMLSpanElement, FaceProps>(function Face({ name, src, c
       {...props}
       {...(colored ? { style: tile(colored) } : {})}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden bg-fill-3 font-semibold text-fg select-none forced-colors:outline forced-colors:-outline-offset-1",
+        "inline-flex shrink-0 items-center justify-center overflow-hidden bg-fill-3 font-semibold text-fg select-none prints-fill forced-colors:outline forced-colors:-outline-offset-1",
         KAESO_AVATAR_VARIANTS.size[size].classes,
         KAESO_AVATAR_VARIANTS.kind[kind].classes,
         size <= 24 && kind !== "person" && "rounded-avatar",

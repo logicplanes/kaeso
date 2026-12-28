@@ -105,6 +105,16 @@ describe("List, loading what it needs", () => {
       panel.remove();
     }
   });
+  it("prints every row of a long list", async () => {
+    const many = Array.from({ length: 80 }, (_, i) => ({ id: `key-${i}`, title: `key-${i}` }));
+    render(<List aria-label="Keys" items={many} virtualizeAbove={50} />);
+    await waitFor(() => expect(document.querySelectorAll("[data-index]").length).toBeLessThan(80));
+    act(() => void window.dispatchEvent(new Event("beforeprint")));
+    expect(document.querySelectorAll("[data-index]")).toHaveLength(80);
+    act(() => void window.dispatchEvent(new Event("afterprint")));
+    expect(document.querySelectorAll("[data-index]").length).toBeLessThan(80);
+  });
+
   it("moves through a virtualized list with the keyboard", async () => {
     const many = Array.from({ length: 300 }, (_, i) => ({ id: `key-${i}`, title: `key-${i}` }));
     render(<List aria-label="Keys" items={many} />);

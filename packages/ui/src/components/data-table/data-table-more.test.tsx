@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRef } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DataTable } from "./data-table.js";
 import { col } from "./columns.js";
@@ -135,6 +135,18 @@ describe("DataTable selection and rows", () => {
   it("renders only the visible rows of a long table", () => {
     const many = Array.from({ length: 300 }, (_, i) => ({ id: String(i), key: `key-${i}`, requests: i }));
     render(<DataTable aria-label="Keys" data={many} columns={columns} getRowId={(r) => r.id} virtualizeAbove={50} />);
+    expect(screen.getAllByRole("row").length).toBeLessThan(300);
+  });
+
+  it("prints every row of a long table, in columns that fit the paper", () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({ id: String(i), key: `key-${i}`, requests: i }));
+    render(<DataTable aria-label="Keys" data={many} columns={columns} getRowId={(r) => r.id} />);
+    window.dispatchEvent(new Event("beforeprint"));
+    expect(screen.getAllByRole("row")).toHaveLength(301);
+    const row = screen.getAllByRole("row")[300]!;
+    expect(row.style.gridTemplateColumns).toMatch(/^minmax\(0(px)?, 148px\)/);
+    expect(row.style.minWidth).toMatch(/^0/);
+    act(() => void window.dispatchEvent(new Event("afterprint")));
     expect(screen.getAllByRole("row").length).toBeLessThan(300);
   });
 
