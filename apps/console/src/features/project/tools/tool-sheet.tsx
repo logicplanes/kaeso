@@ -8,7 +8,7 @@ import { onPress } from "~/shell/on-press";
 import type { ToolBody as Body } from "./tool-body";
 
 export const ToolBody = onPress(
-  () => import("./tool-body"),
+  () => import("./later-parts"),
   // `onClose` is for this wrapper alone: it closes the sheet when the code can't be fetched.
   (m): ComponentType<ComponentProps<typeof Body> & { onClose: () => void }> => m.ToolBody,
   () => <Skeleton announce shape="fields" />,

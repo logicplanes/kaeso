@@ -14,7 +14,7 @@ import type { ToolState } from "./tool-state";
 import { ToolsTab } from "./tools-tab";
 
 export const ConnectTab = onTab(
-  () => import("./connect-tab"),
+  () => import("./later-parts"),
   (m) => m.ConnectTab,
 );
 
