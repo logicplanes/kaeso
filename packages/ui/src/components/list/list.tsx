@@ -542,7 +542,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
               headings={phone ? { title: headings.title, meta: headings.phone } : headings}
               dated={!phone && (dated || (ghosted && ghost.date !== false))}
               acted={acted}
-              ended={ended}
+              ended={ended || (ghosted && !!ghost.end)}
               columnWidth={columned ? columnWidth : undefined}
               selectable={boxColumn}
             />

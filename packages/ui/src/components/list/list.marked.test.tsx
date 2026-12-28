@@ -130,4 +130,10 @@ describe("a value in a column of its own", () => {
     expect(screen.getByRole("grid").querySelectorAll(".size-24")).toHaveLength(1);
     expect(screen.getByRole("grid").querySelectorAll(".rounded-pill")).toHaveLength(6);
   });
+
+  it("keeps its headings where they are when there is nothing to list", () => {
+    width(1000);
+    render(<Tools groups={[]} ghost={{ marks: true, end: true }} empty="No tools match" />);
+    expect(screen.getAllByRole("columnheader").map((x) => x.textContent)).toEqual(["What it does", "Name", "Calls", "On"]);
+  });
 });
