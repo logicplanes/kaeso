@@ -387,7 +387,7 @@ describe("RouteEditorPage", () => {
     const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
     // Nothing of the other project is asked for before the answer.
     expect(requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}/my-rights`)).toHaveLength(before);
-    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await user.click(within(ask).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(ask).not.toBeInTheDocument());
     expect(await name()).toBeInTheDocument();
     expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast"));
@@ -540,7 +540,7 @@ describe("RouteEditorPage", () => {
     expect(screen.getByRole("button", { name: "Save" })).not.toHaveAttribute("aria-disabled");
     await user.click(screen.getByRole("button", { name: "Back to aliases" }));
     const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
-    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await user.click(within(ask).getByRole("button", { name: "Go back" }));
     expect(window.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models/aliases/al_fast`);
   });
 
@@ -675,7 +675,7 @@ describe("RouteEditorPage", () => {
     await user.click(screen.getByRole("button", { name: "Remove step" }));
     await user.click(screen.getByRole("button", { name: "Back to aliases" }));
     const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
-    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await user.click(within(ask).getByRole("button", { name: "Go back" }));
     expect(window.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models/aliases/al_fast`);
   });
 

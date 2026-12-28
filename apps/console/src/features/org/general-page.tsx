@@ -1,6 +1,20 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Avatar, Button, Combobox, Dialog, DialogScope, Input, KeyValue, SettingsGroup, SettingsRow, Section, StepDialog, Text } from "@logicplanes/kaeso-ui";
+import {
+  Avatar,
+  Button,
+  Combobox,
+  Dialog,
+  DialogScope,
+  Input,
+  KeyValue,
+  SettingsGroup,
+  SettingsRow,
+  Section,
+  StepDialog,
+  Text,
+  typedMatches,
+} from "@logicplanes/kaeso-ui";
 import { SettingsLoading } from "~/shell/settings-page";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -365,7 +379,7 @@ function DeleteOrgDialog({
     },
   });
   const mails = useSendsEmail();
-  const matches = typed.trim() === name;
+  const matches = typedMatches(typed, name);
   return (
     <StepDialog
       open={open}

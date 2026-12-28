@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { KeyValue, StepDialog } from "@logicplanes/kaeso-ui";
+import { KeyValue, StepDialog, typedMatches } from "@logicplanes/kaeso-ui";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { InstanceOrgView } from "~/api/generated/types";
@@ -35,7 +35,7 @@ export function DeleteNowDialog({ org, onClose, inTable = false }: { org: Instan
       if (!inTable) void navigate({ to: "/settings/instance/orgs" });
     },
   });
-  const matches = typed.trim() === org.name;
+  const matches = typedMatches(typed, org.name);
   return (
     <StepDialog
       open

@@ -359,6 +359,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
       <AlertDialog
         open={confirmingAuto}
         onOpenChange={setConfirmingAuto}
+        tone="warning"
         title={t("orgHome.mcp.autoApproveQuestion", "Auto-approve tool changes?")}
         description={t(
           "orgHome.mcp.autoApproveWaiting",

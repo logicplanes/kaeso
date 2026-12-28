@@ -492,7 +492,7 @@ describe("a user's sheet", () => {
     await user.click(within(sheet).getByRole("button", { name: "Delete user" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete user?" });
     const confirmButton = within(confirm).getByRole("button", { name: "Delete user" });
-    expect(confirmButton).toBeDisabled();
+    expect(confirmButton).toHaveAttribute("aria-disabled", "true");
     await user.type(within(confirm).getByRole("textbox", { name: "Type grace@example.com to confirm" }), "grace@example.com");
     await user.click(within(confirm).getByRole("button", { name: "Delete user" }));
     expect(await notifications().findByText("User deleted")).toBeInTheDocument();

@@ -19,6 +19,7 @@ import {
   Skeleton,
   StepDialog,
   icons,
+  typedMatches,
 } from "@logicplanes/kaeso-ui";
 import { formatBytes, formatDate, formatNumber, formatTokens, formatUSD } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -493,7 +494,7 @@ function ScheduleDeletionDialog({ o, days, onClose }: { o: InstanceOrgView; days
     },
   });
   const mails = useSendsEmail();
-  const matches = typed.trim() === o.name;
+  const matches = typedMatches(typed, o.name);
   return (
     <StepDialog
       open

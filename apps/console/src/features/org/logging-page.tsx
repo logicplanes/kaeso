@@ -23,6 +23,7 @@ import {
   Tabs,
   Text,
   icons,
+  typedMatches,
 } from "@logicplanes/kaeso-ui";
 import { SettingsLoading } from "~/shell/settings-page";
 import { formatBytes, formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
@@ -585,7 +586,7 @@ function DeleteLogsDialog({ org, onClose }: { org: string; onClose: () => void }
   });
   const periodReason = !range?.from || !range.to ? t("org.logging.choosePeriod", "Choose the period") : undefined;
   const word = t("org.logging.confirmWord", "delete");
-  const typedWord = typed.trim() === word;
+  const typedWord = typedMatches(typed, word);
   return (
     <StepDialog
       open

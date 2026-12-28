@@ -827,10 +827,11 @@ function Editor({
       <AlertDialog
         open={question.asked}
         onOpenChange={(o) => !o && question.stay()}
-        tone="danger"
+        tone="leave"
         title={t("models.route.leaveTitle", "Leave without saving?")}
         description={t("models.route.leaveHint", "Your changes to this route are lost; requests keep taking the saved route.")}
         confirmLabel={t("models.route.leave", "Leave")}
+        cancelLabel={t("kaeso.unsaved.goBack", "Go back")}
         onConfirm={question.leave}
       />
     </>
