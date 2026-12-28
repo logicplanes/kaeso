@@ -30,6 +30,7 @@ pub mod kpmr;
 pub mod lifecycle;
 pub mod limits;
 pub mod lines;
+pub mod listed_values;
 pub mod log_media;
 pub mod log_parts;
 pub mod logs;

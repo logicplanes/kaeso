@@ -240,8 +240,20 @@ impl Asked<'_> {
         models_ctx(self.provider)
     }
 
+    // A Messages gateway asked for its listing in OpenAI's form. Some keep the listing in a cache
+    // that tells requests apart by address alone and would answer in the form asked for last, so
+    // this one gets an address of its own.
+    fn in_another_form(&self) -> bool {
+        self.provider.custom().is_some()
+            && self.provider.generation() == DialectId::AnthropicMessages
+            && self.dialect == DialectId::OpenAiChat
+    }
+
     async fn page(&self, query: &ModelsQuery) -> Result<ModelList, KppError> {
-        let request = dispatch::encode_models_request_with(self.dialect(), query, &self.ctx())?;
+        let mut request = dispatch::encode_models_request_with(self.dialect(), query, &self.ctx())?;
+        if self.in_another_form() {
+            request.path.push_str("?limit=1000");
+        }
         let (status, headers, body) = self.send(request).await?;
         let mut page =
             dispatch::decode_models(self.dialect(), status, &headers, &body).map_err(|mut e| {
@@ -514,11 +526,29 @@ pub async fn listed_models(
     credential: &Resolved,
     provider: &ProviderRef,
 ) -> Result<Vec<ModelInfo>, Unlisted> {
+    listed_in(state, credential, provider, provider.generation()).await
+}
+
+/// The same listing in OpenAI's form, sorted by id, for a provider called in another format.
+pub async fn listed_in_openais_form(
+    state: &AppState,
+    credential: &Resolved,
+    provider: &ProviderRef,
+) -> Result<Vec<ModelInfo>, Unlisted> {
+    listed_in(state, credential, provider, DialectId::OpenAiChat).await
+}
+
+async fn listed_in(
+    state: &AppState,
+    credential: &Resolved,
+    provider: &ProviderRef,
+    dialect: DialectId,
+) -> Result<Vec<ModelInfo>, Unlisted> {
     let asked = Asked {
         state,
         credential,
         provider,
-        dialect: provider.generation(),
+        dialect,
         unreached: AtomicBool::new(false),
     };
     let listed = asked.every_page().await.map_err(|e| {

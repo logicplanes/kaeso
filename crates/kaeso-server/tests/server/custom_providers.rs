@@ -1531,6 +1531,8 @@ enum Shape {
     Anthropic,
     // Anthropic's form for a request with its headers, this listing in OpenAI's for any other.
     Both(&'static str),
+    // The same behind a cache that gives an address the form it was first asked for in.
+    Cached(&'static str),
     Unlisted,
     Page,
 }
@@ -1552,6 +1554,7 @@ struct Lab {
     public_listing: bool,
     routes: &'static [&'static str],
     seen: Seen,
+    cache: Arc<std::sync::Mutex<std::collections::HashMap<String, bool>>>,
 }
 
 const OPENAI_MODELS: &str = r#"{"object":"list","data":[
@@ -1616,6 +1619,13 @@ async fn lab_answer(
                 (StatusCode::OK, json, BOTH_MODELS.into())
             }
             Shape::Both(openai) => (StatusCode::OK, json, openai.into()),
+            Shape::Cached(openai) => {
+                let asked = headers.contains_key("anthropic-version");
+                let mut cache = lab.cache.lock().unwrap();
+                let anthropic = *cache.entry(uri.to_string()).or_insert(asked);
+                let list = if anthropic { BOTH_MODELS } else { openai };
+                (StatusCode::OK, json, list.into())
+            }
             Shape::Unlisted | Shape::Page => (StatusCode::NOT_FOUND, json, "{}".into()),
         },
         (M::POST, p) if lab.routes.contains(&p) => (
@@ -1654,6 +1664,7 @@ async fn serve_lab(
         public_listing,
         routes,
         seen: Arc::default(),
+        cache: Arc::default(),
     };
     let served = state.clone();
     let router = axum::Router::new().fallback(move |method, uri, headers, body| {
@@ -2163,6 +2174,92 @@ async fn offered_models_come_with_the_limits_and_capabilities_kaeso_found_and_pr
         assert_eq!(detected["input_price"], "0", "{m}");
         assert_eq!(detected["output_price"], "0", "{m}");
         assert!(detected.get("cache_read_price").is_none(), "{m}");
+    }
+}
+
+// A gateway's listing in OpenAI's form with prices as OpenRouter and OrcaRouter write them.
+const PRICED_MODELS: &str = r#"{"object":"list","data":[
+    {"id":"lab-chat","object":"model","created":1,"owned_by":"lab","context_length":400000,"max_completion_tokens":128000,
+        "pricing":{"prompt":"0.0000001000","completion":"0.0000005000","prompt_per_million":"0.100000","completion_per_million":"0.500000",
+            "input_cache_read":"0.0000000100","web_search":"0.01",
+            "tiers":[{"max_input_tokens":272000,"prompt":"0.0000001000","completion":"0.0000005000"},
+                {"max_input_tokens":0,"prompt":"0.0000002000","completion":"0.0000007500"}]}},
+    {"id":"lab-image","object":"model","created":1,"owned_by":"lab","pricing":{"request":"0.084000"}},
+    {"id":"lab-sonnet","object":"model","created":1,"owned_by":"lab","pricing":{"request":"0.000000"}}]}"#;
+
+// The same in a unit that isn't per token: per thousand.
+const PRICED_PER_THOUSAND: &str = r#"{"object":"list","data":[
+    {"id":"lab-chat","object":"model","created":1,"owned_by":"lab","context_length":400000,"pricing":{"prompt":"0.0001","completion":"0.0005"}},
+    {"id":"lab-sonnet","object":"model","created":1,"owned_by":"lab","pricing":{"prompt":"0.003","completion":"0.015"}}]}"#;
+
+#[tokio::test]
+async fn offered_models_bring_the_prices_their_providers_list_names_and_say_so() {
+    for generation in ["openai_chat", "anthropic_messages"] {
+        for (listing, priced) in [(PRICED_MODELS, true), (PRICED_PER_THOUSAND, false)] {
+            let env = env().await;
+            let routes = &["/v1/chat/completions", "/v1/messages"];
+            let (host, _) = lab(Shape::Cached(listing), Takes::Bearer, routes).await;
+            let base = format!("http://{host}");
+            provider(&env.app, &env.owner, "lab", &base, generation, "bearer").await;
+            key(&env.app, &env.owner, "lab", LAB_SECRET).await;
+            let path = format!(
+                "/orgs/{}/projects/{}/models/offered?provider=lab",
+                env.owner.org_id, env.project
+            );
+            let r = env.app.get(&path, &env.owner.cookie).await;
+            assert_eq!(r.status, StatusCode::OK, "{generation}: {:?}", r.body);
+            let offered = |id: &str| {
+                r.body["data"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|m| m["model_id"] == id)
+                    .unwrap()
+                    .clone()
+            };
+            let chat = offered("lab-chat");
+            assert_eq!(chat["detected"]["context_limit"], 400_000, "{generation}");
+            if !priced {
+                assert_eq!(chat["from_listing"], json!(["context_limit"]));
+                assert!(chat["detected"].get("input_price").is_none(), "{chat}");
+                let sonnet = offered("lab-sonnet");
+                assert!(sonnet["detected"].get("input_price").is_none(), "{sonnet}");
+                continue;
+            }
+            assert_eq!(
+                chat["detected"],
+                json!({
+                    "context_limit": 400_000, "output_limit": 128_000,
+                    "input_price": "0.1", "output_price": "0.5", "cache_read_price": "0.01",
+                    "price_tiers": [{ "context_above": 272_000, "input_price": "0.2", "output_price": "0.75" }],
+                }),
+                "{generation}"
+            );
+            assert_eq!(
+                chat["from_listing"],
+                json!([
+                    "context_limit",
+                    "output_limit",
+                    "input_price",
+                    "output_price",
+                    "cache_read_price",
+                    "price_tiers"
+                ])
+            );
+            assert_eq!(chat["prices_left_out"], json!(["web_search"]));
+            let image = offered("lab-image");
+            assert!(image["detected"].get("input_price").is_none(), "{image}");
+            let free = offered("lab-sonnet");
+            assert_eq!(free["detected"]["input_price"], "0", "{free}");
+
+            let mut overrides = chat["detected"].clone();
+            overrides["input_modalities"] = json!(["text"]);
+            overrides["output_modalities"] = json!(["text"]);
+            overrides["egress_dialect"] = json!(generation);
+            let body = json!({ "provider": "lab", "model_id": "lab-chat", "custom": true, "overrides": overrides });
+            let added = add_model(&env.app, &env.owner, &env.project, body).await;
+            assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
+        }
     }
 }
 

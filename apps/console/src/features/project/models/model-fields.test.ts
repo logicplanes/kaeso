@@ -2,7 +2,7 @@ import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "~/test/language";
 import { contextLabel, decisionLabels, dialectPill, isFree, priceLabel, tierLabels, unitPriceLabels } from "./model-fields";
-import { changedFields, decisionsOf, draftFrom, draftProblem, editBase, inCurrency, inOrgCurrency, startDraft } from "./model-form";
+import { allFields, changedFields, decisionsOf, draftFrom, draftProblem, editBase, inCurrency, inOrgCurrency, startDraft } from "./model-form";
 import { moneyIn } from "~/format/currency";
 import { pricesIn } from "~/format/prices";
 import { exchangeRates } from "~/test/fixtures";
@@ -48,6 +48,34 @@ describe("isFree", () => {
   it("is said in a word in place of two zeros", () => {
     expect(priceLabel({ input_price: "0", output_price: "0" }, dollars, true)).toBe("Free");
     expect(priceLabel({ input_price: "1", output_price: "2" }, dollars, false)).toBe("$1 / $2");
+  });
+});
+
+describe("allFields", () => {
+  const listed = {
+    input_price: "2",
+    output_price: "10",
+    price_tiers: [{ context_above: 200_000, input_price: "4", output_price: "20" }],
+  };
+
+  it("saves prices nobody touched as they came, in dollars, for an organization that shows euros", () => {
+    const start = startDraft(listed, "EUR", exchangeRates());
+    expect(start.currency).toBe("EUR");
+    expect(start.input_price).not.toBe("2");
+    expect(start.price_tiers[0]?.input_price).not.toBe("4");
+    expect(allFields(start, [], listed, start)).toMatchObject(listed);
+    expect(allFields(start, [], listed, start).currency).toBeUndefined();
+    expect(allFields({ ...start, price_tiers: [] }, [], listed, start).price_tiers).toBeUndefined();
+  });
+
+  it("saves every price in the shown currency once one was changed", () => {
+    const start = startDraft(listed, "EUR", exchangeRates());
+    expect(allFields({ ...start, output_price: "8" }, [], listed, start)).toMatchObject({
+      currency: "EUR",
+      input_price: start.input_price,
+      output_price: "8",
+      price_tiers: start.price_tiers,
+    });
   });
 });
 

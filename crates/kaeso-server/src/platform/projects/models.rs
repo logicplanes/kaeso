@@ -28,6 +28,7 @@ use crate::platform::precondition::{IfMatch, etag};
 use crate::services::availability::{self, Unlisted};
 use crate::services::catalogue as service;
 use crate::services::credentials::ResolveError;
+use crate::services::listed_values;
 use crate::services::provider_detection;
 use crate::state::AppState;
 use crate::telemetry::Said;
@@ -573,38 +574,72 @@ pub async fn preview(
     }))
 }
 
-// A custom server's prices are its operator's own, so the same model's price in
-// KPMR would charge budgets at someone else's rate; what KPMR knows about how Kaeso
-// calls a provider's model says nothing about another server. Inference server software
-// such as vLLM or Ollama charges nothing per token, so its models start at 0.
+// What the editor starts a custom provider's model from, and which of it the provider's own
+// listing gives. A custom server's prices are its operator's own, so the same model's price in
+// KPMR would charge budgets at someone else's rate; what KPMR knows about how Kaeso calls a
+// provider's model says nothing about another server. Inference server software such as vLLM or
+// Ollama charges nothing per token, so its models start at 0 unless the listing names prices.
 fn detected_fields(
     snapshot: &kaeso_core::kpmr::Catalogue,
     m: &ModelInfo,
     self_hosted: bool,
-) -> Fields {
-    let free = self_hosted.then_some(rust_decimal::Decimal::ZERO);
-    let known = snapshot
-        .same_model(&m.id)
-        .map(Fields::from_kpmr)
-        .unwrap_or_default();
-    Fields {
-        context_limit: provider_detection::context_limit(m).or(known.context_limit),
-        output_limit: m.max_output_tokens.or(known.output_limit),
-        input_price: free,
-        output_price: free,
-        cache_read_price: None,
-        cache_write_price: None,
-        cache_write_1h_price: None,
-        price_tiers: None,
+    priced: bool,
+) -> (Fields, Vec<&'static str>, Vec<String>) {
+    let same = snapshot.same_model(&m.id);
+    let listed = if priced {
+        listed_values::prices(m, same)
+    } else {
+        listed_values::Listed::default()
+    };
+    let known = same.map(Fields::from_kpmr).unwrap_or_default();
+    let context = provider_detection::context_limit(m);
+    let output = listed_values::output_limit(m);
+    let from_listing = [
+        ("context_limit", context.is_some()),
+        ("output_limit", output.is_some()),
+        ("input_price", listed.prices.input_price.is_some()),
+        ("output_price", listed.prices.output_price.is_some()),
+        ("cache_read_price", listed.prices.cache_read_price.is_some()),
+        (
+            "cache_write_price",
+            listed.prices.cache_write_price.is_some(),
+        ),
+        (
+            "cache_write_1h_price",
+            listed.prices.cache_write_1h_price.is_some(),
+        ),
+        ("price_tiers", listed.prices.price_tiers.is_some()),
+    ]
+    .into_iter()
+    .filter_map(|(name, given)| given.then_some(name))
+    .collect();
+    // A listing whose prices can't be read isn't one of a server that charges nothing.
+    let free =
+        (self_hosted && !listed_values::mentions_prices(m)).then_some(rust_decimal::Decimal::ZERO);
+    let fields = Fields {
+        display_name: known.display_name,
+        input_modalities: known.input_modalities,
+        output_modalities: known.output_modalities,
+        context_limit: context.or(known.context_limit),
+        output_limit: output.or(known.output_limit),
+        reasoning: known.reasoning,
+        tool_call: known.tool_call,
+        structured_output: known.structured_output,
+        temperature: known.temperature,
+        input_price: listed.prices.input_price.or(free),
+        output_price: listed.prices.output_price.or(free),
         egress_dialect: known
             .egress_dialect
             .filter(|d| *d == kaeso_kpp::DialectId::OpenAiEmbeddings),
-        adaptive_thinking: None,
-        thinking_binding: None,
-        forced_tool_choice: None,
-        ..known
-    }
+        efforts: known.efforts,
+        decisions: known.decisions,
+        ..listed.prices
+    };
+    (fields, from_listing, listed.left_out)
 }
+
+// How long the listing in the other form may take; the models wait for it.
+const SECOND_LISTING: std::time::Duration = std::time::Duration::from_secs(10);
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -622,17 +657,24 @@ pub struct OfferedModel {
     pub model_id: String,
     #[doc = "The catalogue entry, if the project has it."]
     pub catalogue_model_id: Option<CatalogueModelId>,
-    #[doc = "Values to start its entry from: the limits the listing gives, and the\n\
+    #[doc = "Values to start its entry from: the limits and prices the listing gives, and the\n\
         inputs, outputs, limits and capabilities of the model KPMR lists\n\
-        under the same name. Prices only for a provider that names its inference\n\
-        server software, at 0."]
+        under the same name. Prices never come from KPMR. A provider that names its\n\
+        inference server software and lists none starts at 0."]
     pub detected: Fields,
+    #[doc = "The values of `detected` that the provider's own listing gives, by their names."]
+    #[schema(example = json!(["context_limit", "input_price", "output_price"]))]
+    pub from_listing: Vec<&'static str>,
+    #[doc = "Prices the listing has besides, by its own names, which `detected` can't hold; a\n\
+        request that runs into one costs more than Kaeso counts."]
+    #[schema(example = json!(["web_search"]))]
+    pub prices_left_out: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(
     description = "The model ids a custom provider's model listing names, with the values Kaeso\n\
-    could find for them; prices are set by hand when one is added."
+    could find for them. Nothing is saved until one is added."
 )]
 pub struct OfferedModels {
     #[doc = "The ids, sorted."]
@@ -644,7 +686,9 @@ pub struct OfferedModels {
     path = "/orgs/{org}/projects/{project}/models/offered",
     summary = "Asks a custom provider which models it lists, with the project's key for it.",
     description = "Calls the provider's model listing (`GET /v1/models`) in its generation\n\
-    format, through the same address checks as requests. Nothing is recorded. A public demo\n\
+    format, through the same address checks as requests, and for a Messages provider once more\n\
+    in OpenAI's, which can name prices. Prices are read in one form only: `pricing` with\n\
+    `prompt` and `completion` as text, in US dollars per token. Nothing is recorded. A public demo\n\
     (`auth.demo_user`) answers 403 and calls no provider.",
     tag = "models",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), OfferedParams),
@@ -691,8 +735,23 @@ pub async fn offered(
         message,
         retry_after: None,
     };
-    let listed = availability::listed_models(&state, &credential, &prov)
-        .await
+    // Anthropic's form of a listing has no place for prices, and gateways that write both forms
+    // name them in the other. Without it the models are offered all the same.
+    let in_openais_form = async {
+        if prov.generation() != kaeso_kpp::DialectId::AnthropicMessages {
+            return Vec::new();
+        }
+        let asked = availability::listed_in_openais_form(&state, &credential, &prov);
+        match tokio::time::timeout(SECOND_LISTING, asked).await {
+            Ok(Ok(models)) => models,
+            _ => Vec::new(),
+        }
+    };
+    let (listed, other) = tokio::join!(
+        availability::listed_models(&state, &credential, &prov),
+        in_openais_form
+    );
+    let mut listed = listed
         .map_err(|e| match e {
             Unlisted::Unreached(e) => unlisted(StatusCode::BAD_GATEWAY, e.message),
             Unlisted::Answered(e) => {
@@ -724,18 +783,44 @@ pub async fn offered(
                 }
             }
         })?;
-    let rows = catalogue::list(&state.pg, project.id).await?;
+    for m in &mut listed {
+        if let Ok(at) = other.binary_search_by(|o| o.id.cmp(&m.id))
+            && let Some(o) = other.get(at)
+        {
+            for (name, value) in &o.extras.fields {
+                m.extras
+                    .fields
+                    .entry(name.clone())
+                    .or_insert_with(|| value.clone());
+            }
+        }
+    }
     let loaded = state.kpmr.current();
+    let priced = listed_values::names_prices_per_token(&listed, &loaded.snapshot);
+    if !priced {
+        tracing::info!(
+            provider = id,
+            "a custom provider's listing names prices in a unit that isn't US dollars per token, so none is taken"
+        );
+    }
+    let rows = catalogue::list(&state.pg, project.id).await?;
+    let self_hosted = custom.server().is_some();
     Ok(Json(OfferedModels {
         data: listed
             .into_iter()
-            .map(|m| OfferedModel {
-                catalogue_model_id: rows
-                    .iter()
-                    .find(|r| r.provider == id && r.model_id == m.id)
-                    .map(|r| CatalogueModelId::from_uuid(r.id)),
-                detected: detected_fields(&loaded.snapshot, &m, custom.server().is_some()),
-                model_id: m.id,
+            .map(|m| {
+                let (detected, from_listing, prices_left_out) =
+                    detected_fields(&loaded.snapshot, &m, self_hosted, priced);
+                OfferedModel {
+                    catalogue_model_id: rows
+                        .iter()
+                        .find(|r| r.provider == id && r.model_id == m.id)
+                        .map(|r| CatalogueModelId::from_uuid(r.id)),
+                    detected,
+                    from_listing,
+                    prices_left_out,
+                    model_id: m.id,
+                }
             })
             .collect(),
     }))

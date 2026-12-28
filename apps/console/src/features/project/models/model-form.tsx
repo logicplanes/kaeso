@@ -1,12 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { Checkbox, CheckboxGroup, Field, Input, NumberInput, Select, Switch, Text } from "@logicplanes/kaeso-ui";
 import type { DecisionFields, ExchangeRates, Fields } from "~/api/generated/types";
+import { formatContext } from "@logicplanes/kaeso-ui/format";
 import { moneyIn, USD } from "~/format/currency";
 import { fullDayLabel } from "~/format/period";
 import { currencyName, currencySymbol } from "~/format/prices";
 import { dialectLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { exchangeRatesQuery } from "~/api/queries/exchange-rates";
+
+export interface ListedValues {
+  provider: string;
+  /** The fields the list gave, by their names. */
+  names: readonly string[];
+  /** The draft as the list filled it. */
+  start: FieldDraft;
+}
 
 export interface FieldDraft {
   display_name: string;
@@ -19,6 +28,8 @@ export interface FieldDraft {
   cache_read_price: string;
   cache_write_price: string;
   cache_write_1h_price: string;
+  /** Prices for long prompts, which only a custom provider's own list fills in; the editor keeps or drops them whole. */
+  price_tiers: NonNullable<Fields["price_tiers"]>;
   currency: string;
   egress_dialect: string;
   tool_call: boolean;
@@ -54,6 +65,7 @@ export function draftFrom(f: Fields): FieldDraft {
     cache_read_price: f.cache_read_price ?? "",
     cache_write_price: f.cache_write_price ?? "",
     cache_write_1h_price: f.cache_write_1h_price ?? "",
+    price_tiers: f.price_tiers ?? [],
     currency: f.currency ?? USD,
     egress_dialect: f.egress_dialect ?? "",
     tool_call: !!f.tool_call,
@@ -147,7 +159,12 @@ export function startDraft(f: Fields, code: string, rates: ExchangeRates | undef
 function untouched(d: FieldDraft, base: Fields, start: FieldDraft | undefined): FieldDraft {
   if (!start || start.currency === (base.currency ?? USD) || d.currency !== start.currency || EDITED_PRICES.some((k) => d[k] !== start[k])) return d;
   const original = draftFrom(base);
-  return { ...d, currency: original.currency, ...Object.fromEntries(EDITED_PRICES.map((k) => [k, original[k]])) };
+  return {
+    ...d,
+    currency: original.currency,
+    price_tiers: d.price_tiers.length ? original.price_tiers : [],
+    ...Object.fromEntries(EDITED_PRICES.map((k) => [k, original[k]])),
+  };
 }
 
 export function changedFields(draft: FieldDraft, base: Fields, dialects: readonly string[], start?: FieldDraft): Partial<Fields> {
@@ -162,9 +179,12 @@ export function changedFields(draft: FieldDraft, base: Fields, dialects: readonl
   return out as Partial<Fields>;
 }
 
-export function allFields(d: FieldDraft, dialects: readonly string[]): Partial<Fields> {
+/** Every value of a draft. `base` and `start`, what it was filled with, keep prices nobody touched in their own currency. */
+export function allFields(draft: FieldDraft, dialects: readonly string[], base: Fields = {}, start?: FieldDraft): Partial<Fields> {
+  const d = untouched(draft, base, start);
   const unset = (k: string, v: unknown) => v === null || (Array.isArray(v) && v.length === 0) || (ACCEPTED_UNLESS_FALSE.has(k) && v === true);
-  return Object.fromEntries(Object.entries(fieldsOf(d, dialects)).filter(([k, v]) => !unset(k, v))) as Partial<Fields>;
+  const fields = { ...fieldsOf(d, dialects), price_tiers: d.price_tiers };
+  return Object.fromEntries(Object.entries(fields).filter(([k, v]) => !unset(k, v))) as Partial<Fields>;
 }
 
 /** What the editor starts from: the values in use, and the prices as entered when they are in another currency. */
@@ -204,6 +224,7 @@ export function ModelForm({
   orgCurrency,
   overrideNote = true,
   prices: withPrices = true,
+  listed,
 }: {
   value: FieldDraft;
   onChange: (d: FieldDraft) => void;
@@ -213,9 +234,15 @@ export function ModelForm({
   overrideNote?: boolean;
   /** Whether it edits prices; a model in the catalogue gets its prices under Models › Prices. */
   prices?: boolean;
+  /** What a custom provider's own list gave: a field says so for as long as it holds that value. */
+  listed?: ListedValues | undefined;
 }) {
   const set = (patch: Partial<FieldDraft>) => onChange({ ...value, ...patch });
   const rates = useQuery(exchangeRatesQuery).data;
+  const fromList = (key: "context_limit" | "output_limit" | (typeof EDITED_PRICES)[number]) =>
+    listed?.names.includes(key) && value[key] !== "" && value[key] === inCurrency(listed.start, value.currency, rates)[key]
+      ? t("models.fromList", "From {provider}'s list", { provider: listed.provider })
+      : undefined;
   const price = (key: "input_price" | "output_price" | "cache_read_price" | "cache_write_price" | "cache_write_1h_price", label: string) => (
     <NumberInput
       loneMark="decimal"
@@ -227,7 +254,7 @@ export function ModelForm({
       step="0.01"
       prefix={currencySymbol(value.currency)}
       unit={t("models.unit.perMillionTokens", "per M tokens")}
-      description={inOrgCurrency(value[key], value.currency, orgCurrency, rates)}
+      description={[fromList(key), inOrgCurrency(value[key], value.currency, orgCurrency, rates)].filter(Boolean).join(" · ") || undefined}
     />
   );
   return (
@@ -264,6 +291,7 @@ export function ModelForm({
           min="0"
           step="1000"
           unit={t("models.unit.tokens", "tokens")}
+          description={fromList("context_limit")}
         />
         <NumberInput
           loneMark="thousands"
@@ -274,6 +302,7 @@ export function ModelForm({
           min="0"
           step="1000"
           unit={t("models.unit.tokens", "tokens")}
+          description={fromList("output_limit")}
         />
       </div>
       {withPrices && (
@@ -286,6 +315,14 @@ export function ModelForm({
             {price("cache_write_price", t("models.field.cacheWritePrice", "Cache write price"))}
             {price("cache_write_1h_price", t("models.field.cacheWrite1hPrice", "1-hour cache write price"))}
           </div>
+          {listed && listed.start.price_tiers.length > 0 && (
+            <Checkbox
+              label={t("models.longPrompts", "Long prompts cost more")}
+              description={longPromptLabels(inCurrency(listed.start, value.currency, rates)).join(" · ")}
+              checked={value.price_tiers.length > 0}
+              onCheckedChange={(on) => set({ price_tiers: on ? inCurrency(listed.start, value.currency, rates).price_tiers : [] })}
+            />
+          )}
         </>
       )}
       <Select
@@ -377,12 +414,27 @@ export function inCurrency(d: FieldDraft, to: string, rates: ExchangeRates | und
   const per = (code: string) => (code === USD ? 1 : Number(rates?.rates.find((r) => r.currency === code)?.per_usd ?? NaN));
   const factor = per(to) / per(d.currency);
   const next: FieldDraft = { ...d, currency: to };
-  for (const key of EDITED_PRICES) {
-    const v = d[key].trim();
-    if (!Number.isFinite(factor) || !/^\d+(\.\d+)?$/.test(v)) continue;
-    next[key] = (Number(v) * factor).toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
-  }
+  if (factor === 1) return next;
+  const convert = (v: string) =>
+    Number.isFinite(factor) && /^\d+(\.\d+)?$/.test(v.trim()) ? (Number(v) * factor).toFixed(6).replace(/0+$/, "").replace(/\.$/, "") : v;
+  for (const key of EDITED_PRICES) next[key] = convert(d[key]);
+  next.price_tiers = d.price_tiers.map((tier) => ({
+    ...tier,
+    ...Object.fromEntries(Object.entries(tier).flatMap(([k, v]) => (typeof v === "string" ? [[k, convert(v)]] : []))),
+  }));
   return next;
+}
+
+/** Each price for long prompts of a draft, in the draft's own currency. */
+function longPromptLabels(d: FieldDraft): string[] {
+  const money = moneyIn(d.currency);
+  return d.price_tiers.map((tier) =>
+    t("models.priceTier", "Above {context}: {input} / {output}", {
+      context: formatContext(tier.context_above),
+      input: money.price(tier.input_price ?? d.input_price),
+      output: money.price(tier.output_price ?? d.output_price),
+    }),
+  );
 }
 
 /** A price entered in another currency than the organization's, in the organization's at the latest rate. */

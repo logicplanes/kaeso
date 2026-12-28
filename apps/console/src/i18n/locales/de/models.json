@@ -184,7 +184,7 @@
   "models.ownNoListing": "{provider} hat seine Modelle nicht gelistet",
   "models.ownNoneMatch": "{provider} listet kein Modell mit diesem Namen; geben Sie die ID ein.",
   "models.ownAllAdded": "Jedes Modell, das {provider} listet, ist schon im Katalog.",
-  "models.ownValuesHint": "Kaeso trägt die Limits und Fähigkeiten ein, die es für die Modelle von {provider} findet; die Preise legen Sie als Nächstes fest.",
+  "models.ownValuesHint": "Kaeso trägt die Limits, Fähigkeiten und Preise ein, die es für die Modelle von {provider} findet; Sie prüfen sie als Nächstes.",
   "models.addOwn": "Ein Modell von {provider} hinzufügen",
   "models.addOwnModelHint": "Die ID des Modells angeben, wie {provider} sie kennt, dann Eingaben, Limits, Preise und Format.",
   "models.ownUnknown": "Kaeso kennt diese Werte für {provider} nicht; Eingaben, Ausgaben, Limits, Ein- und Ausgabepreis und das Format sind Pflicht.",
@@ -805,5 +805,9 @@
   "models.retiring.showShort": "Anzeigen",
   "models.free": "Kostenlos",
   "models.tickedElsewhere": "Außerdem ausgewählt: {list}",
-  "models.tickedOf": "{count} von {provider}"
+  "models.tickedOf": "{count} von {provider}",
+  "models.fromList": "Aus der Liste von {provider}",
+  "models.longPrompts": "Lange Prompts kosten mehr",
+  "models.ownFoundPrices": "Kaeso hat eingetragen, was {provider} und KPMR über {model} sagen. Die Preise stammen aus der Liste von {provider}, gelesen als US-Dollar pro Token; prüfen Sie sie, bevor Sie das Modell hinzufügen.",
+  "models.pricesLeftOut": "Die Liste von {provider} nennt weitere Preise für dieses Modell: {names}. Kaeso zählt sie nicht, eine Anfrage, die sie nutzt, kostet also mehr, als es anzeigt."
 }

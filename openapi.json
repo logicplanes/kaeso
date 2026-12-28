@@ -27763,7 +27763,7 @@
           "models"
         ],
         "summary": "Asks a custom provider which models it lists, with the project's key for it.",
-        "description": "Calls the provider's model listing (`GET /v1/models`) in its generation\nformat, through the same address checks as requests. Nothing is recorded. A public demo\n(`auth.demo_user`) answers 403 and calls no provider.\n\n**Right:** `models.manage` on the project in the path.",
+        "description": "Calls the provider's model listing (`GET /v1/models`) in its generation\nformat, through the same address checks as requests, and for a Messages provider once more\nin OpenAI's, which can name prices. Prices are read in one form only: `pricing` with\n`prompt` and `completion` as text, in US dollars per token. Nothing is recorded. A public demo\n(`auth.demo_user`) answers 403 and calls no provider.\n\n**Right:** `models.manage` on the project in the path.",
         "operationId": "getOrgsOrgProjectsProjectModelsOffered",
         "parameters": [
           {
@@ -59210,7 +59210,9 @@
         "description": "A model id a custom provider lists.",
         "required": [
           "model_id",
-          "detected"
+          "detected",
+          "from_listing",
+          "prices_left_out"
         ],
         "properties": {
           "catalogue_model_id": {
@@ -59226,18 +59228,40 @@
           },
           "detected": {
             "$ref": "#/components/schemas/Fields",
-            "description": "Values to start its entry from: the limits the listing gives, and the\ninputs, outputs, limits and capabilities of the model KPMR lists\nunder the same name. Prices only for a provider that names its inference\nserver software, at 0."
+            "description": "Values to start its entry from: the limits and prices the listing gives, and the\ninputs, outputs, limits and capabilities of the model KPMR lists\nunder the same name. Prices never come from KPMR. A provider that names its\ninference server software and lists none starts at 0."
+          },
+          "from_listing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values of `detected` that the provider's own listing gives, by their names.",
+            "example": [
+              "context_limit",
+              "input_price",
+              "output_price"
+            ]
           },
           "model_id": {
             "type": "string",
             "description": "The provider's model id.",
             "example": "meta-llama/Llama-3.3-70B-Instruct"
+          },
+          "prices_left_out": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Prices the listing has besides, by its own names, which `detected` can't hold; a\nrequest that runs into one costs more than Kaeso counts.",
+            "example": [
+              "web_search"
+            ]
           }
         }
       },
       "OfferedModels": {
         "type": "object",
-        "description": "The model ids a custom provider's model listing names, with the values Kaeso\ncould find for them; prices are set by hand when one is added.",
+        "description": "The model ids a custom provider's model listing names, with the values Kaeso\ncould find for them. Nothing is saved until one is added.",
         "required": [
           "data"
         ],

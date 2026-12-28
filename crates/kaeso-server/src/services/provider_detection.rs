@@ -153,7 +153,7 @@ fn detected(models: Vec<ModelInfo>) -> Vec<DetectedModel> {
         .into_iter()
         .map(|m| DetectedModel {
             context_limit: context_limit(&m),
-            output_limit: m.max_output_tokens,
+            output_limit: crate::services::listed_values::output_limit(&m),
             id: m.id,
         })
         .collect();
