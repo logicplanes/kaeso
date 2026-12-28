@@ -19,7 +19,7 @@ Sie brauchen `guardrails.view`, um **Einstellungen** › Ihre Organisation › *
 
 Eine Adresse in einem privaten Netz funktioniert nur, wenn die Installation ihr Netz in `guardrails.allowed_networks` erlaubt ([Konfiguration](../self-hosting/configuration.md#guardrails)). Einfaches `http` funktioniert nur in diesen Netzen, und Kaeso folgt nie einer Weiterleitung.
 
-Das Menü einer Zeile bietet **Bearbeiten**, **Testen**, **Neues Secret** und **Löschen**. **Neues Secret** ersetzt das Signaturgeheimnis sofort. **Testen** sendet einen Beispiel-Prompt für den Endpunkt, den Sie wählen, oder einen Prompt und eine Antwort, so wie eine Anfrage es täte, und zeigt das Urteil; vom Beispiel wird nichts gespeichert.
+Das Menü einer Zeile bietet **Bearbeiten**, **Testen**, **Neues Geheimnis** und **Löschen**. **Neues Geheimnis** ersetzt das Signaturgeheimnis sofort. **Testen** sendet einen Beispiel-Prompt für den Endpunkt, den Sie wählen, oder einen Prompt und eine Antwort, so wie eine Anfrage es täte, und zeigt das Urteil; vom Beispiel wird nichts gespeichert.
 
 ## Die Projekte wählen
 

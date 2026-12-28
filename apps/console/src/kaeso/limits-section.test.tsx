@@ -187,8 +187,11 @@ describe("LimitsSection", () => {
     await user.click(within(section).getByRole("button", { name: "Remove 50" }));
     const alerts = within(section).getByRole("textbox", { name: "Alert at" });
     await user.type(alerts, "abc{Enter}");
-    expect(within(section).queryByRole("button", { name: "Remove abc" })).not.toBeInTheDocument();
-    await user.clear(alerts);
+    expect(await within(section).findByText("A whole percent between 1 and 100")).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "More options Alerts at 80, 100%" })).toBeInTheDocument();
+    await hoverReason(user, addButton(section), "Alert thresholds are between 1 and 100 percent.");
+    await user.click(within(section).getByRole("button", { name: "Remove abc" }));
+    expect(within(section).queryByText("A whole percent between 1 and 100")).not.toBeInTheDocument();
     await user.type(alerts, "150{Enter}");
     expect(await within(section).findByText("A whole percent between 1 and 100")).toBeInTheDocument();
     await hoverReason(user, addButton(section), "Alert thresholds are between 1 and 100 percent.");

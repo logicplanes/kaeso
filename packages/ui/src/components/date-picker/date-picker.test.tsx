@@ -211,6 +211,68 @@ describe("DateRangePicker's popover", () => {
     expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   });
 
+  it.each([
+    ["Start date", "2026-13-45", "Enter the date as YYYY-MM-DD."],
+    ["End date", "soon", "Enter the date as YYYY-MM-DD."],
+    ["End date", "2027-01-01", "This date can't be chosen. Choose another date."],
+  ])("stays open at Apply while the %s says %s, and applies once it is right", async (name, typed, says) => {
+    const onChange = vi.fn();
+    render(
+      <DateRangePicker
+        aria-label="Period"
+        defaultValue={{ from: new Date(2026, 9, 1), to: new Date(2026, 9, 12) }}
+        disabledDays={(d) => d > new Date(2026, 11, 31)}
+        onValueChange={onChange}
+      />,
+    );
+    await open();
+    const field = screen.getByRole("textbox", { name });
+    await userEvent.clear(field);
+    await userEvent.type(field, typed);
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field).toHaveValue(typed);
+    expect(field).toHaveFocus();
+    expect(field).toHaveAccessibleDescription(says);
+    await userEvent.clear(field);
+    await userEvent.type(field, "2026-10-05");
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("names both fields that can't be read, one after the other", async () => {
+    const onChange = vi.fn();
+    render(<DateRangePicker aria-label="Period" defaultValue={{ from: new Date(2026, 9, 1), to: new Date(2026, 9, 12) }} onValueChange={onChange} />);
+    await open();
+    const [start, end] = [screen.getByRole("textbox", { name: "Start date" }), screen.getByRole("textbox", { name: "End date" })];
+    for (const field of [start, end]) {
+      await userEvent.clear(field);
+      await userEvent.type(field, "x");
+    }
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(start).toHaveFocus();
+    await userEvent.clear(start);
+    await userEvent.type(start, "2026-10-05");
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(end).toHaveFocus();
+    expect(end).toHaveAttribute("aria-invalid", "true");
+    expect(start).not.toHaveAttribute("aria-invalid");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("takes days from the calendar in place of what couldn't be read", async () => {
+    const onChange = vi.fn();
+    render(<DateRangePicker aria-label="Period" defaultValue={{ from: new Date(2026, 9, 1), to: new Date(2026, 9, 12) }} onValueChange={onChange} />);
+    await open();
+    await userEvent.clear(screen.getByRole("textbox", { name: "End date" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "End date" }), "soon");
+    await userEvent.click(screen.getByRole("button", { name: /October 14, 2026/ }));
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    expect(screen.getByRole("textbox", { name: "End date" })).not.toHaveValue("soon");
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it("asks for a start date instead of applying an empty range", async () => {
     const onChange = vi.fn();
     render(<DateRangePicker aria-label="Period" onValueChange={onChange} />);

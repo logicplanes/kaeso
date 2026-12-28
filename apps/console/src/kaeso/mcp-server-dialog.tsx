@@ -161,6 +161,8 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
     },
   });
 
+  // A sign-in adds the server, so what it was added with stands from then on.
+  const fixed = created ? t("orgHome.mcp.fixedOnceAdded", "Can't change once the server is added.") : undefined;
   const addressBlocked = !url.trim()
     ? t("orgHome.mcp.addressNeeded", "Enter the server's address")
     : checked && fatalProblem(checked.problem)
@@ -201,6 +203,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           disabled={!!created}
+          description={fixed}
           spellCheck={false}
           autoComplete="off"
           inputMode="url"
@@ -277,6 +280,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
           aria-label={t("orgHome.mcp.signInMethod", "Sign-in")}
           value={method}
           disabled={!!created}
+          disabledReason={fixed}
           onValueChange={(v) => {
             setMethod(v === "header" || v === "oauth" ? v : "none");
             setHeaderProblem(null);
@@ -300,6 +304,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
             fullWidth
             value={mode}
             disabled={!!created}
+            disabledReason={fixed}
             onValueChange={(v) => setMode(v === "per_user" ? "per_user" : "shared")}
             options={[
               { value: "shared", label: t("orgHome.mcp.mode.shared", "Shared") },

@@ -246,6 +246,7 @@
   "orgHome.mcp.emptyHint": "Add a server so your projects' portals can offer its tools.",
   "orgHome.mcp.fingerprints": "Fingerprints",
   "orgHome.mcp.finishInTab": "Finish the sign-in in the new tab.",
+  "orgHome.mcp.fixedOnceAdded": "Can't change once the server is added.",
   "orgHome.mcp.handle": "Handle",
   "orgHome.mcp.handleHint": "Its tools are named {prefix}tool outside Kaeso.",
   "orgHome.mcp.handleNeeded": "Use 1 to 24 lowercase letters, digits and hyphens",

@@ -31,7 +31,8 @@ export interface LimitDraft {
   models: string[];
   providers: string[];
   hard: boolean;
-  alert_thresholds: number[];
+  /** Percents as they were typed: what isn't one stays in its field and says so, instead of going away. */
+  alert_thresholds: string[];
   rolling: number | null;
   reset_hour: number;
   week_starts_on: Weekday;
@@ -47,7 +48,7 @@ export const draftOf = (limit: LimitView | OrgLimitView): LimitDraft => ({
   models: [...limit.models],
   providers: [...limit.providers],
   hard: limit.hard,
-  alert_thresholds: limit.alert_thresholds,
+  alert_thresholds: limit.alert_thresholds.map(String),
   rolling: limit.rolling ?? null,
   reset_hour: limit.reset_hour,
   week_starts_on: limit.week_starts_on as Weekday,
@@ -62,7 +63,7 @@ export const newLimit = (): LimitDraft => ({
   models: [],
   providers: [],
   hard: true,
-  alert_thresholds: [50, 80, 100],
+  alert_thresholds: ["50", "80", "100"],
   rolling: null,
   reset_hour: 0,
   week_starts_on: "monday",
@@ -86,7 +87,13 @@ const periodFor = (kind: LimitKind, period: LimitDraft["period"]): LimitDraft["p
 export const canRoll = (d: Pick<LimitDraft, "kind" | "period">) => !isRate(d.kind) && (d.period === "hour" || d.period === "day");
 const ROLLING_MAX = { hour: 720, day: 90 } as const;
 
-export const alertThresholds = (d: LimitDraft): number[] => (isRate(d.kind) ? [] : d.alert_thresholds);
+const isPercent = (typed: string) => /^\d+$/.test(typed) && Number(typed) >= 1 && Number(typed) <= 100;
+export const alertThresholds = (d: LimitDraft): number[] => (isRate(d.kind) ? [] : d.alert_thresholds.filter(isPercent).map(Number));
+/** The percents in their order, each once and without its sign, and after them what isn't one. */
+const sortedAlerts = (typed: string[]): string[] => {
+  const plain = [...new Set(typed.map((v) => v.replace(/(\d)%$/, "$1")).map((v) => (isPercent(v) ? String(Number(v)) : v)))];
+  return [...plain.filter(isPercent).sort((a, b) => Number(a) - Number(b)), ...plain.filter((v) => !isPercent(v))];
+};
 
 const KINDS: LimitKind[] = ["spend_budget", "token_budget", "request_budget", "request_rate", "token_rate", "tool_call_rate", "tool_call_budget", "duration"];
 const kindHelp = (k: LimitKind, currency: string): string => {
@@ -132,7 +139,7 @@ export function limitProblem(d: LimitDraft, currency: string = USD): string | nu
   if (d.kind !== "spend_budget" && !Number.isInteger(amount)) return t("kaeso.limitEditor.wholeNumbers", "Requests and tokens are whole numbers.");
   if (d.kind === "duration" && amount > SESSION_MINUTES_MAX)
     return t("kaeso.limitEditor.durationRange", "A session's duration is at most 43,200 minutes (30 days).");
-  if (alertThresholds(d).some((p) => p < 1 || p > 100)) return t("kaeso.limitEditor.thresholdRange", "Alert thresholds are between 1 and 100 percent.");
+  if (!isRate(d.kind) && !d.alert_thresholds.every(isPercent)) return t("kaeso.limitEditor.thresholdRange", "Alert thresholds are between 1 and 100 percent.");
   if (alertThresholds(d).length > 10) return t("kaeso.limitEditor.thresholdCount", "Set up to 10 alert thresholds.");
   if (!isRate(d.kind) && d.period === "month" && (!Number.isInteger(d.reset_day) || d.reset_day < 1 || d.reset_day > 28))
     return t("kaeso.limitEditor.resetDayRange", "The month's reset day is 1 to 28.");
@@ -264,8 +271,9 @@ export function LimitEditor({
   const providers = useMemo(() => offered.map((p) => (listed.has(p.id) ? p : { ...p, searchOnly: true })), [offered, listed]);
   const timed = !fixedKind && !rate && !onlyPerSession(value.kind);
   const mails = useSendsEmail();
-  const alertsAt = value.alert_thresholds.length
-    ? t("kaeso.limitEditor.alertsAt", "Alerts at {list}%", { list: value.alert_thresholds.join(", ") })
+  const percents = alertThresholds(value);
+  const alertsAt = percents.length
+    ? t("kaeso.limitEditor.alertsAt", "Alerts at {list}%", { list: percents.join(", ") })
     : t("kaeso.limitEditor.noAlerts", "No alerts");
   const alerts = (
     <TagInput
@@ -277,15 +285,9 @@ export function LimitEditor({
             ? t("kaeso.limitEditor.alertNoMail", "Percent of the amount; this install sends no email, so only webhooks get them.")
             : (alertHint ?? t("kaeso.limitEditor.alertAtHint", "Percent of the amount; owners, admins and key owners get an email at each."))
       }
-      value={value.alert_thresholds.map(String)}
-      onValueChange={(tags) =>
-        set({
-          alert_thresholds: [...new Set(tags.map((v) => Number(v.replace(/(\d)%$/, "$1"))).filter((n) => Number.isInteger(n)))].sort((a, b) => a - b),
-        })
-      }
-      validate={(v) =>
-        /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 100 ? true : t("kaeso.limitEditor.wholePercent", "A whole percent between 1 and 100")
-      }
+      value={value.alert_thresholds}
+      onValueChange={(tags) => set({ alert_thresholds: sortedAlerts(tags) })}
+      validate={(v) => isPercent(v) || t("kaeso.limitEditor.wholePercent", "A whole percent between 1 and 100")}
     />
   );
   return (
@@ -331,7 +333,7 @@ export function LimitEditor({
               onValueChange={(next) => {
                 const each = next === "session";
                 const was = value.period === "session";
-                set({ period: next as LimitDraft["period"], rolling: null, ...(each === was ? {} : { alert_thresholds: each ? [] : [50, 80, 100] }) });
+                set({ period: next as LimitDraft["period"], rolling: null, ...(each === was ? {} : { alert_thresholds: each ? [] : ["50", "80", "100"] }) });
               }}
               options={[
                 { value: "hour", label: t("kaeso.limitEditor.hour", "Hour") },

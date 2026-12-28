@@ -336,6 +336,37 @@ describe("Add MCP server", () => {
     expect(requests("POST", `${SERVER}/connection`)).toHaveLength(2);
   });
 
+  it("says why the address and the sign-in can't change any more once the sign-in has added the server", async () => {
+    newTab();
+    on(
+      "POST",
+      PROBE,
+      probeView({
+        sign_in: { method: "oauth", issuer: "https://auth.x.example", client_metadata_documents: true, registration: false, scopes: [] },
+        tools: null,
+      }),
+    );
+    const made = mcpServer({ id: "mcp_new", name: "mock-x", connection: null });
+    on("POST", SERVERS, made);
+    on("POST", `${SERVER}/connection`, { redirect_url: "https://auth.x.example/authorize?state=s", server: made });
+    on("GET", SERVER, made);
+    const { user, dialog } = await open();
+    await address(user, dialog);
+    await within(dialog).findByText("Listed after the sign-in");
+    expect(within(dialog).getByRole("textbox", { name: "Address" })).toBeEnabled();
+    await next(user, dialog);
+    const why = "Can't change once the server is added.";
+    expect(within(dialog).queryByText(why)).not.toBeInTheDocument();
+    await user.click(await within(dialog).findByRole("button", { name: "Sign in to mock-x" }));
+    await waitFor(() => expect(within(dialog).getByRole("radiogroup", { name: "Sign-in" })).toHaveAccessibleDescription(why));
+    await hoverReason(user, within(dialog).getByRole("radio", { name: "Shared" }), why);
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+    const fixed = await within(dialog).findByRole("textbox", { name: "Address" });
+    expect(fixed).toBeDisabled();
+    expect(fixed).toHaveAccessibleDescription(why);
+    expect(fixed).not.toHaveAttribute("disabledreason");
+  });
+
   it.each([
     ["in a new tab", true],
     ["without a tab", false],

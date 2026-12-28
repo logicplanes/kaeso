@@ -64,13 +64,15 @@ export interface ComposerProps {
   onRemoveAttachment?: ((id: string) => void) | undefined;
   accept?: string | undefined;
   attachLabel?: string | undefined;
+  dropAnywhere?: boolean | undefined;
   "data-force"?: string | undefined;
   className?: string | undefined;
 }
 
 const NO_FILES: readonly Attachment[] = [];
 const files = (list: FileList | null | undefined): File[] => (list ? Array.from(list) : []);
-const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+type FileDrag = DragEvent<HTMLFormElement> | globalThis.DragEvent;
+const carriesFiles = (e: FileDrag) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
 export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function Composer(
   {
@@ -99,6 +101,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
     onRemoveAttachment,
     accept,
     attachLabel: attachLabelProp,
+    dropAnywhere = false,
     "data-force": force,
     className,
   },
@@ -167,19 +170,19 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
   };
   // A box that takes no files refuses them: left to itself, the browser would open the file in the page's place.
   const drop = {
-    onDragEnter: (e: DragEvent<HTMLFormElement>) => {
+    onDragEnter: (e: FileDrag) => {
       if (carriesFiles(e)) setDropping(attaching);
     },
-    onDragOver: (e: DragEvent<HTMLFormElement>) => {
+    onDragOver: (e: FileDrag) => {
       if (!carriesFiles(e)) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = attaching ? "copy" : "none";
+      if (e.dataTransfer) e.dataTransfer.dropEffect = attaching ? "copy" : "none";
       setDropping(attaching);
     },
-    onDragLeave: (e: DragEvent<HTMLFormElement>) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+    onDragLeave: (e: FileDrag) => {
+      if (!(e.currentTarget as Node | null)?.contains(e.relatedTarget as Node | null)) setDropping(false);
     },
-    onDrop: (e: DragEvent<HTMLFormElement>) => {
+    onDrop: (e: FileDrag) => {
       setDropping(false);
       const dropped = files(e.dataTransfer?.files);
       if (dropped.length === 0) return;
@@ -187,6 +190,24 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
       if (attaching) onAttach(dropped);
     },
   };
+  const onPage = useRef(drop);
+  useLayoutEffect(() => {
+    onPage.current = drop;
+  });
+  useEffect(() => {
+    if (!dropAnywhere) return;
+    const heard = [
+      ["dragenter", (e: globalThis.DragEvent) => onPage.current.onDragEnter(e)],
+      ["dragover", (e: globalThis.DragEvent) => onPage.current.onDragOver(e)],
+      ["dragleave", (e: globalThis.DragEvent) => onPage.current.onDragLeave(e)],
+      // Something on the page that takes files itself has said so by now.
+      ["drop", (e: globalThis.DragEvent) => (e.defaultPrevented ? setDropping(false) : onPage.current.onDrop(e))],
+    ] as const;
+    for (const [kind, hear] of heard) document.addEventListener(kind, hear);
+    return () => {
+      for (const [kind, hear] of heard) document.removeEventListener(kind, hear);
+    };
+  }, [dropAnywhere]);
   // The box's own buttons leave the cursor in the text, so one writes on after Send or a file.
   const keepCursor = (e: MouseEvent) => {
     if (!coarse && box.current && document.activeElement === box.current) e.preventDefault();
@@ -219,7 +240,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
         e.preventDefault();
         box.current?.focus();
       }}
-      {...drop}
+      {...(dropAnywhere ? {} : drop)}
       {...(force ? { "data-force": force } : {})}
       {...(disabled ? { "data-disabled": "" } : {})}
       {...(over ? { "data-drop": "" } : {})}
