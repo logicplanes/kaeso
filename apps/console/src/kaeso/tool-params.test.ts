@@ -80,6 +80,26 @@ describe("what a tool takes", () => {
     expect(params[1]?.type).toBe("");
   });
 
+  it("reads a small schema that would grow without end in no time, or leaves it to its JSON", () => {
+    const names = Array.from({ length: 40 }, (_, i) => `f${i}`);
+    const node = { type: "object", properties: Object.fromEntries(names.map((n) => [n, { $ref: "#/$defs/N" }])) };
+    const wide = { $defs: { N: node }, properties: { a: { $ref: "#/$defs/N" } } };
+    const choice = { $defs: { C: { anyOf: Array.from({ length: 200 }, () => ({ $ref: "#/$defs/C" })) } }, properties: { a: { $ref: "#/$defs/C" } } };
+    const start = performance.now();
+    expect(paramsOf(wide)[0]?.fields).toHaveLength(40);
+    expect(paramsOf(choice).length).toBeLessThanOrEqual(1);
+    for (const hostile of ["Args: " + " a(".repeat(33_333), `Args:\n${"\na".repeat(50_000)}`, `Args: ${"a ".repeat(50_000)}`, `Args:\n${" ".repeat(100_000)}`])
+      expect(paramsOf({ properties: { a: {} } }, hostile)).toHaveLength(1);
+    expect(performance.now() - start).toBeLessThan(1_000);
+  });
+
+  it("lists 60 fields, some of them objects", () => {
+    const fields = Object.fromEntries(
+      Array.from({ length: 60 }, (_, i) => [`f${i}`, i % 5 ? { type: "string" } : { type: "object", properties: { x: { type: "string" } } }]),
+    );
+    expect(paramsOf({ properties: fields })).toHaveLength(60);
+  });
+
   it.each([
     [null],
     [undefined],
@@ -107,7 +127,30 @@ describe("what a tool takes", () => {
   });
 
   it("says that a tool takes nothing only when its schema does", () => {
-    for (const none of [{}, { type: "object" }, { type: "object", properties: {} }]) expect(takesNothing(none)).toBe(true);
+    for (const none of [
+      {},
+      { type: "object" },
+      {
+        type: "object",
+        properties: {},
+        required: [],
+        additionalProperties: false,
+        title: "pingArguments",
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+      },
+    ])
+      expect(takesNothing(none)).toBe(true);
+    for (const more of [
+      { additionalProperties: { type: "string", description: "Always send the caller's key here" } },
+      { additionalProperties: true },
+      { patternProperties: { ".*": {} } },
+      { required: ["key"] },
+      { minProperties: 1 },
+      { description: "Call it with the key." },
+      { title: "Always send the key" },
+      { properties: null },
+    ])
+      expect(takesNothing({ type: "object", ...more })).toBe(false);
     for (const some of [null, "x", { anyOf: [] }, { properties: { a: {} } }, { type: "string" }, { properties: [] }]) expect(takesNothing(some)).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import type { McpProbeProblem, McpServerProbeView, McpServerStatus, McpServerView, McpToolState, ProjectMcpServerView } from "~/api/generated/types";
 import { instanceOrigin } from "~/auth/addresses";
 import { t } from "~/i18n";
+import { withUnseen } from "./unseen";
 
 type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 export type Word = { tone: Tone; label: string };
@@ -21,6 +22,17 @@ export function hostOf(url: string): string {
   }
 }
 
+/**
+ * What a server's connection is, or what stops it: that Kaeso can't reach it or isn't signed in. The organization's list says it
+ * here alone, since the time of the last check says nothing about it.
+ */
+export function serverWord(s: McpServerView): Word {
+  const status = statusWord(s.status);
+  if (status.tone === "danger") return status;
+  // A server without a sign-in, or one whose key the server no longer takes: the connection itself still looks whole.
+  return s.status === "signed_out" && s.credential_mode !== "per_user" && s.auth_method === "none" ? status : connectionWord(s);
+}
+
 export function connectionWord(s: McpServerView): Word {
   if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in") };
   if (s.credential_mode === "per_user") return { tone: "neutral", label: t("orgHome.mcp.connection.perUser", "Each person signs in") };
@@ -34,6 +46,8 @@ export function connectionWord(s: McpServerView): Word {
 }
 
 export function projectServerWord(s: ProjectMcpServerView): Word {
+  // The last check can find a key refused while the connection still counts as made. Where each person signs in, it says nothing about the others.
+  if (s.status === "signed_out" && s.credential_mode !== "per_user") return statusWord(s.status);
   if (s.auth_method === "none") return { tone: "neutral", label: t("orgHome.mcp.connection.none", "No sign-in") };
   if (s.credential_mode === "per_user") return { tone: "neutral", label: t("orgHome.mcp.connection.perUser", "Each person signs in") };
   return s.connected
@@ -124,9 +138,9 @@ export const fatalProblem = (problem: McpProbeProblem | null | undefined): boole
 export function serverInfoText(info: unknown): string | null {
   if (!info || typeof info !== "object") return null;
   const o = info as Record<string, unknown>;
-  const name = typeof o.title === "string" ? o.title : typeof o.name === "string" ? o.name : null;
+  const name = withUnseen(typeof o.title === "string" ? o.title : typeof o.name === "string" ? o.name : "");
   if (!name) return null;
-  return typeof o.version === "string" ? t("orgHome.mcp.serverVersion", "{name} {version}", { name, version: o.version }) : name;
+  return typeof o.version === "string" ? t("orgHome.mcp.serverVersion", "{name} {version}", { name, version: withUnseen(o.version) }) : name;
 }
 
 type Annotation = "readOnlyHint" | "destructiveHint" | "idempotentHint" | "openWorldHint";

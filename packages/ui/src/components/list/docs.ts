@@ -34,6 +34,8 @@ export const docs = {
         "Called to load the next rows. When Load more asked for them, focus moves to the first new row once they arrive; screen readers hear how many came.",
       onOpen: "Called when a row is opened with a click or Enter. Enter with ⌘ or Ctrl is left to the surrounding form.",
       onSelectedChange: "Called with the selected rows; rows then get checkboxes.",
+      fillSelected:
+        "Whether a selected row is filled (on). Turn it off where most rows are ticked and the ticks say it already, as in a dialog that asks what to take; the row under the pointer keeps its fill.",
       selectOnLeading:
         "With `selectable`, the checkbox takes the place of a row's `leading` while it is wanted, so the rows start where every other list's do instead of beside an empty column. On a touch screen, where it always stands, it is drawn instead of `leading`.",
       selectable: "Selection: checkboxes appear on hover, and on every row once something is selected.",

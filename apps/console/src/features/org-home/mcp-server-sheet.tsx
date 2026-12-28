@@ -6,6 +6,7 @@ import {
   Button,
   Checkbox,
   CheckboxGroup,
+  Collapsible,
   Dialog,
   DialogScope,
   DiffView,
@@ -43,7 +44,8 @@ import { HeaderFields } from "~/kaeso/mcp-header-fields";
 import { useMcpSignIn } from "~/kaeso/mcp-sign-in";
 import { CopyToolName, DestructiveBadge, isDestructive, ServerMark, ToolLead, ToolName, ToolServer, ToolTitle } from "~/kaeso/tool-facts";
 import { ToolDefinition } from "~/kaeso/tool-definition";
-import { hasUnseen, nameParts, whatItDoes, withUnseen } from "~/kaeso/tool-text";
+import { nameParts, whatItDoes } from "~/kaeso/tool-text";
+import { hasUnseen, valueWithUnseen, withUnseen } from "~/kaeso/unseen";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
 import { SavedSwitch } from "~/kaeso/saved-switch";
@@ -192,8 +194,13 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
       )}
       <KeyValue
         items={[
-          { label: t("common.status", "Status"), value: <Status tone={status.tone}>{status.label}</Status> },
-          ...(s.last_error ? [{ label: t("orgHome.mcp.lastError", "Last error"), value: s.last_error }] : []),
+          // That it is signed out stands once, at the connection, beside what signs it in again.
+          ...(s.status === "signed_out" && connection.tone === "warning"
+            ? []
+            : [
+                { label: t("common.status", "Status"), value: <Status tone={status.tone}>{status.label}</Status> },
+                ...(s.last_error ? [{ label: t("orgHome.mcp.lastError", "Last error"), value: withUnseen(s.last_error) }] : []),
+              ]),
           { label: t("orgHome.mcp.checked", "Checked"), value: s.last_checked_at ? formatRelative(s.last_checked_at) : t("common.never", "Never") },
           { label: t("orgHome.mcp.address", "Address"), value: s.url, copy: s.url },
           { label: t("orgHome.mcp.toolNames", "Tool names"), value: t("orgHome.mcp.startWith", "Start with {prefix}", { prefix: toolPrefix(s.handle) }) },
@@ -471,7 +478,7 @@ function changeWord(c: McpToolChangeEntry, partyName: (p: PartyRef) => string): 
   }
 }
 
-const pretty = (v: unknown) => (v === undefined || v === null ? "" : JSON.stringify(v, null, 2));
+const pretty = (v: unknown) => (v === undefined || v === null ? "" : JSON.stringify(valueWithUnseen(v), null, 2));
 
 type Definition = { title?: unknown; description?: unknown; inputSchema?: unknown; outputSchema?: unknown; annotations?: unknown };
 
@@ -514,6 +521,9 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
   const after = change.data.current as Definition;
   const written = (v: unknown) => withUnseen(typeof v === "string" ? v : "");
   const description = written(after.description);
+  const hides =
+    [after.title, after.description].some((v) => typeof v === "string" && hasUnseen(v)) ||
+    [after.inputSchema, after.outputSchema, after.annotations].some((v) => v !== undefined && JSON.stringify(v) !== JSON.stringify(valueWithUnseen(v)));
   const parts: { id: string; title: string; before: string; after: string; json: boolean }[] = [
     { id: "title", title: t("orgHome.mcp.part.title", "Title"), before: written(before.title), after: written(after.title), json: false },
     {
@@ -532,8 +542,8 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
       <Banner tone="warning" title={t("orgHome.mcp.heldBecause", "{server} changed this tool", { server: server.name })}>
         {t("orgHome.mcp.heldBecauseHint", "Projects stop offering it until someone approves the change.")}
       </Banner>
-      {[after.title, after.description].some((v) => typeof v === "string" && hasUnseen(v)) && (
-        <Banner tone="danger" title={t("orgHome.mcp.unseen", "This text has characters nobody can see")}>
+      {hides && (
+        <Banner tone="danger" title={t("orgHome.mcp.unseen", "Its definition has characters nobody can see")}>
           {t("orgHome.mcp.unseenHint", "A model reads them all the same; they are written out here as [U+…].")}
         </Banner>
       )}
@@ -551,12 +561,19 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
           </Text>
         </Section>
       )}
-      <KeyValue
-        items={[
-          { label: t("orgHome.mcp.approvedHash", "Approved definition"), value: tool.approved_hash, mono: true },
-          { label: t("orgHome.mcp.currentHash", "Current definition"), value: tool.hash, mono: true },
-        ]}
-      />
+      <Collapsible title={t("orgHome.mcp.fingerprints", "Fingerprints")} keepMounted={false}>
+        <KeyValue
+          items={[
+            {
+              label: t("orgHome.mcp.approvedHash", "Approved definition"),
+              value: change.data.tool.approved_hash,
+              mono: true,
+              ...(change.data.tool.approved_hash ? { copy: change.data.tool.approved_hash } : {}),
+            },
+            { label: t("orgHome.mcp.currentHash", "Current definition"), value: change.data.tool.hash, mono: true, copy: change.data.tool.hash },
+          ]}
+        />
+      </Collapsible>
     </div>
   );
 }
@@ -575,8 +592,10 @@ function ReviewActions({
   onDone: () => void;
 }) {
   const path = { params: { path: { org, server: server.id, tool: tool.id } } };
+  // What is approved is what the review shows, never a definition that came after it.
+  const shown = useQuery(mcpToolChangeQuery(org, server.id, tool.id)).data?.tool.hash;
   const approve = useApiMutation({
-    mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/mcp-servers/{server}/tools/{tool}/approve", { ...path, body: { hash: tool.hash } })),
+    mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/mcp-servers/{server}/tools/{tool}/approve", { ...path, body: { hash: shown ?? "" } })),
     invalidates: [SERVERS(org), projectToolViews(org)],
     onSuccess: (x) => {
       toast.success(t("orgHome.mcp.approved", "{tool} approved", { tool: x.exposed_name }));
@@ -597,7 +616,7 @@ function ReviewActions({
       <Button loading={reject.isPending} onClick={() => reject.mutate()}>
         {t("orgHome.mcp.keepOff", "Keep off")}
       </Button>
-      <Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate()}>
+      <Button variant="primary" disabled={!shown} loading={approve.isPending} onClick={() => approve.mutate()}>
         {t("orgHome.mcp.approve", "Approve change")}
       </Button>
     </>

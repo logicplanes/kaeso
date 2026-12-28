@@ -21,6 +21,16 @@ const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null 
 const text = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 
 const DEPTH = 5;
+// How much of a schema is read. A small one that points at itself many times would otherwise grow into millions of fields.
+const BUDGET = 4_000;
+let left = 0;
+
+class TooMuch extends Error {}
+
+function spend(n = 1): void {
+  left -= n;
+  if (left < 0) throw new TooMuch();
+}
 
 function written(value: unknown): string {
   if (typeof value === "string" && value !== "") return value;
@@ -31,6 +41,7 @@ function written(value: unknown): string {
 
 /** Follows a reference inside the schema, and takes `null` out of a choice that is only there to say that the value can be left out. */
 function resolved(schema: unknown, root: Json, hops = 0): Json {
+  spend();
   if (!isObject(schema) || hops > DEPTH) return {};
   if (typeof schema.$ref === "string") {
     if (!schema.$ref.startsWith("#/")) return schema;
@@ -40,11 +51,14 @@ function resolved(schema: unknown, root: Json, hops = 0): Json {
       at = isObject(at) && Object.hasOwn(at, key) ? at[key] : undefined;
     }
     const { $ref: _, ...own } = schema;
-    return { ...resolved(at, root, hops + 1), ...own };
+    const target = resolved(at, root, hops + 1);
+    spend(Object.keys(target).length);
+    return { ...target, ...own };
   }
   if (Array.isArray(schema.allOf)) {
     const { allOf, ...own } = schema;
     const parts = [...(allOf as unknown[]).map((s) => resolved(s, root, hops + 1)), own];
+    spend(parts.reduce((n, p) => n + Object.keys(p).length + (isObject(p.properties) ? Object.keys(p.properties).length : 0), 0));
     const properties = Object.assign({}, ...parts.map((p) => (isObject(p.properties) ? p.properties : {}))) as Json;
     const required = parts.flatMap((p) => (Array.isArray(p.required) ? (p.required as unknown[]) : []));
     return { ...(Object.assign({}, ...parts) as Json), ...(Object.keys(properties).length ? { properties, required } : {}) };
@@ -57,7 +71,11 @@ function resolved(schema: unknown, root: Json, hops = 0): Json {
   return schema;
 }
 
-const choicesOf = (schema: Json): unknown[] => (Array.isArray(schema.anyOf) ? schema.anyOf : Array.isArray(schema.oneOf) ? schema.oneOf : []) as unknown[];
+function choicesOf(schema: Json): unknown[] {
+  const choices = (Array.isArray(schema.anyOf) ? schema.anyOf : Array.isArray(schema.oneOf) ? schema.oneOf : []) as unknown[];
+  spend(choices.length);
+  return choices;
+}
 
 function word(type: unknown): string | undefined {
   switch (type) {
@@ -109,6 +127,7 @@ function fieldsOf(schema: Json, root: Json, depth: number, meanings: Map<string,
   const rank = (name: string) => (required.has(name) ? wanted.indexOf(name) : wanted.length);
   const entries = Object.entries(schema.properties).sort(([a], [b]) => rank(a) - rank(b));
   return entries.map(([name, value]) => {
+    spend();
     const own = resolved(value, root);
     const entry = own.type === "array" || "items" in own ? resolved(own.items, root) : own;
     const fallback = own.default === undefined || own.default === null ? undefined : written(own.default);
@@ -127,20 +146,25 @@ function fieldsOf(schema: Json, root: Json, depth: number, meanings: Map<string,
 const LISTED = /(?:^|\s)(?:Args|Arguments|Parameters|Params)\s*:/;
 const LISTED_END = /(?:^|\n)[ \t]*(?:Returns?|Raises|Yields|Examples?|Notes?|Usage)\s*:/i;
 
+// No description means anything beyond this; without an end to it, one made for that keeps the page busy.
+const READ = 50_000;
+const NAMES = 300;
+
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Where a line no deeper than the entry begins another one, for a name the schema doesn't have.
 function nextEntry(text: string, depth: number): number | undefined {
-  for (const line of text.matchAll(/\n([ \t]*)(?:[-*][ \t]+)?[\w.-]+(?:[ \t]*\([^)\n]*\))?:/g)) if ((line[1] ?? "").length <= depth) return line.index;
+  for (const line of text.matchAll(/\n([ \t]*)(?:[-*][ \t]+)?[\w.-]+(?:[ \t]{0,20}\([^)\n]{0,200}\))?:/g))
+    if ((line[1] ?? "").length <= depth) return line.index;
   return undefined;
 }
 
 /** What the description says about each parameter under "Args:", for the names the schema has, exactly as written there. */
 export function meaningsIn(description: string | null | undefined, names: string[]): Map<string, string> {
   const found = new Map<string, string>();
-  const all = description ?? "";
+  const all = (description ?? "").slice(0, READ);
   const start = LISTED.exec(all);
-  if (!start || names.length === 0) return found;
+  if (!start || names.length === 0 || names.length > NAMES) return found;
   let part = all.slice(start.index + start[0].length);
   const end = LISTED_END.exec(part);
   if (end) part = part.slice(0, end.index);
@@ -148,7 +172,7 @@ export function meaningsIn(description: string | null | undefined, names: string
   const lines = part.trim().includes("\n");
   const longestFirst = [...names].sort((a, b) => b.length - a.length).map(escaped);
   const entry = new RegExp(
-    `${lines ? "(?:^|\\n)[ \\t]*(?:[-*][ \\t]+)?" : "(?:^|\\s)"}\`?(${longestFirst.join("|")})\`?(?:[ \\t]*\\([^)\\n]*\\))?[ \\t]*:[ \\t]+`,
+    `${lines ? "(?:^|\\n)[ \\t]*(?:[-*][ \\t]+)?" : "(?:^|\\s)"}\`?(${longestFirst.join("|")})\`?(?:[ \\t]{0,20}\\([^)\\n]{0,200}\\))?[ \\t]{0,20}:[ \\t]+`,
     "g",
   );
   const at = [...part.matchAll(entry)];
@@ -169,22 +193,38 @@ function inOrder(params: Param[], described: string[]): Param[] {
   return params;
 }
 
-/** What a tool takes, read from its input schema. A schema that is broken, empty or not a set of fields gives none; its JSON is there to read. */
+/**
+ * What a tool takes, read from its input schema. A schema that is broken, empty, not a set of fields or too large to be read gives
+ * none; its JSON is there to read.
+ */
 export function paramsOf(inputSchema: unknown, description?: string | null): Param[] {
   if (!isObject(inputSchema)) return [];
-  try {
-    const root = resolved(inputSchema, inputSchema);
-    const names = isObject(root.properties) ? Object.keys(root.properties) : [];
-    const meanings = meaningsIn(description, names);
-    return inOrder(fieldsOf(root, inputSchema, DEPTH, meanings), [...meanings.keys()]);
-  } catch {
-    return [];
+  for (const depth of [DEPTH, 1, 0]) {
+    left = BUDGET;
+    try {
+      const root = resolved(inputSchema, inputSchema);
+      const names = isObject(root.properties) ? Object.keys(root.properties) : [];
+      const meanings = meaningsIn(description, names);
+      return inOrder(fieldsOf(root, inputSchema, depth, meanings), [...meanings.keys()]);
+    } catch (e) {
+      if (!(e instanceof TooMuch)) return [];
+    }
   }
+  return [];
 }
 
-/** Whether the schema says anything a list of fields leaves out, such as a choice between two sets of them. */
+const isEmpty = (v: unknown): boolean => v === undefined || (typeof v === "object" && v !== null && Object.keys(v).length === 0);
+
+/**
+ * Whether the schema says that the tool is called without any values, and nothing else: whatever more stands in it, such as values
+ * under names of one's own or words for the model, is for the reader to see.
+ */
 export const takesNothing = (inputSchema: unknown): boolean =>
   isObject(inputSchema) &&
-  !["anyOf", "oneOf", "allOf", "$ref", "if"].some((k) => k in inputSchema) &&
   (inputSchema.type === undefined || inputSchema.type === "object") &&
-  (inputSchema.properties === undefined || (isObject(inputSchema.properties) && Object.keys(inputSchema.properties).length === 0));
+  !Array.isArray(inputSchema.properties) &&
+  isEmpty(inputSchema.properties) &&
+  isEmpty(inputSchema.required) &&
+  (inputSchema.additionalProperties === undefined || inputSchema.additionalProperties === false) &&
+  (inputSchema.title === undefined || (typeof inputSchema.title === "string" && /^\w{0,80}$/.test(inputSchema.title))) &&
+  Object.keys(inputSchema).every((k) => ["type", "properties", "required", "additionalProperties", "title", "$schema"].includes(k));

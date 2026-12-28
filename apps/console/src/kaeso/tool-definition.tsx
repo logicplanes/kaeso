@@ -1,18 +1,20 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Badge, Collapsible, JsonView, ParameterList, Section, Text, type Parameter } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 import type { ToolFacts } from "./tool-facts";
 import { paramsOf, takesNothing, type Param } from "./tool-params";
-import { claimsOf, withUnseen } from "./tool-text";
+import { claimsOf } from "./tool-text";
+import { valueWithUnseen, withUnseen } from "./unseen";
 
 function ToolInput({ tool }: { tool: ToolFacts }) {
-  const params = paramsOf(tool.input_schema, tool.description);
-  const nothing = takesNothing(tool.input_schema);
+  const schema = useMemo(() => valueWithUnseen(tool.input_schema), [tool.input_schema]);
+  const params = useMemo(() => paramsOf(schema, withUnseen(tool.description ?? "")).map(toItem), [schema, tool.description]);
+  const nothing = takesNothing(schema);
   return (
     <Section title={t("project.tools.takes", "What it takes")} spacing="none">
       <div className="flex flex-col gap-12">
         {params.length > 0 ? (
-          <ParameterList aria-label={t("project.tools.takes", "What it takes")} items={params.map(toItem)} />
+          <ParameterList aria-label={t("project.tools.takes", "What it takes")} items={params} />
         ) : (
           <Text variant="small" tone="secondary">
             {nothing
@@ -22,7 +24,7 @@ function ToolInput({ tool }: { tool: ToolFacts }) {
         )}
         {!nothing && (
           <Collapsible title={t("project.tools.inputSchema", "Input schema")} hint="JSON" keepMounted={false}>
-            <JsonView value={tool.input_schema} defaultDepth={3} />
+            <JsonView value={schema} defaultDepth={3} />
           </Collapsible>
         )}
       </div>

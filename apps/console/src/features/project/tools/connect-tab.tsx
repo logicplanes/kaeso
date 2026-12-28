@@ -82,7 +82,8 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
   // One client with a logo beside one without looks as if a picture had failed to load.
   const showsLogos = CLIENTS.every(useHasClientLogo());
   return (
-    <div className="@container mx-auto w-full max-w-settings">
+    // The column of the project's Settings, to the pixel.
+    <div className="@container mx-auto w-full max-w-settings px-gutter pb-96">
       <Section
         spacing="settings"
         title={t("project.tools.address", "Portal address")}

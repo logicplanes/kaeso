@@ -136,4 +136,24 @@ describe("a value in a column of its own", () => {
     render(<Tools groups={[]} ghost={{ marks: true, end: true }} empty="No tools match" />);
     expect(screen.getAllByRole("columnheader").map((x) => x.textContent)).toEqual(["What it does", "Name", "Calls", "On"]);
   });
+
+  it("has its badges beside the title, or on the line under it where columns have no room", () => {
+    const badged = [{ id: "a", title: "Delete a page", column: "delete_page", badges: <b>Destructive</b> }];
+    width(1000);
+    const { unmount } = render(<Tools groups={undefined} items={badged} />);
+    expect(screen.getByText("Destructive").parentElement!.parentElement).toContainElement(screen.getByText("Delete a page"));
+    unmount();
+    width(800);
+    render(<Tools groups={undefined} items={[...badged, { id: "b", title: "sync", column: "", badges: <b>Waits</b> }]} />);
+    const line = screen.getByText("Destructive").parentElement!.parentElement!;
+    expect(line).toHaveTextContent("delete_pageDestructive");
+    expect(line).not.toContainElement(screen.getByText("Delete a page"));
+    expect(screen.getByText("Waits").parentElement!.parentElement).toHaveTextContent(/^Waits$/);
+  });
+
+  it("puts a head's state under its title where columns have no room", () => {
+    width(800);
+    render(<Tools />);
+    expect(screen.getByText("Web search").parentElement).toHaveClass("flex-col");
+  });
 });

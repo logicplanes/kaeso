@@ -1,9 +1,13 @@
 import { Link, Status } from "@logicplanes/kaeso-ui";
-import type { ProjectMcpServerView } from "~/api/generated/types";
+import type { ProjectMcpServerView, ProjectToolView } from "~/api/generated/types";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { projectServerWord, statusWord, type Word } from "./mcp-servers";
+
+/** How many of a server's tools the project really offers: one that waits for review isn't, also where its switch will be on again. */
+export const offeredOf = (s: ProjectMcpServerView, tools: readonly ProjectToolView[] | undefined): number =>
+  tools ? tools.filter((x) => x.server === s.id && x.offered).length : s.tools_on;
 
 /** What a server needs someone to do, the most pressing first: sign in again, look why it fails, review what it changed. */
 export function needsOf(s: ProjectMcpServerView): Word[] {

@@ -8,11 +8,11 @@ order: 16
 
 ## Turn tools on
 
-1. Open the project's **Tools** page. The **Tools** tab lists each server's tools under the server: what a tool does, in the first sentence of its server's description, its name, its calls in the last 7 days and its switch. Press a server's line to fold its tools away; with 40 tools or more, servers start folded.
+1. Open the project's **Tools** page. The **Tools** tab lists each server's tools under the server: what a tool does, in the first sentence of its server's description, its name, its calls in the last 7 days and its switch. Press a server's line to fold its tools away; with 40 tools or more, servers start folded, except those that need something. Kaeso remembers in your browser which ones you fold.
 2. Find a tool by searching its full name, title or description, or filter by **Server**, **State** and **Hint**. The list marks tools that are **Destructive**, which can delete or overwrite things. Hints are what the server claims, not guarantees.
 3. Turn a tool on with its switch, and the portal offers it at once. For every tool of a server, open the count at the end of the server's line, such as **11 of 14 on**, and choose **Turn all on** or **Turn all off**; **Undo** in the message puts back what was on before.
 
-A server that needs something says so on its line: **Signed out**, **Unreachable**, or how many tools wait for review. If you may manage MCP servers, that leads to the server under [Organization MCP servers](mcp-servers.md). A tool that **Waits for review** can't be turned on until an admin [reviews its new definition](mcp-servers.md#review-a-changed-tool).
+A server that needs something says so on its line: **Signed out**, **Unreachable**, or how many tools wait for review. If you may manage MCP servers, that leads to the server under [Organization MCP servers](mcp-servers.md). A tool that **Waits for review** isn't offered: its switch is grey until an admin [reviews its new definition](mcp-servers.md#review-a-changed-tool), then it goes back to what it was. **Turn all off** turns it off for good.
 
 Choose a tool to see:
 

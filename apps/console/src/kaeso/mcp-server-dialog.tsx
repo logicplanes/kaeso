@@ -35,6 +35,7 @@ import { HANDLE, MAX_HANDLE, toolPrefix, connectionWord, fatalProblem, hint, hos
 import { useMcpSignIn } from "./mcp-sign-in";
 import { DestructiveBadge, isDestructive, ToolTitle } from "./tool-facts";
 import { whatItDoes } from "./tool-text";
+import { withUnseen } from "./unseen";
 
 type DialogStep = ComponentProps<typeof StepDialog>["steps"][number];
 type Method = "none" | "header" | "oauth";
@@ -44,7 +45,7 @@ type Choice = { name: string; title?: string | null | undefined; description?: s
 const nameFrom = (probe: McpServerProbeView): string => {
   const info = probe.server_info as Record<string, unknown> | null | undefined;
   const named = typeof info?.title === "string" ? info.title : typeof info?.name === "string" ? info.name : null;
-  return (named ?? hostOf(probe.url).replace(/^mcp\./, "")).slice(0, 100);
+  return withUnseen(named ?? hostOf(probe.url).replace(/^mcp\./, "")).slice(0, 100);
 };
 
 export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; open: boolean; onClose: () => void; onAdded: (s: McpServerView) => void }) {
@@ -387,17 +388,18 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
             aria-label={t("orgHome.mcp.tools", "Tools")}
             selectable
             selectionBar={false}
+            fillSelected={false}
             selected={selected}
             onSelectedChange={setChosen}
             empty={<Text tone="secondary">{t("orgHome.mcp.noToolsListed", "The server lists no tools.")}</Text>}
             items={choices.map((c) => ({
               id: c.name,
               textValue: c.name,
-              title: <ToolTitle does={whatItDoes(c)} name={c.name} phone={phone} />,
+              title: <ToolTitle does={whatItDoes(c)} name={withUnseen(c.name)} phone={phone} />,
               badges: isDestructive(c.annotations) ? <DestructiveBadge annotations={c.annotations} /> : undefined,
               column: whatItDoes(c) ? (
                 <Text mono variant="small" tone="secondary">
-                  {c.name}
+                  {withUnseen(c.name)}
                 </Text>
               ) : (
                 ""

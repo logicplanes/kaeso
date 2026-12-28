@@ -1,5 +1,6 @@
 import { t } from "~/i18n";
 import { toolPrefix, valueOf } from "./mcp-servers";
+import { withUnseen } from "./unseen";
 
 interface Described {
   name: string;
@@ -92,14 +93,3 @@ export function claimsOf(annotations: unknown): Claim[] {
     );
   return claims;
 }
-
-// Characters nobody sees, but a model reads: controls, marks that turn text around, and the tags that can spell out a whole hidden
-// sentence. The two joiners stay, which some scripts and emoji need.
-const UNSEEN = /[\p{Cc}\p{Cf}]/gu;
-const JOINS = new Set(["\n", "\t", "\r", "\u00ad", "\u200c", "\u200d"]);
-
-/** The same text with every invisible character written out, such as `[U+202E]`, so that nothing in it can hide. */
-export const withUnseen = (text: string): string =>
-  text.replace(UNSEEN, (c) => (JOINS.has(c) ? c : `[U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}]`));
-
-export const hasUnseen = (text: string): boolean => withUnseen(text) !== text;

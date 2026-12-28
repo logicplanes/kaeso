@@ -4,7 +4,7 @@ description: Fügen Sie die MCP-Server der Organisation hinzu, melden Sie sich a
 order: 17
 ---
 
-**MCP-Server** listet die Server, aus denen die Projekte Ihrer Organisation Tools beziehen können. Jede Zeile zeigt die Adresse des Servers, sein Kürzel, wie Kaeso verbunden ist, seine Tools und die Projekte, die ihn nutzen. Sie brauchen `mcp_servers.view`, um die Seite zu sehen (Pfad und Query jeder Adresse sind dabei maskiert, da eine Adresse den Schlüssel des Servers enthalten kann), und `mcp_servers.manage`, um vollständige Adressen zu sehen oder sie zu ändern ([MCP-Portal](../concepts/mcp-portal.md) erklärt die Teile).
+**MCP-Server** listet die Server, aus denen die Projekte Ihrer Organisation Tools beziehen können. Jede Zeile zeigt die Adresse des Servers, sein Kürzel, wie Kaeso verbunden ist oder was dem entgegensteht, seine Tools, die Projekte, die ihn nutzen, und wann Kaeso ihn zuletzt geprüft hat. Sie brauchen `mcp_servers.view`, um die Seite zu sehen (Pfad und Query jeder Adresse sind dabei maskiert, da eine Adresse den Schlüssel des Servers enthalten kann), und `mcp_servers.manage`, um vollständige Adressen zu sehen oder sie zu ändern ([MCP-Portal](../concepts/mcp-portal.md) erklärt die Teile).
 
 ## Einen Server hinzufügen
 
@@ -36,7 +36,7 @@ Das Sheet listet die Tool-Änderungen des Servers, die neueste zuerst, jeweils m
 
 ## Ein geändertes Tool prüfen
 
-Ändert ein Server, der nicht automatisch freigibt, ein Tool, zeigt das Sheet, wie viele Tools warten, und listet sie zuerst, jedes mit **Prüfen**. Die Prüfung zeigt, was sich an Titel, Beschreibung, Ein- und Ausgabeschema und Hinweisen geändert hat, mit dem Hash der freigegebenen und der aktuellen Definition. Sie zeigt immer die ganze Beschreibung, auch wenn sich nur etwas anderes geändert hat, und schreibt Zeichen aus, die niemand sieht, etwa `[U+202E]`, denn ein Modell liest auch sie.
+Ändert ein Server, der nicht automatisch freigibt, ein Tool, zeigt das Sheet, wie viele Tools warten, und listet sie zuerst, jedes mit **Prüfen**. Die Prüfung zeigt, was sich an Titel, Beschreibung, Ein- und Ausgabeschema und Hinweisen geändert hat, mit dem Hash der freigegebenen und der aktuellen Definition unter **Prüfsummen**. Sie zeigt immer die ganze Beschreibung, auch wenn sich nur etwas anderes geändert hat, und schreibt Zeichen aus, die niemand sieht, etwa `[U+202E]`, denn ein Modell liest auch sie.
 
 - **Änderung freigeben** gibt die geprüfte Definition frei. Projekte, in denen das Tool an ist, bieten es wieder an.
 - **Aus lassen** hält das Tool zurück und schaltet es in jedem Projekt aus.

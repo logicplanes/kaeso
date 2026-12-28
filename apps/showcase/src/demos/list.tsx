@@ -267,6 +267,7 @@ export function Marked() {
             items: s.tools.map(([name, does, calls]) => ({
               id: name,
               title: does,
+              badges: name === "delete_issue" && <Badge tone="warning">Destructive</Badge>,
               column: <span className="mono">{name}</span>,
               date: calls,
               end: <Switch size="sm" aria-label={`Offer ${name}`} checked={on.has(name)} onCheckedChange={(to) => turn([name], to)} />,

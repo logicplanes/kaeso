@@ -8,6 +8,7 @@ import { t } from "~/i18n";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { ToolDefinition } from "~/kaeso/tool-definition";
 import { ToolLead } from "~/kaeso/tool-facts";
+import { heldReason } from "./tool-state";
 import { useToolSwitches } from "./use-tool-switches";
 
 export function ToolBody({ org, project, tool }: { org: string; project: string; tool: ProjectToolView; onClose: () => void }) {
@@ -38,19 +39,19 @@ export function ToolBody({ org, project, tool }: { org: string; project: string;
       <div className="flex flex-col gap-20">
         <ToolLead tool={tool} />
         <SavedSwitch
-          label={t("project.tools.offered", "Offered in this project")}
+          label={
+            held && tool.enabled
+              ? t("project.tools.offeredOnceApproved", "Offered again once the change is approved")
+              : t("project.tools.offered", "Offered in this project")
+          }
           description={
             tool.offered
               ? t("project.tools.whoHint", "For people and keys with Use tools whose tool access includes it.")
               : t("project.tools.notOffered", "Nobody can call it now.")
           }
           checked={tool.enabled}
-          disabled={!canManage || (tool.state !== "active" && !tool.enabled)}
-          {...(!canManage
-            ? { disabledReason: needs("tools.manage") }
-            : tool.state !== "active" && !tool.enabled
-              ? { disabledReason: t("project.tools.waitsForReview", "Waits for review") }
-              : {})}
+          disabled={!canManage || tool.state !== "active"}
+          {...(!canManage ? { disabledReason: needs("tools.manage") } : tool.state !== "active" ? { disabledReason: heldReason(tool) } : {})}
           save={(enabled) => switches.mutateAsync({ tools: [tool], enabled })}
         />
       </div>

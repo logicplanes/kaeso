@@ -1,9 +1,10 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import { Avatar, Badge, CopyButton, Text, VisuallyHidden } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { t } from "~/i18n";
 import { hint } from "./mcp-servers";
-import { firstSentence, nameParts, withUnseen } from "./tool-text";
+import { firstSentence, nameParts } from "./tool-text";
+import { withUnseen } from "./unseen";
 
 export interface ToolFacts {
   name: string;
@@ -18,10 +19,14 @@ export const ServerMark = ({ name, size = 24 }: { name: string; size?: 20 | 24 |
 
 /** How often something was called in 7 days, for a column that says so. */
 export function Calls({ count }: { count: number | null | undefined }) {
+  const said = t("project.tools.callsIn7Days", "{count, plural, one {# call} other {# calls}} in 7 days", { count: count ?? 0 });
+  const figure = formatNumber(count ?? 0);
+  const at = said.indexOf(figure);
   return (
-    <Text variant="small" tabular tone={count ? "secondary" : "tertiary"}>
-      {formatNumber(count ?? 0)}
-      <VisuallyHidden> {t("project.tools.in7Days", "calls in 7 days")}</VisuallyHidden>
+    <Text variant="small" tabular tone={count ? "default" : "tertiary"}>
+      {at > 0 && <VisuallyHidden>{said.slice(0, at)}</VisuallyHidden>}
+      {figure}
+      <VisuallyHidden>{said.slice(at + figure.length)}</VisuallyHidden>
     </Text>
   );
 }

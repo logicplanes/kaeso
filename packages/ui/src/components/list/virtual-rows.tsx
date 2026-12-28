@@ -9,9 +9,11 @@ export interface VirtualRowsProps {
   scrollTo: RefObject<((index: number) => void) | null>;
   row: (index: number) => ReactNode;
   measure?: boolean | undefined;
+  /** What the rows' heights depend on besides the row itself; when it changes, what was measured before no longer counts. */
+  sizes?: string | undefined;
 }
 
-export function VirtualRows({ count, estimateSize, getScrollElement, scrollTo, row, measure }: VirtualRowsProps) {
+export function VirtualRows({ count, estimateSize, getScrollElement, scrollTo, row, measure, sizes }: VirtualRowsProps) {
   const body = useRef<HTMLDivElement | null>(null);
   const scrollMargin = useScrollMargin(body, getScrollElement, count);
   const virtualizer = useVirtualizer({
@@ -32,6 +34,12 @@ export function VirtualRows({ count, estimateSize, getScrollElement, scrollTo, r
       scrollTo.current = null;
     };
   }, [virtualizer, scrollTo]);
+  const measured = useRef(sizes);
+  useLayoutEffect(() => {
+    if (measured.current === sizes) return;
+    measured.current = sizes;
+    virtualizer.measure();
+  }, [virtualizer, sizes]);
   return (
     <div ref={body} role="presentation" className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
       {virtualizer.getVirtualItems().map((v) => (

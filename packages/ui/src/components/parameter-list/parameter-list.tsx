@@ -69,7 +69,9 @@ function Row({ parameter: p, first }: { parameter: Parameter; first: boolean }) 
     <li tabIndex={-1} className={cn("flex min-w-0 flex-col gap-4 py-12 outline-none", first ? "pt-0" : "hairline-t")}>
       <div className="flex min-w-0 items-baseline gap-16">
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-8">
-          <bdi className="min-w-0 mono text-small font-medium text-fg wrap-anywhere">{p.name}</bdi>
+          <bdi id={`${id}-name`} className="min-w-0 mono text-small font-medium text-fg wrap-anywhere">
+            {p.name}
+          </bdi>
           {p.type && <span className="text-small text-fg-secondary">{p.type}</span>}
         </span>
         <span className="max-w-1/2 shrink-0 text-right text-small text-fg-secondary wrap-anywhere">
@@ -97,12 +99,12 @@ function Row({ parameter: p, first }: { parameter: Parameter; first: boolean }) 
             type="button"
             aria-expanded={open}
             aria-controls={open ? id : undefined}
-            aria-label={t("parameterList.fieldsOf", "Fields of {name}", { name: p.name })}
+            aria-labelledby={`${id}-count ${id}-name`}
             onClick={() => setOpen(!open)}
             className="relative -mx-4 flex h-24 cursor-pointer items-center gap-4 self-start rounded-code px-4 text-small text-fg-secondary transition-control tap-target hover:text-fg focus-ring"
           >
             <Icon icon={icons.chevronRight} size="xs" className={cn("collapse-turn", open && "rotate-90")} />
-            {t("parameterList.fields", "{count, plural, one {# field} other {# fields}}", { count: fields.length })}
+            <span id={`${id}-count`}>{t("parameterList.fields", "{count, plural, one {# field} other {# fields}}", { count: fields.length })}</span>
           </button>
           {open && (
             <ul id={id} aria-label={t("parameterList.fieldsOf", "Fields of {name}", { name: p.name })} className="mt-4 ml-6 flex flex-col divider-l pl-16">

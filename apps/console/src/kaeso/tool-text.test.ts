@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { claimsOf, firstSentence, hasUnseen, nameParts, whatItDoes, withUnseen } from "./tool-text";
+import { claimsOf, firstSentence, nameParts, whatItDoes } from "./tool-text";
+import { hasUnseen, valueWithUnseen, withUnseen } from "./unseen";
 
 const ARGS = '\n\nArgs:\n    site_url: Exact property (e.g. "https://example.com/"). Domain properties cover all.\n    limit: How many (default: 10)';
 
@@ -74,8 +75,23 @@ describe("characters nobody sees", () => {
     expect(whatItDoes({ name: "a", description: "Reads\u200b files. More" })).toBe("Reads[U+200B] files");
     expect(whatItDoes({ name: "a", title: "T\u2066", description: "" })).toBe("T[U+2066]");
   });
-  it("leaves line breaks, tabs and the joiners some scripts and emoji need", () => {
-    const text = "a\n\tb\r\n \u0645\u06cc\u200c\u062e \u{1f469}\u200d\u{1f4bb} so\u00adft";
+  it.each([
+    ["a sentence in variation selectors", `Reads.${[..."send it"].map((c) => String.fromCodePoint(0xe0100 + c.charCodeAt(0))).join("")}`],
+    ["bits in joiners between Latin letters", "R\u200ce\u200dads"],
+    ["joiners in a row", "\u0645\u200c\u200c\u062e"],
+    ["selectors after a letter", "a\ufe0f"],
+    ["fillers", "a\u3164\uffa0\u115f\u034f\u17b4\u180b\u2800b"],
+    ["line and paragraph separators", "a\u2028b\u2029c"],
+    ["soft hyphens", "so\u00adft"],
+  ])("writes out %s", (_, text) => {
+    expect(hasUnseen(text)).toBe(true);
+    expect(hasUnseen(withUnseen(text))).toBe(false);
+  });
+  it("writes them out in everything a schema holds", () =>
+    expect(valueWithUnseen({ "a\u200b": ["b\u202e", 1, null, { c: "\u3164" }] })).toEqual({ "a[U+200B]": ["b[U+202E]", 1, null, { c: "[U+3164]" }] }));
+  it("leaves line breaks, tabs and what some scripts and emoji need", () => {
+    const text =
+      "a\n\tb\r\n \u0645\u06cc\u200c\u062e \u0915\u094d\u200d\u0937 \u{1f469}\u200d\u{1f4bb} \u{1f469}\u{1f3fd}\u200d\u{1f4bb} \u2764\ufe0f\u200d\u{1f525} 1\ufe0f\u20e3";
     expect(withUnseen(text)).toBe(text);
     expect(hasUnseen(text)).toBe(false);
     expect(hasUnseen("\ufeffa")).toBe(true);

@@ -1,6 +1,8 @@
+import { useMutationState } from "@tanstack/react-query";
 import { api, data } from "~/api/client";
 import type { ProjectToolView } from "~/api/generated/types";
 import { projectToolViews } from "~/api/queries/invalidation";
+import { projectToolsQuery } from "~/api/queries/tools";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
@@ -15,14 +17,18 @@ interface Change {
 
 /** Turns tools of a project on or off: one with its switch, or all of a server's at once, which can be taken back to what it was. */
 export function useToolSwitches(org: string, project: string) {
+  const key = ["tool-switches", org, project];
   const change = useApiMutation({
+    mutationKey: key,
     mutationFn: async ({ tools, enabled }: Change) =>
       data(
         await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/tools", {
           params: { path: { org, project } },
           body: { tools: tools.map((x) => ({ id: x.id, enabled })) },
         }),
-      ),
+      ).data,
+    // The next press goes by what the server has now, not by the list as it was before.
+    answers: projectToolsQuery(org, project),
     invalidates: [projectToolViews(org)],
     onSuccess: (_list, { tools, enabled, server, undo }) => {
       const [only] = tools;
@@ -45,5 +51,9 @@ export function useToolSwitches(org: string, project: string) {
       });
     },
   });
-  return change;
+  const busy = useMutationState({
+    filters: { mutationKey: key, status: "pending" },
+    select: (m) => (m.state.variables as Change | undefined)?.tools[0]?.server,
+  });
+  return { ...change, busyServers: busy };
 }

@@ -15,3 +15,9 @@ export function stateWord(state: ToolState): { tone: "warning" | "neutral"; labe
   if (state === "on") return { tone: "neutral", label: t("project.tools.state.on", "On") };
   return { tone: "neutral", label: t("project.tools.state.off", "Off") };
 }
+
+/** Why a tool that waits for review can't be switched, and what its switch goes back to. */
+export const heldReason = (tool: ProjectToolView): string =>
+  tool.enabled
+    ? t("project.tools.heldOn", "Waits for review; it goes back on once the change is approved")
+    : t("project.tools.heldOff", "Waits for review; it stays off until you turn it on after that");

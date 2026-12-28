@@ -7,7 +7,7 @@ import { api, data } from "~/api/client";
 import type { ProjectMcpServerView } from "~/api/generated/types";
 import { projectToolViews } from "~/api/queries/invalidation";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
-import { projectServersQuery } from "~/api/queries/tools";
+import { projectServersQuery, projectToolsQuery } from "~/api/queries/tools";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
@@ -16,7 +16,7 @@ import { LoadFailed, type Retryable } from "~/features/org/load-failed";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
 import { hostOf } from "~/kaeso/mcp-servers";
-import { ServerState, needsOf } from "~/kaeso/server-state";
+import { ServerState, needsOf, offeredOf } from "~/kaeso/server-state";
 import { Calls, ServerMark } from "~/kaeso/tool-facts";
 import type { SearchPatch } from "~/search";
 import { toast } from "~/shell/toast";
@@ -58,7 +58,8 @@ export function ServersTab({
   const [stopping, setStopping] = useState<ProjectMcpServerView | null>(null);
   const [stopOpen, setStopOpen] = useState(false);
   const sort = search.sort ?? "name";
-  const list = servers.data ?? [];
+  const tools = useQuery(projectToolsQuery(org, project));
+  const list = (servers.data ?? []).map((s) => ({ ...s, tools_on: offeredOf(s, tools.data) }));
   return (
     <>
       <AppFrame.Body

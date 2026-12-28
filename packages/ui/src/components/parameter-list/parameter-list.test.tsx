@@ -48,14 +48,14 @@ describe("ParameterList", () => {
         ]}
       />,
     );
-    const open = screen.getByRole("button", { name: "Fields of sort" });
+    const open = screen.getByRole("button", { name: "2 fields sort" });
     expect(open).toHaveTextContent("2 fields");
     expect(screen.queryByText("by")).not.toBeInTheDocument();
     await userEvent.click(open);
     expect(open).toHaveAttribute("aria-expanded", "true");
     const inner = screen.getByRole("list", { name: "Fields of sort" });
     expect(open).toHaveAttribute("aria-controls", inner.id);
-    await userEvent.click(within(inner).getByRole("button", { name: "Fields of then" }));
+    await userEvent.click(within(inner).getByRole("button", { name: /fields? then$/ }));
     expect(screen.getByText("deep")).toBeInTheDocument();
     await userEvent.click(open);
     expect(screen.queryByText("by")).not.toBeInTheDocument();
@@ -83,6 +83,6 @@ describe("ParameterList", () => {
       </LocaleProvider>,
     );
     expect(rows()[0]).toContain("Erforderlich");
-    expect(screen.getByRole("button", { name: "Felder von a" })).toHaveTextContent("1 Feld");
+    expect(screen.getByRole("button", { name: "1 Feld a" })).toHaveTextContent("1 Feld");
   });
 });

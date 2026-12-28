@@ -86,7 +86,7 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
       ) : tab === "servers" ? (
         <ServersTab org={org} project={project} search={search} setSearch={setSearch} onTools={(server) => setSearch({ tab: undefined, server })} />
       ) : (
-        <AppFrame.Body padding="page">
+        <AppFrame.Body>
           <ConnectTab org={org} project={project} />
         </AppFrame.Body>
       )}

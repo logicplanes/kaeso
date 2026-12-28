@@ -7,13 +7,13 @@ import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { hintsOf } from "~/kaeso/mcp-servers";
 import { SavedSwitch } from "~/kaeso/saved-switch";
-import { ServerState, needsOf } from "~/kaeso/server-state";
+import { ServerState, needsOf, offeredOf } from "~/kaeso/server-state";
 import { Calls, DestructiveBadge, isDestructive, ServerMark, ToolTitle } from "~/kaeso/tool-facts";
 import { nameParts, whatItDoes } from "~/kaeso/tool-text";
 import type { SearchPatch } from "~/search";
 import { usePhone } from "~/shell/use-phone";
 import { useFolds } from "./folds";
-import { stateOf } from "./tool-state";
+import { heldReason, stateOf } from "./tool-state";
 import type { ToolsSearch } from "./tools-page";
 import { useToolSwitches } from "./use-tool-switches";
 
@@ -48,6 +48,7 @@ function marksOf(tool: ProjectToolView): ReactNode {
 /** One control for a server's tools: how many are on, and in its menu all of them. While a filter hides some, it speaks of those it shows. */
 function AllOfServer({
   server,
+  offered,
   tools,
   some,
   canManage,
@@ -55,14 +56,15 @@ function AllOfServer({
   onSwitch,
 }: {
   server: ProjectMcpServerView;
+  offered: number;
   tools: ProjectToolView[];
   some: boolean;
   canManage: boolean;
   busy: boolean;
   onSwitch: (tools: ProjectToolView[], enabled: boolean) => void;
 }) {
-  const count = t("project.tools.onCount", "{on} of {total} on", { on: server.tools_on, total: server.tools });
-  // A tool that waits for review can be turned off like any other, but not on.
+  const count = t("project.tools.onCount", "{on} of {total} on", { on: offered, total: server.tools });
+  // A tool that waits for review goes back on by itself once it is approved, unless it is turned off with the others.
   const active = tools.filter((x) => x.state === "active");
   const on = tools.filter((x) => x.enabled);
   if (!canManage || (active.length === 0 && on.length === 0))
@@ -157,6 +159,8 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
   // As wide as the longest name of the project needs, not of what a search leaves: the columns stand still while one types.
   const nameWidth = useMemo(() => Math.min(NAME.max, Math.max(NAME.min, NAME.character * Math.max(0, ...facts.map((x) => x.name.length)))), [facts]);
 
+  const every = useMemo(() => facts.map((x) => x.tool), [facts]);
+  const offered = (s: ProjectMcpServerView) => offeredOf(s, every);
   const groups: ListGroup[] = servers.flatMap((s) => {
     const items = shown.filter((x) => x.tool.server === s.id);
     if (items.length === 0) return [];
@@ -176,10 +180,11 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
         end: (
           <AllOfServer
             server={s}
+            offered={offered(s)}
             tools={items.map((x) => x.tool)}
             some={items.length < s.tools}
             canManage={canManage}
-            busy={switches.isPending}
+            busy={switches.busyServers.includes(s.id)}
             onSwitch={(list, enabled) => switches.mutate({ server: s.name, tools: list, enabled })}
           />
         ),
@@ -201,12 +206,8 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
                 size={phone ? "md" : "sm"}
                 aria-label={t("project.tools.offer", "Offer {tool}", { tool: x.exposed_name })}
                 checked={x.enabled}
-                disabled={!canManage || (x.state !== "active" && !x.enabled)}
-                {...(reason
-                  ? { disabledReason: reason }
-                  : x.state !== "active" && !x.enabled
-                    ? { disabledReason: t("project.tools.waitsForReview", "Waits for review") }
-                    : {})}
+                disabled={!canManage || x.state !== "active"}
+                {...(reason ? { disabledReason: reason } : x.state !== "active" ? { disabledReason: heldReason(x) } : {})}
                 save={(enabled) => switches.mutateAsync({ tools: [x], enabled })}
               />
             ),

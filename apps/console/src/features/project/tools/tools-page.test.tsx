@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PortalGrantView, ProjectMcpServerView, ProjectToolView } from "~/api/generated/types";
 import { ALL_ORG_RIGHTS, ALL_PROJECT_RIGHTS, ORG, signedIn, withRights } from "~/test/fixtures";
@@ -138,16 +138,21 @@ describe("Project › Tools", () => {
     expect(await notifications().findByText("x__get_me is off")).toBeInTheDocument();
   });
 
-  it("lets a tool that waits for review be turned off, never on", async () => {
+  it("shows a tool that waits for review as held, not on, and says what it goes back to", async () => {
     signedIn();
     const heldOff = projectTool({ name: "held_off", state: "changed", enabled: false, offered: false });
     tools({ list: [changed, heldOff] });
     on("PATCH", PROJECT_TOOLS, page([]));
     const { user } = await renderApp(projectPath("tools"));
     await list();
-    await hoverReason(user, within(await rowOf("x__held_off")).getByRole("switch"), "Waits for review");
-    await user.click(within(await rowOf("x__search")).getByRole("switch"));
-    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[0]?.body).toEqual({ tools: [{ id: "tool_search", enabled: false }] }));
+    await hoverReason(user, within(await rowOf("x__held_off")).getByRole("switch"), "Waits for review; it stays off until you turn it on after that");
+    const held = within(await rowOf("x__search")).getByRole("switch");
+    expect(held).toHaveAttribute("aria-disabled", "true");
+    await hoverReason(user, held, "Waits for review; it goes back on once the change is approved");
+    // Nothing of it is offered now, so nothing is counted as on.
+    expect(within(await list()).getByRole("button", { name: "0 of 2 on: every tool of X" })).toBeInTheDocument();
+    await user.click(within(await rowOf("x__search")).getByText("search"));
+    expect(await screen.findByRole("switch", { name: "Offered again once the change is approved" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("has no column of calls where request logs are off", async () => {
@@ -193,6 +198,38 @@ describe("Project › Tools", () => {
     );
   });
 
+  it("goes by the server's answer for the next press, and keeps only the server busy whose tools are switched", async () => {
+    signedIn();
+    const other = projectTool({ name: "note", server: "mcp_y", server_handle: "y", server_name: "Y", exposed_name: "y__note" });
+    let now = [getMe, projectTool({ name: "like_post" }), other];
+    tools({ list: now, servers: [projectServer(), projectServer({ id: "mcp_y", name: "Y", handle: "y" })] });
+    let answer: () => void = () => undefined;
+    on("PATCH", PROJECT_TOOLS, ({ body }: { body: { tools: { id: string; enabled: boolean }[] } }) => {
+      now = now.map((x) => {
+        const to = body.tools.find((b) => b.id === x.id)?.enabled ?? x.enabled;
+        return { ...x, enabled: to, offered: to };
+      });
+      return new Promise((resolve) => (answer = () => resolve(page(now))));
+    });
+    const { user } = await renderApp(projectPath("tools"));
+    await rowOf("x__get_me");
+    // The list never comes again here: only the answer says what is on.
+    on("GET", PROJECT_TOOLS, () => new Promise(() => undefined));
+    const all = async (of: string) => within(await list()).getByRole("button", { name: new RegExp(`every tool of ${of}$`) });
+    await user.click(within(await rowOf("x__get_me")).getByRole("switch"));
+    await waitFor(async () => expect(await all("X")).toHaveAttribute("aria-busy", "true"));
+    expect(await all("Y")).not.toHaveAttribute("aria-busy", "true");
+    act(() => answer());
+    await waitFor(async () => expect(await all("X")).toHaveAccessibleName("1 of 2 on: every tool of X"));
+    await user.click(await all("X"));
+    await user.click(await screen.findByRole("menuitem", { name: "Turn all off" }));
+    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[1]?.body).toEqual({ tools: [{ id: "tool_like_post", enabled: false }] }));
+    act(() => answer());
+    await user.click(await notifications().findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[2]?.body).toEqual({ tools: [{ id: "tool_like_post", enabled: true }] }));
+    act(() => answer());
+  });
+
   it("speaks of the tools it shows while a filter hides some of a server's", async () => {
     signedIn();
     tools({ list: [post, getMe], servers: [projectServer()] });
@@ -233,6 +270,20 @@ describe("Project › Tools", () => {
       const grid = await list();
       expect(within(grid).queryByRole("link")).not.toBeInTheDocument();
       expect(within(grid).getByText("Signed out")).toHaveAccessibleDescription(/You need Manage MCP servers/);
+    });
+
+    it("says that a server refused its key, though the connection still counts as made", async () => {
+      signedIn();
+      tools({ servers: [projectServer({ auth_method: "header", connected: true, status: "signed_out" })] });
+      await renderApp(projectPath("tools"));
+      expect(within(await list()).getByRole("link", { name: "Signed out" })).toBeInTheDocument();
+    });
+
+    it("says nothing about one person's sign-in where each person signs in", async () => {
+      signedIn();
+      tools({ servers: [projectServer({ credential_mode: "per_user", status: "signed_out" })] });
+      await renderApp(projectPath("tools"));
+      expect(within(await list()).queryByRole("link")).not.toBeInTheDocument();
     });
 
     it("says that a server can't be reached", async () => {

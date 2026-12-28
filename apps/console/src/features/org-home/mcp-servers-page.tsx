@@ -12,7 +12,8 @@ import { useOrgRights } from "~/auth/session";
 import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { AddServerDialog } from "~/kaeso/mcp-server-dialog";
-import { connectionWord, hostOf, statusWord, type Word } from "~/kaeso/mcp-servers";
+import { hostOf, serverWord, type Word } from "~/kaeso/mcp-servers";
+import { withUnseen } from "~/kaeso/unseen";
 import { ServerMark } from "~/kaeso/tool-facts";
 import { usePageCreateAction } from "~/shell/create-action";
 import { OrgHeader } from "~/shell/org-header";
@@ -40,8 +41,7 @@ const projectNames = (s: McpServerView, projects: ProjectView[]) =>
   s.projects.map((id) => projects.find((p) => p.id === id)?.name ?? id).join(t("orgHome.listSeparator", ", "));
 
 function phoneRow(s: McpServerView): ListItemData {
-  const connection = connectionWord(s);
-  const checked = statusWord(s.status);
+  const word = serverWord(s);
   return {
     id: s.id,
     textValue: s.name,
@@ -55,19 +55,12 @@ function phoneRow(s: McpServerView): ListItemData {
     meta: (
       <>
         {s.tools.changed > 0 && <Badge tone="warning">{t("orgHome.mcp.changedCount", "{count} changed", { count: s.tools.changed })}</Badge>}
-        <Status tone={connection.tone} size="sm">
-          {connection.label}
+        <Status tone={word.tone} size="sm">
+          {word.label}
         </Status>
       </>
     ),
-    date:
-      s.status === "ok" ? (
-        t("orgHome.mcp.toolCount", "{count, plural, one {# tool} other {# tools}}", { count: s.tools.total })
-      ) : (
-        <Status tone={checked.tone} size="sm">
-          {checked.label}
-        </Status>
-      ),
+    date: t("orgHome.mcp.toolCount", "{count, plural, one {# tool} other {# tools}}", { count: s.tools.total }),
   };
 }
 
@@ -135,15 +128,15 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
               208,
               columnWidth(
                 t("orgHome.mcp.connection", "Connection"),
-                list.map((s) => connectionWord(s).label),
+                list.map((s) => serverWord(s).label),
                 { min: 112, max: 208 },
               ) + 16,
             ),
             priority: 1,
           },
-          (s: McpServerView) => connectionWord(s),
-          (word: Word) => (
-            <Status tone={word.tone} size="sm">
+          (s: McpServerView) => ({ ...serverWord(s), why: s.last_error }),
+          (word: Word & { why?: string | null | undefined }) => (
+            <Status tone={word.tone} size="sm" hint={word.tone === "neutral" ? undefined : word.why && withUnseen(word.why)}>
               {word.label}
             </Status>
           ),
@@ -176,21 +169,12 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
         ),
         col.custom(
           { id: "checked", header: t("orgHome.mcp.checked", "Checked"), size: 136, priority: 3 },
-          (s: McpServerView) => s,
-          (s: McpServerView) => {
-            const word = statusWord(s.status);
-            if (s.status === "ok" && s.last_checked_at)
-              return (
-                <Text variant="small" tone="secondary">
-                  {formatRelative(s.last_checked_at)}
-                </Text>
-              );
-            return (
-              <Status tone={word.tone} size="sm" hint={s.last_error}>
-                {word.label}
-              </Status>
-            );
-          },
+          (s: McpServerView) => s.last_checked_at,
+          (at: string | null | undefined) => (
+            <Text variant="small" tone={at ? "secondary" : "tertiary"}>
+              {at ? formatRelative(at) : t("common.never", "Never")}
+            </Text>
+          ),
         ),
       ].map((c) => ({ ...c, enableSorting: false })),
     [all, list],

@@ -132,6 +132,7 @@ export interface ListProps {
   activeRowId?: string | undefined;
   selectable?: boolean | undefined;
   selectOnLeading?: boolean | undefined;
+  fillSelected?: boolean | undefined;
   selected?: Set<string> | undefined;
   onSelectedChange?: ((selected: Set<string>) => void) | undefined;
   idWidth?: 48 | 64 | 80 | 96 | 120 | undefined;
@@ -187,6 +188,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     activeRowId,
     selectable,
     selectOnLeading,
+    fillSelected = true,
     selected: selectedProp,
     onSelectedChange,
     idWidth,
@@ -277,8 +279,8 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const boxColumn = !!selectable && !(selectOnLeading && !coarse);
   const estimateSize = (i: number) => {
     const f = flat[i];
-    if (f?.kind === "header") return f.group.leading ? (phone ? 64 : 56) : i === 0 ? 36 : 52;
-    if (f && f.item.column && !columned && !narrow && density === "default") return 56;
+    if (f?.kind === "header") return f.group.leading ? (narrow ? 64 : 56) : i === 0 ? 36 : 52;
+    if (f && (f.item.column !== undefined || f.item.badges) && !columned && !narrow && density === "default") return 56;
     return phone && !wrapSubtitle && !stackOnPhone ? 56 : narrow || density === "comfortable" ? 64 : density === "compact" && !coarse ? 36 : 44;
   };
   const [rowsModule, retryRows] = useLazyModuleRetried(virtualRows, virtual);
@@ -296,9 +298,14 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
       el.focus();
       clearOfBar(el, bar.current);
     };
-    const now = line();
-    if (now) reach(now);
-    else requestAnimationFrame(() => reach(line()));
+    // A long list draws the line only once it has scrolled there, which can take more than one frame.
+    let frames = 6;
+    const look = () => {
+      const now = line();
+      if (now) reach(now);
+      else if (frames-- > 0) requestAnimationFrame(look);
+    };
+    look();
   };
   // The line focus was last in. When an action takes that line out of the list (a key disabled
   // under Active, an item archived), focus would fall to the page, also when the row's menu or its
@@ -349,12 +356,14 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
       watch.disconnect();
     };
   }, [flat, narrow, dated, acted, ended]);
-  const hadVirtualRows = useRef(!!VirtualRows);
+  // A list that grows past `virtualizeAbove`, or falls below it, as folding a group can do, is drawn anew: the line that had focus
+  // gets it back.
+  const drawn = virtual ? (VirtualRows ? "virtual" : "first") : "all";
+  const wasDrawn = useRef(drawn);
   useLayoutEffect(() => {
-    if (VirtualRows && !hadVirtualRows.current && active >= 0 && document.activeElement === document.body) {
-      root.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.focus();
-    }
-    hadVirtualRows.current = !!VirtualRows;
+    if (wasDrawn.current === drawn) return;
+    wasDrawn.current = drawn;
+    if (active >= 0 && document.activeElement === document.body) focusLine(active);
   });
   useLayoutEffect(() => {
     const el = root.current;
@@ -499,6 +508,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         selected={selected.has(f.item.id)}
         current={f.item.id === activeRowId}
         selectable={!!selectable}
+        fillSelected={fillSelected}
         selectOnLeading={selectOnLeading ? (coarse ? "instead" : "over") : undefined}
         selecting={selecting}
         onSelect={() => toggle(f.item.id)}
@@ -570,7 +580,8 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
               getScrollElement={() => scrollParent(root.current)}
               scrollTo={scrollTo}
               row={(i) => render(flat[i]!, i)}
-              measure={narrow || density === "comfortable"}
+              measure={narrow || density === "comfortable" || (headings?.column !== undefined && !columned)}
+              sizes={`${narrow} ${columned}`}
             />
           ) : virtual ? (
             <FirstRows count={flat.length} estimateSize={estimateSize} row={(i) => render(flat[i]!, i)} />
@@ -800,6 +811,7 @@ export interface ListRowProps {
   selectable?: boolean | undefined;
   /** The box takes the place of the row's picture: `over` it while it is wanted, or `instead` of it. */
   selectOnLeading?: "over" | "instead" | undefined;
+  fillSelected?: boolean | undefined;
   selecting?: boolean | undefined;
   onSelect?: (() => void) | undefined;
   onOpen?: (() => void) | undefined;
@@ -829,6 +841,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     current,
     selectable,
     selectOnLeading,
+    fillSelected = true,
     selecting,
     onSelect,
     onOpen,
@@ -846,6 +859,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   const roomy = paired || (density === "comfortable" && !(narrow && wrapSubtitle));
   const lines = narrow && !roomy && !!(item.meta || item.date);
   // A row whose value is missing stays as high as the others, whose value stands under the title.
+  const off = !!item.disabled;
   const crowded = columnWidth === undefined;
   const under = item.column !== undefined && crowded;
   const line = item.subtitle ?? (under ? item.column || undefined : undefined);
@@ -854,7 +868,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
       <span className="flex min-w-0 items-center gap-8">
         {line && <span className="min-w-0 truncate">{line}</span>}
         {/* A badge is higher than the line it stands on; the row isn't. */}
-        <span className="-my-2 flex shrink-0 items-center gap-8">{item.badges}</span>
+        <span className={cn("flex shrink-0 items-center gap-8", line && "-my-2")}>{item.badges}</span>
       </span>
     ) : (
       line
@@ -870,7 +884,6 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     );
   const wraps = stacked && wrapSubtitle;
   const noted = !!item.note && !stacked && !lines;
-  const off = !!item.disabled;
   const picks = !!selecting && !!selectable;
   const opens = picks || !!onOpen;
   const leading = selectable && selectOnLeading === "instead" ? undefined : item.leading;
@@ -931,7 +944,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
                 : card && density === "default"
                   ? "h-48"
                   : KAESO_LIST_VARIANTS.density[density].classes,
-          rowTone(card, !!(selected || current), opens),
+          rowTone(card, !!((selected && fillSelected) || current), opens),
           "forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-solid",
           off && "pointer-events-none text-fg-disabled",
         )}

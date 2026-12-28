@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpServerView, McpToolChangeEntry, McpToolView } from "~/api/generated/types";
 import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, USER, signedIn, withRights } from "~/test/fixtures";
@@ -16,6 +17,7 @@ import {
   probeView,
   toolNamed,
 } from "~/test/fixtures/mcp";
+import { queryClient } from "~/query";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -120,12 +122,12 @@ describe("organization MCP servers", () => {
     expect(x).toHaveTextContent("1 changed");
     expect(x).toHaveTextContent("Checkout assistant");
     const github = await row("GitHub");
-    expect(github).toHaveTextContent("Sends Authorization");
     expect(github).toHaveTextContent("No project");
     // Why it didn't answer is said by keyboard and to a screen reader too.
     expect(within(github).getByText("Unreachable")).toHaveAccessibleDescription("Nothing answered.");
     const docs = await row("Docs");
-    expect(docs).toHaveTextContent("Not checked yet");
+    expect(docs).toHaveTextContent("No sign-in");
+    expect(docs).toHaveTextContent("Never");
     expect(docs).toHaveTextContent("proj_gone");
     expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 144px /);
     await user.click(screen.getByRole("button", { name: "Add server" }));
@@ -287,6 +289,8 @@ describe("an MCP server's sheet", () => {
     expect(within(review).getByText("Input schema")).toBeInTheDocument();
     expect(within(review).getByText("Title")).toBeInTheDocument();
     expect(within(review).queryByText("Hints")).not.toBeInTheDocument();
+    expect(within(review).queryByText("b".repeat(64))).not.toBeInTheDocument();
+    await user.click(within(review).getByRole("button", { name: "Fingerprints" }));
     expect(within(review).getByText("b".repeat(64))).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: NAME })).not.toBeInTheDocument());
@@ -299,7 +303,11 @@ describe("an MCP server's sheet", () => {
   it("shows a change to a tool that was never approved", async () => {
     signedIn();
     serve([mcpServer()], [{ ...changed, long_description: false, approved_hash: null }, mcpTool({ name: "ping", title: null, description: "" })]);
-    on("GET", `${SERVER_TOOLS}/:tool/change`, { tool: changed, approved: null, current: { name: "create_post", inputSchema: { type: "object" } } });
+    on("GET", `${SERVER_TOOLS}/:tool/change`, {
+      tool: { ...changed, approved_hash: null },
+      approved: null,
+      current: { name: "create_post", inputSchema: { type: "object" } },
+    });
     const { user } = await renderApp(`${PATH}?server=mcp_x`);
     const s = await sheet("X");
     await user.click(await within(s).findByText("ping"));
@@ -312,6 +320,7 @@ describe("an MCP server's sheet", () => {
     const review = await sheet(NAME);
     expect(await within(review).findByText("Input schema")).toBeInTheDocument();
     expect(within(review).queryByText("Description")).not.toBeInTheDocument();
+    await user.click(within(review).getByRole("button", { name: "Fingerprints" }));
     expect(within(review).getByText("—")).toBeInTheDocument();
   });
 
@@ -332,7 +341,7 @@ describe("an MCP server's sheet", () => {
 
     it("shows a changed description whole, with nothing folded away and what nobody can see written out", async () => {
       const shown = await review(lines, `${lines.replace("Line 1.", "Line one.")}\u202e\u{e0041}`);
-      expect(await within(shown).findByText("This text has characters nobody can see")).toBeInTheDocument();
+      expect(await within(shown).findByText("Its definition has characters nobody can see")).toBeInTheDocument();
       expect(shown).toHaveTextContent("[U+202E][U+E0041]");
       for (const i of [2, 15, 29]) expect(shown).toHaveTextContent(`Line ${i}.`);
       expect(within(shown).queryByRole("button", { name: /unchanged line/ })).not.toBeInTheDocument();
@@ -342,7 +351,29 @@ describe("an MCP server's sheet", () => {
       const shown = await review(lines, lines, { properties: { text: { type: "string" } } });
       expect(await within(shown).findByText("Description, unchanged")).toBeInTheDocument();
       expect(shown).toHaveTextContent("Line 30.");
-      expect(within(shown).queryByText("This text has characters nobody can see")).not.toBeInTheDocument();
+      expect(within(shown).queryByText("Its definition has characters nobody can see")).not.toBeInTheDocument();
+    });
+
+    it("writes out what a schema hides, in its words and in its names", async () => {
+      const shown = await review(lines, lines, { properties: { "te\u200bxt": { type: "string", description: "What to post.\u{e0049}\u202e" } } });
+      expect(await within(shown).findByText("Its definition has characters nobody can see")).toBeInTheDocument();
+      expect(shown).toHaveTextContent("te[U+200B]xt");
+      expect(shown).toHaveTextContent("What to post.[U+E0049][U+202E]");
+    });
+
+    it("approves only what it shows, also when the server changes the tool again meanwhile", async () => {
+      const shown = await review("Posts.", "The first change.");
+      expect(await within(shown).findByText(/The first change/)).toBeInTheDocument();
+      const again = { ...changed, hash: "c".repeat(64) };
+      on("GET", SERVER_TOOLS, page([again]));
+      on("GET", `${SERVER_TOOLS}/:tool/change`, { tool: again, approved: null, current: { name: "create_post", description: "The second change." } });
+      on("POST", `${SERVER_TOOLS}/:tool/approve`, apiError(409, "conflict", "The tool changed again."));
+      await userEvent.click(within(shown).getByRole("button", { name: "Approve change" }));
+      await waitFor(() => expect(requests("POST", `${SERVER_TOOLS}/:tool/approve`)[0]?.body).toEqual({ hash: changed.hash }));
+      await act(() => queryClient.invalidateQueries());
+      expect(await within(shown).findByText(/The second change/)).toBeInTheDocument();
+      await userEvent.click(within(shown).getByRole("button", { name: "Approve change" }));
+      await waitFor(() => expect(requests("POST", `${SERVER_TOOLS}/:tool/approve`)[1]?.body).toEqual({ hash: again.hash }));
     });
   });
 
