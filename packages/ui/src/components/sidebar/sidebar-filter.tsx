@@ -48,7 +48,7 @@ export const FilterField = forwardRef<HTMLInputElement, FilterFieldProps & { pho
           }
           onKeyDown?.(e);
         }}
-        className="min-w-0 flex-1 self-stretch bg-transparent text-ellipsis text-fg outline-none placeholder:text-fg-secondary"
+        className="min-w-0 flex-1 bg-transparent text-ellipsis text-fg outline-none placeholder:text-fg-secondary"
         {...props}
       />
       {filled && onClear && (
