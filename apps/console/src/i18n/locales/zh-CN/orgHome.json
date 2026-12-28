@@ -261,6 +261,7 @@
   "orgHome.mcp.unassigned": "现在没有项目使用 {name}",
   "orgHome.mcp.unseen": "其定义包含不可见的字符",
   "orgHome.mcp.unseenHint": "模型仍会读到它们；此处以 [U+…] 的形式写出。",
+  "orgHome.mcp.unseenProjects": "您无法查看的 {count, plural, other {# 个项目}}",
   "orgHome.mcp.assigned": "{name} 已用于 {count, plural, other {# 个项目}}",
   "orgHome.mcp.projectsTitle": "使用它的项目",
   "orgHome.mcp.projectsHint": "每个项目仍可选择提供 {name} 的哪些工具。",

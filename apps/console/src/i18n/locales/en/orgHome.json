@@ -342,6 +342,7 @@
   "orgHome.mcp.unassigned": "No project uses {name} now",
   "orgHome.mcp.unseen": "Its definition has characters nobody can see",
   "orgHome.mcp.unseenHint": "A model reads them all the same; they are written out here as [U+…].",
+  "orgHome.mcp.unseenProjects": "{count, plural, one {# project} other {# projects}} you can't see",
   "orgHome.mcp.waitingForSignIn": "Waiting for the sign-in in the new tab…",
   "orgHome.mcp.whoseAccount": "Whose account",
   "orgHome.member": "Member",

@@ -261,6 +261,7 @@
   "orgHome.mcp.unassigned": "Kein Projekt nutzt {name} mehr",
   "orgHome.mcp.unseen": "Die Definition enthält Zeichen, die niemand sieht",
   "orgHome.mcp.unseenHint": "Ein Modell liest sie trotzdem; hier stehen sie ausgeschrieben als [U+…].",
+  "orgHome.mcp.unseenProjects": "{count, plural, one {# Projekt, das} other {# Projekte, die}} Sie nicht sehen können",
   "orgHome.mcp.assigned": "{name} ist in {count, plural, one {# Projekt} other {# Projekten}}",
   "orgHome.mcp.projectsTitle": "Projekte, die ihn nutzen",
   "orgHome.mcp.projectsHint": "Jedes Projekt wählt weiterhin, welche Tools von {name} es anbietet.",

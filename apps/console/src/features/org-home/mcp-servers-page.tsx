@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Badge, Button, DataTable, DialogScope, Empty, Link, List, Status, Text, col, icons, type ListItemData } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
-import type { McpServerView, ProjectView } from "~/api/generated/types";
+import type { McpServerView } from "~/api/generated/types";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -13,6 +13,7 @@ import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { AddServerDialog } from "~/kaeso/mcp-server-dialog";
 import { hostOf, serverWord, type Word } from "~/kaeso/mcp-servers";
+import { namesOf, usingServer } from "~/kaeso/server-projects";
 import { toReview } from "~/kaeso/server-state";
 import { withUnseen } from "~/kaeso/unseen";
 import { ServerMark } from "~/kaeso/tool-facts";
@@ -37,9 +38,6 @@ export function signInToast(result: SignInResult, server: string | undefined) {
   else if (result === "expired") toast.error(t("orgHome.mcp.signInExpired", "The sign-in took too long; start it again."));
   else toast.error(t("orgHome.mcp.signInFailed", "The sign-in to {name} didn't finish; try again.", { name }));
 }
-
-const projectNames = (s: McpServerView, projects: ProjectView[]) =>
-  s.projects.map((id) => projects.find((p) => p.id === id)?.name ?? id).join(t("orgHome.listSeparator", ", "));
 
 function phoneRow(s: McpServerView): ListItemData {
   const word = serverWord(s);
@@ -72,11 +70,11 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
   const canView = rights.has("mcp_servers.view");
   const canManage = rights.has("mcp_servers.manage");
   const servers = useQuery({ ...mcpServersQuery(org), enabled: canView });
-  const projects = useQuery({ ...orgProjectsQuery(org), enabled: canView });
+  const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: canView });
   const phone = usePhone();
   const [adding, setAdding] = useState(!!search.add);
   const list = useMemo(() => servers.data ?? [], [servers.data]);
-  const all = useMemo(() => projects.data ?? [], [projects.data]);
+  const all = projects.data;
   const addLabel = t("orgHome.mcp.add", "Add server");
   usePageCreateAction(canView && canManage ? { label: addLabel, run: () => setAdding(true) } : null);
 
@@ -158,15 +156,12 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
         ),
         col.custom(
           { id: "projects", header: t("common.projects", "Projects"), size: 200, minWidth: 160, priority: 2, grow: true },
-          (s: McpServerView) => s,
-          (s: McpServerView) =>
-            s.projects.length ? (
-              <Text variant="small" tone="secondary" truncate>
-                {projectNames(s, all)}
-              </Text>
-            ) : (
-              <Text variant="small" tone="tertiary">
-                {t("orgHome.noProject", "No project")}
+          // Until the names are there nothing is said: a count of projects one can't see would be wrong.
+          (s: McpServerView) => all && (namesOf(usingServer(s, all)) ?? null),
+          (names: string | null | undefined) =>
+            names === undefined ? null : (
+              <Text variant="small" tone={names ? "secondary" : "tertiary"} truncate>
+                {names ?? t("orgHome.noProject", "No project")}
               </Text>
             ),
         ),

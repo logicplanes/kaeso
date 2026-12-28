@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpServerView, McpToolChangeEntry, McpToolView } from "~/api/generated/types";
-import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, USER, signedIn, withRights } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, USER, project, signedIn, withRights } from "~/test/fixtures";
 import { hoverReason, member, notifications } from "~/test/fixtures/org";
 import {
   SERVER,
@@ -128,7 +128,7 @@ describe("organization MCP servers", () => {
     const docs = await row("Docs");
     expect(docs).toHaveTextContent("No sign-in needed");
     expect(docs).toHaveTextContent("Never");
-    expect(docs).toHaveTextContent("proj_gone");
+    expect(docs).toHaveTextContent("1 project you can't see");
     expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 144px /);
     await user.click(screen.getByRole("button", { name: "Add server" }));
     expect(await screen.findByRole("dialog", { name: "Add MCP server" })).toBeInTheDocument();
@@ -136,6 +136,49 @@ describe("organization MCP servers", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add MCP server" })).not.toBeInTheDocument());
     await user.keyboard("c");
     expect(await screen.findByRole("dialog", { name: "Add MCP server" })).toBeInTheDocument();
+  });
+
+  describe("the projects that use a server", () => {
+    const old = project({ id: "proj_old", name: "Old checkout", archived_at: "2026-09-01T12:00:00Z" });
+    const uses = (...projects: string[]) => mcpServer({ projects });
+
+    it("are named, without an archived one, whose portal no longer answers, and never by an id", async () => {
+      signedIn({ projects: [project(), old] });
+      serve([
+        uses(PROJECT, "proj_old", "proj_hidden"),
+        { ...uses("proj_old"), id: "mcp_b", name: "Bravo" },
+        { ...uses("proj_hidden"), id: "mcp_c", name: "Charlie" },
+      ]);
+      const { user } = await renderApp(PATH);
+      // One more uses it that this person may not see.
+      expect(await row("X")).toHaveTextContent("Checkout assistant and 1 more");
+      expect(await row("Bravo")).toHaveTextContent("No project");
+      expect(await row("Charlie")).toHaveTextContent("1 project you can't see");
+      expect(await table()).not.toHaveTextContent(/proj_|Old checkout/);
+      await user.click(within(await row("X")).getByText("mcp.x.example"));
+      const s = await sheet("X");
+      expect(await within(s).findByText("Checkout assistant and 1 more")).toBeInTheDocument();
+      expect(s).not.toHaveTextContent(/proj_|Old checkout/);
+    });
+
+    it("leave the archived one alone when they are chosen anew, and count only those that can use it", async () => {
+      signedIn({ projects: [project(), old, project({ id: OTHER_PROJECT, name: "Support triage" })] });
+      serve([uses(PROJECT, "proj_old")]);
+      on("PATCH", SERVER, ({ body }: { body: { projects: string[] } }) => uses(...body.projects));
+      const { user } = await renderApp(`${PATH}?server=mcp_x`);
+      const s = await sheet("X");
+      await user.click(await within(s).findByRole("button", { name: "Choose projects" }));
+      const dialog = await screen.findByRole("dialog", { name: "Projects that use it" });
+      expect(within(dialog).queryByRole("checkbox", { name: "Old checkout" })).not.toBeInTheDocument();
+      await user.click(within(dialog).getByRole("checkbox", { name: "Support triage" }));
+      await user.click(within(dialog).getByRole("button", { name: "Save" }));
+      expect(await notifications().findByText("X is in 2 projects")).toBeInTheDocument();
+      // What the dialog doesn't show it leaves as it is.
+      expect(requests("PATCH", SERVER)[0]?.body).toEqual({ projects: [PROJECT, "proj_old", OTHER_PROJECT] });
+      await user.click(within(s).getByRole("button", { name: "Server actions" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+      expect(await screen.findByRole("alertdialog", { name: "Delete MCP server?" })).toHaveTextContent("1 project stops offering the tools of X");
+    });
   });
 
   it("makes the Connection column as wide as its words, so a phone leaves the server's name the rest of the row", async () => {
@@ -647,7 +690,7 @@ describe("an MCP server's sheet", () => {
     await user.click(within(alert).getByRole("button", { name: "Delete server" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(await row("Old"));
-    expect(await within(await sheet("Old")).findByText("proj_gone")).toBeInTheDocument();
+    expect(await within(await sheet("Old")).findByText("1 project you can't see")).toBeInTheDocument();
   });
 
   it("says once that a server is signed out, beside what signs it in", async () => {

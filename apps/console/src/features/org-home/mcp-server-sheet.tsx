@@ -38,6 +38,7 @@ import { useOrgPartyName } from "~/features/org/party";
 import type { PartyRef } from "~/kaeso/party";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
+import { countOf, namesOf, usingServer } from "~/kaeso/server-projects";
 import { HANDLE, MAX_HANDLE, type Word, toolPrefix, connectionWord, serverInfoText, statusWord, toolStateWord } from "~/kaeso/mcp-servers";
 import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
@@ -85,7 +86,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
   const canManage = rights.has("mcp_servers.manage");
   const server = useQuery(mcpServerQuery(org, serverId));
   const tools = useQuery(mcpServerToolsQuery(org, serverId));
-  const projects = useQuery(orgProjectsQuery(org));
+  const projects = useQuery(orgProjectsQuery(org, true));
   const partyName = useOrgPartyName(org);
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -154,7 +155,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
   const held = (tools.data ?? []).filter((x) => x.state === "changed");
   const heldCount = tools.data ? held.length : s.tools.changed;
   const info = serverInfoText(s.server_info);
-  const names = s.projects.map((id) => all.find((p) => p.id === id)?.name ?? id);
+  const using = usingServer(s, all);
   const shared = s.auth_method !== "none" && s.credential_mode === "shared";
   const manage = (label: string, onClick: () => void, extra: { loading?: boolean } = {}) =>
     canManage ? (
@@ -316,7 +317,15 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         actions={manage(t("orgHome.mcp.chooseProjects", "Choose projects"), () => setAssigning(true))}
       >
         <Text variant="small" tone="secondary">
-          {names.length ? names.join(t("orgHome.listSeparator", ", ")) : t("orgHome.mcp.noProjects", "No project uses this server.")}
+          {!projects.data ? (
+            projects.isPending ? (
+              <Skeleton shape="word" className="w-120" />
+            ) : (
+              "—"
+            )
+          ) : (
+            (namesOf(using) ?? t("orgHome.mcp.noProjects", "No project uses this server."))
+          )}
         </Text>
       </Section>
       <Section title={t("orgHome.mcp.details", "Details")} spacing="none">
@@ -343,7 +352,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         <ReplaceSecretDialog org={org} server={s} open={replacing} onClose={() => setReplacing(false)} />
       </DialogScope>
       <DialogScope open={deleting}>
-        <DeleteServerDialog org={org} server={s} open={deleting} onOpenChange={setDeleting} onDeleted={onClose} />
+        <DeleteServerDialog org={org} server={s} count={countOf(using)} open={deleting} onOpenChange={setDeleting} onDeleted={onClose} />
       </DialogScope>
       <ToolDetailSheet server={s} tool={opened} onClose={() => setOpened(null)} />
       <ToolReviewSheet org={org} server={s} tool={reviewing} canManage={canManage} onClose={() => setReviewing(null)} />
@@ -759,10 +768,11 @@ function ServerProjectsDialog({
       ),
     invalidates: [SERVERS(org), projectToolViews(org)],
     onSuccess: (s) => {
+      const count = countOf(usingServer(s, projects));
       toast(
-        s.projects.length === 0
+        count === 0
           ? t("orgHome.mcp.unassigned", "No project uses {name} now", { name: s.name })
-          : t("orgHome.mcp.assigned", "{name} is in {count, plural, one {# project} other {# projects}}", { name: s.name, count: s.projects.length }),
+          : t("orgHome.mcp.assigned", "{name} is in {count, plural, one {# project} other {# projects}}", { name: s.name, count }),
       );
       onClose();
     },
@@ -780,9 +790,11 @@ function ServerProjectsDialog({
       submitLabel={t("common.save", "Save")}
     >
       <CheckboxGroup aria-label={t("common.projects", "Projects")} value={chosen} onValueChange={setChosen}>
-        {projects.map((p) => (
-          <Checkbox key={p.id} value={p.id} label={p.name} />
-        ))}
+        {projects
+          .filter((p) => !p.archived_at)
+          .map((p) => (
+            <Checkbox key={p.id} value={p.id} label={p.name} />
+          ))}
       </CheckboxGroup>
     </Dialog>
   );
@@ -839,12 +851,15 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
 function DeleteServerDialog({
   org,
   server,
+  count,
   open,
   onOpenChange,
   onDeleted,
 }: {
   org: string;
   server: McpServerView;
+  /** How many projects lose its tools. */
+  count: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted: () => void;
@@ -870,7 +885,7 @@ function DeleteServerDialog({
       description={tRich(
         "orgHome.mcp.deleteHint",
         "{count, plural, =0 {No project uses {name}} one {# project stops offering the tools of {name}} other {# projects stop offering the tools of {name}}}; its sign-ins are removed.",
-        { count: server.projects.length, name: <Named>{server.name}</Named> },
+        { count, name: <Named>{server.name}</Named> },
       )}
       confirmLabel={t("orgHome.mcp.delete", "Delete server")}
       loading={remove.isPending}
