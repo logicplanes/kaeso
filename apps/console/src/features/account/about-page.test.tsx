@@ -5,6 +5,7 @@ import { version as consoleVersion } from "../../../package.json";
 import { signedIn, user as person, whoAmI } from "~/test/fixtures";
 import { available, updateJob, updates, updateSettings } from "~/test/fixtures/instance-account";
 import { apiError, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp, renderUi } from "~/test/render";
 import { queryClient } from "~/query";
 import { sessionQuery } from "~/auth/session";
@@ -200,6 +201,38 @@ describe("the About page", () => {
     fail = false;
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(identity()).toHaveTextContent("Version 40.4.2"));
+  });
+});
+
+describe("the About page without an answer", () => {
+  // Something in front of the gateway answers in its place, as a proxy does while Kaeso restarts.
+  const notTheGateway = () => new Response("<html>", { headers: { "content-type": "application/json" } });
+
+  it("says that the gateway can't be reached where the version would stand", async () => {
+    member();
+    on("GET", "me/whats-new", notTheGateway);
+    await renderApp(PATH);
+    expect(await screen.findByText("The running version couldn't load")).toBeInTheDocument();
+    expect(screen.getByText("Can't reach the gateway; try again.")).toBeInTheDocument();
+  });
+
+  it("says so for the update status too, in its hint", async () => {
+    signedIn();
+    on("GET", "instance/updates", notTheGateway);
+    const { user } = await renderApp(PATH);
+    await user.hover(await within(identity()).findByText("The update status couldn't load"));
+    expect((await screen.findAllByText("Can't reach the gateway; try again.")).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the About page on a phone", () => {
+  it("has its title in the bar, and the name below it", async () => {
+    asPhone();
+    member();
+    await renderApp(PATH);
+    const title = screen.getByRole("heading", { name: "About", level: 1 });
+    expect(title).not.toHaveClass("sr-only");
+    expect(within(identity()).getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brief } from "./brief";
+import { brief, firstSentence } from "./brief";
 
 const NOTES = `You can run a Kaeso of your own. Updating to 40.5.0 is worth it.
 
@@ -15,6 +15,14 @@ const NOTES = `You can run a Kaeso of your own. Updating to 40.5.0 is worth it.
 
 - A plain line.
 `;
+
+describe("firstSentence", () => {
+  it("ends at the first full stop before a capital, and keeps whole what has none or runs over several lines", () => {
+    expect(firstSentence("The disk is full. Free some space.")).toBe("The disk is full.");
+    expect(firstSentence("exit status 1")).toBe("exit status 1");
+    expect(firstSentence("exit status 1\nno such file")).toBe("exit status 1\nno such file");
+  });
+});
 
 describe("brief", () => {
   it("takes the first paragraph and the first highlights, each with its first sentence, without links and marks", () => {

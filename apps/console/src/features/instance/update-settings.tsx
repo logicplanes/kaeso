@@ -1,8 +1,8 @@
 import { Section, Segmented, SettingsGroup, SettingsRow, Text } from "@logicplanes/kaeso-ui";
-import { formatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { UpdateChannel, UpdateMode, UpdateSchedule, UpdatesView, UpdateWeekday } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
+import { useSession } from "~/auth/session";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
 import { SavedSelect } from "~/kaeso/saved-select";
@@ -139,6 +139,7 @@ export function UpdateSettings({ u }: { u: UpdatesView }) {
 
 /** The section while the settings load, with the rows it has when updates install by themselves, as most installs do. */
 export function UpdateSettingsLoading() {
+  const { timezone } = useSession();
   return (
     <SettingsLoading
       sections={[
@@ -152,7 +153,7 @@ export function UpdateSettingsLoading() {
             },
             {
               title: t("instance.updates.window", "Update window"),
-              hint: t("instance.updates.windowNote", "Kaeso is away for about a minute; times are {zone}.", { zone: formatTimeZone() ?? "UTC" }),
+              hint: t("instance.updates.windowNote", "Kaeso is away for about a minute; times are {zone}.", { zone: timezone }),
               control: "field",
             },
             {

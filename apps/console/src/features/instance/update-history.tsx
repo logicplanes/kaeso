@@ -4,18 +4,15 @@ import { Button, Empty, Section, SettingsGroup, SettingsRow, Skeleton, Status, T
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { UpdateJobView } from "~/api/generated/types";
 import { LoadFailed } from "~/features/org/load-failed";
-import { firstSentence } from "~/kaeso/release/brief";
 import type { ReleaseToRead } from "~/kaeso/release/release-notes";
 import { t } from "~/i18n";
+import { endedText } from "./update-outcome";
 import { dayText } from "./update-when";
 import { jobResult, REPOSITORY } from "./update-words";
 
 interface Jobs {
   pages: { data: UpdateJobView[] }[];
 }
-
-// Goes on after a colon: English begins small there, German keeps its capital.
-const inSentence = (text: string) => text.replace(/[.。]$/, "").replace(/^(The|This|Your) /, (first) => first.toLowerCase());
 
 function Row({ job: j, readable, onRead }: { job: UpdateJobView; readable: ReleaseToRead | undefined; onRead: (r: ReleaseToRead) => void }) {
   const result = jobResult(j);
@@ -30,9 +27,7 @@ function Row({ job: j, readable, onRead }: { job: UpdateJobView; readable: Relea
           </Text>
           {wrong ? (
             <Status tone={result.tone} wrap className="min-w-0 max-sm:w-full sm:flex-1">
-              {result.detail
-                ? t("instance.updates.endedWhy", "{result}: {why}", { result: result.label, why: inSentence(firstSentence(result.detail)) })
-                : result.label}
+              {endedText(j)}
             </Status>
           ) : (
             <Text tone="secondary" weight="regular">

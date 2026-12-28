@@ -552,5 +552,6 @@
   "instance.updates.whatsNew": "新功能",
   "instance.updates.onServer": "在服务器上",
   "instance.updates.runsNow": "{version} 正在运行",
-  "instance.updates.forYou": "您当地 {time}"
+  "instance.updates.forYou": "您当地 {time}",
+  "instance.updates.stillOpen": "{version}：{ended}"
 }

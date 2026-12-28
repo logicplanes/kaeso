@@ -6,6 +6,15 @@ import { t } from "~/i18n";
 import { installsByItself } from "./update-status";
 import { DELETE_UNUSED_IMAGES, endedOnFullDisk, jobResult, reasonText } from "./update-words";
 
+// Goes on after a colon: English begins small there, German keeps its capital.
+const inSentence = (text: string) => text.replace(/[.。]$/, "").replace(/^(The|This|Your) /, (first) => first.toLowerCase());
+
+/** "Rolled back: the new version didn't start", in one line. */
+export function endedText(j: UpdateJobView): string {
+  const { label, detail } = jobResult(j);
+  return detail ? t("instance.updates.endedWhy", "{result}: {why}", { result: label, why: inSentence(firstSentence(detail)) }) : label;
+}
+
 /** The line under the versions once an update has ended badly: how, and which version runs, since that is what one asks first. */
 export function OutcomeLine({ job: j, current }: { job: UpdateJobView; current: string }) {
   const result = jobResult(j);

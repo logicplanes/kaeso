@@ -13,8 +13,8 @@ import { t } from "~/i18n";
 import { listOf } from "~/format/list";
 import { manual, outcomeShown } from "./update-status";
 import { nextText, outSince, updatingSince, whenChecked } from "./update-when";
-import { checkErrorText } from "./update-words";
-import { OutcomeLine, UpdateOutcome, UpdaterSaid } from "./update-outcome";
+import { checkErrorText, jobResult } from "./update-words";
+import { endedText, OutcomeLine, UpdateOutcome, UpdaterSaid } from "./update-outcome";
 import { UpdateSteps } from "./update-steps";
 import { wayToUpdate, type Way } from "./update-ways";
 
@@ -27,8 +27,9 @@ export type Read = (releases: ReleaseToRead[]) => void;
 function useFollowed(u: UpdatesView) {
   const queryClient = useQueryClient();
   const running = u.job?.state === "running" ? u.job : null;
-  const [followed, setFollowed] = useState<{ id: string; release: ReleaseView | null } | null>(running && { id: running.id, release: u.latest ?? null });
-  if (running && running.id !== followed?.id) setFollowed({ id: running.id, release: u.latest ?? null });
+  const latest = u.latest ?? null;
+  const [followed, setFollowed] = useState<{ id: string; release: ReleaseView | null } | null>(running && { id: running.id, release: latest });
+  if (running && running.id !== followed?.id) setFollowed({ id: running.id, release: latest });
   const query = useQuery({
     ...updateJobQuery(followed?.id ?? ""),
     enabled: followed !== null,
@@ -47,7 +48,7 @@ function useFollowed(u: UpdatesView) {
     away: query.isError || query.failureCount > 0,
     follow: (started: UpdateJobView) => {
       queryClient.setQueryData(updateJobQuery(started.id).queryKey, started);
-      setFollowed({ id: started.id, release: u.latest ?? null });
+      setFollowed({ id: started.id, release: latest });
     },
   };
 }
@@ -137,9 +138,17 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
   const running = job?.state === "running" ? job : null;
   const ended = job && !running ? job : u.job;
   const done = job?.state === "succeeded" && !job.reason ? job : null;
-  const failed = !running && !done && ended && outcomeShown(u, ended) ? ended : null;
+  const past = !running && !done && ended && outcomeShown(u, ended) ? ended : null;
+  // A release after the one that went wrong takes the panel; the history keeps how that one ended. What somebody still has
+  // to see to is said beside the new one.
+  const newer = !!past && !!latest && latest.version !== past.to;
+  const failed = newer ? null : past;
+  const open = newer && past.state !== "failed" && past.state !== "rolled_back" ? past : null;
   const way = latest && wayToUpdate(u, latest);
   const check = <CheckLine small u={u} />;
+  const silent = u.updater.state === "unreachable" && u.installed_with !== "helm" && !u.manual && (
+    <Status tone="warning">{t("instance.updates.updaterSilent", "The updater doesn't answer")}</Status>
+  );
 
   const updateNow = (primary: boolean, label: string, icon = icons.update) =>
     latest &&
@@ -194,7 +203,7 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
           state="failed"
           foot={
             <>
-              <span>{latest ? nextText(u, failed.state === "failed") : guide ? t("instance.updates.nextSteps", "Waits for you") : ""}</span>
+              <span>{latest ? nextText(u, latest, failed.state === "failed") : guide ? t("instance.updates.nextSteps", "Waits for you") : ""}</span>
               {check}
             </>
           }
@@ -203,6 +212,7 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
             <OutcomeLine job={failed} current={u.current} />
           </Head>
           <UpdateOutcome job={failed} u={u} />
+          {silent}
           {way && (failed.state === "rolled_back" || !u.can_apply) && <WayBlock way={way} />}
           {failed.detail && <UpdaterSaid detail={failed.detail} />}
         </Card>
@@ -215,7 +225,7 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
           state="out"
           foot={
             <>
-              <span>{nextText(u, false)}</span>
+              <span>{nextText(u, latest, false)}</span>
               {check}
             </>
           }
@@ -225,15 +235,20 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
             from={u.current}
             action={way?.guide ? <Guide href={way.guide} /> : updateNow(manual(u), t("instance.updates.updateNow", "Update now"))}
           >
-            {u.updater.state === "unreachable" && u.installed_with !== "helm" && !u.manual && (
+            {silent && (
               <>
-                <Status tone="warning">{t("instance.updates.updaterSilent", "The updater doesn't answer")}</Status>
+                {silent}
                 <Dot />
               </>
             )}
             <span>{outSince(latest.published_at)}</span>
             {latest.prerelease && <Badge>{t("instance.updates.prerelease", "Pre-release")}</Badge>}
           </Head>
+          {open && (
+            <Status tone={jobResult(open).tone} wrap>
+              {t("instance.updates.stillOpen", "{version}: {ended}", { version: open.to, ended: endedText(open) })}
+            </Status>
+          )}
           {others.length > 0 && (
             <Text tone="secondary">
               {t("instance.updates.alsoBrings", "Brings {versions} with it.", { versions: listOf(others.reverse()) })}{" "}

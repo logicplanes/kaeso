@@ -462,6 +462,7 @@
   "instance.updates.stepsHelm": "A release on the way asks for it. The upgrade guide says which, then update with Helm.",
   "instance.updates.stepsTitle": "Needs a step by hand",
   "instance.updates.stepsWhy": "A release on the way asks for it. The upgrade guide says which, then update with the installer.",
+  "instance.updates.stillOpen": "{version}: {ended}",
   "instance.updates.thenUpdateTitle": "Then, in the install's folder",
   "instance.updates.time": "Time",
   "instance.updates.title": "Updates",

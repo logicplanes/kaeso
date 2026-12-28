@@ -368,6 +368,22 @@ describe("instance updates page", () => {
     expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
   });
 
+  it("goes on without the update's own answer when the status says how it ended, and names no notes where no release is offered", async () => {
+    signedIn();
+    let status = updates({ job: updateJob({ step: "downloading" }) });
+    on("GET", "instance/updates", () => status);
+    history();
+    on("GET", "instance/updates/jobs/:update", apiError(503, "unavailable", "Kaeso is being updated; try again in a minute."));
+    await renderApp(PATH);
+    expect(await screen.findByRole("list", { name: "Steps" })).toBeInTheDocument();
+    status = updates({ job: updateJob({ state: "failed", step: "downloading", finished_at: "2026-10-15T12:01:00Z" }) });
+    // Not waited for: the update's own answer never comes, and is asked for until it does.
+    void refetched();
+    expect(await screen.findByText("40.4.2 runs on, unchanged")).toBeInTheDocument();
+    expect(screen.getByText("The update didn't finish")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
+  });
+
   it("with manual updates, leaves each release to an admin, with Update now and no update window", async () => {
     signedIn();
     on("GET", "instance/updates", available({ settings: manualSettings }));
@@ -599,6 +615,46 @@ describe("instance updates page", () => {
     expect(screen.queryByText(/may have migrated the database/)).not.toBeInTheDocument();
   });
 
+  it.each(["failed", "rolled_back"] as const)("offers the release after one that %s, not that one again", async (state) => {
+    signedIn();
+    const next = release({ version: "40.4.4" });
+    const job = updateJob({ state, reason: "unhealthy", finished_at: "2026-10-15T03:02:00Z" });
+    on("GET", "instance/updates", available({ job, latest: next, releases: [next, release()] }));
+    history([job]);
+    await renderApp(PATH);
+    const card = within(await head());
+    expect(card.getByText("40.4.2 to 40.4.4")).toBeInTheDocument();
+    expect(card.getByRole("button", { name: "Update now" })).toBeInTheDocument();
+    expect(card.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(card.getByText(/^Installs by itself/)).toBeInTheDocument();
+    expect(card.queryByText(/40\.4\.3: /), "the history has it").not.toBeInTheDocument();
+    expect(within(await past()).getByText(/the new version didn't start/)).toBeInTheDocument();
+  });
+
+  it("says beside a newer release what somebody still has to see to", async () => {
+    signedIn();
+    const next = release({ version: "40.4.4" });
+    const job = updateJob({ state: "needs_attention", step: "migrating", reason: "migrated", finished_at: "2026-10-15T12:02:00Z" });
+    on("GET", "instance/updates", available({ job, latest: next, releases: [next] }));
+    history();
+    await renderApp(PATH);
+    const card = within(await head());
+    expect(card.getByText("40.4.2 to 40.4.4")).toBeInTheDocument();
+    expect(card.getByText("40.4.3: Needs attention: the new gateway didn't start and may have migrated the database")).toBeInTheDocument();
+  });
+
+  it("says that the updater doesn't answer also after an update that went wrong, beside the command that starts it again", async () => {
+    signedIn();
+    const job = updateJob({ state: "needs_attention", step: "migrating", reason: "migrated", finished_at: "2026-10-15T12:02:00Z" });
+    on("GET", "instance/updates", available({ job, can_apply: false, updater: { state: "unreachable", version: null } }));
+    history();
+    await renderApp(PATH);
+    const card = within(await head());
+    expect(card.getByText("Needs attention")).toBeInTheDocument();
+    expect(card.getByText("The updater doesn't answer")).toBeInTheDocument();
+    expect(card.getByText("Start it again, in the install's folder")).toBeInTheDocument();
+  });
+
   it("says what is left when the new version runs but compose.yaml couldn't be written", async () => {
     signedIn();
     on(
@@ -658,6 +714,37 @@ describe("instance updates page", () => {
     expect(within(card).getByText("Waits for you; it never installs by itself")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: /Upgrade guide/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/upgrades");
     expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
+  });
+
+  it("names a release a major version and a pre-release in its notes, and leads to no guide that isn't https", async () => {
+    signedIn();
+    const major = release({ version: "41.0.0-rc.1", major: true, prerelease: true });
+    on(
+      "GET",
+      "instance/updates",
+      available({ manual: "major", can_apply: false, latest: major, releases: [major], upgrade_guide: "http://docs.example.com/upgrades" }),
+    );
+    history();
+    const { user } = await renderApp(PATH);
+    expect(within(await head()).queryByRole("link", { name: /Upgrade guide/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Release notes" }));
+    const sheet = await screen.findByRole("dialog", { name: "Kaeso 41.0.0-rc.1" });
+    expect(within(sheet).getByText("Major version")).toBeInTheDocument();
+    expect(within(sheet).getByText("Pre-release")).toBeInTheDocument();
+  });
+
+  it("says only what a release is about where a command has to be run first, or its points where it has no first paragraph", async () => {
+    signedIn();
+    const silent = { can_apply: false, updater: { state: "unreachable", version: null } } as const;
+    const r = release({ notes: NOTES });
+    on("GET", "instance/updates", available({ ...silent, latest: r, releases: [r] }));
+    history();
+    await renderApp(PATH);
+    expect(within(await head()).getByText("You can run a Kaeso of your own.")).toBeInTheDocument();
+    expect(within(await head()).queryByText("Set up in the app")).not.toBeInTheDocument();
+    on("GET", "instance/updates", available(silent));
+    await refetched();
+    expect(await within(await head()).findByText("Streams keep their last chunk when a provider closes early.")).toBeInTheDocument();
   });
 
   it("shows a Helm install the helm upgrade that updates it, never the installer, the updater or a window", async () => {
@@ -810,6 +897,7 @@ describe("instance updates page", () => {
       updateJob({ id: "upd_4", to: "40.4.6", state: "running" }),
       updateJob({ id: "upd_3", to: "40.4.5", state: "rollback_failed", reason: "unhealthy", finished_at: "2026-10-15T12:05:00Z" }),
       updateJob({ id: "upd_2", to: "40.4.4", state: "failed", reason: "unverified", started_by: null, finished_at: "2026-10-15T12:04:00Z" }),
+      updateJob({ id: "upd_1b", to: "40.4.4", state: "failed", finished_at: "2026-10-15T12:03:30Z" }),
       updateJob({ id: "upd_1", to: "40.4.3", state: "succeeded", step: "online", started_by: null, finished_at: "2026-10-15T12:03:00Z" }),
       updateJob({ id: "upd_0", to: "40.4.1", state: "succeeded", step: "online", started_by: null, automatic: true, finished_at: "2026-10-14T03:03:00Z" }),
       updateJob({ id: "upd_00", to: "40.4.0", state: "succeeded", step: "online", finished_at: "2026-10-14T03:03:00Z" }),
@@ -820,13 +908,14 @@ describe("instance updates page", () => {
       "40.4.6Installing",
       "40.4.5Rollback failed: the new version didn't start",
       "40.4.4Not installed: the release's signatures didn't check out, so nothing was installed",
+      "40.4.4Not installed",
       "40.4.3Deleted user",
       "40.4.1Automatically",
       "40.4.0Ada Okafor",
     ]);
     expect(rows[1]?.querySelector(".text-danger-text")).not.toBeNull();
     expect(rows[2]?.querySelector(".text-warning-text")).not.toBeNull();
-    expect(rows[4]?.querySelector(".text-danger-text, .text-warning-text, .text-success-text")).toBeNull();
+    expect(rows[5]?.querySelector(".text-danger-text, .text-warning-text, .text-success-text")).toBeNull();
   });
 
   it("opens the notes the console has beside the page, and an older version's release page in a new tab", async () => {
@@ -1022,6 +1111,18 @@ describe("instance updates page", () => {
     await waitFor(() => expect(toggle).toBeChecked());
     await waitFor(() => expect(requests("PATCH", "instance/usage-report").map((r) => r.body)).toEqual([{ enabled: true }]));
     expect(await notifications().findByText("Kaeso sends the usage report once a day")).toBeInTheDocument();
+  });
+
+  it("names no next report in the sheet while none is sent", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    history();
+    on("GET", "instance/usage-report", usageReport({ sending: false, enabled: false, next_at: null }));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "See what it says" }));
+    const sheet = await screen.findByRole("dialog", { name: "Anonymous usage report" });
+    expect(within(sheet).getByText("Last sent")).toBeInTheDocument();
+    expect(within(sheet).queryByText("Next")).not.toBeInTheDocument();
   });
 
   it("says how often the report goes out before the first is planned", async () => {

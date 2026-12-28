@@ -20,6 +20,7 @@ export function UpdateSteps({ job }: { job: UpdateJobView }) {
   const now = useNow(1_000);
   const since = useStepSince(job, now);
   const at = STEPS.indexOf(job.step as (typeof STEPS)[number]);
+  const running = STEPS[at];
   return (
     <>
       <ol aria-label={t("instance.updates.steps", "Steps")} className="my-8 flex flex-col gap-16">
@@ -49,7 +50,7 @@ export function UpdateSteps({ job }: { job: UpdateJobView }) {
           );
         })}
       </ol>
-      <VisuallyHidden role="status">{at < 0 ? "" : stepLabel(STEPS[at] ?? "")}</VisuallyHidden>
+      <VisuallyHidden role="status">{running ? stepLabel(running) : ""}</VisuallyHidden>
     </>
   );
 }

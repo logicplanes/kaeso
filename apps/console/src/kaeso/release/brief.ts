@@ -23,7 +23,7 @@ export function brief(notes: string, most = 3): Brief {
   const lines = notes.split(/\r?\n/);
   const first = lines.findIndex((l) => HEADING.test(l) || BULLET.test(l));
   const before = (first < 0 ? lines : lines.slice(0, first)).join("\n").trim();
-  const lead = plain(before.split(/\n\s*\n/)[0] ?? "");
+  const lead = plain(before.replace(/\n\s*\n[\s\S]*$/, ""));
   const bullets: string[] = [];
   for (const line of first < 0 ? [] : lines.slice(first)) {
     if (BULLET.test(line)) bullets.push(line.replace(BULLET, ""));

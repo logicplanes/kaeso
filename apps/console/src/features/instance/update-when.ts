@@ -1,5 +1,5 @@
 import { dateFormatter, formatDate } from "@logicplanes/kaeso-ui/format";
-import type { UpdatesView, UpdateWeekday } from "~/api/generated/types";
+import type { ReleaseView, UpdatesView, UpdateWeekday } from "~/api/generated/types";
 import { weekdayName } from "~/format/time-zones";
 import { dayKey, inZone, yearOf } from "~/format/zone";
 import { t } from "~/i18n";
@@ -64,14 +64,13 @@ export function updatingSince(at: string, now: Date = new Date()): string {
 }
 
 /** What happens next with the newest release, if nobody does anything. */
-export function nextText(u: UpdatesView, failed: boolean): string {
-  const version = u.latest?.version ?? "";
+export function nextText(u: UpdatesView, latest: ReleaseView, failed: boolean): string {
   if (u.installed_with === "helm") return t("instance.updates.nextHelm", "Updated with Helm; nothing installs from here");
   if (u.manual === "major") return t("instance.updates.nextMajor", "Waits for you; it never installs by itself");
   if (u.manual || u.updater.state === "outdated") return t("instance.updates.nextSteps", "Waits for you");
   if (u.updater.state === "not_installed") return t("instance.updates.nextNoUpdater", "This install has no updater");
   if (skipped(u) && installsByItself(u))
-    return t("instance.updates.nextSkipped", "Nothing tries {version} again; a newer release installs as usual", { version });
+    return t("instance.updates.nextSkipped", "Nothing tries {version} again; a newer release installs as usual", { version: latest.version });
   if (installsByItself(u) && u.updater.state === "unreachable")
     return t("instance.updates.nextUnreachable", "Installs in the next window once the updater answers");
   const next = u.settings.next_auto_update_at;

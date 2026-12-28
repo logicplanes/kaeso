@@ -552,5 +552,6 @@
   "instance.updates.whatsNew": "Neuigkeiten",
   "instance.updates.onServer": "Auf dem Server",
   "instance.updates.runsNow": "{version} läuft jetzt",
-  "instance.updates.forYou": "{time} bei Ihnen"
+  "instance.updates.forYou": "{time} bei Ihnen",
+  "instance.updates.stillOpen": "{version}: {ended}"
 }
