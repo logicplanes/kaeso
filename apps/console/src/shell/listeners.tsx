@@ -10,6 +10,7 @@ import { useWhatsNewAsked } from "./whats-new-request";
 import { ConnectionToast } from "./connection-banner";
 import { onFirstPop } from "./first-pop";
 import { waiting } from "./palette-store";
+import { drawnAnew, entryKey, notePlaces, pageBody, places } from "./places";
 import { ShortcutsHost } from "./shortcuts";
 import { useBar } from "./use-phone";
 import { FeedbackHost } from "./feedback-host";
@@ -27,7 +28,6 @@ export { openFeedback } from "./feedback-host";
 
 waiting.Window = CommandPalettePending;
 
-const pageBody = () => document.querySelector<HTMLElement>("main [data-frame-body]");
 /** How long a list may take to come back before its place is given up. */
 const PLACE_MS = 6000;
 
@@ -35,8 +35,13 @@ const PLACE_MS = 6000;
 // place is taken once the page is tall enough for it, unless the person has moved on by then.
 const PLACES = "kaeso:places";
 const PLACES_KEPT = 60;
-// By the key of its entry in the history, which a reload keeps, and so the places too.
-const places = new Map<string, number>(savedPlaces());
+// A reload keeps the entries of the history and their keys, and so the places too: before those noted since.
+const noted = [...places];
+places.clear();
+for (const [key, place] of [...savedPlaces(), ...noted]) {
+  places.delete(key);
+  places.set(key, place);
+}
 
 function savedPlaces(): [string, number][] {
   try {
@@ -49,29 +54,29 @@ function savedPlaces(): [string, number][] {
 function BackScroll() {
   const router = useRouter();
   useEffect(() => {
-    const keyOf = (state: { __TSR_key?: string }) => String(state.__TSR_key);
+    notePlaces(router);
     // True until the history says otherwise: a move from before this was loaded wasn't heard, and only an entry left before has a place.
     let traversal = true;
     let stop = () => {};
+    // The place that is being taken again. Whoever leaves before the list has grown as long as it was left it there, not halfway.
+    let taking: { key: string; place: number } | undefined;
     const leave = router.subscribe("onBeforeNavigate", ({ fromLocation, hrefChanged }) => {
+      if (taking && hrefChanged && fromLocation && entryKey(fromLocation.state) === taking.key) places.set(taking.key, taking.place);
       stop();
-      const body = pageBody();
-      if (!fromLocation || !hrefChanged || !body) return;
-      const key = keyOf(fromLocation.state);
-      places.delete(key);
-      places.set(key, body.scrollTop);
     });
     const arrived = (key: string) => {
       const place = places.get(key);
       places.delete(key);
-      if (place) stop = takePlace(place);
+      if (!place) return;
+      taking = { key, place };
+      stop = takePlace(place, () => (taking = undefined));
     };
     const arrive = router.subscribe("onRendered", ({ toLocation, pathChanged }) => {
-      if (traversal && pathChanged) arrived(keyOf(toLocation.state));
+      if (traversal && (pathChanged || drawnAnew())) arrived(entryKey(toLocation.state));
     });
     // Right after a reload, someone may have gone back before this was loaded. A page still on its way is heard of above.
     const { location, resolvedLocation } = router.state;
-    if (resolvedLocation && keyOf(location.state) === keyOf(resolvedLocation.state) && !pageBody()?.scrollTop) arrived(keyOf(location.state));
+    if (resolvedLocation && entryKey(location.state) === entryKey(resolvedLocation.state) && !pageBody()?.scrollTop) arrived(entryKey(location.state));
     const actions = router.history.subscribe(({ action }) => {
       traversal = action.type !== "PUSH" && action.type !== "REPLACE";
     });
@@ -88,11 +93,11 @@ function BackScroll() {
   return null;
 }
 
-function takePlace(place: number): () => void {
+function takePlace(place: number, done: () => void): () => void {
   const until = performance.now() + PLACE_MS;
   const moved = new AbortController();
   let frame = 0;
-  const stop = () => (cancelAnimationFrame(frame), moved.abort());
+  const stop = () => (cancelAnimationFrame(frame), moved.abort(), done());
   for (const type of ["pointerdown", "wheel", "keydown"]) window.addEventListener(type, stop, { signal: moved.signal, capture: true, passive: true });
   let held = 0;
   let calm = 0;

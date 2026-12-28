@@ -5,6 +5,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { LinkProvider, ThemeProvider } from "@logicplanes/kaeso-ui";
 import { queryClient } from "./query";
 import { createAppRouter, loadPageChunks } from "./router";
+import { notePlaces } from "./shell/places";
 import { RouterLink } from "./shell/router-link";
 import { AppToaster } from "./shell/toaster";
 import { leaveLiquidGlass } from "./shell/liquid-glass";
@@ -29,6 +30,7 @@ leaveLiquidGlass();
 
 const router = createAppRouter();
 translateRoutes(router);
+notePlaces(router);
 router.subscribe("onRendered", drawn);
 
 // The names of the pages' files, to fetch what a page imports along with it. The sign-in needs none and has them after its load.
