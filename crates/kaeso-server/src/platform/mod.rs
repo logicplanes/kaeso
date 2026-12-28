@@ -264,13 +264,14 @@ async fn notify_after(
 // question belongs here only when its handler writes nothing, emails and audits nothing, calls no
 // provider and no address the visitor names, and costs no more than a page's own reads. One that
 // compiles patterns or schemas the visitor wrote costs more.
-const READ_ONLY_OPEN: [&str; 6] = [
+const READ_ONLY_OPEN: [&str; 7] = [
     "/auth/demo",
     "/auth/methods",
     "/auth/logout",
     "/me/whats-new/seen",
     "/orgs/{org}/limits/preview",
     "/orgs/{org}/projects/{project}/limits/preview",
+    "/orgs/{org}/shared-links/preview",
 ];
 
 async fn read_only(

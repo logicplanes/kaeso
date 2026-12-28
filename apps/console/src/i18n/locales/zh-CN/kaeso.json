@@ -704,6 +704,7 @@
   "kaeso.share.byProvider": "服务商",
   "kaeso.share.change": "比{days, plural, one {前一天} other {之前 # 天}}{more, select, yes {多} other {少}} {share}",
   "kaeso.share.dearestDay": "{day}花费最多：{amount}。",
+  "kaeso.share.demo": "此演示为只读；安装 Kaeso 后即可分享页面",
   "kaeso.share.busiestDay": "{day}最为繁忙，共有 {count} 次请求。",
   "kaeso.share.mostlyCost": "{name} 占{what, select, cost {费用} other {全部请求}}的 {share}。",
   "kaeso.share.aboutRequests": "一次请求是应用或用户向模型提出的一个问题。",

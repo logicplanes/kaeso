@@ -2,15 +2,15 @@ import { forwardRef } from "react";
 import { icons } from "../../icons/vocabulary.js";
 import type { IconData } from "../icon/icon.js";
 import { fitting, hasBrandMark, useBrandMark } from "./brand-mark.js";
-import { MARK_TILE, MarkTile } from "./mark-tile.js";
+import { MARK_TILE, MarkTile, TILE_LG, TILE_MD, TILE_SM, TILE_XL } from "./mark-tile.js";
 
 /** The tile is a provider tile, in the same four sizes. */
 export const KAESO_SOURCE_BADGE_VARIANTS = {
   size: {
-    sm: { classes: MARK_TILE.sm.classes, description: "16px, inside table cells" },
-    md: { classes: MARK_TILE.md.classes, description: "20px (default)" },
-    lg: { classes: MARK_TILE.lg.classes, description: "28px" },
-    xl: { classes: MARK_TILE.xl.classes, description: "40px: a source's own page" },
+    sm: { classes: TILE_SM, description: "16px, inside table cells" },
+    md: { classes: TILE_MD, description: "20px (default)" },
+    lg: { classes: TILE_LG, description: "28px" },
+    xl: { classes: TILE_XL, description: "40px: a source's own page" },
   },
 } as const;
 export const KAESO_SOURCE_BADGE_DEFAULT_VARIANTS = { size: "md" } as const;

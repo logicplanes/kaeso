@@ -704,6 +704,7 @@
   "kaeso.share.byProvider": "Anbieter",
   "kaeso.share.change": "{share} {more, select, yes {mehr} other {weniger}} als {days, plural, one {am Tag davor} other {in den # Tagen davor}}",
   "kaeso.share.dearestDay": "Am meisten wurde am {day} ausgegeben: {amount}.",
+  "kaeso.share.demo": "Diese Demo ist schreibgeschützt; installieren Sie Kaeso, um eine Seite zu teilen",
   "kaeso.share.busiestDay": "Am meisten los war am {day} mit {count} Anfragen.",
   "kaeso.share.mostlyCost": "Auf {name} entfallen {share} {what, select, cost {der Kosten} other {aller Anfragen}}.",
   "kaeso.share.aboutRequests": "Eine Anfrage ist eine Frage, die eine App oder ein Mensch an ein Modell stellt.",
