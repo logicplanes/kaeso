@@ -168,7 +168,7 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
           s.name
         ),
         leading: <ServerMark name={s.name} />,
-        state: <ServerState org={org} server={s} quiet={phone} />,
+        state: <ServerState org={org} server={s} quiet />,
         ...(counted ? { date: <Calls count={s.calls_7d} /> } : {}),
         end: (
           <AllOfServer

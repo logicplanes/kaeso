@@ -121,7 +121,8 @@ describe("Project › Tools", () => {
     const { user } = await renderApp(projectPath("tools"));
     const grid = await list();
     for (const name of ["What it does", "Name", "Calls, 7 days", "On"]) expect(within(grid).getByRole("columnheader", { name })).toBeInTheDocument();
-    expect(within(grid).getByText("Connected")).toBeInTheDocument();
+    // A server that needs nothing says nothing; how it signs in stands on the Servers tab.
+    expect(within(grid).queryByText("Connected")).not.toBeInTheDocument();
     const row = await rowOf("x__create_post");
     // The first sentence of its description in every row, also where the server gives a title.
     expect(row).toHaveTextContent(/^The create_post toolDestructivecreate_post0 calls in 7 days$/);
