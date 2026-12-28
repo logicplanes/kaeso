@@ -8,13 +8,11 @@ import { security, sso } from "~/test/fixtures/org";
 import { apiKey, limit, projectData } from "~/test/fixtures/project";
 import { apiError, noContent, on, page, requests, type ApiRequest } from "~/test/network";
 import { defined } from "~/test/defined";
-import { asPhone, builtMenu } from "~/test/phone";
+import { asPhone, builtMenu, menuButton, openMenu } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const LIMITS = `/orgs/${ORG}/projects/${PROJECT}/limits`;
 
-// The frame keeps a bar of its own for windows that draw one, hidden by its stylesheet.
-const button = async () => within(await screen.findByRole("main")).findByRole("button", { name: "Open navigation" });
 const menu = () => within(defined(document.querySelector<HTMLElement>("[data-nav-sheet][data-open] [data-phone-nav]")));
 const areas = () =>
   [...defined(document.querySelector("[data-nav-sheet] [data-phone-nav-areas]")).children].map((a) => a.querySelector(".phone-area-name")?.textContent);
@@ -28,7 +26,7 @@ async function open(path = LIMITS) {
   on("GET", "orgs/:org/projects/:project/limits", page([]));
   const app = await renderApp(path);
   const user = userEvent.setup({ pointerEventsCheck: 0 });
-  await user.click(await button());
+  await openMenu(user);
   await waitFor(() => expect(document.querySelector("[data-nav-sheet][data-open] [data-phone-nav] li")).not.toBeNull());
   return { ...app, user };
 }
@@ -83,7 +81,7 @@ describe("the console's menu on a phone", () => {
     ).toEqual(["About", "Send feedback", "Sign out"]);
     await user.click(within(defined(groups[2])).getByRole("link", { name: "Logging" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/instance/logging"));
-    await user.click(await button());
+    await openMenu(user);
     expect(
       list()
         .getAllByRole("link", { current: "page" })
@@ -107,7 +105,7 @@ describe("the console's menu on a phone", () => {
     await user.click(list().getByRole("link", { name: "Globex" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/orgs/org_globex/members"));
     await act(() => router.navigate({ to: "/settings/account/appearance" }));
-    await user.click(await button());
+    await openMenu(user);
     expect(
       within(list().getByRole("group", { name: "Globex" }))
         .getAllByRole("link")
@@ -131,7 +129,7 @@ describe("the console's menu on a phone", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/webhooks`));
     expect(document.querySelector("[data-nav-sheet][data-open]")).toBeNull();
     await act(() => router.navigate({ href: LIMITS }));
-    await user.click(await button());
+    await openMenu(user);
     await waitFor(() => expect(menu().getByRole("button", { name: "Project" })).toHaveAttribute("aria-pressed", "true"));
   });
 
@@ -182,7 +180,7 @@ describe("the console's menu on a phone", () => {
     const claim = await screen.findByRole("textbox", { name: "Groups claim" });
     await user.clear(claim);
     await user.type(claim, "roles");
-    await user.click(await button());
+    await openMenu(user);
     await waitFor(() => expect(list().getByRole("link", { name: "Webhooks" })).toBeInTheDocument());
     await user.click(list().getByRole("link", { name: "Webhooks" }));
     const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
@@ -197,8 +195,8 @@ describe("the console's menu on a phone", () => {
     const { user } = await open();
     await user.click(menu().getByRole("button", { name: "Close navigation" }));
     await waitFor(() => expect(document.querySelector("[data-nav-sheet][data-open]")).toBeNull());
-    await waitFor(async () => expect(await button()).toHaveFocus());
-    await user.click(await button());
+    await waitFor(async () => expect(await menuButton()).toHaveFocus());
+    await openMenu(user);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(document.querySelector("[data-nav-sheet][data-open]")).toBeNull());
   });
@@ -253,7 +251,7 @@ describe("the console's menu on a phone", () => {
     await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
     on("GET", "orgs/:org/projects/:project/limits", page([limit({ amount: "100", used: "93" })]));
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    await user.click(await button());
+    await openMenu(user);
     const marked = await waitFor(() => list().getByRole("link", { name: "Limits: a budget is over 90% used" }), { timeout: 4000 });
     expect(marked).toHaveAttribute("href", `${LIMITS}?sort=used`);
   });
@@ -373,7 +371,7 @@ describe("the console's menu on a phone", () => {
     const { user } = await renderApp("/settings/account/profile");
     await builtMenu();
     expect(requests("GET", "orgs/:org/projects")).toHaveLength(0);
-    await user.click(await button());
+    await openMenu(user);
     await user.click(await waitFor(() => menu().getByRole("button", { name: "Home" })));
     await user.click(await menu().findByRole("button", { name: "Northwind Labs" }));
     await list().findByRole("link", { name: "All 30 projects" });
@@ -393,7 +391,7 @@ describe("the console's menu on a phone", () => {
     const held = new Promise<void>((resolve) => (answer = resolve));
     on("GET", "orgs/:org/projects", async () => (await held, page([project()])));
     const app = await renderApp("/settings/account/profile");
-    await app.user.click(await button());
+    await openMenu(app.user);
     await app.user.click(await waitFor(() => menu().getByRole("button", { name: "Home" })));
     const rows = within(list().getByRole("group", { name: "Projects" })).getByRole("status", { name: "Loading navigation" });
     expect(rows.children).toHaveLength(4);
@@ -406,7 +404,7 @@ describe("the console's menu on a phone", () => {
     signedIn();
     on("GET", "orgs/:org/projects", () => apiError(500, "internal", "Not now"));
     const { user } = await renderApp("/settings/account/profile");
-    await user.click(await button());
+    await openMenu(user);
     await user.click(await waitFor(() => menu().getByRole("button", { name: "Home" })));
     const failed = await list().findByRole("button", { name: /^Projects couldn't load/ }, { timeout: 8000 });
     expect(list().queryByRole("status")).not.toBeInTheDocument();
@@ -422,7 +420,7 @@ describe("the console's menu on a phone", () => {
     const held = new Promise<void>((resolve) => (answer = resolve));
     on("GET", "orgs/:org/projects", async () => (await held, page([project()])));
     const { user } = await renderApp("/settings/account/profile");
-    await user.click(await button());
+    await openMenu(user);
     await waitFor(() => expect(areas()).toEqual(["Home", "Project", "Settings", "Help"]));
     await user.click(menu().getByRole("button", { name: "Project" }));
     expect(list().getByRole("status", { name: "Loading navigation" })).toBeInTheDocument();
@@ -440,7 +438,7 @@ describe("the console's menu on a phone", () => {
     const held = new Promise<void>((resolve) => (answer = resolve));
     on("GET", "orgs/:org/projects", async () => (await held, page([project()])));
     const { user } = await renderApp("/settings/account/profile");
-    await user.click(await button());
+    await openMenu(user);
     await user.click(await waitFor(() => menu().getByRole("button", { name: "Home" })));
     expect(menu().getByRole("button", { name: "Northwind Labs" })).toBeInTheDocument();
     act(() => answer());
@@ -448,7 +446,7 @@ describe("the console's menu on a phone", () => {
     expect(menu().getByRole("button", { name: "Northwind Labs" })).toBeInTheDocument();
     await user.click(menu().getByRole("button", { name: "Close navigation" }));
     await waitFor(() => expect(document.querySelector("[data-nav-sheet][data-open]")).toBeNull());
-    await user.click(await button());
+    await openMenu(user);
     await user.click(await waitFor(() => menu().getByRole("button", { name: "Home" })));
     expect(menu().queryByRole("button", { name: "Northwind Labs" })).not.toBeInTheDocument();
     expect(window.localStorage.getItem("kaeso:sidebar-projects")).toBe("1");

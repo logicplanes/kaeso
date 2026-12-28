@@ -1037,6 +1037,31 @@ describe("instance updates page", () => {
     expect(within(link).queryByText("New")).not.toBeInTheDocument();
   });
 
+  it("draws what stands under the history and under the usage report only once those have their height", async () => {
+    signedIn();
+    const held = () => {
+      let answer = () => {};
+      return { until: new Promise<void>((resolve) => (answer = resolve)), answer: () => answer() };
+    };
+    const [jobs, report] = [held(), held()];
+    on("GET", "instance/updates", updates());
+    on("GET", "instance/updates/jobs", async () => (await jobs.until, page([])));
+    on("GET", "instance/usage-report", async () => (await report.until, usageReport()));
+    await renderApp(PATH);
+    const heading = (name: string) => screen.queryByRole("heading", { name });
+    expect(await screen.findByRole("heading", { name: "History" })).toBeInTheDocument();
+    expect(requests("GET", "instance/usage-report")).toHaveLength(1);
+    expect(requests("GET", "instance/feedback")).toHaveLength(1);
+    expect(heading("Anonymous usage report")).not.toBeInTheDocument();
+    jobs.answer();
+    expect(await screen.findByText("No updates yet")).toBeInTheDocument();
+    expect(heading("Anonymous usage report")).toBeInTheDocument();
+    expect(heading("Feedback from the console")).not.toBeInTheDocument();
+    report.answer();
+    expect(await screen.findByRole("heading", { name: "Feedback from the console" })).toBeInTheDocument();
+    expect(screen.getByText("What Kaeso sends update.kaeso.app next")).toBeInTheDocument();
+  });
+
   it("shows the usage report exactly as it would be sent, and withdraws as easily as it agreed", async () => {
     signedIn();
     on("GET", "instance/updates", updates());
