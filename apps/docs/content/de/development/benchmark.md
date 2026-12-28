@@ -38,7 +38,7 @@ Diese Optionen wählen die Szenarien und ihre Größen; ohne sie gelten alle Sze
 | --- | --- | --- |
 | `--scenarios` | Alle | Die Szenarien, durch Kommas getrennt: `baseline`, `streams`, `cancellation`, `slow-clients`, `mixed`, `portal`, `agent`, `masking` |
 | `--baseline-requests`, `--baseline-concurrency` | 20.000, 64 | Nicht gestreamte Anfragen der Baseline und die Verbindungen, über die sie laufen |
-| `--streams` | 100, 1.000, 5.000 | Anzahlen gleichzeitiger Streams, je ein Lauf |
+| `--streams` | 100, 1.000, 2.500, 5.000 | Anzahlen gleichzeitiger Streams, je ein Lauf |
 | `--gap-ms`, `--chunks` | 100, 100 | Der Abstand des Mocks zwischen zwei Chunks und die Chunks eines Streams |
 | `--cancel-streams`, `--cancel-share` | 1.000, 0,3 | Streams im Abbruch-Szenario und der Anteil, der die Verbindung trennt |
 | `--slow-streams`, `--slow-share` | 1.000, 0,1 | Streams im Szenario mit langsamen Clients und der Anteil, der langsam liest |
@@ -97,6 +97,8 @@ Jede Zeit erscheint als Perzentile über alle Anfragen oder Chunks eines Laufs:
 | Latency | Die Zeit des Clients für eine ganze nicht gestreamte Anfrage |
 | Gateway CPU per request | Die CPU-Zeit, User und System, die der Gateway-Prozess während der Baseline verbraucht hat, geteilt durch ihre Anfragen, seine Hintergrundarbeit eingeschlossen. Das kostet jede Anfrage den Rechner, auf dem Kaeso läuft, ohne die Clients und den Mock |
 | Added time to first byte | Die Zeit des Clients bis zum ersten Chunk minus die Zeit des Anbieters bis zur Antwort, den Eintrag `upstream` von `server-timing`. Sie enthält den Overhead, die Arbeit von Kaeso am ersten Chunk und die zusätzliche Verbindung. **All open** gilt für die einzelnen Streams, die sich öffnen, während alle anderen offen sind: So lange wartet ein neuer Stream an einem Gateway, das so viele bedient. **Opening** gilt für die Streams selbst, die sich alle auf einmal öffnen: Sie warten vor allem aufeinander, auf die Clients und auf den Mock, während die Maschine einen Moment lang ausgelastet ist. Der Wert schwankt deshalb stark von Lauf zu Lauf |
+| Machine busy, all open | Der Anteil der CPU-Zeit der Maschine, in dem sie beschäftigt war, von dem Moment, in dem alle Streams offen waren, bis der erste endete, mit den Clients, dem Mock und den Datenbanken. Nahe 100 % wartet Arbeit auf einen Prozessor, und Added time to first byte zeigt, wie lange. Nur Linux gibt den Wert an |
+| Gateway CPU per stream | Die CPU-Zeit, die der Gateway-Prozess während des Laufs mit einer Anzahl Streams verbraucht hat, geteilt durch diese Streams. Die einzelnen neuen Streams daneben sind darin enthalten, der Wert ist deshalb bei wenigen Streams höher |
 | Added chunk gap | Ein Perzentil der Abstände zwischen den Lesevorgängen des Clients über Kaeso, minus dasselbe Perzentil mit dem Mock allein. Werte um null bedeuten, dass Kaeso zwischen Chunks keine Verzögerung hinzufügt |
 | Gateway memory | Der residente Speicher des Gateway-Prozesses, vom Betriebssystem gelesen: nach dem Aufwärmen, am Höchststand und als die meisten Streams offen waren |
 | Per open stream | Der Speicher mit den meisten offenen Streams, minus der Speicher nach dem Aufwärmen, geteilt durch die dann offenen Streams |
@@ -185,11 +187,15 @@ Die Tabelle des Berichts zeigt für jedes Szenario den Median der drei Läufe je
 
 Der Bericht nennt jede Regression.
 
+**Auf einer vollen Maschine wird das erste Byte nicht beurteilt.** War die Maschine mit beiden Releases zu mindestens 95 % beschäftigt, während alle Streams offen waren, zeigt Added time to first byte, wie lange Arbeit auf einen Prozessor wartet, und unterscheidet sich zwischen Läufen desselben Releases bis zum Dreifachen. In der Zeile steht dann **machine full, not judged** anstelle eines Urteils. Beide Werte und die Änderung bleiben stehen, und **Machine busy, all open** zeigt die Last. Ein Release, das die Maschine allein füllt, wird weiterhin beurteilt, und eines, das mehr CPU-Zeit braucht, zeigt das in **Gateway CPU per stream**; dieser Wert bleibt auch auf einer vollen Maschine gleichmäßig.
+
 Absolute Zahlen hängen vom Host ab, auf dem ein Droplet landet. Vergleichen Sie die beiden Releases innerhalb eines Berichts: Sie liefen auf derselben Maschine, in derselben Stunde, abwechselnd. Der Bericht nennt das CPU-Modell, den Kernel, die Docker-Version, Größe, Region und Image des Droplets und beide Commits.
 
 **Berichte ab 0.10.7 messen die veröffentlichten Images.** Frühere Berichte maßen ein Gateway, das aus jedem Tag in `kaeso-bench` eingebaut war, mit anderen Compiler-Einstellungen als das Image, und durchsuchten den Text der eingebauten Regeln ohne das Gateway. Vergleichen Sie die beiden Releases innerhalb eines Berichts, und lesen Sie den Schritt von einem früheren zu einem späteren Bericht nicht als Änderung an Kaeso. Der Bericht nennt beide Images und den Commit von `kaeso-bench`.
 
 **Berichte nach 0.11.8 messen neue Streams, während alle offen sind.** Bis 0.11.8 war **Added time to first byte** die Zeit der Streams, während sie sich alle auf einmal öffneten. Sie schwankte von Lauf zu Lauf desselben Releases um etwa ein Viertel, und eine Regression musste nicht größer sein als eine solche Schwankung. Vergleichen Sie die alte Zahl nicht mit **Added time to first byte p50, all open**.
+
+**Berichte nach 0.12.0 beurteilen das erste Byte nur auf einer Maschine mit Reserven.** Der Bericht zu 0.12.0 nannte das erste Byte bei 5.000 Streams eine Regression, und 22 weitere Runden auf einer Maschine, die mit beiden Releases voll war, bestätigten sie nicht. Seitdem laufen die Streams auch mit 2.500, wo die Maschine Reserven hat, und der Bericht zeigt, wie beschäftigt sie war und wie viel CPU-Zeit jeder Stream brauchte. Füllen beide Releases die Maschine, steht das erste Byte im Bericht, wird aber nicht beurteilt. Frühere Berichte bleiben, wie sie sind.
 
 Ein Lauf, dessen Gateway eine andere Version nennt als sein Release, zählt nicht. Ein Lauf, der eine Prüfung nicht besteht, behält seine Zahlen, und der Bericht nennt die Prüfung unter **Runs with problems**.
 

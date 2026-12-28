@@ -97,7 +97,7 @@ struct Options {
     #[arg(
         long,
         value_delimiter = ',',
-        help = "Concurrent stream counts, comma-separated [100,1000,5000]"
+        help = "Concurrent stream counts, comma-separated [100,1000,2500,5000]"
     )]
     streams: Vec<usize>,
     #[arg(
@@ -178,7 +178,7 @@ impl Options {
         let smoke = self.smoke;
         let idle_timeout_ms = self.idle_timeout_ms.unwrap_or(pick(smoke, 5000, 2000));
         let stream_sizes = if self.streams.is_empty() {
-            pick(smoke, vec![100, 1000, 5000], vec![20])
+            pick(smoke, vec![100, 1000, 2500, 5000], vec![20])
         } else {
             self.streams
         };

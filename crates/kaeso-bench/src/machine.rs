@@ -142,6 +142,25 @@ pub(crate) fn rss_bytes(pid: u32) -> Option<u64> {
     Some(kib * 1024)
 }
 
+// The clock ticks of all processors since the machine started.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Ticks {
+    all: u64,
+    idle: u64,
+}
+
+impl Ticks {
+    pub(crate) fn now() -> Option<Ticks> {
+        proc_stat_ticks(&std::fs::read_to_string("/proc/stat").ok()?)
+    }
+
+    pub(crate) fn busy_share_since(self, before: Ticks) -> Option<f64> {
+        let all = self.all.checked_sub(before.all).filter(|t| *t > 0)?;
+        let idle = self.idle.saturating_sub(before.idle).min(all);
+        Some(1.0 - idle as f64 / all as f64)
+    }
+}
+
 // The CPU time, user and system, the process has used so far, all its threads included.
 pub(crate) fn cpu_seconds(pid: u32) -> Option<f64> {
     if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {
@@ -199,6 +218,24 @@ fn proc_status_bytes(pid: u32, field: &str) -> Option<u64> {
     Some(kib * 1024)
 }
 
+// user, nice, system, idle, iowait, irq, softirq, steal. The guests' two fields after them are
+// counted in user and nice already (proc_stat(5)).
+fn proc_stat_ticks(stat: &str) -> Option<Ticks> {
+    let fields: Vec<u64> = stat
+        .lines()
+        .next()?
+        .strip_prefix("cpu ")?
+        .split_whitespace()
+        .take(8)
+        .map(|field| field.parse().ok())
+        .collect::<Option<_>>()?;
+    let idle = fields.get(3)? + fields.get(4)?;
+    Some(Ticks {
+        all: fields.iter().sum(),
+        idle,
+    })
+}
+
 // Fields 14 and 15 of /proc/<pid>/stat count clock ticks, which Linux reports in USER_HZ, a
 // fixed 100 per second on every architecture (proc(5)).
 fn proc_stat_seconds(stat: &str) -> Option<f64> {
@@ -235,6 +272,26 @@ mod tests {
         let stat = "42 (kaeso bench) S 1 42 42 0 -1 4194304 1 0 0 0 250 50 0 0 20 0 9 0 1 1 1";
         assert_eq!(proc_stat_seconds(stat), Some(3.0));
         assert!(cpu_seconds(std::process::id()).is_some());
+    }
+
+    #[test]
+    fn the_machine_is_busy_with_all_that_is_not_idle() {
+        let at = |line: &str| proc_stat_ticks(&format!("{line}\ncpu0 9 9 9 9 9 9 9 9 9 9\n"));
+        let before = at("cpu  1000 10 500 8000 90 5 15 0 700 7");
+        // 380 ticks later: 300 at work, 10 of them taken by the host, and 80 idle or waiting for a disk.
+        let after = at("cpu  1200 10 580 8070 100 5 25 10 900 9");
+        let busy = after.zip(before).and_then(|(a, b)| a.busy_share_since(b));
+        assert!(
+            busy.is_some_and(|b| (b - 300.0 / 380.0).abs() < 1e-9),
+            "{busy:?}"
+        );
+        assert_eq!(
+            before.zip(before).and_then(|(a, b)| a.busy_share_since(b)),
+            None
+        );
+        assert!(at("cpu  1 2 3").is_none());
+        assert!(at("intr 1 2 3 4 5 6 7 8").is_none());
+        assert_eq!(Ticks::now().is_some(), cfg!(target_os = "linux"));
     }
 
     #[test]
