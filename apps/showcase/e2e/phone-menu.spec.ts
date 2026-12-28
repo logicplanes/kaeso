@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { open, settle } from "./support";
+import { open, settle, travel } from "./support";
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const menu = (page: Page) => page.getByRole("dialog", { name: "Navigation" });
@@ -118,9 +118,7 @@ test.describe("on a phone", () => {
     expect(await list.evaluate((el) => el.scrollTop)).toBe(place);
     await menu(page).getByRole("button", { name: "Close navigation" }).tap();
     // Come to from elsewhere, a page shows its own family alone, and its row.
-    await page.goBack();
-    await expect(page).toHaveURL(/\/components\/segmented$/);
-    await settle(page);
+    await travel(page, "goBack", "Segmented");
     await openMenu(page);
     await expect(menu(page).locator('[data-site-nav-list] [aria-expanded="true"]')).toHaveCount(1);
     await expect(menu(page).getByRole("link", { name: "Segmented" })).toBeInViewport();

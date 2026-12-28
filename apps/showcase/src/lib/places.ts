@@ -48,31 +48,35 @@ const entry = () => {
 /** The page starts at its top, and going back leads to where one had been reading: the router only knows the window's own scrolling. */
 export function keepReadingPlace() {
   let shown = location.pathname;
+  // The entry of the page that stands there. Going back changes the address before the page: until then the panel, and whatever is
+  // still scrolled in it, belongs to the entry one leaves.
+  let here = entry();
   let traversing = false;
+  const remember = () => {
+    if (!here) return;
+    const top = document.getElementById(PANEL)?.scrollTop ?? 0;
+    reading.delete(here);
+    reading.set(here, top);
+  };
   const back = () => {
-    const top = reading.get(entry() ?? "");
+    const top = reading.get(here ?? "");
     const panel = document.getElementById(PANEL);
     if (panel && top !== undefined) panel.scrollTop = top;
   };
   // Every page counts from its first moment: the router uses the number of an entry again once one went back and on elsewhere.
-  const remember = () => {
-    const key = entry();
-    if (key) reading.set(key, document.getElementById(PANEL)?.scrollTop ?? 0);
-  };
-  if (!reading.has(entry() ?? "")) remember();
+  if (!reading.has(here ?? "")) remember();
   document.addEventListener(
     "scroll",
     (e) => {
-      const key = entry();
-      // Going back changes the address before the page: until then the panel still belongs to the page one leaves.
-      if (!(e.target instanceof HTMLElement) || e.target.id !== PANEL || !key || location.pathname !== shown) return;
-      reading.delete(key);
-      reading.set(key, e.target.scrollTop);
+      if (!(e.target instanceof HTMLElement) || e.target.id !== PANEL) return;
+      if (location.pathname === shown) here = entry();
+      remember();
     },
     { capture: true, passive: true },
   );
   window.addEventListener("popstate", (e) => {
     if (location.pathname !== shown) return;
+    here = entry();
     // The router tells of a link within the page this way too, without a state.
     if (e.state) back();
     else remember();
@@ -81,7 +85,7 @@ export function keepReadingPlace() {
     const list = document.querySelector("[data-docs-list]");
     if (list?.clientHeight) listPlaces.beside = list.scrollTop;
     // A page left right after a scroll hasn't heard of it yet.
-    if (location.pathname === shown) remember();
+    remember();
     try {
       sessionStorage.setItem(LIST_PLACES, JSON.stringify(listPlaces));
       sessionStorage.setItem(READING_PLACES, JSON.stringify(Object.fromEntries([...reading].slice(-REMEMBERED))));
@@ -95,9 +99,13 @@ export function keepReadingPlace() {
     // Safari doesn't tell a page that it goes when it hadn't loaded whole.
     keep();
   });
-  document.addEventListener("astro:before-swap", (e) => (traversing = e.navigationType === "traverse"));
+  document.addEventListener("astro:before-swap", (e) => {
+    traversing = e.navigationType === "traverse";
+    remember();
+  });
   document.addEventListener("astro:after-swap", () => {
     shown = location.pathname;
+    here = entry();
     if (traversing) back();
     else remember();
   });

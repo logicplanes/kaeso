@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { hydrated, open, settle } from "./support";
+import { hydrated, open, settle, travel } from "./support";
 
 const list = (page: Page) => page.locator("[data-docs-list]:visible");
 const row = (page: Page, name: string) => list(page).getByRole("link", { name, exact: true });
@@ -140,12 +140,9 @@ test("a page come to by a link, the search, back and forward is in sight, and th
   await expect(page).toHaveURL(/\/toast$/);
   await settle(page);
   await expectInTheMiddle(page, "Toast");
-  await page.goBack();
-  await expect(page).toHaveURL(/\/button$/);
-  await settle(page);
+  await travel(page, "goBack", "Button");
   await expectInSight(page, "Button");
-  await page.goForward();
-  await settle(page);
+  await travel(page, "goForward", "Toast");
   await expectInSight(page, "Toast");
 
   const place = await scrolled(list(page));
@@ -229,16 +226,36 @@ test("a page starts at its top, and going back leads to where one had been readi
   expect(await scrolled(panel)).toBe(0);
   await panel.evaluate((el) => el.scrollTo({ top: 300, behavior: "instant" }));
   await settle(page);
-  await page.goBack();
-  await expect(page).toHaveURL(/\/theming$/);
-  await settle(page);
+  await travel(page, "goBack", "Theming");
   expect(await scrolled(panel)).toBe(640);
-  await page.goForward();
-  await expect(page).toHaveURL(/\/button$/);
-  await settle(page);
+  await travel(page, "goForward", "Button");
   expect(await scrolled(panel)).toBe(300);
   await page.reload();
   await settle(page);
+  expect(await scrolled(panel)).toBe(300);
+});
+
+test("what is read up to the moment the next page stands there counts, also when the browser hasn't told of the scrolling yet", async ({ page }) => {
+  const panel = page.locator("#k-panel");
+  /** Scrolls the page in the very moment before another takes its place: the browser tells of it with its next frame, too late. */
+  const scrollAtTheEnd = (top: number) =>
+    page.evaluate(
+      (to) =>
+        document.addEventListener("astro:after-preparation", () => document.getElementById("k-panel")?.scrollTo({ top: to, behavior: "instant" }), {
+          once: true,
+        }),
+      top,
+    );
+  await open(page, "/theming");
+  await scrollAtTheEnd(640);
+  await row(page, "Button").click();
+  await expect(page).toHaveURL(/\/button$/);
+  await settle(page);
+  expect(await scrolled(panel)).toBe(0);
+  await scrollAtTheEnd(300);
+  await travel(page, "goBack", "Theming");
+  expect(await scrolled(panel)).toBe(640);
+  await travel(page, "goForward", "Button");
   expect(await scrolled(panel)).toBe(300);
 });
 
@@ -253,14 +270,10 @@ test("a page opened after going back starts at its top, and stays there on the w
   await to("Button");
   await panel.evaluate((el) => el.scrollTo({ top: 300, behavior: "instant" }));
   await settle(page);
-  await page.goBack();
-  await expect(page).toHaveURL(/\/theming$/);
-  await settle(page);
+  await travel(page, "goBack", "Theming");
   await to("CopyButton");
   await to("Link");
-  await page.goBack();
-  await expect(page).toHaveURL(/\/copy-button$/);
-  await settle(page);
+  await travel(page, "goBack", "CopyButton");
   expect(await scrolled(panel)).toBe(0);
 });
 

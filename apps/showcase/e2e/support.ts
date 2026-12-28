@@ -100,6 +100,16 @@ export async function open(page: Page, path: string) {
   await settle(page);
 }
 
+/**
+ * Goes back or forward to the page with this heading and waits until it stands there. The address changes first and the page
+ * later, on a busy machine after `settle` has already seen the old one at rest; and a part of a page that goes says 0 for its place.
+ */
+export async function travel(page: Page, way: "goBack" | "goForward", heading: string) {
+  await page[way]();
+  await page.getByRole("heading", { level: 1, name: heading, exact: true }).waitFor();
+  await settle(page);
+}
+
 // An installed clock also follows real time, so slow steps could outlast a delay under test: once paused, only `runFor`
 // moves it. `pauseAt` refuses a moment already past, hence the minute ahead.
 export async function holdClock(page: Page) {
