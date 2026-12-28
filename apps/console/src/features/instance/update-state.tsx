@@ -97,7 +97,7 @@ function WayBlock({ way }: { way: Way }) {
       <CodeBlock title={way.codeTitle} lang="bash" code={way.code} collapseAfter={0} wrap />
       {way.docs && (
         <span>
-          <Link href={way.docs.href} external>
+          <Link variant="action" href={way.docs.href} external>
             {way.docs.label}
           </Link>
         </span>

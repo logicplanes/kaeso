@@ -45,7 +45,7 @@ function Question({ version, open, onOpenChange, onStarted }: UpdateDialogProps)
             "instance.updates.backup",
             "Back up PostgreSQL and ClickHouse first: once the new version has migrated them, going back means restoring those backups.",
           )}{" "}
-          <Link href={BACKUP_DOCS} external>
+          <Link variant="action" href={BACKUP_DOCS} external>
             {t("instance.updates.howBackup", "How to back up")}
           </Link>
         </Text>
