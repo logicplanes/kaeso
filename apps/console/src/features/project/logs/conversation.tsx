@@ -131,7 +131,13 @@ function Block({ block: b, index: i }: { block: LogBlock; index: number }) {
         <div className="mx-12 flex gap-16">
           <Separator aria-hidden orientation="vertical" tone="default" />
           <div className="flex min-w-0 flex-1 flex-col gap-8">
-            <Text variant="small" weight="medium" tone="secondary" className="flex flex-wrap items-center gap-x-8">
+            {/* Blocks keep their words 12 further in than a plain text does; the heading stands on the edge of what it heads. */}
+            <Text
+              variant="small"
+              weight="medium"
+              tone="secondary"
+              className={`flex flex-wrap items-center gap-x-8 ${typeof b.content === "string" ? "" : "mx-12"}`}
+            >
               {t("logs.conversation.result", "Result")}
               {b.tool_call_id && (
                 <Text as="span" variant="small" mono tone="secondary">
