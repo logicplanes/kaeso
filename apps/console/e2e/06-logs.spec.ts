@@ -51,6 +51,11 @@ test("requests through the gateway appear in the log, filter, and open in the in
   await page.getByRole("menuitemradio", { name: "Failed" }).click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first().getByText(String(failed), { exact: true })).toBeVisible();
+  // On paper the list still says what it is filtered by, without what only a screen can do.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("button", { name: "Outcome is Failed" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove the Outcome filter" })).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
   await page.getByRole("button", { name: "Remove the Outcome filter" }).click();
   await expect(rows(page)).toHaveCount(2);
 

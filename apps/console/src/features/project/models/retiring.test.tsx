@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
@@ -168,7 +168,7 @@ describe("retiring models", () => {
     expect(logs("Ada Okafor (you)")).toContain("member=user:usr_ada");
     expect(logs("nightly-jobs")).toContain("member=service_account:sa_jobs");
     expect(logs("OpenAI Python SDK")).toContain("client=openai-python");
-    expect(within(sheet).getByRole("img", { name: "Requests per day since the announcement" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("group", { name: "Requests per day since the announcement" })).toBeInTheDocument();
 
     await user.click(within(sheet).getByRole("button", { name: "Move to replacement" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Move gpt-4o to gpt-5.5?" });
@@ -178,6 +178,30 @@ describe("retiring models", () => {
     await user.click(within(confirm).getByRole("button", { name: "Move to replacement" }));
     expect(await notifications().findByText("gpt-4o moved to gpt-5.5")).toBeInTheDocument();
     expect(requests("POST", MOVE)).toHaveLength(1);
+  });
+
+  it("draw the days without a call too, up to today, so that calls which stopped are seen", async () => {
+    vi.useFakeTimers({ now: new Date("2026-10-15T12:00:00Z"), toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    setUp([
+      retiringModel({
+        usage: retiringUsage({
+          daily: [
+            { day: "2026-10-11", requests: 1200 },
+            { day: "2026-10-13", requests: 4 },
+          ],
+        }),
+      }),
+    ]);
+    const { user } = await renderApp(projectPath("models?tab=retiring"));
+    await user.click(await screen.findByText("openai/gpt-4o"));
+    const chart = await screen.findByRole("group", { name: "Requests per day since the announcement" });
+    fireEvent.keyDown(chart, { key: "Home" });
+    expect(chart).toHaveTextContent("11 Oct: 1,200");
+    fireEvent.keyDown(chart, { key: "ArrowRight" });
+    expect(chart).toHaveTextContent("12 Oct: 0");
+    fireEvent.keyDown(chart, { key: "End" });
+    expect(chart).toHaveTextContent("15 Oct, so far: 0");
   });
 
   it("say what is missing: no replacement, no alias, no calls, no right to see usage", async () => {

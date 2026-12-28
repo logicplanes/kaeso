@@ -914,6 +914,10 @@ describe("AppSidebar's sections", () => {
     expect(field).toHaveFocus();
     await user.type(field, "log{Escape}");
     expect(field).toHaveValue("");
+    // An input method takes Escape for the word it is writing.
+    await user.type(field, "密");
+    fireEvent.keyDown(field, { key: "Escape", isComposing: true });
+    expect(field).toHaveValue("密");
   });
 
   it("holds the rows' place while they load", () => {

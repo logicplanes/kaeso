@@ -1,4 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { Waterfall } from "@logicplanes/kaeso-ui";
+import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { projectData, projectPath } from "~/test/fixtures/project";
@@ -6,6 +8,7 @@ import { SESSION, clientGroup, logEntry, logRow, logsData } from "~/test/fixture
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { agentLabel, agentRows, promptRows, requestClassLabel, shortId, workspaceLabel } from "./client-sessions";
+import { startedText } from "./columns";
 
 const PROMPT = "0d6a9f6e-5b7f-4a0e-9a3c-6f1e2b8d4c21";
 const AGENT = "agent-7c2e";
@@ -83,9 +86,13 @@ describe("client sessions", () => {
 
     const prompts = await screen.findByRole("group", { name: "By prompt" });
     await waitFor(() => expect(within(prompts).getAllByRole("listitem")).toHaveLength(2));
-    const [first, untied] = within(prompts).getAllByRole("button") as [HTMLElement, HTMLElement];
+    const [first, untied] = within(prompts)
+      .getAllByRole("listitem")
+      .map((row) => within(row).queryByRole("button") ?? row) as [HTMLElement, HTMLElement];
     expect(first).toHaveTextContent(/Prompt 1.*9 requests.*Started after 0 s.*93%.*\$1\.20/);
     expect(untied).toHaveTextContent(/Without a prompt.*1 failed.*3 requests · 272\.6K tokens · Compaction, Side request.*Started after 20 min.*took 4 s.*7%/);
+    // Requests of no prompt have no filter of their own, so their row opens nothing.
+    expect(within(prompts).getAllByRole("button")).toEqual([first]);
     expect(first).toHaveAttribute("aria-pressed", "false");
     await user.click(first);
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION, client_prompt: PROMPT }));
@@ -98,15 +105,19 @@ describe("client sessions", () => {
     await user.click(screen.getByRole("radio", { name: "By agent" }));
     const agents = await screen.findByRole("group", { name: "By agent" });
     await waitFor(() => expect(within(agents).getAllByRole("listitem")).toHaveLength(3));
-    const [main, explore, nested] = within(agents).getAllByRole("button") as [HTMLElement, HTMLElement, HTMLElement];
-    expect(main).toHaveTextContent(/Main agent.*8 requests.*claude-opus-4-1 · Claude Code/);
+    const [main] = within(agents).getAllByRole("listitem") as [HTMLElement];
+    const [explore, nested] = within(agents).getAllByRole("button") as [HTMLElement, HTMLElement];
+    expect(within(main).queryByRole("button")).toBeNull();
+    expect(main).toHaveTextContent(/Main agent.*8 requests.*claude-opus-4-1/);
+    // The title names the one tool of the session.
+    expect(agents).not.toHaveTextContent("Claude Code");
     expect(explore).toHaveTextContent(
       /Explore.*4 requests · 272\.6K tokens · claude-haiku-4-5 · agent-7c2e.*Started after 1 min.*took 9 min.*At least \$0\.384/,
     );
     expect(nested).toHaveTextContent(/general-purpose.*2 requests · 272\.6K tokens · claude-opus-4-1 · agent-41b9/);
     await user.click(explore);
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION, client_agent: AGENT }));
-    await user.click(within(screen.getByRole("group", { name: "By agent" })).getAllByRole("button")[1] as HTMLElement);
+    await user.click(within(screen.getByRole("group", { name: "By agent" })).getAllByRole("button")[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION }));
 
     await user.click(screen.getByRole("radio", { name: "By prompt" }));
@@ -172,15 +183,40 @@ describe("client sessions", () => {
     expect(agentRows([clientGroup({ id: null, models: [] })], 0)[0]?.detail).not.toContain("claude-opus-4-1");
   });
 
-  it("numbers prompts in the order they were typed and puts the requests of no prompt last, faint and unnumbered", () => {
+  it("numbers prompts in the order they were typed and puts the requests of no prompt last, unnumbered, as a thin line that opens nothing", () => {
     const rows = promptRows([clientGroup({ id: "p1" }), clientGroup({ id: null, request_classes: [] }), clientGroup({ id: "p2" })], 1.284);
-    expect(rows.map((r) => [r.id, r.label, r.detail, r.quiet])).toEqual([
-      ["p1", "Prompt 1", "12 requests · 272.6K tokens", false],
-      ["p2", "Prompt 2", "12 requests · 272.6K tokens", false],
-      ["", "Without a prompt", "12 requests · 272.6K tokens", true],
+    expect(rows.map((r) => [r.id, r.label, r.detail, r.quiet, r.opens])).toEqual([
+      ["p1", "Prompt 1", "12 requests · 272.6K tokens", false, true],
+      ["p2", "Prompt 2", "12 requests · 272.6K tokens", false, true],
+      ["", "Without a prompt", "12 requests · 272.6K tokens", true, false],
     ]);
     expect(rows[0]?.start).toBe(Date.parse("2026-10-15T11:20:00Z"));
     expect(rows[0]?.end).toBe(Date.parse("2026-10-15T11:58:42Z"));
+  });
+
+  it("draws a prompt at the hour the list of requests gives it, also where the clock stands half an hour off", () => {
+    setFormatTimeZone("Asia/Kolkata");
+    try {
+      // 01:50 on the 28th in Kolkata, in a session that began at 23:10 the day before.
+      const [from, first, last] = ["2026-12-27T17:40:00Z", "2026-12-27T20:20:00Z", "2026-12-28T01:40:00Z"] as const;
+      const rows = promptRows([clientGroup({ id: PROMPT, first_at: first, ended_at: "2026-12-27T21:20:00Z" })], 1);
+      const { container } = render(<Waterfall aria-label="By prompt" scale="clock" rows={rows} from={Date.parse(from)} to={Date.parse(last)} />);
+      const place = (el: HTMLElement) => Number(/[\d.]+(?=%)/.exec(el.style.insetInlineStart)?.[0]);
+      const hours = [...container.querySelectorAll<HTMLElement>("span.absolute.inset-y-0")].map((tick) => ({ at: place(tick), says: tick.textContent }));
+      expect(hours.map((hour) => hour.says)).toEqual(["28 Dec", "02:00", "04:00", "06:00"]);
+      const [, two, four] = hours.map((hour) => hour.at) as [number, number, number];
+      const minutes = 120 + ((place(container.querySelector(".rounded-bar") as HTMLElement) - two) / (four - two)) * 120;
+      expect(Math.round(minutes)).toBe(110);
+      expect(startedText(first, false)).toBe("01:50:00");
+    } finally {
+      setFormatTimeZone(undefined);
+    }
+  });
+
+  it("marks a prompt or an agent as failed only where every request of it failed", () => {
+    const groups = [clientGroup({ id: "a", failed: 12 }), clientGroup({ id: "b", failed: 11 }), clientGroup({ id: "c" })];
+    expect(promptRows(groups, 0).map((r) => r.failed)).toEqual([true, false, false]);
+    expect(agentRows(groups, 0).map((r) => r.failed)).toEqual([true, false, false]);
   });
 
   it("names where a session worked: its repositories and branches", () => {
@@ -245,7 +281,7 @@ describe("client sessions", () => {
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     expect(screen.queryByRole("option", { name: "Agent" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("option", { name: "Session" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "1f0c6a44" }));
+    await user.click(await screen.findByRole("option", { name: "1f0c6a44" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ client_session: SESSION }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));

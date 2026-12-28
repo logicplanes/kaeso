@@ -107,17 +107,20 @@ export const docs = {
     },
   },
   Sparkline: {
-    description: "A small line chart of one series, inline beside a value, with its last point marked. Set `fluid` to fill the width of a dashboard's cell.",
+    description: "A small line of one series beside a value, its newest point marked. In a row it is a line alone; higher ones have a fill under it.",
     props: {
       formatValue: 'Writes a value in the tooltip, such as "1,467" or "$2.06".',
-      fromZero: "Starts the scale at zero instead of the lowest value, for a rate: 47% to 49% is a calm line then.",
+      fromZero:
+        "Starts the scale at zero instead of the lowest value, for amounts, counts and rates: 47% to 49% is a calm line then, and a day of half the requests stands half as high.",
       height: "The height of a fluid sparkline in px; 32 by default.",
       labels: "One name per value, such as each day; with them the sparkline can be inspected by pointer or arrow keys, with a crosshair and a tooltip.",
-      seriesLabel: "What the values are, named in the tooltip.",
+      partial:
+        'Marks the newest value as not whole: the line to it is dashed. `ongoing` is for one that still counts, such as today, and its tooltip says "so far"; `last` is for one whose time was cut short, and says "partial".',
+      seriesLabel: "What the values are, named in the tooltip. Leave it out where the words beside the line say it: the tooltip is one line then.",
       "aria-label": 'The chart\'s accessible name ("Requests by model").',
       color: "The line's color (`var(--k-viz-1)` by default). Pass `seriesColor(id)` to match the series elsewhere.",
-      fluid: "Fills the container's width at 32px high, without the last point's dot, as in a dashboard's cell. Otherwise it is 80×24.",
-      values: "The values in order, oldest first. One value is a dot at the newest end; none is a quiet flat line.",
+      fluid: "Fills the container's width at 32px high, or at `height`. Otherwise it is 80×24.",
+      values: "The values in order, oldest first. One value is a dot at the newest end; none, or nothing but zeros, is a quiet flat line.",
     },
   },
   Swatch: {

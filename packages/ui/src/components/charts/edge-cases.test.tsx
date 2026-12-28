@@ -597,12 +597,13 @@ describe("Sankey squeezed hard", () => {
 });
 
 describe("Sparkline at full width", () => {
-  it("fills its width with no dot unless it has one value", () => {
+  it("fills its width from edge to edge, the newest value marked", () => {
     const { container, rerender } = render(<Sparkline aria-label="Requests" fluid values={[1, 3, 2]} color="var(--k-viz-3)" />);
     expect(container.querySelector("svg")).toHaveAttribute("width", "100%");
-    expect(container.querySelector("[data-dot]")).toBeNull();
+    expect(container.querySelector("[data-line]")?.getAttribute("d")).toMatch(/^M0,/);
+    expect(container.querySelector("[data-dot] path")?.getAttribute("d")).toMatch(/^M240 /);
     rerender(<Sparkline aria-label="Requests" fluid values={[4]} />);
-    expect(container.querySelector("[data-dot]")).not.toBeNull();
+    expect(container.querySelector("[data-dot] path")?.getAttribute("d")).toMatch(/^M240 /);
   });
 });
 

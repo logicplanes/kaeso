@@ -202,6 +202,23 @@ describe("turning on two-factor authentication", () => {
     await waitFor(() => expect(cachedText()).not.toMatch(/aaaa-bbbb|JBSWY3DPEHPK3PXP/));
   });
 
+  it("shows where the QR code and the key will stand while they are made", async () => {
+    signedIn();
+    on("GET", "me", me());
+    let respond: (body: unknown) => void = () => undefined;
+    on("POST", "me/totp", () => new Promise((resolve) => (respond = resolve)));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Set up" }));
+    const dialog = await screen.findByRole("dialog", { name: "Set up two-factor authentication" });
+    expect(within(dialog).getByText("Scan the code with the app, or enter the setup key.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Setup key")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Copy setup key" })).not.toBeInTheDocument();
+    respond(SETUP);
+    expect(await within(dialog).findByRole("img", { name: "QR code to add Kaeso to an authenticator app" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Copy setup key" })).toBeInTheDocument();
+  });
+
   it("confirms one code at a time, even when the code is typed again while the first is checked", async () => {
     signedIn();
     on("GET", "me", me());

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { icons } from "../../icons/vocabulary.js";
 import { SidebarSheetContext } from "../sidebar/sidebar-context.js";
@@ -119,6 +119,35 @@ describe("PhoneNav", () => {
     await user.type(field, "logs");
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(field).toHaveValue("");
+    expect(field, "the button is gone, and one goes on typing").toHaveFocus();
+  });
+
+  it("leaves Enter and Escape to an input method while it writes a word", () => {
+    const submitted = vi.fn();
+    const changed = vi.fn();
+    render(<PhoneNav.Search label="Search" value="密钥" onValueChange={changed} onSubmit={submitted} />);
+    const field = screen.getByRole("searchbox", { name: "Search" });
+    for (const key of ["Enter", "Escape"]) {
+      fireEvent.keyDown(field, { key, isComposing: true });
+      fireEvent.keyDown(field, { key, keyCode: 229 });
+    }
+    expect(submitted).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("puts what concerns a whole group on its heading's line, and names the group by the heading alone", async () => {
+    const switched = vi.fn();
+    render(
+      <PhoneNav aria-label="Console" place={null}>
+        <PhoneNav.Group label="Northwind Labs" action={<button onClick={switched}>Switch</button>}>
+          <PhoneNav.Item href="/members">Members</PhoneNav.Item>
+        </PhoneNav.Group>
+      </PhoneNav>,
+    );
+    const group = within(screen.getByRole("group", { name: "Northwind Labs" }));
+    await userEvent.click(group.getByRole("button", { name: "Switch" }));
+    expect(switched).toHaveBeenCalledOnce();
+    expect(group.getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("drops the words under all the pictures as soon as one of them is cut, and keeps the names", () => {

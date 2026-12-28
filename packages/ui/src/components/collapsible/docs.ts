@@ -2,10 +2,9 @@ import type { ComponentDocs } from "../../component-docs.js";
 
 export const docs = {
   Collapsible: {
-    description:
-      "Keeps what few people need out of sight until they ask for it: the options of a form, the details of an entry. Closed it is one line that says what is inside; open, one soft surface holds the title and its content together.",
+    description: "Keeps what few people need out of sight until they ask for it, such as the further options of a form or the details of an entry.",
     props: {
-      children: "The content that shows when it is open. Code in it draws no surface of its own.",
+      children: "The content that shows when it is open. Code and another Collapsible in it draw no surface of their own.",
       defaultOpen: "Whether it starts open, when the component keeps its own state.",
       flush:
         "For a part of a form: its arrow, its hint and its fields stand on the edges of the fields around it, and its surface reaches 12px beyond them on both sides. Needs that much room around the form, as a dialog has.",

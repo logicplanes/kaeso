@@ -23,6 +23,7 @@ export default defineConfig({
       testMatch: [
         "dialog-place.spec.ts",
         "list-place.spec.ts",
+        "media-view.spec.ts",
         "nav-sheet.spec.ts",
         "open-parts.spec.ts",
         "phone-menu.spec.ts",

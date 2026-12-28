@@ -12,6 +12,7 @@ import {
   Input,
   KeyValue,
   List,
+  RolePicker,
   Section,
   Select,
   Skeleton,
@@ -28,6 +29,7 @@ import { groupQuery, groupsKey } from "~/api/queries/groups";
 import { orgMembersQuery } from "~/api/queries/orgs";
 import { catalogueQuery } from "~/api/queries/models";
 import { orgProjectsQuery } from "~/api/queries/projects";
+import { useOrgGiver } from "~/auth/givers";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
@@ -38,7 +40,8 @@ import { common } from "~/i18n/common";
 import { catalogueModelOption, keepChosen } from "~/kaeso/model-options";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import { useModelPickerProviders } from "~/kaeso/providers";
-import { rolesOfScope, useRoles } from "~/kaeso/roles";
+import { useCatalogue } from "~/kaeso/catalogue";
+import { roleOptions, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { groupMembersLabel, groupSourceLabel } from "./groups-panel";
 import { tRich } from "~/i18n/rich";
@@ -219,6 +222,10 @@ const savedGrants = (group: GroupDetail): Draft => ({ role: group.grants.role ??
 
 function Grants({ org, group, locked, onEdited }: EditProps) {
   const roles = useRoles(org);
+  const cat = useCatalogue(org);
+  const giver = useOrgGiver(org);
+  // A role in a project comes from here only with rights its giver holds in every project, whichever it is.
+  const inProjects = { held: giver.everyProject ?? new Set<string>(), isOwner: giver.isOwner };
   const orgRoles = rolesOfScope(roles, "org").filter((r) => r.id !== "owner");
   const projectRoles = rolesOfScope(roles, "project");
   const projects = useQuery(orgProjectsQuery(org)).data ?? [];
@@ -247,12 +254,15 @@ function Grants({ org, group, locked, onEdited }: EditProps) {
             {locked}
           </Text>
         )}
-        <Select
+        <RolePicker
+          appearance="select"
           label={t("org.group.orgRole", "Organization role")}
+          fullWidth
+          withDescription
           disabled={!!locked}
           value={draft.role ?? NO_ROLE}
           onValueChange={(v) => setDraft({ ...draft, role: v === NO_ROLE ? null : v })}
-          options={[{ value: NO_ROLE, label: t("org.ssoGroups.noRole", "No organization role") }, ...orgRoles.map((r) => ({ value: r.id, label: r.name }))]}
+          roles={[{ value: NO_ROLE, label: t("org.ssoGroups.noRole", "No organization role"), apart: true }, ...roleOptions(cat, orgRoles, giver)]}
         />
         {rows.map((p, i) => (
           <div key={p.project} className="flex flex-wrap items-end gap-8">
@@ -265,12 +275,13 @@ function Grants({ org, group, locked, onEdited }: EditProps) {
                 options={[{ value: p.project, label: nameOf(p.project) }, ...free.map((x) => ({ value: x.id, label: x.name }))]}
               />
             </div>
-            <Select
+            <RolePicker
+              appearance="select"
               aria-label={t("org.group.projectRoleN", "Role in project {n}", { n: i + 1 })}
               disabled={!!locked}
               value={p.role}
               onValueChange={(v) => setRow(i, { role: v })}
-              options={projectRoles.map((r) => ({ value: r.id, label: r.name }))}
+              roles={roleOptions(cat, projectRoles, inProjects)}
             />
             {!locked && (
               <Button

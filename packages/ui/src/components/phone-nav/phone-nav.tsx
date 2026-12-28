@@ -1,6 +1,5 @@
 import {
   Fragment,
-  createContext,
   forwardRef,
   useContext,
   useEffect,
@@ -18,6 +17,7 @@ import { observeResize } from "../../utils/observe-resize.js";
 import { NewTabNote, useLinkComponent } from "../../utils/link-provider.js";
 import { PhoneNavHead, PhoneNavLoading } from "./phone-nav-head.js";
 import { SidebarSheetContext } from "../sidebar/sidebar-context.js";
+import { FilterField } from "../sidebar/sidebar-filter.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { useUiText } from "../../i18n/context.js";
@@ -25,7 +25,7 @@ import { useUiText } from "../../i18n/context.js";
 export const KAESO_PHONE_NAV_VARIANTS = {
   shape: {
     rows: { classes: "", description: "One column of rows across the whole screen (default)" },
-    tiles: { classes: "", description: "Two columns of quiet tiles, so a long list of pages is in sight at once" },
+    tiles: { classes: "", description: "Two columns, so a long list of pages is in sight at once" },
   },
 } as const;
 export const KAESO_PHONE_NAV_DEFAULT_VARIANTS = { shape: "rows" } as const;
@@ -33,7 +33,10 @@ export const KAESO_PHONE_NAV_DEFAULT_VARIANTS = { shape: "rows" } as const;
 type Shape = keyof typeof KAESO_PHONE_NAV_VARIANTS.shape;
 const SAY_AFTER = 500;
 
-const ShapeCtx = createContext<Shape>("rows");
+/** A row of a phone's menu, an app's or a site's; what is chosen there looks as beside a page. */
+export const PHONE_ROW =
+  "flex w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar px-8 text-start text-touch transition-control hover:bg-fill-1 active:bg-fill-2 focus-ring-inset";
+export const PHONE_ROW_CHOSEN = "bg-fill-2 text-fg hover:bg-fill-3 active:bg-fill-3";
 
 export interface PhoneNavProps extends HTMLAttributes<HTMLElement> {
   /** Where one is: a `PhoneNav.Place`, beside the button that closes the menu where the one that opened it stands. */
@@ -122,7 +125,7 @@ export interface PhoneNavPlaceProps {
   description?: string | undefined;
 }
 
-const Place = forwardRef<HTMLElement, PhoneNavPlaceProps>(function PhoneNavPlace({ avatar, children, onClick, open = false, description }, ref) {
+export const Place = forwardRef<HTMLElement, PhoneNavPlaceProps>(function PhoneNavPlace({ avatar, children, onClick, open = false, description }, ref) {
   const inner = (
     <>
       {avatar}
@@ -130,7 +133,7 @@ const Place = forwardRef<HTMLElement, PhoneNavPlaceProps>(function PhoneNavPlace
       <span className="-me-2 min-w-0 truncate pe-2 text-touch font-semibold">{children}</span>
     </>
   );
-  const box = "flex h-44 min-w-0 items-center gap-10 rounded-sidebar px-8 text-left";
+  const box = "flex h-44 min-w-0 items-center gap-10 rounded-sidebar px-8 text-start";
   if (!onClick)
     return (
       <span ref={ref} className={box}>
@@ -147,7 +150,7 @@ const Place = forwardRef<HTMLElement, PhoneNavPlaceProps>(function PhoneNavPlace
       className={cn(box, "cursor-pointer transition-control active:bg-fill-2 focus-ring-inset")}
     >
       {inner}
-      <Icon icon={open ? icons.chevronUp : icons.unfold} size="xs" className="-ml-4 shrink-0 text-fg-tertiary" />
+      <Icon icon={open ? icons.chevronUp : icons.unfold} size="xs" className="-ms-4 shrink-0 text-fg-tertiary" />
     </button>
   );
 });
@@ -164,74 +167,49 @@ export interface PhoneNavSearchProps {
   onBlur?: (() => void) | undefined;
 }
 
-const Search = forwardRef<HTMLInputElement, PhoneNavSearchProps>(function PhoneNavSearch({ label, value, onValueChange, onSubmit, onFocus, onBlur }, ref) {
-  const t = useUiText();
+export const Search = forwardRef<HTMLInputElement, PhoneNavSearchProps>(function PhoneNavSearch({ onValueChange, onSubmit, ...props }, ref) {
   return (
-    <label className="relative flex h-40 items-center rounded-menu bg-fill-1 text-fg-tertiary focus-within:bg-fill-2">
-      <Icon icon={icons.search} size="md" className="ml-10 shrink-0" />
-      <input
-        ref={ref}
-        type="search"
-        enterKeyHint="go"
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        aria-label={label}
-        placeholder={label}
-        value={value}
-        onChange={(e) => onValueChange(e.target.value)}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        onKeyDown={(e) => {
-          // An input method takes these keys for its own word; Safari says so by the code alone.
-          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-          if (e.key === "Enter") onSubmit?.();
-          // Escape empties the field first, then closes the menu.
-          if (e.key === "Escape" && value) {
-            e.stopPropagation();
-            onValueChange("");
-          }
-        }}
-        className="min-w-0 flex-1 bg-transparent px-8 text-touch text-fg outline-none placeholder:text-fg-tertiary phone-nav-field"
-      />
-      {value && (
-        <button
-          type="button"
-          aria-label={t("searchInput.clear", "Clear search")}
-          onClick={() => onValueChange("")}
-          className="relative mr-4 inline-flex size-32 shrink-0 cursor-pointer items-center justify-center rounded-pill text-fg-secondary tap-target focus-ring"
-        >
-          <Icon icon={icons.close} size="xs" />
-        </button>
-      )}
-    </label>
+    <FilterField
+      ref={ref}
+      phone
+      enterKeyHint="go"
+      autoCapitalize="off"
+      onChange={(e) => onValueChange(e.target.value)}
+      // Escape empties the field first, then closes the menu.
+      onClear={() => onValueChange("")}
+      onKeyDown={(e) => e.key === "Enter" && onSubmit?.()}
+      {...props}
+    />
   );
 });
 Search.displayName = "PhoneNav.Search";
 
 export interface PhoneNavGroupProps {
-  /** Written over its pages, quietly. */
+  /** Written over its pages. */
   label?: string | undefined;
-  /** `tiles` for pages of short names, `rows` for places and whatever people named themselves. */
+  /** At the end of the label's line: one quiet button for what concerns them all, such as another organization's. */
+  action?: ReactNode | undefined;
+  /** `tiles` puts pages of short names in two columns, `rows` for places and whatever people named themselves. */
   shape?: Shape | undefined;
   children: ReactNode;
 }
 
-const Group = forwardRef<HTMLDivElement, PhoneNavGroupProps>(function PhoneNavGroup({ label, shape = "rows", children }, ref) {
+export const Group = forwardRef<HTMLDivElement, PhoneNavGroupProps>(function PhoneNavGroup({ label, action, shape = "rows", children }, ref) {
   const id = useId();
   return (
-    <ShapeCtx.Provider value={shape}>
-      <div ref={ref} role="group" {...(label ? { "aria-labelledby": id } : {})} className="phone-nav-group">
-        {label && (
-          <div id={id} className="px-16 pb-6 text-small text-fg-tertiary">
+    <div ref={ref} role="group" {...(label ? { "aria-labelledby": id } : {})} className="phone-nav-group">
+      {label && (
+        <div data-line-end="" className="flex h-32 items-center justify-between gap-8 px-16 text-body font-medium">
+          <span id={id} className="min-w-0 truncate">
             {label}
-          </div>
-        )}
-        <ul role="list" className={shape === "tiles" ? "grid grid-cols-2 gap-6 px-16" : "flex flex-col"}>
-          {children}
-        </ul>
-      </div>
-    </ShapeCtx.Provider>
+          </span>
+          {action}
+        </div>
+      )}
+      <ul role="list" className={cn("px-8", shape === "tiles" && "grid grid-cols-2")}>
+        {children}
+      </ul>
+    </div>
   );
 });
 Group.displayName = "PhoneNav.Group";
@@ -260,33 +238,28 @@ export interface PhoneNavItemProps {
 
 const newTab = (t: ReturnType<typeof useUiText>) => t("link.opensInNewTab", " (opens in a new tab)");
 
-const Item = forwardRef<HTMLElement, PhoneNavItemProps>(function PhoneNavItem(
+export const Item = forwardRef<HTMLElement, PhoneNavItemProps>(function PhoneNavItem(
   { children, icon, leading, href, external, onClick, stays = false, onSelect, active = false, hint, mark, quiet = false },
   ref,
 ) {
   const LinkComp = useLinkComponent();
   const t = useUiText();
-  const tile = useContext(ShapeCtx) === "tiles";
   const inner = (
     <>
       <span className="flex size-20 shrink-0 items-center justify-center">
         {leading ?? (icon && <Icon icon={icon} size="lg" filled={active} className={active ? "text-fg" : "text-fg-secondary"} />)}
       </span>
-      <span className={cn("min-w-0", tile ? "phone-tile-name" : "truncate")}>{children}</span>
-      {hint && <span className="ml-auto shrink-0 pl-8 text-small text-fg-tertiary">{hint}</span>}
-      {mark && <span aria-hidden className="mx-4 ml-auto size-6 shrink-0 rounded-pill bg-warning" />}
+      <span className="phone-row-name">{children}</span>
+      {hint && <span className="min-w-0 flex-1 truncate pe-4 text-end text-small text-fg-secondary">{hint}</span>}
+      {mark && <span aria-hidden className="ms-auto me-4 size-6 shrink-0 rounded-pill bg-warning forced-line" />}
       {external && <NewTabNote />}
     </>
   );
   const common = {
     ...(active ? { "aria-current": "page" as const } : {}),
     ...(mark ? { "aria-label": t("sidebar.marked", "{name}: {mark}", { name: children, mark }) + (external ? newTab(t) : "") } : {}),
-    className: cn(
-      "flex w-full min-w-0 cursor-pointer items-center text-left transition-control focus-ring-inset",
-      tile ? "h-48 gap-8 rounded-menu px-10 text-body-lg" : "h-44 gap-12 px-16 text-touch",
-      active ? "bg-fill-2 font-medium" : tile ? "bg-fill-1 font-normal active:bg-fill-2" : "font-normal active:bg-fill-1",
-      quiet && "text-fg-secondary",
-    ),
+    // 4px at its end, and every German name of the console's fits a phone of 390.
+    className: cn(PHONE_ROW, "h-44 pe-4", quiet && "text-fg-secondary", active && PHONE_ROW_CHOSEN),
   };
   return (
     <li data-phone-nav-row="" className="min-w-0">
@@ -334,11 +307,11 @@ export interface PhoneNavAreaProps {
   mark?: string | undefined;
 }
 
-const Area = forwardRef<HTMLElement, PhoneNavAreaProps>(function PhoneNavArea({ label, icon, avatar, href, onClick, active = false, mark }, ref) {
+export const Area = forwardRef<HTMLElement, PhoneNavAreaProps>(function PhoneNavArea({ label, icon, avatar, href, onClick, active = false, mark }, ref) {
   const t = useUiText();
   const className = cn(
     "relative flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-2 rounded-sidebar focus-ring-inset",
-    active ? "text-fg" : "text-fg-tertiary active:text-fg",
+    active ? "text-fg" : "text-fg-secondary hover:text-fg active:text-fg",
   );
   // The word under the picture may leave, so what is read stands beside it.
   const name = (mark ? t("sidebar.marked", "{name}: {mark}", { name: label, mark }) : label) + (href ? newTab(t) : "");
@@ -346,9 +319,9 @@ const Area = forwardRef<HTMLElement, PhoneNavAreaProps>(function PhoneNavArea({ 
     <>
       <span className="relative flex size-20 items-center justify-center">
         {avatar ?? (icon && <Icon icon={icon} size="lg" filled={active} />)}
-        {mark && <span aria-hidden className="absolute -top-2 -right-2 size-6 rounded-pill bg-info" />}
+        {mark && <span aria-hidden className="absolute -top-2 -end-2 size-6 rounded-pill bg-info forced-line" />}
       </span>
-      <span aria-hidden className="phone-area-name text-micro">
+      <span aria-hidden className="phone-area-name text-caption">
         {label}
       </span>
       <span className="sr-only">{name}</span>
@@ -369,7 +342,7 @@ Area.displayName = "PhoneNav.Area";
 /** Stands in place of pages: there are none, or nothing was found. Give a search's to `said` too. */
 const Note = forwardRef<HTMLParagraphElement, { children: ReactNode }>(function PhoneNavNote({ children }, ref) {
   return (
-    <p ref={ref} className="px-16 py-12 text-body-lg font-normal text-fg-tertiary">
+    <p ref={ref} className="px-16 py-12 text-touch text-fg-secondary">
       {children}
     </p>
   );

@@ -146,7 +146,7 @@ export function Course() {
           secondary: (
             <span className="flex items-center gap-16">
               <span className="w-96 max-sm:hidden">
-                <Sparkline fluid values={days} aria-label={`${name}: requests per day`} />
+                <Sparkline fluid fromZero values={days} aria-label={`${name}: requests per day`} />
               </span>
               <span className="min-w-32">{part}</span>
             </span>

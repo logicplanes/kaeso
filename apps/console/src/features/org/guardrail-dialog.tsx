@@ -80,7 +80,7 @@ function HowFields({ draft, set, error }: { draft: Draft; set: (d: Partial<Draft
   return (
     <div className="flex flex-col gap-16">
       <Field label={t("org.guardrails.phases", "Checks")}>
-        <CheckboxGroup aria-label={t("org.guardrails.phases", "Checks")} value={draft.phases} onValueChange={(v) => set({ phases: v as GuardrailPhase[] })}>
+        <CheckboxGroup value={draft.phases} onValueChange={(v) => set({ phases: v as GuardrailPhase[] })}>
           <Checkbox
             value="request"
             label={t("org.guardrails.phase.request", "Requests")}

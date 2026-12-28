@@ -268,7 +268,13 @@ function Cells() {
             <div className="-mx-12">
               <Readout value={t("12,480")} unit={t("requests")} change={{ value: 0.12, better: "none" }} />
             </div>
-            <Sparkline fluid aria-label={t("Requests over 14 days, rising")} values={[12, 18, 15, 22, 28, 26, 34, 31, 36, 40, 38, 44, 47, 52]} />
+            <Sparkline
+              fluid
+              height={48}
+              fromZero
+              aria-label={t("Requests over 14 days, rising")}
+              values={[12, 18, 15, 22, 28, 26, 34, 31, 36, 40, 38, 44, 47, 52]}
+            />
           </div>
         </Cell>
 

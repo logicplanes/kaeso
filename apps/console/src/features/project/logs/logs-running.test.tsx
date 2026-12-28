@@ -11,9 +11,9 @@ vi.mock("./toolbar", async (actual) => {
   const real = await actual<typeof import("./toolbar")>();
   return {
     ...real,
-    FilterBar: (props: Parameters<typeof real.FilterBar>[0]) => {
+    FilterToolbar: (props: Parameters<typeof real.FilterToolbar>[0]) => {
       filterBar.drawn++;
-      return real.FilterBar(props);
+      return real.FilterToolbar(props);
     },
   };
 });

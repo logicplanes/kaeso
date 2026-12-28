@@ -48,6 +48,7 @@ export const KAESO_DIALOG_VARIANTS = {
     sm: { classes: DIALOG_SM, description: "440px: confirmations, short forms" },
     md: { classes: DIALOG_MD, description: "560px: forms (default)" },
     lg: { classes: DIALOG_LG, description: "720px: two columns, previews" },
+    fit: { classes: "w-max", description: "As wide as what it holds, up to the window: a picture" },
   },
   tone: {
     default: { classes: "", description: "The button that `submitLabel` names is primary (default)" },
@@ -209,7 +210,9 @@ function DialogFrame({
             data-dialog-frame=""
             inert={!inline && quiet.inert}
             className={cn(
-              "@container flex min-h-0 flex-col",
+              "flex min-h-0 flex-col",
+              // A container's width never comes from what it holds.
+              size !== "fit" && "@container",
               inline ? "max-w-full rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
               KAESO_DIALOG_VARIANTS.size[size].classes,
               className,

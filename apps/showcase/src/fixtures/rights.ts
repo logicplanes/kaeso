@@ -105,16 +105,40 @@ export const ORG_ROLES: RoleOption[] = [
   {
     value: "owner",
     label: "Owner",
-    description: "Everything, including deleting the organization",
+    description: "Holds every right, now and in future releases; only owners manage owners.",
+    hint: "46 rights",
     disabled: true,
-    disabledReason: "Only an owner can make someone an owner",
+    disabledReason: "Only owners can make someone an owner",
   },
-  { value: "admin", label: "Admin", description: "Everything except ownership and deletion", hint: "29 rights" },
-  { value: "billing", label: "Billing", description: "Usage, costs and the plan", hint: "8 rights" },
-  { value: "developer", label: "Developer", description: "Create projects, see provider keys and usage", hint: "7 rights" },
-  { value: "member", label: "Member", description: "See the organization and its members", hint: "2 rights" },
-  { value: "support", label: "Support lead", description: "Read logs and usage across projects to help customers", custom: true, hint: "9 rights" },
-  { value: "finance", label: "Finance", description: "Costs, budgets and invoices", custom: true, hint: "6 rights" },
+  {
+    value: "admin",
+    label: "Admin",
+    description: "Manages the organization and every project, except deleting it, transferring ownership and changing billing.",
+    hint: "43 rights",
+  },
+  { value: "billing", label: "Billing", description: "Manages billing and sees usage and costs across all projects.", hint: "11 rights" },
+  {
+    value: "developer",
+    label: "Developer",
+    description: "Creates projects and sees usage, costs, provider keys and MCP servers; works in the projects they are added to.",
+    hint: "12 rights",
+  },
+  { value: "member", label: "Member", description: "Sees the organization and its members; works in the projects they are added to.", hint: "3 rights" },
+  { value: "finance", label: "Finance", description: "Reads costs and budgets to check invoices.", custom: true, hint: "6 rights" },
+];
+
+export const PROJECT_ROLES: RoleOption[] = [
+  { value: "admin", label: "Admin", description: "Manages the project: members, keys, service accounts, models, tools, limits, logs and settings." },
+  {
+    value: "developer",
+    label: "Developer",
+    description: "Calls models and tools, chooses the project's tools, and reads the project, including prompts and outputs.",
+  },
+  {
+    value: "viewer",
+    label: "Viewer",
+    description: "Reads the project's settings, models, tools, limits, keys, usage and log metadata, and uses its tools.",
+  },
 ];
 
 export function withGrants(groups: RightsGroup[], granted: Record<string, string[]>): RightsGroup[] {

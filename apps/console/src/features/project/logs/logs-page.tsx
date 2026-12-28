@@ -37,7 +37,19 @@ import { ProjectHeader } from "~/shell/project-header";
 import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { useSourceNames } from "../sources/names";
-import { COLUMNS, columnLabel, drawnColumns, logColumns, logsLayout, providerInModel, storeColumns, storedColumns, type ColumnId } from "./columns";
+import {
+  COLUMNS,
+  columnLabel,
+  drawnColumns,
+  firstColumns,
+  hasFirstColumns,
+  logColumns,
+  logsLayout,
+  providerInModel,
+  storeColumns,
+  storedColumns,
+  type ColumnId,
+} from "./columns";
 import { cacheLabel, outcomeLabel } from "./export";
 import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
@@ -50,9 +62,9 @@ import { useGroupNames } from "./groups";
 import { KindSwitch } from "./tool-calls";
 import {
   ClientChoices,
-  type Density,
+  useDensity,
   densityRow,
-  FilterBar,
+  FilterToolbar,
   type FilterDef,
   IdSearch,
   LiveButton,
@@ -215,6 +227,9 @@ const CHOICE_PATCH: { [K in ChoiceFilterId]: (v: string | undefined) => SearchPa
   repository: (repository) => ({ repository }),
   branch: (branch) => ({ branch }),
 };
+/** Their names say how they compare: “Slower than 5 s”. */
+const COMPARES: ReadonlySet<FilterId> = new Set(["min_score", "max_score", "min_duration_ms", "min_cost"]);
+
 const filterLabel = (id: FilterId): string =>
   ({
     key: t("logs.filter.key", "Key"),
@@ -391,7 +406,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   const partyName = usePartyName(org, project);
   const sources = useSourceNames(org, project);
   const [columns, setColumns] = useState<ColumnId[]>(storedColumns);
-  const [density, setDensity] = useState<Density>("default");
+  const [density, setDensity] = useDensity();
   const [squeezed, setSqueezed] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
   const [copying, setCopying] = useState(false);
@@ -575,6 +590,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                     }
                   : {
                       values: choice(id),
+                      ...(COMPARES.has(id) ? { operator: "" } : {}),
                       searchable:
                         id === "group" ||
                         id === "alias" ||
@@ -589,6 +605,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                       ...(id === "error_message"
                         ? {
                             operator: t("logs.filter.contains", "contains"),
+                            width: "lg" as const,
                             freeText: (text: string) => t("logs.filter.containsTyped", "Contains “{text}”", { text }),
                           }
                         : {}),
@@ -713,7 +730,10 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         keyName={keyName}
         setSearch={setSearch}
         toolbar={
-          <Toolbar
+          <FilterToolbar
+            filters={filterDefs}
+            onChange={setFilter}
+            compact={phone}
             aria-label={t("logs.filtersLabel", "Filter requests")}
             end={
               <>
@@ -727,6 +747,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                   trigger={phone ? "ghost" : "secondary"}
                   rows={phone ? [] : [densityRow(density, setDensity)]}
                   properties={{
+                    label: t("logs.columns", "Columns"),
                     value: columns,
                     onChange: (v) => {
                       const next = v as ColumnId[];
@@ -736,6 +757,21 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                     options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
                     hidden: squeezed,
                   }}
+                  footer={
+                    !hasFirstColumns(columns) && (
+                      <Button
+                        size="sm"
+                        aria-label={t("logs.resetColumns", "Reset the columns")}
+                        onClick={(e) => {
+                          // The button goes with what it did; the keyboard stays in the options.
+                          e.currentTarget.closest<HTMLElement>("[role=dialog]")?.focus();
+                          setColumns(firstColumns());
+                        }}
+                      >
+                        {t("logs.reset", "Reset")}
+                      </Button>
+                    )
+                  }
                 />
               </>
             }
@@ -743,8 +779,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
             <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
             {phone && <Toolbar.Spacer />}
             <RangeControls value={filters} onChange={setSearch} />
-            <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-          </Toolbar>
+          </FilterToolbar>
         }
         above={
           <>

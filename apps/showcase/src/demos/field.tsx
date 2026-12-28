@@ -51,7 +51,7 @@ export function CreateKey() {
     <div className="flex w-400 max-w-full flex-col gap-16">
       <Input label="Name" defaultValue="checkout-web" description="Shown in request logs and alerts." />
       <Field label="It can call">
-        <CheckboxGroup aria-label="It can call" defaultValue={["models"]}>
+        <CheckboxGroup defaultValue={["models"]}>
           <Checkbox value="models" label="Models" />
           <Checkbox value="tools" label="Tools" description="Those of the project's MCP portal." />
         </CheckboxGroup>

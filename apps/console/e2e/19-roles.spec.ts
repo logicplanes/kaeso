@@ -152,7 +152,9 @@ test("an admin can't change the owner, and sees an org member's rights with thei
   await openSettings(page, "members");
   await gridRow(page, "Members", "Lin Park").click();
   const owner = page.getByRole("dialog", { name: "Lin Park" });
-  await expect(owner.getByRole("combobox", { name: "Role" })).toBeDisabled();
+  const role = owner.getByRole("combobox", { name: "Role" });
+  await expect(role).toHaveAttribute("aria-readonly", "true");
+  await expect(role).toHaveAccessibleDescription(/Only owners can change or remove an owner$/);
   await expect(owner.getByRole("button", { name: "Remove from organization" })).toBeDisabled();
   await page.keyboard.press("Escape");
 

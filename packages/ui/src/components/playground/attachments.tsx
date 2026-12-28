@@ -5,6 +5,7 @@ import { useUiText } from "../../i18n/context.js";
 import { Button } from "../button/button.js";
 import { Icon } from "../icon/icon.js";
 import { TruncatedText } from "../text/truncated.js";
+import { PictureButton } from "../thumbnail/picture.js";
 import { Thumbnail } from "../thumbnail/thumbnail.js";
 
 /** A file sent with a prompt: an image shows as a picture, anything else by its name and its kind. */
@@ -61,7 +62,13 @@ export const Attachments = forwardRef<HTMLUListElement, AttachmentsProps>(functi
       {items.map((a) => (
         <li key={a.id} className="relative flex max-w-full min-w-0">
           {isImage(a) ? (
-            <Thumbnail src={a.src ?? ""} alt={a.name} size="sm" />
+            onRemove ? (
+              <Thumbnail src={a.src ?? ""} alt={a.name} size="sm" />
+            ) : (
+              <PictureButton src={a.src ?? ""} label={a.name} filename={a.name} className="flex rounded-well">
+                <Thumbnail src={a.src ?? ""} alt={a.name} size="sm" />
+              </PictureButton>
+            )
           ) : (
             <div className={cn("flex h-64 max-w-240 min-w-0 items-center gap-8 rounded-well px-12 text-small shadow-ring", onRemove && "pe-32")}>
               <Icon icon={a.type === "application/pdf" ? icons.pdf : a.type.startsWith("audio/") ? icons.audio : icons.file} className="text-fg-secondary" />
