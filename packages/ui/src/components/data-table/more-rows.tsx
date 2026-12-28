@@ -1,5 +1,4 @@
 import { forwardRef, useLayoutEffect, useRef, useState } from "react";
-import { cn } from "../../utils/cn.js";
 import { Button } from "../button/button.js";
 import { useUiText } from "../../i18n/context.js";
 
