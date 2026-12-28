@@ -32,11 +32,24 @@ function spend(n = 1): void {
   if (left < 0) throw new TooMuch();
 }
 
+// What many fields may point at is worked out once: a list of 100,000 values that 600 fields share is read once, not 600 times.
+let known = new WeakMap<object, unknown>();
+
+function once<T>(of: object, work: () => T): T {
+  if (!known.has(of)) known.set(of, work());
+  return known.get(of) as T;
+}
+
+const LONG = 80;
+
 function written(value: unknown): string {
-  if (typeof value === "string" && value !== "") return value;
-  const json = JSON.stringify(value) as string | undefined;
-  if (!json) return "";
-  return json.length > 80 ? `${json.slice(0, 79)}…` : json;
+  if (typeof value === "string" && value !== "") return value.length > 4 * LONG ? `${value.slice(0, 4 * LONG - 1)}…` : value;
+  const write = () => {
+    const json = JSON.stringify(value) as string | undefined;
+    if (!json) return "";
+    return json.length > LONG ? `${json.slice(0, LONG - 1)}…` : json;
+  };
+  return typeof value === "object" && value !== null ? once(value, write) : write();
 }
 
 /** Follows a reference inside the schema, and takes `null` out of a choice that is only there to say that the value can be left out. */
@@ -113,21 +126,32 @@ function typeWords(schema: Json, root: Json, depth: number): string {
 }
 
 function valuesOf(schema: Json): string[] {
-  if (Array.isArray(schema.enum)) return (schema.enum as unknown[]).filter((v) => v !== null).map(written);
+  const all = schema.enum;
+  if (Array.isArray(all)) return once(all, () => (all as unknown[]).filter((v) => v !== null).map(written));
   if ("const" in schema) return [written(schema.const)];
   const choices = choicesOf(schema);
   const each = choices.map((c) => (isObject(c) && "const" in c ? written(c.const) : undefined));
   return each.length > 0 && each.every((v) => v !== undefined) ? each : [];
 }
 
+/** Where each required name stands in the server's own list of them. */
+function ranksOf(required: unknown): Map<string, number> {
+  if (!Array.isArray(required)) return new Map();
+  return once(required, () => {
+    const ranks = new Map<string, number>();
+    for (const [i, name] of (required as unknown[]).entries()) if (typeof name === "string" && !ranks.has(name)) ranks.set(name, i);
+    return ranks;
+  });
+}
+
 function fieldsOf(schema: Json, root: Json, depth: number, meanings: Map<string, string>): Param[] {
   if (!isObject(schema.properties)) return [];
-  const wanted = Array.isArray(schema.required) ? (schema.required as unknown[]) : [];
-  const required = new Set(wanted);
-  const rank = (name: string) => (required.has(name) ? wanted.indexOf(name) : wanted.length);
-  const entries = Object.entries(schema.properties).sort(([a], [b]) => rank(a) - rank(b));
+  const names = Object.keys(schema.properties);
+  spend(names.length);
+  const required = ranksOf(schema.required);
+  const rank = (name: string) => required.get(name) ?? Infinity;
+  const entries = Object.entries(schema.properties).sort(([a], [b]) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
   return entries.map(([name, value]) => {
-    spend();
     const own = resolved(value, root);
     const entry = own.type === "array" || "items" in own ? resolved(own.items, root) : own;
     const fallback = own.default === undefined || own.default === null ? undefined : written(own.default);
@@ -194,31 +218,31 @@ function inOrder(params: Param[], described: string[]): Param[] {
 }
 
 /**
- * What a tool takes, read from its input schema. A schema that is broken, empty, not a set of fields or too large to be read gives
- * none; its JSON is there to read.
+ * What a tool takes, read from its input schema, and whether that is all of it. A schema that is broken, empty, not a set of fields
+ * or too large to be read gives none, one that is large within its objects only its outer fields; its JSON is there to read.
  */
-export function paramsOf(inputSchema: unknown, description?: string | null): Param[] {
-  if (!isObject(inputSchema)) return [];
+export function readParams(inputSchema: unknown, description?: string | null): { params: Param[]; whole: boolean } {
+  if (!isObject(inputSchema)) return { params: [], whole: false };
+  known = new WeakMap();
   for (const depth of [DEPTH, 1, 0]) {
     left = BUDGET;
     try {
       const root = resolved(inputSchema, inputSchema);
       const names = isObject(root.properties) ? Object.keys(root.properties) : [];
       const meanings = meaningsIn(description, names);
-      return inOrder(fieldsOf(root, inputSchema, depth, meanings), [...meanings.keys()]);
+      return { params: inOrder(fieldsOf(root, inputSchema, depth, meanings), [...meanings.keys()]), whole: depth === DEPTH };
     } catch (e) {
-      if (!(e instanceof TooMuch)) return [];
+      if (!(e instanceof TooMuch)) break;
     }
   }
-  return [];
+  return { params: [], whole: false };
 }
+
+export const paramsOf = (inputSchema: unknown, description?: string | null): Param[] => readParams(inputSchema, description).params;
 
 const isEmpty = (v: unknown): boolean => v === undefined || (typeof v === "object" && v !== null && Object.keys(v).length === 0);
 
-/**
- * Whether the schema says that the tool is called without any values, and nothing else: whatever more stands in it, such as values
- * under names of one's own or words for the model, is for the reader to see.
- */
+/** Whether the schema says that the tool is called without any values: no field, and none under names of one's own. */
 export const takesNothing = (inputSchema: unknown): boolean =>
   isObject(inputSchema) &&
   (inputSchema.type === undefined || inputSchema.type === "object") &&
@@ -226,5 +250,8 @@ export const takesNothing = (inputSchema: unknown): boolean =>
   isEmpty(inputSchema.properties) &&
   isEmpty(inputSchema.required) &&
   (inputSchema.additionalProperties === undefined || inputSchema.additionalProperties === false) &&
-  (inputSchema.title === undefined || (typeof inputSchema.title === "string" && /^\w{0,80}$/.test(inputSchema.title))) &&
   Object.keys(inputSchema).every((k) => ["type", "properties", "required", "additionalProperties", "title", "$schema"].includes(k));
+
+/** Whether nothing else stands in such a schema, not even a title: only then is its JSON left out, as a model reads every word of it. */
+export const isBare = (inputSchema: unknown): boolean =>
+  takesNothing(inputSchema) && !("title" in (inputSchema as Json)) && !("$schema" in (inputSchema as Json));

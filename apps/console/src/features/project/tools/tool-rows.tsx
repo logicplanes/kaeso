@@ -67,7 +67,7 @@ function AllOfServer({
   // A tool that waits for review goes back on by itself once it is approved, unless it is turned off with the others.
   const active = tools.filter((x) => x.state === "active");
   const on = tools.filter((x) => x.enabled);
-  if (!canManage || (active.length === 0 && on.length === 0))
+  if (!canManage || active.length === 0)
     return (
       <Text variant="small" tone="secondary" tabular>
         {count}

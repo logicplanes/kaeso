@@ -280,7 +280,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const estimateSize = (i: number) => {
     const f = flat[i];
     if (f?.kind === "header") return f.group.leading ? (narrow ? 64 : 56) : i === 0 ? 36 : 52;
-    if (f && (f.item.column !== undefined || f.item.badges) && !columned && !narrow && density === "default") return 56;
+    if (f && (f.item.column !== undefined || f.item.badges) && !columned && !narrow && density !== "comfortable") return 56;
     return phone && !wrapSubtitle && !stackOnPhone ? 56 : narrow || density === "comfortable" ? 64 : density === "compact" && !coarse ? 36 : 44;
   };
   const [rowsModule, retryRows] = useLazyModuleRetried(virtualRows, virtual);
@@ -363,7 +363,9 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   useLayoutEffect(() => {
     if (wasDrawn.current === drawn) return;
     wasDrawn.current = drawn;
-    if (active >= 0 && document.activeElement === document.body) focusLine(active);
+    // Only what had focus until now: one that was left long ago would pull the page back to it.
+    const at = lastFocus.current ? flat.findIndex((f) => f.key === lastFocus.current?.key) : -1;
+    if (at >= 0 && document.activeElement === document.body) focusLine(at);
   });
   useLayoutEffect(() => {
     const el = root.current;
@@ -580,7 +582,9 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
               getScrollElement={() => scrollParent(root.current)}
               scrollTo={scrollTo}
               row={(i) => render(flat[i]!, i)}
-              measure={narrow || density === "comfortable" || (headings?.column !== undefined && !columned)}
+              measure={
+                narrow || density === "comfortable" || (!columned && flat.some((f) => f.kind === "row" && (f.item.column !== undefined || !!f.item.badges)))
+              }
               sizes={`${narrow} ${columned}`}
             />
           ) : virtual ? (

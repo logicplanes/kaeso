@@ -45,7 +45,7 @@ import { useMcpSignIn } from "~/kaeso/mcp-sign-in";
 import { CopyToolName, DestructiveBadge, isDestructive, ServerMark, ToolLead, ToolName, ToolServer, ToolTitle } from "~/kaeso/tool-facts";
 import { ToolDefinition } from "~/kaeso/tool-definition";
 import { nameParts, whatItDoes } from "~/kaeso/tool-text";
-import { hasUnseen, valueWithUnseen, withUnseen } from "~/kaeso/unseen";
+import { valueHasUnseen, valueWithUnseen, withUnseen } from "~/kaeso/unseen";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
 import { SavedSwitch } from "~/kaeso/saved-switch";
@@ -223,6 +223,11 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
           {s.credential_mode === "per_user" && (
             <Text variant="small" tone="secondary">
               {t("orgHome.mcp.perUserHint", "Each person connects their own account under Settings › Account › Connections.")}
+            </Text>
+          )}
+          {s.status === "signed_out" && s.connection && s.last_error && (
+            <Text variant="small" tone="secondary" className="wrap-anywhere">
+              {withUnseen(s.last_error)}
             </Text>
           )}
           {shared && s.connection && <McpConnectionFacts connection={s.connection} />}
@@ -445,7 +450,7 @@ function ToolDetailSheet({ server, tool, onClose }: { server: McpServerView; too
       {tool && (
         <div key={tool.id} className="flex flex-col gap-32">
           <ToolLead tool={tool} />
-          <ToolDefinition tool={tool} />
+          <ToolDefinition tool={tool} output={tool.output_schema} />
         </div>
       )}
     </Sheet>
@@ -521,9 +526,7 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
   const after = change.data.current as Definition;
   const written = (v: unknown) => withUnseen(typeof v === "string" ? v : "");
   const description = written(after.description);
-  const hides =
-    [after.title, after.description].some((v) => typeof v === "string" && hasUnseen(v)) ||
-    [after.inputSchema, after.outputSchema, after.annotations].some((v) => v !== undefined && JSON.stringify(v) !== JSON.stringify(valueWithUnseen(v)));
+  const hides = valueHasUnseen([after.title, after.description, after.inputSchema, after.outputSchema, after.annotations]);
   const parts: { id: string; title: string; before: string; after: string; json: boolean }[] = [
     { id: "title", title: t("orgHome.mcp.part.title", "Title"), before: written(before.title), after: written(after.title), json: false },
     {
@@ -593,7 +596,8 @@ function ReviewActions({
 }) {
   const path = { params: { path: { org, server: server.id, tool: tool.id } } };
   // What is approved is what the review shows, never a definition that came after it.
-  const shown = useQuery(mcpToolChangeQuery(org, server.id, tool.id)).data?.tool.hash;
+  const change = useQuery(mcpToolChangeQuery(org, server.id, tool.id));
+  const shown = change.isError ? undefined : change.data?.tool.hash;
   const approve = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/mcp-servers/{server}/tools/{tool}/approve", { ...path, body: { hash: shown ?? "" } })),
     invalidates: [SERVERS(org), projectToolViews(org)],

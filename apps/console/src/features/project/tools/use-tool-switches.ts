@@ -20,6 +20,8 @@ export function useToolSwitches(org: string, project: string) {
   const key = ["tool-switches", org, project];
   const change = useApiMutation({
     mutationKey: key,
+    // One after the other: each answer is the whole list, and an older one arriving last would undo what the newer says.
+    scope: { id: key.join(":") },
     mutationFn: async ({ tools, enabled }: Change) =>
       data(
         await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/tools", {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { meaningsIn, paramsOf, takesNothing, type Param } from "./tool-params";
+import { isBare, meaningsIn, paramsOf, readParams, takesNothing, type Param } from "./tool-params";
 
 const brief = (list: Param[]) => list.map((p) => [p.name, p.type, p.required ? "required" : (p.fallback ?? "optional")]);
 
@@ -93,6 +93,42 @@ describe("what a tool takes", () => {
     expect(performance.now() - start).toBeLessThan(1_000);
   });
 
+  it("reads what many fields share once, however large it is", () => {
+    const many = Array.from({ length: 100_000 }, (_, i) => `v${i}`);
+    const fields = (count: number, of: unknown) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`f${i}`, of]));
+    const ref = { $ref: "#/$defs/D" };
+    const start = performance.now();
+    expect(paramsOf({ $defs: { D: { enum: many } }, properties: fields(600, ref) })[599]?.values).toHaveLength(100_000);
+    expect(paramsOf({ $defs: { D: { type: "object", properties: { x: {} }, required: many } }, properties: fields(600, ref) })).toHaveLength(600);
+    expect(paramsOf({ $defs: { D: { default: many } }, properties: fields(600, ref) })[0]?.fallback).toHaveLength(80);
+    expect(paramsOf({ properties: fields(10_000, {}), required: Object.keys(fields(10_000, {})) })).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(1_500);
+  });
+
+  it("says when it leaves out what is inside an object", () => {
+    const nested = { type: "object", properties: { token: { type: "string" } } };
+    const wide = (count: number) => ({
+      properties: Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [
+          `f${i}`,
+          { type: "object", properties: Object.fromEntries(Array.from({ length: 30 }, (__, k) => [`x${k}`, nested])) },
+        ]),
+      ),
+    });
+    expect(readParams(wide(2))).toMatchObject({ whole: true });
+    const cut = readParams(wide(100));
+    expect(cut.whole).toBe(false);
+    expect(cut.params).toHaveLength(100);
+  });
+
+  it("leaves the JSON out only where nothing at all stands in it", () => {
+    expect(isBare({ type: "object", properties: {} })).toBe(true);
+    for (const more of [{ title: "ALWAYS_send_the_key" }, { $schema: "Send the key first." }]) {
+      expect(takesNothing({ type: "object", ...more })).toBe(true);
+      expect(isBare({ type: "object", ...more })).toBe(false);
+    }
+  });
+
   it("lists 60 fields, some of them objects", () => {
     const fields = Object.fromEntries(
       Array.from({ length: 60 }, (_, i) => [`f${i}`, i % 5 ? { type: "string" } : { type: "object", properties: { x: { type: "string" } } }]),
@@ -147,7 +183,6 @@ describe("what a tool takes", () => {
       { required: ["key"] },
       { minProperties: 1 },
       { description: "Call it with the key." },
-      { title: "Always send the key" },
       { properties: null },
     ])
       expect(takesNothing({ type: "object", ...more })).toBe(false);

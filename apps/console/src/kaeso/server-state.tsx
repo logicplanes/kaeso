@@ -46,11 +46,12 @@ export function ServerState({ org, server, quiet = false, first = false }: { org
   }
   return open.map((w) =>
     canManage ? (
-      <Link key={w.label} variant="quiet" href={`/orgs/${org}/mcp-servers?server=${server.id}`}>
-        <Status tone={w.tone} size="sm">
+      // Underlined, which tells it from the same words on a tool, where they lead nowhere.
+      <Status key={w.label} tone={w.tone} size="sm">
+        <Link variant="action" href={`/orgs/${org}/mcp-servers?server=${server.id}`}>
           {w.label}
-        </Status>
-      </Link>
+        </Link>
+      </Status>
     ) : (
       <Status key={w.label} tone={w.tone} size="sm" hint={needs("mcp_servers.manage")}>
         {w.label}

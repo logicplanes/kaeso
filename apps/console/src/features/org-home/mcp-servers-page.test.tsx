@@ -374,6 +374,10 @@ describe("an MCP server's sheet", () => {
       expect(await within(shown).findByText(/The second change/)).toBeInTheDocument();
       await userEvent.click(within(shown).getByRole("button", { name: "Approve change" }));
       await waitFor(() => expect(requests("POST", `${SERVER_TOOLS}/:tool/approve`)[1]?.body).toEqual({ hash: again.hash }));
+      // What can't be shown can't be approved either.
+      on("GET", `${SERVER_TOOLS}/:tool/change`, apiError(404, "not_found", "No such tool, or you cannot see it."));
+      await act(() => queryClient.invalidateQueries());
+      await waitFor(() => expect(within(shown).getByRole("button", { name: "Approve change" })).toHaveAttribute("data-disabled"));
     });
   });
 

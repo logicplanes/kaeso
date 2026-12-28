@@ -531,6 +531,10 @@ export const KAESO_APP_FRAME_BODY_VARIANTS = {
       classes: "px-gutter pt-4 pb-48 [--k-body-top:4px]",
       description: "Cards under the header, such as an overview's: as `page`, but the first card starts 4px under it",
     },
+    settings: {
+      classes: "pt-16 pb-96 *:mx-auto *:w-full *:max-w-settings *:px-gutter [--k-body-top:16px]",
+      description: "One element with groups of settings under a page's own header: the centred column of `AppFrame.Settings`, to the pixel",
+    },
   },
 } as const;
 export const KAESO_APP_FRAME_BODY_DEFAULT_VARIANTS = { padding: "none" } as const;

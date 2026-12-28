@@ -150,7 +150,7 @@ describe("Project › Tools", () => {
     expect(held).toHaveAttribute("aria-disabled", "true");
     await hoverReason(user, held, "Waits for review; it goes back on once the change is approved");
     // Nothing of it is offered now, so nothing is counted as on.
-    expect(within(await list()).getByRole("button", { name: "0 of 2 on: every tool of X" })).toBeInTheDocument();
+    expect(within(await list()).getByText("0 of 2 on")).toBeInTheDocument();
     await user.click(within(await rowOf("x__search")).getByText("search"));
     expect(await screen.findByRole("switch", { name: "Offered again once the change is approved" })).toHaveAttribute("aria-disabled", "true");
   });
