@@ -348,6 +348,20 @@ describe("the project overview", () => {
     expect(shown).toHaveTextContent('"model": "claude-sonnet-4-5"');
   });
 
+  it("shows who may not use the playground only the command, with the model there is", async () => {
+    signedIn({ projectRights: without("playground.use") });
+    const base = catalogueModel();
+    const embeds = catalogueModel({ id: "cm_embed", model_id: "text-embedding-3-small", effective: { ...base.effective, output_modalities: ["embedding"] } });
+    projectData({ models: [embeds], keys: [apiKey({ last_used_at: null })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: null, last_day: null });
+    usage({});
+    await renderApp(projectPath());
+    expect(await screen.findByText("Run this with your key in KAESO_API_KEY.")).toBeInTheDocument();
+    expect(cell("Per day, UTC")).toHaveTextContent('"model": "text-embedding-3-small"');
+    expect(screen.queryByRole("link", { name: "Open playground" })).not.toBeInTheDocument();
+  });
+
   it("keeps asking for the first models after a request failed without any", async () => {
     signedIn();
     projectData({ models: [], keys: [apiKey()] });
