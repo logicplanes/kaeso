@@ -43,13 +43,7 @@ export function DestructiveBadge({ annotations, on = false }: { annotations: unk
 /** A tool's title in every list: what it does, in its server's own words, else its name. What is off steps back. */
 export function ToolTitle({ does, name, off = false, phone = false }: { does: string | undefined; name: string; off?: boolean; phone?: boolean }) {
   return (
-    <Text
-      {...(phone && does ? { lines: 2 } : { truncate: true })}
-      variant={phone ? "touch" : "body"}
-      weight="regular"
-      tone={off ? "secondary" : "default"}
-      mono={!does}
-    >
+    <Text truncate={!(phone && does)} variant={phone ? "touch" : "body"} weight="regular" tone={off ? "secondary" : "default"} mono={!does}>
       <bdi>{does ?? name}</bdi>
     </Text>
   );

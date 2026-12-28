@@ -156,4 +156,15 @@ describe("a value in a column of its own", () => {
     render(<Tools />);
     expect(screen.getByText("Web search").parentElement).toHaveClass("flex-col");
   });
+
+  it("lets a sentence take two lines on a phone where it is asked to, and only there", () => {
+    const items = [{ id: "a", title: <span>A sentence people choose by</span> }];
+    const title = () => screen.getByText("A sentence people choose by").parentElement!;
+    const { unmount } = render(<Tools groups={undefined} items={items} wrapTitle />);
+    expect(title()).toHaveClass("truncate");
+    unmount();
+    phone();
+    render(<Tools groups={undefined} items={items} wrapTitle />);
+    expect(title()).not.toHaveClass("truncate");
+  });
 });

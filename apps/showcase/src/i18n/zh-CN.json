@@ -374,7 +374,7 @@
   "Select": "下拉选择",
   "Select only: fill the container.": "仅限 Select：占满容器。",
   "Whether a selected row is filled (on). Turn it off where most rows are ticked and the ticks say it already, as in a dialog that asks what to take; the row under the pointer keeps its fill.": "选中的行是否填充底色（默认开启）。如果大多数行都已勾选、勾选标记本身已说明状态，例如在询问要选用哪些内容的对话框中，请将其关闭；指针所在的行仍有底色。",
-  "Lets a title that is a `Text` with `lines={2}` take a second line on a phone, for sentences people choose by; a name stays on one.": "让作为 `Text` 且设置了 `lines={2}` 的标题在手机上可占用第二行，适合用户据以选择的句子；名称仍保持一行。",
+  "Lets a title that is a `Text` without `truncate` take a second line on a phone, for sentences people choose by; a name keeps `truncate` and stays on one.": "让作为 `Text` 且未设置 `truncate` 的标题在手机上可占用第二行，适合用户据以选择的句子；名称保留 `truncate`，仍为一行。",
   "With `selectable`, the checkbox takes the place of a row's `leading` while it is wanted, so the rows start where every other list's do instead of beside an empty column. On a touch screen, where it always stands, it is drawn instead of `leading`.": "与 `selectable` 一起使用时，复选框在需要时占据行的 `leading` 位置，因此各行的起点与其他列表一致，而不是旁边留出一列空白。在触摸屏上复选框始终显示，此时它取代 `leading`。",
   "Selection: checkboxes appear on hover, and on every row once something is selected.": "选择：悬停时出现复选框，选中任意项后每行都显示复选框。",
   "Send a prompt to all columns: responses stream in, reasoning first. Add Claude Haiku 5.5 to see a rate-limit error and Retry.": "向所有列发送提示词：响应以流式返回，推理在前。添加 Claude Haiku 5.5 可查看速率限制错误和“重试”。",

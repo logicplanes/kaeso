@@ -143,7 +143,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           ),
         ),
         col.custom(
-          { id: "tools", header: t("orgHome.mcp.tools", "Tools"), size: list.some((s) => s.tools.changed > 0) ? 200 : 80, priority: 2 },
+          { id: "tools", header: t("orgHome.mcp.tools", "Tools"), size: list.some((s) => s.tools.changed > 0) ? 168 : 80, priority: 2 },
           (s: McpServerView) => s.tools,
           (tools: McpServerView["tools"]) => (
             <span className="flex items-center gap-8">

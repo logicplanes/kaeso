@@ -36,7 +36,8 @@ export const docs = {
       onSelectedChange: "Called with the selected rows; rows then get checkboxes.",
       fillSelected:
         "Whether a selected row is filled (on). Turn it off where most rows are ticked and the ticks say it already, as in a dialog that asks what to take; the row under the pointer keeps its fill.",
-      wrapTitle: "Lets a title that is a `Text` with `lines={2}` take a second line on a phone, for sentences people choose by; a name stays on one.",
+      wrapTitle:
+        "Lets a title that is a `Text` without `truncate` take a second line on a phone, for sentences people choose by; a name keeps `truncate` and stays on one.",
       selectOnLeading:
         "With `selectable`, the checkbox takes the place of a row's `leading` while it is wanted, so the rows start where every other list's do instead of beside an empty column. On a touch screen, where it always stands, it is drawn instead of `leading`.",
       selectable: "Selection: checkboxes appear on hover, and on every row once something is selected.",
