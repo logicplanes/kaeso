@@ -244,7 +244,7 @@ test("custom providers: one is detected from its base URL and key, added with th
   await add.getByLabel("API key", { exact: true }).fill("lab-mock-key-000000000001");
   await add.getByRole("button", { name: "Detect settings" }).click();
   await expect(add.getByRole("heading", { name: "Check what Kaeso found" })).toBeVisible();
-  await expect(add.getByText(/^The server lists 7 models: gpt-5\.4-mini, /)).toBeVisible();
+  await expect(add.getByText(/^The server lists 9 models: gpt-5\.4-mini, /)).toBeVisible();
   await expect(add.getByRole("textbox", { name: "Base URL" })).toHaveValue("http://provider:8080/");
   await expect(add.getByRole("combobox", { name: "API format" })).toContainText("OpenAI Chat Completions");
   await expect(add.getByRole("combobox", { name: "Key" })).toContainText("Bearer token");

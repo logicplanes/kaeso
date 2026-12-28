@@ -140,8 +140,9 @@ async function record(browser, theme, out) {
   await click(nav.getByRole("link", { name: "Request logs" }), 250);
   await click(page.getByRole("button", { name: "Live", exact: true }), 150);
   await glide({ x: 1180, y: 740 });
-  await terminal(page, secret, pause);
-  await page.locator("[data-fresh]").first().waitFor({ timeout: 15_000 });
+  // Marked for a moment only, and that can be over before the terminal has written its answer.
+  const arrived = page.locator("[data-fresh]").first().waitFor({ timeout: 25_000 });
+  await Promise.all([arrived, terminal(page, secret, pause)]);
   await pause(HOLD_SECONDS * 1000);
 
   await page.screencast.stop();

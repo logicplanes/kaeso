@@ -640,14 +640,14 @@ const THREADS = [
     lines: (n) => [
       `${n[0]}: p95 on /checkout jumped to 4.2s around 13:10, anyone deploying?`,
       `${n[1]}: not us, last deploy was this morning`,
-      `${n[2]}: Kaeso shows Anthropic returning 529s, the sturdy alias is falling back to gpt-6-sol`,
+      `${n[2]}: Kaeso shows Anthropic returning 529s, the sturdy alias is falling back to gpt-6.2-sol`,
       `${n[0]}: that explains the slower replies, fallback adds ~1.5s`,
       `${n[1]}: should we switch the default to fast until it settles?`,
       `${n[2]}: no, errors stayed at zero thanks to the fallback. let's just watch it`,
       `${n[0]}: ok, back to normal since 13:55 👍`,
     ],
     summary:
-      "*Checkout latency spike (13:10–13:55)*\n• Cause: Anthropic was overloaded (529s); Kaeso's `sturdy` alias fell back to gpt-6-sol, adding ~1.5 s per reply.\n• Impact: slower replies, *no failed requests*.\n• Decision: no change to the alias; latency back to normal at 13:55.\n• Follow-up: none needed.",
+      "*Checkout latency spike (13:10–13:55)*\n• Cause: Anthropic was overloaded (529s); Kaeso's `sturdy` alias fell back to gpt-6.2-sol, adding ~1.5 s per reply.\n• Impact: slower replies, *no failed requests*.\n• Decision: no change to the alias; latency back to normal at 13:55.\n• Follow-up: none needed.",
   },
   {
     topic: "the autumn sale planning",

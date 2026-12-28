@@ -22,18 +22,18 @@ const PROJECTS = [
   {
     name: "Checkout assistant",
     share: 5,
-    openai: ["gpt-5.4-mini", "gpt-6-sol", "text-embedding-3-small", "gpt-image-2.6-flare", "gpt-transcribe"],
-    anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5"],
+    openai: ["gpt-6.1-terra", "gpt-6.2-sol", "text-embedding-3-small", "gpt-image-2.6-flare", "gpt-transcribe"],
+    anthropic: ["claude-haiku-5-5", "claude-sonnet-5-6"],
   },
   {
     name: "Support triage",
     share: 3,
-    openai: ["gpt-5.4-mini", "gpt-5.6-luna", "gpt-6-luna"],
-    anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-haiku-4-5"],
+    openai: ["gpt-6.1-terra", "gpt-6.2-sol", "gpt-6-luna"],
+    anthropic: ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-haiku-4-5"],
   },
-  { name: "Search ranking", share: 2, openai: ["text-embedding-3-large", "text-embedding-3-small", "gpt-5.6-luna"], anthropic: [] },
-  { name: "Research agent", share: 1.5, openai: ["gpt-6-sol", "gpt-5.6"], anthropic: ["claude-opus-5-5", "claude-haiku-5-5"] },
-  { name: "Internal tools", share: 0.6, openai: ["gpt-5.4-mini", "gpt-image-2.6-sunburst"], anthropic: ["claude-haiku-5-5"] },
+  { name: "Search ranking", share: 2, openai: ["text-embedding-3-large", "text-embedding-3-small", "gpt-6.1-terra"], anthropic: [] },
+  { name: "Research agent", share: 1.5, openai: ["gpt-6.2-sol", "gpt-6.1-terra"], anthropic: ["claude-opus-5-6", "claude-haiku-5-5"] },
+  { name: "Internal tools", share: 0.6, openai: ["gpt-6.1-terra", "gpt-image-2.6-sunburst"], anthropic: ["claude-haiku-5-5"] },
 ];
 const TICKETS = 5000;
 const QUESTIONS = 600;
@@ -147,11 +147,11 @@ async function buildOrg() {
   const checkout = `orgs/${org}/projects/${projects[0].id}`;
   const seeded = (id) => projects[0].models.find((m) => m.model_id === id);
   const step = (model, fallback = null) => ({ type: "model", model: model.id, fallback });
-  const [haiku, sonnet, mini, sol] = ["claude-haiku-5-5", "claude-sonnet-5-5", "gpt-5.4-mini", "gpt-6-sol"].map(seeded);
+  const [haiku, sonnet, terra, sol] = ["claude-haiku-5-5", "claude-sonnet-5-6", "gpt-6.1-terra", "gpt-6.2-sol"].map(seeded);
   if (haiku) await owner.post(`${checkout}/aliases`, { name: "fast", route: step(haiku) });
-  if (sonnet && sol && mini)
-    await owner.post(`${checkout}/aliases`, { name: "sturdy", route: step(sonnet, { ...step(sol, step(mini)), fall_back_on: ["unavailable", "limited"] }) });
-  if (haiku && sonnet && mini && sol)
+  if (sonnet && sol && terra)
+    await owner.post(`${checkout}/aliases`, { name: "sturdy", route: step(sonnet, { ...step(sol, step(terra)), fall_back_on: ["unavailable", "limited"] }) });
+  if (haiku && sonnet && terra && sol)
     await owner.post(`${checkout}/aliases`, {
       name: "support",
       route: {
@@ -166,8 +166,8 @@ async function buildOrg() {
           type: "split",
           by: "caller",
           branches: [
-            { weight: 80, step: step(haiku, step(mini)) },
-            { weight: 20, step: step(mini) },
+            { weight: 80, step: step(haiku, step(terra)) },
+            { weight: 20, step: step(terra) },
           ],
         },
       },
@@ -187,8 +187,8 @@ async function buildOrg() {
     });
 
   const triageModel = (id) => projects[1].models.find((m) => m.model_id === id);
-  const [luna, triageHaiku, triageSonnet] = ["gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5-5"].map(triageModel);
-  if (luna && triageHaiku && triageSonnet)
+  const [luna, triageHaiku, triageSonnet, triageSol] = ["gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5-6", "gpt-6.2-sol"].map(triageModel);
+  if (luna && triageHaiku && triageSonnet && triageSol)
     await owner.post(`orgs/${org}/projects/${projects[1].id}/aliases`, {
       name: "triage",
       route: {
@@ -201,7 +201,7 @@ async function buildOrg() {
             label: "complex",
             description: "Complaints, refunds and problems that need several steps or a look at the history.",
             min_probability: 60,
-            step: step(triageSonnet),
+            step: step(triageSol),
           },
         ],
         else: step(triageSonnet),
@@ -302,7 +302,7 @@ function conversations(keys) {
     if (t.draftable)
       jobs.push(() =>
         triage.messages.create({
-          model: "claude-sonnet-5-5",
+          model: "claude-sonnet-5-6",
           max_tokens: 600,
           system: cachedSystem(DRAFT_SYSTEM),
           messages: [{ role: "user", content: t.draft.user }],
@@ -335,8 +335,8 @@ async function routes(keys) {
   const ask = async (model, text, headers = {}) =>
     (await openai.chat.completions.create({ model, messages: [{ role: "user", content: `${text} [mock:tps=4000]` }] }, { headers })).model;
   const supportBranch = await ask("support", "Where is my parcel?");
-  await ask("sturdy", "Where is my parcel? [mock:fail=claude-sonnet-5-5 overloaded]");
-  await ask("support", "Where is my parcel? [mock:fail=claude-sonnet-5-5 overloaded]", { "x-plan": "enterprise" });
+  await ask("sturdy", "Where is my parcel? [mock:fail=claude-sonnet-5-6 overloaded]");
+  await ask("support", "Where is my parcel? [mock:fail=claude-sonnet-5-6 overloaded]", { "x-plan": "enterprise" });
   if (supportBranch === "claude-haiku-5-5") await ask("support", "Where is my parcel? [mock:fail=claude-haiku-5-5 overloaded]");
   return { supportBranch, sent: 3 + (supportBranch === "claude-haiku-5-5" ? 1 : 0) };
 }
@@ -374,8 +374,8 @@ async function failovers() {
     return (ms) => JSON.stringify(parsed.map((step, i) => (i === parsed.length - 1 ? { ...step, duration_ms: ms } : step)));
   };
   const found = {
-    sturdy: steps("sturdy", "claude-sonnet-5-5"),
-    "support-then": steps("support", "claude-sonnet-5-5"),
+    sturdy: steps("sturdy", "claude-sonnet-5-6"),
+    "support-then": steps("support", "claude-sonnet-5-6"),
     "support-else": steps("support", "claude-haiku-5-5"),
   };
   return Object.fromEntries(
@@ -559,13 +559,28 @@ async function media(keys) {
 // A few support requests through the triage alias after the history, so the request log shows the
 // labels its decision model gave, the decision requests and a request that took else.
 async function labels(keys) {
-  const { openai } = clients(keys.find((k) => k.name === "triage-bot"));
+  const { openai, anthropic } = clients(keys.find((k) => k.name === "triage-bot"));
   const ask = (text) => openai.chat.completions.create({ model: "triage", messages: [{ role: "user", content: `${text} [mock:tps=4000]` }] });
   await ask("Where is my parcel? It was due yesterday.");
   await ask("Can I change the delivery address of an order that has shipped?");
   await ask("My refund never arrived, the replacement was broken too, and the ticket was closed without an answer. [mock:choose=1]");
+  // Asked in Anthropic's format and answered by OpenAI, at the speed of a real reply.
+  const stream = await anthropic.messages.create({
+    model: "triage",
+    max_tokens: 600,
+    stream: true,
+    messages: [
+      {
+        role: "user",
+        content:
+          "I was charged twice, sent one parcel back and still have no refund for either. [mock:choose=1] [mock:delay=380] [mock:reasoning=48] [mock:gen=210] [mock:tps=75]",
+      },
+    ],
+  });
+  for await (const _ of stream);
+  // Last: the decision model rests after a failure, and the requests that follow take else.
   await ask("Is the blue jacket back in stock? [mock:fail=gpt-6-luna overloaded]");
-  return 4;
+  return 5;
 }
 
 async function lastUsed() {

@@ -12,7 +12,7 @@ An alias is the project's own name for a model, such as `fast`. Apps send it as 
 
 On the **Aliases** tab, choose **Create alias**. The route editor fills the page: name the alias, then pick a shape under **Start from** (one model, a fallback chain, a route by a header, long prompts to another model, an A/B test, the cheapest model, the fastest model, or requests sorted **By difficulty** or **By task**), or choose the first step's model and add fallbacks, conditions, splits, best steps and classify steps with **+** ([alias routes](../concepts/alias-routes.md)). A name has 1 to 200 characters, without spaces or `/`, and may not differ from another alias's only in case, `_` or `-` ([names as apps show them](#names-as-apps-show-them)). An alias wins over a model with the same name, and the list marks it **Shadows a model**.
 
-![The route editor for the alias sturdy: a start step, then Claude Sonnet 5.5 with two fallback models under it on dashed lines](images/alias-route.webp "The route editor: this alias tries one model, then falls back to two others in order.")
+![The route editor for the alias sturdy: a start step, then Claude Sonnet 5.6 with two fallback models under it on dashed lines](images/alias-route.webp "The route editor: this alias tries one model, then falls back to two others in order.")
 
 To start from an existing alias, choose **Duplicate** in its row's menu or in the route editor's header. The editor opens with its route, unsaved, under the first free name such as `fast-copy`; saving creates a second alias and leaves the first as it was.
 

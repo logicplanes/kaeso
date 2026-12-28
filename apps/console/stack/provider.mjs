@@ -76,8 +76,18 @@ const ERRORS = {
 };
 
 const MODELS = {
-  openai: ["gpt-6-sol", "gpt-6-luna", "gpt-5.6", "gpt-5.4-mini", "gpt-5.4-nano", "text-embedding-3-small", "text-embedding-3-large"],
-  anthropic: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-haiku-4-5"],
+  openai: [
+    "gpt-6.2-sol",
+    "gpt-6.1-terra",
+    "gpt-6-sol",
+    "gpt-6-luna",
+    "gpt-5.6",
+    "gpt-5.4-mini",
+    "gpt-5.4-nano",
+    "text-embedding-3-small",
+    "text-embedding-3-large",
+  ],
+  anthropic: ["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-haiku-4-5"],
   xai: ["grok-4.7", "grok-4.3", "grok-4.20-0309-reasoning", "grok-4.20-0309-non-reasoning"],
 };
 

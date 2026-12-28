@@ -16,7 +16,9 @@ const THEMES = ["light", "dark"] as const;
 const OWNER = { email: "owner@example.com", password: "correct horse battery staple" };
 const PROJECT = "Checkout assistant";
 const MEMBER = "Lin Park";
+const MODEL = "Claude Sonnet 5.6";
 const ALIAS = "sturdy";
+const ASKED = "triage";
 const SHARE = /^(Share|Teilen|分享)$/;
 const BROWSER_LOCALES: Record<Locale, string> = { en: "en-US", de: "de-DE", "zh-CN": "zh-CN" };
 
@@ -55,19 +57,22 @@ async function seeded(request: APIRequestContext): Promise<Seeded> {
   const base = `orgs/${org}/projects/${project}`;
   let logged: { project: string; request: string } | undefined;
   for (const p of home.projects) {
-    const logs = await call<List<{ id: string; has_content: boolean }>>(
+    // Asked through an alias, translated and streamed at a real reply's speed, so its route and its timing say something.
+    const logs = await call<List<{ id: string; has_content: boolean; stream: boolean; alias?: string | null }>>(
       "GET",
-      `orgs/${org}/projects/${p.id}/logs?limit=100&status=200&endpoint=chat/completions`,
+      `orgs/${org}/projects/${p.id}/logs?limit=100&status=200&min_duration_ms=1500&alias=${ASKED}`,
     );
-    const request = logs.data.find((l) => l.has_content)?.id;
+    const request = logs.data.find((l) => l.has_content && l.stream && l.alias === ASKED)?.id;
     if (request) logged = { project: p.id, request };
     if (logged) break;
   }
-  if (!logged) throw new Error("screenshots: no seeded request has its content logged");
+  if (!logged) throw new Error(`screenshots: no streamed request through ${ASKED} has its content logged`);
   const aliases = (await call<List<{ id: string; name: string }>>("GET", `${base}/aliases`)).data;
   const members = (await call<List<{ user: { id: string; name: string } }>>("GET", `orgs/${org}/members`)).data;
   const member = members.find((m) => m.user.name === MEMBER)?.user.id;
   if (!member) throw new Error(`screenshots: the seeded organization has no member named ${MEMBER}`);
+  // An organization starts with links for its members only; the shared page is one anybody opens.
+  await call("PUT", `orgs/${org}/security/shared-links`, { allow: "anyone", max_days: 90 });
   return { org, project, logged, alias: (aliases.find((a) => a.name === ALIAS) ?? aliases[0])?.id, member };
 }
 
@@ -100,7 +105,7 @@ const SHOTS: Shot[] = [
     async (page, s) => {
       const opened = [
         ["key", "checkout-web", "keys"],
-        ["model", "Claude Sonnet 4.5", "models"],
+        ["model", MODEL, "models"],
         ["member", MEMBER, "members"],
         ["service-account", "checkout-worker", "service-accounts"],
       ].map(([kind, label, page]) => ({ kind, id: label, label, href: project(s, `/${page}`) }));
@@ -147,7 +152,16 @@ const SHOTS: Shot[] = [
   {
     file: "console/images/shared-page",
     async take(page, s) {
-      const link = { kind: "analytics", project: s.project, title: "Checkout usage", days: 30, show_costs: true, metric: "cost", audience: "anyone" };
+      const link = {
+        kind: "analytics",
+        project: s.project,
+        title: "Checkout usage",
+        days: 30,
+        show_costs: true,
+        metric: "cost",
+        audience: "anyone",
+        expires_in_days: 30,
+      };
       const call = api(page.context().request);
       const made = await call<{ link: { id: string }; url: string }>("POST", `orgs/${s.org}/shared-links`, link);
       await page.setViewportSize({ ...VIEWPORT, height: 1400 });
@@ -193,6 +207,8 @@ async function capture(browser: Browser, locale: Locale, theme: Theme, only: str
     ([language, look]) => {
       localStorage.setItem("kaeso:locale", language);
       localStorage.setItem("kaeso:theme", look);
+      // What the pictures before this one opened would stand cut off at the sidebar's foot.
+      localStorage.removeItem("kaeso:recent");
       Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => ({ platform: "macOS" }) });
     },
     [locale, theme] as const,
