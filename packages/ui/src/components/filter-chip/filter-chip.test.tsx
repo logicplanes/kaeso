@@ -43,6 +43,13 @@ describe("FilterChip", () => {
     vi.restoreAllMocks();
   });
 
+  it("marks what the list is filtered by for paper, not the button that takes the filter away", () => {
+    render(
+      <FilterChip property="Status" operator="is" operators={["is", "is not"]} value="2xx" values={[{ value: "2xx", label: "2xx" }]} onRemove={() => {}} />,
+    );
+    expect(screen.getAllByRole("button").map((b) => b.hasAttribute("data-prints"))).toEqual([true, true, false]);
+  });
+
   it("opens its values when a filter is just added, and searches a long list", async () => {
     render(<FilterChip property="Model" operator="is" value="any" values={MODELS.map((m) => ({ value: m, label: m }))} defaultValuesOpen />);
     const search = await screen.findByRole("combobox", { name: "Search model values" });

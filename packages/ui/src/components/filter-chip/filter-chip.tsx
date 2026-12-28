@@ -105,7 +105,7 @@ const PART =
   "relative inline-flex h-28 min-w-0 cursor-pointer items-center gap-4 rounded-pill whitespace-nowrap material-ghost transition-control focus-ring-inset tap-target";
 const VALUE = "max-w-240 min-w-0 truncate font-medium";
 
-/** The part that opens the values. Where the value is cut off, the whole sentence is its tooltip. */
+/** The part that opens the values. Where the value is cut off, the whole sentence is its tooltip. On paper it says what the list shows. */
 const ValueButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { before: ReactNode; shown: ReactNode; none: boolean }>(
   function ValueButton({ before, shown, none, ...props }, ref) {
     const [cut, watch] = useCutOff();
@@ -116,7 +116,7 @@ const ValueButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButto
     );
     return (
       <Tooltip content={sentence} disabled={!cut}>
-        <button ref={ref} type="button" data-static="" {...props}>
+        <button ref={ref} type="button" data-static="" data-prints="" {...props}>
           {before}{" "}
           <span ref={watch} className={none ? "text-fg-secondary" : VALUE}>
             {shown}
@@ -247,7 +247,13 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
           <span className={cn("inline-flex shrink-0 items-center gap-4 whitespace-nowrap", start)}>{words}</span>{" "}
           <Menu>
             <Menu.Trigger>
-              <button type="button" data-static="" onKeyDown={onKeyDown} className={cn(PART, "shrink-0 px-4 text-fg-secondary hover:text-fg open:text-fg")}>
+              <button
+                type="button"
+                data-static=""
+                data-prints=""
+                onKeyDown={onKeyDown}
+                className={cn(PART, "shrink-0 px-4 text-fg-secondary hover:text-fg open:text-fg")}
+              >
                 {operator}
               </button>
             </Menu.Trigger>
