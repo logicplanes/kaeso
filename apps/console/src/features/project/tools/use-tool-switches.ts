@@ -1,4 +1,5 @@
-import { useMutationState } from "@tanstack/react-query";
+import { useCallback, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, data } from "~/api/client";
 import type { ProjectToolView } from "~/api/generated/types";
 import { projectToolViews } from "~/api/queries/invalidation";
@@ -13,6 +14,22 @@ interface Change {
   /** The server's name, when they are switched as its tools. */
   server?: string;
   undo?: boolean;
+}
+
+/** The servers whose tools are being switched, wherever on the page that began. React Query's own hook for it would load with every page. */
+function useBusyServers(mutationKey: readonly string[]): readonly string[] {
+  const cache = useQueryClient().getMutationCache();
+  const key = mutationKey.join(":");
+  // One text, so that nothing is drawn anew while it stays the same.
+  const busy = useSyncExternalStore(
+    useCallback((changed) => cache.subscribe(changed), [cache]),
+    () =>
+      cache
+        .findAll({ mutationKey: key.split(":"), status: "pending" })
+        .map((m) => (m.state.variables as Change | undefined)?.tools[0]?.server ?? "")
+        .join(" "),
+  );
+  return busy.split(" ");
 }
 
 /** Turns tools of a project on or off: one with its switch, or all of a server's at once, which can be taken back to what it was. */
@@ -53,9 +70,6 @@ export function useToolSwitches(org: string, project: string) {
       });
     },
   });
-  const busy = useMutationState({
-    filters: { mutationKey: key, status: "pending" },
-    select: (m) => (m.state.variables as Change | undefined)?.tools[0]?.server,
-  });
+  const busy = useBusyServers(key);
   return { ...change, busyServers: busy };
 }

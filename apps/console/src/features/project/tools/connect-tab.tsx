@@ -83,77 +83,80 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
   // One client with a logo beside one without looks as if a picture had failed to load.
   const showsLogos = CLIENTS.every(useHasClientLogo());
   return (
-    <div className="@container">
-      <Section
-        spacing="settings"
-        title={t("project.tools.address", "Portal address")}
-        description={t("project.tools.addressHint", "Clients add this address and sign in with a Kaeso account.")}
-      >
-        <SettingsGroup>
-          <SettingsRow
-            title={
-              <Text mono className="wrap-anywhere">
-                {url}
-              </Text>
-            }
-            control={<CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />}
-          />
-        </SettingsGroup>
-      </Section>
-      <Section
-        spacing="settings"
-        title={t("project.tools.addToClient", "Add to a client")}
-        description={t("project.tools.addToClientHint", "Each person signs in and allows the client in their browser.")}
-      >
-        <SettingsGroup>
-          {CLIENTS.map((c) => (
+    // The column of the project's Settings, which has the gutter within it.
+    <div className="mx-auto mt-8 w-full max-w-settings">
+      <div className="@container mx-gutter mb-24">
+        <Section
+          spacing="settings"
+          title={t("project.tools.address", "Portal address")}
+          description={t("project.tools.addressHint", "Clients add this address and sign in with a Kaeso account.")}
+        >
+          <SettingsGroup>
             <SettingsRow
-              key={c}
               title={
-                showsLogos ? (
-                  <span className="flex items-center gap-12">
-                    <ClientLogo client={c} />
-                    {clientName(c)}
-                  </span>
-                ) : (
-                  clientName(c)
-                )
+                <Text mono className="wrap-anywhere">
+                  {url}
+                </Text>
               }
+              control={<CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />}
+            />
+          </SettingsGroup>
+        </Section>
+        <Section
+          spacing="settings"
+          title={t("project.tools.addToClient", "Add to a client")}
+          description={t("project.tools.addToClientHint", "Each person signs in and allows the client in their browser.")}
+        >
+          <SettingsGroup>
+            {CLIENTS.map((c) => (
+              <SettingsRow
+                key={c}
+                title={
+                  showsLogos ? (
+                    <span className="flex items-center gap-12">
+                      <ClientLogo client={c} />
+                      {clientName(c)}
+                    </span>
+                  ) : (
+                    clientName(c)
+                  )
+                }
+                control={
+                  <Button
+                    size="sm"
+                    aria-label={t("account.connectClient", "Add to {client}", { client: clientName(c) })}
+                    onClick={() => {
+                      setShown(c);
+                      setClient(c);
+                    }}
+                  >
+                    {t("project.tools.addClient", "Add")}
+                  </Button>
+                }
+              />
+            ))}
+            <SettingsRow
+              title={t("project.tools.ownAgent", "Your own agent")}
+              description={t("project.tools.ownAgentHint", "Calls the portal with an API key that may use tools.")}
               control={
-                <Button
-                  size="sm"
-                  aria-label={t("account.connectClient", "Add to {client}", { client: clientName(c) })}
-                  onClick={() => {
-                    setShown(c);
-                    setClient(c);
-                  }}
-                >
-                  {t("project.tools.addClient", "Add")}
+                <Button size="sm" href={`/orgs/${org}/projects/${project}/keys?create=true`}>
+                  {t("project.tools.createKey", "Create an API key")}
                 </Button>
               }
             />
-          ))}
-          <SettingsRow
-            title={t("project.tools.ownAgent", "Your own agent")}
-            description={t("project.tools.ownAgentHint", "Calls the portal with an API key that may use tools.")}
-            control={
-              <Button size="sm" href={`/orgs/${org}/projects/${project}/keys?create=true`}>
-                {t("project.tools.createKey", "Create an API key")}
-              </Button>
-            }
-          />
-        </SettingsGroup>
-      </Section>
-      <ConnectedClients org={org} project={project} />
-      <Dialog
-        open={client !== null}
-        onOpenChange={(open) => !open && setClient(null)}
-        size={shown === "claude" ? "md" : "sm"}
-        title={t("project.tools.connectTitle", "Add this portal to {client}", { client: clientName(shown) })}
-        description={t("project.tools.connectLead", "The client asks you to sign in to Kaeso and to allow it.")}
-      >
-        <Steps client={shown} url={url} />
-      </Dialog>
+          </SettingsGroup>
+        </Section>
+        <ConnectedClients org={org} project={project} />
+        <Dialog
+          open={client !== null}
+          onOpenChange={(open) => !open && setClient(null)}
+          size={shown === "claude" ? "md" : "sm"}
+          title={t("project.tools.connectTitle", "Add this portal to {client}", { client: clientName(shown) })}
+          description={t("project.tools.connectLead", "The client asks you to sign in to Kaeso and to allow it.")}
+        >
+          <Steps client={shown} url={url} />
+        </Dialog>
+      </div>
     </div>
   );
 }

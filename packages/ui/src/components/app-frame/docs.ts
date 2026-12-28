@@ -24,7 +24,7 @@ export const docs = {
       "What a page shows under its header, scrolling in the panel. While it is scrolled, a hairline shows at the foot of the band right above it. Lists, tables, logs and dashboards stand in it; a settings page or a form takes `AppFrame.Settings`.",
     props: {
       padding:
-        "The room around the content: `none` for a list or table that brings its own (default), `list` for one right under a header, `page` for sections and charts, `cards` for an overview whose first card starts close under the header, `settings` for one element with groups of settings, in the column a settings page has.",
+        "The room around the content: `none` for a list or table that brings its own (default), `list` for one right under a header, `page` for sections and charts, `cards` for an overview whose first card starts close under the header.",
       top: "A bar over the content, such as a `Toolbar`. Beside a sidebar it stands still; without one it scrolls away with the content, as the header's tabs do.",
     },
   },

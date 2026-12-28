@@ -54,7 +54,6 @@ const TWO_LINES: Partial<Record<TextVariant, string>> = {
   caption: "min-h-32",
   small: "min-h-36",
   body: "min-h-40",
-  touch: "min-h-44",
   "body-lg": "min-h-44",
   "title-sm": "min-h-48",
   title: "min-h-52",
