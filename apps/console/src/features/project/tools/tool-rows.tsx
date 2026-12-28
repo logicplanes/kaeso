@@ -60,15 +60,16 @@ function AllOfServer({
   onSwitch: (tools: ProjectToolView[], enabled: boolean) => void;
 }) {
   const count = t("project.tools.onCount", "{on} of {total} on", { on: server.tools_on, total: server.tools });
+  // A tool that waits for review can be turned off like any other, but not on.
   const active = tools.filter((x) => x.state === "active");
-  if (!canManage || active.length === 0)
+  const on = tools.filter((x) => x.enabled);
+  if (!canManage || (active.length === 0 && on.length === 0))
     return (
       <Text variant="small" tone="secondary" tabular>
         {count}
       </Text>
     );
   const off = active.filter((x) => !x.enabled);
-  const on = active.filter((x) => x.enabled);
   return (
     // Its words end where the rows' switches do; the button's own room reaches past them.
     <span className="-me-8 flex shrink-0">
@@ -89,7 +90,7 @@ function AllOfServer({
             {some ? t("project.tools.shownOn", "Turn on the {count} shown", { count: active.length }) : t("project.tools.allOn", "Turn all on")}
           </Menu.Item>
           <Menu.Item disabled={on.length === 0} onClick={() => onSwitch(on, false)}>
-            {some ? t("project.tools.shownOff", "Turn off the {count} shown", { count: active.length }) : t("project.tools.allOff", "Turn all off")}
+            {some ? t("project.tools.shownOff", "Turn off the {count} shown", { count: tools.length }) : t("project.tools.allOff", "Turn all off")}
           </Menu.Item>
         </Menu.Content>
       </Menu>
@@ -212,10 +213,10 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
                 size={phone ? "md" : "sm"}
                 aria-label={t("project.tools.offer", "Offer {tool}", { tool: x.exposed_name })}
                 checked={x.enabled}
-                disabled={!canManage || x.state !== "active"}
+                disabled={!canManage || (x.state !== "active" && !x.enabled)}
                 {...(reason
                   ? { disabledReason: reason }
-                  : x.state !== "active"
+                  : x.state !== "active" && !x.enabled
                     ? { disabledReason: t("project.tools.waitsForReview", "Waits for review") }
                     : {})}
                 save={(enabled) => switches.mutateAsync({ tools: [x], enabled })}

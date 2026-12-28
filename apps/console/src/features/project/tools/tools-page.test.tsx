@@ -131,12 +131,23 @@ describe("Project › Tools", () => {
     expect(await rowOf("x__search")).toHaveTextContent(/^searchWaits for review0 calls in 7 days$/);
     expect(within(row).getByRole("switch")).not.toBeChecked();
     expect(await shownTools()).toEqual(["x__create_post", "x__get_me", "x__search"]);
-    await hoverReason(user, within(await rowOf("x__search")).getByRole("switch"), "Waits for review");
     await user.click(within(row).getByRole("switch"));
     expect(await notifications().findByText("x__create_post is on")).toBeInTheDocument();
     expect(requests("PATCH", PROJECT_TOOLS)[0]?.body).toEqual({ tools: [{ id: "tool_create_post", enabled: true }] });
     await user.click(within(await rowOf("x__get_me")).getByRole("switch"));
     expect(await notifications().findByText("x__get_me is off")).toBeInTheDocument();
+  });
+
+  it("lets a tool that waits for review be turned off, never on", async () => {
+    signedIn();
+    const heldOff = projectTool({ name: "held_off", state: "changed", enabled: false, offered: false });
+    tools({ list: [changed, heldOff] });
+    on("PATCH", PROJECT_TOOLS, page([]));
+    const { user } = await renderApp(projectPath("tools"));
+    await list();
+    await hoverReason(user, within(await rowOf("x__held_off")).getByRole("switch"), "Waits for review");
+    await user.click(within(await rowOf("x__search")).getByRole("switch"));
+    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[0]?.body).toEqual({ tools: [{ id: "tool_search", enabled: false }] }));
   });
 
   it("has no column of calls where request logs are off", async () => {
@@ -149,7 +160,7 @@ describe("Project › Tools", () => {
     expect(within(grid).queryByText(/calls in 7 days/)).not.toBeInTheDocument();
   });
 
-  it("turns every tool of a server on or off from its head, leaving held tools alone, and takes it back as it was", async () => {
+  it("turns every tool of a server on or off from its head, a held one only off, and takes it back as it was", async () => {
     signedIn();
     const third = projectTool({ name: "like_post", enabled: false, offered: false });
     tools({ list: [post, getMe, changed, third] });
@@ -172,7 +183,14 @@ describe("Project › Tools", () => {
     // Only what was switched goes back: the tool that was on before stays on.
     await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[1]?.body).toEqual(both(false)));
     await choose("Turn all off");
-    await waitFor(() => expect(requests("PATCH", PROJECT_TOOLS)[2]?.body).toEqual({ tools: [{ id: "tool_get_me", enabled: false }] }));
+    await waitFor(() =>
+      expect(requests("PATCH", PROJECT_TOOLS)[2]?.body).toEqual({
+        tools: [
+          { id: "tool_get_me", enabled: false },
+          { id: "tool_search", enabled: false },
+        ],
+      }),
+    );
   });
 
   it("speaks of the tools it shows while a filter hides some of a server's", async () => {

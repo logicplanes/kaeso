@@ -45,10 +45,10 @@ export function ToolBody({ org, project, tool }: { org: string; project: string;
               : t("project.tools.notOffered", "Nobody can call it now.")
           }
           checked={tool.enabled}
-          disabled={!canManage || tool.state !== "active"}
+          disabled={!canManage || (tool.state !== "active" && !tool.enabled)}
           {...(!canManage
             ? { disabledReason: needs("tools.manage") }
-            : tool.state !== "active"
+            : tool.state !== "active" && !tool.enabled
               ? { disabledReason: t("project.tools.waitsForReview", "Waits for review") }
               : {})}
           save={(enabled) => switches.mutateAsync({ tools: [tool], enabled })}
