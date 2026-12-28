@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import type { SsoGroups } from "~/api/generated/types";
-import { ORG, PROJECT, signedIn, withRights } from "~/test/fixtures";
+import { ORG, PROJECT, asAdmin, signedIn, withRights } from "~/test/fixtures";
 import { notifications, security, sso } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -138,6 +138,19 @@ describe("single sign-on groups", () => {
     await renderApp(PATH);
     expect(await screen.findByDisplayValue("x")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save group rules" })).not.toBeInTheDocument();
+  });
+
+  it("says why an admin can't give a role with rights they don't hold, and keeps one a rule gives already", async () => {
+    asAdmin();
+    on("GET", "orgs/:org/security", security({ sso: sso() }));
+    on("GET", GROUPS, groups({ rules: [{ group: "finance", role: "billing", projects: [{ project: PROJECT, role: "developer" }] }] }));
+    const { user } = await renderApp(PATH);
+    const role = await screen.findByRole("combobox", { name: "Role of rule 1" });
+    await waitFor(() => expect(role).toHaveTextContent("Billing"));
+    await user.click(role);
+    const billing = await screen.findByRole("option", { name: /^Billing/ });
+    expect(billing).toHaveAttribute("aria-disabled", "true");
+    expect(billing).toHaveTextContent("You can't give it: you don't hold Manage billing");
   });
 
   it("isn't shown without a connection", async () => {

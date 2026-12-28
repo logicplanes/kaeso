@@ -29,6 +29,7 @@ import { groupQuery, groupsKey } from "~/api/queries/groups";
 import { orgMembersQuery } from "~/api/queries/orgs";
 import { catalogueQuery } from "~/api/queries/models";
 import { orgProjectsQuery } from "~/api/queries/projects";
+import { useOrgGiver } from "~/auth/givers";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
@@ -39,6 +40,7 @@ import { common } from "~/i18n/common";
 import { catalogueModelOption, keepChosen } from "~/kaeso/model-options";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import { useModelPickerProviders } from "~/kaeso/providers";
+import { useCatalogue } from "~/kaeso/catalogue";
 import { roleOptions, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { groupMembersLabel, groupSourceLabel } from "./groups-panel";
@@ -220,6 +222,10 @@ const savedGrants = (group: GroupDetail): Draft => ({ role: group.grants.role ??
 
 function Grants({ org, group, locked, onEdited }: EditProps) {
   const roles = useRoles(org);
+  const cat = useCatalogue(org);
+  const giver = useOrgGiver(org);
+  // A role in a project comes from here only with rights its giver holds in every project, whichever it is.
+  const inProjects = { held: giver.everyProject ?? new Set<string>(), isOwner: giver.isOwner };
   const orgRoles = rolesOfScope(roles, "org").filter((r) => r.id !== "owner");
   const projectRoles = rolesOfScope(roles, "project");
   const projects = useQuery(orgProjectsQuery(org)).data ?? [];
@@ -256,7 +262,7 @@ function Grants({ org, group, locked, onEdited }: EditProps) {
           disabled={!!locked}
           value={draft.role ?? NO_ROLE}
           onValueChange={(v) => setDraft({ ...draft, role: v === NO_ROLE ? null : v })}
-          roles={[{ value: NO_ROLE, label: t("org.ssoGroups.noRole", "No organization role"), apart: true }, ...roleOptions(undefined, orgRoles, null)]}
+          roles={[{ value: NO_ROLE, label: t("org.ssoGroups.noRole", "No organization role"), apart: true }, ...roleOptions(cat, orgRoles, giver)]}
         />
         {rows.map((p, i) => (
           <div key={p.project} className="flex flex-wrap items-end gap-8">
@@ -275,7 +281,7 @@ function Grants({ org, group, locked, onEdited }: EditProps) {
               disabled={!!locked}
               value={p.role}
               onValueChange={(v) => setRow(i, { role: v })}
-              roles={roleOptions(undefined, projectRoles, null)}
+              roles={roleOptions(cat, projectRoles, inProjects)}
             />
             {!locked && (
               <Button

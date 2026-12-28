@@ -6,10 +6,12 @@ import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import type { GroupRule, GroupRuleProject, SsoGroups as SsoGroupsView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
+import { useOrgGiver } from "~/auth/givers";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+import { useCatalogue } from "~/kaeso/catalogue";
 import { roleOptions, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { CodeText } from "~/kaeso/code-text";
 import { refusal } from "~/kaeso/setting-controls";
@@ -58,6 +60,10 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
   const change = (part: Partial<GroupsDraft>) => setDraft({ claim, scopes, mode, rules, ...part });
   const setRules = (next: Rule[]) => change({ rules: next });
   const roles = useRoles(org);
+  const cat = useCatalogue(org);
+  const giver = useOrgGiver(org);
+  // A role in a project comes from here only with rights its giver holds in every project, whichever it is.
+  const inProjects = { held: giver.everyProject ?? new Set<string>(), isOwner: giver.isOwner };
   const orgRoles = rolesOfScope(roles, "org").filter((r) => r.id !== "owner");
   const projectRoles = rolesOfScope(roles, "project");
   const projects = useQuery(orgProjectsQuery(org)).data ?? [];
@@ -185,10 +191,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
                     disabled={!canManage}
                     value={rule.role ?? NO_ROLE}
                     onValueChange={(v) => edit(i, { ...rule, role: v === NO_ROLE ? null : v })}
-                    roles={[
-                      { value: NO_ROLE, label: t("org.ssoGroups.noRole", "No organization role"), apart: true },
-                      ...roleOptions(undefined, orgRoles, null),
-                    ]}
+                    roles={[{ value: NO_ROLE, label: t("org.ssoGroups.noRole", "No organization role"), apart: true }, ...roleOptions(cat, orgRoles, giver)]}
                   />
                   {canManage && (
                     <Button
@@ -228,7 +231,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
                         disabled={!canManage}
                         value={p.role}
                         onValueChange={(v) => editProject(i, rule, k, { role: v })}
-                        roles={roleOptions(undefined, projectRoles, null)}
+                        roles={roleOptions(cat, projectRoles, inProjects)}
                       />
                     </div>
                     {canManage && (
