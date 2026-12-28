@@ -111,6 +111,12 @@ describe("Waterfall", () => {
     expect(axisOf(container)).toEqual(["0 s", "5 s", "10 s"]);
   });
 
+  it.each([1, 3, 4, 5, 7])("ends the axis of a run of %i ms with the run", (ms) => {
+    const { container } = render(<Waterfall aria-label="By agent" rows={[{ id: "a", label: "A", start: T0, end: T0 + ms }]} />);
+    const places = [...container.querySelectorAll<HTMLElement>("span.absolute.inset-y-0")].map((tick) => tick.style.insetInlineStart);
+    expect(new Set(places).size).toBe(places.length);
+  });
+
   it("writes clock ticks in the time zone the app sets", () => {
     setFormatTimeZone("Asia/Tokyo");
     try {
@@ -205,6 +211,20 @@ describe("waterfallStep", () => {
 });
 
 describe("clockTicks", () => {
+  it("has both of the hours an autumn night has twice", () => {
+    const ticks = clockTicks(Date.parse("2026-10-25T00:30:00Z"), Date.parse("2026-10-25T01:30:00Z"), 900_000, wallClock("Europe/Berlin"));
+    expect(ticks.map(({ at }) => new Date(at).toISOString().slice(11, 16))).toEqual(["00:30", "00:45", "01:00", "01:15", "01:30"]);
+  });
+
+  it("begins a short axis on a whole step of a clock half an hour off", () => {
+    const ticks = clockTicks(Date.parse("2026-12-05T18:22:00Z"), Date.parse("2026-12-05T18:58:00Z"), 600_000, wallClock("Asia/Kolkata"));
+    expect(ticks.map(({ at, midnight }) => [new Date(at).toISOString().slice(11, 16), midnight])).toEqual([
+      ["18:30", true],
+      ["18:40", false],
+      ["18:50", false],
+    ]);
+  });
+
   it("leaves out an hour the clock skips and keeps the others whole", () => {
     const ticks = clockTicks(Date.parse("2026-03-28T23:00:00Z"), Date.parse("2026-03-29T03:00:00Z"), 3_600_000, wallClock("Europe/Berlin"));
     expect(ticks.map(({ at, midnight }) => [new Date(at).toISOString().slice(11, 16), midnight])).toEqual([

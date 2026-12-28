@@ -114,12 +114,19 @@ export function waterfallGuides(depths: readonly number[]): boolean[][] {
 
 /** The instants on whole steps of the wall clock, so the hours are round in every time zone, and which of them begin a day. */
 export function clockTicks(start: number, end: number, step: number, clock: WallClock): { at: number; midnight: boolean }[] {
-  const last = clock(new Date(end));
   const ticks: { at: number; midnight: boolean }[] = [];
+  const tick = (at: number, wall: number) => ticks.push({ at, midnight: wall % (24 * HOUR) === 0 });
+  // Clocks change by quarters of an hour at least, so shorter steps go from instant to instant, and an hour that comes twice has its steps twice.
+  if (step <= 15 * MINUTE) {
+    const wall = clock(new Date(start));
+    for (let at = start + Math.ceil(wall / step) * step - wall; at <= end; at += step) tick(at, clock(new Date(at)));
+    return ticks;
+  }
+  const last = clock(new Date(end));
   for (let wall = Math.ceil(clock(new Date(start)) / step) * step; wall <= last; wall += step) {
     const at = fromWall(wall, clock);
     // An hour skipped when clocks spring forward has no instant; it would land on the next tick.
-    if (clock(at) === wall) ticks.push({ at: at.getTime(), midnight: wall % (24 * HOUR) === 0 });
+    if (clock(at) === wall) tick(at.getTime(), wall);
   }
   return ticks;
 }
@@ -197,7 +204,7 @@ export const Waterfall = forwardRef<HTMLDivElement, WaterfallProps>(function Wat
   const ticks =
     scale === "clock"
       ? clockTicks(start, end, step, wallClock(zone)).map(({ at: ms, midnight }) => ({ ms, label: (midnight ? day : time)(new Date(ms)) }))
-      : Array.from({ length: Math.floor((end - start + 1) / step) + 1 }, (_, i) => ({ ms: start + i * step, label: offset(i * step) }));
+      : Array.from({ length: Math.floor((end - start + Math.min(1, step / 10)) / step) + 1 }, (_, i) => ({ ms: start + i * step, label: offset(i * step) }));
   const narrowed = rows.some((row) => row.id === selected);
   const guides = waterfallGuides(rows.map((r) => Math.max(0, r.depth ?? 0)));
   const took = (row: WaterfallRow) => Math.max(row.end - row.start, 0);
