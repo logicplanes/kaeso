@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -22,7 +22,7 @@ use kaeso_core::id::{
 };
 use kaeso_core::limits::{SessionKey, WorstCase};
 use kaeso_core::provider::AuthMethod;
-use kaeso_core::providers::ProviderRef;
+use kaeso_core::providers::{OrgProviders, ProviderRef};
 use kaeso_kpp::{
     DialectId, ErrorKind, ImageOperation, KppError, Reply, Request, RequestKind, StreamMode,
     TranscriptionOperation,
@@ -623,6 +623,8 @@ pub struct Failure {
     pub not_found_in_request: bool,
     // The provider refused an account's token, and another try can end differently.
     pub renewed: bool,
+    // The refused key is an account's sign-in, whose billing refusal is its plan's limit.
+    pub account: bool,
 }
 
 impl Failure {
@@ -635,6 +637,7 @@ impl Failure {
             dropped: false,
             not_found_in_request: false,
             renewed: false,
+            account: false,
         }
     }
 
@@ -1104,20 +1107,23 @@ pub(crate) fn upstream_error_from(e: &UpstreamError, provider: &ProviderRef) -> 
 
 fn refused_custom_key(err: &KppError, provider: &ProviderRef, keyless: bool) -> Option<KppError> {
     let id = provider.custom()?.id();
-    if !matches!(
-        err.kind,
-        ErrorKind::Authentication | ErrorKind::PermissionDenied | ErrorKind::Billing
-    ) {
-        return None;
-    }
-    let message = if keyless {
-        format!(
-            "The custom provider `{id}` asks for a key; an organization admin sets how it signs in under Providers."
-        )
-    } else {
-        format!(
+    let message = match (&err.kind, keyless) {
+        (ErrorKind::Authentication, false) => format!(
             "The custom provider `{id}` refused this project's key; ask an organization admin to check it under Providers."
-        )
+        ),
+        (ErrorKind::Authentication, true) => format!(
+            "The custom provider `{id}` asks for a key; an organization admin sets how it signs in under Providers."
+        ),
+        (ErrorKind::PermissionDenied, false) => format!(
+            "The custom provider `{id}` doesn't allow this request with this project's key, for example for this model, plan or region; ask an organization admin to check it under Providers."
+        ),
+        (ErrorKind::PermissionDenied, true) => format!(
+            "The custom provider `{id}` doesn't allow this request, for example for this model or without a key; an organization admin sets how it signs in under Providers."
+        ),
+        (ErrorKind::Billing, _) => format!(
+            "The custom provider `{id}` refused this request for billing or quota reasons; ask an organization admin to check the account there."
+        ),
+        _ => return None,
     };
     Some(error(ErrorKind::ProviderError, 502, message).with_retry(kaeso_kpp::Retry::Futile))
 }
@@ -2473,6 +2479,7 @@ async fn tries(
                     dropped: false,
                     not_found_in_request: false,
                     renewed: false,
+                    account: false,
                 }),
                 0,
             );
@@ -2767,9 +2774,17 @@ async fn attempt_pool(
         .map_or_else(|| rec.outcome().request_id.to_string(), |id| id.to_string());
     let drawn = crate::services::key_pool::order(&pool, &format!("{seed}:{provider}"));
     let now = state.clock.now();
+    let free = || is_free(state, &sh.models.providers, entry);
     let held = state
         .cooldowns
-        .held_keys(&state.valkey, caller.project_id, &drawn, now)
+        .held_keys(
+            &state.valkey,
+            caller.project_id,
+            &drawn,
+            entry.id,
+            now,
+            free,
+        )
         .await;
     let (ready, waiting): (Vec<_>, Vec<_>) = drawn.iter().zip(held).partition(|(_, h)| !h);
     let order: Vec<Uuid> = ready.into_iter().chain(waiting).map(|(k, _)| *k).collect();
@@ -2785,7 +2800,7 @@ async fn attempt_pool(
         keys += 1;
         match attempt_with(state, rec, sh, entry, app_req, at, Some(*key)).await {
             Err(f) => {
-                if !hold_pool_key(state, caller.project_id, *key, &f, now).await {
+                if !hold_pool_key(state, caller.project_id, *key, entry.id, &f, now, free).await {
                     return (Err(f), keys);
                 }
                 rec.attempt_failed(Instant::now());
@@ -2807,7 +2822,7 @@ async fn attempt_pool(
     }
     let tried = attempt_with(state, rec, sh, entry, app_req, at, Some(*last)).await;
     if let Err(f) = &tried {
-        hold_pool_key(state, caller.project_id, *last, f, now).await;
+        hold_pool_key(state, caller.project_id, *last, entry.id, f, now, free).await;
     }
     (tried, keys + 1)
 }
@@ -2840,19 +2855,57 @@ async fn attempt_with(
     in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await
 }
 
+/// Whether a model's prices are known to be 0, those the project set for it included.
+pub(super) fn is_free(state: &AppState, providers: &OrgProviders, entry: &Entry) -> bool {
+    crate::services::catalogue::effective(state, entry, providers)
+        .is_some_and(|eff| eff.fields.is_free())
+}
+
+// Which models of a request are free, each worked out once however often its route asks.
+struct FreeModels<'a> {
+    state: &'a AppState,
+    providers: &'a OrgProviders,
+    known: std::sync::Mutex<HashMap<Uuid, bool>>,
+}
+
+impl FreeModels<'_> {
+    fn is(&self, entry: &Entry) -> bool {
+        *self
+            .known
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .entry(entry.id)
+            .or_insert_with(|| is_free(self.state, self.providers, entry))
+    }
+}
+
+// Whether a provider refused because the account behind the key is out of credit or quota. The
+// plan limit of a signed-in account isn't that: it holds every model of the plan.
+fn out_of_credit(f: &Failure) -> bool {
+    !f.account
+        && matches!(f.stage, Stage::KeyRefused | Stage::Provider)
+        && f.logged().kind == ErrorKind::Billing
+}
+
 // Holds a key of a project's pool after a failure that is the key's own; returns whether it was.
+// A free model runs into limits of its own, so there the key waits only for that model.
 async fn hold_pool_key(
     state: &AppState,
     project: Uuid,
     key: Uuid,
+    model: Uuid,
     f: &Failure,
     now: time::OffsetDateTime,
+    free: impl FnOnce() -> bool,
 ) -> bool {
     let Some(hold) = crate::services::key_pool::gives_way(&f.stage, &f.err) else {
         return false;
     };
     if let Some(length) = hold {
         let said = f.logged();
+        let credit = out_of_credit(f);
+        let limited = matches!(f.stage, Stage::Provider) && said.kind == ErrorKind::RateLimited;
+        let only = ((credit || limited) && free()).then_some(model);
         let held = cooldowns::Held {
             until: now + length,
             reason: match classify(f) {
@@ -2863,10 +2916,11 @@ async fn hold_pool_key(
             error_kind: said.kind.as_str().to_owned(),
             error_message: said.message.clone(),
             backoff_ms: None,
+            credit,
         };
         state
             .cooldowns
-            .hold_key(&state.valkey, project, key, held, now)
+            .hold_key(&state.valkey, project, key, only, held, now)
             .await;
     }
     true
@@ -2968,6 +3022,7 @@ async fn attempt(
             dropped: false,
             not_found_in_request: false,
             renewed: false,
+            account: false,
         }
     };
     {
@@ -3551,6 +3606,7 @@ async fn attempt(
             dropped: false,
             not_found_in_request: false,
             renewed: false,
+            account: false,
         }
     };
     let cut_key = output_cap.as_ref().map(OutputCap::cache_key);
@@ -3813,6 +3869,7 @@ async fn attempt(
             dropped: false,
             not_found_in_request: false,
             renewed: false,
+            account: false,
         }
     };
     let billed = match plan.dialect {
@@ -4284,6 +4341,7 @@ async fn attempt(
                     }
                     let mut failure = fail(Stage::KeyRefused)(refused);
                     failure.provider_said = Some(said);
+                    failure.account = credential.method.is_account();
                     return Err(failure);
                 }
                 if let Some(conversation) = unbound
@@ -4421,7 +4479,9 @@ async fn attempt(
 // as the route does: unknown ones and ones the caller may not use are passed, a held one is
 // left by its exit for the reason it is held, and a held one without such an exit would be
 // tried, so the request stops there.
+#[allow(clippy::too_many_arguments)]
 fn reaches_ready(
+    free: &FreeModels<'_>,
     plan: &[route::Planned<'_>],
     from: usize,
     sh: &Shared<'_>,
@@ -4445,7 +4505,7 @@ fn reaches_ready(
             provider: &entry.provider,
             model: entry.id,
         };
-        match held.held(&at, now) {
+        match held.held(&at, now, || free.is(entry)) {
             None => return true,
             Some(h) => match p.next(h.reason) {
                 Some(to) if to > i => i = to,
@@ -4461,6 +4521,7 @@ pub(super) async fn hold(
     at: &cooldowns::Step<'_>,
     failure: &Failure,
     status: u16,
+    free: impl FnOnce() -> bool,
 ) -> Option<(cooldowns::Reach, cooldowns::Held)> {
     let cause = match failure.stage {
         Stage::Upstream => cooldowns::Cause::Unreachable,
@@ -4485,6 +4546,13 @@ pub(super) async fn hold(
         }
         _ => (length, None),
     };
+    let credit = out_of_credit(failure);
+    // A free model's own allowance says nothing about the provider's other models.
+    let reach = if credit && free() {
+        cooldowns::Reach::Model
+    } else {
+        reach
+    };
     let held = cooldowns::Held {
         until: now + length,
         reason,
@@ -4492,6 +4560,7 @@ pub(super) async fn hold(
         error_kind: said.kind.as_str().to_owned(),
         error_message: said.message.clone(),
         backoff_ms,
+        credit,
     };
     state
         .cooldowns
@@ -4725,6 +4794,11 @@ async fn route(
         o.chose.clear();
         o.sees_cost || o.source.from_console()
     };
+    let free_models = FreeModels {
+        state,
+        providers: &sh.models.providers,
+        known: std::sync::Mutex::default(),
+    };
     let mut failed: Vec<FellBack> = Vec::new();
     let mut walked: Vec<Walked> = pass
         .classified
@@ -4789,9 +4863,19 @@ async fn route(
             model: entry.id,
         };
         let now = state.clock.now();
-        if let Some(held) = held_steps.held(&at, now)
+        let free = || free_models.is(entry);
+        if let Some(held) = held_steps.held(&at, now, free)
             && let Some(to) = planned.next(held.reason)
-            && reaches_ready(&plan, to, sh, &access, &held_steps, caller.project_id, now)
+            && reaches_ready(
+                &free_models,
+                &plan,
+                to,
+                sh,
+                &access,
+                &held_steps,
+                caller.project_id,
+                now,
+            )
         {
             tracing::debug!(alias = %alias.name, %model, reason = held.reason.as_str(), "an alias step failed moments ago; skipping it");
             metrics::counter!(crate::metrics::ALIAS_FALLBACKS, "provider" => crate::metrics::provider_label(&entry.provider), "reason" => held.reason.as_str())
@@ -4832,7 +4916,7 @@ async fn route(
             Ok(done) => {
                 state
                     .cooldowns
-                    .release(&state.valkey, &at, &held_steps)
+                    .release(&state.valkey, &at, &held_steps, now, free)
                     .await;
                 walked.push(Walked {
                     path: planned.path.clone(),
@@ -4864,7 +4948,7 @@ async fn route(
             best: None,
             classified: None,
         });
-        if let Some((reach, held)) = hold(state, &at, &failure, status).await {
+        if let Some((reach, held)) = hold(state, &at, &failure, status, free).await {
             if failure.stage == Stage::PlanLimit && failure.err.retry_after.is_none() {
                 failure.err.retry_after = held_for(&held, state.clock.now());
             }

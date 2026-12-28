@@ -459,3 +459,60 @@ async fn the_projects_first_key_is_the_lowest_priority_then_the_one_assigned_fir
     in_order(&env, &first, &second).await;
     assert_eq!(picked().await, common::uuid(&first));
 }
+
+#[tokio::test]
+async fn a_free_models_limit_sets_a_key_aside_for_that_model_and_an_empty_one_still_serves_it() {
+    let (env, _, _) = pool().await;
+    let zero = json!({ "input_price": "0", "output_price": "0", "cache_read_price": "0" });
+    let added = env
+        .app
+        .post(
+            &format!("/orgs/{}/projects/{}/models", env.owner.org_id, env.project),
+            json!({ "provider": "openai", "model_id": "gpt-4.1-nano", "overrides": zero }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
+    let ask = async |model: &str, text: String| {
+        let r = call(
+            &env,
+            "/v1/chat/completions",
+            Some(&env.key),
+            false,
+            Some(chat(model, &text)),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{model} {text}: {}", r.text());
+        used(&env)
+    };
+    let mine = ask("gpt-4o", "Hi".into()).await;
+    let other = if mine == FIRST { SECOND } else { FIRST };
+    for limit in ["rate-limit-tokens-429", "insufficient-quota-429"] {
+        let failing = format!("Hi [mock:key-fail={mine} {limit}]");
+        assert_eq!(ask("gpt-4.1-nano", failing).await, other, "{limit}");
+        assert_eq!(ask("gpt-4.1-nano", "Hi".into()).await, other, "{limit}");
+        assert_eq!(
+            ask("gpt-4o", "Hi".into()).await,
+            mine,
+            "{limit}: the paid model keeps its key"
+        );
+        env.app.clock.advance(time::Duration::minutes(5));
+        assert_eq!(ask("gpt-4.1-nano", "Hi".into()).await, mine, "{limit}");
+    }
+    let empty = format!("Hi [mock:key-fail={mine} insufficient-quota-429]");
+    assert_eq!(ask("gpt-4o", empty).await, other);
+    assert_eq!(ask("gpt-4o", "Hi".into()).await, other, "the key is empty");
+    assert_eq!(
+        ask("gpt-4.1-nano", "Hi".into()).await,
+        mine,
+        "a free model needs no credit"
+    );
+    env.app.clock.advance(time::Duration::minutes(5));
+    let refused = format!("Hi [mock:key-fail={mine} invalid-api-key-401]");
+    assert_eq!(ask("gpt-4.1-nano", refused).await, other);
+    assert_eq!(
+        ask("gpt-4o", "Hi".into()).await,
+        other,
+        "a refused key is out for every model"
+    );
+}

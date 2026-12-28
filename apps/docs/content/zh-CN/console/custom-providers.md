@@ -28,7 +28,7 @@ Kaeso 使用不产生费用的请求来查找设置。它查询服务器的模�
 | 设置 | Kaeso 如何检测 |
 | --- | --- |
 | 密钥 | 模型列表接受的方式；Anthropic 形式的列表优先使用 `x-api-key`。没有密钥时为**不使用密钥**。 |
-| API 格式 | 列表的形式以及有响应的路径：`/v1/chat/completions`、`/v1/responses` 或 `/v1/messages`。提供 Chat Completions 的服务器会使用它，即使它也提供 Responses。 |
+| API 格式 | 列表的形式以及有响应的路径：`/v1/chat/completions`、`/v1/responses` 或 `/v1/messages`。提供 Chat Completions 的服务器会使用它，即使它也提供 Responses。以 Anthropic 形式列出模型的服务器使用 Messages。如果 Chat Completions 的路径有响应，且它的 OpenAI 形式列表在 `supported_endpoint_types` 中表明部分模型只接受 Chat Completions、没有模型只接受 Messages，则使用 Chat Completions。 |
 | 同时提供嵌入 | `/v1/embeddings` 是否有响应。 |
 | 支持 Token 计数 | 对于 Responses 和 Messages，`/v1/responses/input_tokens` 或 `/v1/messages/count_tokens` 是否有响应。 |
 | 服务器 | 仅限**其他服务器或代理**：模型列表给出的所有者，例如 `vllm` 或 `sglang`；`server` 响应头，例如 llama.cpp 的；或对软件自身端点发送的免费 GET 请求：Ollama 为 `/api/version`，Text Generation Inference 为 `/info`，LocalAI 为 `/version`。没有匹配时为**其他服务器或代理**。 |
@@ -45,6 +45,8 @@ Kaeso 会选择它检测到的格式。如需修改，请选择您的服务器�
 | vLLM、Ollama、LM Studio、TGI、SGLang 以及大多数 OpenAI 兼容服务器 | OpenAI Chat Completions |
 | 提供 OpenAI `POST /v1/responses` 的服务器或代理 | OpenAI Responses |
 | 提供 Anthropic `POST /v1/messages` 的服务器或代理 | Anthropic Messages |
+
+一个自定义服务商只有一种生成用的 API 格式，它的所有模型都以该格式调用。对于提供多种格式的网关，请为所需的每种格式各添加一次，使用相同的基础 URL 和密钥：例如一个用 Anthropic Messages 调用其 Claude 模型，另一个用 OpenAI Chat Completions 调用其余模型。
 
 - **同时提供嵌入。** 当服务器以 OpenAI 的格式响应 `POST /v1/embeddings` 时开启。它的嵌入模型随后为 `/v1/embeddings` 提供服务。
 - **支持 Token 计数。** 只有 Responses 和 Messages 提供 Token 计数端点，即 `/v1/responses/input_tokens` 和 `/v1/messages/count_tokens`。仅当您的服务器能响应该端点时才保持开启。否则 Kaeso 会以自己的估算回答其模型的计数请求（[Token 计数](../concepts/providers.md)）。

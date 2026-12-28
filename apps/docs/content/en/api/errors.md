@@ -467,6 +467,9 @@ A [custom provider](../console/custom-providers.md) gets messages that name it b
 | Its address isn't allowed | 502 | "The custom provider `…` is at an address this install does not allow; ask its operator." |
 | It refused the project's key | 502 | "The custom provider `…` refused this project's key; ask an organization admin to check it under Providers." |
 | It wants a key, but takes none in Kaeso | 502 | "The custom provider `…` asks for a key; an organization admin sets how it signs in under Providers." |
+| It doesn't allow the request with the project's key | 502 | "The custom provider `…` doesn't allow this request with this project's key, for example for this model, plan or region; ask an organization admin to check it under Providers." |
+| It doesn't allow the request, and takes no key in Kaeso | 502 | "The custom provider `…` doesn't allow this request, for example for this model or without a key; an organization admin sets how it signs in under Providers." |
+| The account there is out of credit or quota | 502 | "The custom provider `…` refused this request for billing or quota reasons; ask an organization admin to check the account there." |
 | Its reply isn't in its format | 502 | "The custom provider `…` answered in a form `…` cannot read; check its API format." |
 
 When the provider answers with an error in its format, your app gets that error as for any provider. The request log keeps what the provider said.
