@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { forwardRef, isValidElement, useId, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { SurfaceContent } from "../../utils/inset.js";
+import { PlateContent } from "../../utils/inset.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
@@ -29,7 +29,7 @@ export interface SettingsGroupProps {
 
 export const SettingsGroup = forwardRef<HTMLDivElement, SettingsGroupProps>(function SettingsGroup({ children, fields = "default", className, ...props }, ref) {
   return (
-    <SurfaceContent>
+    <PlateContent group>
       <div
         ref={ref}
         role="group"
@@ -40,7 +40,7 @@ export const SettingsGroup = forwardRef<HTMLDivElement, SettingsGroupProps>(func
       >
         {children}
       </div>
-    </SurfaceContent>
+    </PlateContent>
   );
 });
 SettingsGroup.displayName = "SettingsGroup";

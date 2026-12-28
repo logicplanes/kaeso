@@ -21,50 +21,44 @@ export function useInset(): boolean {
   return useContext(InsetContext);
 }
 
-const RaisedContext = createContext(false);
-
-const DialogContext = createContext(false);
+// 1: on a raised surface. 2: in a dialog.
+const RaisedContext = createContext(0);
 
 /** `dialog`: it is what a dialog holds, not a card on the page. */
 export function RaisedContent({ children, dialog = false }: { children: ReactNode; dialog?: boolean | undefined }) {
   return (
-    <RaisedContext.Provider value>
-      <DialogContext.Provider value={dialog}>
-        <PlateContent on={false}>{children}</PlateContent>
-      </DialogContext.Provider>
+    <RaisedContext.Provider value={dialog ? 2 : 1}>
+      <PlateContext.Provider value={0}>{children}</PlateContext.Provider>
     </RaisedContext.Provider>
   );
 }
 
 export function useInDialog(): boolean {
-  return useContext(DialogContext);
+  return useContext(RaisedContext) > 1;
 }
 
 export function useRaised(): boolean {
-  return useContext(RaisedContext);
+  return useContext(RaisedContext) > 0;
 }
 
-const SurfaceContext = createContext(false);
-
-/** A settings group: cards to choose from in it share its plate. A layer opened from there has none to share. */
-export function SurfaceContent({ children }: { children: ReactNode }) {
-  return <SurfaceContext.Provider value>{children}</SurfaceContext.Provider>;
-}
+// 1: on a soft fill. 2: in a settings group.
+const PlateContext = createContext(0);
 
 export function useGroupSurface(): boolean {
-  return useContext(SurfaceContext);
+  return useContext(PlateContext) > 1;
 }
 
-const PlateContext = createContext(false);
-
-/** What stands in here lies on a soft fill already, so code in it draws no second one. `on={false}`: a layer of its own, opened from there. */
-export function PlateContent({ children, on = true }: { children: ReactNode; on?: boolean | undefined }) {
-  const drawn = <PlateContext.Provider value={on}>{children}</PlateContext.Provider>;
-  return on ? drawn : <SurfaceContext.Provider value={false}>{drawn}</SurfaceContext.Provider>;
+/**
+ * What stands in here lies on a soft fill already, so code in it draws no second one. `on={false}`: a layer of its own, opened from there.
+ * `group`: it is a settings group, whose plate the cards to choose from in it share.
+ */
+export function PlateContent({ children, on = true, group }: { children: ReactNode; on?: boolean | undefined; group?: boolean | undefined }) {
+  const around = useContext(PlateContext);
+  return <PlateContext.Provider value={on ? around | (group ? 2 : 1) : 0}>{children}</PlateContext.Provider>;
 }
 
 export function useOnPlate(): boolean {
-  return useContext(PlateContext);
+  return useContext(PlateContext) % 2 === 1;
 }
 
 const GutterContext = createContext(false);
