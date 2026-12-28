@@ -270,7 +270,8 @@ describe("Tool calls in the request logs", () => {
     expect(screen.getByRole("button", { name: "Remove the MCP server filter" }).closest("div")).toHaveTextContent("GitHub");
   });
 
-  it("names a server it no longer knows by its id, and makes the list compact", async () => {
+  it("names a server it no longer knows by its id, and stands as close as the list of requests was left", async () => {
+    window.localStorage.setItem("kaeso:logs-density", "compact");
     signedIn();
     projectData({ members: [projectMember()] });
     calls([toolCall()]);
@@ -280,8 +281,9 @@ describe("Tool calls in the request logs", () => {
     expect(requests("GET", CALLS)[0]?.query.get("server")).toBe("mcp_gone");
     await user.click(screen.getByRole("button", { name: "Display options" }));
     const options = await screen.findByRole("dialog", { name: "Display options" });
-    await user.click(within(options).getByRole("radio", { name: "Compact" }));
     expect(within(options).getByRole("radio", { name: "Compact" })).toBeChecked();
+    await user.click(within(options).getByRole("radio", { name: "Comfortable" }));
+    expect(window.localStorage.getItem("kaeso:logs-density")).toBe("default");
   });
 
   it("opens a call by its id and steps through calls with j and k", async () => {

@@ -3,14 +3,15 @@ import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
 import { useControllable } from "../../utils/use-controllable.js";
 import { useField } from "../field/field.js";
-import { KAESO_RADIO_VARIANTS, Radio, RadioGroup } from "../radio/radio.js";
+import { CARD_ROWS } from "../radio/choice-row.js";
+import { Radio, RadioGroup } from "../radio/radio.js";
 import { Select } from "../select/select.js";
 import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_ROLE_PICKER_VARIANTS = {
   appearance: {
     list: {
-      classes: KAESO_RADIO_VARIANTS.variant.cards.classes,
+      classes: CARD_ROWS,
       description: "Every role as a row of one card, built-in then custom (default): where the role is the question",
     },
     select: { classes: "", description: "A field that opens the roles: forms, table rows and filters" },

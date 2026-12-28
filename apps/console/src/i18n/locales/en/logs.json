@@ -370,6 +370,8 @@
   "logs.range.week": "Last 7 days",
   "logs.reasoning.signedBytes": "{count} bytes of provider-signed data, not readable.",
   "logs.recentDetail": "{project}, {time}",
+  "logs.reset": "Reset",
+  "logs.resetColumns": "Reset the columns",
   "logs.role.assistant": "Assistant",
   "logs.role.developer": "Developer",
   "logs.role.system": "System",

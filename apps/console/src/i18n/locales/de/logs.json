@@ -33,6 +33,8 @@
   "logs.density": "Dichte",
   "logs.density.comfortable": "Komfortabel",
   "logs.density.compact": "Kompakt",
+  "logs.reset": "Zurücksetzen",
+  "logs.resetColumns": "Spalten zurücksetzen",
   "logs.emptyRange": "Keine Anfragen in diesem Zeitraum",
   "logs.emptyRangeHint": "Anfragen erscheinen hier, sobald Apps das Gateway mit den Schlüsseln dieses Projekts aufrufen.",
   "logs.export.csvHint": "Metadaten, für Tabellenkalkulationen.",

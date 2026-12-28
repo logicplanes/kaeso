@@ -53,7 +53,7 @@ import {
   usePartyFilters,
   useRowStepping,
   densityRow,
-  type Density,
+  useDensity,
   type FilterDef,
 } from "./toolbar";
 import { toolClientLabel } from "~/format/clients";
@@ -120,7 +120,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
   const sources = useSourceNames(org, project);
   const tools = useQuery(projectToolsQuery(org, project));
   const servers = useQuery(projectServersQuery(org, project));
-  const [density, setDensity] = useState<Density>("default");
+  const [density, setDensity] = useDensity();
   const scroller = useRef<HTMLDivElement | null>(null);
   const filters = toolCallFilters(search);
   const calls = useInfiniteQuery(toolCallsInfiniteQuery(org, project, filters));

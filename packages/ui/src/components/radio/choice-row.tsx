@@ -3,6 +3,8 @@ import { cn } from "../../utils/cn.js";
 import { KAESO_SETTINGS_VARIANTS } from "../settings/settings.js";
 
 export const PLATE = "rounded-group bg-raised shadow-xs";
+/** The rows of one card. By name, as a table that reads another table's classes keeps both in every bundle. */
+export const CARD_ROWS = `flex flex-col overflow-hidden ${PLATE}`;
 
 /** Around the rows of a group; within a settings group they share its plate. */
 export const choices = (cards: boolean, surface: boolean, plate: string) => (cards && surface ? "flex flex-col not-first:hairline-t" : plate);

@@ -5,14 +5,14 @@ import { cn } from "../../utils/cn.js";
 import { useControllable } from "../../utils/use-controllable.js";
 import { useField } from "../field/field.js";
 import { GroupSurface } from "../settings/settings.js";
-import { choiceRow, choices, choicesReason, PLATE } from "./choice-row.js";
+import { CARD_ROWS, choiceRow, choices, choicesReason } from "./choice-row.js";
 import { labelled } from "./labelled.js";
 
 export const KAESO_RADIO_VARIANTS = {
   variant: {
     default: { classes: "flex flex-col", description: "A list, each circle before its words (default)" },
     cards: {
-      classes: `flex flex-col overflow-hidden ${PLATE}`,
+      classes: CARD_ROWS,
       description: "Rows of one card with the circle at their end, for choices that need a sentence each",
     },
   },

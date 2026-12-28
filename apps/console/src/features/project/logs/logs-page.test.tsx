@@ -1250,7 +1250,7 @@ describe("LogsPage", () => {
     expect(listQueries().at(-1)).toMatchObject({ after: "cur_2" });
   });
 
-  it("remembers the chosen columns", async () => {
+  it("remembers the chosen columns and the density, and Reset brings the first columns back", async () => {
     signedIn();
     projectData();
     logsData({ rows: [logRow()] });
@@ -1272,6 +1272,16 @@ describe("LogsPage", () => {
 
     await user.click(within(options).getByRole("radio", { name: "Compact" }));
     expect(within(options).getByRole("radio", { name: "Compact" })).toBeChecked();
+    expect(window.localStorage.getItem("kaeso:logs-density")).toBe("compact");
+
+    await user.click(within(options).getByRole("button", { name: "Reset the columns" }));
+    expect(window.localStorage.getItem("kaeso:logs-columns")).toBeNull();
+    expect(within(options).getByRole("checkbox", { name: "Model" })).toBeChecked();
+    expect(within(options).getByRole("checkbox", { name: "Request id" })).not.toBeChecked();
+    expect(within(options).getByRole("radio", { name: "Compact" })).toBeChecked();
+    expect(within(options).queryByRole("button", { name: "Reset the columns" })).toBeNull();
+    // The button is gone, the keyboard stays in the options.
+    expect(options).toContainElement(document.activeElement as HTMLElement);
   });
 
   it("shows the provider's mark beside the model on a tablet and says which chosen columns don't fit", async () => {

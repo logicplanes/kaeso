@@ -37,7 +37,19 @@ import { ProjectHeader } from "~/shell/project-header";
 import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { useSourceNames } from "../sources/names";
-import { COLUMNS, columnLabel, drawnColumns, logColumns, logsLayout, providerInModel, storeColumns, storedColumns, type ColumnId } from "./columns";
+import {
+  COLUMNS,
+  columnLabel,
+  drawnColumns,
+  firstColumns,
+  hasFirstColumns,
+  logColumns,
+  logsLayout,
+  providerInModel,
+  storeColumns,
+  storedColumns,
+  type ColumnId,
+} from "./columns";
 import { cacheLabel, outcomeLabel } from "./export";
 import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
@@ -50,7 +62,7 @@ import { useGroupNames } from "./groups";
 import { KindSwitch } from "./tool-calls";
 import {
   ClientChoices,
-  type Density,
+  useDensity,
   densityRow,
   FilterToolbar,
   type FilterDef,
@@ -394,7 +406,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   const partyName = usePartyName(org, project);
   const sources = useSourceNames(org, project);
   const [columns, setColumns] = useState<ColumnId[]>(storedColumns);
-  const [density, setDensity] = useState<Density>("default");
+  const [density, setDensity] = useDensity();
   const [squeezed, setSqueezed] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
   const [copying, setCopying] = useState(false);
@@ -745,6 +757,13 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                     options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
                     hidden: squeezed,
                   }}
+                  footer={
+                    !hasFirstColumns(columns) && (
+                      <Button size="sm" aria-label={t("logs.resetColumns", "Reset the columns")} onClick={() => setColumns(firstColumns())}>
+                        {t("logs.reset", "Reset")}
+                      </Button>
+                    )
+                  }
                 />
               </>
             }

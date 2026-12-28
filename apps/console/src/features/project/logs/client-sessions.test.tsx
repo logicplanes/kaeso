@@ -1,4 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { Waterfall } from "@logicplanes/kaeso-ui";
+import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { projectData, projectPath } from "~/test/fixtures/project";
@@ -6,6 +8,7 @@ import { SESSION, clientGroup, logEntry, logRow, logsData } from "~/test/fixture
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { agentLabel, agentRows, promptRows, requestClassLabel, shortId, workspaceLabel } from "./client-sessions";
+import { startedText } from "./columns";
 
 const PROMPT = "0d6a9f6e-5b7f-4a0e-9a3c-6f1e2b8d4c21";
 const AGENT = "agent-7c2e";
@@ -189,6 +192,25 @@ describe("client sessions", () => {
     ]);
     expect(rows[0]?.start).toBe(Date.parse("2026-10-15T11:20:00Z"));
     expect(rows[0]?.end).toBe(Date.parse("2026-10-15T11:58:42Z"));
+  });
+
+  it("draws a prompt at the hour the list of requests gives it, also where the clock stands half an hour off", () => {
+    setFormatTimeZone("Asia/Kolkata");
+    try {
+      // 01:50 on the 28th in Kolkata, in a session that began at 23:10 the day before.
+      const [from, first, last] = ["2026-12-27T17:40:00Z", "2026-12-27T20:20:00Z", "2026-12-28T01:40:00Z"] as const;
+      const rows = promptRows([clientGroup({ id: PROMPT, first_at: first, ended_at: "2026-12-27T21:20:00Z" })], 1);
+      const { container } = render(<Waterfall aria-label="By prompt" scale="clock" rows={rows} from={Date.parse(from)} to={Date.parse(last)} />);
+      const place = (el: HTMLElement) => parseFloat(/[\d.]+(?=%)/.exec(el.style.insetInlineStart)![0]);
+      const hours = [...container.querySelectorAll<HTMLElement>("span.absolute.inset-y-0")].map((tick) => ({ at: place(tick), says: tick.textContent! }));
+      expect(hours.map((hour) => hour.says)).toEqual(["28 Dec", "02:00", "04:00", "06:00"]);
+      const [two, four] = [hours[1]!, hours[2]!];
+      const minutes = 120 + ((place(container.querySelector<HTMLElement>(".rounded-bar")!) - two.at) / (four.at - two.at)) * 120;
+      expect(Math.round(minutes)).toBe(110);
+      expect(startedText(first, false)).toBe("01:50:00");
+    } finally {
+      setFormatTimeZone(undefined);
+    }
   });
 
   it("marks a prompt or an agent as failed only where every request of it failed", () => {

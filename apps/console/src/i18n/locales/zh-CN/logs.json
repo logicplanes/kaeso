@@ -33,6 +33,8 @@
   "logs.density": "密度",
   "logs.density.comfortable": "宽松",
   "logs.density.compact": "紧凑",
+  "logs.reset": "重置",
+  "logs.resetColumns": "重置列",
   "logs.emptyRange": "此时间范围内没有请求",
   "logs.emptyRangeHint": "应用使用此项目的密钥调用网关后，请求会显示在这里。",
   "logs.export.csvHint": "元数据，适用于电子表格。",

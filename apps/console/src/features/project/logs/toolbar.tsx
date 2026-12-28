@@ -29,6 +29,7 @@ import { dayKey } from "~/format/zone";
 import { DAY_PRESETS, afterToday, pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
+import { readStored, writeStored } from "~/storage";
 import { holdsKey } from "~/format/key-secret";
 import { keyLabel, useKeysById, usePartyName } from "../keys/party";
 import { scrollParentOf } from "./live";
@@ -264,7 +265,20 @@ function AddFilter({
   );
 }
 
-export type Density = "default" | "compact";
+type Density = "default" | "compact";
+const DENSITY_KEY = "kaeso:logs-density";
+
+/** How close the rows of requests and tool calls stand, remembered as the columns are. */
+export function useDensity(): [Density, (next: Density) => void] {
+  const [density, setDensity] = useState<Density>(() => (readStored(DENSITY_KEY) === "compact" ? "compact" : "default"));
+  return [
+    density,
+    (next) => {
+      setDensity(next);
+      writeStored(DENSITY_KEY, next);
+    },
+  ];
+}
 
 export const densityRow = (density: Density, onChange: (density: Density) => void) => ({
   label: t("logs.density", "Density"),
