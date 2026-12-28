@@ -23,6 +23,9 @@ enum Body {
     Unknown(RawItem, Vec<RawItem>),
 }
 
+/// Fields of a stream that a later chunk gave another value, by their path in the extras.
+pub type Replaced = Vec<(String, RawJson)>;
+
 struct Slot {
     body: Body,
     unknown: Vec<RawItem>,
@@ -49,6 +52,7 @@ pub struct Assembler {
     characters: Option<u64>,
     tool_calls: u32,
     said: Option<Said>,
+    replaced: Option<Replaced>,
 }
 
 impl std::fmt::Debug for Assembler {
@@ -79,6 +83,8 @@ pub struct Assembled {
     /// What the reply said, when asked for with [`Assembler::fingerprinting`]: `Some(None)` for a
     /// reply without text or tool calls.
     pub said: Option<Option<u64>>,
+    /// The fields later chunks replaced, when asked for with [`Assembler::keeping_replaced`].
+    pub replaced: Replaced,
 }
 
 fn kept(origin: DialectId, value: &impl serde::Serialize) -> RawItem {
@@ -88,7 +94,8 @@ fn kept(origin: DialectId, value: &impl serde::Serialize) -> RawItem {
     )
 }
 
-fn merge(into: &mut Extras, from: &Extras) {
+// `replaced` takes the values another one takes the place of.
+fn merge(into: &mut Extras, from: &Extras, replaced: Option<&mut Replaced>) {
     if from.is_empty() {
         return;
     }
@@ -96,6 +103,13 @@ fn merge(into: &mut Extras, from: &Extras) {
         into.origin.clone_from(&from.origin);
     } else if into.origin != from.origin {
         return;
+    }
+    if let Some(replaced) = replaced {
+        for (path, value) in &from.fields {
+            if let Some(old) = into.fields.get(path).filter(|old| *old != value) {
+                replaced.push((path.clone(), old.clone()));
+            }
+        }
     }
     into.fields
         .extend(from.fields.iter().map(|(k, v)| (k.clone(), v.clone())));
@@ -188,7 +202,14 @@ impl Assembler {
             characters: None,
             tool_calls: 0,
             said: None,
+            replaced: None,
         }
+    }
+
+    /// Also keeps the fields later chunks replace, since the app gets them all.
+    pub fn keeping_replaced(mut self) -> Assembler {
+        self.replaced = Some(Replaced::new());
+        self
     }
 
     /// Also works out what the reply said, for an agent session's protection.
@@ -231,7 +252,7 @@ impl Assembler {
                 if let Some(u) = &s.usage {
                     self.usage = Some(u.clone());
                 }
-                merge(&mut self.extras, &s.extras);
+                merge(&mut self.extras, &s.extras, self.replaced.as_mut());
             }
             StreamEvent::BlockStart(s) => {
                 self.started = true;
@@ -240,7 +261,7 @@ impl Assembler {
                     unknown: Vec::new(),
                 };
                 if let Some(extras) = slot.body.extras() {
-                    merge(extras, &s.extras);
+                    merge(extras, &s.extras, None);
                 }
                 self.slots.insert(s.index, Box::new(slot));
             }
@@ -248,7 +269,7 @@ impl Assembler {
                 Some(slot) => {
                     slot.feed(&d.delta, self.origin);
                     if let Some(extras) = slot.body.extras() {
-                        merge(extras, &d.extras);
+                        merge(extras, &d.extras, self.replaced.as_mut());
                     }
                 }
                 None => self.unplaced.push(match &d.delta {
@@ -258,7 +279,7 @@ impl Assembler {
             },
             StreamEvent::BlockStop(s) => {
                 if let Some(extras) = self.slots.get_mut(&s.index).and_then(|s| s.body.extras()) {
-                    merge(extras, &s.extras);
+                    merge(extras, &s.extras, self.replaced.as_mut());
                 }
             }
             StreamEvent::ResponseDelta(d) => {
@@ -268,11 +289,11 @@ impl Assembler {
                 if let Some(u) = &d.usage {
                     self.usage = Some(u.clone());
                 }
-                merge(&mut self.extras, &d.extras);
+                merge(&mut self.extras, &d.extras, self.replaced.as_mut());
             }
             StreamEvent::ResponseStop(s) => {
                 self.complete = true;
-                merge(&mut self.extras, &s.extras);
+                merge(&mut self.extras, &s.extras, self.replaced.as_mut());
             }
             StreamEvent::Error(e) => self.error = Some(e.clone()),
             // An image stream has no start or stop event: it is whole once an image is finished.
@@ -345,6 +366,7 @@ impl Assembler {
             characters: self.characters,
             tool_calls: self.tool_calls,
             said: self.said.map(Said::finish),
+            replaced: self.replaced.unwrap_or_default(),
         }
     }
 }
@@ -452,6 +474,35 @@ mod tests {
             Block::Unknown(i) => i.raw.to_value().unwrap(),
             other => panic!("{other:?} is not unknown"),
         }
+    }
+
+    #[test]
+    fn a_field_a_later_chunk_replaces_is_kept_only_when_asked_for() {
+        let chat = DialectId::OpenAiChat;
+        let results = |title: &str| {
+            let mut d = kaeso_kpp::ResponseDelta::new(None, None);
+            d.extras = Extras::new(chat).with_field(
+                "search.results",
+                RawJson::from_serialize(&json!([{ "title": title }])).unwrap(),
+            );
+            StreamEvent::ResponseDelta(d)
+        };
+        let assembled = |mut a: Assembler| {
+            a.feed(&StreamEvent::ResponseStart(ResponseStart::new("c1", "m")));
+            for title in ["first", "first", "second"] {
+                a.feed(&results(title));
+            }
+            a.finish()
+        };
+        assert!(assembled(Assembler::new(chat)).replaced.is_empty());
+        let all = assembled(Assembler::new(chat).keeping_replaced());
+        assert_eq!(all.replaced.len(), 1);
+        assert_eq!(all.replaced[0].0, "search.results");
+        assert_eq!(all.replaced[0].1.get(), r#"[{"title":"first"}]"#);
+        assert_eq!(
+            all.response.unwrap().extras.fields["search.results"].get(),
+            r#"[{"title":"second"}]"#
+        );
     }
 
     #[test]

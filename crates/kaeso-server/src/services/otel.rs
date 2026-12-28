@@ -922,7 +922,7 @@ fn content(ingress: DialectId, body: Option<Bytes>, reply: Option<&Response>) ->
         .ok()
     });
     if let Some(kaeso_kpp::Request::Generate(r)) = request {
-        let system: Vec<Value> = r.system.iter().filter_map(part).collect();
+        let system: Vec<Value> = r.system.iter().flat_map(parts).collect();
         if !system.is_empty() {
             found.system = serde_json::to_string(&system).ok();
         }
@@ -932,7 +932,7 @@ fn content(ingress: DialectId, body: Option<Bytes>, reply: Option<&Response>) ->
         }
     }
     if let Some(r) = reply {
-        let parts: Vec<Value> = r.blocks.iter().filter_map(part).collect();
+        let parts: Vec<Value> = r.blocks.iter().flat_map(parts).collect();
         let output = json!([{
             "role": "assistant",
             "parts": parts,
@@ -944,7 +944,7 @@ fn content(ingress: DialectId, body: Option<Bytes>, reply: Option<&Response>) ->
 }
 
 fn message(m: &Message) -> Option<Value> {
-    let parts: Vec<Value> = m.blocks.iter().filter_map(part).collect();
+    let parts: Vec<Value> = m.blocks.iter().flat_map(parts).collect();
     if parts.is_empty() {
         return None;
     }
@@ -957,7 +957,19 @@ fn message(m: &Message) -> Option<Value> {
     Some(json!({ "role": role, "parts": parts }))
 }
 
-// A block as a message part; media is never exported, and an unknown block is left out.
+// An item kept as the app wrote it, such as Codex's messages between agents, has a text part for
+// each of its texts.
+fn parts(b: &Block) -> Vec<Value> {
+    match b {
+        Block::Unknown(item) => kaeso_codecs::raw_text::texts("", &item.raw)
+            .into_iter()
+            .map(|text| json!({ "type": "text", "content": text }))
+            .collect(),
+        _ => part(b).into_iter().collect(),
+    }
+}
+
+// A block as a message part; media is never exported.
 fn part(b: &Block) -> Option<Value> {
     Some(match b {
         Block::Text(t) => json!({ "type": "text", "content": t.text }),
@@ -1174,6 +1186,21 @@ mod tests {
         assert_eq!(
             otel("x-tenant=one, bad name=1").header_map().unwrap_err(),
             "has a pair, number 2, whose name is not a header name"
+        );
+    }
+
+    #[test]
+    fn content_holds_the_text_of_items_kept_as_written() {
+        let body = Bytes::from_static(
+            br#"{"model":"claude-haiku-4-5","input":[
+                {"type":"function_call_output","id":"fco_1","name":"goal_objective","namespace":"agent","output":"Fix the build"},
+                {"type":"item_reference","id":"ws_1"}
+            ]}"#,
+        );
+        let found = content(DialectId::OpenAiResponses, Some(body), None);
+        assert_eq!(
+            serde_json::from_str::<Value>(&found.input.unwrap()).unwrap(),
+            json!([{ "role": "user", "parts": [{ "type": "text", "content": "Fix the build" }] }])
         );
     }
 

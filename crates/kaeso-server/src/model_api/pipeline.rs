@@ -11,6 +11,7 @@ use futures::StreamExt;
 use kaeso_codecs::continuity::Unresolved;
 use kaeso_codecs::gemini::GeminiAction;
 use kaeso_codecs::{EgressCtx, EncodeCtx, HeaderList, dispatch};
+use kaeso_core::assembler::Replaced;
 use kaeso_core::catalogue::Entry;
 use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved, Via};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
@@ -2168,12 +2169,12 @@ async fn guard_reply(
     sh: &Shared<'_>,
     asked: &Request,
     reply: &mut Reply,
-    stream: bool,
+    held: Option<&Replaced>,
 ) -> Result<(), KppError> {
     let (Some(guards), Request::Generate(g), Reply::Generate(r)) = (sh.guards, asked, reply) else {
         return Ok(());
     };
-    if !guards.armed.checks_replies(stream) {
+    if !guards.armed.checks_replies(held.is_some()) {
         return Ok(());
     }
     let mut runs = std::mem::take(&mut rec.outcome().guardrails);
@@ -2183,7 +2184,7 @@ async fn guard_reply(
         &guards.ctx,
         g,
         r,
-        stream,
+        held,
         &mut runs,
     ))
     .await;
@@ -3587,7 +3588,7 @@ async fn attempt(
     rec.keep_in_cache = match cached {
         Consulted::Hit(stored) => {
             let mut stored = *stored;
-            in_box(|| guard_reply(state, rec, sh, &app_req, &mut stored.reply, false))
+            in_box(|| guard_reply(state, rec, sh, &app_req, &mut stored.reply, None))
                 .await
                 .map_err(fail(Stage::Guardrail))?;
             if let Some(g) = sh.guards {
@@ -3901,7 +3902,7 @@ async fn attempt(
             rec.replied = Some(Instant::now());
             let (mut reply, read) = reply;
             if let Err(e) =
-                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, false)).await
+                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, None)).await
             {
                 record_usage(rec, &reply, counter).await;
                 return Err(fail(Stage::Guardrail)(e));
@@ -4036,19 +4037,20 @@ async fn attempt(
                 })?;
                 let decoder =
                     dispatch::stream_decoder(plan.dialect, &ectx).map_err(fail(Stage::Reply))?;
-                let gathered = stream::gather(
-                    kaeso_upstream::ByteStream::replay(held.clone()),
-                    decoder,
-                    plan.dialect,
-                    max,
-                    output_cap.clone(),
-                )
-                .await;
-                // A stream that ends in an error or breaks off goes to the app as it came, and
-                // the app sees its end as without guardrails.
-                if let Ok((mut reply, _)) = gathered
-                    && let Err(e) =
-                        in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, true)).await
+                // A stream that ends in an error or breaks off goes to the app as it came once what
+                // it said until then passed, and the app sees its end as without guardrails.
+                let (said, dialect, cap) = (held.clone(), plan.dialect, output_cap.clone());
+                let reply = off_thread(said.iter().map(Bytes::len).sum(), move || {
+                    stream::said(&said, decoder, dialect, cap)
+                })
+                .await
+                .map_err(fail(Stage::Reply))?;
+                if let Some((reply, replaced)) = reply
+                    && let mut reply = Reply::Generate(reply)
+                    && let Err(e) = in_box(|| {
+                        guard_reply(state, rec, sh, &started_req, &mut reply, Some(&replaced))
+                    })
+                    .await
                 {
                     record_usage(rec, &reply, counter).await;
                     return Err(fail(Stage::Guardrail)(e));
@@ -4388,7 +4390,7 @@ async fn attempt(
                     .map_err(fail(Stage::Upstream))?;
             }
             if let Err(e) =
-                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, false)).await
+                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, None)).await
             {
                 record_usage(rec, &reply, counter).await;
                 return Err(fail(Stage::Guardrail)(e));

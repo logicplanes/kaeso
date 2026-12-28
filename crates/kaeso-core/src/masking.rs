@@ -445,7 +445,8 @@ struct Hit {
 }
 
 impl Scanner {
-    fn hits(&self, text: &str) -> Vec<Hit> {
+    // `read` are the parts of the text that were scanned already.
+    fn hits(&self, text: &str, read: &[(usize, usize)]) -> Vec<Hit> {
         let mut hits = Vec::new();
         for (i, f) in self.finders.iter().enumerate() {
             for caps in f.regex.captures_iter(text) {
@@ -461,6 +462,13 @@ impl Scanner {
                 }
             }
         }
+        hits.retain(|h| {
+            let after = read.partition_point(|(start, _)| *start <= h.start);
+            !after
+                .checked_sub(1)
+                .and_then(|i| read.get(i))
+                .is_some_and(|(_, end)| h.end <= *end)
+        });
         hits.sort_by(|a, b| {
             a.start
                 .cmp(&b.start)
@@ -582,17 +590,46 @@ impl Masker<'_> {
 
     /// Scans a text; returns it with masked values replaced, or `None` when nothing changes.
     pub fn text(&mut self, text: &str) -> Option<String> {
-        self.scan(text, false)
+        self.scan(text, false, &[])
     }
 
     /// Scans JSON text. A value masked outside a string, such as a card number written as a
     /// JSON number, gets its placeholder as a string, so the text stays JSON.
     pub fn json(&mut self, text: &str) -> Option<String> {
-        self.scan(text, true)
+        // A string with escapes is scanned as what it says: in `"to:\nada@example.com"` the `n`
+        // is no part of the address.
+        let mut out = String::new();
+        let mut read = Vec::new();
+        let (mut copied, mut at) = (0, 0);
+        while let Some((open, close)) = next_string(text.as_bytes(), at) {
+            at = close + 1;
+            let Some(quoted) = text.get(open..at).filter(|q| q.contains('\\')) else {
+                continue;
+            };
+            let said = kaeso_codecs::raw_text::decoded(quoted);
+            let masked = self.scan(&said, false, &[]);
+            out.push_str(text.get(copied..open).unwrap_or_default());
+            let start = out.len();
+            match masked {
+                Some(new) => {
+                    out.push_str(&serde_json::Value::from(new.as_str()).to_string());
+                    self.ambiguous.insert(new);
+                }
+                None => out.push_str(quoted),
+            }
+            read.push((start, out.len()));
+            copied = at;
+        }
+        if read.is_empty() {
+            return self.scan(text, true, &[]);
+        }
+        out.push_str(text.get(copied..).unwrap_or_default());
+        self.scan(&out, true, &read)
+            .or_else(|| (out != text).then_some(out))
     }
 
-    fn scan(&mut self, text: &str, json: bool) -> Option<String> {
-        let hits = self.scanner.hits(text);
+    fn scan(&mut self, text: &str, json: bool, read: &[(usize, usize)]) -> Option<String> {
+        let hits = self.scanner.hits(text, read);
         if hits.is_empty() {
             return None;
         }

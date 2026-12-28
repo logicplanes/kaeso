@@ -1,5 +1,8 @@
 pub mod contract;
 pub mod endpoints;
+#[cfg(test)]
+mod every_form;
+mod passed_on;
 pub mod rules;
 
 use std::sync::Arc;
@@ -8,6 +11,7 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
+use kaeso_core::assembler::Replaced;
 use kaeso_core::masking::Restorer;
 use kaeso_crypto::{CryptoError, ExposeSecret, SecretBox, SecretString};
 use kaeso_kpp::{ErrorKind, GenerateRequest, KppError, Request, Response};
@@ -651,23 +655,31 @@ pub async fn check_request(
     Ok(())
 }
 
-/// Runs a project's reply-phase guardrails in order on a reply. In a held stream a reply can't
-/// be rewritten, so a replacement there counts as a guardrail without a usable answer.
+/// Runs a project's reply-phase guardrails in order on a reply. `held` holds what later chunks of
+/// a held stream replaced; its reply can't be rewritten, so a replacement there counts as a
+/// guardrail without a usable answer.
 pub async fn check_reply(
     state: &AppState,
     armed: &Armed,
     ctx: &Context,
     g: &GenerateRequest,
     r: &mut Response,
-    stream: bool,
+    held: Option<&Replaced>,
     runs: &mut Vec<Run>,
 ) -> Result<(), KppError> {
     let id = format!("{}.reply", ctx.request_id);
-    for guardrail in armed.0.iter().filter(|x| x.reply && (!stream || x.hold)) {
+    for guardrail in armed
+        .0
+        .iter()
+        .filter(|x| x.reply && (held.is_none() || x.hold))
+    {
         let mut question = asked(ctx, &id, Phase::Reply, contract::conversation(g));
-        question.reply = Some(contract::reply(r));
+        question.reply = Some(match held {
+            Some(replaced) => contract::held_reply(r, replaced),
+            None => contract::reply(r),
+        });
         let step = check_one(state, guardrail, Phase::Reply, &question, runs, |with| {
-            !stream && contract::replace_reply(r, with).is_ok()
+            held.is_none() && contract::replace_reply(r, with).is_ok()
         })
         .await;
         if let Step::Stop(e) = step {

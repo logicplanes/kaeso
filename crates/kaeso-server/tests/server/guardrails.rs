@@ -620,6 +620,61 @@ async fn reply_guardrails_check_whole_replies_and_streams_only_when_they_hold_th
 }
 
 #[tokio::test]
+async fn a_held_stream_that_ends_in_an_error_is_checked_as_far_as_it_came() {
+    let env = env().await;
+    let g = MockGuardrail::start().await;
+    let (id, _) = guard(
+        &env,
+        "Replies",
+        &g.url("/check?block=never"),
+        json!({ "phases": ["reply"], "streams": "hold" }),
+    )
+    .await;
+    let mut body = messages(
+        "claude-haiku-4-5",
+        "Hi [mock:fixture=error-overloaded-mid-stream]",
+    );
+    body["stream"] = json!(true);
+    let passed = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(body.clone()),
+    )
+    .await;
+    env.app.state.in_flight.settled().await;
+    assert_eq!(passed.status, StatusCode::OK, "{}", passed.text());
+    assert!(passed.text().contains("event: error"), "{}", passed.text());
+    let said = g.seen().last().unwrap().body["reply"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(!said.is_empty(), "the guardrail read what came before");
+
+    let word = said.split_whitespace().next().unwrap();
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/{id}", guardrails_path(&env)),
+            Some(json!({ "url": g.url(&format!("/check?block={word}")) })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let blocked = call(&env, "/v1/messages", Some(&env.key), true, Some(body)).await;
+    env.app.state.in_flight.settled().await;
+    assert_eq!(
+        blocked.status,
+        StatusCode::BAD_REQUEST,
+        "{}",
+        blocked.text()
+    );
+    assert!(!blocked.text().contains(&said), "{}", blocked.text());
+}
+
+#[tokio::test]
 async fn a_held_stream_that_passes_reaches_the_app_whole() {
     let env = env().await;
     let g = MockGuardrail::start().await;
@@ -996,6 +1051,49 @@ async fn a_project_admin_sees_the_project_guardrails_but_cannot_change_them() {
         )
         .await;
     assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn a_codex_goal_is_checked_and_rewritten_like_any_prompt() {
+    let env = env().await;
+    let words = MockGuardrail::start().await;
+    guard(&env, "Words", &words.url("/check"), json!({})).await;
+    let ask = |goal: &str| {
+        json!({
+            "model": "claude-haiku-4-5",
+            "input": [
+                { "type": "function_call_output", "id": "fco_1", "name": "goal_objective", "namespace": "agent", "output": goal },
+                { "role": "user", "content": "Go on." },
+            ],
+        })
+    };
+    let passed = call(
+        &env,
+        "/v1/responses",
+        Some(&env.key),
+        false,
+        Some(ask("Fix the build")),
+    )
+    .await;
+    assert_eq!(passed.status, StatusCode::OK, "{}", passed.text());
+    assert_eq!(
+        words.seen().last().unwrap().body["messages"][0],
+        json!({ "role": "user", "content": [{ "type": "text", "text": "Fix the build" }] })
+    );
+    let rewritten = call(
+        &env,
+        "/v1/responses",
+        Some(&env.key),
+        false,
+        Some(ask("Find my secret")),
+    )
+    .await;
+    assert_eq!(rewritten.status, StatusCode::OK, "{}", rewritten.text());
+    let sent = String::from_utf8_lossy(&env.mock.last().unwrap().body).into_owned();
+    assert!(
+        sent.contains("<external_goal_objective>Find my [REDACTED]</external_goal_objective>"),
+        "{sent}"
+    );
 }
 
 #[tokio::test]

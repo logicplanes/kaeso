@@ -6,6 +6,7 @@ use kaeso_kpp::{
 use serde::{Deserialize, Serialize};
 
 use super::contract::{self, Misshapen, Part, Said};
+use super::passed_on;
 
 /// What a checked request asks a model for, as a guardrail is told.
 #[derive(
@@ -93,6 +94,9 @@ impl Endpoint {
 }
 
 fn carries_text(req: &Request) -> bool {
+    if !passed_on::beside_texts(req).is_empty() {
+        return true;
+    }
     match req {
         Request::Embed(r) => r.input.iter().any(|i| matches!(i, EmbedInput::Text(_))),
         Request::Image(r) => r.prompt.is_some() || r.negative_prompt.is_some(),
@@ -240,7 +244,7 @@ pub fn decision(r: &DecideRequest) -> Vec<Said> {
         DecisionInput::Json(raw) => vec![said("user", vec![json(raw)])],
         DecisionInput::Messages(messages) => messages
             .iter()
-            .map(|m| said(role(m.role), m.blocks.iter().map(contract::part).collect()))
+            .map(|m| said(role(m.role), contract::parts(&m.blocks)))
             .collect(),
         _ => vec![said("user", vec![Part::Other {}])],
     };
@@ -249,7 +253,7 @@ pub fn decision(r: &DecideRequest) -> Vec<Said> {
         match &q.instructions {
             Some(Instructions::Text(t)) => parts.push(text(t)),
             Some(Instructions::Json(raw)) => parts.push(json(raw)),
-            Some(Instructions::Blocks(blocks)) => parts.extend(blocks.iter().map(contract::part)),
+            Some(Instructions::Blocks(blocks)) => parts.extend(contract::parts(blocks)),
             _ => {}
         }
         match &q.kind {
@@ -396,30 +400,48 @@ pub fn replace_speech(r: &mut SpeechRequest, with: &[Said]) -> Result<(), Missha
     write(speech_slots(r), with)
 }
 
-/// The text parts of any request guardrails check.
+/// The text parts of any request guardrails check; the text in fields Kaeso doesn't know comes as
+/// a last `user` message.
 pub fn conversation(req: &Request) -> Vec<Said> {
-    match req {
-        Request::Generate(g) | Request::CountTokens(g) => contract::conversation(g),
+    let mut out = match req {
+        Request::Generate(g) | Request::CountTokens(g) => return contract::conversation(g),
         Request::Embed(r) => embedding(r),
         Request::Rerank(r) => rerank(r),
         Request::Decide(r) => decision(r),
         Request::Image(r) => image(r),
         Request::Video(r) => video(r),
         Request::Speech(r) => speech(r),
-        _ => Vec::new(),
+        _ => return Vec::new(),
+    };
+    let texts = passed_on::beside_texts(req);
+    if !texts.is_empty() {
+        out.push(said("user", texts.iter().map(|t| text(t)).collect()));
     }
+    out
 }
 
 /// Applies a `replace` to any request guardrails check: the messages must match what Kaeso
 /// sent, message by message and part by part.
 pub fn replace_request(req: &mut Request, with: &[Said]) -> Result<(), Misshapen> {
-    match req {
-        Request::Generate(g) | Request::CountTokens(g) => {
-            let mut rewritten = g.clone();
-            contract::replace_request(&mut rewritten, with)?;
-            *g = rewritten;
-            Ok(())
+    if let Request::Generate(g) | Request::CountTokens(g) = req {
+        let mut rewritten = g.clone();
+        contract::replace_request(&mut rewritten, with)?;
+        *g = rewritten;
+        return Ok(());
+    }
+    let mut rewritten = req.clone();
+    let mut with = with;
+    if !passed_on::beside_texts(req).is_empty() {
+        let (last, typed) = with.split_last().ok_or(Misshapen)?;
+        if last.role != "user" {
+            return Err(Misshapen);
         }
+        contract::write_texts(&last.content, |visit| {
+            passed_on::rewrite_beside(&mut rewritten, visit)
+        })?;
+        with = typed;
+    }
+    match &mut rewritten {
         Request::Embed(r) => replace_embedding(r, with),
         Request::Rerank(r) => replace_rerank(r, with),
         Request::Decide(r) => replace_decision(r, with),
@@ -427,7 +449,9 @@ pub fn replace_request(req: &mut Request, with: &[Said]) -> Result<(), Misshapen
         Request::Video(r) => replace_video(r, with),
         Request::Speech(r) => replace_speech(r, with),
         _ => Err(Misshapen),
-    }
+    }?;
+    *req = rewritten;
+    Ok(())
 }
 
 // The slots of a request other than a conversation, for the built-in rules.
@@ -458,11 +482,8 @@ fn write(mut groups: Vec<Group<'_>>, with: &[Said]) -> Result<(), Misshapen> {
             for slot in &mut g.slots {
                 match slot {
                     Slot::Blocks(blocks) => {
-                        let own: Vec<&Part> = parts.by_ref().take(blocks.len()).collect();
-                        if own.len() != blocks.len() {
-                            return Err(Misshapen);
-                        }
-                        let own: Vec<Part> = own.into_iter().cloned().collect();
+                        let count = blocks.iter().map(contract::part_count).sum();
+                        let own: Vec<Part> = parts.by_ref().take(count).cloned().collect();
                         if pass {
                             contract::write_all(blocks, &own)?;
                         } else {
