@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { open } from "./support";
+import { stands } from "../../../packages/ui/test/stands";
 
 /** What a colour variable is where the element stands, as the browser writes it. */
 const colour = (el: Locator, name: string) =>
@@ -126,4 +127,36 @@ test("an empty state's words break inside their room, and a list in a card says 
   const card = light.getByRole("grid", { name: "Webhooks" });
   expect((await card.boundingBox())!.height).toBeLessThan(72);
   await expect(card).toContainText("No webhooks yet");
+});
+
+test("on paper a page is light and whole, whatever theme is chosen", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await open(page, "/components/checkbox");
+  await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+  const text = () => page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).color);
+  const onScreen = await text();
+  await page.emulateMedia({ media: "print", colorScheme: "dark" });
+  const onPaper = await text();
+  expect(onPaper).not.toBe(onScreen);
+  await page.emulateMedia({ media: "screen", colorScheme: "light" });
+  await page.evaluate(() => delete document.documentElement.dataset.theme);
+  expect(await text()).toBe(onPaper);
+
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("button", { name: "Copy page" })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "On this page" })).toHaveCount(0);
+  // Nothing scrolls in a box of its own, where paper would show the first screen only.
+  expect(await page.locator("#k-panel").evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > 2 * innerHeight)).toBe(true);
+  const box = page.getByRole("checkbox", { checked: true }).first().locator(".choice-mark");
+  expect(await box.evaluate((el) => getComputedStyle(el).getPropertyValue("print-color-adjust"))).toBe("exact");
+});
+
+test("a sheet that is a part of the page leaves the page on paper", async ({ page }) => {
+  await open(page, "/components/sheet");
+  await page.getByRole("button", { name: "Open request" }).click();
+  await stands(page.getByRole("dialog", { name: "POST /v1/messages" }));
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("#k-panel")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });

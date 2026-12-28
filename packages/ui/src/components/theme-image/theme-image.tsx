@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import { cn } from "../../utils/cn.js";
+import { lightToo } from "../../utils/light-too.js";
 
 export const KAESO_THEME_IMAGE_VARIANTS = {
   theme: {
@@ -34,7 +35,13 @@ export const ThemeImage = forwardRef<HTMLSpanElement, ThemeImageProps>(function 
   return (
     <span ref={ref} className={cn("block max-w-full", className)}>
       <img src={light} {...shared} className={cn("h-auto max-w-full", KAESO_THEME_IMAGE_VARIANTS.theme.light.classes)} />
-      <img src={dark} {...shared} className={cn("h-auto max-w-full", KAESO_THEME_IMAGE_VARIANTS.theme.dark.classes)} />
+      <img
+        ref={lightToo}
+        onLoad={(e) => lightToo(e.currentTarget)}
+        src={dark}
+        {...shared}
+        className={cn("h-auto max-w-full", KAESO_THEME_IMAGE_VARIANTS.theme.dark.classes)}
+      />
     </span>
   );
 });

@@ -120,7 +120,7 @@ export const Sankey = forwardRef<
       <ChartFrame label={ariaLabel} height={height} table={table} state={{ ...state, empty }}>
         <div ref={box} role="group" aria-label={ariaLabel} {...keys.props} className="absolute inset-0 rounded-cell focus-ring">
           {layout && (
-            <svg width={size.width} height={height} role="presentation" className="block">
+            <svg width={size.width} height={height} viewBox={`0 0 ${size.width} ${height}`} role="presentation" className="block">
               <defs>
                 {(layout.graph.links as L[]).map((l, i) => (
                   <linearGradient key={i} id={`${gid}-${i}`} gradientUnits="userSpaceOnUse" x1={(l.source as N).x1} x2={(l.target as N).x0}>

@@ -393,7 +393,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
       >
         <div ref={box} role="group" aria-label={ariaLabel} {...keys.props} className={cn("absolute inset-0 rounded-cell focus-ring", CHART_TOUCH)}>
           {size.width > 0 && (
-            <svg width={size.width} height={height} className="block overflow-visible" role="presentation">
+            <svg width={size.width} height={height} viewBox={`0 0 ${size.width} ${height}`} className="block overflow-visible" role="presentation">
               <defs>
                 <clipPath id={`${gid}-plot`}>
                   <rect x={-M.left - 4} y={-4} width={w + M.left + 8} height={h + 8} />

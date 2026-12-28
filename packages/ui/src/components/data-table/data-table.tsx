@@ -28,6 +28,7 @@ import { Text } from "../text/text.js";
 import { TruncatedText } from "../text/truncated.js";
 import { STATUS_TONE_TEXT, type StatusTone } from "../../utils/tone.js";
 import { scrollParent } from "../../hooks/scroll-parent.js";
+import { usePrinting } from "../../hooks/use-printing.js";
 import { useScrollMargin } from "../../hooks/use-scroll-margin.js";
 import { useStickyTop } from "../../hooks/use-sticky-top.js";
 import { useUiText } from "../../i18n/context.js";
@@ -308,8 +309,18 @@ function DataTableInner<T>(
   const cols = leaf.filter((c) => !hidden.has(c.id));
   const trackMin = (c: (typeof cols)[number]) =>
     c.columnDef.meta?.grow ? (tight ? growMin({ size: c.getSize(), minWidth: c.columnDef.meta.minWidth }) : c.getSize()) : c.getSize();
-  const template = cols.map((c) => (c.columnDef.meta?.grow ? `minmax(${trackMin(c)}px, 1fr)` : `${c.getSize()}px`)).join(" ");
-  const gridStyle: CSSProperties = { gridTemplateColumns: template, minWidth: cols.reduce((a, c) => a + trackMin(c), 0) };
+  const printing = usePrinting();
+  // Nobody scrolls to the last column on paper: the cells stand 12px closer there, and the columns that grow give way first.
+  const template = cols
+    .map((c) =>
+      c.columnDef.meta?.grow
+        ? `minmax(${printing ? Math.min(trackMin(c), DATA_TABLE_GROW_MIN) : trackMin(c)}px, 1fr)`
+        : printing
+          ? `minmax(0, ${c.getSize() - 12}px)`
+          : `${c.getSize()}px`,
+    )
+    .join(" ");
+  const gridStyle: CSSProperties = { gridTemplateColumns: template, minWidth: printing ? 0 : cols.reduce((a, c) => a + trackMin(c), 0) };
   const pinEnd = overflow && cols.length > 1 && !cols[cols.length - 1]?.columnDef.meta?.grow;
 
   const rows = table.getRowModel().rows;
@@ -341,7 +352,11 @@ function DataTableInner<T>(
   });
 
   const cellPad = (i: number) =>
-    cn("flex min-w-0 items-center px-12", i === 0 && (inset ? "pl-20" : "max-sm:pl-16"), i === cols.length - 1 && (inset ? "pr-20" : "max-sm:pr-16"));
+    cn(
+      "flex min-w-0 items-center px-12 print:px-6",
+      i === 0 && (inset ? "pl-20" : "max-sm:pl-16"),
+      i === cols.length - 1 && (inset ? "pr-20" : "max-sm:pr-16"),
+    );
   const onRaised = inset || raised;
   // In a card the last row ends on the card's own edge.
   const rule = (last: boolean) => (inset ? !last && "row-rule-pinned" : "row-rule");
@@ -818,7 +833,7 @@ function DataTableInner<T>(
                 </GutterContent>
               </div>
             </div>
-          ) : virtual ? (
+          ) : virtual && !printing ? (
             <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
               {virtualizer.getVirtualItems().map((v) => renderRow(rows[v.index]!, v.index, Math.round(v.start - scrollMargin)))}
             </div>
