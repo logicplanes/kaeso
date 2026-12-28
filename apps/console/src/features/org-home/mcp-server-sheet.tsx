@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -45,7 +45,7 @@ import { useMcpSignIn } from "~/kaeso/mcp-sign-in";
 import { CopyToolName, DestructiveBadge, isDestructive, ServerMark, ToolLead, ToolName, ToolServer, ToolTitle } from "~/kaeso/tool-facts";
 import { ToolDefinition } from "~/kaeso/tool-definition";
 import { nameParts, whatItDoes } from "~/kaeso/tool-text";
-import { newAddresses } from "~/kaeso/addresses";
+import { SEARCHED, newAddresses, textsOf } from "~/kaeso/addresses";
 import { valueHasUnseen, valueWithUnseen, withUnseen } from "~/kaeso/unseen";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
@@ -551,23 +551,12 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
     { id: "output", title: t("orgHome.mcp.part.output", "Output schema"), before: pretty(before.outputSchema), after: pretty(after.outputSchema), json: true },
     { id: "hints", title: t("orgHome.mcp.part.hints", "Hints"), before: pretty(before.annotations), after: pretty(after.annotations), json: true },
   ].filter((p) => p.before !== p.after);
-  const all = (d: Definition) => [written(d.title), written(d.description), pretty(d.inputSchema), pretty(d.outputSchema), pretty(d.annotations)].join("\n");
-  const named = newAddresses(all(before), all(after));
   return (
     <div className="flex flex-col gap-24">
       <Banner tone="warning" title={t("orgHome.mcp.heldBecause", "{server} changed this tool", { server: server.name })}>
         {t("orgHome.mcp.heldBecauseHint", "Projects stop offering it until someone approves the change.")}
       </Banner>
-      {named.length > 0 && (
-        <Banner
-          tone="warning"
-          title={t("orgHome.mcp.newAddresses", "It names {count, plural, one {an address} other {addresses}} it didn't name before", { count: named.length })}
-        >
-          <Text mono variant="small" className="wrap-anywhere">
-            {named.slice(0, ADDRESSES).join(" · ")}
-          </Text>
-        </Banner>
-      )}
+      <NewAddresses before={before} after={after} />
       {hides && (
         <Banner tone="danger" title={t("orgHome.mcp.unseen", "Its definition has characters nobody can see")}>
           {t("orgHome.mcp.unseenHint", "A model reads them all the same; they are written out here as [U+…].")}
@@ -601,6 +590,47 @@ function ReviewBody({ org, server, tool }: { org: string; server: McpServerView;
         />
       </Collapsible>
     </div>
+  );
+}
+
+/** Points out the addresses a change brings in: the first few at once, the others behind a button that says how many they are. */
+function NewAddresses({ before, after }: { before: Definition; after: Definition }) {
+  const [open, setOpen] = useState(false);
+  const { named, long } = useMemo(() => {
+    const text = (d: Definition) => textsOf(valueWithUnseen([d.title, d.description, d.inputSchema, d.outputSchema, d.annotations]));
+    const now = text(after);
+    return { named: newAddresses(text(before), now), long: now.length > SEARCHED };
+  }, [before, after]);
+  const more = named.length - ADDRESSES;
+  return (
+    <>
+      {named.length > 0 && (
+        <Banner
+          tone="warning"
+          title={t("orgHome.mcp.newAddresses", "It names {count, plural, one {an address} other {addresses}} it didn't name before", { count: named.length })}
+        >
+          <ul className="flex flex-col">
+            {named.slice(0, open ? undefined : ADDRESSES).map((address) => (
+              <li key={address}>
+                <Text mono variant="small" className="wrap-anywhere">
+                  <bdi>{address}</bdi>
+                </Text>
+              </li>
+            ))}
+          </ul>
+          {more > 0 && (
+            <Button variant="link" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? t("kaeso.share.fewer", "Show fewer") : t("orgHome.mcp.moreAddresses", "and {count} more", { count: more })}
+            </Button>
+          )}
+        </Banner>
+      )}
+      {long && (
+        <Banner tone="info">
+          {t("orgHome.mcp.longDefinition", "Its definition is too long to search all of it for addresses; look through the rest yourself before you approve.")}
+        </Banner>
+      )}
+    </>
   );
 }
 

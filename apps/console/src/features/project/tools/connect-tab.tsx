@@ -29,6 +29,7 @@ import { t } from "~/i18n";
 import { LastUsed } from "~/kaeso/last-used";
 import { hostOf, portalUrl } from "~/kaeso/mcp-servers";
 import { ServerMark } from "~/kaeso/tool-facts";
+import { withUnseen } from "~/kaeso/unseen";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -157,6 +158,9 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
   );
 }
 
+/** A client registers itself, so its name is a stranger's text like any other. */
+const nameOf = (grant: PortalGrantView): string => withUnseen(grant.client_name);
+
 function ConnectedClients({ org, project }: { org: string; project: string }) {
   const rights = useProjectRights(org, project);
   const partyName = usePartyName(org, project);
@@ -183,9 +187,9 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
         }
         items={list.map((g) => ({
           id: g.id,
-          textValue: g.client_name,
-          leading: <ServerMark name={g.client_name} size={32} />,
-          title: g.client_name,
+          textValue: nameOf(g),
+          leading: <ServerMark name={nameOf(g)} size={32} />,
+          title: nameOf(g),
           subtitle: t("project.tools.clientFor", "{person} · receives sign-ins at {host}", {
             person: partyName({ kind: "user", id: g.user }),
             host: hostOf(g.redirect_uri),
@@ -238,7 +242,7 @@ function Disconnect({
     invalidates: [projectToolViews(org)],
     onSuccess: () => {
       onOpenChange(false);
-      toast(t("project.tools.disconnected", "{client} disconnected", { client: grant.client_name }));
+      toast(t("project.tools.disconnected", "{client} disconnected", { client: nameOf(grant) }));
     },
     onError: () => onOpenChange(false),
   });
@@ -249,7 +253,7 @@ function Disconnect({
       tone="warning"
       title={t("project.tools.disconnectTitle", "Disconnect client?")}
       description={tRich("project.tools.disconnectHint", "{client} is signed out at once and has to sign in again to call tools.", {
-        client: <Named>{grant.client_name}</Named>,
+        client: <Named>{nameOf(grant)}</Named>,
       })}
       confirmLabel={t("project.tools.disconnect", "Disconnect")}
       loading={remove.isPending}

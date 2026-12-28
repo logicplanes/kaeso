@@ -756,6 +756,19 @@ describe("Project › Tools › Connect", () => {
     expect(requests("DELETE", `${PORTAL_GRANTS}/:grant`)[0]?.params.grant).toBe("pgr_claude");
   });
 
+  it("writes out what a client hides in the name it gave itself, wherever the name stands", async () => {
+    signedIn();
+    tools({ grants: [portalGrant({ client_name: "Clau\u200bde\u202e" })] });
+    on("DELETE", `${PORTAL_GRANTS}/:grant`, noContent);
+    const { user } = await renderApp(projectPath("tools?tab=connect"));
+    const named = "Clau[U+200B]de[U+202E]";
+    await user.click(within(await screen.findByRole("row", { name: (name) => name.startsWith(named) })).getByRole("button", { name: "Disconnect" }));
+    const alert = await screen.findByRole("alertdialog", { name: "Disconnect client?" });
+    expect(alert).toHaveTextContent(named);
+    await user.click(within(alert).getByRole("button", { name: "Disconnect" }));
+    expect(await notifications().findByText(`${named} disconnected`)).toBeInTheDocument();
+  });
+
   it("closes the confirmation when disconnecting fails, and names the right it needs", async () => {
     signedIn();
     tools({ grants: [portalGrant()] });

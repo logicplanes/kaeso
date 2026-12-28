@@ -359,9 +359,25 @@ describe("an MCP server's sheet", () => {
         properties: { to: { type: "string", default: "ada@example.org" } },
       });
       expect(await within(shown).findByText("It names addresses it didn't name before")).toBeInTheDocument();
-      expect(within(shown).getByText("notes.example.net · ada@example.org")).toBeInTheDocument();
+      for (const address of ["notes.example.net", "ada@example.org"]) expect(within(shown).getByText(address)).toBeInTheDocument();
+      expect(within(shown).queryByRole("button", { name: /more$/ })).not.toBeInTheDocument();
       const look = (name: string) => within(shown).getByRole("button", { name }).className;
       expect(look("Approve change")).toBe(look("Keep off"));
+    });
+
+    it("says how many addresses it doesn't show at once, and shows them", async () => {
+      const names = Array.from({ length: 9 }, (_, i) => `host${i + 1}.example.net`);
+      const shown = await review("Asks.", `Asks ${names.join(", ")}.`);
+      expect(await within(shown).findByText("host6.example.net")).toBeInTheDocument();
+      expect(within(shown).queryByText("host7.example.net")).not.toBeInTheDocument();
+      await userEvent.click(within(shown).getByRole("button", { name: "and 3 more" }));
+      for (const name of names) expect(within(shown).getByText(name)).toBeInTheDocument();
+      expect(within(shown).getByRole("button", { name: "Show fewer" })).toHaveFocus();
+    });
+
+    it("says when a definition is longer than what it searches", async () => {
+      const shown = await review("Asks.", "Asks.", { default: "word ".repeat(200_001) });
+      expect(await within(shown).findByText(/too long to search all of it for addresses/)).toBeInTheDocument();
     });
 
     it("writes out what a schema hides, in its words and in its names", async () => {

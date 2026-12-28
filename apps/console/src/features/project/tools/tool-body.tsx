@@ -13,7 +13,7 @@ import { ToolDefinition } from "~/kaeso/tool-definition";
 import { ToolLead } from "~/kaeso/tool-facts";
 import { useToolSwitches } from "./use-tool-switches";
 
-export function ToolBody({ org, project, tool }: { org: string; project: string; tool: ProjectToolView; onClose: () => void }) {
+export function ToolBody({ org, project, tool }: { org: string; project: string; tool: ProjectToolView }) {
   const orgRights = useOrgRights(org);
   const canManage = useProjectRights(org, project).has("tools.manage");
   const needs = useNeedsRight(org, project);

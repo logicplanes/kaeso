@@ -36,7 +36,7 @@ The sheet lists the server's tool changes, newest first, each with what became o
 
 ## Review a changed tool
 
-When a server that doesn't auto-approve changes a tool, the sheet shows how many tools wait, and lists them first, each with **Review**. The review shows what changed in the title, description, input and output schema and hints, with the approved and the current definition's hash under **Fingerprints**. It names every address the change brings in, always shows the whole description, also when only something else changed, and writes out characters nobody can see, such as `[U+202E]`, since a model reads them too.
+When a server that doesn't auto-approve changes a tool, the sheet shows how many tools wait, and lists them first, each with **Review**. The review shows what changed in the title, description, input and output schema and hints, with the approved and the current definition's hash under **Fingerprints**. It points out addresses the change brings in, always shows the whole description, also when only something else changed, and writes out characters nobody can see, such as `[U+202E]`, since a model reads them too.
 
 - **Approve change** approves the definition you reviewed. Projects that have the tool on offer it again.
 - **Keep off** keeps the tool held and turns it off in every project.

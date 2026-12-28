@@ -1,13 +1,16 @@
+import type { ComponentProps, ComponentType } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Empty, Sheet, Skeleton, icons } from "@logicplanes/kaeso-ui";
 import { projectToolsQuery } from "~/api/queries/tools";
 import { t } from "~/i18n";
 import { CopyToolName, ToolName, ToolServer } from "~/kaeso/tool-facts";
 import { onPress } from "~/shell/on-press";
+import type { ToolBody as Body } from "./tool-body";
 
 export const ToolBody = onPress(
   () => import("./tool-body"),
-  (m) => m.ToolBody,
+  // `onClose` is for this wrapper alone: it closes the sheet when the code can't be fetched.
+  (m): ComponentType<ComponentProps<typeof Body> & { onClose: () => void }> => m.ToolBody,
   () => <Skeleton announce shape="fields" />,
 );
 
