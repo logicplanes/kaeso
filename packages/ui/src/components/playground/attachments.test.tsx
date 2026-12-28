@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { useState } from "react";
+import { useState, type DragEvent } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Attachments, type Attachment } from "./attachments.js";
@@ -163,6 +163,38 @@ describe("Composer's files by keyboard and beside the box", () => {
     expect(screen.getByText("Attached: c.pdf")).toBeInTheDocument();
     for (const name of ["a.pdf", "b.pdf", "c.pdf"]) await userEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
     expect(screen.queryByText(/^Attached/)).toBeNull();
+  });
+
+  it("with dropAnywhere takes files dropped anywhere on the page once, but for a part of it that takes them itself", () => {
+    const onAttach = vi.fn();
+    const own = vi.fn((e: DragEvent) => e.preventDefault());
+    const { unmount } = render(
+      <>
+        <p>The conversation</p>
+        <div onDrop={own}>Another box</div>
+        <Composer dropAnywhere onAttach={onAttach} />
+      </>,
+    );
+    const form = screen.getByRole("textbox", { name: "Prompt" }).closest("form") as HTMLFormElement;
+    const page = screen.getByText("The conversation");
+    const carried = { types: ["Files"], files: [two[0]], dropEffect: "none" };
+    expect(fireEvent.dragOver(page, { dataTransfer: { types: ["text/plain"], files: [] } })).toBe(true);
+    fireEvent.dragEnter(page, { dataTransfer: carried });
+    expect(form).toHaveAttribute("data-drop");
+    fireEvent.dragLeave(page, { dataTransfer: carried, relatedTarget: null });
+    expect(form).not.toHaveAttribute("data-drop");
+    expect(fireEvent.dragOver(page, { dataTransfer: carried })).toBe(false);
+    expect(fireEvent.drop(page, { dataTransfer: carried })).toBe(false);
+    expect(form).not.toHaveAttribute("data-drop");
+    fireEvent.drop(form, { dataTransfer: carried });
+    expect(onAttach).toHaveBeenCalledTimes(2);
+    fireEvent.dragEnter(page, { dataTransfer: carried });
+    fireEvent.drop(screen.getByText("Another box"), { dataTransfer: carried });
+    expect(own).toHaveBeenCalledTimes(1);
+    expect(onAttach).toHaveBeenCalledTimes(2);
+    expect(form).not.toHaveAttribute("data-drop");
+    unmount();
+    expect(fireEvent.drop(document.body, { dataTransfer: carried })).toBe(true);
   });
 
   it("refuses files it doesn't take, so the browser doesn't open them in the page's place", () => {

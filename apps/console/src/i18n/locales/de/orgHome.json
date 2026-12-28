@@ -441,5 +441,6 @@
   "orgHome.mcp.change.waiting": "Wartet auf Prüfung",
   "orgHome.assign": "Zuweisen",
   "orgHome.projectNameExample": "Checkout-Assistent",
-  "orgHome.home.addKey": "Schlüssel hinzufügen"
+  "orgHome.home.addKey": "Schlüssel hinzufügen",
+  "orgHome.mcp.fixedOnceAdded": "Lässt sich nach dem Hinzufügen des Servers nicht mehr ändern."
 }

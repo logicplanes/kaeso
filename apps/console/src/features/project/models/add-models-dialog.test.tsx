@@ -197,6 +197,40 @@ describe("AddModelsDialog", () => {
     expect(screen.queryByDisplayValue("acme-internal-1")).not.toBeInTheDocument();
   });
 
+  it("asks before values changed in a review are lost, and not while they are as KPMR has them", async () => {
+    setUp();
+    const { user, dialog } = await open();
+    await user.click(await within(dialog).findByRole("button", { name: "Review gpt-5" }));
+    const review = await findStep(/Review gpt-5/);
+    await user.type(within(review).getByRole("textbox", { name: "Display name" }), " for support");
+    await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    expect(within(review).getByRole("textbox", { name: "Display name" })).toHaveValue("GPT-5 for support");
+    await user.clear(within(review).getByRole("textbox", { name: "Display name" }));
+    await user.type(within(review).getByRole("textbox", { name: "Display name" }), "GPT-5");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("keeps the ticked models while another one is added on its own, and adds them next", async () => {
+    setUp();
+    on("POST", MODELS, catalogueModel({ id: "cm_gpt5", model_id: "gpt-5" }));
+    on("POST", BATCH, { added: [catalogueModel({ id: "cm_mini", model_id: "gpt-5-mini" })], skipped: [] });
+    const { user, dialog } = await open();
+    await within(dialog).findByText("gpt-5-mini");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Select gpt-5-mini" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Select gpt-5" }));
+    await user.click(within(dialog).getByRole("button", { name: "Review gpt-5" }));
+    await user.click(within(await findStep(/Review gpt-5/)).getByRole("button", { name: "Add model" }));
+    expect(await notifications().findByText("Added gpt-5")).toBeInTheDocument();
+    const again = await screen.findByRole("dialog", { name: /Add models/ });
+    expect(await within(again).findByRole("checkbox", { name: "Select gpt-5-mini" })).toBeChecked();
+    await user.click(within(again).getByRole("button", { name: "Add 1 model" }));
+    await waitFor(() => expect(requests("POST", BATCH).map((r) => r.body)).toEqual([{ provider: "openai", model_ids: ["gpt-5-mini"] }]));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Add models/ })).not.toBeInTheDocument());
+  });
+
   it("searches by name, includes deprecated models and switches provider", async () => {
     setUp();
     const { user, dialog } = await open();

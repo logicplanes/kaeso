@@ -23,6 +23,7 @@ export const docs = {
       accept: "The file types the Attach button offers, as an `accept` attribute (`image/*,application/pdf`).",
       actions: "Controls at the start of the button row: parameters, clear. Ghost and secondary buttons there take tones made for the composer's surface.",
       attachLabel: 'The Attach button\'s name and tooltip ("Attach files" by default).',
+      dropAnywhere: "Takes files dropped anywhere on the page, for a page that is about this one box; otherwise only those dropped on the box.",
       attachments: "Files waiting to go with the prompt, drawn above the text box; with any, Send works without text. More than two rows of them scroll.",
       "aria-label": 'The text box\'s accessible name ("Prompt" by default).',
       autoFocus: "Focuses the composer when it appears.",

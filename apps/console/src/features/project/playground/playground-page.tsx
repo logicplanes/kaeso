@@ -490,6 +490,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                   onRemoveAttachment={(id) => setFiles((now) => now.filter((f) => f.id !== id))}
                   accept={acceptOf(rules)}
                   attachLabel={attachLabel}
+                  dropAnywhere
                   actions={
                     <>
                       <ParameterPanel
