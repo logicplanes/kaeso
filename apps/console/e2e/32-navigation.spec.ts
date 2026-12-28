@@ -465,7 +465,7 @@ for (const [where, options, bring] of [
     await context.close();
   });
 
-test("on a phone, one bar of 48px holds the menu button, the page's name over where it is, and stays while the tabs scroll away", async ({ page }) => {
+test("on a phone, one bar of 48px holds the menu button, the page's name over where it is, a settings page's alone, and stays while the tabs scroll away", async ({ page }) => {
   await signIn(page);
   const org = orgOf(page);
   const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_id: string; org_name: string }[] };
@@ -496,7 +496,8 @@ test("on a phone, one bar of 48px holds the menu button, the page's name over wh
 
   await phone.goto("/settings/account/profile");
   await expect(bar.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
-  await expect(bar.getByText("Account", { exact: true })).toBeVisible();
+  await expect(bar.getByText("Account", { exact: true }), "a settings page's name stands alone").toHaveCount(0);
+  expect((await boxOf(bar)).height).toBe(48);
   await phone.context().close();
 });
 

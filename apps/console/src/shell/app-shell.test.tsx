@@ -54,14 +54,14 @@ describe("the bar of a small window", () => {
     expect(bar().getByText(/^Northwind Labs · Deletion on/)).toBeInTheDocument();
   });
 
-  it("says on a settings page whose settings they are", async () => {
+  it("leaves it to the menu to say whose settings a page belongs to", async () => {
     signedIn();
     on("GET", "me", me());
-    await renderApp(PROFILE);
-    expect(await bar().findByRole("heading", { level: 1, name: "Profile" })).toBeInTheDocument();
-    expect(bar().getByText("Account")).toBeInTheDocument();
-    // The name says what the sentence under it says beside the sidebar.
-    expect(screen.queryByText(/^Your name, picture and email address/)).not.toBeInTheDocument();
+    const { user } = await renderApp(PROFILE);
+    await user.click(await bar().findByRole("button", { name: "Open navigation" }));
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const own = await within(nav).findByRole("group", { name: "Account" });
+    expect(within(own).getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
   });
 
   it("neither draws nor loads the sidebar until it is asked for", async () => {

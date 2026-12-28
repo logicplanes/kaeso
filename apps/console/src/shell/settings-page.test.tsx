@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { Button, Sidebar, icons } from "@logicplanes/kaeso-ui";
+import { ORG, signedIn } from "~/test/fixtures";
 import { asPhone } from "~/test/phone";
+import { renderApp } from "~/test/render";
 import { PageFilters, PageSection, SettingsPage } from "./settings-page";
 
 const add = (
@@ -23,6 +25,26 @@ function show(children: React.ReactNode) {
 }
 
 describe("a settings page", () => {
+  describe.each([
+    ["beside the sidebar", () => undefined, "[data-settings-head]"],
+    ["in a phone's bar", asPhone, "[data-page-bar]"],
+  ])("%s", (_where, screens, place) => {
+    it.each([
+      ["account", "/settings/account/notifications", "Notifications", "Account"],
+      ["organization", `/settings/orgs/${ORG}/general`, "General", "Northwind Labs"],
+      ["instance", "/settings/instance/general", "General", "Instance"],
+    ])("of the %s shows its title alone, and the browser says whose it is", async (_whose, path, title, owner) => {
+      screens();
+      signedIn();
+      await renderApp(path);
+      await waitFor(() => expect(document.title).toBe(`${title} · ${owner} · Kaeso`));
+      const stands = document.querySelector(place);
+      expect(screen.getByRole("heading", { level: 1, name: title })).toHaveTextContent(new RegExp(`^${title}$`));
+      expect(stands).toContainElement(screen.getByRole("heading", { level: 1 }));
+      expect(stands).toHaveTextContent(new RegExp(`^${title}$`));
+    });
+  });
+
   it("has nothing but its title in its head, and its action on the line of the section it adds to", () => {
     show(
       <PageSection count="2 webhooks">
