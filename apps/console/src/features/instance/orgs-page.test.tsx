@@ -64,7 +64,7 @@ describe("instance organizations list", () => {
   it("on a phone, says an organization in two lines: its name over its projects, or over what its sign-in requires, and what is wrong over its members", async () => {
     asPhone();
     signedIn();
-    orgs([{ ...NORTHWIND, avatar_url: "/avatars/northwind.webp" }, CONTOSO, FABRIKAM, ORPHAN]);
+    orgs([{ ...NORTHWIND, avatar_url: "/avatars/northwind.webp" }, CONTOSO, { ...FABRIKAM, require_sso: true }, ORPHAN]);
     await renderApp(PATH);
     const row = async (name: RegExp) => await screen.findByRole("row", { name });
     const [contoso, end] = within(await row(/Contoso/)).getAllByRole("gridcell");
@@ -72,6 +72,7 @@ describe("instance organizations list", () => {
     expect(end).toHaveTextContent(/12 members$/);
     expect(end).toHaveTextContent(/delet/i);
     expect(await row(/Orphanage/)).toHaveTextContent("No owner");
+    expect(await row(/Fabrikam/)).toHaveTextContent("Single sign-on");
     // What is as usual isn't said.
     expect(await row(/Northwind Labs/)).not.toHaveTextContent("Active");
   });

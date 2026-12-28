@@ -5,6 +5,7 @@ import { signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { placeholders } from "./text";
 
@@ -107,6 +108,28 @@ describe("placeholders", () => {
 });
 
 describe("PromptsPage", () => {
+  it("on a phone, says a prompt's newest version beside its date, and keeps the badges for labels and what has no version", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    promptsApi([
+      prompt(),
+      prompt({ id: "prompt_plain", name: "order-summary", labels: [] }),
+      prompt({ id: "prompt_draft", name: "draft", latest_version: 0, labels: [] }),
+    ]);
+    await renderApp(projectPath("prompts"));
+    const [draft, plain, support] = within(await screen.findByRole("grid", { name: "Prompts" })).getAllByRole("gridcell") as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    expect(draft).toHaveTextContent("No versions");
+    expect(draft).not.toHaveTextContent("v0");
+    expect(plain).toHaveTextContent(/v2\s· /);
+    expect(support).toHaveTextContent("production · v1");
+    expect(support).toHaveTextContent(/v2\s· /);
+  });
+
   it("lists the active prompts with their labels and newest version, and the archived ones on their tab", async () => {
     signedIn();
     projectData();

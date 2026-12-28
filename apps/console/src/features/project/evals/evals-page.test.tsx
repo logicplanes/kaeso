@@ -7,6 +7,7 @@ import { hoverReason, notifications } from "~/test/fixtures/org";
 import { catalogueModel, projectData, projectPath } from "~/test/fixtures/project";
 import { logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { scorerBody } from "./new-eval-dialog";
 import { shownCost } from "~/format/currency";
@@ -248,6 +249,17 @@ describe("eval text", () => {
 });
 
 describe("EvalsPage", () => {
+  it("on a phone, says how far an eval is beside its date", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    evalsApi();
+    await renderApp(projectPath("evals"));
+    const row = within(await screen.findByRole("grid", { name: "Evals" })).getByRole("gridcell");
+    expect(row).toHaveTextContent("Completed");
+    expect(row).toHaveTextContent(/4 of 4\s· /);
+  });
+
   it("lists evals with their state and progress, and offers the first one", async () => {
     signedIn();
     projectData();

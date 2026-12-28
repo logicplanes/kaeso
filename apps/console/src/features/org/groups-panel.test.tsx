@@ -4,6 +4,7 @@ import type { GroupDetail, GroupView } from "~/api/generated/types";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
 import { OTHER_USER, member, notifications, paged } from "~/test/fixtures/org";
 import { apiError, noContent, on, requests, type ApiRequest } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { catalogueModel } from "~/test/fixtures/project";
 
@@ -53,6 +54,14 @@ describe("organization groups", () => {
     expect(long).toHaveTextContent(LONG);
     expect(long).toHaveTextContent("Made in Kaeso");
     expect(long).toHaveTextContent("1 member");
+  });
+
+  it("on a phone, says a group's members beside its last sync", async () => {
+    asPhone();
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    await renderApp(PATH);
+    expect(await screen.findByText(/^2 members\s· Synced 18 Dec 2026$/)).toBeInTheDocument();
   });
 
   it("shows a group SCIM manages without ways to change it", async () => {
