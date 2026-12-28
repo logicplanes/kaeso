@@ -6,11 +6,11 @@ order: 10
 
 Eine Guardrail ist ein HTTP-Dienst Ihrer Organisation, den Kaeso fragt, bevor eine Anfrage an ein Modell geht, und auf Wunsch, bevor die Antwort des Modells zurückgeht. Sie kann die Anfrage durchlassen, blockieren oder ihren Text umschreiben. [Eingebaute Regeln](#eingebaute-regeln) erledigen die häufigsten Prüfungen in Kaeso selbst, ohne einen Dienst von Ihnen. Kaeso weiß, welcher Schlüssel, welches Mitglied und welches Projekt jede Anfrage gesendet hat, und das Anfrageprotokoll behält jedes Urteil.
 
-Sie brauchen `guardrails.view`, um **Organisationseinstellungen** › **Guardrails** zu sehen (Pfad und Query jeder Adresse sind dabei maskiert, da eine Adresse den Schlüssel Ihres Dienstes enthalten kann), und `guardrails.manage`, um vollständige Adressen zu sehen oder dort etwas zu ändern.
+Sie brauchen `guardrails.view`, um **Einstellungen** › Ihre Organisation › **Guardrails** zu sehen (Pfad und Query jeder Adresse sind dabei maskiert, da eine Adresse den Schlüssel Ihres Dienstes enthalten kann), und `guardrails.manage`, um vollständige Adressen zu sehen oder dort etwas zu ändern.
 
 ## Eine Guardrail hinzufügen
 
-1. Öffnen Sie **Organisationseinstellungen** › **Guardrails** und wählen Sie **Guardrail hinzufügen**.
+1. Öffnen Sie **Einstellungen** › Ihre Organisation › **Guardrails** und wählen Sie **Guardrail hinzufügen**.
 2. Lassen Sie **Ihr Dienst** gewählt, und geben Sie einen Namen und die Adresse ein, an die Kaeso sendet, etwa `https://guardrail.example.com/check`. Apps sehen den Namen, wenn die Guardrail sie blockiert.
 3. Wählen Sie, was sie prüft: **Anfragen**, **Antworten** oder beides. Wählen Sie für Antworten, ob gestreamte Antworten ungeprüft hinausgehen (**Ungeprüft streamen**) oder auf die Prüfung warten (**Zurückhalten und prüfen**).
 4. Legen Sie das Zeitlimit fest: 2000 Millisekunden, wenn Sie es nicht ändern, höchstens 10000.

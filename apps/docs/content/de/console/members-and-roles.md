@@ -12,7 +12,7 @@ Was Sie in der Konsole sehen, hängt von Ihren Rechten ab. Eine Seite, für die 
 
 ## Personen einladen
 
-Öffnen Sie **Organisationseinstellungen** › **Mitglieder** und wählen Sie **Mitglieder einladen**:
+Öffnen Sie **Einstellungen** › Ihre Organisation › **Mitglieder** und wählen Sie **Mitglieder einladen**:
 
 1. Geben Sie unter **E-Mail-Adressen** eine oder mehrere Adressen ein oder fügen Sie sie ein. Eine Adresse zählt, sobald sie eingegeben ist; eine, die keine E-Mail-Adresse ist, bleibt markiert, bis Sie sie entfernen oder korrigieren.
 2. Wählen Sie ihre **Rolle in der Organisation**.
@@ -28,7 +28,7 @@ Um mehrere offene Einladungen auf einmal zu widerrufen, wählen Sie sie aus und 
 
 Sobald jemand eine Einladung annimmt, widerruft Kaeso seine anderen offenen Einladungen in die Organisation. Eine Einladung ändert nie die Rollen von jemandem, der schon Mitglied ist. Unter **Mitglieder** suchen Sie nach Name oder E-Mail-Adresse oder wählen eine Rolle, um zu sehen, wer sie hat.
 
-Eine Organisation mit [Single Sign-on](single-sign-on.md) kann Personen ihrer E-Mail-Domains auch ohne Einladung beitreten lassen. Das gilt nur für Personen, die neu bei Kaeso sind. Wer schon ein Konto hat, braucht eine Einladung und verknüpft das Konto unter **Konto** mit dem Identitätsanbieter.
+Eine Organisation mit [Single Sign-on](single-sign-on.md) kann Personen ihrer E-Mail-Domains auch ohne Einladung beitreten lassen. Das gilt nur für Personen, die neu bei Kaeso sind. Wer schon ein Konto hat, braucht eine Einladung und verknüpft das Konto unter **Einstellungen** › **Konto** › **Sicherheit** mit dem Identitätsanbieter.
 
 In einer Organisation mit Single Sign-on kennzeichnet **Mitglieder** jedes Mitglied, dessen Adresse nicht zu einer ihrer bestätigten Domains gehört, als **Gast**. Die Konten der übrigen Mitglieder verwaltet die Organisation, und **Single Sign-on verlangen** gilt nur für sie; Gäste behalten ihren eigenen Weg der Anmeldung ([verwaltete Konten](../self-hosting/single-sign-on-accounts.md#verwaltete-konten)).
 
@@ -60,7 +60,7 @@ Mit Gruppenregeln kann auch eine Anmeldung über Ihren Identitätsanbieter Rolle
 
 ## Eigene Rolle erstellen
 
-Öffnen Sie **Organisationseinstellungen** › **Mitglieder** › **Rollen** und wählen Sie **Rolle erstellen**. Eine Rolle gilt für die Organisation oder für Projekte und beginnt bei einer integrierten Rolle oder ohne Rechte. Eine Organisationsrolle kann zusätzlich Rechte in jedem Projekt geben. Um bei einer integrierten Rolle zu beginnen, öffnen Sie diese und wählen Sie **Duplizieren**.
+Öffnen Sie **Einstellungen** › Ihre Organisation › **Mitglieder** › **Rollen** und wählen Sie **Rolle erstellen**. Eine Rolle gilt für die Organisation oder für Projekte und beginnt bei einer integrierten Rolle oder ohne Rechte. Eine Organisationsrolle kann zusätzlich Rechte in jedem Projekt geben. Um bei einer integrierten Rolle zu beginnen, öffnen Sie diese und wählen Sie **Duplizieren**.
 
 - Eine Organisation hat höchstens 50 eigene Rollen.
 - Eine Änderung an einer Rolle gilt sofort für alle, die sie haben.

@@ -8,7 +8,7 @@ An organization holds members, provider keys and projects. A project holds a mod
 
 ## Create an organization
 
-In an organization, open the menu at the top of the sidebar (on a phone, press the organization's or project's name at the top of the menu) and choose **Create organization**. You become its owner, and it starts with no projects. The install decides who may create organizations ([instance settings](instance-administration.md#change-install-settings)).
+In an organization, open the menu at the top of the sidebar (on a phone, press the name at the top of the menu, in **Home** or **Project**) and choose **Create organization**. You become its owner, and it starts with no projects. The install decides who may create organizations ([instance settings](instance-administration.md#change-install-settings)).
 
 The same menu lists your organizations and switches between them. Opening Kaeso, or another organization, shows the organization's **Overview**; open a project from there or from the navigation.
 
@@ -18,7 +18,7 @@ The organization's and each project's **Overview** and **Analytics** show reques
 
 ## Change organization settings
 
-Open **Organization settings** in the sidebar, or **Settings** in the menu on a phone. It has these pages:
+Open **Settings** in the sidebar, or in the menu on a phone. Under your organization's name, it lists these pages:
 
 | Page | What it holds |
 | --- | --- |
@@ -61,13 +61,13 @@ Under **General**, choose **Delete** beside **Delete organization** and type the
 
 ## Read the audit log
 
-The organization's **Audit log**, in **Organization settings**, records every change in the organization. A project's **Audit log**, in the project's sidebar, records every change in that project.
+The organization's **Audit log**, in **Settings** under its name, records every change in the organization. A project's **Audit log**, in the project's sidebar, records every change in that project.
 
 Each entry shows when it happened, who made the change, the action and its target. Filter by actor, action, target id and days. Choose an entry to see the IP address, user agent and request id, any change of rights, and the values before and after. A target that still exists shows its name, and opens with a click when you may see it: in a project, a member, key, model, alias, service account, limit, tool grant or the project's settings. A deleted target keeps the name it had, without a link.
 
 An agent's change shows the picture of the member it acts for, with a small bot badge at its lower right. Hover over it to see the member, the agent and its model family. The **Agents** filter shows only the changes agents made, and the Platform API names the agent in `actor.agent` ([activity and audit](../api/mcp-protocol.md#activity-and-audit)).
 
-A member's sheet opens the audit log at their changes with **Their changes**, and at the changes made to them with **Changes to them**, for people who may read that log: under **Members** in **Organization settings** the organization's, in a project its own.
+A member's sheet opens the audit log at their changes with **Their changes**, and at the changes made to them with **Changes to them**, for people who may read that log: under the organization's **Members** the organization's, in a project its own.
 
 | To | Right |
 | --- | --- |
@@ -111,7 +111,7 @@ Kaeso archives projects and never deletes them, so their usage and logs stay. An
 
 An app that speaks OpenAI's Responses format can ask OpenAI to keep a response and continue the conversation later with `previous_response_id`, instead of sending the whole conversation each time ([conversation state](https://developers.openai.com/api/docs/guides/migrate-to-responses)). OpenAI then keeps the conversation for 30 days. That is a decision about where your data lives, so it is off until both switches are on:
 
-1. An organization admin opens **Organization settings**, then **Logging**, and turns on **Stored responses**. This needs the **Edit organization** right. Turning it off stops it in every project.
+1. An organization admin opens **Settings** › your organization › **Logging** and turns on **Stored responses**. This needs the **Edit organization** right. Turning it off stops it in every project.
 2. A project admin turns on **Stored responses** in the project's **Settings**.
 
 Then, for requests in the Responses format to an OpenAI model with an OpenAI API key:

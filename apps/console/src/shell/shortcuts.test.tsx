@@ -76,14 +76,14 @@ describe("keyboard shortcuts", () => {
     expect(seen).toEqual([`${PROJECT_BASE}/keys`]);
   });
 
-  it("goes to the organization overview and its settings", async () => {
+  it("goes to the organization overview and to the settings", async () => {
     signedIn();
     const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
     await ready();
     await user.keyboard("go");
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}`));
     await user.keyboard("gs");
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/general`));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/account/profile"));
   });
 
   it("goes to the organization's audit log", async () => {
@@ -105,24 +105,6 @@ describe("keyboard shortcuts", () => {
     await user.keyboard("gs");
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/account/profile"));
     expect(seen).toEqual(["/settings/account/profile"]);
-  });
-
-  it("goes to the first organization settings page the person may see", async () => {
-    signedIn({ session: whoAmI({ memberships: [membership({ rights: ["members.view"] })] }) });
-    on("GET", "orgs/:org/members", page([]));
-    const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
-    await ready();
-    await user.keyboard("gs");
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/members`));
-  });
-
-  it("goes to the account's settings away from any organization", async () => {
-    signedIn();
-    on("GET", "me", me());
-    const { user, router } = await renderApp("/settings/account/appearance");
-    await screen.findByRole("heading", { name: "Appearance" });
-    await user.keyboard("gs");
-    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/account/profile"));
   });
 
   it("ignores keys with modifiers, while typing and while a dialog is open", async () => {
@@ -184,7 +166,7 @@ describe("keyboard shortcuts", () => {
     ]);
     for (const keys of within(sheet).getAllByRole("definition")) expect(keys).toHaveClass("justify-end");
     expect(within(sheet).queryByRole("region", { name: "Go to a project page" })).not.toBeInTheDocument();
-    expect(rows(sheet, "Go to")).toEqual(["Organization overview", "Organization audit log", "Organization settings"]);
+    expect(rows(sheet, "Go to")).toEqual(["Organization overview", "Organization audit log", "Settings"]);
     expect(rows(sheet, "On some pages")).toEqual([
       "Next entry in request logs and tool calls",
       "Previous entry in request logs and tool calls",
@@ -229,7 +211,7 @@ describe("keyboard shortcuts", () => {
     const project = within(sheet).getByRole("region", { name: "Go to a project page" });
     expect(rows(sheet, "Go to a project page")).toEqual(PROJECT_PAGES.filter((p) => p.id !== "keys").map((p) => p.label()));
     expect(within(project).getByText("Playground").closest("div")).toHaveTextContent(/G\s*then\s*Y/);
-    expect(rows(sheet, "Go to")).toEqual(["Organization settings"]);
+    expect(rows(sheet, "Go to")).toEqual(["Settings"]);
   });
 
   it("goes to the remaining project pages with g and a letter", async () => {
@@ -259,7 +241,7 @@ describe("keyboard shortcuts", () => {
     await ready();
     await user.keyboard("?");
     const sheet = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
-    expect(rows(sheet, "Go to")).toEqual(["Organization audit log", "Organization settings"]);
+    expect(rows(sheet, "Go to")).toEqual(["Organization audit log", "Settings"]);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.keyboard("ga");
@@ -277,13 +259,13 @@ describe("keyboard shortcuts", () => {
     expect(rows(sheet, "Go to a project page")).not.toContain("Request logs");
   });
 
-  it("shows only the account's settings away from any organization", async () => {
+  it("shows only the settings away from any organization", async () => {
     signedIn({ session: whoAmI({ memberships: [] }), memberships: [] });
     on("GET", "me", me());
     const { user } = await renderApp("/settings/account/appearance");
     await screen.findByRole("heading", { name: "Appearance" });
     await user.keyboard("?");
     const sheet = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
-    expect(rows(sheet, "Go to")).toEqual(["Account settings"]);
+    expect(rows(sheet, "Go to")).toEqual(["Settings"]);
   });
 });

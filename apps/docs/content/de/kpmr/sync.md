@@ -45,7 +45,7 @@ KAESO_KPMR_INTERVAL (kpmr.interval) is 1m, and it must be `auto` or at least 5m:
 
 ## Jetzt synchronisieren
 
-Um den Katalog sofort abzurufen, etwa nachdem KPMR einen Preis korrigiert hat, wählen Sie **Jetzt synchronisieren** auf der Karte **Modelldaten** unter **Instanz** › **System** ([Instanzverwaltung](../console/instance-administration.md#system-prüfen)), oder führen Sie dies auf dem Server aus:
+Um den Katalog sofort abzurufen, etwa nachdem KPMR einen Preis korrigiert hat, wählen Sie **Jetzt synchronisieren** auf der Karte **Modelldaten** unter **Einstellungen** › **Instanz** › **System** ([Instanzverwaltung](../console/instance-administration.md#system-prüfen)), oder führen Sie dies auf dem Server aus:
 
 ```bash
 docker compose exec gateway kaeso-instance kpmr sync
@@ -69,7 +69,7 @@ Die Anfrage nennt die Anbieter, die diese Version von Kaeso aufruft, verlangt `a
 - **Preisänderungen und nicht mehr geführte Modelle** kommen in das [Audit-Log](../console/instance-administration.md#audit-log-lesen) der Instanz, eine Preisänderung außerdem in das [Audit-Log](../console/organizations-and-projects.md#audit-log-lesen) jeder Organisation, deren Projekt den neuen Preis zahlt. Ein Projekt behält ein Modell, das KPMR nicht mehr führt, mit seinen letzten bekannten Werten.
 - **Ein Modelleintrag, den es nicht lesen kann,** behält die Werte, die das Gateway für ihn hatte, und das Gateway protokolliert eine Warnung, die ihn nennt. Projekte führen das Modell weiter, und kein Webhook meldet, dass KPMR es nicht mehr führt. Ein Modell, das es nicht lesen kann und nie hatte, bleibt draußen. Der Rest des Katalogs gilt trotzdem.
 
-Schlägt ein Versuch fehl, bleiben die verwendeten Daten in Gebrauch, und **Instanz** › **System** zeigt den Fehler unter **Modelldaten**, mit dem Status und der Begründung von KPMR. Um von einer Synchronisierung zu erfahren, die immer wieder scheitert, alarmieren Sie auf `kaeso_kpmr_last_attempt_failed` ([Monitoring](../self-hosting/monitoring.md#metriken)).
+Schlägt ein Versuch fehl, bleiben die verwendeten Daten in Gebrauch, und **Einstellungen** › **Instanz** › **System** zeigt den Fehler unter **Modelldaten**, mit dem Status und der Begründung von KPMR. Um von einer Synchronisierung zu erfahren, die immer wieder scheitert, alarmieren Sie auf `kaeso_kpmr_last_attempt_failed` ([Monitoring](../self-hosting/monitoring.md#metriken)).
 
 ## Signaturen und vertrauenswürdige Schlüssel
 

@@ -26,7 +26,7 @@ Kaeso signs in only at `https` addresses from the server's sign-in metadata, or 
 
 Choose a server to open its sheet. Under **Connection**, **Sign in again** starts a new OAuth sign-in, and **Replace secret** sets a new header. A server that refuses Kaeso's sign-in shows **Signed out** until someone does.
 
-For a server where each person signs in, the sheet lists no connection: every person connects their own account under **Account** › **Connections**. The server's tools appear once the first person has connected.
+For a server where each person signs in, the sheet lists no connection: every person connects their own account under **Settings** › **Account** › **Connections**. The server's tools appear once the first person has connected.
 
 ## Tool changes
 

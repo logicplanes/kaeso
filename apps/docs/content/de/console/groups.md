@@ -8,7 +8,7 @@ Gruppen bringen die Struktur Ihres Identitätsanbieters nach Kaeso, damit Sie Te
 
 ## Woher Gruppen kommen
 
-Öffnen Sie **Organisationseinstellungen** › **Mitglieder** › **Gruppen**. Die Liste zeigt für jede Gruppe den Namen, die Herkunft, wie viele Personen darin sind und wann sie zuletzt abgeglichen wurde.
+Öffnen Sie **Einstellungen** › Ihre Organisation › **Mitglieder** › **Gruppen**. Die Liste zeigt für jede Gruppe den Namen, die Herkunft, wie viele Personen darin sind und wann sie zuletzt abgeglichen wurde.
 
 | Herkunft | Mitglieder kommen aus | In Kaeso änderbar |
 | --- | --- | --- |

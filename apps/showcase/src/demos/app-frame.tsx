@@ -464,7 +464,7 @@ export function Loading() {
 function OrgSwitcher({ name }: { name: string }) {
   return (
     <Sidebar.Switcher side="bottom" avatar={<Avatar name={name} kind="org" size={20} decorative />} label={name}>
-      <Menu.Item icon={icons.settings}>Organization settings</Menu.Item>
+      <Menu.Item icon={icons.settings}>Settings</Menu.Item>
     </Sidebar.Switcher>
   );
 }

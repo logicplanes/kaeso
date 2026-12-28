@@ -209,7 +209,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
           </Status>
           {s.credential_mode === "per_user" && (
             <Text variant="small" tone="secondary">
-              {t("orgHome.mcp.perUserHint", "Each person connects their own account under Account › Connections.")}
+              {t("orgHome.mcp.perUserHint", "Each person connects their own account under Settings › Account › Connections.")}
             </Text>
           )}
           {shared && s.connection && <McpConnectionFacts connection={s.connection} />}

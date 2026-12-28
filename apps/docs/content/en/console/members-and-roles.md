@@ -12,7 +12,7 @@ What you see in the console depends on your rights. A page you have no right to 
 
 ## Invite people
 
-Open **Organization settings** › **Members** and choose **Invite members**:
+Open **Settings** › your organization › **Members** and choose **Invite members**:
 
 1. Under **Email addresses**, type or paste one or more addresses. An address counts as soon as it is typed; one that isn't an email address is marked until you remove or fix it.
 2. Choose their **Role in the organization**.
@@ -28,7 +28,7 @@ To revoke several pending invitations at once, select them and choose **Revoke**
 
 Once someone accepts an invitation, Kaeso revokes their other pending invitations to the organization. An invitation never changes the roles of someone who is already a member. On **Members**, search by name or email address, or choose a role to see who holds it.
 
-An organization with [single sign-on](single-sign-on.md) can also let people from its email domains join without an invitation. That works only for people new to Kaeso. Someone who already has an account needs an invitation, and links the account to the identity provider from their **Account**.
+An organization with [single sign-on](single-sign-on.md) can also let people from its email domains join without an invitation. That works only for people new to Kaeso. Someone who already has an account needs an invitation, and links the account to the identity provider under **Settings** › **Account** › **Security**.
 
 In an organization with single sign-on, **Members** marks each member whose address isn't at one of its verified domains as **Guest**. The organization manages the other members' accounts, and **Require single sign-on** applies to those alone; guests keep their own way of signing in ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)).
 
@@ -60,7 +60,7 @@ With group rules, a sign-in through your identity provider may set the role and 
 
 ## Create a custom role
 
-Open **Organization settings** › **Members** › **Roles** and choose **Create role**. A role is for the organization or for projects, and it starts from a built-in role or from no rights. An organization role can also give rights in every project. To start from a built-in role, open it and choose **Duplicate**.
+Open **Settings** › your organization › **Members** › **Roles** and choose **Create role**. A role is for the organization or for projects, and it starts from a built-in role or from no rights. An organization role can also give rights in every project. To start from a built-in role, open it and choose **Duplicate**.
 
 - An organization has at most 50 custom roles.
 - A change to a role applies at once to everyone who holds it.

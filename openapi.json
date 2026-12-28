@@ -59399,7 +59399,7 @@
               "string",
               "null"
             ],
-            "description": "For OAuth: open this address to sign in; Kaeso sends you back to Account ›\nConnections afterwards. Valid for 10 minutes."
+            "description": "For OAuth: open this address to sign in; Kaeso sends you back to Settings ›\nAccount › Connections afterwards. Valid for 10 minutes."
           }
         }
       },

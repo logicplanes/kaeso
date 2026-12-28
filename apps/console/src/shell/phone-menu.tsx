@@ -6,7 +6,7 @@ import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
 import type { ProjectView } from "~/api/generated/types";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
-import { projectRightsQuery, useMemberships, useOrgRights, useSession } from "~/auth/session";
+import { orgRights, projectRightsQuery, useMemberships, useOrgRights, useSession } from "~/auth/session";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { ProjectPicture } from "~/kaeso/project-picture";
@@ -21,7 +21,8 @@ import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
 import { usePinnedProjects } from "./pins";
 import { useProjectPages } from "./project-pages";
 import { useLeaveAtOnce } from "./shown-place";
-import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages, type SettingsPage } from "./settings-pages";
+import { isUnder, settingsPath, useSettingsGroups, type SettingsGroup } from "./settings-groups";
+import { ORG_SETTINGS_PAGES } from "./settings-pages";
 import { openFeedback, RECENT_ICON, useShownRecent, useSignOut, useSwitchProject } from "./sidebar-menus";
 
 export interface PhoneMenuProps {
@@ -35,10 +36,8 @@ export interface PhoneMenuProps {
 // More projects than this would push everything else out of sight.
 const PROJECTS_AT_MOST = 6;
 const RECENT_SHOWN = 3;
-const FIRST = new Set(["members", "limits", "audit-log"]);
 
 const at = (pathname: string, href: string) => pathname === href || pathname === `${href}/`;
-const under = (pathname: string, href: string) => at(pathname, href) || pathname.startsWith(`${href}/`);
 
 const phoneSearch = () => import("./late-windows").then((late) => late.phoneSearch());
 // Any of its files may be the lost one, so another try asks for all of them, not for the one the browser named.
@@ -69,9 +68,9 @@ function Search(props: PhoneSearchProps) {
 export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
   const session = useSession();
   const memberships = useMemberships();
-  const rights = useOrgRights(org ?? "");
   const [shown, setShown] = useState(area);
-  const [elsewhere, setElsewhere] = useState(false);
+  // The other places, or from the settings only the other organizations, whose settings follow.
+  const [elsewhere, setElsewhere] = useState<"places" | "settings">();
   const [query, setQuery] = useState("");
   const first = useRef<Found | undefined>(undefined);
   const [said, setSaid] = useState("");
@@ -80,7 +79,7 @@ export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
   const leave = useLeaveAtOnce(open);
   if (!open && (shown !== area || elsewhere || query)) {
     setShown(area);
-    setElsewhere(false);
+    setElsewhere(undefined);
     setQuery("");
   }
   const recent = useShownRecent(org ?? "");
@@ -94,7 +93,8 @@ export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
   const current = listed?.find((p) => p.id === project) ?? own;
   const member = memberships.find((m) => m.org_id === org);
   const orgName = member?.org_name ?? t("common.organization", "Organization");
-  const settings = (!!org && ORG_SETTINGS_PAGES.some((p) => !p.right || rights.has(p.right))) || session.user.is_instance_admin;
+  // Outside every organization there is nothing but the settings.
+  const inSettings = shown === "settings" || !org;
   const elsewhereToGo = recent.length > 0 || (listed?.length ?? lastProjectRows()) > 1 || memberships.length > 1 || session.can_create_orgs;
   // Whether the name leads elsewhere is settled before the menu opens: it never turns from a button into words under a finger.
   const [others, setOthers] = useState(elsewhereToGo);
@@ -102,13 +102,10 @@ export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
   // As in the rail, the area is there until the organization is known to have no project.
   const projectArea = !!org && (!!project || listed?.length !== 0);
   const show = (next: Area) => {
-    setElsewhere(false);
+    setElsewhere(undefined);
     setQuery("");
     setShown(next);
   };
-  const picture = (size: 20 | 24) => (
-    <Avatar name={session.user.name} {...(session.user.avatar_url ? { src: session.user.avatar_url } : {})} size={size} decorative />
-  );
   const inProject = shown === "project" && !!org && !!project;
   const searching = query.trim().length > 0;
   const keep = useCallback((found: Found | undefined) => {
@@ -116,19 +113,23 @@ export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
   }, []);
   const places = useCallback(() => {
     setQuery("");
-    setElsewhere(true);
+    setElsewhere("places");
   }, []);
   return (
     <PhoneNav
       aria-label={t("shell.sidebar", "Console")}
       said={said}
-      shows={searching ? "found" : elsewhere ? "elsewhere" : shown}
+      shows={searching ? "found" : elsewhere ? `elsewhere ${elsewhere}` : inSettings ? "settings" : shown}
       onClickCapture={(e) => {
         if ((e.target as HTMLElement).closest("a[href], [data-leaves-navigation]")) leave();
       }}
       place={
-        shown === "account" || !org ? (
-          <PhoneNav.Place avatar={picture(24)}>{session.user.name}</PhoneNav.Place>
+        inSettings ? (
+          <PhoneNav.Place
+            avatar={<Avatar name={session.user.name} {...(session.user.avatar_url ? { src: session.user.avatar_url } : {})} size={24} decorative />}
+          >
+            {session.user.name}
+          </PhoneNav.Place>
         ) : (
           <PhoneNav.Place
             avatar={
@@ -140,11 +141,11 @@ export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
             }
             {...(others
               ? {
-                  open: elsewhere,
+                  open: !!elsewhere,
                   description: t("shell.menu.elsewhere", "Other projects and organizations"),
                   onClick: () => {
                     setQuery("");
-                    setElsewhere((o) => !o);
+                    setElsewhere((o) => (o ? undefined : "places"));
                   },
                 }
               : {})}
@@ -174,33 +175,25 @@ export function PhoneMenu({ org, project, area, marks }: PhoneMenuProps) {
           {projectArea && (
             <PhoneNav.Area label={t("common.project", "Project")} icon={icons.project} active={shown === "project"} onClick={() => show("project")} />
           )}
-          {settings && (
-            <PhoneNav.Area
-              label={t("common.settings", "Settings")}
-              icon={icons.settings}
-              mark={marks.updates}
-              active={shown === "settings"}
-              onClick={() => show("settings")}
-            />
-          )}
-          <PhoneNav.Area label={t("shell.menu.help", "Help")} icon={icons.help} href={docsPage("/")} />
           <PhoneNav.Area
-            label={t("shell.account", "Account")}
-            avatar={picture(20)}
-            active={shown === "account" || (!org && shown !== "settings")}
-            onClick={() => show("account")}
+            label={t("common.settings", "Settings")}
+            icon={icons.settings}
+            mark={marks.updates}
+            active={inSettings}
+            onClick={() => show("settings")}
           />
+          <PhoneNav.Area label={t("shell.menu.help", "Help")} icon={icons.help} href={docsPage("/")} />
         </>
       }
     >
       {searching ? (
         <Search query={query} onFirst={keep} onSaid={setSaid} onPlaces={places} />
+      ) : elsewhere === "settings" && org ? (
+        <Organizations current={org} settings />
       ) : elsewhere && org ? (
         <Elsewhere org={org} project={project} asked={asked} inProject={inProject} />
-      ) : shown === "settings" && settings ? (
-        <SettingsPages org={org} marks={marks} />
-      ) : shown === "account" || !org ? (
-        <AccountPages org={org} />
+      ) : inSettings ? (
+        <SettingsPages org={org} marks={marks} onSwitch={memberships.length > 1 ? () => setElsewhere("settings") : undefined} />
       ) : inProject ? (
         <ProjectPages org={org} project={project} marks={marks} />
       ) : shown === "project" && projectArea ? (
@@ -234,7 +227,7 @@ function ProjectPages({ org, project, marks }: { org: string; project: string; m
               key={p.id}
               icon={p.icon}
               href={p.id === "limits" && marks.limits ? `${href}?sort=used` : href}
-              active={p.path ? under(pathname, href) : at(pathname, href)}
+              active={p.path ? isUnder(pathname, href) : at(pathname, href)}
               mark={p.id === "limits" ? marks.limits : p.id === "keys" ? marks.keys : undefined}
             >
               {p.label()}
@@ -273,7 +266,7 @@ function HomePages({ org, asked, marks }: { org: string; asked: Asked; marks: Ma
               key={p.id}
               icon={p.icon}
               href={href}
-              active={p.subpages ? under(pathname, href) : at(pathname, href)}
+              active={p.subpages ? isUnder(pathname, href) : at(pathname, href)}
               mark={p.id === "providers" ? marks.providers : undefined}
             >
               {p.label()}
@@ -338,53 +331,47 @@ function Projects({
   );
 }
 
-function SettingsRows({ base, pages, label, mark }: { base: string; pages: SettingsPage[]; label?: string; mark?: string | undefined }) {
+function SettingsTiles({ group, marks }: { group: SettingsGroup; marks: MarkedPages }) {
   const pathname = useLocation({ select: (l) => l.pathname });
-  if (!pages.length) return null;
-  return (
-    <PhoneNav.Group label={label} shape="tiles">
-      {pages.map((p) => (
-        <PhoneNav.Item
-          key={p.id}
-          icon={p.icon}
-          href={`${base}/${p.path}`}
-          active={under(pathname, `${base}/${p.path}`)}
-          mark={p.id === "updates" ? mark : undefined}
-        >
-          {p.label()}
-        </PhoneNav.Item>
-      ))}
-    </PhoneNav.Group>
-  );
+  return group.pages.map((p) => {
+    const href = settingsPath(group, p);
+    return (
+      <PhoneNav.Item key={p.id} icon={p.icon} href={href} active={isUnder(pathname, href)} mark={p.id === "updates" ? marks.updates : undefined}>
+        {p.label()}
+      </PhoneNav.Item>
+    );
+  });
 }
 
-function SettingsPages({ org, marks }: { org: string | undefined; marks: MarkedPages }) {
-  const rights = useOrgRights(org ?? "");
-  const admin = useSession().user.is_instance_admin;
-  const pages = org ? ORG_SETTINGS_PAGES.filter((p) => !p.right || rights.has(p.right)) : [];
-  const base = `/settings/orgs/${org}`;
-  return (
-    <>
-      <SettingsRows base={base} pages={pages.filter((p) => FIRST.has(p.id))} />
-      <SettingsRows base={base} pages={pages.filter((p) => !FIRST.has(p.id))} label={t("common.settings", "Settings")} />
-      <SettingsRows base="/settings/instance" pages={admin ? INSTANCE_PAGES : []} label={t("shell.instance", "Instance")} mark={marks.updates} />
-    </>
-  );
-}
-
-function AccountPages({ org }: { org: string | undefined }) {
+/** Every setting, under whose it is, and at the end what else is the person's own beside About. */
+function SettingsPages({ org, marks, onSwitch }: { org: string | undefined; marks: MarkedPages; onSwitch: (() => void) | undefined }) {
   const session = useSession();
   const signOut = useSignOut();
+  const groups = useSettingsGroups(org);
   const { legal } = session;
+  const others = onSwitch && (
+    <PhoneNav.Item icon={icons.swap} stays onClick={onSwitch}>
+      {t("shell.palette.switchOrg", "Switch organization")}
+    </PhoneNav.Item>
+  );
+  const inOrg = groups.some((g) => g.id === "org");
   return (
     <>
-      <SettingsRows base="/settings/account" pages={accountPages()} />
-      <PhoneNav.Group label="Kaeso" shape="tiles">
-        {ABOUT_PAGES.map((p) => (
-          <PhoneNav.Item key={p.id} icon={p.icon} href={`/settings/${p.path}`}>
-            {p.label()}
-          </PhoneNav.Item>
+      {groups
+        .filter((g) => g.owner)
+        .map((g) => (
+          <PhoneNav.Group key={g.id} label={g.owner} shape="tiles">
+            <SettingsTiles group={g} marks={marks} />
+            {g.id === "org" && others}
+          </PhoneNav.Group>
         ))}
+      <PhoneNav.Group shape="tiles">
+        {groups
+          .filter((g) => !g.owner)
+          .map((g) => (
+            <SettingsTiles key={g.id} group={g} marks={marks} />
+          ))}
+        {!inOrg && others}
         {session.feedback && (
           <PhoneNav.Item icon={icons.mail} onClick={openFeedback}>
             {t("shell.feedback", "Send feedback")}
@@ -425,8 +412,6 @@ function AccountPages({ org }: { org: string | undefined }) {
 
 /** What one opened last and the other places, in the menu instead of a menu of their own over it. */
 function Elsewhere({ org, project, asked, inProject }: { org: string; project: string | undefined; asked: Asked; inProject: boolean }) {
-  const session = useSession();
-  const memberships = useMemberships();
   const recent = useShownRecent(org);
   const switchTo = useSwitchProject(org, project ?? "");
   return (
@@ -440,26 +425,39 @@ function Elsewhere({ org, project, asked, inProject }: { org: string; project: s
           ))}
         </PhoneNav.Group>
       )}
-      {(memberships.length > 1 || session.can_create_orgs) && (
-        <PhoneNav.Group label={t("shell.organizations", "Organizations")}>
-          {memberships.map((m) => (
-            <PhoneNav.Item
-              key={m.org_id}
-              leading={<Avatar name={m.org_name} {...(m.org_avatar_url ? { src: m.org_avatar_url } : {})} kind="org" size={20} decorative />}
-              href={orgPath(m.org_id)}
-              active={!inProject && m.org_id === org}
-            >
-              {m.org_name}
-            </PhoneNav.Item>
-          ))}
-          {session.can_create_orgs && (
-            <PhoneNav.Item quiet icon={icons.add} onClick={openCreateOrg}>
-              {t("shell.createOrg", "Create organization")}
-            </PhoneNav.Item>
-          )}
-        </PhoneNav.Group>
-      )}
+      <Organizations current={inProject ? undefined : org} />
       <Projects org={org} asked={asked} {...(inProject ? { current: project, onSwitch: switchTo } : {})} />
     </>
+  );
+}
+
+/** The person's organizations. From the settings each leads to its own, where the person may open any of them. */
+function Organizations({ current, settings = false }: { current: string | undefined; settings?: boolean }) {
+  const session = useSession();
+  const memberships = useMemberships();
+  if (memberships.length < 2 && !session.can_create_orgs) return null;
+  const to = (org: string) => {
+    const rights = orgRights(session, org);
+    const page = settings ? ORG_SETTINGS_PAGES.find((p) => !p.right || rights.has(p.right)) : undefined;
+    return page ? `/settings/orgs/${org}/${page.path}` : orgPath(org);
+  };
+  return (
+    <PhoneNav.Group label={t("shell.organizations", "Organizations")}>
+      {memberships.map((m) => (
+        <PhoneNav.Item
+          key={m.org_id}
+          leading={<Avatar name={m.org_name} {...(m.org_avatar_url ? { src: m.org_avatar_url } : {})} kind="org" size={20} decorative />}
+          href={to(m.org_id)}
+          active={m.org_id === current}
+        >
+          {m.org_name}
+        </PhoneNav.Item>
+      ))}
+      {session.can_create_orgs && (
+        <PhoneNav.Item quiet icon={icons.add} onClick={openCreateOrg}>
+          {t("shell.createOrg", "Create organization")}
+        </PhoneNav.Item>
+      )}
+    </PhoneNav.Group>
   );
 }

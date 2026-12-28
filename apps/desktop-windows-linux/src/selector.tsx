@@ -550,7 +550,7 @@ function LocalItems({
           </Menu.Item>
         </>
       )}
-      {/* An install with an updater of its own is asked in its console, under Instance › Updates. */}
+      {/* An install with an updater of its own is asked in its console, under Settings › Instance › Updates. */}
       {!install.updater && (
         <Menu.CheckboxItem closeOnClick checked={automatic} onCheckedChange={(on: boolean) => (on ? onAutomatic() : void shell.localSetAutomatic(name, false))}>
           {t("local.automatic")}

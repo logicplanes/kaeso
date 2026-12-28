@@ -6,11 +6,11 @@ order: 15
 
 A webhook sends the organization's operational notices, such as a budget alert or a refused provider key, to an address of yours as they happen. On-call tools can open an incident from it, a chat channel can show it, and a script can act on it. Webhooks get their notices whatever anyone chose for their emails, and also on an install that sends no email.
 
-**Webhooks** is a page of **Organization settings**. You need `webhooks.view` to see it (with each URL's path and query masked) and `webhooks.manage` to see full URLs or change webhooks ([rights](../concepts/rights.md)). An organization has at most 10 webhooks.
+**Webhooks** is a page of your organization's settings. You need `webhooks.view` to see it (with each URL's path and query masked) and `webhooks.manage` to see full URLs or change webhooks ([rights](../concepts/rights.md)). An organization has at most 10 webhooks.
 
 ## Add a webhook
 
-1. Open **Organization settings** › **Webhooks** and choose **Add webhook**.
+1. Open **Settings** › your organization › **Webhooks** and choose **Add webhook**.
 2. Name it, and enter the address that receives the events, such as `https://hooks.example.com/kaeso`.
 3. Choose the format. **JSON** sends Kaeso's event, described below, for scripts and on-call tools. **Slack** sends one line of text, `{"text": "…"}`, which Slack's incoming webhooks and chat tools that read the same take.
 4. Choose the notices it receives, and whether it gets the whole organization's or one project's.

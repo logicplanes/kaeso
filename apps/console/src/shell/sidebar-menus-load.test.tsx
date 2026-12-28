@@ -24,7 +24,7 @@ describe("a switcher whose menu is still downloading", () => {
     const { user } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
     const switcher = await within(screen.getByRole("navigation", { name: "Console" })).findByRole("button", {
       name: "Northwind Labs",
-      description: "Switch or open settings",
+      description: "Switch or create an organization",
     });
     act(() => switcher.focus());
     await user.keyboard("{Tab}");
@@ -35,6 +35,6 @@ describe("a switcher whose menu is still downloading", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     act(() => menus.release());
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Organization settings" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Create organization" })).toBeInTheDocument();
   });
 });

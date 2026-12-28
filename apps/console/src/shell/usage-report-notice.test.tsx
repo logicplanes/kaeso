@@ -34,7 +34,7 @@ describe("the usage report notice", () => {
     expect(dialog).toHaveTextContent('"schema": 2');
     expect(dialog).not.toHaveTextContent("install");
     expect(dialog).toHaveTextContent('"requests": "1000-9999"');
-    expect(within(dialog).getByText("You can change this any time under Instance › Updates.")).toBeInTheDocument();
+    expect(within(dialog).getByText("You can change this any time under Settings › Instance › Updates.")).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent(/a week|Keep it on|Turn it off/);
     expect(within(dialog).getByRole("link", { name: /What's sent/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/usage-report");
     const decline = within(dialog).getByRole("button", { name: "Don't send" });

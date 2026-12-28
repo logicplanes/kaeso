@@ -324,6 +324,40 @@ describe("Sidebar", () => {
     expect(list.scrollTop).toBe(scrolled);
     box.mockRestore();
   });
+  it("leaves a pressed row where it is, also one the list's edge cuts, and brings the same row in whole when it is opened from elsewhere", () => {
+    const tops: Record<string, number> = { "/first": 60, "/cut": 630, "/below": 700 };
+    const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const href = this.querySelector("a")?.getAttribute("href");
+      return this.tagName === "LI" && href ? new DOMRect(0, tops[href]!, 200, 30) : new DOMRect(0, 50, 200, 600);
+    });
+    const pages = (here: string) => (
+      <Sidebar.Provider>
+        <Sidebar.Content data-testid="list">
+          <Sidebar.Group>
+            {Object.keys(tops).map((href) => (
+              <Sidebar.Item key={href} href={href} active={here === href} onClick={(e) => e.preventDefault()}>
+                {href}
+              </Sidebar.Item>
+            ))}
+          </Sidebar.Group>
+        </Sidebar.Content>
+      </Sidebar.Provider>
+    );
+    const { rerender } = render(pages("/first"));
+    const list = screen.getByTestId("list");
+    fireEvent.click(screen.getByRole("link", { name: "/cut" }));
+    rerender(pages("/cut"));
+    expect(list.scrollTop).toBe(0);
+    rerender(pages("/first"));
+    rerender(pages("/cut"));
+    expect(list.scrollTop).toBe(630 - 50 - 285);
+    list.scrollTop = 0;
+    // Pressed, then scrolled out of sight before its page came.
+    fireEvent.click(screen.getByRole("link", { name: "/below" }));
+    rerender(pages("/below"));
+    expect(list.scrollTop).toBe(700 - 50 - 285);
+    box.mockRestore();
+  });
   it("opens the group that holds the current page from its first paint, whatever was remembered, and lets the person close it", () => {
     localStorage.setItem("kaeso:docs-test:group:api", "false");
     const groups = (here: string) => (

@@ -77,7 +77,7 @@ The list of instances shows what each install does: **Running**, **Stopped** or 
 | **Show in File Explorer** or **Show in Files** | Open the folder with the install's settings |
 | **Delete…** | Delete the install with all of its data. The app asks you to type its name |
 
-With **Install updates automatically** on, the app installs an update once it has been in the background for 10 minutes and nothing else is under way. Kaeso restarts for it, and requests running at that moment end; the app can't see whether another program sends some. On Linux with Docker Engine, an install has an [updater of its own](../self-hosting/upgrades.md) instead, and the choice is in its console, under **Instance** › **Updates**.
+With **Install updates automatically** on, the app installs an update once it has been in the background for 10 minutes and nothing else is under way. Kaeso restarts for it, and requests running at that moment end; the app can't see whether another program sends some. On Linux with Docker Engine, an install has an [updater of its own](../self-hosting/upgrades.md) instead, and the choice is in its console, under **Settings** › **Instance** › **Updates**.
 
 The app uses the [`kaeso` command](../cli/local.md) it carries, so both know the same installs: what you set up with `kaeso up` shows in the app, and the other way around. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
 
@@ -123,7 +123,7 @@ The app signs you in through your default browser, where single sign-on, passkey
 
 The app comes to the front with the console open, signed in. The steps between the app, the browser and the install are those of the app for Mac ([sign in](desktop-app.md#sign-in)): a one-time code, good for 60 seconds, that works only with a secret that never leaves the app.
 
-The app's session is its own: it shows under **Account** › **Sessions**, and signing out in the browser doesn't sign out the app. On installs with browser sign-in, single sign-on never runs inside the app. When a page heads for an identity provider, the app starts the browser sign-in instead.
+The app's session is its own: it shows under **Settings** › **Account** › **Sessions**, and signing out in the browser doesn't sign out the app. On installs with browser sign-in, single sign-on never runs inside the app. When a page heads for an identity provider, the app starts the browser sign-in instead.
 
 Before a sensitive action, such as rotating a key, the console asks you to confirm it's you. Choose **Continue in browser** and then **Confirm**; the app carries on with what you were doing.
 
@@ -138,7 +138,7 @@ Older installs show no **Continue in browser**. Sign in on the page in the app w
 - **Print** the page with Ctrl+P.
 - **Open in Browser** and **Copy Address**, in the **Instance** menu, open the page in your default browser or copy its address.
 - **Coding tools.** **Connect a coding tool** on a project's **API keys** page shows the `kaeso setup` command to run in a terminal; the app doesn't change your coding tools' settings itself ([connect coding tools](../cli/setup.md)).
-- **Settings…**, in the **File** menu, opens **Account** › **Appearance**. The window follows the console's **Theme**, and **System** follows your desktop. The sidebar rows of the app for Mac don't exist here.
+- **Settings…**, in the **File** menu, opens **Settings** › **Account** › **Appearance**. The window follows the console's **Theme**, and **System** follows your desktop. The sidebar rows of the app for Mac don't exist here.
 
 The app speaks English, German or Simplified Chinese, following your system's language.
 
@@ -146,7 +146,7 @@ The app speaks English, German or Simplified Chinese, following your system's la
 
 The app for Windows and the AppImage update themselves. They look for a new version when the app starts and then once a day. **Help** › **Check for Updates…** looks at once, and says when you have the newest version.
 
-In the app, **Account** › **Desktop**, which browsers don't show, has the app's version, **Check for updates**, which looks at once as the menu item does, and one switch, **Install updates automatically**:
+In the app, **Settings** › **Account** › **Desktop**, which browsers don't show, has the app's version, **Check for updates**, which looks at once as the menu item does, and one switch, **Install updates automatically**:
 
 - **On**, at first: the app downloads a new version in the background and installs it when you quit the app. On Windows the installer shows its progress for a moment; the AppImage is replaced, and the next start opens the new version.
 - **Off**: the app asks first. A dialog shows the new version and what's new in it. **Install and Relaunch** downloads and installs it and opens the same instance again, and **Later** asks again the next day. Nothing downloads before you choose.
@@ -202,7 +202,7 @@ The console's own shortcuts, such as Ctrl+K, work in the app too ([find your way
 
 Each instance keeps its own cookies, storage and cache, apart from the other instances and your browsers. You can be signed in to several installs at once, even as different people.
 
-Removing an instance, in the app or with `kaeso instance remove`, deletes its cookies and storage, and the app and `kaeso` forget its address. Removing it in the app also deletes the sign-in `kaeso` stored for it on this computer. The install and your account don't change. The app's and the command's sessions stay under **Account** › **Sessions** until they expire; end them there to sign them out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
+Removing an instance, in the app or with `kaeso instance remove`, deletes its cookies and storage, and the app and `kaeso` forget its address. Removing it in the app also deletes the sign-in `kaeso` stored for it on this computer. The install and your account don't change. The app's and the command's sessions stay under **Settings** › **Account** › **Sessions** until they expire; end them there to sign them out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
 
 The app connects only to the instances you add, and to GitHub to check for updates. An install on this computer also comes from GitHub, and Docker downloads its images from the registries they are published in. The app keeps each instance's data in your user profile: under `%APPDATA%\app.kaeso.desktop` on Windows and `~/.local/share/app.kaeso.desktop` on Linux. The list of instances is the [file it shares with `kaeso`](../cli/instance-list.md#where-the-list-is).
 
@@ -241,7 +241,7 @@ The install doesn't answer, or this computer is offline. Reloading a page while 
 
 ### "This copy of the app doesn't update itself."
 
-**Account** › **Desktop** says this when your system's package manager installs the app, from a deb or rpm package ([how the app updates](#how-the-app-updates)), or when you built the app yourself or it comes from a build without Kaeso's update key. Download the newest package from the release page and install it over the old one.
+**Settings** › **Account** › **Desktop** says this when your system's package manager installs the app, from a deb or rpm package ([how the app updates](#how-the-app-updates)), or when you built the app yourself or it comes from a build without Kaeso's update key. Download the newest package from the release page and install it over the old one.
 
 ### The selector says your instance list can't be read
 

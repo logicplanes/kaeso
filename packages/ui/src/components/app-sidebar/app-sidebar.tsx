@@ -592,7 +592,7 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
       ref={refs}
       data-sidebar-list=""
       className={cn(
-        "flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col gap-20 overflow-y-auto overscroll-contain px-8 pb-16 scroll-fade-y scrollbar-quiet",
+        "flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col gap-20 overflow-y-auto overscroll-contain px-8 pb-16 scroll-fade-y scroll-fade-row scrollbar-quiet",
         className,
       )}
       {...props}

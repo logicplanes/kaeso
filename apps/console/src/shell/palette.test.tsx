@@ -117,7 +117,7 @@ describe("the command palette", () => {
     await screen.findByRole("navigation", { name: "Console" });
     await user.keyboard("{Meta>}k{/Meta}");
     await user.keyboard("version");
-    await user.click(await option(user, "settings:about"));
+    await user.click(await option(user, "about:about"));
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/about"));
   });
 
@@ -698,6 +698,27 @@ describe("the command palette", () => {
     await user.clear(input);
     await user.type(input, "members organization settings");
     expect(await optionIds(user)).toContain("org-settings:members");
+  });
+
+  it("finds a settings page by whose it is, and Settings itself apart from the project's", async () => {
+    signedIn();
+    projectData();
+    const { user, router } = await renderApp(LIMITS);
+    await openPalette(user);
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+    await user.type(input, "northwind audit");
+    expect((await optionIds(user))[0]).toBe("org-settings:audit-log");
+    await user.clear(input);
+    await user.type(input, "instance updates");
+    expect((await optionIds(user))[0]).toBe("instance:updates");
+    await user.clear(input);
+    await user.type(input, "settings");
+    expect((await optionIds(user)).slice(0, 2)).toEqual(["page:settings", "settings:all"]);
+    expect(await option(user, "page:settings")).toHaveTextContent("Checkout assistant");
+    const all = await option(user, "settings:all");
+    expect(all).toHaveTextContent("All settings");
+    await user.click(all);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/account/profile"));
   });
 
   it("starts with what was opened last, and lists it once under a search, also what no list holds any more", async () => {

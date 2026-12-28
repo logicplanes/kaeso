@@ -408,7 +408,7 @@
   "project.retries.saved": "重试：{times}",
   "project.retries.title": "重试",
   "project.retries.tryAgainHint": "在连接中断、返回 5xx 或过载之后。",
-  "project.guardrails.addFirst": "请先在“组织设置 › 防护规则”中添加一条。",
+  "project.guardrails.addFirst": "请先在“设置 › {org} › 防护规则”中添加一条。",
   "project.guardrails.allowsOnError": "出错时放行请求",
   "project.guardrails.blocksOnError": "出错时拒绝请求",
   "project.guardrails.choose": "选择防护规则",

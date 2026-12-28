@@ -9,7 +9,7 @@ Legen Sie fest, was die Anfrageprotokolle eines Projekts aufbewahren und wie lan
 
 ## Aufbewahrung
 
-Jede Organisation legt unter **Organisationseinstellungen** › **Protokollierung** fest, was sie aufbewahrt und wie lange:
+Jede Organisation legt unter **Einstellungen** › Ihre Organisation › **Protokollierung** fest, was sie aufbewahrt und wie lange:
 
 | Einstellung | Standard | Wirkung |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Ein Projekt kann die Inhaltsprotokollierung für sich in seinen **Einstellungen*
 
 Standardmäßig bewahren Anfrageprotokolle keine Medien auf. Ein Bild, ein Audioclip, ein Video oder eine Datei in einer Anfrage oder Antwort wird als Medientyp, Größe und, bei einem Bild, mit den Abmessungen protokolliert. Die Tabs zeigen es als Zeile wie **Bild (PNG, 1.024 × 768, 1,2 MB), nicht aufbewahrt**. Medien in den Argumenten oder der Antwort eines Tool-Aufrufs werden genauso protokolliert. In längerem Text, etwa Markdown oder der Antwort eines Tools, weicht eine `data:`-URL einem Hinweis wie `[kaeso_media: image/png, 1258291 bytes, not_kept]`. Ein Anfragekörper, der kein JSON ist oder tiefer als 128 Ebenen verschachtelt ist, wird als eine Datei protokolliert. Base64 zählt auch dann als Datei, wenn es in Zeilen umbrochen oder nicht ganz gültig ist.
 
-Schalten Sie **Medien aufbewahren** ein, um diese Dateien mit den Inhalten aufzubewahren: unter **Organisationseinstellungen** › **Protokollierung** für die Organisation und in den **Einstellungen** eines Projekts für das Projekt. Beide müssen eingeschaltet sein, die Inhaltsprotokollierung ebenfalls. Kaeso bewahrt dann auf, was Apps inline senden oder hochladen, und die Bilder und Sprachausgaben, die Modelle zurückgeben.
+Schalten Sie **Medien aufbewahren** ein, um diese Dateien mit den Inhalten aufzubewahren: unter **Einstellungen** › Ihre Organisation › **Protokollierung** für die Organisation und in den **Einstellungen** eines Projekts für das Projekt. Beide müssen eingeschaltet sein, die Inhaltsprotokollierung ebenfalls. Kaeso bewahrt dann auf, was Apps inline senden oder hochladen, und die Bilder und Sprachausgaben, die Modelle zurückgeben.
 
 Eine Anfrage bewahrt höchstens 10 MiB Medien auf, gezählt in der Reihenfolge der Dateien über Anfrage und Antwort hinweg. Eine Datei, die nicht mehr passt, erscheint als **zu groß zum Aufbewahren**. Eine gestreamte Bild- oder Sprachantwort wird genauso protokolliert wie eine, die im Ganzen ankommt. Kaeso bewahrt nie das Video auf, das ein Videomodell erzeugt und das die App in einer späteren Anfrage abruft, und nie das Audio einer Echtzeit-Sitzung.
 

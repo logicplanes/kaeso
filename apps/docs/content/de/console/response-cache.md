@@ -101,7 +101,7 @@ Wählen Sie unter **Anfragen** neben **Cache leeren** die Option **Leeren**. Ges
 
 ## Für die Organisation erlauben oder verbieten
 
-Ein Organisations-Admin entscheidet, ob Projekte den Cache überhaupt nutzen dürfen. Öffnen Sie **Organisationseinstellungen**, dann **Protokollierung**, und schalten Sie **Antwort-Cache** aus oder ein. Aus stoppt den Cache sofort in jedem Projekt und leert ihre Einträge. Wieder eingeschaltet, bleibt der eigene Schalter jedes Projekts, wie er war. Dafür brauchen Sie das Recht **Organisation bearbeiten**.
+Ein Organisations-Admin entscheidet, ob Projekte den Cache überhaupt nutzen dürfen. Öffnen Sie **Einstellungen** › Ihre Organisation › **Protokollierung** und schalten Sie **Antwort-Cache** aus oder ein. Aus stoppt den Cache sofort in jedem Projekt und leert ihre Einträge. Wieder eingeschaltet, bleibt der eigene Schalter jedes Projekts, wie er war. Dafür brauchen Sie das Recht **Organisation bearbeiten**.
 
 Betreiber können den Cache für die ganze Installation ausschalten oder ihn abstimmen, mit [den Einstellungen des Antwort-Caches](../self-hosting/configuration.md#antwort-cache).
 

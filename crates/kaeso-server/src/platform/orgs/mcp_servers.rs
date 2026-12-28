@@ -1171,8 +1171,7 @@ pub async fn connect(
     let row = server_row(&state, &ctx, &server).await?;
     if row.credential_mode == "per_user" {
         return Err(ApiError::Conflict(
-            "Each person connects their own account to this server, under Account › Connections."
-                .into(),
+            "Each person connects their own account under Settings › Account › Connections.".into(),
         ));
     }
     match (&req.header, &req.oauth, row.auth_method.as_str()) {

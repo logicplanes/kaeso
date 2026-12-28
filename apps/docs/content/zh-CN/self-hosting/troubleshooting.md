@@ -80,7 +80,7 @@ docker compose exec gateway kaeso-instance setup-link
 
 网关无法连接 SMTP 服务器，或服务器拒绝了邮件。
 
-1. 在**实例** › **系统**中选择**发送测试邮件**。
+1. 在**设置** › **实例** › **系统**中选择**发送测试邮件**。
 2. 在网关日志中查看 SMTP 服务器的回应。没有控制台时，`docker compose exec gateway kaeso-instance mail test you@example.com` 会发送一封测试邮件并输出回应。
 3. 检查 `.env` 中的 `KAESO_SMTP_HOST`、`KAESO_SMTP_PORT`、`KAESO_SMTP_TLS` 和凭据，并确认服务器允许以 `KAESO_SMTP_FROM` 发信。
 
@@ -142,7 +142,7 @@ docker compose exec gateway kaeso-instance setup-link
 
 ## 磁盘已满
 
-控制台显示“Kaeso 数据库的磁盘已满”，或者**实例** › **系统**在[**需要检查的事项**](../console/instance-administration.md#检查系统)中指出磁盘已满。网关日志中有存储自身的报错：PostgreSQL 为 `No space left on device`，ClickHouse 为 `NOT_ENOUGH_SPACE`。
+控制台显示“Kaeso 数据库的磁盘已满”，或者**设置** › **实例** › **系统**在[**需要检查的事项**](../console/instance-administration.md#检查系统)中指出磁盘已满。网关日志中有存储自身的报错：PostgreSQL 为 `No space left on device`，ClickHouse 为 `NOT_ENOUGH_SPACE`。
 
 - **PostgreSQL：** 模型请求照常进行，但需要更多空间的内容无法保存。如果预写日志没有空间，PostgreSQL 会停止运行，这时 [Kaeso 无法连接数据库](#kaeso-无法连接数据库)。
 - **ClickHouse：** 请求照常进行，其日志在网关内存中等待。如果网关在此期间停止，这些日志就会丢失。
@@ -155,7 +155,7 @@ docker compose exec gateway kaeso-instance setup-link
 
 ## 服务器时钟不准确
 
-身份验证器应用的每个验证码都被拒绝、单点登录失败，或者请求日志中的时间不正确。Kaeso 会将自己的时钟与提供模型数据和版本信息的服务器进行比较。偏差超过一分钟时，**实例** › **系统**会在[**需要检查的事项**](../console/instance-administration.md#检查系统)中显示偏差多少，网关日志中也会出现 `a setting to check`，并附上 `clock` 和偏差秒数。
+身份验证器应用的每个验证码都被拒绝、单点登录失败，或者请求日志中的时间不正确。Kaeso 会将自己的时钟与提供模型数据和版本信息的服务器进行比较。偏差超过一分钟时，**设置** › **实例** › **系统**会在[**需要检查的事项**](../console/instance-administration.md#检查系统)中显示偏差多少，网关日志中也会出现 `a setting to check`，并附上 `clock` 和偏差秒数。
 
 1. 在服务器上运行 `timedatectl`，查看是否有 `System clock synchronized: yes`。
 2. 如果显示 `no`，请运行 `sudo timedatectl set-ntp true`。如果时钟仍不准确，请放行 UDP 123 端口的出站流量，或指定您网络中的时间服务器。
@@ -166,7 +166,7 @@ docker compose exec gateway kaeso-instance setup-link
 
 ## 更新器不见了
 
-**实例** › **更新**显示更新器已关闭或没有响应，新版本也不再自动安装。通常是 `.env` 少了一行，例如重新编写了该文件，或从旧副本恢复了它。没有 `COMPOSE_PROFILES=updater` 时，Docker Compose 会略过更新器，而且不给出任何提示。
+**设置** › **实例** › **更新**显示更新器已关闭或没有响应，新版本也不再自动安装。通常是 `.env` 少了一行，例如重新编写了该文件，或从旧副本恢复了它。没有 `COMPOSE_PROFILES=updater` 时，Docker Compose 会略过更新器，而且不给出任何提示。
 
 1. 在安装目录中运行 `docker compose config --services`。如果列表中有 `updater`、`updater-init`、`docker-proxy` 和 `docker-filter`，说明更新器属于该实例。
 2. 如果没有，请重新开启更新器。安装程序会补上 `.env` 中缺少的内容：
@@ -181,7 +181,7 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater
 
 ## 有人丢失了双重验证
 
-实例管理员可以在**实例** › **用户**中，在该用户的侧滑面板里选择**重置双重验证**。如果没有能登录的实例管理员，就在服务器上重置：
+实例管理员可以在**设置** › **实例** › **用户**中，在该用户的侧滑面板里选择**重置双重验证**。如果没有能登录的实例管理员，就在服务器上重置：
 
 ```bash
 docker compose exec gateway kaeso-instance user reset-2fa owner@example.com
@@ -193,7 +193,7 @@ docker compose exec gateway kaeso-instance user reset-2fa owner@example.com
 
 Kaeso 将仅在写法上不同的邮箱地址视为同一个地址，包括大小写、带重音的字母写成一个字符或字母加重音符号，以及全角字母。在 Kaeso 采用这种比较方式之前创建的账户可能共用一个地址。
 
-此时 Kaeso 不会通过该地址让其中任何一个账户登录，也不会向任何一个发送链接，并记录 `accounts share one canonical email address; refusing to look either up by it` 及两个用户 ID。实例管理员在**实例** › **用户**中找到这两个账户，删除不应存在的那个。之后另一个账户即可像以前一样登录。
+此时 Kaeso 不会通过该地址让其中任何一个账户登录，也不会向任何一个发送链接，并记录 `accounts share one canonical email address; refusing to look either up by it` 及两个用户 ID。实例管理员在**设置** › **实例** › **用户**中找到这两个账户，删除不应存在的那个。之后另一个账户即可像以前一样登录。
 
 ## 无人能通过单点登录登录
 

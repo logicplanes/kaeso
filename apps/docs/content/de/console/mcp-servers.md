@@ -26,7 +26,7 @@ Kaeso meldet sich nur an `https`-Adressen aus den Anmelde-Metadaten des Servers 
 
 Wählen Sie einen Server, um sein Sheet zu öffnen. Unter **Verbindung** startet **Erneut anmelden** eine neue OAuth-Anmeldung, und **Geheimnis ersetzen** setzt einen neuen Header. Ein Server, der die Anmeldung von Kaeso ablehnt, zeigt **Abgemeldet**, bis sich jemand anmeldet.
 
-Bei einem Server, bei dem sich jede Person anmeldet, listet das Sheet keine Verbindung: Jede Person verbindet ihr eigenes Konto unter **Konto** › **Verbindungen**. Die Tools des Servers erscheinen, sobald sich die erste Person verbunden hat.
+Bei einem Server, bei dem sich jede Person anmeldet, listet das Sheet keine Verbindung: Jede Person verbindet ihr eigenes Konto unter **Einstellungen** › **Konto** › **Verbindungen**. Die Tools des Servers erscheinen, sobald sich die erste Person verbunden hat.
 
 ## Tool-Änderungen
 

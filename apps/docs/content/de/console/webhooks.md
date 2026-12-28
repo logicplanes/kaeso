@@ -6,11 +6,11 @@ order: 15
 
 Ein Webhook sendet die betrieblichen Benachrichtigungen der Organisation, etwa eine Budgetwarnung oder einen abgelehnten Anbieter-Schlüssel, an eine Adresse Ihrer Wahl, sobald sie entstehen. Bereitschaftstools können daraus einen Vorfall eröffnen, ein Chat-Kanal kann ihn zeigen, und ein Skript kann darauf reagieren. Webhooks bekommen ihre Benachrichtigungen unabhängig davon, was jemand für seine E-Mails wählte, und auch auf einer Installation, die keine E-Mails sendet.
 
-**Webhooks** ist eine Seite der **Organisationseinstellungen**. Sie brauchen `webhooks.view`, um sie zu sehen (Pfad und Query jeder URL sind dabei maskiert), und `webhooks.manage`, um vollständige URLs zu sehen oder Webhooks zu ändern ([Rechte](../concepts/rights.md)). Eine Organisation hat höchstens 10 Webhooks.
+**Webhooks** ist eine Seite in den Einstellungen Ihrer Organisation. Sie brauchen `webhooks.view`, um sie zu sehen (Pfad und Query jeder URL sind dabei maskiert), und `webhooks.manage`, um vollständige URLs zu sehen oder Webhooks zu ändern ([Rechte](../concepts/rights.md)). Eine Organisation hat höchstens 10 Webhooks.
 
 ## Webhook hinzufügen
 
-1. Öffnen Sie **Organisationseinstellungen** › **Webhooks** und wählen Sie **Webhook hinzufügen**.
+1. Öffnen Sie **Einstellungen** › Ihre Organisation › **Webhooks** und wählen Sie **Webhook hinzufügen**.
 2. Geben Sie ihm einen Namen und die Adresse, die die Ereignisse empfängt, etwa `https://hooks.example.com/kaeso`.
 3. Wählen Sie das Format. **JSON** sendet Kaesos Ereignis, unten beschrieben, für Skripte und Bereitschaftstools. **Slack** sendet eine Textzeile, `{"text": "…"}`, die eingehende Webhooks von Slack und Chat-Tools, die dasselbe lesen, annehmen.
 4. Wählen Sie die Benachrichtigungen, die er empfängt, und ob er die der ganzen Organisation oder eines Projekts bekommt.

@@ -79,7 +79,7 @@ Die [erlaubten Netzwerke](../console/api-keys.md#erlaubte-netzwerke) einer Organ
 
 ## Aktivität und Audit
 
-Kaeso bewahrt jeden Tool-Aufruf eines Agenten 90 Tage auf: das Tool, sein Ziel, das Ergebnis, die Zeit und die IP-Adresse. Sie lesen ihn auf der Seite des Agenten unter **Konto** › **Agenten** ([Agenten verwalten](../console/account.md#agenten-verwalten)).
+Kaeso bewahrt jeden Tool-Aufruf eines Agenten 90 Tage auf: das Tool, sein Ziel, das Ergebnis, die Zeit und die IP-Adresse. Sie lesen ihn auf der Seite des Agenten unter **Einstellungen** › **Konto** › **Agenten** ([Agenten verwalten](../console/account.md#agenten-verwalten)).
 
 Eine Änderung durch einen Agenten landet wie jede andere im Audit-Log, mit der Akteursart `agent`. `actor.id` ist der Benutzer, für den er handelt, und `actor.agent` nennt ihn mit `id`, `name` und `model`. `by_agents=true` listet nur Änderungen durch Agenten, im Audit-Log der Instanz, einer Organisation und eines Projekts.
 

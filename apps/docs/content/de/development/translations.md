@@ -147,7 +147,7 @@ Bekommt ein Produkt, mit dem Kaeso arbeitet, einen neuen Namen, steht in jedem T
 
 ### Welche Sprache
 
-- Eine Person wählt unter **Konto** › **Darstellung** › **Sprache**: Automatisch, English, Deutsch oder 简体中文. Die Wahl wird an ihrem Konto gespeichert (`PATCH me` mit `locale`, gelesen aus `auth/session`), sodass sie ihr in jeden Browser folgt.
+- Eine Person wählt unter **Einstellungen** › **Konto** › **Darstellung** › **Sprache**: Automatisch, English, Deutsch oder 简体中文. Die Wahl wird an ihrem Konto gespeichert (`PATCH me` mit `locale`, gelesen aus `auth/session`), sodass sie ihr in jeden Browser folgt.
 - **Automatisch**, der Standard, nimmt die erste Sprache des Browsers, die die Konsole hat (`navigator.languages`: `de-AT` ist Deutsch, jedes Chinesisch ist vereinfachtes Chinesisch), fällt auf Englisch zurück und folgt dem Browser, wenn sich dessen Sprache ändert.
 - Der Browser hält eine Kopie der Wahl des Kontos (`kaeso:locale`), sodass schon das erste Zeichnen, die Anmeldung eingeschlossen, in dieser Sprache erscheint. In einem Browser ohne diese Kopie wartet die erste Seite nach der Anmeldung auf die Sprache des Kontos. Englisch lädt nichts weiter. Deutsch und Chinesisch laden die ersten Texte der Konsole und den Katalog der Bibliothek vor dem ersten Zeichnen und die eigenen Texte jeder Seite mit der Seite ([Kataloge nach Route](#kataloge-nach-route)).
 - Meldet die Sitzung eine Wahl, die in einem anderen Browser getroffen wurde, wechselt `src/i18n/sync.tsx` zu ihr. Der Wechsel zeichnet die Konsole in der neuen Sprache neu; die Seite, ihre Daten und ihre Position bleiben.

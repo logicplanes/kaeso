@@ -143,14 +143,14 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
     ["home", () => nav(page).getByRole("link", { name: "Home", exact: true }).click(), heading(page, "Analytics")],
     ["all projects", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["providers", () => nav(page).getByRole("link", { name: "Providers", exact: true }).click(), heading(page, "Providers")],
-    ["settings", () => nav(page).getByRole("link", { name: "Organization settings" }).click(), heading(page, "General")],
+    ["settings", () => nav(page).getByRole("link", { name: "Settings", exact: true }).click(), heading(page, "Profile")],
     ["members", () => page.getByRole("navigation").getByRole("link", { name: "Members", exact: true }).first().click(), heading(page, "Members")],
     ["the project again", () => page.getByRole("navigation").getByRole("link", { name: "Project", exact: true }).click(), heading(page, "Overview")],
     [
       "members from the pages the pointer brings over the page",
       async () => {
         await page.keyboard.press("[");
-        await nav(page).getByRole("link", { name: "Organization settings" }).hover();
+        await nav(page).getByRole("link", { name: "Settings", exact: true }).hover();
         await page.locator(`[data-panel-over] a[href="/settings/orgs/${org}/members"]`).click();
       },
       heading(page, "Members"),
@@ -498,6 +498,57 @@ test("on a phone, one bar of 48px holds the menu button, the page's name over wh
   await expect(bar.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
   await expect(bar.getByText("Account", { exact: true })).toBeVisible();
   await phone.context().close();
+});
+
+test("the settings' list shows the open page from its first frame, and stands still while pages are chosen in it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await signIn(page);
+  const org = orgOf(page);
+  await page.goto(`/orgs/${org}/projects`);
+  await expect(heading(page, "Projects")).toBeVisible();
+  // At each frame: how far the list is scrolled, once it is there with the open page's row.
+  await page.evaluate(`(() => {
+    const seen = (window.listPlaces = []);
+    const look = () => {
+      const list = document.querySelector("nav[aria-label=Settings] [data-sidebar-list]");
+      const row = list && list.querySelector("[aria-current=page]");
+      if (row) {
+        const [box, own] = [list.getBoundingClientRect(), row.getBoundingClientRect()];
+        seen.push({ at: list.scrollTop, inView: own.top >= box.top && own.bottom <= box.bottom });
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  })()`);
+  const places = () => page.evaluate<{ at: number; inView: boolean }[]>("window.listPlaces");
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("dialog").getByRole("combobox").fill("instance updates");
+  await page.getByRole("option", { name: /^Updates/ }).first().click();
+  await expect(heading(page, "Updates")).toBeVisible();
+  // The heading can stand before the next frame is drawn; a few more show that nothing moves later either.
+  await expect.poll(async () => (await places()).length).toBeGreaterThan(10);
+  const arrived = await places();
+  expect(arrived.filter((p) => !p.inView)).toEqual([]);
+  expect(new Set(arrived.map((p) => p.at)).size, "it never moved after it was first seen").toBe(1);
+  expect(arrived.at(-1)?.at).toBeGreaterThan(0);
+
+  // Also a row that the list's lower edge cuts.
+  const list = page.locator("nav[aria-label=Settings] [data-sidebar-list]");
+  const scrolled = () => list.evaluate((l) => (l as unknown as { scrollTop: number }).scrollTop);
+  const row = list.locator(`a[href="/settings/orgs/${org}/logging"]`);
+  const [whole, view] = [await boxOf(row), await boxOf(list)];
+  await list.evaluate((l, by) => void ((l as unknown as { scrollTop: number }).scrollTop += by), Math.round(whole.y - view.y - view.height) + 20);
+  const cut = await boxOf(row);
+  expect(cut.y + cut.height, "the edge cuts the row").toBeGreaterThan(view.y + view.height);
+  const before = await scrolled();
+  expect(before).toBeGreaterThan(0);
+  await page.mouse.click(cut.x + 40, cut.y + 6);
+  await expect(heading(page, "Logging")).toBeVisible();
+  await expect(row).toHaveAttribute("aria-current", "page");
+  expect(await scrolled()).toBe(before);
+  await list.locator(`a[href="/settings/orgs/${org}/shared-links"]`).click();
+  await expect(heading(page, "Shared links")).toBeVisible();
+  expect(await scrolled()).toBe(before);
 });
 
 test("on a phone, back closes what is open before it leaves, also on the first page of a visit, and returns to a list's place", async ({ page }) => {

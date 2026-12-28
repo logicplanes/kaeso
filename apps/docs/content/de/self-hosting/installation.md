@@ -40,7 +40,7 @@ Diese Optionen ändern, was es tut:
 
 Führen Sie das Skript im Ordner der Installation erneut aus, um Kaeso wieder zu starten. Es behält die Einstellungen, den Hauptschlüssel und Ihre Wahl zum Updater und lässt das Gateway die Einstellungen prüfen, bevor es startet. Eine andere Domain, eine andere Adresse oder ein anderes Release übernimmt es nicht; es sagt, wie Sie das ändern. Auf einem Rechner läuft ein Kaeso, deshalb lehnt das Skript eine zweite Installation in einem anderen Ordner ab.
 
-Das Skript schaltet den Updater ein, sodass sich neue Releases im [Update-Fenster](upgrades.md#das-update-fenster) selbst installieren, täglich um 03:00, sofern Sie es nicht unter **Instanz** › **Updates** ändern; dort können Sie auch wählen, jedes Release selbst zu installieren. Bis Sie [Ihren SMTP-Server eintragen](email.md), sendet das Gateway keine E-Mails; Anmeldelinks und Einladungen erreichen also niemanden. Das Skript sagt das am Ende; bis dahin [geben Sie die Links auf dem Server aus](email.md#einen-link-statt-einer-e-mail-ausgeben).
+Das Skript schaltet den Updater ein, sodass sich neue Releases im [Update-Fenster](upgrades.md#das-update-fenster) selbst installieren, täglich um 03:00, sofern Sie es nicht unter **Einstellungen** › **Instanz** › **Updates** ändern; dort können Sie auch wählen, jedes Release selbst zu installieren. Bis Sie [Ihren SMTP-Server eintragen](email.md), sendet das Gateway keine E-Mails; Anmeldelinks und Einladungen erreichen also niemanden. Das Skript sagt das am Ende; bis dahin [geben Sie die Links auf dem Server aus](email.md#einen-link-statt-einer-e-mail-ausgeben).
 
 ## Von Hand installieren
 
@@ -175,7 +175,7 @@ services:
       KAESO_AUTH_DEMO_USER: owner@example.com
 ```
 
-Übernehmen Sie die Einstellung mit `docker compose up -d --wait`. Jeder Besucher kommt dann direkt in die Konsole, angemeldet als dieser Benutzer, und das Kontomenü verlinkt auf diese Anleitung (**Kaeso installieren**). Wer sich abmeldet, bleibt auf der Anmeldeseite, die mit **Demo erkunden** wieder hineinführt. Jeder Besucher sieht unter **Konto** › **Sitzungen** nur seine eigene Sitzung, nie die Adresse oder den Browser eines anderen Besuchers. Die Installation lehnt jede Änderung mit dem Hinweis ab, dass sie eine schreibgeschützte Demo ist, und die Modell-API und MCP sind aus, sodass nichts über sie gesendet werden kann. Entfernen Sie die Einstellung, um die Installation wieder normal zu nutzen.
+Übernehmen Sie die Einstellung mit `docker compose up -d --wait`. Jeder Besucher kommt dann direkt in die Konsole, angemeldet als dieser Benutzer, und das Kontomenü verlinkt auf diese Anleitung (**Kaeso installieren**). Wer sich abmeldet, bleibt auf der Anmeldeseite, die mit **Demo erkunden** wieder hineinführt. Jeder Besucher sieht unter **Einstellungen** › **Konto** › **Sitzungen** nur seine eigene Sitzung, nie die Adresse oder den Browser eines anderen Besuchers. Die Installation lehnt jede Änderung mit dem Hinweis ab, dass sie eine schreibgeschützte Demo ist, und die Modell-API und MCP sind aus, sodass nichts über sie gesendet werden kann. Entfernen Sie die Einstellung, um die Installation wieder normal zu nutzen.
 
 Eine öffentliche Demo braucht meist ein Impressum und eine Datenschutzerklärung. Setzen Sie `KAESO_LEGAL_IMPRINT_URL` und `KAESO_LEGAL_PRIVACY_URL` neben dem Demo-Benutzer, dann verlinken die Anmeldeseite und das Kontomenü beide ([rechtliche Seiten](configuration.md#rechtliche-seiten)).
 

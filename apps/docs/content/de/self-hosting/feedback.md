@@ -4,7 +4,7 @@ description: Was Feedback senden überträgt, wie das Gateway es signiert, was u
 order: 20
 ---
 
-Jede angemeldete Person kann Kaesos Entwicklern in der Konsole ein Problem oder eine Idee schicken: **Feedback senden** im Kontomenü unter ihrem Namen. Die Konsole gibt die Nachricht an Ihr Gateway, und das Gateway leitet sie an `update.kaeso.app` weiter. Nichts geht hinaus, bevor die Person **Feedback senden** drückt, und der Dialog zeigt ihr vorher den genauen Text.
+Jede angemeldete Person kann Kaesos Entwicklern in der Konsole ein Problem oder eine Idee schicken: **Feedback senden** im Kontomenü unter ihrem Namen oder auf einem Smartphone am Ende der **Einstellungen**. Die Konsole gibt die Nachricht an Ihr Gateway, und das Gateway leitet sie an `update.kaeso.app` weiter. Nichts geht hinaus, bevor die Person **Feedback senden** drückt, und der Dialog zeigt ihr vorher den genauen Text.
 
 ## Was ein Feedback enthält
 
@@ -86,7 +86,7 @@ Kaeso ist Open Source, deshalb kann niemand beweisen, dass eine Anfrage von eine
 
 Jede dieser Möglichkeiten blendet **Feedback senden** für alle aus:
 
-- **In der Konsole:** Ein Instanz-Admin schaltet **Feedback erlauben** unter **Instanz** › **Updates** › **Feedback aus der Konsole** aus. Das Audit-Log der Instanz hält die Änderung fest.
+- **In der Konsole:** Ein Instanz-Admin schaltet **Feedback erlauben** unter **Einstellungen** › **Instanz** › **Updates** › **Feedback aus der Konsole** aus. Das Audit-Log der Instanz hält die Änderung fest.
 - **In der Konfiguration:** Setzen Sie `KAESO_FEEDBACK=off` in der `.env` oder `feedback = false` in der TOML-Datei ([Konfiguration](configuration.md#updates)) und starten Sie das Gateway neu. Das hat Vorrang vor der Konsole.
 - **Ohne Release-Suche:** Mit `KAESO_UPDATES_CHECK=false` spricht das Gateway mit keinem Release-Server, daher ist auch Feedback aus.
 - **Mit einem Spiegel:** Zeigt `KAESO_UPDATES_RELEASES_URL` auf Ihren eigenen Spiegel, geht Feedback stattdessen an dessen `/v1/feedback`. Mit der API von GitHub dort ist es aus.
@@ -100,7 +100,7 @@ Ein ausgeschalteter [Nutzungsbericht](usage-report.md) lässt Feedback an: Jedes
 
 ## Was Ihre Installation festhält
 
-Das Audit-Log der Instanz hält **Feedback an Kaesos Entwickler gesendet** fest, mit wer es gesendet hat, seiner Art und ob eine Antwortadresse und Details angehängt waren; nie die Nachricht. **Instanz** › **Updates** › **Feedback aus der Konsole** zeigt den Fingerabdruck des Schlüssels und wann zuletzt Feedback hinausging.
+Das Audit-Log der Instanz hält **Feedback an Kaesos Entwickler gesendet** fest, mit wer es gesendet hat, seiner Art und ob eine Antwortadresse und Details angehängt waren; nie die Nachricht. **Einstellungen** › **Instanz** › **Updates** › **Feedback aus der Konsole** zeigt den Fingerabdruck des Schlüssels und wann zuletzt Feedback hinausging.
 
 ## Was update.kaeso.app aufbewahrt
 

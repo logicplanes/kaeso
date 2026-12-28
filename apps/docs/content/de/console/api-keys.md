@@ -43,7 +43,7 @@ Ein Projekt-Admin kann einen Schlüssel für ein anderes Mitglied einrichten, et
 3. Wählen Sie unter **Läuft ab**, wann der Schlüssel abläuft.
 4. **Modelle und Limits**, optional: Die Liste enthält die Modelle, die Sie und das Mitglied beide aufrufen dürfen. Ohne Auswahl bleibt der Schlüssel bei diesen Modellen, wie sie heute sind.
 
-Mit **Nur das Mitglied** gibt es noch keinen Schlüssel. Das Mitglied findet ihn unter **Schlüssel, die auf Sie warten**, auf der Seite **API-Schlüssel** des Projekts und unter **Konto** › **API-Schlüssel**, und wählt binnen 7 Tagen **Schlüssel abholen**. Kaeso erstellt dann den Schlüssel und zeigt sein Geheimnis einmal, nur dem Mitglied. Das Abholen schlägt fehl, wenn das Mitglied das Projekt verlassen hat oder deaktiviert wurde, oder wenn Sie das Recht nicht mehr haben.
+Mit **Nur das Mitglied** gibt es noch keinen Schlüssel. Das Mitglied findet ihn unter **Schlüssel, die auf Sie warten**, auf der Seite **API-Schlüssel** des Projekts und unter **Einstellungen** › **Konto** › **API-Schlüssel**, und wählt binnen 7 Tagen **Schlüssel abholen**. Kaeso erstellt dann den Schlüssel und zeigt sein Geheimnis einmal, nur dem Mitglied. Das Abholen schlägt fehl, wenn das Mitglied das Projekt verlassen hat oder deaktiviert wurde, oder wenn Sie das Recht nicht mehr haben.
 
 Mit **Sie, jetzt** zeigt die Konsole Ihnen das Geheimnis einmal, und Sie geben es weiter. Das erfordert eine Konsolensitzung, eine kürzliche Anmeldung und Ihr eigenes `api.request`, denn das Geheimnis ruft Modelle auf; ohne es bietet die Konsole nur **Nur das Mitglied** an.
 
@@ -58,7 +58,7 @@ Das Mitglied erhält in beiden Fällen eine E-Mail ohne das Geheimnis. Einen Sch
 
 **Aktiv** listet die Schlüssel, die funktionieren, **Archiviert** die archivierten und **Alle** jeden Schlüssel, auch deaktivierte und abgelaufene. **Inhaber der Schlüssel** über der Liste zeigt die Schlüssel eines Mitglieds oder Dienstkontos.
 
-Das Suchfeld findet Schlüssel nach Name oder nach dem Teil des Schlüssels, den die Liste zeigt, und **Sortieren** ordnet sie nach **Name**, **Zuletzt verwendet** oder **Läuft zuerst ab**. `/` springt zur Suche. Ihre eigenen Schlüssel unter **Konto** › **API-Schlüssel** haben dieselbe Suche und Sortierung.
+Das Suchfeld findet Schlüssel nach Name oder nach dem Teil des Schlüssels, den die Liste zeigt, und **Sortieren** ordnet sie nach **Name**, **Zuletzt verwendet** oder **Läuft zuerst ab**. `/` springt zur Suche. Ihre eigenen Schlüssel unter **Einstellungen** › **Konto** › **API-Schlüssel** haben dieselbe Suche und Sortierung.
 
 Mit dem Recht, die Nutzung zu sehen, zeigt jeder Schlüssel auch seine Anfragen der letzten 30 Tage, mit dem Recht, Kosten zu sehen, auch deren Kosten. Diese Zahlen erscheinen ab 1.280 Pixeln Fensterbreite; ab 1.440 Pixeln kommt eine Linie der letzten 14 Tage dazu. Auf einem Smartphone zeigt jeder Schlüssel seine Kosten oder, ohne das Recht, Kosten zu sehen, seine Anfragen; läuft ein Schlüssel innerhalb von 14 Tagen ab, steht das an der Stelle der letzten Verwendung.
 
@@ -108,7 +108,7 @@ Eine Liste erlaubter Netzwerke begrenzt, von wo Schlüssel funktionieren. Die Or
 
 | Liste               | Wo Sie sie festlegen                            | Wer sie festlegt                                                                                   |
 | ------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Organisation        | **Organisationseinstellungen**, **Sicherheit**  | **Erlaubte Netzwerke festlegen**, aus einer Konsolensitzung                                         |
+| Organisation        | **Einstellungen** › Ihre Organisation › **Sicherheit**  | **Erlaubte Netzwerke festlegen**, aus einer Konsolensitzung                                         |
 | Projekt             | Die **Einstellungen** des Projekts              | **Erlaubte Netzwerke festlegen** im Projekt, aus einer Konsolensitzung                              |
 | Schlüssel           | Das Sheet des Schlüssels                        | **Alle Schlüssel verwalten**                                                                        |
 | Tokeneintrag | Das Sheet des Eintrags unter **Identitätsanbieter-Token** | **Alle Schlüssel verwalten**, aus einer Konsolensitzung |
@@ -135,7 +135,7 @@ Während eines Rolling Updates prüfen Gateways einer früheren Version die List
 
 Plattform-Schlüssel sind für Skripte und Infrastruktur, die die ganze Organisation verwalten, etwa Terraform. Ein Plattform-Schlüssel beginnt mit `sk-kso-org-`. Er handelt mit den Rechten der Rolle Admin in der Organisation und jedem Projekt und ruft nie Modelle auf.
 
-1. Öffnen Sie in den **Organisationseinstellungen** die Seite **Plattform-Schlüssel** und wählen Sie **Plattform-Schlüssel erstellen**.
+1. Öffnen Sie **Einstellungen** › Ihre Organisation › **Plattform-Schlüssel** und wählen Sie **Plattform-Schlüssel erstellen**.
 2. Geben Sie an, was den Schlüssel verwendet und wann er abläuft. Die Optionen und die maximale Schlüssellaufzeit der Organisation sind dieselben wie bei API-Schlüsseln.
 
 Einen Plattform-Schlüssel zu erstellen erfordert das Recht **Plattform-Schlüssel erstellen**, jedes Recht der Rolle Admin, eine Konsolensitzung und eine kürzliche Anmeldung. Eine Rolle mit jedem Recht der Rolle Admin genügt, wie auch immer sie heißt; fehlt eines, bleiben **Plattform-Schlüssel erstellen**, **Rotieren** und das Bearbeiten der erlaubten Netzwerke eines Schlüssels deaktiviert und nennen den Grund. Plattform-Schlüssel deaktivieren, aktivieren und archivieren Sie wie API-Schlüssel, mit dem Recht **Plattform-Schlüssel deaktivieren**; hat eine Person einen Plattform-Schlüssel deaktiviert, aktiviert ihn nur eine Person.

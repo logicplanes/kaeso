@@ -9,11 +9,11 @@ import { projectRightsQuery, useMemberships, useOrgRights, useSession } from "~/
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { ProjectPicture } from "~/kaeso/project-picture";
-import { areaKeys, placeOf, type Area } from "./areas";
+import { areaKeys, placeOf } from "./areas";
 import { lastProject, readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
-import { ORG_AREA_PAGES, ORG_SETTINGS_RIGHTS, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
+import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
 import { usePinnedProjects } from "./pins";
 import { PROJECTS_AT_MOST, lastProjectRows, shownProjects, useKeptProjectRows, useRecentProjects } from "./project-list";
 import { useProjectPages } from "./project-pages";
@@ -40,7 +40,7 @@ export interface LeftPages {
 const Sidebar = (props: AppSidebarProps) => <AppSidebar {...props} page={usePageOnScreen()} />;
 
 /** The console's navigation: the rail of its areas and the panel of the one the page is in. */
-export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNode }) {
+export function ConsoleSidebar({ settings }: { settings: ReactNode }) {
   const { pathname } = useShown();
   const org = useShellOrg();
   const inSheet = useInNavigationSheet();
@@ -61,7 +61,7 @@ export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNo
     return menus ? (
       <>
         <menus.PhoneMenu org={org} project={project} area={area} marks={marks} />
-        {org && !gone && <menus.Beside org={org} pathname={pathname} project={project} marked={project} onMarks={setMarks} onLeft={setLeft} />}
+        <menus.Beside org={org} pathname={pathname} project={project} marked={project} onMarks={setMarks} onLeft={setLeft} />
       </>
     ) : (
       <PhoneNavPending aria-label={t("shell.sidebar", "Console")}>
@@ -73,10 +73,10 @@ export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNo
       <Sidebar
         aria-label={pathname.startsWith("/settings") ? t("common.settings", "Settings") : t("shell.sidebar", "Console")}
         area={area}
-        rail={<Rail area={area} org={org} project={project} update={marks.updates} left={gone ? {} : left} none={listed?.length === 0} />}
+        rail={<Rail org={org} project={project} update={marks.updates} left={left} none={listed?.length === 0} />}
         panel={(shown) =>
-          shown === "settings" || shown === "account" ? (
-            settings(shown)
+          shown === "settings" ? (
+            settings
           ) : !org ? (
             <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{""}</AppSidebar.Title>
           ) : shown === "project" && project ? (
@@ -86,7 +86,7 @@ export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNo
           )
         }
       />
-      {menus && org && !gone && (
+      {menus && (
         <menus.Beside org={org} pathname={pathname} project={project} marked={area === "project" ? project : undefined} onMarks={setMarks} onLeft={setLeft} />
       )}
     </>
@@ -102,7 +102,7 @@ interface RailProps {
   left: LeftPages;
 }
 
-function Rail({ area, none, org, project, update, left }: RailProps & { area: Area }) {
+function Rail({ none, org, project, update, left }: RailProps) {
   return (
     <AppSidebar.Rail
       head={
@@ -114,7 +114,7 @@ function Rail({ area, none, org, project, update, left }: RailProps & { area: Ar
       foot={
         <>
           <AppSidebar.RailItem icon={icons.help} label={t("account.about.docs", "Documentation")} href={docsPage("/")} external />
-          <AccountSwitcher active={area === "account"} />
+          <AccountSwitcher org={org} />
         </>
       }
     >
@@ -126,9 +126,7 @@ function Rail({ area, none, org, project, update, left }: RailProps & { area: Ar
 const areaKey = (n: string) => (areaKeys() ? { shortcut: ["alt", n] } : {});
 
 function Areas({ org = "", project, update, left, none }: RailProps) {
-  const session = useSession();
   const rights = useOrgRights(org);
-  const settings = org ? ORG_SETTINGS_RIGHTS.find(([, right]) => rights.has(right))?.[0] : undefined;
   return (
     <>
       {org && (
@@ -146,16 +144,14 @@ function Areas({ org = "", project, update, left, none }: RailProps) {
           )}
         </>
       )}
-      {(settings || session.user.is_instance_admin) && (
-        <AppSidebar.RailItem
-          area="settings"
-          icon={icons.settings}
-          label={settings ? t("shell.orgSettings", "Organization settings") : t("shell.instance", "Instance")}
-          mark={update}
-          href={left.settings ?? (settings ? `/settings/orgs/${org}/${settings}` : "/settings/instance/general")}
-          {...areaKey("3")}
-        />
-      )}
+      <AppSidebar.RailItem
+        area="settings"
+        icon={icons.settings}
+        label={t("common.settings", "Settings")}
+        mark={update}
+        href={left.settings ?? "/settings/account/profile"}
+        {...areaKey("3")}
+      />
     </>
   );
 }

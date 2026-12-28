@@ -80,7 +80,7 @@ Ist Kaeso schon eingerichtet, sagt der Befehl das. Die Einrichtungsseite meldet 
 
 Das Gateway erreicht den SMTP-Server nicht, oder der Server lehnt die E-Mail ab.
 
-1. Wählen Sie **Test-E-Mail senden** unter **Instanz** › **System**.
+1. Wählen Sie **Test-E-Mail senden** unter **Einstellungen** › **Instanz** › **System**.
 2. Lesen Sie die Antwort des SMTP-Servers im Protokoll des Gateways. Ohne Konsole sendet `docker compose exec gateway kaeso-instance mail test you@example.com` eine und gibt die Antwort aus.
 3. Prüfen Sie `KAESO_SMTP_HOST`, `KAESO_SMTP_PORT`, `KAESO_SMTP_TLS` und die Zugangsdaten in der `.env`, und ob der Server von `KAESO_SMTP_FROM` senden darf.
 
@@ -142,7 +142,7 @@ Steht im Log des Gateways, dass der Server `takes no writes`, erreicht `KAESO_PO
 
 ## Die Festplatte ist voll
 
-Die Konsole meldet „Die Datenbank von Kaeso hat keinen Platz mehr auf ihrer Festplatte“, oder **Instanz** › **System** nennt unter [**Was zu prüfen ist**](../console/instance-administration.md#system-prüfen) eine volle Festplatte. Im Log des Gateways steht die Meldung des Speichers selbst, `No space left on device` von PostgreSQL oder `NOT_ENOUGH_SPACE` von ClickHouse.
+Die Konsole meldet „Die Datenbank von Kaeso hat keinen Platz mehr auf ihrer Festplatte“, oder **Einstellungen** › **Instanz** › **System** nennt unter [**Was zu prüfen ist**](../console/instance-administration.md#system-prüfen) eine volle Festplatte. Im Log des Gateways steht die Meldung des Speichers selbst, `No space left on device` von PostgreSQL oder `NOT_ENOUGH_SPACE` von ClickHouse.
 
 - **PostgreSQL:** Modellanfragen laufen weiter, aber was mehr Platz braucht, lässt sich nicht speichern. Fehlt der Platz für das Write-Ahead-Log, stoppt PostgreSQL, und [Kaeso erreicht seine Datenbank nicht](#kaeso-erreicht-seine-datenbank-nicht).
 - **ClickHouse:** Anfragen laufen weiter, ihre Protokolle warten im Speicher des Gateways. Stoppt das Gateway in dieser Zeit, gehen sie verloren.
@@ -155,7 +155,7 @@ Sobald Platz ist, läuft Kaeso von selbst weiter. Damit Anfrageprotokolle die Fe
 
 ## Die Uhr des Servers geht falsch
 
-Jeder Code aus einer Authenticator-App wird abgelehnt, Single Sign-on schlägt fehl oder die Zeiten in den Anfrageprotokollen stimmen nicht. Kaeso vergleicht seine Uhr mit den Servern, bei denen es Modelldaten und Releases abfragt. Weicht sie mehr als eine Minute ab, zeigt **Instanz** › **System** unter [**Was zu prüfen ist**](../console/instance-administration.md#system-prüfen), um wie viel, und im Log des Gateways steht `a setting to check` mit `clock` und den Sekunden.
+Jeder Code aus einer Authenticator-App wird abgelehnt, Single Sign-on schlägt fehl oder die Zeiten in den Anfrageprotokollen stimmen nicht. Kaeso vergleicht seine Uhr mit den Servern, bei denen es Modelldaten und Releases abfragt. Weicht sie mehr als eine Minute ab, zeigt **Einstellungen** › **Instanz** › **System** unter [**Was zu prüfen ist**](../console/instance-administration.md#system-prüfen), um wie viel, und im Log des Gateways steht `a setting to check` mit `clock` und den Sekunden.
 
 1. Führen Sie auf dem Server `timedatectl` aus und suchen Sie nach `System clock synchronized: yes`.
 2. Steht dort `no`, führen Sie `sudo timedatectl set-ntp true` aus. Bleibt die Uhr falsch, erlauben Sie ausgehendes UDP auf Port 123 oder tragen Sie einen Zeitserver Ihres Netzwerks ein.
@@ -166,7 +166,7 @@ Container nutzen die Uhr des Servers, ein Neustart ist also nicht nötig. Eine I
 
 ## Der Updater ist weg
 
-**Instanz** › **Updates** meldet, dass der Updater aus ist oder nicht antwortet, und neue Releases installieren sich nicht mehr von selbst. Meist fehlt eine Zeile in der `.env`, etwa weil sie neu geschrieben oder aus einer alten Kopie wiederhergestellt wurde. Ohne `COMPOSE_PROFILES=updater` lässt Docker Compose den Updater weg und sagt nichts dazu.
+**Einstellungen** › **Instanz** › **Updates** meldet, dass der Updater aus ist oder nicht antwortet, und neue Releases installieren sich nicht mehr von selbst. Meist fehlt eine Zeile in der `.env`, etwa weil sie neu geschrieben oder aus einer alten Kopie wiederhergestellt wurde. Ohne `COMPOSE_PROFILES=updater` lässt Docker Compose den Updater weg und sagt nichts dazu.
 
 1. Führen Sie im Ordner der Installation `docker compose config --services` aus. Der Updater gehört zur Installation, wenn `updater`, `updater-init`, `docker-proxy` und `docker-filter` in der Liste stehen.
 2. Fehlen sie, schalten Sie den Updater wieder ein. Der Installer ergänzt, was in der `.env` fehlt:
@@ -181,7 +181,7 @@ Von Hand setzen Sie die Zeilen wieder ein, wie [Updater einschalten](upgrades.md
 
 ## Jemand hat seinen zweiten Faktor verloren
 
-Ein Instanz-Admin setzt ihn unter **Instanz** › **Benutzer** zurück, im Sheet der Person, mit **Zwei-Faktor zurücksetzen**. Ohne einen Instanz-Admin, der sich anmelden kann, setzen Sie ihn auf dem Server zurück:
+Ein Instanz-Admin setzt ihn unter **Einstellungen** › **Instanz** › **Benutzer** zurück, im Sheet der Person, mit **Zwei-Faktor zurücksetzen**. Ohne einen Instanz-Admin, der sich anmelden kann, setzen Sie ihn auf dem Server zurück:
 
 ```bash
 docker compose exec gateway kaeso-instance user reset-2fa owner@example.com
@@ -193,7 +193,7 @@ In beiden Fällen entfernt Kaeso Authenticator und Wiederherstellungscodes, been
 
 Kaeso behandelt E-Mail-Adressen, die sich nur in der Schreibweise unterscheiden, als eine Adresse. Dazu gehören Groß- und Kleinschreibung, ein Akzent als Teil seines Buchstabens oder dahinter getippt sowie Buchstaben in voller Breite. Konten, die angelegt wurden, bevor Kaeso Adressen so verglich, können sich eine Adresse teilen.
 
-Kaeso meldet dann keines der beiden über diese Adresse an, schickt keinem einen Link und protokolliert `accounts share one canonical email address; refusing to look either up by it` mit beiden Benutzer-IDs. Ein Instanz-Admin findet beide unter **Instanz** › **Benutzer** und löscht das Konto, das es nicht geben sollte. Das andere meldet sich danach wieder an wie zuvor.
+Kaeso meldet dann keines der beiden über diese Adresse an, schickt keinem einen Link und protokolliert `accounts share one canonical email address; refusing to look either up by it` mit beiden Benutzer-IDs. Ein Instanz-Admin findet beide unter **Einstellungen** › **Instanz** › **Benutzer** und löscht das Konto, das es nicht geben sollte. Das andere meldet sich danach wieder an wie zuvor.
 
 ## Niemand kann sich über Single Sign-on anmelden
 

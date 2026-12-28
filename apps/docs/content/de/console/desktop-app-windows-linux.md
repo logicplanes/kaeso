@@ -77,7 +77,7 @@ Die Liste der Instanzen zeigt, was jede Installation tut: **Läuft**, **Angehalt
 | **Im Explorer anzeigen** oder **Im Dateimanager zeigen** | den Ordner mit den Einstellungen der Installation zu öffnen |
 | **Löschen …** | die Installation mit all ihren Daten zu löschen. Die App lässt Sie ihren Namen eingeben |
 
-Ist **Updates automatisch installieren** an, installiert die App ein Update, sobald sie 10 Minuten im Hintergrund war und nichts anderes im Gange ist. Kaeso startet dafür neu, und Anfragen, die gerade laufen, brechen ab; ob ein anderes Programm welche sendet, kann die App nicht sehen. Unter Linux mit Docker Engine hat eine Installation stattdessen einen [eigenen Updater](../self-hosting/upgrades.md), und die Wahl steht in ihrer Konsole unter **Instanz** › **Updates**.
+Ist **Updates automatisch installieren** an, installiert die App ein Update, sobald sie 10 Minuten im Hintergrund war und nichts anderes im Gange ist. Kaeso startet dafür neu, und Anfragen, die gerade laufen, brechen ab; ob ein anderes Programm welche sendet, kann die App nicht sehen. Unter Linux mit Docker Engine hat eine Installation stattdessen einen [eigenen Updater](../self-hosting/upgrades.md), und die Wahl steht in ihrer Konsole unter **Einstellungen** › **Instanz** › **Updates**.
 
 Die App nutzt den [Befehl `kaeso`](../cli/local.md), den sie mitbringt, daher kennen beide dieselben Installationen: Was Sie mit `kaeso up` einrichten, zeigt die App, und umgekehrt. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
 
@@ -123,7 +123,7 @@ Die App meldet Sie in Ihrem Standardbrowser an, wo Single Sign-on, Passkeys und 
 
 Die App kommt nach vorn und zeigt die Konsole, angemeldet. Die Schritte zwischen App, Browser und Installation sind die der App für den Mac ([Anmelden](desktop-app.md#anmelden)): ein Einmalcode, der 60 Sekunden gilt, und nur zusammen mit einem Geheimnis, das die App nie verlässt.
 
-Die Sitzung der App ist eine eigene: Sie erscheint unter **Konto** › **Sitzungen**, und eine Abmeldung im Browser meldet die App nicht ab. Auf Installationen mit Anmeldung im Browser läuft Single Sign-on nie in der App. Wenn eine Seite zu einem Identitätsanbieter wechselt, startet die App stattdessen die Anmeldung im Browser.
+Die Sitzung der App ist eine eigene: Sie erscheint unter **Einstellungen** › **Konto** › **Sitzungen**, und eine Abmeldung im Browser meldet die App nicht ab. Auf Installationen mit Anmeldung im Browser läuft Single Sign-on nie in der App. Wenn eine Seite zu einem Identitätsanbieter wechselt, startet die App stattdessen die Anmeldung im Browser.
 
 Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsole Sie zu bestätigen, dass Sie es sind. Wählen Sie **Im Browser fortfahren** und dann **Bestätigen**; die App macht mit dem weiter, was Sie gerade getan haben.
 
@@ -138,7 +138,7 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 - **Drucken** Sie die Seite mit Strg+P.
 - **Im Browser öffnen** und **Adresse kopieren** im Menü **Instanz** öffnen die Seite in Ihrem Standardbrowser oder kopieren ihre Adresse.
 - **Coding-Tools.** **Coding-Tool anbinden** auf der Seite **API-Schlüssel** eines Projekts zeigt den Befehl `kaeso setup`, den Sie in einem Terminal ausführen; die App ändert die Einstellungen Ihrer Coding-Tools nicht selbst ([Coding-Tools anbinden](../cli/setup.md)).
-- **Einstellungen …** im Menü **Datei** öffnet **Konto** › **Darstellung**. Das Fenster folgt dem **Design** der Konsole, und **System** folgt Ihrem Desktop. Die Zeilen für die Seitenleiste der App für den Mac gibt es hier nicht.
+- **Einstellungen …** im Menü **Datei** öffnet **Einstellungen** › **Konto** › **Darstellung**. Das Fenster folgt dem **Design** der Konsole, und **System** folgt Ihrem Desktop. Die Zeilen für die Seitenleiste der App für den Mac gibt es hier nicht.
 
 Die App spricht Englisch, Deutsch oder vereinfachtes Chinesisch und folgt dabei der Sprache Ihres Systems.
 
@@ -146,7 +146,7 @@ Die App spricht Englisch, Deutsch oder vereinfachtes Chinesisch und folgt dabei 
 
 Die App für Windows und das AppImage aktualisieren sich selbst. Sie suchen beim Start der App und danach einmal am Tag nach einer neuen Version. **Hilfe** › **Nach Updates suchen …** sucht sofort und meldet, wenn Sie die neueste Version haben.
 
-In der App zeigt **Konto** › **Desktop**, das Browser nicht zeigen, die Version der App, **Nach Updates suchen**, das wie der Menübefehl sofort sucht, und einen Schalter, **Updates automatisch installieren**:
+In der App zeigt **Einstellungen** › **Konto** › **Desktop**, das Browser nicht zeigen, die Version der App, **Nach Updates suchen**, das wie der Menübefehl sofort sucht, und einen Schalter, **Updates automatisch installieren**:
 
 - **Ein**, anfangs: Die App lädt eine neue Version im Hintergrund und installiert sie, wenn Sie die App beenden. Unter Windows zeigt das Installationsprogramm kurz seinen Fortschritt; das AppImage wird ersetzt, und der nächste Start öffnet die neue Version.
 - **Aus**: Die App fragt zuerst. Ein Dialog zeigt die neue Version und was neu ist. **Installieren und neu starten** lädt und installiert sie und öffnet dieselbe Instanz wieder, und **Später** fragt am nächsten Tag erneut. Bevor Sie wählen, lädt die App nichts.
@@ -202,7 +202,7 @@ Die eigenen Tastenkürzel der Konsole, etwa Strg+K, funktionieren auch in der Ap
 
 Jede Instanz hat eigene Cookies, eigenen Speicher und Cache, getrennt von den anderen Instanzen und Ihren Browsern. Sie können bei mehreren Installationen gleichzeitig angemeldet sein, auch als verschiedene Personen.
 
-Wenn Sie eine Instanz entfernen, in der App oder mit `kaeso instance remove`, löscht die App ihre Cookies und ihren Speicher, und die App und `kaeso` vergessen ihre Adresse. Das Entfernen in der App löscht auch die Anmeldung, die `kaeso` auf diesem Computer für sie gespeichert hat. Die Installation und Ihr Konto ändern sich nicht. Die Sitzungen der App und des Befehls bleiben unter **Konto** › **Sitzungen**, bis sie ablaufen; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
+Wenn Sie eine Instanz entfernen, in der App oder mit `kaeso instance remove`, löscht die App ihre Cookies und ihren Speicher, und die App und `kaeso` vergessen ihre Adresse. Das Entfernen in der App löscht auch die Anmeldung, die `kaeso` auf diesem Computer für sie gespeichert hat. Die Installation und Ihr Konto ändern sich nicht. Die Sitzungen der App und des Befehls bleiben unter **Einstellungen** › **Konto** › **Sitzungen**, bis sie ablaufen; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
 
 Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Auch eine Installation auf diesem Computer kommt von GitHub, und Docker lädt ihre Images aus den Registries, in denen sie veröffentlicht sind. Die Daten jeder Instanz liegen in Ihrem Benutzerprofil: unter `%APPDATA%\app.kaeso.desktop` unter Windows und unter `~/.local/share/app.kaeso.desktop` unter Linux. Die Liste der Instanzen ist die [Datei, die sie mit `kaeso` teilt](../cli/instance-list.md#wo-die-liste-liegt).
 
@@ -241,7 +241,7 @@ Die Installation antwortet nicht, oder dieser Computer ist offline. Auch wenn Si
 
 ### „Diese Kopie der App aktualisiert sich nicht selbst.“
 
-Das meldet **Konto** › **Desktop**, wenn die Paketverwaltung Ihres Systems die App aus einem deb- oder rpm-Paket installiert ([so aktualisiert sich die App](#so-aktualisiert-sich-die-app)), oder wenn Sie die App selbst gebaut haben oder sie aus einem Build ohne den Update-Schlüssel von Kaeso stammt. Laden Sie das neueste Paket von der Release-Seite herunter und installieren Sie es über das alte.
+Das meldet **Einstellungen** › **Konto** › **Desktop**, wenn die Paketverwaltung Ihres Systems die App aus einem deb- oder rpm-Paket installiert ([so aktualisiert sich die App](#so-aktualisiert-sich-die-app)), oder wenn Sie die App selbst gebaut haben oder sie aus einem Build ohne den Update-Schlüssel von Kaeso stammt. Laden Sie das neueste Paket von der Release-Seite herunter und installieren Sie es über das alte.
 
 ### Die Auswahl meldet, dass Ihre Instanzliste nicht gelesen werden kann
 

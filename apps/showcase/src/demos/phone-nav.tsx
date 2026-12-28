@@ -30,13 +30,18 @@ const gateway: Page[] = [
   { id: "models", label: "Models", icon: icons.model },
   { id: "limits", label: "Limits", icon: icons.limit, mark: "a budget is over 90% used" },
 ];
-const settings: Page[] = [
+const account: Page[] = [
+  { id: "profile", label: "Profile", icon: icons.member },
+  { id: "appearance", label: "Appearance", icon: icons.themeSystem },
+];
+const organization: Page[] = [
+  { id: "general", label: "General", icon: icons.settings },
   { id: "members", label: "Members", icon: icons.members },
   { id: "audit-log", label: "Audit log", icon: icons.audit },
-  { id: "general", label: "General", icon: icons.settings },
 ];
+const settings = [...account, ...organization];
 
-type Area = "home" | "project" | "settings" | "account";
+type Area = "home" | "project" | "settings";
 
 function Console({ start = "project", german = false }: { start?: Area; german?: boolean }) {
   const [area, setArea] = useState<Area>(start);
@@ -87,9 +92,9 @@ function Console({ start = "project", german = false }: { start?: Area; german?:
           </PhoneNav.Place>
         ) : (
           <PhoneNav.Place
-            avatar={area === "account" ? <Avatar name={me.name} size={24} decorative /> : <Avatar name={org.name} kind="org" size={24} decorative />}
+            avatar={area === "settings" ? <Avatar name={me.name} size={24} decorative /> : <Avatar name={org.name} kind="org" size={24} decorative />}
           >
-            {area === "account" ? me.name : org.name}
+            {area === "settings" ? me.name : org.name}
           </PhoneNav.Place>
         )
       }
@@ -106,12 +111,6 @@ function Console({ start = "project", german = false }: { start?: Area; german?:
             onClick={() => show("settings")}
           />
           <PhoneNav.Area icon={icons.help} label={german ? "Hilfe" : "Help"} href="https://docs.kaeso.app" />
-          <PhoneNav.Area
-            avatar={<Avatar name={me.name} size={20} decorative />}
-            label={german ? "Konto" : "Account"}
-            active={area === "account"}
-            onClick={() => show("account")}
-          />
         </>
       }
     >
@@ -136,13 +135,18 @@ function Console({ start = "project", german = false }: { start?: Area; german?:
             {gateway.map(row)}
           </PhoneNav.Group>
         </>
-      ) : area === "settings" ? (
-        <PhoneNav.Group shape="tiles">{settings.map(row)}</PhoneNav.Group>
       ) : (
-        <PhoneNav.Group>
-          <PhoneNav.Item icon={icons.member}>Profile</PhoneNav.Item>
-          <PhoneNav.Item icon={icons.signOut}>Sign out</PhoneNav.Item>
-        </PhoneNav.Group>
+        <>
+          <PhoneNav.Group label="Account" shape="tiles">
+            {account.map(row)}
+          </PhoneNav.Group>
+          <PhoneNav.Group label={org.name} shape="tiles">
+            {organization.map(row)}
+          </PhoneNav.Group>
+          <PhoneNav.Group shape="tiles">
+            <PhoneNav.Item icon={icons.signOut}>Sign out</PhoneNav.Item>
+          </PhoneNav.Group>
+        </>
       )}
     </PhoneNav>
   );

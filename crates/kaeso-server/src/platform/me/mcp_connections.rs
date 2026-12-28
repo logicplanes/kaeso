@@ -119,8 +119,8 @@ pub struct PersonConnectionSet {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "Your connection after it was set, or the sign-in that sets it.")]
 pub struct PersonConnectionAnswer {
-    #[doc = "For OAuth: open this address to sign in; Kaeso sends you back to Account ›\n\
-        Connections afterwards. Valid for 10 minutes."]
+    #[doc = "For OAuth: open this address to sign in; Kaeso sends you back to Settings ›\n\
+        Account › Connections afterwards. Valid for 10 minutes."]
     pub redirect_url: Option<String>,
     #[doc = "The server with your connection."]
     pub connection: PersonConnectionView,

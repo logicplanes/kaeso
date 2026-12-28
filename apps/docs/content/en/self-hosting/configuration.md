@@ -411,7 +411,7 @@ The folder the ECB's euro reference rates are fetched from, the ECB's own or a m
 
 ### Updates
 
-`updates.channel` and `updates.mode` only seed a new install. After that, instance admins change them under **Instance** › **Updates**, where they also set the update window ([upgrades](upgrades.md)). `updates.check` is read on every check. With `updates.check` off, the gateway talks to no release server and installs nothing by itself.
+`updates.channel` and `updates.mode` only seed a new install. After that, instance admins change them under **Settings** › **Instance** › **Updates**, where they also set the update window ([upgrades](upgrades.md)). `updates.check` is read on every check. With `updates.check` off, the gateway talks to no release server and installs nothing by itself.
 
 #### `KAESO_UPDATES_CHECK`
 
@@ -820,7 +820,7 @@ How often the gateway sends waiting spans, from `100ms` to `5m`. A full batch of
 
 ### Instance defaults
 
-These settings only seed a new install. After that, instance admins change them under **Instance** › **General**, the retention under **Instance** › **Logging**, or through the Platform API. The stored values win.
+These settings only seed a new install. After that, instance admins change them under **Settings** › **Instance** › **General**, the retention under **Settings** › **Instance** › **Logging**, or through the Platform API. The stored values win.
 
 #### `KAESO_INSTANCE_ORG_CREATION`
 

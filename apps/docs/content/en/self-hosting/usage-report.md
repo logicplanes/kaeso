@@ -8,7 +8,7 @@ Once a day, the gateway sends `update.kaeso.app` a short anonymous report: which
 
 ## What the report holds
 
-This is a whole report. The console shows the one your install sends next under **Instance** › **Updates** › **Anonymous usage report**. It carries no identifier: each install sends one report per UTC day, so the reports of a day count the installs, and nothing tells two reports of one install apart from two installs.
+This is a whole report. The console shows the one your install sends next under **Settings** › **Instance** › **Updates** › **Anonymous usage report**. It carries no identifier: each install sends one report per UTC day, so the reports of a day count the installs, and nothing tells two reports of one install apart from two installs.
 
 ```json
 {
@@ -49,7 +49,7 @@ The request carries `User-Agent: kaeso-gateway`, without the version (that's in 
 
 The report is off on every install, new or upgraded, until someone who runs it agrees:
 
-- **In the console:** an instance admin is asked when they next open the console after a first request went through, once What's new is read. The question shows the exact report and has two answers of the same weight, **Send the report** and **Don't send**. Closing it without an answer sends nothing and asks again next time. The same choice is the **Send the usage report** switch under **Instance** › **Updates** › **Anonymous usage report**.
+- **In the console:** an instance admin is asked when they next open the console after a first request went through, once What's new is read. The question shows the exact report and has two answers of the same weight, **Send the report** and **Don't send**. Closing it without an answer sends nothing and asks again next time. The same choice is the **Send the usage report** switch under **Settings** › **Instance** › **Updates** › **Anonymous usage report**.
 - **In the configuration,** for installs nobody signs in to: `KAESO_USAGE_REPORT=on` in `.env`, or `usage_report = true` in the TOML file ([configuration](configuration.md#updates)). The configuration decides while it's set, and the console shows its choice without asking.
 
 An answer holds for the report as it is. When a release adds a field, the report gets a new `schema` number, nothing is sent and instance admins are asked again. The instance audit log records every answer with who gave it, when, and for which schema.
@@ -67,7 +67,7 @@ The gateway logs one line at start: that the report is off and how to turn it on
 
 Turning it off is as easy as turning it on, and any of these stops it at once:
 
-- **In the console:** an instance admin turns off **Send the usage report** under **Instance** › **Updates** › **Anonymous usage report**. The instance audit log records the change.
+- **In the console:** an instance admin turns off **Send the usage report** under **Settings** › **Instance** › **Updates** › **Anonymous usage report**. The instance audit log records the change.
 - **In the configuration:** set `KAESO_USAGE_REPORT=off` in `.env`, or `usage_report = false` in the TOML file, then restart the gateway. It overrides the console, and nobody is asked.
 - **With update checks off:** `KAESO_UPDATES_CHECK=false` sends neither the check nor the report ([installs without internet access](upgrades.md#installs-without-internet-access)).
 - **With a mirror:** when `KAESO_UPDATES_RELEASES_URL` points at your own mirror, the report goes to that mirror's `/v1/reports` instead, and nothing reaches `update.kaeso.app`. With GitHub's API there, no report is sent.

@@ -79,7 +79,7 @@ An organization's and a project's [allowed networks](../console/api-keys.md#allo
 
 ## Activity and audit
 
-Kaeso keeps every tool call an agent makes for 90 days: the tool, its target, the result, the time and the IP address. You read it on the agent's page under **Account** › **Agents** ([manage your agents](../console/account.md#manage-your-agents)).
+Kaeso keeps every tool call an agent makes for 90 days: the tool, its target, the result, the time and the IP address. You read it on the agent's page under **Settings** › **Account** › **Agents** ([manage your agents](../console/account.md#manage-your-agents)).
 
 A change an agent makes goes to the audit log like any other, with the actor kind `agent`. `actor.id` is the user it acts for, and `actor.agent` names it with its `id`, `name` and `model`. `by_agents=true` lists only changes by agents, in the instance's, an organization's and a project's audit log.
 

@@ -411,7 +411,7 @@ Der Ordner, aus dem die Euro-Referenzkurse der EZB kommen, der der EZB oder ein 
 
 ### Updates
 
-`updates.channel` und `updates.mode` legen nur die Anfangswerte einer neuen Installation fest. Danach ändern Instanz-Admins sie unter **Instanz** › **Updates**, wo sie auch das Update-Fenster festlegen ([Upgrades](upgrades.md)). `updates.check` gilt bei jeder Prüfung. Ist es aus, fragt das Gateway keinen Release-Server und installiert nichts von selbst.
+`updates.channel` und `updates.mode` legen nur die Anfangswerte einer neuen Installation fest. Danach ändern Instanz-Admins sie unter **Einstellungen** › **Instanz** › **Updates**, wo sie auch das Update-Fenster festlegen ([Upgrades](upgrades.md)). `updates.check` gilt bei jeder Prüfung. Ist es aus, fragt das Gateway keinen Release-Server und installiert nichts von selbst.
 
 #### `KAESO_UPDATES_CHECK`
 
@@ -820,7 +820,7 @@ Wie oft das Gateway wartende Spans sendet, von `100ms` bis `5m`. Ein voller Stap
 
 ### Standards der Instanz
 
-Diese Einstellungen legen nur die Anfangswerte einer neuen Installation fest. Danach ändern Instanz-Admins sie über die Platform API oder in der Konsole: unter **Instanz** › **Allgemein**, die Aufbewahrung unter **Instanz** › **Protokollierung**. Die gespeicherten Werte haben Vorrang.
+Diese Einstellungen legen nur die Anfangswerte einer neuen Installation fest. Danach ändern Instanz-Admins sie über die Platform API oder in der Konsole: unter **Einstellungen** › **Instanz** › **Allgemein**, die Aufbewahrung unter **Einstellungen** › **Instanz** › **Protokollierung**. Die gespeicherten Werte haben Vorrang.
 
 #### `KAESO_INSTANCE_ORG_CREATION`
 

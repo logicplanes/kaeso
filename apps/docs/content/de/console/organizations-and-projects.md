@@ -8,7 +8,7 @@ Eine Organisation umfasst Mitglieder, Anbieter-Schlüssel und Projekte. Ein Proj
 
 ## Organisation erstellen
 
-Öffnen Sie in einer Organisation das Menü oben in der Seitenleiste (auf einem Smartphone: den Namen der Organisation oder des Projekts oben im Menü) und wählen Sie **Organisation erstellen**. Sie werden Inhaber der neuen Organisation, und sie beginnt ohne Projekte. Wer Organisationen erstellen darf, legt die Installation fest ([Instanzeinstellungen](instance-administration.md#installationseinstellungen-ändern)).
+Öffnen Sie in einer Organisation das Menü oben in der Seitenleiste (auf einem Smartphone: den Namen oben im Menü, unter **Start** oder **Projekt**) und wählen Sie **Organisation erstellen**. Sie werden Inhaber der neuen Organisation, und sie beginnt ohne Projekte. Wer Organisationen erstellen darf, legt die Installation fest ([Instanzeinstellungen](instance-administration.md#installationseinstellungen-ändern)).
 
 Dasselbe Menü listet Ihre Organisationen und wechselt zwischen ihnen. Wer Kaeso oder eine andere Organisation öffnet, sieht die **Übersicht** der Organisation; ein Projekt öffnen Sie dort oder in der Navigation.
 
@@ -18,7 +18,7 @@ Die **Übersicht** und die **Analysen** der Organisation und jedes Projekts zeig
 
 ## Organisationseinstellungen ändern
 
-Öffnen Sie in der Seitenleiste die **Organisationseinstellungen** oder auf einem Smartphone im Menü die **Einstellungen**. Dort finden Sie diese Seiten:
+Öffnen Sie die **Einstellungen** in der Seitenleiste oder auf einem Smartphone im Menü. Unter dem Namen Ihrer Organisation stehen diese Seiten:
 
 | Seite | Inhalt |
 | --- | --- |
@@ -61,13 +61,13 @@ Wählen Sie unter **Allgemein** neben **Organisation löschen** die Option **Lö
 
 ## Audit-Log lesen
 
-Das **Audit-Log** der Organisation unter **Organisationseinstellungen** verzeichnet jede Änderung in der Organisation. Das **Audit-Log** eines Projekts in dessen Seitenleiste verzeichnet jede Änderung im Projekt.
+Das **Audit-Log** der Organisation, in den **Einstellungen** unter ihrem Namen, verzeichnet jede Änderung in der Organisation. Das **Audit-Log** eines Projekts in dessen Seitenleiste verzeichnet jede Änderung im Projekt.
 
 Jeder Eintrag zeigt, wann es geschah, wer die Änderung vorgenommen hat, die Aktion und ihr Ziel. Filtern Sie nach Akteur, Aktion, Ziel-ID und Tagen. Wählen Sie einen Eintrag, um IP-Adresse, User-Agent und Anfrage-ID, geänderte Rechte und die Werte vorher und nachher zu sehen. Ein Ziel, das noch existiert, zeigt seinen Namen und öffnet sich mit einem Klick, wenn Sie es sehen dürfen: in einem Projekt ein Mitglied, ein Schlüssel, ein Modell, ein Alias, ein Dienstkonto, ein Limit, eine Tool-Freigabe oder die Einstellungen des Projekts. Ein gelöschtes Ziel behält seinen Namen, ohne Link.
 
 Die Änderung eines Agenten zeigt das Bild des Mitglieds, für das er handelt, mit einem kleinen Bot-Abzeichen unten rechts. Fahren Sie darüber, um Mitglied, Agent und Modellfamilie zu sehen. Der Filter **Agenten** zeigt nur die Änderungen von Agenten, und die Platform API nennt den Agenten in `actor.agent` ([Aktivität und Audit](../api/mcp-protocol.md#aktivität-und-audit)).
 
-Das Blatt eines Mitglieds öffnet das Audit-Log mit **Änderungen dieser Person** bei ihren Änderungen und mit **Änderungen an dieser Person** bei den Änderungen an ihr, für alle, die dieses Log lesen dürfen: unter **Mitglieder** in den **Organisationseinstellungen** das der Organisation, in einem Projekt das des Projekts.
+Das Blatt eines Mitglieds öffnet das Audit-Log mit **Änderungen dieser Person** bei ihren Änderungen und mit **Änderungen an dieser Person** bei den Änderungen an ihr, für alle, die dieses Log lesen dürfen: unter den **Mitgliedern** der Organisation das der Organisation, in einem Projekt das des Projekts.
 
 | Aktion | Recht |
 | --- | --- |
@@ -111,7 +111,7 @@ Kaeso archiviert Projekte und löscht sie nie, damit ihre Nutzung und Protokolle
 
 Eine App im Responses-Format von OpenAI kann OpenAI bitten, eine Antwort aufzubewahren, und die Unterhaltung später mit `previous_response_id` fortsetzen, statt jedes Mal die ganze Unterhaltung zu senden ([Gesprächszustand](https://developers.openai.com/api/docs/guides/migrate-to-responses)). OpenAI bewahrt die Unterhaltung dann 30 Tage auf. Das entscheidet, wo Ihre Daten liegen, deshalb ist es aus, bis beide Schalter an sind:
 
-1. Ein Organisations-Admin öffnet **Organisationseinstellungen**, dann **Protokollierung**, und schaltet **Gespeicherte Antworten** ein. Dafür braucht es das Recht **Organisation bearbeiten**. Ausgeschaltet, endet es in jedem Projekt.
+1. Ein Organisations-Admin öffnet **Einstellungen** › Ihre Organisation › **Protokollierung** und schaltet **Gespeicherte Antworten** ein. Dafür braucht es das Recht **Organisation bearbeiten**. Ausgeschaltet, endet es in jedem Projekt.
 2. Ein Projekt-Admin schaltet **Gespeicherte Antworten** in den **Einstellungen** des Projekts ein.
 
 Dann gilt für Anfragen im Responses-Format an ein Modell von OpenAI mit einem API-Schlüssel von OpenAI:

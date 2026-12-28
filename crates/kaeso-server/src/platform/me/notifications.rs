@@ -17,7 +17,7 @@ use crate::services::notifications::{self as service, Reason};
 use crate::state::AppState;
 
 const INVALID_LINK: &str =
-    "This unsubscribe link is invalid; choose your emails under Account › Notifications.";
+    "This unsubscribe link is invalid; choose emails under Settings › Account › Notifications.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]

@@ -4,7 +4,7 @@ description: Die Health-Checks, Prometheus-Metriken und Protokolle einer laufend
 order: 14
 ---
 
-Das Gateway meldet seinen Zustand an zwei Endpunkten, stellt Prometheus-Metriken auf einem eigenen Port bereit und schreibt JSON-Protokolle. In der Konsole zeigt **Instanz** › **System** denselben Zustand, die laufende Version, den Puffer der Anfrageprotokolle und den Speicher.
+Das Gateway meldet seinen Zustand an zwei Endpunkten, stellt Prometheus-Metriken auf einem eigenen Port bereit und schreibt JSON-Protokolle. In der Konsole zeigt **Einstellungen** › **Instanz** › **System** denselben Zustand, die laufende Version, den Puffer der Anfrageprotokolle und den Speicher.
 
 ## Health-Checks
 
@@ -92,7 +92,7 @@ Jede Metrik und worauf Sie bei ihr achten:
 - `kaeso_media_jobs_given_up_total{kind}`: Jeder Anstieg: Kaeso hat ein gestartetes Video (`video`) oder eine Bilderzeugung (`image`) ohne Abrechnung als fehlgeschlagen beendet, weil es einen Tag nach dem Start nicht geendet hatte oder sein Anbieter es nicht mehr kennt. Die Logzeile `ended as failed a day after it started` oder `given up unbilled` nennt es.
 - `kaeso_valkey_failures_total{operation}`, `kaeso_limits_fail_open_total{reason}`: Probleme mit Valkey. Währenddessen lehnen harte Budgets Anfragen mit 503 ab, und andere Limits lassen sie ungeprüft durch.
 - `kaeso_job_runs_total{job, outcome}`: `outcome="failed"` bei Hintergrundjobs, und `"skipped"`, solange ein anderes Gateway einen ausführt oder eine falsche Uhr ihn aufhält. `job="kpmr_sync"` ist der Abgleich mit [KPMR](../kpmr/index.md).
-- `kaeso_kpmr_fetched_timestamp_seconds`: Wann KPMR die verwendeten Modelldaten veröffentlicht oder den eingebauten Snapshot erzeugt hat, wie **Instanz** › **System** es zeigt. Der Wert ändert sich nur, wenn KPMR neue Daten veröffentlicht; sein Alter zählt daher vor allem, wo `kpmr.sync` aus ist.
+- `kaeso_kpmr_fetched_timestamp_seconds`: Wann KPMR die verwendeten Modelldaten veröffentlicht oder den eingebauten Snapshot erzeugt hat, wie **Einstellungen** › **Instanz** › **System** es zeigt. Der Wert ändert sich nur, wenn KPMR neue Daten veröffentlicht; sein Alter zählt daher vor allem, wo `kpmr.sync` aus ist.
 - `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed`: Wann das Gateway zuletzt versucht hat, die Daten von KPMR zu holen, und 1, solange dieser Versuch fehlgeschlagen ist, 0 nach einem erfolgreichen. Ein Lauf, für den der Abgleich nicht fällig war, ist kein Versuch. Um von einem fehlschlagenden Abgleich zu erfahren, alarmieren Sie bei `kaeso_kpmr_last_attempt_failed == 1` über einige Stunden; bei mehreren Gateways mit `max()` über alle. `kaeso-instance kpmr sync` versucht es sofort erneut und gibt aus, woran es scheitert.
 - `kaeso_auth_failures_total{method, reason}`: Häufungen fehlgeschlagener Anmeldungen oder Schlüssel. `reason="throttled"` zählt Anfragen, die die [Drosselung von API-Schlüsseln](configuration.md#drosselung-von-api-schlüsseln) abgelehnt hat.
 - `kaeso_key_failure_blocks_total`: Jeder Anstieg: Eine Adresse rät API-Schlüssel.

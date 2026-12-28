@@ -5,8 +5,8 @@ test.describe.configure({ mode: "serial" });
 
 async function openGeneral(page: Page) {
   await signInAsOwner(page);
-  await page.getByRole("button", { description: "Switch or open settings" }).click();
-  await page.getByRole("menuitem", { name: "Organization settings" }).click();
+  await page.locator("[data-sidebar-rail]").getByRole("link", { name: "Settings", exact: true }).click();
+  await page.locator(`nav[aria-label="Settings"] a[href^="/settings/orgs/"]`).getByText("General", { exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "General" })).toBeVisible();
 }
 
@@ -29,7 +29,7 @@ test("a scheduled organization stays readable without refused requests, sorts fi
   await expect(page.getByText("This organization is scheduled for deletion")).toBeVisible();
 
   await page.goto("/");
-  await expect(page.getByRole("button", { name: /: Deletion on /, description: "Switch or open settings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /: Deletion on /, description: "Switch or create an organization" })).toBeVisible();
   await expect(page.getByText(/It's read-only and its keys stopped working; on .+ it's deleted for good\./)).toBeVisible();
   await expectNoToasts(page);
   await openFirstProject(page);
@@ -60,7 +60,7 @@ test("a scheduled organization stays readable without refused requests, sorts fi
   await page.getByRole("button", { name: "Restore organization" }).click();
   await expect(toastText(page, `${OWNER.org} restored`)).toBeVisible();
   await expect(page.getByText("This organization is scheduled for deletion")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /: Deletion on /, description: "Switch or open settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /: Deletion on /, description: "Switch or create an organization" })).toHaveCount(0);
 });
 
 test("an instance admin deletes a scheduled organization now from the Organizations table", async ({ page }) => {

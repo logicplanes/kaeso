@@ -80,7 +80,7 @@ If Kaeso is already set up, the command says so. The setup page says the same, w
 
 The gateway can't reach the SMTP server, or the server refuses the email.
 
-1. Choose **Send test email** under **Instance** › **System**.
+1. Choose **Send test email** under **Settings** › **Instance** › **System**.
 2. Read the SMTP server's answer in the gateway's log. Without the console, `docker compose exec gateway kaeso-instance mail test you@example.com` sends one and prints the answer.
 3. Check `KAESO_SMTP_HOST`, `KAESO_SMTP_PORT`, `KAESO_SMTP_TLS` and the credentials in `.env`, and that the server may send from `KAESO_SMTP_FROM`.
 
@@ -142,7 +142,7 @@ If the gateway's log says the server `takes no writes`, `KAESO_POSTGRES_URL` rea
 
 ## The disk is full
 
-The console says "Kaeso's database has no room left on its disk", or **Instance** › **System** names a full disk under [**What to check**](../console/instance-administration.md#check-the-system). The gateway's log holds the store's own words, `No space left on device` from PostgreSQL or `NOT_ENOUGH_SPACE` from ClickHouse.
+The console says "Kaeso's database has no room left on its disk", or **Settings** › **Instance** › **System** names a full disk under [**What to check**](../console/instance-administration.md#check-the-system). The gateway's log holds the store's own words, `No space left on device` from PostgreSQL or `NOT_ENOUGH_SPACE` from ClickHouse.
 
 - **PostgreSQL:** Model requests go on, but what needs more room can't be saved. Without room for its write-ahead log, PostgreSQL stops, and Kaeso [cannot reach its database](#kaeso-cannot-reach-its-database).
 - **ClickHouse:** Requests go on, and their logs wait in the gateway's memory. A gateway that stops meanwhile loses them.
@@ -155,7 +155,7 @@ Kaeso goes on by itself once there is room. To keep request logs from filling th
 
 ## The server's clock is wrong
 
-Every code from an authenticator app is refused, single sign-on fails, or the times in the request logs are off. Kaeso compares its clock with the servers it asks for model data and releases. When the clock is more than a minute off, **Instance** › **System** shows by how much under [**What to check**](../console/instance-administration.md#check-the-system), and the gateway's log has `a setting to check` with `clock` and the seconds.
+Every code from an authenticator app is refused, single sign-on fails, or the times in the request logs are off. Kaeso compares its clock with the servers it asks for model data and releases. When the clock is more than a minute off, **Settings** › **Instance** › **System** shows by how much under [**What to check**](../console/instance-administration.md#check-the-system), and the gateway's log has `a setting to check` with `clock` and the seconds.
 
 1. Run `timedatectl` on the server and look for `System clock synchronized: yes`.
 2. If it says `no`, run `sudo timedatectl set-ntp true`. If the clock stays wrong, allow outgoing UDP on port 123 or name a time server of your network.
@@ -166,7 +166,7 @@ Containers use the server's clock, so nothing needs a restart. An install that r
 
 ## The updater is gone
 
-**Instance** › **Updates** says that the updater is off or doesn't answer, and new releases no longer install by themselves. Usually `.env` lost a line, such as when it was written anew or restored from an old copy. Without `COMPOSE_PROFILES=updater`, Docker Compose leaves the updater out and says nothing about it.
+**Settings** › **Instance** › **Updates** says that the updater is off or doesn't answer, and new releases no longer install by themselves. Usually `.env` lost a line, such as when it was written anew or restored from an old copy. Without `COMPOSE_PROFILES=updater`, Docker Compose leaves the updater out and says nothing about it.
 
 1. In the install's folder, run `docker compose config --services`. The updater is part of the install when the list has `updater`, `updater-init`, `docker-proxy` and `docker-filter`.
 2. If they are missing, turn the updater on again. The installer adds what `.env` lacks:
@@ -181,7 +181,7 @@ By hand instead, put the lines back as [turn on the updater](upgrades.md#turn-on
 
 ## Someone lost their second factor
 
-An instance admin resets it under **Instance** › **Users**, in the person's sheet, with **Reset two-factor**. Without an instance admin who can sign in, reset it on the server:
+An instance admin resets it under **Settings** › **Instance** › **Users**, in the person's sheet, with **Reset two-factor**. Without an instance admin who can sign in, reset it on the server:
 
 ```bash
 docker compose exec gateway kaeso-instance user reset-2fa owner@example.com
@@ -193,7 +193,7 @@ Either way, Kaeso removes their authenticator and recovery codes, ends their ses
 
 Kaeso treats email addresses that differ only in how they are written as one address. That covers upper and lower case, an accent typed as part of its letter or after it, and full-width letters. Accounts created before Kaeso compared addresses this way can share one.
 
-Kaeso then signs neither in by that address, sends neither a link, and logs `accounts share one canonical email address; refusing to look either up by it` with both user ids. An instance admin finds both under **Instance** › **Users** and deletes the one that shouldn't exist. The other then signs in as before.
+Kaeso then signs neither in by that address, sends neither a link, and logs `accounts share one canonical email address; refusing to look either up by it` with both user ids. An instance admin finds both under **Settings** › **Instance** › **Users** and deletes the one that shouldn't exist. The other then signs in as before.
 
 ## Nobody can sign in through single sign-on
 

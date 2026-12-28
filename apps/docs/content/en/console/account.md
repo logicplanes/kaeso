@@ -4,7 +4,7 @@ description: Keep your account secure, sign out other browsers, and choose your 
 order: 24
 ---
 
-Your account is under **Account**, in the menu of your picture at the foot of the sidebar, or on a phone at the foot of the menu. It has these pages:
+Your account comes first in **Settings**, under **Account**: open **Settings** in the sidebar or in the menu of your picture, or on a phone in the menu. It has these pages:
 
 | Page | What it holds |
 | --- | --- |
@@ -104,7 +104,7 @@ A sign-in through the provider of an organization that doesn't manage your accou
 
 When the organization that manages your account requires single sign-on, you sign in only through its provider, and it confirms recent sign-ins too ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)).
 
-Without a password, choose **Email me a link** under **Account** › **Security**, or **Forgot your password?** on the sign-in page, and set one from the email. The console offers the same link when an action needs another sign-in and nothing else works.
+Without a password, choose **Email me a link** under **Settings** › **Account** › **Security**, or **Forgot your password?** on the sign-in page, and set one from the email. The console offers the same link when an action needs another sign-in and nothing else works.
 
 ## Choose your emails
 
@@ -150,7 +150,7 @@ The weekly summary and the monthly cost report go out on their own schedule, so 
 
 An organization's [webhooks](webhooks.md) get its notices too, whatever anyone chooses here.
 
-When the install sends no email, the page says so and offers no choices. To check that mail goes out, an instance admin sends a test email under **Instance** › **System** ([send a test email](../self-hosting/email.md#send-a-test-email)).
+When the install sends no email, the page says so and offers no choices. To check that mail goes out, an instance admin sends a test email under **Settings** › **Instance** › **System** ([send a test email](../self-hosting/email.md#send-a-test-email)).
 
 To stop every email about one organization except security emails, turn off **Email me about this organization** for it under **Memberships**. The switch stays as it is while the organization is scheduled for deletion, and needs a sign-in that meets the organization's requirements.
 

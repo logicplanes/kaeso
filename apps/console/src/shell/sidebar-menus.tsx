@@ -23,6 +23,7 @@ import { forgetRecent, pinRecent, useRecent, type RecentEntity, type RecentIcons
 import type { LeftPages, MarkedPages } from "./app-sidebar";
 import { placeOf } from "./areas";
 import { useLeftPages } from "./left-pages";
+import { useLastSettings } from "./settings-groups";
 import { sayPartIsMissing } from "./late";
 import { PagePending, RoutePending } from "./route-pending-load";
 import { byUse, useRecentProjects } from "./project-list";
@@ -49,7 +50,7 @@ export function Beside({
   onMarks,
   onLeft,
 }: {
-  org: string;
+  org: string | undefined;
   project: string | undefined;
   marked: string | undefined;
   pathname: string;
@@ -57,7 +58,7 @@ export function Beside({
   onLeft: (left: LeftPages) => void;
 }) {
   useLeftPages(org, project, pathname, onLeft);
-  return <Marks org={org} project={marked} onMarks={onMarks} />;
+  return <Marks org={org ?? ""} project={marked} onMarks={onMarks} />;
 }
 
 export function OrgMenu({ org, onCreate }: { org: string; onCreate: () => void }) {
@@ -65,38 +66,26 @@ export function OrgMenu({ org, onCreate }: { org: string; onCreate: () => void }
   const memberships = useMemberships();
   const navigate = useNavigate();
   return (
-    <>
-      {(memberships.length > 1 || session.can_create_orgs) && (
-        <>
-          <Menu.Group label={t("shell.organizations", "Organizations")}>
-            <Menu.RadioGroup value={org} onValueChange={(next) => void navigate({ to: "/orgs/$org", params: { org: next } })}>
-              {memberships.map((m) => (
-                <Menu.RadioItem
-                  key={m.org_id}
-                  value={m.org_id}
-                  closeOnClick
-                  leading={<Avatar name={m.org_name} {...(m.org_avatar_url ? { src: m.org_avatar_url } : {})} kind="org" size={20} decorative />}
-                  {...(m.org_state === "scheduled_for_deletion"
-                    ? { description: deletionCaption(m.org_deletion_due_at), descriptionTone: "danger" as const }
-                    : {})}
-                >
-                  {m.org_name}
-                </Menu.RadioItem>
-              ))}
-            </Menu.RadioGroup>
-            {session.can_create_orgs && (
-              <Menu.Item icon={icons.add} onClick={onCreate}>
-                {t("shell.createOrg", "Create organization")}
-              </Menu.Item>
-            )}
-          </Menu.Group>
-          <Menu.Separator />
-        </>
+    <Menu.Group label={t("shell.organizations", "Organizations")}>
+      <Menu.RadioGroup value={org} onValueChange={(next) => void navigate({ to: "/orgs/$org", params: { org: next } })}>
+        {memberships.map((m) => (
+          <Menu.RadioItem
+            key={m.org_id}
+            value={m.org_id}
+            closeOnClick
+            leading={<Avatar name={m.org_name} {...(m.org_avatar_url ? { src: m.org_avatar_url } : {})} kind="org" size={20} decorative />}
+            {...(m.org_state === "scheduled_for_deletion" ? { description: deletionCaption(m.org_deletion_due_at), descriptionTone: "danger" as const } : {})}
+          >
+            {m.org_name}
+          </Menu.RadioItem>
+        ))}
+      </Menu.RadioGroup>
+      {session.can_create_orgs && (
+        <Menu.Item icon={icons.add} onClick={onCreate}>
+          {t("shell.createOrg", "Create organization")}
+        </Menu.Item>
       )}
-      <Menu.LinkItem icon={icons.settings} href={`/settings/orgs/${org}/general`}>
-        {t("shell.orgSettings", "Organization settings")}
-      </Menu.LinkItem>
-    </>
+    </Menu.Group>
   );
 }
 
@@ -129,22 +118,18 @@ export function useSignOut(): () => Promise<void> {
   };
 }
 
-export function AccountMenu({ onCreate }: { onCreate: () => void }) {
+export function AccountMenu({ org, onCreate }: { org: string | undefined; onCreate: () => void }) {
   const session = useSession();
   const memberships = useMemberships();
+  const settings = useLastSettings(org);
 
   const signOut = useSignOut();
 
   return (
     <>
-      <Menu.LinkItem icon={icons.member} href="/settings/account/profile">
-        {t("shell.account", "Account")}
+      <Menu.LinkItem icon={icons.settings} href={settings}>
+        {t("common.settings", "Settings")}
       </Menu.LinkItem>
-      {session.user.is_instance_admin && (
-        <Menu.LinkItem icon={icons.instance} href="/settings/instance/general">
-          {t("shell.instance", "Instance")}
-        </Menu.LinkItem>
-      )}
       {memberships.length === 0 && session.can_create_orgs && (
         <Menu.Item icon={icons.add} onClick={onCreate}>
           {t("shell.createOrg", "Create organization")}

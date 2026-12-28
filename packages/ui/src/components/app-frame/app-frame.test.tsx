@@ -76,9 +76,18 @@ describe("AppFrame.Settings", () => {
   });
   it("keeps the actions on the title's line without a description", () => {
     render(<Page />);
-    const line = screen.getByRole("heading", { level: 1, name: "Members" }).parentElement!;
+    const line = document.querySelector<HTMLElement>("[data-settings-head]")!;
+    expect(line).toContainElement(screen.getByRole("heading", { level: 1, name: "Members" }));
     expect(line).toContainElement(screen.getByRole("button", { name: "Invite member" }));
   });
+  it("says quietly beside the title whose page it is, and leaves the title its own name", () => {
+    render(<Page place="Northwind Labs" />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("Members");
+    expect(screen.getByText("Northwind Labs")).toHaveClass("text-fg-tertiary");
+    // The apps for Mac, installed ones too, know the title by this.
+    expect(document.querySelector(".settings-column > header > h1")).toHaveTextContent("Members Northwind Labs");
+  });
+
   it("on a phone, puts the title over its place and the actions in the page's bar, and starts the page with the description", () => {
     phone();
     render(<Page description="People in the organization and their rights in it." place="Northwind Labs" />);

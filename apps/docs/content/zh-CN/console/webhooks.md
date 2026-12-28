@@ -6,11 +6,11 @@ order: 15
 
 Webhook 会在组织的运营通知（例如预算提醒或被拒绝的服务商密钥）发生时，把它们发送到您指定的地址。值班工具可以据此创建事件，聊天频道可以显示它，脚本可以据此执行操作。无论各人如何设置自己的邮件，Webhook 都会收到通知；在不发送邮件的实例上也是如此。
 
-**Webhook** 是**组织设置**中的一个页面。查看此页面需要 `webhooks.view`（每个 URL 的路径和查询参数会做掩码处理），查看完整 URL 或更改 Webhook 需要 `webhooks.manage`（见[权限](../concepts/rights.md)）。一个组织最多有 10 个 Webhook。
+**Webhook** 是您组织设置中的一个页面。查看此页面需要 `webhooks.view`（每个 URL 的路径和查询参数会做掩码处理），查看完整 URL 或更改 Webhook 需要 `webhooks.manage`（见[权限](../concepts/rights.md)）。一个组织最多有 10 个 Webhook。
 
 ## 添加 Webhook
 
-1. 打开**组织设置** › **Webhook**，选择**添加 Webhook**。
+1. 打开**设置** › 您的组织 › **Webhook**，选择**添加 Webhook**。
 2. 为它命名，并输入接收事件的地址，例如 `https://hooks.example.com/kaeso`。
 3. 选择格式。**JSON** 发送下文所述的 Kaeso 事件，适合脚本和值班工具。**Slack** 发送一行文本 `{"text": "…"}`，Slack 的传入 Webhook 以及读取同样格式的聊天工具都能接收。
 4. 选择它接收的通知，以及它接收整个组织还是某一个项目的通知。

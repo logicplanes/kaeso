@@ -8,7 +8,7 @@ Let your members sign in through your organization's identity provider instead o
 
 ## Connect an identity provider
 
-Single sign-on lets members sign in through your identity provider, over OpenID Connect or SAML 2.0. First create an app for Kaeso at your provider. Then, under **Security**, choose **Connect** beside **Identity provider** and answer five steps. The first step chooses the protocol; this list follows OpenID Connect, and [SAML single sign-on](../self-hosting/sign-in-saml.md) has SAML's steps:
+Single sign-on lets members sign in through your identity provider, over OpenID Connect or SAML 2.0. First create an app for Kaeso at your provider. Then, under **Settings** › your organization › **Security**, choose **Connect** beside **Identity provider** and answer five steps. The first step chooses the protocol; this list follows OpenID Connect, and [SAML single sign-on](../self-hosting/sign-in-saml.md) has SAML's steps:
 
 1. **Where is your identity provider?** The step shows the **Redirect URL** to register in the app as its sign-in callback. Enter the app's issuer URL, such as `https://login.example.com`.
 2. **Which app signs people in?** Enter its client id and client secret.
@@ -40,7 +40,7 @@ DNS changes can take a while to show; choose **Verify** again later. Public mail
 
 **Edit single sign-on** changes the connection. An empty client secret keeps the stored one while the issuer and client id stay the same. A new issuer or client id ends the sessions the previous provider signed in, and the agents and portal clients approved in them. **Disconnect** removes it and ends the sessions it signed in, with their agents and portal clients, and members sign in with a password or a sign-in link again.
 
-Single sign-on signs in an existing Kaeso account only once its owner links it to your provider, from their **Account** ([link single sign-on](account.md#link-single-sign-on)). The account must also belong to the organization: invite the person, and they accept by signing in another way. Changing single sign-on needs a console session with a recent sign-in; platform keys can't. [Sign-in and single sign-on](../self-hosting/sign-in.md) has every rule, and how to run an install on single sign-on alone.
+Single sign-on signs in an existing Kaeso account only once its owner links it to your provider, under **Settings** › **Account** › **Security** ([link single sign-on](account.md#link-single-sign-on)). The account must also belong to the organization: invite the person, and they accept by signing in another way. Changing single sign-on needs a console session with a recent sign-in; platform keys can't. [Sign-in and single sign-on](../self-hosting/sign-in.md) has every rule, and how to run an install on single sign-on alone.
 
 Members confirm a recent sign-in with a password or a sign-in link. Single sign-on confirms only for accounts with no other way, such as the ones the organization manages while **Require single sign-on** is on. That works only if your provider signs people in afresh when asked and sends `auth_time` in its ID tokens.
 

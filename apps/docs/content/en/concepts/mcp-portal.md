@@ -33,9 +33,9 @@ Kaeso signs in to a server in one of three ways:
 | Secret header | Kaeso sends a header, such as `Authorization: Bearer …`, with every call |
 | OAuth | Kaeso signs in like an app. It introduces itself with its client metadata document, registers itself, or uses a client registered by hand |
 
-A connection is shared, so every caller uses one account, or each person signs in with their own under **Account** › **Connections**. Kaeso seals secrets and tokens with the master key and renews OAuth tokens before they run out. When a server refuses a connection, Kaeso marks it signed out once and stops using it until someone signs in again.
+A connection is shared, so every caller uses one account, or each person signs in with their own under **Settings** › **Account** › **Connections**. Kaeso seals secrets and tokens with the master key and renews OAuth tokens before they run out. When a server refuses a connection, Kaeso marks it signed out once and stops using it until someone signs in again.
 
-Under **Account** › **Connections**, each of your connections says when you last used it. **Details** shows when you signed in, when Kaeso renews the access, when you last used it and, for a secret header, its name and last four characters. A shared connection shows the same on the server's sheet.
+Under **Settings** › **Account** › **Connections**, each of your connections says when you last used it. **Details** shows when you signed in, when Kaeso renews the access, when you last used it and, for a secret header, its name and last four characters. A shared connection shows the same on the server's sheet.
 
 ## Changed tools
 

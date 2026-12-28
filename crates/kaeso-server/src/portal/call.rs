@@ -220,7 +220,7 @@ pub(super) fn owner(server: &PortalServer, caller: &Caller) -> Option<Uuid> {
 fn sign_in_hint(server: &PortalServer) -> String {
     if server.per_user {
         format!(
-            "Connect your account to {} under Account › Connections, then try again.",
+            "Connect your account to {} under Settings › Account › Connections, then try again.",
             server.name
         )
     } else {

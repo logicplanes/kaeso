@@ -43,7 +43,7 @@ A project admin can set up a key for another member, for example when onboarding
 3. Choose when the key **Expires**.
 4. **Models and limits**, optional: the list holds the models both you and the member may call. Without a choice, the key keeps to those models as they are today.
 
-With **Only the member**, no key exists yet. The member finds it under **Keys waiting for you**, on the project's **API keys** page and under **Account** › **API keys**, and chooses **Claim key** within 7 days. Kaeso then creates the key and shows its secret once, to them alone. Claiming fails when the member has left or been deactivated, or when you no longer hold the right.
+With **Only the member**, no key exists yet. The member finds it under **Keys waiting for you**, on the project's **API keys** page and under **Settings** › **Account** › **API keys**, and chooses **Claim key** within 7 days. Kaeso then creates the key and shows its secret once, to them alone. Claiming fails when the member has left or been deactivated, or when you no longer hold the right.
 
 With **You, now**, the console shows you the secret once, and you pass it on. This needs a console session, a recent sign-in and `api.request` of your own, since the secret calls models; without it the console offers **Only the member** alone.
 
@@ -58,7 +58,7 @@ The member gets an email in both cases, without the secret. Setting up a key for
 
 **Active** lists the keys that work, **Archived** the archived ones, and **All** every key, disabled and expired ones too. **Whose keys**, above the list, shows one member's or service account's keys.
 
-The search field finds keys by name or by the part of the key the list shows, and **Sort** orders them by **Name**, **Last used** or **Expires soonest**. Press `/` to search. Your own keys under **Account** › **API keys** have the same search and sort.
+The search field finds keys by name or by the part of the key the list shows, and **Sort** orders them by **Name**, **Last used** or **Expires soonest**. Press `/` to search. Your own keys under **Settings** › **Account** › **API keys** have the same search and sort.
 
 With the right to see usage, each key also shows its requests of the last 30 days, and with the right to see costs what they cost. These figures show in a window at least 1,280 pixels wide; from 1,440 pixels a line of the last 14 days joins them. On a phone each key shows its cost, or its requests without the right to see costs, and a key that expires within 14 days says so in place of its last use.
 
@@ -108,7 +108,7 @@ A list of allowed networks limits where keys work from. The organization, a proj
 
 | List         | Where you set it                        | Who sets it                                                                     |
 | ------------ | --------------------------------------- | ------------------------------------------------------------------------------- |
-| Organization | **Organization settings**, **Security** | **Set allowed networks**, from a console session                                |
+| Organization | **Settings** › your organization › **Security** | **Set allowed networks**, from a console session                                |
 | Project      | The project's **Settings**              | **Set allowed networks** in the project, from a console session                 |
 | Key          | The key's sheet                         | **Manage all keys**                                                             |
 | Token entry | The entry's sheet under **Identity provider tokens** | **Manage all keys**, from a console session |
@@ -135,7 +135,7 @@ During a rolling update, gateways of an earlier release don't check the lists ye
 
 Platform keys are for scripts and infrastructure that manage the whole organization, such as Terraform. A platform key starts with `sk-kso-org-`. It acts with the Admin role's rights in the organization and every project, and never calls models.
 
-1. In **Organization settings**, open **Platform keys** and choose **Create platform key**.
+1. Open **Settings** › your organization › **Platform keys** and choose **Create platform key**.
 2. Say what uses the key, and when it expires. The choices and the organization's maximum key lifetime are the same as for API keys.
 
 Creating a platform key needs the right **Create platform keys**, every right of the Admin role, a console session and a recent sign-in. A role that holds every Admin right counts, whatever it's called; without all of them, **Create platform key**, **Rotate** and editing a key's allowed networks stay disabled and say so. You disable, enable and archive platform keys like API keys, with the right **Disable platform keys**; a platform key that a person disabled is enabled only by a person.

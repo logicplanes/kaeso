@@ -58,7 +58,7 @@ function Unsubscribing({ token }: { token: string }) {
     return (
       <PublicPage
         title={t("public.unsubscribeInvalid", "This unsubscribe link is invalid")}
-        description={t("public.unsubscribeInvalidHint", "Sign in and choose your emails under Account › Notifications.")}
+        description={t("public.unsubscribeInvalidHint", "Sign in and choose your emails under Settings › Account › Notifications.")}
       >
         <Button variant="primary" size="xl" fullWidth href={SETTINGS}>
           {t("public.openNotificationSettings", "Open notification settings")}

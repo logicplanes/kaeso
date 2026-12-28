@@ -18,10 +18,8 @@ test.describe.configure({ mode: "serial" });
 
 async function openOrgSettings(page: Page, label: string) {
   await signInAsOwner(page);
-  await page.getByRole("button", { name: OWNER.org, description: "Switch or open settings", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Organization settings" }).click();
-  await expect(page).toHaveURL(/\/settings\/orgs\/[^/]+\/general$/);
-  if (label !== "General") await page.locator(`nav[aria-label="Settings"] a[href^="/settings/orgs/"]`).getByText(label, { exact: true }).click();
+  await page.locator("[data-sidebar-rail]").getByRole("link", { name: "Settings", exact: true }).click();
+  await page.locator(`nav[aria-label="Settings"] a[href^="/settings/orgs/"]`).getByText(label, { exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: label })).toBeVisible();
 }
 

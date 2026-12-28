@@ -151,7 +151,7 @@
   "public.openingUnsubscribe": "正在打开链接…",
   "public.lookingUpLink": "正在查找链接",
   "public.unsubscribeInvalid": "此退订链接无效",
-  "public.unsubscribeInvalidHint": "请登录并在“账户 › 通知”中选择您的邮件。",
+  "public.unsubscribeInvalidHint": "请登录并在“设置 › 账户 › 通知”中选择您的邮件。",
   "public.unsubscribed": "您已退订",
   "public.unsubscribedHint": "Kaeso 不再向 {email} 发送“{kind}”。",
   "public.chooseOtherEmails": "选择其他邮件",

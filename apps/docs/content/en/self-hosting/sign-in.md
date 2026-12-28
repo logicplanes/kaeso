@@ -82,7 +82,7 @@ services:
 1. Give the first admin an address at a domain the identity provider will cover, so they can sign in through it later.
 2. Open the setup link. The setup page asks for no password, and then opens the organization's **Security** page.
 3. Connect the identity provider in the same session.
-4. Under **Account** › **Security**, choose **Link** next to the organization, and sign in at the provider. That links your account and checks the connection works.
+4. Under **Settings** › **Account** › **Security**, choose **Link** next to the organization, and sign in at the provider. That links your account and checks the connection works.
 
 The sign-in page still asks for the email address first and offers the provider of its organization. An address at no organization's verified domain has no way in, and the page says so.
 

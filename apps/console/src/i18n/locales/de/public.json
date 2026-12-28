@@ -151,7 +151,7 @@
   "public.openingUnsubscribe": "Link wird geöffnet…",
   "public.lookingUpLink": "Link wird geprüft",
   "public.unsubscribeInvalid": "Dieser Abmeldelink ist ungültig",
-  "public.unsubscribeInvalidHint": "Melden Sie sich an und wählen Sie Ihre E-Mails unter Konto › Benachrichtigungen.",
+  "public.unsubscribeInvalidHint": "Melden Sie sich an und wählen Sie Ihre E-Mails unter Einstellungen › Konto › Benachrichtigungen.",
   "public.unsubscribed": "Sie sind abgemeldet",
   "public.unsubscribedHint": "Kaeso sendet „{kind}“ nicht mehr an {email}.",
   "public.chooseOtherEmails": "Andere E-Mails wählen",
