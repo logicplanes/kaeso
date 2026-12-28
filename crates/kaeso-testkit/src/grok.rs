@@ -50,6 +50,7 @@ pub enum Reply {
     #[default]
     Text,
     RateLimited,
+    NoCredit,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -603,6 +604,13 @@ async fn api(
                     StatusCode::TOO_MANY_REQUESTS,
                     "resource-exhausted",
                     "Your team has reached its monthly spending limit.",
+                );
+            }
+            if *locked(&inner.reply) == Reply::NoCredit {
+                return xai_error(
+                    StatusCode::PAYMENT_REQUIRED,
+                    "payment-required",
+                    "Your plan's allowance is used up.",
                 );
             }
             let streams = serde_json::from_slice::<Value>(&body)

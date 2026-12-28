@@ -2865,6 +2865,7 @@ fn is_router(state: &AppState, entry: &Entry) -> bool {
         .current()
         .snapshot
         .model(&entry.provider, entry.called())
+        .or(entry.last_known.as_ref())
         .is_some_and(kaeso_core::kpmr::Model::is_router)
 }
 
@@ -3888,7 +3889,17 @@ async fn attempt(
             if chosen.by == Choice::Fallback
                 || o.router && !o.prices.as_ref().is_some_and(Fields::sets_a_price)
             {
-                o.prices = crate::services::catalogue::prices_of(state, entry, &chosen.model);
+                // The project's percentage goes along; its own prices are the asked model's.
+                let share = o.price_origin.as_ref().and_then(|origin| origin.share);
+                if share.is_none() {
+                    o.price_origin = Some(kaeso_core::catalogue::prices::PriceOrigin::default());
+                }
+                o.prices = crate::services::catalogue::prices_of(
+                    state,
+                    &entry.provider,
+                    &chosen.model,
+                    share,
+                );
             }
             o.chosen_model = Some(chosen.model);
         }
@@ -4319,10 +4330,12 @@ async fn attempt(
                         }
                         Probe::Served => {
                             let mut failure = fail(stage)(err);
-                            // A provider that refuses a model it lists to this account says so
-                            // with another status, OrcaRouter with 404 too: that holds the model.
+                            // Only a 404 can be about something the request names, unless the
+                            // error says that it is the model. A provider that lists a model and
+                            // refuses it to this account answers so with any other status, and
+                            // that holds the model.
                             failure.not_found_in_request =
-                                status == 404 && eff.provider.id() != "orcarouter";
+                                status == 404 && failure.err.param.as_deref() != Some("model");
                             return Err(failure);
                         }
                         Probe::Inconclusive(_) | Probe::Failed(_) => {}

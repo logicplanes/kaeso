@@ -125,7 +125,8 @@ pub(crate) fn read_error(err: &mut KppError, body: &[u8]) {
             err.kind = ErrorKind::ContextTooLong;
             err.message = "The prompt is longer than OrcaRouter allows for this free model; shorten it or use another model.".to_owned();
         }
-        // The account may not use this model, and its other models answer.
+        // The account may not use this model, and its other models answer. The parameter says that
+        // the 404 is about the model and not about something else the request names.
         ("err_free_access_denied", _)
         | (
             _,
@@ -136,6 +137,7 @@ pub(crate) fn read_error(err: &mut KppError, body: &[u8]) {
         ) => {
             err.kind = ErrorKind::NotFound;
             err.status = Some(404);
+            err.param = Some("model".to_owned());
         }
         (_, "budget_exceeded" | "pre_consume_token_quota_failed") => err.kind = ErrorKind::Billing,
         _ if err.message.contains(SPEND_LIMIT) => err.kind = ErrorKind::Billing,
@@ -256,9 +258,15 @@ mod tests {
             br#"{"error":{"message":"x","code":"no_channel_in_region"}}"#,
         );
         assert_eq!(
-            (region.kind, region.status),
-            (ErrorKind::NotFound, Some(404))
+            (region.kind, region.status, region.param.as_deref()),
+            (ErrorKind::NotFound, Some(404), Some("model"))
         );
+        let file = read(
+            ErrorKind::NotFound,
+            404,
+            br#"{"error":{"message":"No such file.","code":"file_not_found"}}"#,
+        );
+        assert_eq!((file.kind, file.param), (ErrorKind::NotFound, None));
         assert_eq!(
             read(ErrorKind::ProviderError, 502, b"<html>").kind,
             ErrorKind::ProviderError

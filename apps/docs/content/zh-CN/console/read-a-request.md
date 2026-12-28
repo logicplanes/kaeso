@@ -19,7 +19,7 @@ order: 7
 
 ![在请求日志旁打开的一个请求，耗时、Token 和费用显示在时间线和路由上方](images/request.webp "打开的请求：先是结果，然后是时间去向和所走的路由。")
 
-路由器（例如 `orcarouter/auto` 或 `openrouter/auto`）会为每个请求选择模型。此时**模型**显示应用请求的路由器，**路由器所选模型**显示作答的模型，前提是服务商给出了它。CSV 导出中对应的列为 `chosen_model`。
+路由器（例如 `orcarouter/auto` 或 `openrouter/auto`）会为每个请求选择模型。此时**模型**显示应用请求的路由器，**路由器所选模型**显示作答的模型，前提是服务商给出了它。对于 OrcaRouter，这里还会显示应用自己的 `models` 列表中代替失败模型作答的模型。CSV 导出中对应的列为 `chosen_model`。
 
 以 Anthropic Messages、Chat Completions、Responses 或 Gemini 格式发送的请求，其顶部的**在试验场中打开**会在[试验场](playground.md)中重新尝试该请求。它使用作答的模型，带上请求的系统提示词、温度、Top P、最大 Token 数和推理设置。最后一条用户消息的文本会放入输入框。
 

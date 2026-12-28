@@ -748,8 +748,11 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
     } else {
         headers
     };
+    // OrcaRouter takes the same bearer key for both and answers in Anthropic's form when the
+    // request has its version header.
+    let orca = headers.contains_key("anthropic-version") && key_text(&headers).contains("sk-orca-");
     let anthropic = path.starts_with("/v1/messages")
-        || (path.starts_with("/v1/models") && headers.contains_key("x-api-key"));
+        || (path.starts_with("/v1/models") && (headers.contains_key("x-api-key") || orca));
     let gemini = gemini_call(&path);
     let decision = crate::mock_decisions::dialect(&path, &body);
     let dialect = if let Some((_, action)) = &gemini {
@@ -1133,10 +1136,14 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
 }
 
 // `[mock:chosen=MODEL]`: the reply says, as OrcaRouter's does, that its router chose MODEL;
-// `[mock:own-key]`: that the account's own key at the model's provider answered.
+// `[mock:own-key]`: that the account's own key at the model's provider answered;
+// `[mock:instead=MODEL]`: that MODEL of the app's own list answered for one that failed.
 fn chosen(mut resp: Response, text: &str) -> Response {
     if let Some(Ok(model)) = marker(text, "chosen").map(HeaderValue::from_str) {
         resp.headers_mut().insert("x-orca-resolved-model", model);
+    }
+    if let Some(Ok(model)) = marker(text, "instead").map(HeaderValue::from_str) {
+        resp.headers_mut().insert("x-orca-fallback-model", model);
     }
     if marker(text, "own-key").is_some() {
         let header = HeaderValue::from_static("true");

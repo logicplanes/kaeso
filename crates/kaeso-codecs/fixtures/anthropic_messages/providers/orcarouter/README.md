@@ -2,7 +2,7 @@
 
 `POST https://api.orcarouter.ai/v1/messages`, with `Authorization: Bearer`.
 
-The `recorded-` files were recorded live on 2026-12-28 with a key without credit, so only with free models; ids and request ids are zeroed, reasoning signatures replaced. The `doc-` files are built from OrcaRouter's documentation: no live answer was recorded for them.
+The `recorded-` files were recorded live with free models on 2026-12-28; ids and request ids are zeroed, reasoning signatures replaced. The `doc-` files are built from OrcaRouter's documentation: no live answer was recorded for them.
 
 ## Sources (read 2026-12-28)
 
@@ -22,4 +22,4 @@ The `recorded-` files were recorded live on 2026-12-28 with a key without credit
 | `requests/doc-cost-usd.json`, `responses/doc-cost-usd.json` | `usage.cost_usd` beside the tokens | doc (per-request cost page's usage; the rest written around it) |
 | `requests/doc-cost-usd-stream.json`, `streams/doc-cost-usd-stream.sse` | the same usage in `message_delta` | doc (as above) |
 | `errors/recorded-invalid-api-key.json` | 401 for a made-up key, in Anthropic's form | live |
-| `errors/recorded-out-of-credits.json` | 402 for a Claude model and an account without credit; the code stands in `type` | live |
+| `errors/recorded-out-of-credits.json` | 402 `insufficient_user_quota` for a paid model; the code stands in `type` | live |

@@ -292,40 +292,122 @@ async fn with_the_accounts_own_provider_key_the_fee_isnt_taken_for_the_cost() {
     );
 }
 
-#[tokio::test]
-async fn a_route_goes_on_when_orcarouter_withholds_a_model_it_lists() {
-    let env = env().await;
-    let mut steps = Vec::new();
-    let r = env
-        .app
-        .get(
-            &format!(
-                "/orgs/{}/projects/{}/models?limit=100",
-                env.owner.org_id, env.project
-            ),
-            &env.owner.cookie,
-        )
-        .await;
-    for model in [FREE, CLAUDE] {
-        let entry = r.body["data"]
+async fn alias(env: &Env, name: &str, models: [&str; 2]) {
+    let path = format!(
+        "/orgs/{}/projects/{}/models?limit=100",
+        env.owner.org_id, env.project
+    );
+    let listed = env.app.get(&path, &env.owner.cookie).await;
+    let [first, second] = models.map(|model| {
+        listed.body["data"]
             .as_array()
             .unwrap()
             .iter()
             .find(|m| m["provider"] == "orcarouter" && m["model_id"] == model)
-            .unwrap();
-        steps.push(entry["id"].clone());
-    }
+            .unwrap()["id"]
+            .clone()
+    });
     post(
-        &env,
+        env,
         &format!("projects/{}/aliases", env.project),
-        json!({ "name": "sturdy", "route": {
-            "type": "model", "model": steps[0], "fallback": { "type": "model", "model": steps[1] },
+        json!({ "name": name, "route": {
+            "type": "model", "model": first, "fallback": { "type": "model", "model": second },
         } }),
     )
     .await;
-    let text = format!("Hi [mock:fail={FREE} providers/orcarouter/doc-no-channel-in-region]");
-    let r = answered(&env, "/v1/chat/completions", chat("sturdy", &text)).await;
-    assert_eq!(r.header("kaeso-model"), Some(CLAUDE));
+}
+
+#[tokio::test]
+async fn a_route_goes_on_when_orcarouter_withholds_a_model_it_lists() {
+    for fixture in ["doc-no-channel-in-region", "recorded-unknown-model"] {
+        let env = env().await;
+        alias(&env, "sturdy", [FREE, CLAUDE]).await;
+        let failing = format!("Hi [mock:fail={FREE} providers/orcarouter/{fixture}]");
+        for (text, tried) in [(failing.as_str(), 2), ("Hi again", 1)] {
+            let before = env.mock.received().len();
+            let r = answered(&env, "/v1/chat/completions", chat("sturdy", text)).await;
+            assert_eq!(r.header("kaeso-model"), Some(CLAUDE), "{fixture}: {text}");
+            let sent = env.mock.received()[before..]
+                .iter()
+                .filter(|s| s.method == "POST")
+                .count();
+            assert_eq!(sent, tried, "{fixture}: the model waits after its refusal");
+        }
+    }
+}
+
+#[tokio::test]
+async fn something_missing_that_the_request_names_refuses_it_and_holds_no_model() {
+    let env = env().await;
+    alias(&env, "sturdy", [CLAUDE, FREE]).await;
+    let text = format!("Hi [mock:fail={CLAUDE} not-found-file]");
+    let r = ask(&env, "/v1/messages", messages("sturdy", &text)).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
+    let r = answered(&env, "/v1/messages", messages("sturdy", "Hi again")).await;
+    assert_eq!(
+        r.header("kaeso-model"),
+        Some(CLAUDE),
+        "the next request still reaches the model"
+    );
+}
+
+#[tokio::test]
+async fn a_model_of_the_apps_own_list_costs_its_price_and_not_the_asked_models() {
+    let env = env().await;
+    let answering = "openai/gpt-6-luna";
+    let text = format!(
+        "Hi [mock:instead={answering}] [mock:fixture=providers/orcarouter/recorded-free-basic]"
+    );
+    let ask = async || {
+        answered(&env, "/v1/messages", messages(&named(CLAUDE), &text)).await;
+        env.outcomes().await.pop().unwrap()
+    };
+    let listed = price(&env, answering, (19, 65));
+    let prices = format!("projects/{}/prices", env.project);
+    let own = json!({ "input_price": "100", "output_price": "100" });
+    post(
+        &env,
+        &prices,
+        json!({ "provider": "orcarouter", "model_id": CLAUDE, "prices": own }),
+    )
+    .await;
+    let o = ask().await;
+    assert_eq!(o.model_id.as_deref(), Some(CLAUDE));
+    assert_eq!(o.chosen_model.as_deref(), Some(answering));
+    assert_eq!(recorded(&env).await, (listed, true));
+
+    post(
+        &env,
+        &prices,
+        json!({ "provider": "orcarouter", "model_id": CLAUDE, "percent": 50 }),
+    )
+    .await;
+    ask().await;
+    assert_eq!(
+        recorded(&env).await,
+        ((listed / Decimal::from(2)).normalize(), true),
+        "the project's percentage goes along"
+    );
+}
+
+#[tokio::test]
+async fn a_line_that_stands_for_a_router_is_one() {
+    let env = env().await;
+    post(
+        &env,
+        &format!("projects/{}/lines", env.project),
+        json!({ "provider": "orcarouter", "line": "auto-latest" }),
+    )
+    .await;
+    let priced = "openai/gpt-6-luna";
+    let text = format!(
+        "Hi [mock:chosen={priced}] [mock:fixture=providers/orcarouter/recorded-free-basic]"
+    );
+    let body = chat(&named("auto-latest"), &text);
+    answered(&env, "/v1/chat/completions", body).await;
+    let o = env.outcomes().await.pop().unwrap();
+    assert_eq!(o.chosen_model.as_deref(), Some(priced));
+    assert_eq!(recorded(&env).await, (price(&env, priced, (19, 28)), true));
 }
 
 #[tokio::test]

@@ -83,15 +83,17 @@ pub fn effective(
     Some(eff)
 }
 
-/// What a request `entry` sent to its provider's router costs at the model the router chose:
-/// KPMR's prices of that model, at the percentage the project pays of them.
-pub fn prices_of(state: &AppState, entry: &core::Entry, chosen: &str) -> Option<core::Fields> {
+/// What a request costs at `model`, which answered it in place of the router or the model it was
+/// sent to: KPMR's prices of that model, at the `share` of them the project pays.
+pub fn prices_of(
+    state: &AppState,
+    provider: &str,
+    model: &str,
+    share: Option<rust_decimal::Decimal>,
+) -> Option<core::Fields> {
     let loaded = state.kpmr.current();
-    let prices = core::Fields::from_kpmr(loaded.snapshot.model(&entry.provider, chosen)?);
-    let prices = match &entry.prices {
-        Some(schedule) => prices::apply(prices, schedule.at(state.clock.now()), |p| p).0,
-        None => prices,
-    };
+    let listed = core::Fields::from_kpmr(loaded.snapshot.model(provider, model)?);
+    let prices = share.map_or_else(|| listed.clone(), |s| listed.scaled(s));
     Some(prices.prices_only()).filter(core::Fields::sets_a_price)
 }
 

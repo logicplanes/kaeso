@@ -2,7 +2,7 @@
 
 `POST https://api.orcarouter.ai/v1/responses`, with `Authorization: Bearer`.
 
-The `recorded-` files were recorded live on 2026-12-28 with a key without credit, so only with free models; ids and request ids are zeroed, reasoning signatures replaced. The `doc-` files are built from OrcaRouter's documentation: no live answer was recorded for them.
+The `recorded-` files were recorded live with free models on 2026-12-28; ids and request ids are zeroed, reasoning signatures replaced. The `doc-` files are built from OrcaRouter's documentation: no live answer was recorded for them.
 
 ## Sources (read 2026-12-28)
 

@@ -2,7 +2,7 @@
 
 `POST https://api.orcarouter.ai/v1/chat/completions`, with `Authorization: Bearer`.
 
-The `recorded-` files were recorded live on 2026-12-28 with a key without credit, so only with free models; ids and request ids are zeroed, reasoning signatures replaced. The `doc-` files are built from OrcaRouter's documentation: no live answer was recorded for them.
+The `recorded-` files were recorded live with free models on 2026-12-28; ids and request ids are zeroed, reasoning signatures replaced. The `doc-` files are built from OrcaRouter's documentation: no live answer was recorded for them.
 
 ## Sources (read 2026-12-28)
 
@@ -25,7 +25,7 @@ The `recorded-` files were recorded live on 2026-12-28 with a key without credit
 | `requests/doc-cost-usd.json`, `responses/doc-cost-usd.json` | `usage.cost_usd` beside the tokens, as sent for `X-OrcaRouter-Include-Cost: true` | doc (per-request cost page's usage; the rest written around it) |
 | `requests/doc-cost-usd-stream.json`, `streams/doc-cost-usd-stream.sse` | the same usage in the `choices: []` chunk of a stream | doc (as above) |
 | `errors/recorded-invalid-api-key.json` | 401 for a made-up key | live |
-| `errors/recorded-out-of-credits.json` | 402 `insufficient_user_quota`, an account without credit and a paid model | live |
+| `errors/recorded-out-of-credits.json` | 402 `insufficient_user_quota` for a paid model | live |
 | `errors/recorded-free-router-used-up.json` | 402 `free_quota_exhausted` for `orcarouter/free` | live |
 | `errors/recorded-free-prompt-cap.json` | 400 `err_free_prompt_cap`, a prompt a free model doesn't take | live |
 | `errors/recorded-unknown-model.json` | 404 for an unknown model | live |
