@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reportHost, reportJson } from "./usage-report-settings";
+import { reportHost, reportJson } from "./usage-report";
 
 describe("the usage report's words", () => {
   it("names the server the report goes to, and update.kaeso.app when it can't", () => {

@@ -865,6 +865,7 @@
   "A filled circle (`secondary`), a ghost (`ghost`), or a ghost in secondary text until hovered (`quiet`).": "Ein gefüllter Kreis (`secondary`), ein Ghost (`ghost`) oder ein Ghost in Sekundärtext bis zum Hovern (`quiet`).",
   "What the number is: \"Requests\", \"Cost\".": "Was die Zahl ist: „Anfragen“, „Kosten“.",
   "The rows of the group: `SettingsRow`s, a `RadioGroup` with `variant=\"cards\"`, or `Checkbox`es with `variant=\"card\"`, which share its surface.": "Die Zeilen der Gruppe: `SettingsRow`s, eine `RadioGroup` mit `variant=\"cards\"` oder `Checkbox`es mit `variant=\"card\"`, die ihre Fläche teilen.",
+  "The rows without the card, on the page itself between hairlines, and a list to a screen reader: what happened so far, each row leading to more about it.": "Die Zeilen ohne die Karte, auf der Seite selbst zwischen Haarlinien, und für einen Screenreader eine Liste: was bisher geschah, jede Zeile führt zu mehr darüber.",
   "A client's tools": "Die Tools eines Clients",
   "A project's overview": "Die Übersicht eines Projekts",
   "The surface's accessible name, such as \"Usage in the period\".": "Der barrierefreie Name der Fläche, etwa „Nutzung im Zeitraum“.",

@@ -36,11 +36,11 @@ Eine Liste, etwa der API-Schlüssel oder Mitglieder, ist ein einziger Tab-Stopp.
 
 ## Version und Neuigkeiten ansehen
 
-**Info**, die letzte Seite der Einstellungen, steht allen offen. Sie zeigt die Version, die Ihre Installation ausführt, ob es eine Vorabversion ist und wann sie erschienen ist. **Neu in Kaeso** zeigt dort die Hinweise dieses Releases noch einmal.
+**Info**, die letzte Seite der Einstellungen, steht allen offen. Sie zeigt die Version, die Ihre Installation ausführt, ob es eine Vorabversion ist und wann sie erschienen ist, und was dieses Release gebracht hat. **Release-Notizen** öffnet alle seine Notizen. Instanz-Admins sehen außerdem, ob Kaeso aktuell ist und wann es zuletzt gesucht hat; ist ein neueres Release erschienen, führt **Ansehen, was es bringt** zu **Einstellungen** › **Instanz** › **Updates**.
 
-**Für einen Fehlerbericht** nennt sie die eigene Version der Konsole sowie Ihren Browser und Ihr System; Instanz-Admins sehen auch, womit Kaeso installiert wurde. **Angaben kopieren** kopiert sie für ein Issue, und **Problem melden** öffnet das Issue-Formular von Kaeso auf GitHub. Instanz-Admins sehen außerdem, wie Updates installiert werden, wann Kaeso zuletzt aktualisiert wurde, wann sich das nächste Update-Fenster öffnet und ob ein Release auf sie wartet. Bei Updates von Hand führt **Updates öffnen** zu **Einstellungen** › **Instanz** › **Updates**, um ein wartendes Release zu installieren.
+**Stimmt etwas nicht?** sagt in einer Zeile, welches Kaeso Sie mit welchem Browser und System verwenden; Instanz-Admins sehen auch, womit Kaeso installiert wurde. Klicken Sie auf die Zeile, um alles zu lesen, mit der eigenen Version der Konsole. **Angaben kopieren** kopiert es für ein Issue, und **Problem melden** öffnet das Issue-Formular von Kaeso auf GitHub. Hat die Konsole eine andere Version als das Gateway, sagt es die Seite und bittet Sie, sie neu zu laden.
 
-Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotokoll und den Quellcode sowie Lizenz, Hinweise und Sicherheitsrichtlinie.
+Am Ende verlinkt die Seite die Dokumentation, das Änderungsprotokoll, die Website und den Quellcode sowie Lizenz, Hinweise und Sicherheitsrichtlinie.
 
 ## Nächste Schritte
 

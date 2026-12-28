@@ -13,8 +13,12 @@ import {
   ModelLabel,
   RankList,
   Readout,
+  SettingsPanel,
   Sparkline,
+  Status,
+  TextAction,
   TimeseriesChart,
+  VersionHead,
   icons,
 } from "@logicplanes/kaeso-ui";
 import { StateSection } from "~/lib/states";
@@ -487,6 +491,24 @@ export function States() {
             meta="Published 28 Nov 2026"
             actions={<Button>What's new in Kaeso</Button>}
           />
+        </div>
+      </StateSection>
+      <StateSection title="A version: the one that runs, on the page itself, and the step to a release that is out, in a panel">
+        <div className="flex w-full max-w-settings flex-col gap-32">
+          <VersionHead version="3.1.0" place="page" actions={<Button size="sm">Release notes</Button>}>
+            <Status tone="success" icon={icons.success}>
+              Up to date
+            </Status>
+            <span aria-hidden>·</span>
+            <span>Checked 2 min ago</span>
+            <span aria-hidden>·</span>
+            <TextAction>Check now</TextAction>
+          </VersionHead>
+          <SettingsPanel aria-label="Version" foot={<span>Installs by itself tonight at 03:00</span>}>
+            <VersionHead version="3.1.0" from="3.0.4" label="3.0.4 to 3.1.0" actions={<Button leadingIcon={icons.update}>Update now</Button>}>
+              Out since today, 08:37
+            </VersionHead>
+          </SettingsPanel>
         </div>
       </StateSection>
       <StateSection title="Changes written as text">

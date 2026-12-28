@@ -248,10 +248,14 @@ describe("Instance › Updates", () => {
     on("GET", "instance/feedback", instanceFeedback());
     on("PATCH", "instance/feedback", instanceFeedback({ enabled: false, offered: false }));
     const { user } = await renderApp("/settings/instance/updates");
-    const section = (await screen.findByRole("heading", { name: "Feedback from the console" })).closest("section") as HTMLElement;
-    expect(within(section).getByText("b600306cfa76723f")).toBeInTheDocument();
-    expect(within(section).getByText("In the account menu; this install signs and sends it.")).toBeInTheDocument();
-    await user.click(within(section).getByRole("switch", { name: "Let people send feedback" }));
+    const section = (await screen.findByRole("heading", { name: "For Kaeso's maintainers" })).closest("section") as HTMLElement;
+    expect(within(section).getByText(/^In the account menu; this install signs and sends it\./)).toBeInTheDocument();
+    await user.click(within(section).getByRole("button", { name: "See how it's sent" }));
+    const sheet = await screen.findByRole("dialog", { name: "Feedback from the console" });
+    expect(within(sheet).getByText("b600306cfa76723f")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(within(section).getByRole("switch", { name: "Feedback from the console" }));
     await waitFor(() => expect(requests("PATCH", "instance/feedback").map((r) => r.body)).toEqual([{ enabled: false }]));
   });
 
@@ -264,9 +268,9 @@ describe("Instance › Updates", () => {
     let answer: (value: unknown) => void = () => undefined;
     on("PATCH", "instance/feedback", () => new Promise((resolve) => (answer = resolve)));
     const { user } = await renderApp("/settings/instance/updates");
-    const section = (await screen.findByRole("heading", { name: "Feedback from the console" })).closest("section") as HTMLElement;
-    expect(within(section).getByText("Hidden from everyone's account menu.")).toBeInTheDocument();
-    const toggle = within(section).getByRole("switch", { name: "Let people send feedback" });
+    const section = (await screen.findByRole("heading", { name: "For Kaeso's maintainers" })).closest("section") as HTMLElement;
+    expect(within(section).getByText(/^Hidden from everyone's account menu\./)).toBeInTheDocument();
+    const toggle = within(section).getByRole("switch", { name: "Feedback from the console" });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute("data-saving", "on"));
@@ -297,10 +301,11 @@ describe("Instance › Updates", () => {
     on("GET", "instance/updates", updates());
     on("GET", "instance/updates/jobs", page([]));
     on("GET", "instance/feedback", instanceFeedback({ offered: false, stopped_by: stoppedBy, key: null, last_sent_at: null }));
-    await renderApp("/settings/instance/updates");
-    const section = (await screen.findByRole("heading", { name: "Feedback from the console" })).closest("section") as HTMLElement;
-    expect(within(section).getByText(why)).toBeInTheDocument();
-    expect(within(section).getByRole("switch", { name: "Let people send feedback" })).toHaveAttribute("aria-disabled", "true");
-    expect(within(section).getByText("Not made yet")).toBeInTheDocument();
+    const { user } = await renderApp("/settings/instance/updates");
+    const section = (await screen.findByRole("heading", { name: "For Kaeso's maintainers" })).closest("section") as HTMLElement;
+    expect(within(section).getByText((_, el) => el?.tagName === "SPAN" && !!el.textContent?.startsWith(why))).toBeInTheDocument();
+    expect(within(section).getByRole("switch", { name: "Feedback from the console" })).toHaveAttribute("aria-disabled", "true");
+    await user.click(within(section).getByRole("button", { name: "See how it's sent" }));
+    expect(await screen.findByText("Not made yet")).toBeInTheDocument();
   });
 });

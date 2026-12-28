@@ -22,7 +22,7 @@ export function stepLabel(step: string): string {
     case "downloading":
       return t("instance.updates.stepDownloading", "Download the images");
     case "verifying":
-      return t("instance.updates.stepVerifying", "Check the release's signatures");
+      return t("instance.updates.stepVerifying", "Check the signatures");
     case "switching":
       return t("instance.updates.stepSwitching", "Switch to the new version");
     case "migrating":
@@ -37,11 +37,17 @@ const ANSWERS_AGAIN = /it answers again at (\d{4}-\d{2}-\d{2}T\S+)$/;
 // Docker says so when it pulls an image, and the updater when it writes down how far it is, whichever comes first.
 const diskFull = (detail?: string | null) => /no space left on device/i.test(detail ?? "");
 
+export const DELETE_UNUSED_IMAGES = "docker image prune --all";
+
+export const endedOnFullDisk = (job: UpdateJobView) => (job.reason === "pull_failed" || job.reason === "state_unwritable") && diskFull(job.detail);
+
 const diskFullText = () =>
   t(
     "instance.updates.whyDiskFull",
-    "Docker's disk is full, so the new version couldn't be installed. Free some space there, for example with docker image prune --all, which deletes the images no container uses.",
+    "Docker's disk is full. Free some space there: this command deletes the images no container uses, also those of other programs.",
   );
+
+const withDisk = (what: string, detail?: string | null) => (diskFull(detail) ? `${what} ${diskFullText()}` : what);
 
 export function reasonText(reason: string | null | undefined, detail?: string | null): string | null {
   switch (reason) {
@@ -67,8 +73,7 @@ export function reasonText(reason: string | null | undefined, detail?: string | 
     case "services_not_found":
       return t("instance.updates.whyServices", "The updater couldn't find the gateway and console containers.");
     case "pull_failed":
-      if (diskFull(detail)) return diskFullText();
-      return t("instance.updates.whyPull", "The new images couldn't be downloaded.");
+      return withDisk(t("instance.updates.whyPull", "The new images couldn't be downloaded."), detail);
     case "unverified":
       return t("instance.updates.whyUnverified", "The release's signatures didn't check out, so nothing was installed.");
     case "rate_limited": {
@@ -94,8 +99,7 @@ export function reasonText(reason: string | null | undefined, detail?: string | 
     case "migrated":
       return t("instance.updates.whyMigrated", "The new gateway didn't start and may have migrated the database.");
     case "state_unwritable":
-      if (diskFull(detail)) return diskFullText();
-      return t("instance.updates.whyState", "The updater couldn't save its progress, so it didn't start.");
+      return withDisk(t("instance.updates.whyState", "The updater couldn't save its progress, so it didn't start."), detail);
     default:
       return reason;
   }
@@ -105,7 +109,7 @@ export function jobResult(job: UpdateJobView): { tone: Tone; label: string; deta
   const detail = reasonText(job.reason, job.detail);
   switch (job.state) {
     case "running":
-      return { tone: "info", label: t("instance.updates.stateRunning", "Running"), detail: null };
+      return { tone: "info", label: t("instance.updates.stateRunning", "Installing"), detail: null };
     case "succeeded":
       return { tone: detail ? "warning" : "neutral", label: t("instance.updates.stateSucceeded", "Updated"), detail };
     case "needs_attention":
@@ -114,8 +118,9 @@ export function jobResult(job: UpdateJobView): { tone: Tone; label: string; deta
       return { tone: "warning", label: t("instance.updates.stateRolledBack", "Rolled back"), detail };
     case "rollback_failed":
       return { tone: "danger", label: t("instance.updates.stateRollbackFailed", "Rollback failed"), detail };
+    // The old version runs on unharmed: red is for an install that is down.
     default:
-      return { tone: "danger", label: t("instance.updates.stateFailed", "Not installed"), detail };
+      return { tone: "warning", label: t("instance.updates.stateFailed", "Not installed"), detail };
   }
 }
 

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import userEvent from "@testing-library/user-event";
-import { SettingsGroup, SettingsRow } from "./settings.js";
+import { SettingsGroup, SettingsPanel, SettingsRow } from "./settings.js";
 import { Section } from "../section/section.js";
 import { Switch } from "../switch/switch.js";
 import { Button } from "../button/button.js";
@@ -227,5 +227,60 @@ describe("Settings rows", () => {
     const value = screen.getByText("19 Jul 2026");
     expect(value).toHaveClass("text-fg-secondary");
     expect(value.querySelector("svg")).toBeNull();
+  });
+
+  it("draws a log's rows on the page itself, as a list whose rows lead on, those to the outside in a new tab", async () => {
+    const onClick = vi.fn();
+    render(
+      <SettingsGroup plain aria-label="Updates so far">
+        <SettingsRow title="3.1.0" value="Today, 03:00" onClick={onClick} />
+        <SettingsRow title="3.0.4" value="27 Dec" href="https://example.com/v3.0.4" />
+      </SettingsGroup>,
+    );
+    const list = screen.getByRole("list", { name: "Updates so far" });
+    expect(list).not.toHaveAttribute("data-framed");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: /^3\.1\.0/ }));
+    expect(onClick).toHaveBeenCalledOnce();
+    const out = screen.getByRole("link", { name: /3\.0\.4.*27 Dec.*\(opens in a new tab\)/ });
+    expect(out).toHaveAttribute("target", "_blank");
+    expect(out).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("opens a page of the console in the same tab", () => {
+    render(<SettingsRow title="Members" href="/members" />);
+    expect(screen.getByRole("link", { name: "Members" })).not.toHaveAttribute("target");
+  });
+});
+
+describe("SettingsPanel", () => {
+  it("may grow when it shows something else, and never gets lower", () => {
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(412);
+    const panel = (state: string, text: string) => (
+      <SettingsPanel state={state} foot="Checked just now" aria-label="Version">
+        {text}
+      </SettingsPanel>
+    );
+    const { rerender } = render(panel("out", "3.1.0 is out"));
+    const region = screen.getByRole("region", { name: "Version" });
+    expect(region).toHaveTextContent("3.1.0 is outChecked just now");
+    rerender(panel("out", "3.2.0 is out"));
+    expect(region).not.toHaveStyle({ minHeight: "412px" });
+    rerender(panel("running", "Updating"));
+    expect(region).toHaveStyle({ minHeight: "412px" });
+    height.mockReturnValue(500);
+    rerender(panel("running", "Updating, with all its steps"));
+    rerender(panel("done", "Updated"));
+    expect(region, "it grew once and stays that high").toHaveStyle({ minHeight: "500px" });
+    height.mockRestore();
+  });
+
+  it("draws no line at the foot without words for it", () => {
+    render(
+      <SettingsPanel padding="compact" aria-label="Details">
+        Kaeso 3.1.0
+      </SettingsPanel>,
+    );
+    expect(screen.getByRole("region", { name: "Details" }).children).toHaveLength(1);
   });
 });

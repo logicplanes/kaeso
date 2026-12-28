@@ -1,5 +1,6 @@
 import { forwardRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
+import { figures } from "../../utils/figures.js";
 import { NavWordmark } from "../logo/nav-wordmark.js";
 
 export interface AboutHeaderProps {
@@ -19,22 +20,22 @@ export const AboutHeader = forwardRef<HTMLDivElement, AboutHeaderProps>(function
   ref,
 ) {
   return (
-    <div ref={ref} className={cn("flex flex-col items-center text-center", className)}>
-      <NavWordmark title={name} className="h-40 w-200 text-fg" />
-      {tagline && <p className="mt-16 max-w-summary text-body-lg font-regular text-balance text-fg-secondary">{tagline}</p>}
+    <div ref={ref} className={cn("flex flex-col items-start", className)}>
+      <NavWordmark title={name} className="h-48 w-240 text-fg" />
+      {tagline && <p className="mt-16 text-title-sm font-regular text-balance text-fg-secondary">{tagline}</p>}
       {version !== undefined && (
-        <>
-          <p className="mt-56 text-caption text-fg-tertiary">{versionLabel}</p>
-          <div className="mt-4 text-metric font-medium text-fg wrap-anywhere">{version}</div>
-        </>
+        <p className={cn("mt-32 text-title-lg font-semibold text-fg wrap-anywhere", figures(version))}>
+          {versionLabel && <span className="sr-only">{versionLabel} </span>}
+          {version}
+        </p>
       )}
       {(badge || meta) && (
-        <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+        <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 text-body text-fg-secondary">
+          {meta}
           {badge}
-          {meta && <span className="text-small text-fg-secondary">{meta}</span>}
         </div>
       )}
-      {actions && <div className="mt-32 flex flex-wrap items-center justify-center gap-8">{actions}</div>}
+      {actions && <div className="mt-20 flex flex-wrap items-center gap-8">{actions}</div>}
     </div>
   );
 });

@@ -161,7 +161,7 @@ const CASES: Case[] = [
     on: instanceSettings({ exchange_rates: { ...instanceSettings().exchange_rates, fetch: true } }),
   },
   {
-    name: "Send the usage report",
+    name: "Anonymous usage report",
     at: "/settings/instance/updates",
     reads: "instance/usage-report",
     off: usageReport({ enabled: false }),
@@ -169,7 +169,7 @@ const CASES: Case[] = [
     prepare: onUpdates,
   },
   {
-    name: "Let people send feedback",
+    name: "Feedback from the console",
     at: "/settings/instance/updates",
     reads: "instance/feedback",
     off: instanceFeedback({ enabled: false }),
