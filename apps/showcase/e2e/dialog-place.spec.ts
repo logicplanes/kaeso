@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { atRest, stands } from "../../../packages/ui/test/stands";
-import { watchWindows } from "../../../packages/ui/test/windows";
+import { OFF_PLACE, WATCH_WINDOWS } from "../../../packages/ui/test/windows";
 import { hydrated, open } from "./support";
 
 test.use({ reducedMotion: "no-preference" });
@@ -106,8 +106,8 @@ for (const screen of [
 
     test("every example's window has its place", async ({ page }) => {
       const off: string[] = [];
-      await page.exposeFunction("offPlace", (message: string) => off.push(message));
-      await page.addInitScript({ content: watchWindows("offPlace") });
+      await page.exposeFunction(OFF_PLACE, (message: string) => off.push(message));
+      await page.addInitScript({ content: WATCH_WINDOWS });
       let opened = 0;
       for (const component of PAGES) {
         await open(page, `/components/${component}/examples`);
@@ -133,8 +133,8 @@ for (const screen of [
 
 test("a window beside its place is told", async ({ page }) => {
   const off: string[] = [];
-  await page.exposeFunction("offPlace", (message: string) => off.push(message));
-  await page.addInitScript({ content: watchWindows("offPlace") });
+  await page.exposeFunction(OFF_PLACE, (message: string) => off.push(message));
+  await page.addInitScript({ content: WATCH_WINDOWS });
   const trigger = await example(page, "alert-dialog", "delete");
   await page.evaluate(() => {
     const sheet = new CSSStyleSheet();
