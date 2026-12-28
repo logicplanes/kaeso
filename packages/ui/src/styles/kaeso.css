@@ -71,14 +71,16 @@
   }
 }
 @custom-variant focus-within-visible (:root:not([data-k-pointer]) &:has(:focus-visible), &[data-force~="focus"]);
-/* Dark, but not in a light region of a dark page. */
+/* Dark, but not in a light region of a dark page, and never on paper. */
 @custom-variant night {
-  [data-theme="dark"] &:where(:not([data-theme="dark"] [data-theme="light"] *)) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) &:where(:not([data-theme="light"] *)) {
+  @media screen {
+    [data-theme="dark"] &:where(:not([data-theme="dark"] [data-theme="light"] *)) {
       @slot;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) &:where(:not([data-theme="light"] *)) {
+        @slot;
+      }
     }
   }
 }
@@ -1554,18 +1556,86 @@
     border-end-start-radius: 0 !important;
   }
 }
-/* On paper the page stands alone and runs over as many sheets as it fills. */
+/* On paper, which the tokens keep light. */
 @media print {
-  [data-app-frame="screen"] {
+  /* What is still on its way stands where it goes: a figure half rolled would be another figure. */
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  /* Browsers leave backgrounds out; where the color says something, it stays. */
+  .data-mark,
+  .bar-track,
+  .choice-mark,
+  .choice-track,
+  .rounded-checkbox,
+  .prints-fill {
+    print-color-adjust: exact;
+  }
+  .rounded-group.bg-fill-1 {
+    box-shadow: var(--k-shadow-ring);
+  }
+  /* A page's edge would cut through the ten digits a rolling one stands among, and show another. */
+  .digit-strip {
+    translate: none;
+    &::before {
+      counter-reset: digit var(--k-digit, 0);
+      content: counter(digit);
+    }
+  }
+  /* Nothing opens a cut cell on paper, so it wraps and its row grows. */
+  [role="row"] {
+    height: auto;
+    min-height: 36px;
+    break-inside: avoid;
+  }
+  :is([role="gridcell"], [role="cell"], [role="columnheader"]) .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* A chart is as wide as it was on the screen. */
+  svg[role="presentation"] {
+    max-width: 100%;
+    height: auto;
+  }
+  /* The page stands alone and runs over as many sheets as it fills. */
+  .frame-ground:not([data-app-frame="parent"]) {
     &,
     & > [data-sidebar-follows],
     & > * > [data-frame-body] {
       display: block;
       height: auto;
+      margin: 0;
       overflow: visible;
+      box-shadow: none;
     }
     & > :not([data-sidebar-follows]) {
       display: none;
+    }
+  }
+  [data-backdrop],
+  [role="tooltip"],
+  [data-phone-layer]:not(:has([data-dialog-body])) {
+    display: none;
+  }
+  /* An open window or sheet is what somebody prints, so it takes the page's place; one inside a part of the page stays there. */
+  :root:has(body > [data-base-ui-portal] [data-dialog-body]) {
+    & .frame-ground:not([data-app-frame="parent"]) {
+      display: none;
+    }
+    & body > [data-base-ui-portal] :is(:has([data-dialog-body]), [data-dialog-body]) {
+      display: block;
+      position: static;
+      width: auto;
+      max-width: none;
+      height: auto;
+      max-height: none;
+      overflow: visible;
+      box-shadow: none;
+      filter: none;
+      transform: none;
     }
   }
 }
@@ -2851,37 +2921,21 @@
 
 @utility chart-fill-top {
   stop-opacity: 0.18;
-  [data-theme="dark"] & {
+  @variant night {
     stop-opacity: 0.28;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) & {
-      stop-opacity: 0.28;
-    }
   }
 }
 @utility chart-stack-fill {
   fill-opacity: 0.16;
-  [data-theme="dark"] & {
+  @variant night {
     fill-opacity: 0.26;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) & {
-      fill-opacity: 0.26;
-    }
   }
 }
 @utility theme-light-only {
   display: var(--k-show-light);
-  @media print {
-    display: block;
-  }
 }
 @utility theme-dark-only {
   display: var(--k-show-dark);
-  @media print {
-    display: none;
-  }
 }
 /* A series that changes what it shows (another total chosen above the chart) blends its color as its line morphs. */
 @utility chart-color-motion {

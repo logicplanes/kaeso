@@ -71,7 +71,7 @@ export function PageActions({ path, examples = false }: { path: string; examples
     );
   };
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-4 print:hidden">
       <Button
         size="sm"
         leadingIcon={copied ? icons.check : icons.copy}

@@ -1,5 +1,6 @@
 import { forwardRef, useState, type CSSProperties } from "react";
 import { cn } from "../../utils/cn.js";
+import { lightToo } from "../../utils/light-too.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { useProviderMarkOf } from "../../utils/provider-marks.js";
 import { BRAND_KEYS, BRAND_ROOMS } from "./brand-keys.js";
@@ -67,6 +68,7 @@ export const tileFor = (mark: BrandMark | undefined) => ({
 // Whole pixels on both sides of the middle, so an edge falls on the screen's grid.
 const even = (n: number) => 2 * Math.round(n / 2);
 
+const DARK_ONLY = "theme-dark-only";
 const WHOLE = [100, 100] as const;
 const USUAL = [68, 68] as const;
 
@@ -100,6 +102,7 @@ export const BrandPicture = forwardRef<HTMLImageElement, BrandPictureProps>(func
       loading="lazy"
       decoding="sync"
       onError={onError}
+      onLoad={only === DARK_ONLY ? (e) => lightToo(e.currentTarget) : undefined}
       style={style}
       className={cn("max-w-none shrink-0 object-contain", only)}
     />
@@ -107,7 +110,7 @@ export const BrandPicture = forwardRef<HTMLImageElement, BrandPictureProps>(func
   return (
     <>
       {picture(mark.image, { ...styleOf(size), ...behind(mark.behind) }, mark.dark && "theme-light-only")}
-      {mark.dark && picture(mark.dark, { ...styleOf(mark.darkSize ?? size), ...behind(mark.darkBehind) }, "theme-dark-only")}
+      {mark.dark && picture(mark.dark, { ...styleOf(mark.darkSize ?? size), ...behind(mark.darkBehind) }, DARK_ONLY)}
       {coversEdge(mark) && <span className="absolute inset-0" style={{ borderRadius: "inherit", boxShadow: "inset 0 0 0 1px var(--k-mark-edge)" }} />}
     </>
   );

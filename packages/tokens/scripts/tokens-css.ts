@@ -11,14 +11,17 @@ ${fixed.join("\n")}
 ${light.join("\n")}
 }
 
-@media (prefers-color-scheme: dark) {
-  ${themeSelectors.systemDark} {
+/* Paper is light, whatever theme is chosen. */
+@media screen {
+  @media (prefers-color-scheme: dark) {
+    ${themeSelectors.systemDark} {
+${dark.map((l) => `    ${l}`).join("\n")}
+    }
+  }
+
+  ${themeSelectors.dark} {
 ${dark.map((l) => `  ${l}`).join("\n")}
   }
-}
-
-${themeSelectors.dark} {
-${dark.join("\n")}
 }
 
 @media (prefers-contrast: more) {

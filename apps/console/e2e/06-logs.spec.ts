@@ -64,6 +64,16 @@ test("requests through the gateway appear in the log, filter, and open in the in
   await expect(sheet.getByText("End of turn")).toBeVisible();
   await sheet.getByRole("tab", { name: "Overview" }).click();
 
+  // An open request prints in the page's place, whole, and the page is back afterwards.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("[data-app-frame]")).toBeHidden();
+  await expect(sheet.getByText("Route", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Close" })).toBeHidden();
+  await expect(sheet).toHaveCSS("position", "static");
+  await expect(sheet.locator("[data-dialog-body]")).toHaveCSS("overflow-y", "visible");
+  await page.emulateMedia({ media: "screen" });
+  await expect(page.locator("[data-app-frame]")).toBeVisible();
+
   await page.keyboard.press("k");
   await expect(page.getByRole("dialog", { name: new RegExp(String(failed)) })).toBeVisible();
   await page.keyboard.press("Escape");

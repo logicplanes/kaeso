@@ -27,7 +27,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge({ to
       ref={ref}
       {...(shrink ? { "data-badge-shrink": "" } : {})}
       className={cn(
-        "inline-block h-22 max-w-full min-w-0 rounded-code px-8 py-3 align-middle text-caption font-medium focus-ring-inset",
+        "inline-block h-22 max-w-full min-w-0 rounded-code px-8 py-3 align-middle text-caption font-medium prints-fill focus-ring-inset",
         shrink ? "shrink" : "shrink-0",
         figures(children),
         "forced-colors:outline forced-colors:-outline-offset-1",

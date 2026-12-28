@@ -18,7 +18,7 @@ const { path, title, description, toc, wide = false } = Astro.props;
       {description && <p class="max-w-prose text-body-lg font-regular text-fg-secondary text-pretty">{description}</p>}
     </header>
     {toc.length > 1 && (
-      <div class="mt-20 xl:hidden">
+      <div class="mt-20 xl:hidden print:hidden">
         <Contents client:idle items={toc.map(([id, label]) => ({ id, label }))} folded />
       </div>
     )}
@@ -28,7 +28,7 @@ const { path, title, description, toc, wide = false } = Astro.props;
     <Steps path={path} />
   </article>
   {toc.length > 1 && (
-    <div class="hidden w-200 shrink-0 xl:block">
+    <div class="hidden w-200 shrink-0 xl:block print:hidden">
       <div class="sticky top-40">
         <Contents client:idle items={toc.map(([id, label]) => ({ id, label }))} />
       </div>

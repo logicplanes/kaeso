@@ -40,6 +40,13 @@ Icon-only buttons require an accessible name; their tooltip repeats it. A contro
 - `prefers-color-scheme`: the system theme is the default.
 - `forced-colors: active`: rings drawn as shadows disappear, so every control and raised surface gets a 1px system-colour outline instead, keyboard focus a 2px `Highlight` outline, selected and current items a 2px `Highlight` outline, and highlighted rows a `Highlight` fill. Data colours that carry meaning keep their colour (`data-mark`); lines drawn as fills use `forced-line`.
 
+## On paper
+
+- Paper is light: in print the tokens hold their light values whatever theme is chosen, so a component needs no print style of its own for its colors.
+- Browsers leave backgrounds out. What says something by its fill keeps it: data colors (`data-mark`), the track of a bar, checkboxes and switches, badges and avatars. A fill of your own that has to print takes `prints-fill`.
+- In an `AppFrame` the page prints alone, over as many sheets as it fills. An open dialog or sheet prints in its place; menus, tooltips and toasts don't print. A long list prints all the rows it has loaded.
+- Buttons and a table of contents print, as the library can't tell which of yours say something. Give what only works on a screen `print:hidden`.
+
 ## Testing
 
 axe runs on every showcase page and open overlay with zero violations allowed, and keyboard walks assert that focus moves and returns correctly (`pnpm audit:all`).
