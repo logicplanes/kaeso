@@ -128,7 +128,9 @@ function share(g: ClientGroupView, whole: number): number | undefined {
   return whole > 0 ? amountOf(g) / whole : undefined;
 }
 
-/** The session's prompts in the order they were typed, then its requests of no prompt, faint, as they came apart rather than in one run. */
+const allFailed = (g: ClientGroupView) => g.requests > 0 && g.failed === g.requests;
+
+/** The session's prompts in the order they were typed, then its requests of no prompt, as a thin line, as they came apart rather than in one run. */
 export function promptRows(groups: readonly ClientGroupView[], whole: number): WaterfallRow[] {
   let n = 0;
   return [...groups.filter((g) => g.id), ...groups.filter((g) => !g.id)].map((g) => {
@@ -137,11 +139,13 @@ export function promptRows(groups: readonly ClientGroupView[], whole: number): W
     return {
       id: g.id ?? NONE,
       label,
-      textValue: label,
       badges: failed(g),
       detail: g.id || kinds.length === 0 ? totals(g) : t("logs.session.withKinds", "{totals} · {kinds}", { totals: totals(g), kinds: kinds.join(", ") }),
       ...span(g),
       quiet: !g.id,
+      failed: allFailed(g),
+      // The list has no filter for the requests of no prompt.
+      opens: !!g.id,
       value: cost(g),
       share: share(g, whole),
     };
@@ -166,6 +170,8 @@ export function agentRows(groups: readonly ClientGroupView[], whole: number): Wa
     const p = parentOf(g);
     children.set(p, [...(children.get(p) ?? []), g]);
   }
+  // A session of one tool has it in its title.
+  const oneTool = new Set(groups.flatMap(toolsOf)).size < 2;
   const rows: WaterfallRow[] = [];
   const seen = new Set<ClientGroupView>();
   const visit = (g: ClientGroupView, depth: number) => {
@@ -176,15 +182,17 @@ export function agentRows(groups: readonly ClientGroupView[], whole: number): Wa
       totals(g),
       ...(g.models.length > 0 ? [g.models.join(", ")] : []),
       ...(g.id && g.agent_type ? [shortId(g.id)] : []),
-      ...(toolsOf(g).length > 0 ? [toolsLabel(toolsOf(g))] : []),
+      ...(!oneTool && toolsOf(g).length > 0 ? [toolsLabel(toolsOf(g))] : []),
     ];
     rows.push({
       id: g.id ?? NONE,
       label,
-      textValue: label,
       badges: failed(g),
       detail: facts.join(" · "),
       ...span(g),
+      failed: allFailed(g),
+      // The list has no filter for the main agent's own requests.
+      opens: !!g.id,
       value: cost(g),
       share: share(g, whole),
       depth,
@@ -292,7 +300,7 @@ export function SessionSummary({
   const from = all ? Date.parse(all.first_at) : undefined;
   const to = all ? Date.parse(all.ended_at) : undefined;
   const pick = (row: string) => {
-    const next = row && chosen !== row ? row : undefined;
+    const next = chosen !== row ? row : undefined;
     onPick(by === "agent" ? { client_agent: next, client_prompt: undefined } : { client_prompt: next, client_agent: undefined });
   };
   return (
