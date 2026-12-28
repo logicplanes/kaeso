@@ -5,14 +5,18 @@ import { portalGrantsQuery, projectServersQuery, projectToolsQuery } from "~/api
 import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { usePageCreateAction } from "~/shell/create-action";
-import { useReach } from "~/shell/on-press";
+import { onTab, useReach } from "~/shell/on-press";
 import { ProjectHeader } from "~/shell/project-header";
 import type { Hint } from "~/kaeso/mcp-servers";
-import { ConnectTab } from "./connect-tab";
 import { ServersTab, UseServer, type ServersSort } from "./servers-tab";
 import { ToolBody, ToolSheet } from "./tool-sheet";
 import type { ToolState } from "./tool-state";
 import { ToolsTab } from "./tools-tab";
+
+const ConnectTab = onTab(
+  () => import("./later-parts"),
+  (m) => m.ConnectTab,
+);
 
 export interface ToolsSearch {
   tab?: "servers" | "connect";
@@ -31,8 +35,8 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
   const grants = useQuery(portalGrantsQuery(org, project));
   const setSearch = (patch: SearchPatch<ToolsSearch>) =>
     void navigate({ to: "/orgs/$org/projects/$project/tools", params: { org, project }, search: patchSearch(search, patch), replace: true });
-  // What a press on a tool opens is there by the time someone presses.
-  const reachParts = useReach([ToolBody]);
+  // The parts that aren't shown at first are there by the time someone presses.
+  const reachParts = useReach([ToolBody, ConnectTab]);
   const connect = () => setSearch({ tab: "connect", tool: undefined });
   const connectLabel = t("project.tools.connect", "Connect a client");
   usePageCreateAction(tab === "connect" ? null : { label: connectLabel, run: connect });
