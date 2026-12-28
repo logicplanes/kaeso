@@ -52,7 +52,7 @@ const contents = [
       <header class="flex flex-col gap-12">
         <h1 class="text-title-lg font-semibold text-fg text-balance">{page.title}</h1>
         <p class="max-w-prose text-body-lg font-regular text-fg-secondary text-pretty" set:html={inlineCode(t(description))} />
-        <div class="mt-4 flex flex-wrap items-center gap-8">
+        <div class="mt-4 flex flex-wrap items-center gap-8 print:hidden">
           <CopyPage client:idle markdown={markdown} />
           <a
             href={sourceUrl(doc.source)}
@@ -165,7 +165,7 @@ const contents = [
       )}
       <Steps path={`/components/${page.slug}`} />
     </article>
-    <div class="hidden w-160 shrink-0 min-[1400px]:block">
+    <div class="hidden w-160 shrink-0 min-[1400px]:block print:hidden">
       <div class="sticky top-48">
         <Contents client:idle items={contents} />
       </div>

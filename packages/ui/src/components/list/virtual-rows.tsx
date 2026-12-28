@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { usePrinting } from "../../hooks/use-printing.js";
 import { useScrollMargin } from "../../hooks/use-scroll-margin.js";
 
 export interface VirtualRowsProps {
@@ -40,6 +41,17 @@ export function VirtualRows({ count, estimateSize, getScrollElement, scrollTo, r
     measured.current = sizes;
     virtualizer.measure();
   }, [virtualizer, sizes]);
+  const printing = usePrinting();
+  if (printing)
+    return (
+      <div ref={body} role="presentation">
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} role="presentation">
+            {row(i)}
+          </div>
+        ))}
+      </div>
+    );
   return (
     <div ref={body} role="presentation" className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
       {virtualizer.getVirtualItems().map((v) => (

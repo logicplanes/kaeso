@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Skeleton, icons } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
@@ -24,22 +23,6 @@ export function SharedPage({ token }: { token: string }) {
   return <Opened token={token} v={view.data} />;
 }
 
-// Paper is white: whoever reads in the dark prints the light page.
-function usePaper() {
-  const page = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const light = () => page.current?.setAttribute("data-theme", "light");
-    const back = () => page.current?.removeAttribute("data-theme");
-    window.addEventListener("beforeprint", light);
-    window.addEventListener("afterprint", back);
-    return () => {
-      window.removeEventListener("beforeprint", light);
-      window.removeEventListener("afterprint", back);
-    };
-  }, []);
-  return page;
-}
-
 function Opened({ token, v }: { token: string; v: SharedView }) {
   const phone = usePhone();
   const actions = [
@@ -47,7 +30,7 @@ function Opened({ token, v }: { token: string; v: SharedView }) {
     { icon: icons.pdf, word: t("kaeso.share.printWord", "Print"), label: t("kaeso.share.print", "Print or save as PDF"), run: () => window.print() },
   ];
   return (
-    <main ref={usePaper()}>
+    <main>
       <SharedBody
         v={v}
         picture={`/platform/v1/share/${encodeURIComponent(token)}/picture`}

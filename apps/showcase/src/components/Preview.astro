@@ -35,7 +35,7 @@ const lang = docsLangOf(Astro.params.lang);
     <div class="pv-stage bg-panel text-fg" style={`min-height:${minH}px`}>
       <slot />
     </div>
-    <div class="flex justify-end bg-panel px-8 pb-8">
+    <div class="flex justify-end bg-panel px-8 pb-8 print:hidden">
       <button
         type="button"
         data-toggle-code

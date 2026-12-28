@@ -163,8 +163,14 @@
   @page {
     margin: 14mm;
   }
-  :root:has(.shared-page) {
-    background: none;
+  /* As much of the page beside each other as on a screen. */
+  [data-app-frame="screen"],
+  [data-phone-layer] {
+    zoom: 0.74;
+  }
+  /* What only does something on the screen. A field stays with its choice, and so does a button that says something (data-prints). */
+  :is(button, a)[class*="material-"]:not(.material-selector, [data-picker], [role="combobox"], [data-prints]) {
+    display: none;
   }
   .shared-page {
     @apply gap-32 p-0;

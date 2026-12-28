@@ -60,6 +60,7 @@ export function LogVolume({
             <Button
               size="xs"
               variant="quiet"
+              data-prints=""
               onClick={() => {
                 // The button leaves once only failures are listed; the keyboard stays here.
                 section.current?.focus();

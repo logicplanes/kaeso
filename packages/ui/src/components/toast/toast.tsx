@@ -243,7 +243,7 @@ function List({ limit, viewportRef }: { limit: number; viewportRef: Ref<HTMLDivE
         ref={viewportRef}
         aria-label={t("toast.notifications", "Notifications")}
         onAnimationStart={onAnimationStart}
-        className="k-toast-viewport fixed right-0 bottom-safe-24 left-0 z-60 mx-auto h-0 w-full toast-viewport-width outline-none"
+        className="k-toast-viewport fixed right-0 bottom-safe-24 left-0 z-60 mx-auto h-0 w-full toast-viewport-width outline-none print:hidden"
         style={{ ["--k-front-width" as string]: front ? `${front.width}px` : "auto", ["--k-front-radius" as string]: front?.radius }}
       >
         {toasts.map((item) => (

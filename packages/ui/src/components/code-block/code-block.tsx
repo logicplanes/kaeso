@@ -286,7 +286,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
               </Text>
             )}
             {copy && (
-              <span className="ml-auto shrink-0">
+              <span className="ml-auto shrink-0 print:hidden">
                 <CopyButton
                   value={copies}
                   label={copies === text ? t("codeBlock.copy", "Copy code") : t("codeBlock.copyFull", "Copy the full code")}
@@ -332,7 +332,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
       {copy && !header && (
         <div
           className={cn(
-            "absolute opacity-0 transition-control group-hover/code:opacity-100 coarse:opacity-100 focus-within:opacity-100",
+            "absolute opacity-0 transition-control print:hidden group-hover/code:opacity-100 coarse:opacity-100 focus-within:opacity-100",
             edge ? "top-0 right-0" : "top-10 right-10",
           )}
         >
