@@ -25,4 +25,38 @@ describe("QRCode", () => {
     );
     expect(screen.getByRole("img", { name: "QR code to open the sign-in page" })).toHaveClass("shrink-0", "size-160");
   });
+
+  it("spreads a value over the fewest modules it fits in, so each is as large as it can be", () => {
+    render(
+      <QRCode
+        value="otpauth://totp/Kaeso:owner%40example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Kaeso"
+        label="QR code to add Kaeso to an authenticator app"
+      />,
+    );
+    expect(screen.getByRole("img")).toHaveAttribute("viewBox", "0 0 45 45");
+  });
+
+  it("keeps the code's place while its value is loading, without an image that says nothing", () => {
+    const { container, rerender } = render(<QRCode label="QR code to open the sign-in page" />);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass("shrink-0", "size-160");
+    rerender(<QRCode value="https://accounts.example.com/device" label="QR code to open the sign-in page" />);
+    expect(screen.getByRole("img", { name: "QR code to open the sign-in page" })).toBeInTheDocument();
+  });
+
+  it("puts the way to a new code where one that no longer works stood", () => {
+    const code = (over: boolean) => (
+      <QRCode
+        value="https://accounts.example.com/device?user_code=ABCD-EFGH"
+        label="QR code to open the sign-in page"
+        expired={over && <button type="button">Get a new code</button>}
+      />
+    );
+    const { container, rerender } = render(code(false));
+    expect(screen.getByRole("img")).toBeInTheDocument();
+    rerender(code(true));
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(container.querySelector("svg")).toBeNull();
+    expect(screen.getByRole("button", { name: "Get a new code" }).parentElement).toHaveClass("shrink-0", "size-160");
+  });
 });

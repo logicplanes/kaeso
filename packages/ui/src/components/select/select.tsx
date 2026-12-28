@@ -265,7 +265,11 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
               data-phone-layer=""
               data-select-popup=""
               className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "foot:phone-sheet-popup foot:phone-plate foot:px-10 foot:pt-0")}
-              style={listStyle(triggerWidth, inDialog)}
+              style={listStyle(
+                triggerWidth,
+                inDialog,
+                options.some((o) => o.description),
+              )}
             >
               {phone && <PhoneLayerHead>{layerTitle}</PhoneLayerHead>}
               <BaseSelect.List
@@ -283,7 +287,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                           value={o.value}
                           {...(o.disabled ? { disabled: true } : {})}
                           label={o.textValue ?? (typeof o.label === "string" ? o.label : o.value)}
-                          className={cn(MENU_ITEM, "group/opt")}
+                          className={cn(MENU_ITEM, "group/opt", o.description && "disabled:text-fg-tertiary")}
                         >
                           {multiple && (
                             <span className="pointer-events-none flex">

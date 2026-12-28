@@ -148,10 +148,15 @@ describe("Project › Tools", () => {
     const grid = await list();
     expect(within(grid).getByText("x__get_me")).toBeInTheDocument();
     expect(within(grid).queryByText("x__create_post")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Remove the State filter" }));
-    await waitFor(() => expect(window.location.search).not.toContain("state="));
-    await user.click(screen.getByRole("button", { name: "Remove the Hint filter" }));
-    await user.click(screen.getByRole("button", { name: "Remove the Server filter" }));
+    for (const [filter, everything] of [
+      ["State", "Any state"],
+      ["Hint", "Any hint"],
+      ["Server", "Every server"],
+    ] as const) {
+      await user.click(screen.getByRole("combobox", { name: filter }));
+      await user.click(await screen.findByRole("option", { name: everything }));
+      await waitFor(() => expect(screen.getByRole("combobox", { name: filter })).toHaveTextContent(everything));
+    }
     await waitFor(() => expect(window.location.search).toBe(""));
     await user.type(screen.getByRole("searchbox", { name: "Search tools" }), "nothing like it");
     expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
@@ -167,23 +172,23 @@ describe("Project › Tools", () => {
     tools();
     const { user } = await renderApp(projectPath("tools?server=mcp_gone"));
     expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: "Filter: Server" })).getByText("mcp_gone")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Server" })).toHaveTextContent("mcp_gone");
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await within(await list()).findByText("x__create_post")).toBeInTheDocument();
   });
 
-  it("filters through the chips", async () => {
+  it("filters by what one chooses", async () => {
     signedIn();
     tools({ list: [post, getMe, changed] });
     const { user } = await renderApp(projectPath("tools"));
     await list();
-    for (const [chip, option, param] of [
+    for (const [filter, option, param] of [
       ["Server", "X", "server=mcp_x"],
       ["State", "Changed", "state=changed"],
       ["Hint", "Destructive", "hint=destructive"],
     ] as const) {
-      await user.click(within(screen.getByRole("group", { name: `Filter: ${chip}` })).getByRole("button", { name: "any" }));
-      await user.click(await screen.findByRole("menuitemradio", { name: option }));
+      await user.click(screen.getByRole("combobox", { name: filter }));
+      await user.click(await screen.findByRole("option", { name: option }));
       await waitFor(() => expect(window.location.search).toContain(param));
     }
     expect(await screen.findByText("No tools match these filters")).toBeInTheDocument();

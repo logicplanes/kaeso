@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import axe from "axe-core";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { FilterChip } from "./filter-chip.js";
 import { Menu } from "../menu/menu.js";
+import { Toolbar } from "../toolbar/toolbar.js";
 import { phone } from "../../../test/phone.js";
 
 afterEach(() => {
@@ -21,6 +22,8 @@ const MODELS = [
   "claude-opus-5-5",
   "claude-sonnet-5-5",
   "text-embedding-3-small",
+  "gpt-image-2",
+  "gpt-transcribe",
 ];
 
 describe("FilterChip", () => {
@@ -28,33 +31,45 @@ describe("FilterChip", () => {
     const flag = <FilterChip property="Agents" operator="is" value="yes" onRemove={() => {}} />;
     const { rerender } = render(flag);
     const remove = () => screen.getByRole("button", { name: "Remove the Agents filter" });
-    expect(remove()).toHaveClass("tap-target");
-    expect(remove()).not.toHaveClass("chip-tap");
-    expect(screen.getByRole("button", { name: "yes" })).toBeDisabled();
+    expect(remove()).toHaveClass("relative");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     phone();
     rerender(<FilterChip key="phone" property="Agents" operator="is" value="yes" onRemove={() => {}} />);
-    expect(remove()).toHaveClass("chip-tap");
-    expect(screen.queryByRole("button", { name: "yes" })).toBeNull();
+    expect(remove()).not.toHaveClass("relative");
     // Its values are on their way, so a tap on it means to choose one.
-    rerender(<FilterChip key="loading" property="Agents" operator="is" value="yes" values={[]} onRemove={() => {}} />);
-    expect(remove()).not.toHaveClass("chip-tap");
+    rerender(<FilterChip key="loading" property="Agents" operator="is" loading onRemove={() => {}} />);
+    expect(remove()).toHaveClass("relative");
+    expect(screen.getByRole("group", { name: "Filter: Agents" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("group", { name: "Filter: Agents" })).toHaveTextContent("Agents is …");
     vi.restoreAllMocks();
+  });
+
+  it("marks what the list is filtered by for paper, not the button that takes the filter away", () => {
+    render(
+      <FilterChip property="Status" operator="is" operators={["is", "is not"]} value="2xx" values={[{ value: "2xx", label: "2xx" }]} onRemove={() => {}} />,
+    );
+    expect(screen.getAllByRole("button").map((b) => b.hasAttribute("data-prints"))).toEqual([true, true, false]);
   });
 
   it("opens its values when a filter is just added, and searches a long list", async () => {
     render(<FilterChip property="Model" operator="is" value="any" values={MODELS.map((m) => ({ value: m, label: m }))} defaultValuesOpen />);
-    const search = await screen.findByRole("searchbox", { name: "Search model values" });
+    const search = await screen.findByRole("combobox", { name: "Search model values" });
     fireEvent.change(search, { target: { value: "claude" } });
-    expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual(["claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5"]);
+    expect(screen.getAllByRole("option").map((i) => i.textContent)).toEqual(["claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5"]);
     fireEvent.change(search, { target: { value: "nothing" } });
-    expect(screen.queryAllByRole("menuitemradio")).toHaveLength(0);
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
     expect(screen.getByText("No values match")).toBeInTheDocument();
   });
   it("matches a rich label by its text value", async () => {
     const values = MODELS.map((m) => ({ value: m, label: <b>{m.toUpperCase()}</b>, textValue: `Display ${m}` }));
     render(<FilterChip property="Model" operator="is" value="any" values={values} defaultValuesOpen />);
-    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "display gpt-6" } });
-    expect(screen.getAllByRole("menuitemradio")).toHaveLength(2);
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "display gpt-6" } });
+    expect(
+      screen
+        .getAllByRole("option")
+        .slice(0, 2)
+        .map((o) => o.textContent),
+    ).toEqual(["GPT-6-LUNA", "GPT-6-SOL"]);
   });
   it("keeps a short list without a search", async () => {
     render(
@@ -70,25 +85,25 @@ describe("FilterChip", () => {
       />,
     );
     await screen.findAllByRole("menuitemradio");
-    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
-  it("keeps its search field out of the menu's own children (axe aria-required-children)", async () => {
-    render(<FilterChip property="Model" operator="is" value="any" values={MODELS.map((m) => ({ value: m, label: m }))} defaultValuesOpen />);
-    await screen.findByRole("searchbox", { name: "Search model values" });
-    const menu = screen.getByRole("menu");
-    const result = await axe.run(menu, { runOnly: { type: "rule", values: ["aria-required-children"] } });
-    expect(result.violations).toEqual([]);
-    expect(menu.parentElement).not.toHaveAttribute("tabindex");
-  });
-  it("moves from its search field to the values with the arrow keys, the menu's items in a list named by the chip", async () => {
-    render(<FilterChip property="Model" operator="is" value="any" values={MODELS.map((m) => ({ value: m, label: m }))} defaultValuesOpen />);
-    const search = await screen.findByRole("searchbox", { name: "Search model values" });
-    const menu = screen.getByRole("menu");
-    expect(menu).not.toContainElement(search);
-    expect(menu.getAttribute("aria-labelledby")).toBeTruthy();
-    search.focus();
-    fireEvent.keyDown(search, { key: "ArrowDown" });
-    await waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("menuitemradio"));
+  it("takes the first value found with Enter, from the search it opens with", async () => {
+    const onSelectedChange = vi.fn();
+    render(
+      <FilterChip
+        property="Model"
+        operator="is"
+        values={MODELS.map((m) => ({ value: m, label: m }))}
+        onSelectedChange={onSelectedChange}
+        onRemove={() => {}}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Model is any" }));
+    const search = await screen.findByRole("combobox", { name: "Search model values" });
+    await waitFor(() => expect(search).toHaveFocus());
+    await userEvent.keyboard("opus{Backspace}{Enter}");
+    expect(onSelectedChange).toHaveBeenCalledWith(["claude-opus-5-5"]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Model is any" })).toHaveFocus());
   });
   it("puts focus on its value when the values it opened with close, not on the page", async () => {
     function Adding() {
@@ -105,10 +120,10 @@ describe("FilterChip", () => {
     const add = screen.getByRole("button", { name: "Model" });
     add.focus();
     fireEvent.click(add);
-    const search = await screen.findByRole("searchbox", { name: "Search model values" });
+    const search = await screen.findByRole("combobox", { name: "Search model values" });
     fireEvent.keyDown(search, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "any" })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Model is any" })));
   });
   it("keeps the focus in its search when it's added from a menu that then closes", async () => {
     function Adding() {
@@ -133,8 +148,8 @@ describe("FilterChip", () => {
     await act(() => vi.runAllTimersAsync());
     fireEvent.click(screen.getByRole("menuitem", { name: "Model" }));
     await act(() => vi.runAllTimersAsync());
-    expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Search model values" }));
-    expect(screen.getAllByRole("menu")).toHaveLength(1);
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Search model values" }));
+    expect(screen.queryByRole("menu")).toBeNull();
   });
   it("toggles several values with rich labels in a long list", async () => {
     const onSelectedChange = vi.fn();
@@ -214,16 +229,18 @@ describe("FilterChip", () => {
   });
   it("searches a short list when asked to", async () => {
     render(<FilterChip property="Key" operator="is" value="any" values={[{ value: "k1", label: "ci-runner" }]} searchable defaultValuesOpen />);
-    const search = await screen.findByRole("searchbox", { name: "Search key values" });
+    const search = await screen.findByRole("combobox", { name: "Search key values" });
     await waitFor(() => expect(search).toHaveFocus());
   });
-  it("shows a phone its values before the keyboard", async () => {
+  it("shows a phone a long list before the keyboard, and a short one as a small sheet without a search", async () => {
     phone();
-    render(<FilterChip property="Key" operator="is" value="any" values={[{ value: "k1", label: "ci-runner" }]} searchable defaultValuesOpen />);
-    const search = await screen.findByRole("searchbox", { name: "Search key values" });
+    const { rerender } = render(<FilterChip property="Model" operator="is" values={MODELS.map((m) => ({ value: m, label: m }))} defaultValuesOpen />);
+    const search = await screen.findByRole("combobox", { name: "Search model values" });
     await act(() => new Promise((r) => setTimeout(r, 30)));
     expect(search).not.toHaveFocus();
-    expect(search).not.toHaveAttribute("tabindex");
+    rerender(<FilterChip key="short" property="Key" operator="is" values={[{ value: "k1", label: "ci-runner" }]} searchable defaultValuesOpen />);
+    expect(await screen.findByRole("menuitemradio", { name: "ci-runner" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
   it("says when its values close without a choice", async () => {
     const onOpen = vi.fn();
@@ -233,10 +250,72 @@ describe("FilterChip", () => {
     fireEvent.keyDown(await screen.findByRole("menu"), { key: "Escape" });
     await waitFor(() => expect(onOpen).toHaveBeenLastCalledWith(false));
   });
-  it("doesn't open values it doesn't have, even when just added", () => {
-    render(<FilterChip property="Key" operator="is" value="any" values={[]} defaultValuesOpen />);
+  it("says that there is nothing to choose from, and opens only once its values are in", async () => {
+    const { rerender } = render(<FilterChip property="Tag" operator="is" loading defaultValuesOpen />);
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(screen.getByRole("button", { name: "any" })).toBeDisabled();
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<FilterChip key="in" property="Tag" operator="is" values={[]} searchable defaultValuesOpen />);
+    expect(await screen.findByText("Nothing to choose from yet")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+  it("reads as one sentence, without an operator where its name says it, and as its name alone without a value", () => {
+    render(
+      <>
+        <FilterChip property="Error message" operator="contains" value="quota" />
+        <FilterChip property="Slower than" value="5 s" />
+        <FilterChip property="Fell back" onRemove={() => {}} />
+      </>,
+    );
+    expect(screen.getAllByRole("group").map((g) => g.textContent?.trim())).toEqual(["Error message contains quota", "Slower than 5 s", "Fell back"]);
+  });
+  it("goes with Backspace or Delete, and leaves the focus on the chip after it, or before it", async () => {
+    function Bar() {
+      const [on, setOn] = useState(["Status", "Model", "Key"]);
+      return (
+        <div>
+          {on.map((p) => (
+            <FilterChip
+              key={p}
+              property={p}
+              operator="is"
+              value="a"
+              values={[{ value: "a", label: "a" }]}
+              onRemove={() => setOn((was) => was.filter((x) => x !== p))}
+            />
+          ))}
+        </div>
+      );
+    }
+    render(<Bar />);
+    screen.getByRole("button", { name: "Remove the Model filter" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Key is a" })).toHaveFocus();
+    await userEvent.keyboard("{Delete}");
+    expect(screen.queryByRole("group", { name: "Filter: Key" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove the Status filter" })).toHaveFocus();
+    await userEvent.keyboard("{Backspace}");
+    expect(screen.queryByRole("group")).toBeNull();
+  });
+
+  it("the last one of a toolbar leaves the focus on the bar's own controls, not on the page", async () => {
+    function Bar() {
+      const [on, setOn] = useState(true);
+      return (
+        <Toolbar
+          aria-label="Requests"
+          end={<button type="button">Display options</button>}
+          filters={on && <FilterChip property="Status" operator="is" value="a" values={[{ value: "a", label: "a" }]} onRemove={() => setOn(false)} />}
+        >
+          <button type="button">Period</button>
+          <button type="button">Add filter</button>
+        </Toolbar>
+      );
+    }
+    render(<Bar />);
+    screen.getByRole("button", { name: "Status is a" }).focus();
+    await userEvent.keyboard("{Backspace}");
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add filter" })).toHaveFocus();
   });
 
   it("takes the typed text as the value, from its item or with Enter, beside the values it matches", async () => {
@@ -252,10 +331,10 @@ describe("FilterChip", () => {
         defaultValuesOpen
       />,
     );
-    const search = await screen.findByRole("searchbox", { name: "Search message values" });
+    const search = await screen.findByRole("combobox", { name: "Search message values" });
     fireEvent.change(search, { target: { value: " quota " } });
-    expect(screen.getByRole("menuitemradio", { name: "quota exceeded" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Contains “quota”" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Contains “quota”", "quota exceeded"]);
+    fireEvent.click(screen.getByRole("option", { name: "Contains “quota”" }));
     expect(onSelectedChange).toHaveBeenLastCalledWith(["quota"]);
   });
 
@@ -271,13 +350,11 @@ describe("FilterChip", () => {
         onSelectedChange={onSelectedChange}
       />,
     );
-    const trigger = screen.getByRole("button", { name: "any" });
-    expect(trigger).not.toBeDisabled();
-    fireEvent.click(trigger);
-    const search = await screen.findByRole("searchbox", { name: "Search message values" });
-    expect(screen.queryByText("No values match")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Message contains any" }));
+    const search = await screen.findByRole("combobox", { name: "Search message values" });
+    expect(screen.getByText("Nothing to choose from yet")).toBeInTheDocument();
     fireEvent.change(search, { target: { value: "timeout" } });
-    expect(screen.queryByText("No values match")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nothing to choose from yet")).not.toBeInTheDocument();
     fireEvent.keyDown(search, { key: "Enter" });
     expect(onSelectedChange).toHaveBeenLastCalledWith(["timeout"]);
   });

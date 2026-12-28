@@ -6,7 +6,7 @@ import { logContent, logEntry, logRow, logsData } from "~/test/fixtures/project-
 import { renderApp } from "~/test/render";
 import Conversation from "./conversation";
 import { KeptMedia, MediaList } from "./kept-media";
-import { leftOutLabel, leftOutOf } from "./left-out";
+import { leftOutDetail, leftOutOf } from "./left-out";
 import { collectMedia, fileName, forReading, keptOf, shownAs, toBlob, type Kept } from "./logged-media";
 import { isKnownReplyForm, replyView, requestView } from "./render";
 
@@ -104,7 +104,7 @@ describe("kept media", () => {
     expect(fileName(png, "README", 0)).toBe("README.png");
     expect(fileName(jpeg, "Holiday.JPEG", 0)).toBe("Holiday.JPEG");
     render(<KeptMedia media={kept(PNG, "image/png")} name={"re\u202eceipt.html"} />);
-    expect(await screen.findByText("receipt.html (PNG, 70 B)")).toBeInTheDocument();
+    expect(await screen.findByText("receipt.html")).toBeInTheDocument();
   });
 
   it("shows text that only looks like base64 as a file instead of failing", async () => {
@@ -114,7 +114,7 @@ describe("kept media", () => {
     expect(shownAs(odd)).toEqual({ kind: "file", type: "application/octet-stream", extension: "bin" });
     expect(toBlob(odd, "image/png").type).toBe("application/octet-stream");
     render(<KeptMedia media={odd} />);
-    expect(await screen.findByRole("link", { name: "Download" })).toHaveAttribute("download", "file-1.bin");
+    expect(await screen.findByRole("link", { name: "Download File" })).toHaveAttribute("download", "file-1.bin");
     expect(collectMedia({ media_type: "image/png", data: "A".repeat(17) })).toEqual([]);
   });
 
@@ -156,13 +156,7 @@ describe("kept media", () => {
       { leftOut: leftOutOf(tooLarge) },
       { kept: { mediaType: "audio/wav", base64: WAV, bytes: 45 } },
     ]);
-    expect(leftOutLabel(found[2] && "leftOut" in found[2] ? found[2].leftOut : (undefined as never))).toBe("Video (MP4, 20.0 MB), too large to keep");
-    const named = leftOutOf({ kaeso_media: { media_type: "application/pdf", bytes: 20_971_520, reason: "too_large" } });
-    expect(named && leftOutLabel(named, "terms.pdf")).toBe("terms.pdf (PDF, 20.0 MB), too large to keep");
-    for (const type of ["image/png", "audio/wav", "application/zip"]) {
-      const media = leftOutOf({ kaeso_media: { media_type: type, bytes: 1024, reason: "too_large" } });
-      expect(media && leftOutLabel(media)).toMatch(/^(Image|Audio|File) \(.+, 1\.0 KB\), too large to keep$/);
-    }
+    expect(leftOutDetail(found[2] && "leftOut" in found[2] ? found[2].leftOut : (undefined as never))).toBe("MP4, 20.0 MB, too large to keep");
   });
 
   it("knows the form of a reply that isn't a chat reply", () => {
@@ -197,16 +191,16 @@ describe("kept media", () => {
         ]}
       />,
     );
-    expect(await screen.findByText("Audio (WAV, 45 B)")).toBeInTheDocument();
+    expect(await screen.findByText("WAV, 45 B")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Image" })).toHaveAttribute("src", `data:image/png;base64,${PNG.replace(/=+$/, "")}`);
-    expect(screen.getByText("Image (PNG, 70 B)")).toBeInTheDocument();
+    expect(screen.getByText("PNG, 70 B")).toBeInTheDocument();
     expect(container.querySelector("audio")).toHaveAttribute("src", "blob:kaeso/2");
     expect(container.querySelector("video")).toHaveAttribute("src", "blob:kaeso/3");
     expect(made.map((b) => b.type)).toEqual(["image/png", "audio/wav", "video/mp4", "application/octet-stream"]);
-    expect(await screen.findByText(/^File \(SVG, \d+ B\)$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^SVG, \d+ B$/)).toBeInTheDocument();
     expect(container.querySelectorAll("img")).toHaveLength(1);
-    expect(screen.getByText("Image (PNG, 1.0 KB), not kept")).toBeInTheDocument();
-    const downloads = screen.getAllByRole("link", { name: "Download" });
+    expect(screen.getByText("PNG, 1.0 KB, not kept")).toBeInTheDocument();
+    const downloads = screen.getAllByRole("link", { name: /^Download / });
     expect(downloads.map((a) => a.getAttribute("download"))).toEqual(["image-1.png", "audio-2.wav", "video-3.mp4", "file-4.bin"]);
     expect(downloads.map((a) => a.getAttribute("href"))).toEqual(["blob:kaeso/1", "blob:kaeso/2", "blob:kaeso/3", "blob:kaeso/4"]);
     expect(container.innerHTML.split(PNG.slice(0, 40))).toHaveLength(2);
@@ -260,11 +254,11 @@ describe("kept media", () => {
         ]}
       />,
     );
-    expect(await screen.findByText("Audio (WAV, 45 B)")).toBeInTheDocument();
+    expect(await screen.findByText("WAV, 45 B")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View larger: Image" })).toBeInTheDocument();
     expect(container.querySelector("audio")).toHaveAttribute("src", "blob:kaeso/2");
     expect(screen.getByText("Hi there.")).toBeInTheDocument();
-    expect(screen.getByText("Audio (WAV, 45 B), too large to keep")).toBeInTheDocument();
+    expect(screen.getByText("WAV, 45 B, too large to keep")).toBeInTheDocument();
     expect(screen.getByText("Hello?")).toBeInTheDocument();
   });
 
@@ -307,7 +301,7 @@ describe("kept media", () => {
     expect(await within(panel).findByRole("img", { name: "Image" })).toHaveAttribute("src", `data:image/png;base64,${PNG.replace(/=+$/, "")}`);
     expect(panel).toHaveTextContent("Put a hat on it");
     await user.click(within(await sheet()).getByRole("tab", { name: "Reply" }));
-    expect(await within(await sheet()).findByText("Image (PNG, 2,048 × 2,048, 20.0 MB), too large to keep")).toBeInTheDocument();
+    expect(await within(await sheet()).findByText("PNG, 2,048 × 2,048, 20.0 MB, too large to keep")).toBeInTheDocument();
     await user.click(within(await sheet()).getByRole("tab", { name: "Raw" }));
     expect(await within(await sheet()).findByRole("tabpanel")).toHaveTextContent("Put a hat on it");
   });

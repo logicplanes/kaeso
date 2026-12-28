@@ -74,30 +74,10 @@ export function kindLabel(kind: ReturnType<typeof mediaKind>): string {
   }
 }
 
-export function leftOutLabel(m: LeftOut, name?: string): string {
+/** What is known of a file that isn't in the log, and why it isn't. */
+export function leftOutDetail(m: LeftOut): string {
   const detail = mediaDetail(m);
-  if (m.reason === TOO_LARGE) {
-    if (name) return t("logs.media.namedTooLarge", "{name} ({detail}), too large to keep", { name, detail });
-    switch (mediaKind(m.mediaType)) {
-      case "image":
-        return t("logs.media.imageTooLarge", "Image ({detail}), too large to keep", { detail });
-      case "audio":
-        return t("logs.media.audioTooLarge", "Audio ({detail}), too large to keep", { detail });
-      case "video":
-        return t("logs.media.videoTooLarge", "Video ({detail}), too large to keep", { detail });
-      case "file":
-        return t("logs.media.fileTooLarge", "File ({detail}), too large to keep", { detail });
-    }
-  }
-  if (name) return t("logs.media.namedNotKept", "{name} ({detail}), not kept", { name, detail });
-  switch (mediaKind(m.mediaType)) {
-    case "image":
-      return t("logs.media.imageNotKept", "Image ({detail}), not kept", { detail });
-    case "audio":
-      return t("logs.media.audioNotKept", "Audio ({detail}), not kept", { detail });
-    case "video":
-      return t("logs.media.videoNotKept", "Video ({detail}), not kept", { detail });
-    case "file":
-      return t("logs.media.fileNotKept", "File ({detail}), not kept", { detail });
-  }
+  return m.reason === TOO_LARGE
+    ? t("logs.media.tooLarge", "{detail}, too large to keep", { detail })
+    : t("logs.media.notKept", "{detail}, not kept", { detail });
 }

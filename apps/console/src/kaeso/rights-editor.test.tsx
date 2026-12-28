@@ -112,7 +112,9 @@ describe("GrantEditor", () => {
     await renderUi(
       <Editor start={{ role: "developer", rights_added: [], rights_removed: [] }} readOnly="Archived service accounts can't change" defaultOpen />,
     );
-    expect(screen.getByRole("combobox", { name: "Role" })).toBeDisabled();
+    const role = screen.getByRole("combobox", { name: "Role" });
+    expect(role).toHaveAttribute("aria-readonly", "true");
+    expect(role).toHaveAccessibleDescription(/Archived service accounts can't change$/);
     expect(checkbox(/^View project/)).toHaveAttribute("aria-disabled", "true");
   });
 

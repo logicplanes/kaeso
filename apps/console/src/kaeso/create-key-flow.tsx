@@ -305,7 +305,6 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                 ) : (
                   <Field label={t("kaeso.createKey.whatCalls", "It can call")}>
                     <CheckboxGroup
-                      aria-label={t("kaeso.createKey.whatCalls", "It can call")}
                       value={[...(inference ? ["models"] : []), ...(tools ? ["tools"] : []), ...(platform ? ["platform"] : [])]}
                       onValueChange={(v) => {
                         setInference(v.includes("models"));
@@ -324,10 +323,9 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                       <Checkbox
                         value="platform"
                         label={t("kaeso.createKey.platform", "Platform API")}
-                        description={
-                          canPlatform ? t("kaeso.createKey.platformHint", "Manages this project with its owner's rights.") : needs("keys.platform_access.grant")
-                        }
+                        description={t("kaeso.createKey.platformHint", "Manages this project with its owner's rights.")}
                         disabled={!canPlatform}
+                        disabledReason={needs("keys.platform_access.grant")}
                       />
                     </CheckboxGroup>
                   </Field>

@@ -4,15 +4,15 @@ import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
 import { cn } from "../../utils/cn.js";
 import { useControllable } from "../../utils/use-controllable.js";
 import { useField } from "../field/field.js";
-import { GroupSurface } from "../settings/settings.js";
-import { choiceRow } from "./choice-row.js";
+import { useGroupSurface } from "../../utils/inset.js";
+import { CARD_ROWS, choiceRow, choices, choicesReason } from "./choice-row.js";
 import { labelled } from "./labelled.js";
 
 export const KAESO_RADIO_VARIANTS = {
   variant: {
     default: { classes: "flex flex-col", description: "A list, each circle before its words (default)" },
     cards: {
-      classes: "flex flex-col overflow-hidden rounded-group bg-raised shadow-xs",
+      classes: CARD_ROWS,
       description: "Rows of one card with the circle at their end, for choices that need a sentence each",
     },
   },
@@ -65,7 +65,7 @@ const Group = forwardRef<HTMLDivElement, RadioGroupProps>(function RadioGroup(
   },
   ref,
 ) {
-  const surface = useContext(GroupSurface);
+  const surface = useGroupSurface();
   const field = useField();
   const reasonId = `k-radios-${useId()}-reason`;
   const [chosen, choose] = useControllable<string | undefined>(value, defaultValue, (next) => next !== undefined && onValueChange?.(next));
@@ -88,18 +88,14 @@ const Group = forwardRef<HTMLDivElement, RadioGroupProps>(function RadioGroup(
         {...(!named && field?.labelId ? { "aria-labelledby": field.labelId } : {})}
         {...state}
         className={cn(
-          variant === "cards" && surface ? "flex flex-col not-first:hairline-t" : KAESO_RADIO_VARIANTS.variant[variant].classes,
+          choices(variant === "cards", surface, KAESO_RADIO_VARIANTS.variant[variant].classes),
           orientation === "horizontal" && variant === "default" && "flex-row flex-wrap gap-x-24",
           className,
         )}
         {...props}
       >
         {children}
-        {soft && (
-          <p id={reasonId} className={cn("text-small text-pretty text-fg-secondary", variant === "cards" ? "px-20 py-10 hairline-t" : "basis-full py-6")}>
-            {disabledReason}
-          </p>
-        )}
+        {soft && choicesReason(reasonId, variant === "cards", disabledReason)}
       </BaseRadioGroup>
     </Ctx.Provider>
   );
@@ -161,7 +157,7 @@ const Root = forwardRef<HTMLButtonElement, RadioProps>(function Radio(
   // Not from the field's id: its own description and error are named after that.
   const named = labelled(id ?? auto, label, description ?? reason, props);
   return choiceRow({
-    card: group.variant === "cards",
+    kind: group.variant === "cards" ? "row" : "line",
     id: rid,
     disabled,
     readOnly: group.readOnly,

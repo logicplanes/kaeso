@@ -41,6 +41,18 @@ describe("what a key or a model did", () => {
     expect(requests("GET", USAGE).map((r) => r.query.get("key"))).toContain("key_web");
   });
 
+  it("draws a flat line beside a key nobody used, without asking for its days", async () => {
+    windowOf(1440);
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", USAGE, page([]));
+    await renderApp(projectPath("keys"));
+
+    const line = await screen.findByRole("img", { name: "checkout-web: requests per day, the last 14 days" });
+    expect(line.querySelector("path")).toBeNull();
+    expect(requests("GET", USAGE).map((r) => r.query.get("group_by"))).not.toContain("day");
+  });
+
   it("writes a model's cost at the end of its row on a phone, without asking for its days", async () => {
     windowOf(390);
     signedIn();

@@ -49,12 +49,14 @@ describe("Attachments", () => {
     expect(onRemove.mock.calls).toEqual([["a1"], ["a4"]]);
   });
 
-  it("draws nothing without files, and no remove buttons without onRemove", () => {
+  it("draws nothing without files, and without onRemove opens a picture instead of removing it", async () => {
     const { container, rerender } = render(<Attachments items={[]} />);
     expect(container).toBeEmptyDOMElement();
     rerender(<Attachments items={[photo, invoice]} align="end" />);
     expect(screen.getByRole("list", { name: "Attachments" })).toHaveClass("justify-end");
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button"));
+    expect(await screen.findByRole("dialog", { name: "dock.png" })).toBeInTheDocument();
   });
 });
 

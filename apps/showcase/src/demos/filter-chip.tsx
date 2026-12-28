@@ -1,102 +1,208 @@
 import { useState } from "react";
-import { FilterChip, Button, icons } from "@logicplanes/kaeso-ui";
+import { Button, Empty, FilterChip, List, Menu, ProviderBadge, Select, Toolbar, icons, type FilterChipProps } from "@logicplanes/kaeso-ui";
+import { keys, makeLogs } from "~/fixtures/kaeso";
 import { Matrix, StateSection } from "~/lib/states";
 
 export const meta = {
   title: "FilterChip",
-  description: "A filter as one pill, “Status is 2xx”: property, operator and value, each opening a menu.",
+  description: "A filter that is set over a list, read as one sentence: press it for another value, or take it away.",
   group: "Bars over a list",
   entry: "filter-chip",
   import: "FilterChip",
   keyboard: [
-    ["Tab", "Moves between the parts"],
-    ["Enter", "Opens the part's menu"],
+    ["Left Right", "In a toolbar, moves between the filters and their crosses"],
+    ["Enter", "Opens the values"],
+    ["Backspace Delete", "Takes the filter away; the focus goes on to the one beside it"],
   ],
-  a11y: ["The chip is a group named after its property (“Filter: Status”); the remove circle says which filter it removes (“Remove the Status filter”)."],
+  a11y: [
+    "Its button reads as the whole sentence, “Status is 429”; the cross says which filter it takes away, “Remove the Status filter”.",
+    "Each filter is a group named after what it filters by: “Filter: Status”.",
+  ],
+  instead: [
+    { when: "Two to four filters that always stand in the bar", use: "select" },
+    { when: "The list's own views, such as active and archived", use: "tabs" },
+    { when: "Something on a thing itself, such as its labels", use: "tag" },
+    { when: "The bar the filters stand in", use: "toolbar" },
+  ],
 };
-export const examples = [
-  { id: "basic", title: "Filters in a toolbar", fn: "Basic" },
-  { id: "search", title: "A long list of values, searched", fn: "Searched" },
+export const examples = [{ id: "basic", title: "Request logs", fn: "Basic" }];
+export const kinds = [
+  { name: "One value", says: "chosen from what there is", fn: "One" },
+  { name: "Several values", says: "counted, with how they compare", fn: "Several" },
+  { name: "Text somebody types", says: "for what no list can hold", fn: "Typed" },
+  { name: "On or off", says: "where its name says it all", fn: "Flag" },
 ];
+export const conditions = [
+  { name: "Nothing chosen yet", fn: "Unset" },
+  { name: "Its values on their way", fn: "Loading" },
+  { name: "Much too long", fn: "Long" },
+];
+
+const requests = makeLogs(80);
+const PROPERTIES = {
+  Status: { of: (r: (typeof requests)[number]) => String(r.status), values: ["200", "400", "429", "502"] },
+  Model: { of: (r: (typeof requests)[number]) => r.model, values: [...new Set(requests.map((r) => r.model))].sort() },
+  Key: { of: (r: (typeof requests)[number]) => r.key, values: [...new Set(requests.map((r) => r.key))].sort() },
+};
+type Property = keyof typeof PROPERTIES;
+const ALL = Object.keys(PROPERTIES) as Property[];
+
 export function Basic() {
-  const [status, setStatus] = useState(["2xx"]);
-  const [op, setOp] = useState("is");
+  const [filters, setFilters] = useState<{ property: Property; value?: string }[]>([
+    { property: "Status", value: "200" },
+    { property: "Key", value: "checkout-web" },
+  ]);
+  const without = (property: Property) => filters.filter((f) => f.property !== property);
+  const shown = requests.filter((r) => filters.every((f) => !f.value || PROPERTIES[f.property].of(r) === f.value));
   return (
-    <div className="flex items-center gap-8">
-      <FilterChip
-        property="Status"
-        propertyIcon={icons.chart}
-        operator={op}
-        operators={["is", "is not"]}
-        onOperatorChange={setOp}
-        value={status.length > 1 ? `${status.length} classes` : (status[0] ?? "any")}
-        multiple
-        values={[
-          { value: "2xx", label: "2xx" },
-          { value: "4xx", label: "4xx" },
-          { value: "5xx", label: "5xx" },
-        ]}
-        selected={status}
-        onSelectedChange={setStatus}
-        onRemove={() => setStatus([])}
+    <div className="w-full">
+      <Toolbar
+        aria-label="Filter requests"
+        filters={
+          filters.length > 0 &&
+          filters.map(({ property, value }) => (
+            <FilterChip
+              key={property}
+              property={property}
+              operator="is"
+              value={value}
+              values={PROPERTIES[property].values.map((v) => ({ value: v, label: v }))}
+              selected={value ? [value] : []}
+              defaultValuesOpen={!value}
+              onSelectedChange={([v]) => setFilters(filters.map((f) => (f.property === property && v ? { property, value: v } : f)))}
+              onRemove={() => setFilters(without(property))}
+            />
+          ))
+        }
+      >
+        <Select
+          aria-label="Time range"
+          size="sm"
+          icon={icons.calendar}
+          defaultValue="24h"
+          options={[
+            { value: "24h", label: "Last 24 hours" },
+            { value: "7d", label: "Last 7 days" },
+          ]}
+        />
+        <Menu>
+          <Menu.Trigger>
+            <Button variant="ghost" size="sm" leadingIcon={icons.add}>
+              Add filter
+            </Button>
+          </Menu.Trigger>
+          <Menu.Content>
+            {ALL.map((property) => (
+              <Menu.Item
+                key={property}
+                disabled={filters.some((f) => f.property === property)}
+                onClick={() => setFilters([...without(property), { property }])}
+              >
+                {property}
+              </Menu.Item>
+            ))}
+          </Menu.Content>
+        </Menu>
+      </Toolbar>
+      <List
+        aria-label="Requests"
+        items={shown.slice(0, 3).map((r) => ({ id: r.id, title: r.model, subtitle: r.key, meta: `${r.status}` }))}
+        empty={<Empty size="sm" title="No requests match these filters" />}
       />
-      <Button variant="ghost" size="sm" leadingIcon={icons.add}>
-        Add filter
-      </Button>
     </div>
   );
 }
-const MODELS = [
-  ["claude-haiku-5-5", "Claude Haiku 5.5"],
-  ["claude-opus-5-6", "Claude Opus 5.6"],
-  ["claude-sonnet-5-6", "Claude Sonnet 5.6"],
-  ["gpt-5.4-mini", "GPT-5.4 mini"],
-  ["gpt-5.4-nano", "GPT-5.4 nano"],
-  ["gpt-5.6", "GPT-5.6"],
-  ["gpt-6-luna", "GPT-6 Luna"],
-  ["gpt-6.2-sol", "GPT-6.2 Sol"],
-  ["text-embedding-3-small", "text-embedding-3-small"],
-] as const;
-export function Searched() {
-  const [model, setModel] = useState<string | null>(null);
-  const name = MODELS.find(([id]) => id === model)?.[1];
+
+export function One() {
+  const [provider, setProvider] = useState("anthropic");
+  const names: Record<string, string> = { anthropic: "Anthropic", google: "Google", openai: "OpenAI" };
   return (
     <FilterChip
-      property="Model"
+      property="Provider"
       operator="is"
-      value={name ?? "any"}
-      values={MODELS.map(([id, label]) => ({ value: id, label, textValue: `${label} ${id}` }))}
-      selected={model ? [model] : []}
-      onSelectedChange={(v) => setModel(v[0] ?? null)}
-      onRemove={() => setModel(null)}
+      value={names[provider]}
+      values={Object.entries(names).map(([value, label]) => ({ value, label, leading: <ProviderBadge provider={value} size="sm" decorative /> }))}
+      selected={[provider]}
+      onSelectedChange={([v]) => v && setProvider(v)}
+      onRemove={() => undefined}
     />
   );
 }
-function Chip(props: Record<string, unknown>) {
+
+export function Several() {
+  const [operator, setOperator] = useState("is any of");
+  const [chosen, setChosen] = useState(keys.slice(0, 2).map((k) => k.id));
+  const first = keys.find((k) => k.id === chosen[0])?.name;
+  return (
+    <FilterChip
+      property="Key"
+      operator={operator}
+      operators={["is any of", "is none of"]}
+      onOperatorChange={setOperator}
+      value={chosen.length > 1 ? `${chosen.length} keys` : first}
+      multiple
+      values={keys.map((k) => ({ value: k.id, label: k.name }))}
+      selected={chosen}
+      onSelectedChange={setChosen}
+      onRemove={() => undefined}
+    />
+  );
+}
+
+export function Typed() {
+  const [text, setText] = useState("rate limit");
+  return (
+    <FilterChip
+      property="Message"
+      operator="contains"
+      value={text}
+      freeText={(typed) => `Contains “${typed}”`}
+      values={["Overloaded", "The app closed the connection"].map((v) => ({ value: v, label: v }))}
+      selected={[text]}
+      onSelectedChange={([v]) => v && setText(v)}
+      onRemove={() => undefined}
+    />
+  );
+}
+
+export function Flag() {
+  return <FilterChip property="Fell back" onRemove={() => undefined} />;
+}
+
+function Model(props: Partial<FilterChipProps>) {
   return (
     <FilterChip
       property="Model"
       operator="is"
-      operators={["is", "is not"]}
-      value="gpt-6.2-sol"
-      values={[{ value: "gpt-6.2-sol", label: "gpt-6.2-sol" }]}
+      values={PROPERTIES.Model.values.map((v) => ({ value: v, label: v }))}
+      onSelectedChange={() => undefined}
+      onRemove={() => undefined}
       {...props}
     />
   );
+}
+export function Unset() {
+  return <Model />;
+}
+export function Loading() {
+  return <Model loading />;
+}
+export function Long() {
+  return <Model value="claude-sonnet-5-6-20260929-with-extended-thinking" />;
 }
 
 export function States() {
   return (
     <>
       <Matrix
-        title="Value"
+        title="Its sentence"
         rows={[{ label: "value" }]}
         columns={[
           { label: "Rest", props: {} },
           { label: "Hover", props: { "data-force": "hover" } },
           { label: "Pressed", props: { "data-force": "pressed" } },
         ]}
-        render={(_, p) => <Chip {...p} />}
+        render={(_, p) => <Model value="gpt-6.2-sol" {...p} />}
       />
       <Matrix
         title="Keyboard and open"
@@ -105,20 +211,32 @@ export function States() {
           { label: "Focus", props: { "data-force": "focus" } },
           { label: "Open", props: { "data-force": "open" } },
         ]}
-        render={(_, p) => <Chip {...p} />}
+        render={(_, p) => <Model value="gpt-6.2-sol" {...p} />}
       />
-      <StateSection title="Chips">
-        <div className="flex w-320 flex-col items-start gap-12">
-          <FilterChip property="Model" operator="is" value="gpt-6.2-sol" onRemove={() => undefined} />
-          <FilterChip
-            property="Key"
-            operator="is any of"
-            operators={["is any of", "is none of"]}
-            value="2 keys"
-            propertyIcon={icons.key}
-            onRemove={() => undefined}
-          />
-          <FilterChip property="Model" operator="is" value="claude-sonnet-4-5-20250929-with-extended-thinking" onRemove={() => undefined} />
+      <StateSection title="Kinds">
+        <div className="flex w-400 max-w-full flex-wrap gap-8">
+          <One />
+          <Several />
+          <Typed />
+          <Flag />
+          <FilterChip property="Slower than" value="5 s" values={[{ value: "5", label: "5 s" }]} onRemove={() => undefined} />
+          <FilterChip property="Key" propertyIcon={icons.key} operator="is" value="checkout-web" onRemove={() => undefined} />
+          <FilterChip property="Status" operator="is" value="429" />
+        </div>
+      </StateSection>
+      <StateSection title="Not chosen, on its way, nothing to choose from">
+        <div className="flex flex-wrap gap-8">
+          <Unset />
+          <Loading />
+          <FilterChip property="Tag" operator="is" values={[]} onRemove={() => undefined} />
+        </div>
+      </StateSection>
+      <StateSection title="Much too long, and much too narrow">
+        <div className="flex flex-col items-start gap-12">
+          <Long />
+          <div className="w-160">
+            <Long />
+          </div>
         </div>
       </StateSection>
     </>

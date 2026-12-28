@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Field, Input, Radio, RadioGroup, RightsMatrix, Select, StepDialog, Textarea } from "@logicplanes/kaeso-ui";
+import { Field, Input, Radio, RadioGroup, RightsMatrix, RolePicker, StepDialog, Textarea } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { RoleView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
@@ -9,7 +9,7 @@ import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { rightsGroups, useCatalogue } from "~/kaeso/catalogue";
-import { rolesOfScope, useRoles } from "~/kaeso/roles";
+import { roleOptions, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { applyRightChanges, type RoleDraft } from "./role-draft";
 
@@ -111,9 +111,9 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
       blockedReason: role.rights.length ? undefined : t("org.role.oneRight", "Give the role at least one right"),
       content: cat && (
         <div className="flex flex-col gap-16">
-          <Select
+          <RolePicker
+            appearance="select"
             label={t("org.role.startFrom", "Start from")}
-            size="sm"
             value={start}
             onValueChange={(id) => {
               setStart(id);
@@ -121,10 +121,7 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
               const allowed = role.scope === "org" ? held : heldInProjects;
               setRole({ ...role, rights: (from?.rights ?? []).filter((r) => !allowed || allowed.has(r)) });
             }}
-            options={[
-              { value: "none", label: t("org.role.noRights", "No rights") },
-              ...rolesOfScope(roles, role.scope).map((r) => ({ value: r.id, label: r.name, description: r.description })),
-            ]}
+            roles={[{ value: "none", label: t("org.role.noRights", "No rights"), apart: true }, ...roleOptions(cat, rolesOfScope(roles, role.scope), null)]}
           />
           <RightsMatrix
             searchable

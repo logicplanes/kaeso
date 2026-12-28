@@ -240,14 +240,14 @@ export function ModelForm({
       />
       <div className="grid grid-cols-2 gap-16">
         <Field label={t("models.field.inputs", "Inputs")}>
-          <CheckboxGroup aria-label={t("models.field.inputs", "Inputs")} value={value.input_modalities} onValueChange={(v) => set({ input_modalities: v })}>
+          <CheckboxGroup value={value.input_modalities} onValueChange={(v) => set({ input_modalities: v })}>
             {INPUTS.map((m) => (
               <Checkbox key={m} value={m} label={modalityLabel(m)} />
             ))}
           </CheckboxGroup>
         </Field>
         <Field label={t("models.field.outputs", "Outputs")}>
-          <CheckboxGroup aria-label={t("models.field.outputs", "Outputs")} value={value.output_modalities} onValueChange={(v) => set({ output_modalities: v })}>
+          <CheckboxGroup value={value.output_modalities} onValueChange={(v) => set({ output_modalities: v })}>
             {OUTPUTS.map((m) => (
               <Checkbox key={m} value={m} label={modalityLabel(m)} />
             ))}

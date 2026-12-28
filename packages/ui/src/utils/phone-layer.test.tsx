@@ -9,7 +9,6 @@ import { Popover } from "../components/popover/index.js";
 import { Select } from "../components/select/index.js";
 import { Field } from "../components/field/index.js";
 import { ThemeProvider } from "../theme/index.js";
-import { FilterChip } from "../components/filter-chip/index.js";
 import { Combobox } from "../components/combobox/index.js";
 import { closeTopLayer, hasTopLayer } from "./phone-layer.js";
 
@@ -149,7 +148,14 @@ describe("a layer on a phone", () => {
   it("puts its head over a menu's own header, titled as the page says, and leaves out what a button only draws", async () => {
     render(
       <>
-        <FilterChip property="Outcome" operator="is" value="any" freeText={(v) => v} values={[{ value: "ok", label: "Succeeded" }]} />
+        <Menu>
+          <Menu.Trigger>
+            <Button>any</Button>
+          </Menu.Trigger>
+          <Menu.Content title="Outcome" header={<input type="search" aria-label="Search outcome values" />}>
+            <Menu.Item>Succeeded</Menu.Item>
+          </Menu.Content>
+        </Menu>
         <Menu>
           <Menu.Trigger>
             <Button>

@@ -93,22 +93,22 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 ## 哪个组件用于哪项工作
 
-| 工作                       | 使用                                                                                                                                               |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 应用布局                   | `AppFrame` 搭配 `Sidebar`、`PageHeader`、`AppFrame.Body`                                                                                           |
-| 设置页面或表单             | `AppFrame.Settings`（在侧边栏旁居中的一栏；请直接从内容开始，需要说明的话写在相关的 `Section` 旁边，而不是标题下）、`SettingsGroup`、`SettingsRow` |
-| 需要浏览并操作的集合       | 带分组标题的 `List`                                                                                                                                |
-| 需要按列比较的集合         | `DataTable`（虚拟化、可排序）                                                                                                                      |
-| 集合上方的筛选             | `Toolbar` 搭配 `Toolbar.Search` 和 `FilterChip`；排序和 `DisplayOptions` 用 `end`，添加内容的操作用 `action`                                       |
-| 在 2–4 个视图之间选择      | `Segmented`；页面视图：`Tabs variant="pill"`；详情分区：`Tabs`                                                                                     |
-| 从众多选项中选一个         | `Select`；可搜索：`Combobox`                                                                                                                       |
-| 确认不可撤销的操作         | `AlertDialog`；删除：`tone="danger"`，内容多的资源再加 `confirmText`                                                                               |
-| 分多步完成的任务           | `StepDialog`：每步一个问题；不带 `counted` 时，先是列表，再是从中选出的内容                                                                        |
-| 每次打开都重新开始的对话框 | 用 `DialogScope` 包住保存其状态的组件                                                                                                              |
-| 操作后的反馈               | `toast()`，可撤销的操作提供撤销                                                                                                                    |
-| 只显示一次的机密           | `SecretReveal`                                                                                                                                     |
-| 一目了然的数字             | `Dashboard` 搭配 `DashboardCell` 和 `Readout`；多个数字位于图表上方：`MetricTabs figures`                                                          |
-| 尚无内容可显示             | 带一个操作的 `Empty`                                                                                                                               |
+| 工作                       | 使用                                                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 应用布局                   | `AppFrame` 搭配 `Sidebar`、`PageHeader`、`AppFrame.Body`                                                                                                      |
+| 设置页面或表单             | `AppFrame.Settings`（在侧边栏旁居中的一栏；请直接从内容开始，需要说明的话写在相关的 `Section` 旁边，而不是标题下）、`SettingsGroup`、`SettingsRow`            |
+| 需要浏览并操作的集合       | 带分组标题的 `List`                                                                                                                                           |
+| 需要按列比较的集合         | `DataTable`（虚拟化、可排序）                                                                                                                                 |
+| 集合上方的筛选             | `Toolbar` 搭配 `Toolbar.Search` 和 `Select`；用户添加的筛选条件以 `FilterChip` 放在 `filters` 中；排序和 `DisplayOptions` 用 `end`，添加内容的操作用 `action` |
+| 在 2–4 个视图之间选择      | `Segmented`；页面视图：`Tabs variant="pill"`；详情分区：`Tabs`                                                                                                |
+| 从众多选项中选一个         | `Select`；可搜索：`Combobox`                                                                                                                                  |
+| 确认不可撤销的操作         | `AlertDialog`；删除：`tone="danger"`，内容多的资源再加 `confirmText`                                                                                          |
+| 分多步完成的任务           | `StepDialog`：每步一个问题；不带 `counted` 时，先是列表，再是从中选出的内容                                                                                   |
+| 每次打开都重新开始的对话框 | 用 `DialogScope` 包住保存其状态的组件                                                                                                                         |
+| 操作后的反馈               | `toast()`，可撤销的操作提供撤销                                                                                                                               |
+| 只显示一次的机密           | `SecretReveal`                                                                                                                                                |
+| 一目了然的数字             | `Dashboard` 搭配 `DashboardCell` 和 `Readout`；多个数字位于图表上方：`MetricTabs figures`                                                                     |
+| 尚无内容可显示             | 带一个操作的 `Empty`                                                                                                                                          |
 
 ## 一个界面
 

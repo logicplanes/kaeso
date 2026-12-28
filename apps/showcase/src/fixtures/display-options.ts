@@ -19,7 +19,6 @@ export function useLogDisplayOptions() {
     rows: [
       {
         label: "Grouping",
-        icon: icons.stack,
         value: group,
         onChange: setGroup,
         options: [
@@ -31,7 +30,6 @@ export function useLogDisplayOptions() {
       },
       {
         label: "Ordering",
-        icon: icons.sort,
         value: order,
         onChange: setOrder,
         options: [

@@ -1,16 +1,23 @@
 import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CodeBlock } from "../code-block/code-block.js";
 import { DiffView } from "../code-block/diff-view.js";
 import { JsonView } from "../code-block/json-view.js";
 import { Input } from "../input/input.js";
+import { RankList } from "../dashboard/rank-list.js";
 import { Popover } from "../popover/popover.js";
+import { TooltipProvider } from "../tooltip/tooltip-provider.js";
 import { Collapsible } from "./collapsible.js";
 
 const head = (name: RegExp | string) => screen.getByRole("button", { name });
 const panel = (text: string) => screen.getByText(text).closest(".collapse-motion");
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("Collapsible", () => {
   it("is one quiet line, the arrow before the title, and one surface under title and content once it is open", async () => {
@@ -29,6 +36,62 @@ describe("Collapsible", () => {
     expect(container.firstElementChild).toHaveClass("bg-fill-1");
     expect(trigger, "it still answers the pointer on its own surface").toHaveClass("hover:bg-fill-2", "active:bg-fill-3");
     expect(container.firstElementChild).toContainElement(screen.getByText("View organization"));
+  });
+
+  it("draws no second surface within an open part, and answers the pointer there as a closed line does", () => {
+    render(
+      <Collapsible title="Models and limits" defaultOpen>
+        <Collapsible title="More options" defaultOpen>
+          Alerts
+        </Collapsible>
+      </Collapsible>,
+    );
+    const outer = head("Models and limits").parentElement!;
+    const inner = head("More options").parentElement!;
+    expect(outer).toHaveClass("bg-fill-1", "soft-plate", "forced-colors:outline");
+    expect(panel("Alerts")?.firstElementChild).not.toHaveClass("on-soft-plate");
+    expect(inner).not.toHaveClass("bg-fill-1");
+    expect(inner).not.toHaveClass("soft-plate");
+    expect(head("More options")).toHaveClass("hover:bg-fill-1");
+  });
+
+  it("says all of a hint that is cut off when one points at it, without a second stop for the keyboard", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(120);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(readonly report: ResizeObserverCallback) {}
+        observe(target: Element) {
+          this.report([{ target, contentRect: target.getBoundingClientRect() } as ResizeObserverEntry], this as unknown as ResizeObserver);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <TooltipProvider>
+        <Collapsible title="Alerts" hint="At 50%, 80% and 95% of the budget">
+          Body
+        </Collapsible>
+      </TooltipProvider>,
+    );
+    const hint = screen.getByText("At 50%, 80% and 95% of the budget");
+    await waitFor(() => expect(hint).toHaveAttribute("data-base-ui-tooltip-trigger"));
+    expect(hint).not.toHaveAttribute("tabindex");
+    await userEvent.hover(hint);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("At 50%, 80% and 95% of the budget");
+  });
+
+  it("lets a list's rows reach out, so that their words stand under the title", () => {
+    render(
+      <Collapsible title="Most common errors" defaultOpen>
+        <RankList aria-label="Errors" items={[{ id: "a", label: "Overloaded", value: "108" }]} />
+        <RankList aria-label="None" items={[]} empty="No failures to group." />
+      </Collapsible>,
+    );
+    expect(screen.getByRole("list", { name: "Errors" })).toHaveClass("-mx-12");
+    expect(screen.getByText("No failures to group.")).not.toHaveClass("px-12");
   });
 
   it("reaches past the edges of a form only when it stands in one", () => {

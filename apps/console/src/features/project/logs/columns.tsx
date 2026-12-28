@@ -157,6 +157,14 @@ export function storeColumns(next: ColumnId[]): void {
   writeStored(COLUMNS_KEY, JSON.stringify(next));
 }
 
+export const hasFirstColumns = (chosen: readonly ColumnId[]) => chosen.length === DEFAULT_COLUMNS.length && DEFAULT_COLUMNS.every((c) => chosen.includes(c));
+
+/** Forgets the choice, so that a column a later release shows at first shows here too. */
+export function firstColumns(): ColumnId[] {
+  writeStored(COLUMNS_KEY, null);
+  return DEFAULT_COLUMNS;
+}
+
 /** The start time in the console's time zone; a page that keeps its columns passes the zone so a new one builds them again. */
 export function startedColumn<T extends { started_at: string }>(spansDays: boolean, layout: LogsLayout, timeZone = formatTimeZone()) {
   const stacked = layout === "phone" && spansDays;

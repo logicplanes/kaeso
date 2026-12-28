@@ -23,7 +23,7 @@ import {
   type StepDialogResult,
 } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
-import { formatRelative } from "@logicplanes/kaeso-ui/format";
+import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { SourceCreated, SourceKindView } from "~/api/generated/types";
@@ -34,6 +34,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { compareNames } from "~/format/collate";
+import { dayLabel } from "~/format/period";
 import { useEdited, useShownOnce } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -90,8 +91,11 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
       <Sparkline
         aria-label={t("project.sources.eventsChart", "Events a day over the last 14 days")}
         values={days.map((d) => d.events)}
-        labels={days.map((d) => d.day)}
+        labels={days.map((d) => dayLabel(d.day))}
         seriesLabel={t("project.sources.events", "Events")}
+        formatValue={formatNumber}
+        fromZero
+        partial={{ ongoing: true }}
       />
     );
     const state = (
@@ -114,7 +118,7 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
         <span className="flex items-center gap-12">
           {refused}
           {events}
-          {state}
+          <span className="flex w-80 justify-end">{state}</span>
         </span>
       ),
       ...(phone ? { date: state } : {}),

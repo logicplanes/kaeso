@@ -15,7 +15,7 @@ export const meta = {
     ["Left Right", "Moves between controls, wrapping at the ends"],
   ],
   a11y: [
-    "A toolbar with one tab stop for its buttons, selects and filters: arrows move between them, skipping the parts of a filter chip that aren't controls.",
+    "A toolbar with one tab stop for its buttons, selects and filters: arrows move between them.",
     "A field keeps its own tab stop, since its arrow keys move the caret: Tab leads from a filled search on to the filters.",
     "Tabs and the action stand outside the toolbar, which is named Filters unless it gets a name of its own; without controls there is no toolbar.",
   ],
@@ -30,7 +30,7 @@ export const examples = [{ id: "logs", title: "Request logs", fn: "Logs" }];
 export const kinds = [
   { name: "Search and sort", says: "for a list people look through by name", fn: "Projects", wide: true },
   { name: "The list's own views", says: "with a search and what adds to the list", fn: "Members", wide: true },
-  { name: "Filters one adds", says: "where there are more than a bar can show", fn: "Requests", wide: true },
+  { name: "Filters one adds", says: "on a line of their own, where there are more than a bar can show", fn: "Requests", wide: true },
 ];
 export const conditions = [
   { name: "Too narrow for one line", fn: "Narrow" },
@@ -50,10 +50,16 @@ export function Logs() {
   const shown = requests.filter((r) => filters.every((f) => filterable[f]?.holds(r))).slice(0, 3);
   return (
     <div className="w-full">
-      <Toolbar aria-label="Filter requests" end={<DisplayOptions {...display} />}>
-        {filters.map((f) => (
-          <FilterChip key={f} property={f} operator="is" value={filterable[f]?.value} onRemove={() => setFilters(filters.filter((x) => x !== f))} />
-        ))}
+      <Toolbar
+        aria-label="Filter requests"
+        end={<DisplayOptions {...display} />}
+        filters={
+          filters.length > 0 &&
+          filters.map((f) => (
+            <FilterChip key={f} property={f} operator="is" value={filterable[f]?.value} onRemove={() => setFilters(filters.filter((x) => x !== f))} />
+          ))
+        }
+      >
         <Menu>
           <Menu.Trigger>
             <Button variant="ghost" size="sm" leadingIcon={icons.add}>
@@ -77,7 +83,11 @@ export function Logs() {
 export function Requests() {
   return (
     <div className="w-full">
-      <Toolbar aria-label="Filter requests" end={<Input type="search" size="sm" aria-label="Request id" placeholder="Request id" className="w-160" />}>
+      <Toolbar
+        aria-label="Filter requests"
+        end={<Input type="search" size="sm" aria-label="Request id" placeholder="Request id" className="w-160" />}
+        filters={<FilterChip property="Status" operator="is" value="429" onRemove={() => undefined} />}
+      >
         <Select
           aria-label="Time range"
           size="sm"
@@ -88,7 +98,6 @@ export function Requests() {
             { value: "7d", label: "Last 7 days" },
           ]}
         />
-        <FilterChip property="Status" operator="is" value="429" onRemove={() => undefined} />
         <Button variant="ghost" size="sm" leadingIcon={icons.add}>
           Add filter
         </Button>
@@ -193,7 +202,7 @@ export function States() {
           <Logs />
         </div>
       </StateSection>
-      <StateSection title="Too narrow: the filters take a second line, the end stays on the first">
+      <StateSection title="Too narrow: the end stays on the first line, the filters on theirs">
         <Narrow />
       </StateSection>
       <StateSection title="In a settings column: tabs, a search and the action; tabs only; the action only">

@@ -20,11 +20,11 @@ describe("Conversation", () => {
         ]}
       />,
     );
-    expect(screen.getByText("audio/mpeg")).toBeInTheDocument();
+    expect(screen.getByText("MP3")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Video from www\.youtube\.com/ })).toHaveAttribute("href", "https://www.youtube.com/watch?v=UTdfxFyOQTI");
-    expect(screen.getByText("video/mp4")).toBeInTheDocument();
-    expect(screen.getByText("Video")).toBeInTheDocument();
-    expect(screen.getByText("Audio")).toBeInTheDocument();
+    expect(screen.getByText("MP4")).toBeInTheDocument();
+    expect(screen.getAllByText("Video")).toHaveLength(2);
+    expect(screen.getAllByText("Audio")).toHaveLength(2);
     expect(screen.getByText("Hi there.")).toBeInTheDocument();
   });
 
@@ -144,21 +144,29 @@ describe("Conversation", () => {
     expect(tool.querySelector("em")).toHaveTextContent("today");
     expect([...tool.querySelectorAll("pre")].map((p) => p.textContent)).toEqual(["[1, 2]"]);
     const receipt = screen.getByRole("img", { name: "A receipt" });
-    const unnamed = screen.getByRole("img", { name: "Image input" });
+    const unnamed = screen.getByRole("img", { name: "Image" });
     expect(receipt).toHaveAttribute("src", "data:image/png;base64,iVBOR");
     expect(unnamed).toHaveAttribute("src", "data:image/jpeg;base64,/9j/");
     expect(container.querySelectorAll("img")).toHaveLength(2);
     expect(receipt.closest("a")).toBeNull();
     fireEvent.error(receipt);
-    expect(screen.getByRole("img", { name: "A receipt" })).toHaveTextContent("A receipt");
+    expect(screen.queryByRole("img", { name: "A receipt" })).toBeNull();
+    expect(screen.getByText("A receipt").closest("figure")).toHaveTextContent("Can't be opened here");
     expect(screen.getByRole("link", { name: /Image from example\.com/ })).toHaveAttribute("href", "https://example.com/photo.jpg");
     expect(container.querySelectorAll("a[target=_blank]")).toHaveLength(1);
     const user = screen.getByRole("region", { name: "User" });
-    expect(user).toHaveTextContent("image/png");
+    expect(user).toHaveTextContent("PNG");
     expect(user).toHaveTextContent("invoice.pdf");
     expect(user).toHaveTextContent("Document");
     expect(container.innerHTML).not.toContain("javascript:");
     expect(screen.getByRole("region", { name: "Developer" })).toHaveTextContent("Stay on topic.");
+  });
+
+  it("puts files sent one after the other side by side, and starts afresh after a text", () => {
+    const image = { type: "image" as const, src: "data:image/png;base64,iVBOR" };
+    render(<Conversation messages={[{ role: "user", content: [image, image, { type: "text", text: "And this one?" }, image] }]} />);
+    const together = new Set(screen.getAllByRole("figure").map((f) => f.parentElement));
+    expect([...together].map((g) => g?.children.length)).toEqual([2, 1]);
   });
 
   it("shows reasoning text when the provider returned it", () => {

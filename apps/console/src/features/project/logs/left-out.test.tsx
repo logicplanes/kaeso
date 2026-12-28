@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import Conversation from "./conversation";
-import { formatName, leftOutLabel, leftOutOf } from "./left-out";
+import { formatName, leftOutDetail, leftOutOf } from "./left-out";
 import { replyView, requestView } from "./render";
 
 const leftOut = (media_type: string, bytes: number, size?: { width: number; height: number }) => ({
@@ -15,12 +15,10 @@ const read = (v: unknown) => {
 const png = leftOut("image/png", 1_258_291, { width: 1024, height: 768 });
 
 describe("media the log left out", () => {
-  it("reads as its kind, format, size and dimensions", () => {
-    expect(leftOutLabel(read(png))).toBe("Image (PNG, 1,024 × 768, 1.2 MB), not kept");
-    expect(leftOutLabel(read(leftOut("audio/mpeg", 49_152)))).toBe("Audio (MP3, 48.0 KB), not kept");
-    expect(leftOutLabel(read(leftOut("video/mp4", 2_097_152)))).toBe("Video (MP4, 2.0 MB), not kept");
-    expect(leftOutLabel(read(leftOut("application/octet-stream", 512)))).toBe("File (512 B), not kept");
-    expect(leftOutLabel(read(leftOut("application/pdf", 92_160)), "invoice.pdf")).toBe("invoice.pdf (PDF, 90.0 KB), not kept");
+  it("reads as its format, dimensions and size, and that it wasn't kept", () => {
+    expect(leftOutDetail(read(png))).toBe("PNG, 1,024 × 768, 1.2 MB, not kept");
+    expect(leftOutDetail(read(leftOut("audio/mpeg", 49_152)))).toBe("MP3, 48.0 KB, not kept");
+    expect(leftOutDetail(read(leftOut("application/octet-stream", 512)))).toBe("512 B, not kept");
     expect(formatName("audio/x-wav; codecs=1")).toBe("WAV");
     expect(formatName("nonsense")).toBe("");
   });
@@ -87,7 +85,7 @@ describe("media the log left out", () => {
     expect(reply?.blocks).toEqual([block, { type: "left_out", media: leftOutOf(leftOut("audio/wav", 9)) }]);
   });
 
-  it("shows as a quiet line, and an SVG is never drawn", () => {
+  it("shows by its name without a download, and an SVG is never drawn", () => {
     const { container } = render(
       <Conversation
         messages={[
@@ -95,14 +93,18 @@ describe("media the log left out", () => {
             role: "user",
             content: [
               { type: "left_out", media: read(png) },
+              { type: "left_out", media: read(leftOut("application/pdf", 92_160)), name: "in\u202evoice.pdf" },
               { type: "image", src: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", media_type: "image/svg+xml" },
             ],
           },
         ]}
       />,
     );
-    expect(screen.getByText("Image (PNG, 1,024 × 768, 1.2 MB), not kept")).toBeInTheDocument();
-    expect(screen.getByText("image/svg+xml")).toBeInTheDocument();
-    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getAllByRole("figure").map((f) => f.textContent)).toEqual([
+      "ImagePNG, 1,024 × 768, 1.2 MB, not kept",
+      "invoice.pdfPDF, 90.0 KB, not kept",
+      "ImageSVG",
+    ]);
+    expect(container.querySelector("img, a")).toBeNull();
   });
 });

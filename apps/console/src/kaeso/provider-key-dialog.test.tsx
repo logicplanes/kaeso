@@ -1913,6 +1913,7 @@ describe("ProviderKeyDialog", () => {
     expect(hint.link).toHaveAttribute("href", `${GROK_PAGE}?user_code=FKFF-E5EP`);
     expect(within(dialog).getByRole("img", { name: "QR code to open the Grok sign-in page" })).toBeInTheDocument();
     expect(within(dialog).getByRole("status")).toHaveTextContent("Waiting for your approval; the code expires in 10 min.");
+    expect(within(dialog).getByRole("status"), "a screen reader doesn't hear every second").toHaveAttribute("aria-live", "off");
     expect(within(dialog).getByText("Kaeso checks every 5 seconds.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Get a sign-in code" })).not.toBeInTheDocument();
 
@@ -1951,10 +1952,15 @@ describe("ProviderKeyDialog", () => {
     vi.useRealTimers();
     expect((await notifications().findAllByText("You declined the sign-in at Grok; start again.")).length).toBeGreaterThan(0);
     expect(await within(dialog).findByRole("status")).toHaveTextContent("This sign-in ended; get a new code to try again.");
+    expect(within(dialog).getByRole("status")).toHaveAttribute("aria-live", "polite");
     expect(within(dialog).queryByText("Kaeso checks every 5 seconds.")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("img", { name: /^QR code/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", { name: /^accounts\.x\.ai/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Copy code" })).not.toBeInTheDocument();
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add account" }), "Get a new code first");
     await user.click(within(dialog).getByRole("button", { name: "Get a new code" }));
     expect(await within(dialog).findByText("WXYZ-9876")).toBeInTheDocument();
+    expect(within(dialog).getByRole("img", { name: "QR code to open the Grok sign-in page" })).toBeInTheDocument();
     expect(within(dialog).getByRole("status")).toHaveTextContent(/^Waiting for your approval/);
     expect(requests("POST", `${CREDENTIALS}/oauth`)).toHaveLength(2);
     expect(onClose).not.toHaveBeenCalled();

@@ -2,6 +2,7 @@ import { forwardRef, useState } from "react";
 import { useHydrating } from "../../hooks/use-hydrating.js";
 import { cn } from "../../utils/cn.js";
 
+/** @deprecated The next minor release removes it with `Thumbnail`. */
 export const KAESO_THUMBNAIL_VARIANTS = {
   size: {
     sm: { classes: "size-64", description: "64px: a row or a compact list" },
@@ -9,11 +10,13 @@ export const KAESO_THUMBNAIL_VARIANTS = {
     lg: { classes: "size-160", description: "160px: an image a page is about" },
   },
 } as const;
+/** @deprecated The next minor release removes it with `Thumbnail`. */
 export const KAESO_THUMBNAIL_DEFAULT_VARIANTS = { size: "md" } as const;
 
 const FALLBACK = { sm: "p-4 text-caption", md: "p-8 text-caption", lg: "p-12 text-caption" } as const;
 const LINES = { sm: "line-clamp-2", md: "line-clamp-3", lg: "line-clamp-3" } as const;
 
+/** @deprecated The next minor release removes it with `Thumbnail`. */
 export interface ThumbnailProps {
   src: string;
   alt: string;
@@ -21,6 +24,7 @@ export interface ThumbnailProps {
   className?: string | undefined;
 }
 
+/** @deprecated The next minor release removes it; `MediaView` shows a picture whole, with its name and a download. */
 export const Thumbnail = forwardRef<HTMLSpanElement, ThumbnailProps>(function Thumbnail({ src, alt, size = "md", className }, ref) {
   const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
   const hydrating = useHydrating();

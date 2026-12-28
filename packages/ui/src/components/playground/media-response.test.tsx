@@ -33,6 +33,7 @@ describe("MediaResponse", () => {
     );
     expect(screen.getByRole("img", { name: "A loading dock at dawn" })).toHaveAttribute("src", PIXEL);
     expect(screen.getByRole("img", { name: "image-2.png" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View larger: A loading dock at dawn" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Download image-1.png" })).toHaveAttribute("download", "image-1.png");
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("GPT Image 2 response finished");

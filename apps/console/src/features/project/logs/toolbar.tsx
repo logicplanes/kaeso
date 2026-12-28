@@ -14,6 +14,8 @@ import {
   Select,
   SourceBadge,
   Text,
+  Toolbar,
+  type ToolbarProps,
   icons,
 } from "@logicplanes/kaeso-ui";
 import { type LogFilters, type LogRange, logsParams } from "~/api/queries/logs";
@@ -27,6 +29,7 @@ import { dayKey } from "~/format/zone";
 import { DAY_PRESETS, afterToday, pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
+import { readStored, writeStored } from "~/storage";
 import { holdsKey } from "~/format/key-secret";
 import { keyLabel, useKeysById, usePartyName } from "../keys/party";
 import { scrollParentOf } from "./live";
@@ -112,17 +115,20 @@ export interface FilterDef {
   withValues?: (chip: ValuesChip) => ReactNode;
   width?: FilterChipProps["width"];
   searchable?: boolean;
-  /** How the value compares, such as “contains”; “is” when left out. */
+  /** How the value compares, such as “contains”; “is” when left out, "" where the label says it, such as “Slower than”. */
   operator?: string;
   /** Lets the typed text be the value, for a filter no list can hold. */
   freeText?: (text: string) => ReactNode;
 }
 
-export function FilterBar({
+/** The bar over a log: its controls, the button that adds a filter, and the filters set on a line of their own. */
+export function FilterToolbar({
   filters,
   onChange,
   compact,
-}: {
+  children,
+  ...bar
+}: Omit<ToolbarProps, "filters" | "onChange"> & {
   filters: FilterDef[];
   onChange: (id: string, value: string | undefined) => void;
   compact: boolean;
@@ -131,12 +137,12 @@ export function FilterBar({
   const [added, setAdded] = useState<string[]>([]);
   const button = useRef<HTMLButtonElement>(null);
   const wasAdding = useRef(adding);
+  const present = filters.filter((f) => f.value !== undefined || adding === f.id);
   // Chosen or given up, a filter's list goes with its chip, or with the one drawn until the address has the value.
   useEffect(() => {
     if (wasAdding.current && !adding && document.activeElement === document.body) button.current?.focus({ preventScroll: true });
     wasAdding.current = adding;
   }, [adding]);
-  const present = filters.filter((f) => f.value !== undefined || adding === f.id);
   const active = [...present.filter((f) => !added.includes(f.id)), ...added.flatMap((id) => present.filter((f) => f.id === id))];
   const rest = filters.filter((f) => !active.includes(f));
   const add = (f: FilterDef) => {
@@ -146,29 +152,19 @@ export function FilterBar({
   };
   const chips = active.map((f) => {
     const id = f.id;
-    if (f.flag)
-      return (
-        <FilterChip
-          key={id}
-          property={f.label}
-          operator={t("logs.filter.is", "is")}
-          value={t("logs.filter.yes", "yes")}
-          onRemove={() => onChange(id, undefined)}
-        />
-      );
+    const onRemove = () => {
+      setAdding(null);
+      onChange(id, undefined);
+    };
+    if (f.flag) return <FilterChip key={id} property={f.label} onRemove={onRemove} />;
     const picked = { current: false };
     const chip = (groups = f.groups, values = f.values, loading = false) => (
       <FilterChip
         key={id}
         property={f.label}
         operator={f.operator ?? t("logs.filter.is", "is")}
-        value={
-          f.value
-            ? (f.valueLabel?.(f.value) ?? values?.find((c) => c.value === f.value)?.label ?? f.value)
-            : loading
-              ? t("shell.loading", "Loading")
-              : t("logs.filter.any", "any")
-        }
+        value={f.value && (f.valueLabel?.(f.value) ?? values?.find((c) => c.value === f.value)?.label ?? f.value)}
+        loading={loading}
         {...(groups ? { groups, width: f.width } : { values, searchable: !!f.searchable, width: f.width })}
         {...(f.freeText ? { freeText: f.freeText } : {})}
         selected={f.value ? [f.value] : []}
@@ -181,21 +177,17 @@ export function FilterBar({
           setAdding(null);
           onChange(id, v[0]);
         }}
-        onRemove={() => {
-          setAdding(null);
-          onChange(id, undefined);
-        }}
+        onRemove={onRemove}
       />
     );
     if (f.withValues) return <Fragment key={id}>{f.withValues((values, loading) => chip(undefined, values, loading))}</Fragment>;
     return f.withGroups ? <Fragment key={id}>{f.withGroups(chip)}</Fragment> : chip();
   });
   return (
-    <>
-      {/* A phone's bar keeps its one line: the filters set stand on lines of their own under it. */}
-      {compact ? chips.length > 0 && <div className="order-last flex min-w-0 basis-full flex-wrap gap-8">{chips}</div> : chips}
+    <Toolbar {...bar} {...(chips.length > 0 ? { filters: chips } : {})}>
+      {children}
       <AddFilter ref={button} filters={rest} set={active.length} many={filters.length > FEW} compact={compact} onAdd={add} />
-    </>
+    </Toolbar>
   );
 }
 
@@ -263,11 +255,23 @@ function AddFilter({
   );
 }
 
-export type Density = "default" | "compact";
+type Density = "default" | "compact";
+const DENSITY_KEY = "kaeso:logs-density";
+
+/** How close the rows of requests and tool calls stand, remembered as the columns are. */
+export function useDensity(): [Density, (next: Density) => void] {
+  const [density, setDensity] = useState<Density>(() => (readStored(DENSITY_KEY) === "compact" ? "compact" : "default"));
+  return [
+    density,
+    (next) => {
+      setDensity(next);
+      writeStored(DENSITY_KEY, next);
+    },
+  ];
+}
 
 export const densityRow = (density: Density, onChange: (density: Density) => void) => ({
   label: t("logs.density", "Density"),
-  icon: icons.displayOptions,
   value: density,
   onChange: (v: string) => onChange(v as Density),
   options: [

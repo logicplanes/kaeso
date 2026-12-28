@@ -1,6 +1,6 @@
 import { Component, forwardRef, useEffect, useRef, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { cn } from "../../utils/cn.js";
-import { useInDialog } from "../../utils/inset.js";
+import { useInDialog, useOnPlate } from "../../utils/inset.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Empty } from "../empty/empty.js";
 import { Button } from "../button/button.js";
@@ -96,8 +96,11 @@ export const RankList = forwardRef<
 >(function RankList({ items, loading, rows = 5, fill, empty, error, onRetry, onOpen, "aria-label": ariaLabel, className }, ref) {
   const t = useUiText();
   const Link = useLinkComponent();
-  // The words stand under the title, in a dialog as in a phone's page, and the rows reach out beside them.
-  const outset = useInDialog() ? "-mx-12" : "foot:-mx-12";
+  // The words stand under the title, in a dialog and a Collapsible as in a phone's page, and the rows reach out beside them.
+  const dialog = useInDialog();
+  const under = useOnPlate() || dialog;
+  const outset = under ? "-mx-12" : "foot:-mx-12";
+  const inset = !under && "px-12 foot:px-0";
   const RowGlide = rowGlide();
   const list = useRef<HTMLOListElement | null>(null);
   const seen = useRef<Set<string> | null>(null);
@@ -122,7 +125,7 @@ export const RankList = forwardRef<
     );
   if (error && items.length === 0)
     return (
-      <div className="px-12 foot:px-0">
+      <div className={cn(inset)}>
         <Empty
           size="compact"
           className="py-8"
@@ -149,7 +152,7 @@ export const RankList = forwardRef<
   if (items.length === 0)
     return (
       <>
-        <p className={cn(line, "items-center px-12 text-body text-fg-secondary foot:px-0")}>{empty}</p>
+        <p className={cn(line, "items-center text-body text-fg-secondary", inset)}>{empty}</p>
         {kept}
       </>
     );

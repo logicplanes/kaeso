@@ -248,14 +248,9 @@ export function ModelPanel({ ctx, step }: { ctx: InspectorContext; step: DraftMo
         error={fieldError(ctx, step.id, "model")}
       />
       <Field label={t("models.route.fallsBackWhen", "Falls back when")}>
-        <CheckboxGroup
-          aria-label={t("models.route.fallsBackWhen", "Falls back when")}
-          value={step.fall_back_on}
-          disabled={ctx.readOnly}
-          onValueChange={(v) => set({ fall_back_on: FAILURES.filter((f) => v.includes(f)) })}
-        >
+        <CheckboxGroup value={step.fall_back_on} disabled={ctx.readOnly} onValueChange={(v) => set({ fall_back_on: FAILURES.filter((f) => v.includes(f)) })}>
           {FAILURES.map((f: RouteFailure) => (
-            <Checkbox key={f} value={f} label={failureLabel[f]()} description={failureHint[f]()} disabled={ctx.readOnly} />
+            <Checkbox key={f} value={f} label={failureLabel[f]()} description={failureHint[f]()} />
           ))}
         </CheckboxGroup>
       </Field>
@@ -704,13 +699,12 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
       )}
       <Field label={t("models.route.nextBranchWhen", "Tries the next branch when")}>
         <CheckboxGroup
-          aria-label={t("models.route.nextBranchWhen", "Tries the next branch when")}
           value={step.fall_back_on}
           disabled={ctx.readOnly}
           onValueChange={(v) => set((s) => ({ ...s, fall_back_on: FAILURES.filter((f) => v.includes(f)) }))}
         >
           {FAILURES.map((f: RouteFailure) => (
-            <Checkbox key={f} value={f} label={failureLabel[f]()} description={failureHint[f]()} disabled={ctx.readOnly} />
+            <Checkbox key={f} value={f} label={failureLabel[f]()} description={failureHint[f]()} />
           ))}
         </CheckboxGroup>
       </Field>

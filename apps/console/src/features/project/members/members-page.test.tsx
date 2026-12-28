@@ -399,7 +399,7 @@ describe("MemberSheet", () => {
     const { user } = await renderApp(projectPath("members?member=usr_grace"));
 
     const sheet = await screen.findByRole("dialog", { name: "Grace Hopper" });
-    expect(await within(sheet).findByRole("combobox", { name: "Role" })).toBeDisabled();
+    expect(await within(sheet).findByRole("combobox", { name: "Role" })).toHaveAttribute("aria-readonly", "true");
     const remove = within(sheet).getByRole("button", { name: "Remove from project" });
     expect(remove).toHaveAttribute("aria-disabled", "true");
     await hoverReason(user, remove, "Grace Hopper holds rights here you don't hold, so you can't change them");

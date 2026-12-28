@@ -2,9 +2,11 @@ import { createContext, forwardRef, useContext, useId, type ReactNode } from "re
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import { CheckboxGroup as BaseCheckboxGroup } from "@base-ui/react/checkbox-group";
 import { cn } from "../../utils/cn.js";
+import { choiceRow, choices, choicesReason, PLATE } from "../radio/choice-row.js";
 import { labelled } from "../radio/labelled.js";
 import { useField } from "../field/field.js";
-import { GroupSurface } from "../settings/settings.js";
+import { Tooltip } from "../tooltip/tooltip.js";
+import { useGroupSurface } from "../../utils/inset.js";
 
 export const KAESO_CHECKBOX_VARIANTS = {
   size: {
@@ -13,8 +15,8 @@ export const KAESO_CHECKBOX_VARIANTS = {
   variant: {
     default: { classes: "", description: "The box with its label beside it (default)" },
     card: {
-      classes: "flex min-h-56 cursor-pointer items-center gap-16 px-20 py-12 transition-control",
-      description: "A row of a settings group with the box at the end, for an option with a description",
+      classes: PLATE,
+      description: "A row of a settings group, or a card of its own, with the box at the end, for an option with a description",
     },
   },
 } as const;
@@ -26,6 +28,7 @@ export interface CheckboxProps {
   onCheckedChange?: ((checked: boolean) => void) | undefined;
   indeterminate?: boolean | undefined;
   disabled?: boolean | undefined;
+  disabledReason?: string | undefined;
   readOnly?: boolean | undefined;
   required?: boolean | undefined;
   invalid?: boolean | undefined;
@@ -43,8 +46,16 @@ export interface CheckboxProps {
   "data-force"?: string | undefined;
 }
 
-const GroupDisabled = createContext(false);
-const GroupCards = createContext(false);
+interface GroupState {
+  cards: boolean;
+  disabled: boolean;
+  /** The whole group is off and says why, so the keyboard still reaches its boxes. */
+  soft: boolean;
+  readOnly: boolean;
+  invalid: boolean;
+}
+
+const Ctx = createContext<GroupState | null>(null);
 
 export const CheckboxBox = forwardRef<HTMLButtonElement, CheckboxProps>(function CheckboxBox(
   {
@@ -53,6 +64,7 @@ export const CheckboxBox = forwardRef<HTMLButtonElement, CheckboxProps>(function
     onCheckedChange,
     indeterminate,
     disabled,
+    disabledReason,
     readOnly,
     required,
     invalid,
@@ -65,18 +77,22 @@ export const CheckboxBox = forwardRef<HTMLButtonElement, CheckboxProps>(function
     "aria-describedby": describedBy,
     "aria-labelledby": labelledBy,
     "data-force": force,
+    ...rest
   },
   ref,
 ) {
+  const group = useContext(Ctx);
+  const soft = !!group?.soft || (!!disabled && !!disabledReason);
   return (
     <BaseCheckbox.Root
       ref={ref}
+      {...rest}
       {...(checked !== undefined ? { checked } : {})}
       {...(defaultChecked !== undefined ? { defaultChecked } : {})}
       {...(onCheckedChange ? { onCheckedChange: (c: boolean) => onCheckedChange(c) } : {})}
       {...(indeterminate !== undefined ? { indeterminate } : {})}
-      {...(disabled !== undefined ? { disabled } : {})}
-      {...(readOnly !== undefined ? { readOnly } : {})}
+      {...(soft ? { "aria-disabled": true } : disabled !== undefined ? { disabled } : {})}
+      {...(readOnly || group?.readOnly || soft ? { readOnly: true } : {})}
       {...(required !== undefined ? { required } : {})}
       {...(name ? { name } : {})}
       {...(value ? { value } : {})}
@@ -85,7 +101,7 @@ export const CheckboxBox = forwardRef<HTMLButtonElement, CheckboxProps>(function
       {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
       {...(describedBy ? { "aria-describedby": describedBy } : {})}
       {...(labelledBy ? { "aria-labelledby": labelledBy } : {})}
-      {...(invalid ? { "aria-invalid": true } : {})}
+      {...((invalid ?? group?.invalid) ? { "aria-invalid": true } : {})}
       {...(force ? { "data-force": force } : {})}
       data-choice=""
       className={cn(
@@ -114,76 +130,53 @@ export const CheckboxBox = forwardRef<HTMLButtonElement, CheckboxProps>(function
 });
 CheckboxBox.displayName = "CheckboxBox";
 
-const Root = forwardRef<HTMLButtonElement, CheckboxProps>(function Checkbox({ label, description, id, className, variant, ...own }, ref) {
+const Root = forwardRef<HTMLButtonElement, CheckboxProps>(function Checkbox(
+  { label, description, disabled: disabledProp, disabledReason, id, className, variant, ...own },
+  ref,
+) {
   const auto = useId();
-  const boxId = id ?? `k-cb-${auto}`;
+  const group = useContext(Ctx);
+  const surface = useGroupSurface();
+  // In a group the field belongs to the group, which its label names and its notes describe.
   const field = useField();
-  const groupDisabled = useContext(GroupDisabled);
-  const groupCards = useContext(GroupCards);
-  const groupSurface = useContext(GroupSurface);
-  const surface = groupCards || groupSurface;
-  const fieldDescribedBy = [own["aria-describedby"], field?.descriptionId, field?.errorId].filter(Boolean).join(" ");
-  const props = {
+  const lone = group ? null : field;
+  const named = label || own["aria-label"] || own["aria-labelledby"];
+  const boxId = id ?? (lone && !named ? lone.controlId : `k-cb-${auto}`);
+  const off = group?.disabled || (disabledProp ?? !!lone?.disabled);
+  const reason = disabledProp ? disabledReason : undefined;
+  const describedBy = [own["aria-describedby"], lone?.controlProps["aria-describedby"]].filter(Boolean).join(" ");
+  const box = {
     ...own,
-    ...(field?.invalid && own.invalid === undefined ? { invalid: true } : {}),
-    ...((field?.disabled || groupDisabled) && own.disabled === undefined ? { disabled: true } : {}),
-    ...(fieldDescribedBy ? { "aria-describedby": fieldDescribedBy } : {}),
+    ref,
+    id: boxId,
+    disabled: off,
+    invalid: own.invalid ?? lone?.invalid,
+    ...(describedBy ? { "aria-describedby": describedBy } : {}),
+    ...(!named && lone?.labelId ? { "aria-labelledby": lone.labelId } : {}),
   };
-  if (!label) return <CheckboxBox ref={ref} id={boxId} className={className} {...props} />;
-  const named = labelled(boxId, label, description, props);
-  if (variant === "card" || (variant === undefined && groupCards)) {
-    const off = !!props.disabled;
+  // The Tooltip stays when it has nothing to say: unwrapping would draw the box anew and drop its focus.
+  if (!label)
     return (
-      <label
-        htmlFor={boxId}
-        data-choice-row=""
-        {...(props["data-force"] ? { "data-force": props["data-force"] } : {})}
-        className={cn(
-          KAESO_CHECKBOX_VARIANTS.variant.card.classes,
-          surface ? "not-first:hairline-t" : "rounded-group bg-raised shadow-xs",
-          off ? "cursor-not-allowed" : "hover:bg-raised-hover active:bg-raised-pressed focus-ring-card-row-within",
-          className,
-        )}
-      >
-        <span className="flex min-w-0 flex-1 flex-col gap-2">
-          <span id={named.labelId} className={cn("text-body-lg font-medium text-fg", off && "text-fg-disabled")}>
-            {label}
-          </span>
-          {description && (
-            <span id={named.descriptionId} className={cn("text-small text-pretty", off ? "text-fg-disabled" : "text-fg-secondary")}>
-              {description}
-            </span>
-          )}
-        </span>
-        <CheckboxBox ref={ref} id={boxId} {...props} {...named.aria} />
-      </label>
+      <Tooltip content={reason ?? ""} disabled={!reason}>
+        <CheckboxBox {...box} disabledReason={reason} className={className} />
+      </Tooltip>
     );
-  }
-  return (
-    <label
-      htmlFor={boxId}
-      data-choice-row=""
-      className={cn(
-        "inline-flex min-h-32 cursor-pointer items-start gap-10 py-6 select-none coarse:min-h-44 coarse:py-12",
-        props.disabled && "cursor-not-allowed",
-        className,
-      )}
-    >
-      <span className="flex h-20 items-center">
-        <CheckboxBox ref={ref} id={boxId} {...props} {...named.aria} />
-      </span>
-      <span className="flex flex-col">
-        <span id={named.labelId} className={cn("text-body text-fg", props.disabled && "text-fg-disabled")}>
-          {label}
-        </span>
-        {description && (
-          <span id={named.descriptionId} className={cn("text-small text-pretty", props.disabled ? "text-fg-disabled" : "text-fg-secondary")}>
-            {description}
-          </span>
-        )}
-      </span>
-    </label>
-  );
+  const words = labelled(boxId, label, description ?? reason, box);
+  const card = variant ? variant === "card" : !!group?.cards;
+  return choiceRow({
+    kind: !card ? "line" : group?.cards || surface ? "row" : "plate",
+    lone: !group,
+    id: boxId,
+    disabled: off,
+    readOnly: own.readOnly || group?.readOnly,
+    force: own["data-force"],
+    named: words,
+    label,
+    description,
+    reason,
+    className,
+    mark: <CheckboxBox {...box} {...words.aria} disabledReason={reason} />,
+  });
 });
 Root.displayName = "Checkbox";
 
@@ -191,7 +184,7 @@ export const KAESO_CHECKBOX_GROUP_VARIANTS = {
   variant: {
     default: { classes: "flex flex-col", description: "A list of checkboxes (default)" },
     cards: {
-      classes: "flex flex-col overflow-hidden rounded-group bg-raised shadow-xs",
+      classes: `flex flex-col overflow-hidden ${PLATE}`,
       description: "Rows inside a settings group with the box at the end, for options with descriptions",
     },
   },
@@ -204,6 +197,8 @@ export interface CheckboxGroupProps {
   onValueChange?: ((value: string[]) => void) | undefined;
   allValues?: string[] | undefined;
   disabled?: boolean | undefined;
+  disabledReason?: string | undefined;
+  readOnly?: boolean | undefined;
   variant?: keyof typeof KAESO_CHECKBOX_GROUP_VARIANTS.variant | undefined;
   "aria-label"?: string | undefined;
   "aria-labelledby"?: string | undefined;
@@ -212,26 +207,47 @@ export interface CheckboxGroupProps {
 }
 
 const Group = forwardRef<HTMLDivElement, CheckboxGroupProps>(function CheckboxGroup(
-  { value, defaultValue, onValueChange, allValues, disabled, variant = "default", className, children, ...props },
+  {
+    value,
+    defaultValue,
+    onValueChange,
+    allValues,
+    disabled: disabledProp,
+    disabledReason,
+    readOnly = false,
+    variant = "default",
+    className,
+    children,
+    ...props
+  },
   ref,
 ) {
+  const surface = useGroupSurface();
+  const field = useField();
+  const reasonId = `k-boxes-${useId()}-reason`;
+  const cards = variant === "cards";
+  const disabled = disabledProp ?? !!field?.disabled;
+  const soft = disabled && !!disabledReason;
+  const describedBy = [field?.controlProps["aria-describedby"], soft && reasonId].filter(Boolean).join(" ");
+  const named = props["aria-label"] || props["aria-labelledby"];
   return (
-    <GroupDisabled.Provider value={!!disabled}>
-      <GroupCards.Provider value={variant === "cards"}>
-        <BaseCheckboxGroup
-          ref={ref}
-          {...(value !== undefined ? { value } : {})}
-          {...(defaultValue !== undefined ? { defaultValue } : {})}
-          {...(onValueChange ? { onValueChange: (v: string[]) => onValueChange(v) } : {})}
-          {...(allValues ? { allValues } : {})}
-          {...(disabled !== undefined ? { disabled } : {})}
-          className={cn(KAESO_CHECKBOX_GROUP_VARIANTS.variant[variant].classes, className)}
-          {...props}
-        >
-          {children}
-        </BaseCheckboxGroup>
-      </GroupCards.Provider>
-    </GroupDisabled.Provider>
+    <Ctx.Provider value={{ cards, disabled, soft, readOnly, invalid: !!field?.invalid }}>
+      <BaseCheckboxGroup
+        ref={ref}
+        {...(value !== undefined ? { value } : {})}
+        {...(defaultValue !== undefined ? { defaultValue } : {})}
+        {...(onValueChange ? { onValueChange: (v: string[]) => onValueChange(v) } : {})}
+        {...(allValues ? { allValues } : {})}
+        {...(soft ? { "aria-disabled": true } : { disabled })}
+        {...(describedBy ? { "aria-describedby": describedBy } : {})}
+        {...(!named && field?.labelId ? { "aria-labelledby": field.labelId } : {})}
+        className={cn(choices(cards, surface, KAESO_CHECKBOX_GROUP_VARIANTS.variant[variant].classes), className)}
+        {...props}
+      >
+        {children}
+        {soft && choicesReason(reasonId, cards, disabledReason)}
+      </BaseCheckboxGroup>
+    </Ctx.Provider>
   );
 });
 Group.displayName = "CheckboxGroup";

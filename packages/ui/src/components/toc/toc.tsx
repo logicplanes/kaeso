@@ -1,14 +1,16 @@
 import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../utils/cn.js";
 import { useUiText } from "../../i18n/context.js";
+import { markFadeY } from "../../hooks/use-scroll-fade.js";
+import { observeResize } from "../../utils/observe-resize.js";
 import { DISCLOSURE_TRIGGER, DisclosureChevron } from "../collapsible/disclosure.js";
 
 export const KAESO_TABLE_OF_CONTENTS_VARIANTS = {
   state: {
-    default: { classes: "text-fg-tertiary hover:text-fg", description: "A heading, faded until it is read or pointed at" },
+    default: { classes: "text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2", description: "A heading elsewhere on the page" },
     active: {
-      classes: "text-fg",
-      description: "The heading in view, at full strength, its row's hairline drawn in ink (the only line left in forced colours)",
+      classes: "bg-fill-2 text-fg hover:bg-fill-3 active:bg-fill-3",
+      description: "The heading being read, filled like the page one is on in a sidebar (forced colours outline it)",
     },
   },
 } as const;
@@ -29,6 +31,16 @@ export interface TableOfContentsProps {
 }
 
 const READING_LINE = 0.3;
+// As far as scroll-fade-y fades an edge.
+const FADE = 16;
+
+function namedByAddress(): string {
+  try {
+    return decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return "";
+  }
+}
 
 function scrollParent(el: HTMLElement): Element {
   for (let parent = el.parentElement; parent; parent = parent.parentElement) {
@@ -61,8 +73,15 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
       const line = view.top + view.height * READING_LINE;
       let id = first.id;
       for (const h of headings) if (h.getBoundingClientRect().top <= line) id = h.id;
-      const end = scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
-      setSeen(end ? (headings.at(-1)?.id ?? id) : id);
+      const end = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      if (end && scroller.scrollTop > 0) id = headings.at(-1)?.id ?? id;
+      // A heading one was led to stays the one being read while it is still there: a short section leaves the next heading
+      // over the line as well, and at the page's end it can't come up to the line at all.
+      const address = namedByAddress();
+      const named = headings.find((h) => h.id === address);
+      const at = named?.getBoundingClientRect().top ?? -Infinity;
+      if (named && at >= view.top - 1 && at <= (end ? view.top + view.height : line)) id = named.id;
+      setSeen(id);
     };
     const schedule = () => {
       frame ||= requestAnimationFrame(pick);
@@ -77,32 +96,48 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
     };
   }, [items, active, collapsible]);
   const current = collapsible ? active : (active ?? seen);
-  // A list taller than the window scrolls by itself; the heading in view stays inside it, without moving the page.
+  // A list taller than the window scrolls by itself; the heading being read stays inside it, clear of the faded edge and
+  // with the one beside it, without moving the page.
   useEffect(() => {
     const ul = list.current;
     const row = ul?.querySelector<HTMLElement>("[aria-current]")?.parentElement;
     if (!ul || !row || ul.scrollHeight <= ul.clientHeight) return;
     const top = row.offsetTop - ul.offsetTop;
-    if (top < ul.scrollTop) ul.scrollTop = top;
-    else if (top + row.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = top + row.offsetHeight - ul.clientHeight;
+    const bottom = top + row.offsetHeight;
+    if (top < ul.scrollTop + FADE) ul.scrollTop = top - row.offsetHeight;
+    else if (bottom > ul.scrollTop + ul.clientHeight - FADE) ul.scrollTop = bottom + row.offsetHeight - ul.clientHeight;
   }, [current]);
+  useEffect(() => {
+    const ul = list.current;
+    if (!ul || collapsible) return;
+    const mark = () => markFadeY(ul);
+    mark();
+    ul.addEventListener("scroll", mark, { passive: true });
+    const stop = observeResize([ul], mark);
+    return () => {
+      ul.removeEventListener("scroll", mark);
+      stop();
+    };
+  }, [items, collapsible]);
   const rows = (
-    <ul ref={list} className={cn("flex flex-col", !collapsible && "-mx-4 -mt-4 min-h-0 overflow-y-auto overscroll-contain p-4 scrollbar-quiet")}>
-      {items.map((i, at) => {
+    <ul ref={list} className={cn("-mx-8 flex flex-col gap-1", !collapsible && "min-h-0 overflow-y-auto scroll-fade-y scrollbar-quiet")}>
+      {items.map((i) => {
         const on = i.id === current;
         return (
-          <li key={i.id} className={cn("relative flex shrink-0 hairline-b-strong", i.depth && "ms-12")}>
-            {at === 0 && <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-line" />}
-            <span aria-hidden className={cn("absolute inset-x-0 bottom-0 h-1 bg-ink transition-control forced-line", !on && "opacity-0")} />
+          <li key={i.id} className="shrink-0">
             <a
               href={`#${i.id}`}
               aria-current={on ? "location" : undefined}
+              onClick={(e) => {
+                if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) setSeen(i.id);
+              }}
               className={cn(
-                "flex min-h-32 w-full items-center rounded-item py-8 pe-8 text-small transition-control focus-ring coarse:min-h-44",
+                "flex items-center rounded-sidebar px-8 py-5 text-body transition-control focus-ring-inset coarse:min-h-44 phone:text-touch",
+                i.depth && "ps-20",
                 KAESO_TABLE_OF_CONTENTS_VARIANTS.state[on ? "active" : "default"].classes,
               )}
             >
-              {i.label}
+              <span className="min-w-0 wrap-break-word">{i.label}</span>
             </a>
           </li>
         );
@@ -119,7 +154,7 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
           onClick={() => setOpen(!open)}
           className={cn(
             DISCLOSURE_TRIGGER,
-            "-mx-12 min-h-40 w-auto text-small font-medium text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2 coarse:min-h-44",
+            "-mx-8 min-h-40 w-auto rounded-sidebar px-8 text-body font-medium text-fg hover:bg-fill-1 active:bg-fill-2 coarse:min-h-44 phone:text-touch",
           )}
         >
           <span className="min-w-0 flex-1">{title}</span>
@@ -127,7 +162,7 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
         </button>
         {open && (
           // As a sidebar's group, the rows take their height at once and fade in.
-          <div id={listId} className="collapse-motion py-4 starting:opacity-0">
+          <div id={listId} className="collapse-motion pb-4 starting:opacity-0">
             {rows}
           </div>
         )}
@@ -135,7 +170,7 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
     );
   return (
     <nav ref={ref} aria-label={title} className={cn("flex toc-limits flex-col", className)}>
-      <span className="shrink-0 pb-8 text-small font-medium text-fg-secondary">{title}</span>
+      <span className="shrink-0 pb-6 text-body font-medium text-fg phone:text-touch">{title}</span>
       {rows}
     </nav>
   );

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import {
   Button,
   Checkbox,
+  CheckboxGroup,
   Collapsible,
   Dialog,
   RightsMatrix,
@@ -127,7 +128,7 @@ function OrgRights({ cat, org, value, onChange }: { cat: AgentCatalogue; org: Gr
           onRightsChange={(c) => onChange({ ...value, projectRights: applied(cat, "project", value.projectRights, c) })}
         />
       ) : (
-        <div className="flex flex-col">
+        <CheckboxGroup aria-label={t("kaeso.agents.projects", "Projects")}>
           {org.projects.map((p) => {
             const chosen = value.selected[p.id];
             return (
@@ -151,7 +152,7 @@ function OrgRights({ cat, org, value, onChange }: { cat: AgentCatalogue; org: Gr
               </div>
             );
           })}
-        </div>
+        </CheckboxGroup>
       )}
     </div>
   );
@@ -208,15 +209,15 @@ export function AgentGrantEditor({
         </Tabs.List>
         <Tabs.Panel value="organizations">
           <div className="mt-24 flex flex-col gap-16">
-            <div className="flex flex-col">
+            <CheckboxGroup aria-label={t("kaeso.agents.organizations", "Organizations")}>
               {grantable.orgs.map((o) => {
                 const draft = value.orgs[o.id] ?? { included: false, rights: [], all: true, projectRights: [], selected: {} };
                 return (
                   <div key={o.id} className={draft.included ? "flex flex-col gap-12 mb-12" : "flex flex-col"}>
                     <Checkbox
                       label={o.name}
-                      description={o.allowed ? undefined : t("kaeso.agents.orgClosed", "This organization doesn't allow agents.")}
                       disabled={!o.allowed}
+                      disabledReason={t("kaeso.agents.orgClosed", "This organization doesn't allow agents.")}
                       checked={draft.included}
                       onCheckedChange={(on) =>
                         editOrg(
@@ -247,7 +248,7 @@ export function AgentGrantEditor({
                   </div>
                 );
               })}
-            </div>
+            </CheckboxGroup>
             <Switch
               label={t("kaeso.agents.futureOrgs", "Also orgs I join later")}
               description={t("kaeso.agents.futureOrgsHint", "With the preset's rights, never more than you hold there.")}

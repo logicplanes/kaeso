@@ -74,15 +74,18 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
       if (usage.isPending) return <Skeleton shape="word" className="my-4 w-48" />;
       return costs ? cost : <Text tabular>{formatNumber(row?.requests ?? 0)}</Text>;
     }
-    const days = trends[drawn.indexOf(id)]?.data;
+    // One without a request in 30 days isn't asked for: its line is flat.
+    const days = used.has(id) ? trends[drawn.indexOf(id)]?.data : usage.data && [];
     return (
       <>
         {trended && (
           <span className="flex w-96 items-center">
-            {!!days?.length && (
+            {days && (
               <Sparkline
                 fluid
                 height={24}
+                fromZero
+                partial={{ ongoing: true }}
                 values={byBucket(days, start, today).map((d) => d.row?.requests ?? 0)}
                 aria-label={t("kaeso.rowUsage.trendOf", "{name}: requests per day, the last 14 days", { name })}
               />
