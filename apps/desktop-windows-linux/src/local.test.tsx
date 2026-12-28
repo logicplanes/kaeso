@@ -637,8 +637,12 @@ describe("an install on this computer", () => {
     const dialog = await screen.findByRole("alertdialog", { name: "Delete “Home” from this computer?" });
     expect(dialog).toHaveTextContent(/deleted for good/);
     const confirm = within(dialog).getByRole("button", { name: "Delete" });
-    expect(confirm).toBeDisabled();
-    await userEvent.type(within(dialog).getByRole("textbox"), "local");
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(confirm);
+    await userEvent.type(within(dialog).getByRole("textbox"), "loc{Enter}");
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Enter it exactly as shown, capitals too");
+    expect(shell.localRemove).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByRole("textbox"), "al");
     await userEvent.click(confirm);
     expect(shell.localRemove).toHaveBeenCalledWith("local", "http://localhost:8080", "c");
   });
