@@ -558,6 +558,7 @@
 }
 
 @utility material-selector {
+  outline: none;
   background-color: var(--k-fill-control, var(--k-bg-raised));
   color: var(--k-text);
   box-shadow: var(--k-shadow-selector);

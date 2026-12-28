@@ -28,7 +28,14 @@ export function useFieldControl(
   const disabled = props.disabled ?? (field?.disabled || undefined);
   // Off with a reason, a control says it under its label, or as a tooltip where it has none.
   const reason = disabled ? props.disabledReason : undefined;
-  const description = props.description ?? (label ? reason : undefined);
+  const description =
+    label && reason && props.description ? (
+      <>
+        {props.description} {reason}
+      </>
+    ) : (
+      (props.description ?? (label ? reason : undefined))
+    );
   // It goes by what may be said, not by what is: a message that comes and goes must not take the control out of the page, with its focus, cursor and undo.
   const wraps = !field && (label !== undefined || description !== undefined || "description" in props || "error" in props);
   const controlId = props.id ?? `k-field-${auto}`;
