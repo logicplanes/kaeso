@@ -24,7 +24,11 @@ export const KAESO_TAG_VARIANTS = {
   },
 } as const;
 
-export const KAESO_TAG_DEFAULT_VARIANTS = { size: "md" } as const;
+export const KAESO_TAG_DEFAULT_VARIANTS = {
+  size: "md",
+  /** @deprecated The next minor release removes it with `variant`: a tag looks like what it does. */
+  variant: "raised",
+} as const;
 
 const PRESS = {
   raised: "material-secondary",

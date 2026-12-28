@@ -5,7 +5,11 @@ import { Code, CodeText } from "./code.js";
 const code = (container: HTMLElement) => container.querySelector("code")!;
 /** The words a line's end never parts, and how often the text may break inside a longer one. */
 const whole = (el: HTMLElement) => [...el.querySelectorAll(".whitespace-nowrap")].map((w) => w.textContent);
-const breaks = (el: HTMLElement) => el.innerHTML.split("<wbr>").map((part) => part.replace(/<[^>]+>/g, ""));
+const breaks = (el: HTMLElement) => {
+  const copy = el.cloneNode(true) as HTMLElement;
+  for (const at of copy.querySelectorAll("wbr")) at.replaceWith("\n");
+  return copy.textContent.split("\n");
+};
 
 describe("Code", () => {
   it("keeps a name whole and in the line, so it never parts at a hyphen nor from the comma after it", () => {

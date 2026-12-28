@@ -198,3 +198,6 @@ export const Donut = forwardRef<
   );
 });
 Donut.displayName = "Donut";
+
+/** @deprecated The next minor release removes it from here; take it from the package or from `charts/share-bar`. */
+export { KAESO_SHARE_BAR_DEFAULT_VARIANTS, KAESO_SHARE_BAR_VARIANTS, ShareBar } from "./share-bar.js";

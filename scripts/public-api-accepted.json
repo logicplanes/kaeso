@@ -1,1 +1,27 @@
-[]
+[
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.x removed",
+    "reason": "The icon is drawn anew. Its name stays, and what an icon is drawn of was never for an app to read."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.y removed",
+    "reason": "The icon is drawn anew. Its name stays, and what an icon is drawn of was never for an app to read."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.width removed",
+    "reason": "The icon is drawn anew. Its name stays, and what an icon is drawn of was never for an app to read."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.height removed",
+    "reason": "The icon is drawn anew. Its name stays, and what an icon is drawn of was never for an app to read."
+  },
+  {
+    "package": "@logicplanes/kaeso-ui",
+    "what": "icons.serviceAccount.0.1.rx removed",
+    "reason": "The icon is drawn anew. Its name stays, and what an icon is drawn of was never for an app to read."
+  }
+]

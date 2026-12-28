@@ -47,7 +47,7 @@ const SEPARATORS = [",", " ", ";"];
 /** The same marks as other keyboards write them, and the space that a copied page brings. */
 const ALSO: Record<string, string> = { ",": "，、", ";": "；", " ": "\u00a0\u3000" };
 /** An address as mail programs copy it: "Park, Lin" <lin@example.com>. */
-const NAMED = /(?:"[^"]{0,200}"\s*|[^",;<>\n]{0,200})<([^<>\s]+@[^<>\s]+)>/g;
+const NAMED = /(?:"[^"]{0,200}"\s*|[^",;<>\n]{0,200})<([^<>\s@]+@[^<>\s@]+)>/g;
 
 function Chip({
   tag,

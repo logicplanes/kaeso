@@ -8,11 +8,12 @@ export const KAESO_FILTER_ROW_DEFAULT_VARIANTS = { size: "md" } as const;
 
 /** @deprecated The next minor release removes it with `FilterRow`; use `ToolbarProps`. */
 export interface FilterRowProps extends Omit<ToolbarProps, "aria-label" | "end" | "overflow"> {
+  "aria-label"?: string | undefined;
   filtersLabel?: string | undefined;
 }
 
 /** @deprecated The next minor release removes it; `Toolbar` takes the same `tabs`, filters and `action`, and its name as `aria-label`. */
-export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function FilterRow({ filtersLabel, ...props }, ref) {
-  return <Toolbar ref={ref} aria-label={filtersLabel} {...props} />;
+export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function FilterRow({ filtersLabel, "aria-label": label = filtersLabel, ...props }, ref) {
+  return <Toolbar ref={ref} aria-label={label} {...props} />;
 });
 FilterRow.displayName = "FilterRow";
