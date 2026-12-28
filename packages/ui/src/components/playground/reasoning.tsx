@@ -26,11 +26,15 @@ export interface ReasoningProps {
   "data-force"?: string | undefined;
 }
 
+/** More of a line than any screen shows: a model may write one without an end. */
+const SHOWN = 400;
+
 function lastLine(text: string) {
   const lines = text.trim().split("\n");
   for (let i = lines.length - 1; i >= 0; i--) {
     // Only the marks go: the # of an order and the _ of a name are part of what is thought.
     const l = (lines[i] ?? "")
+      .slice(0, SHOWN)
       .replace(/^\s*(?:#{1,6}|>|[-*+])\s+/, "")
       .replace(/\*\*|`/g, "")
       .replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?!\w)/g, "$1$2")

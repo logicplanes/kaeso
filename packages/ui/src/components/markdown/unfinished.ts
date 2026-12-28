@@ -1,6 +1,7 @@
 const FENCE = /^[ \t>]*(?:[-*+] +|\d{1,9}[.)] +)?(?:```|~~~)/gm;
 // A last line of nothing but marks: a list's next item, a rule, a table's delimiter row, one or two of a fence's ticks.
-const BARE = /(?:^|\n)[ \t>]*(?:[-=*+_#|: \t]+|`{1,2}|\d{1,9}[.)]?)[ \t]*$/;
+// Each part begins with a character that the one before it can't take: a model's long run of spaces would freeze the page otherwise.
+const BARE = /(?:^|\n)[ \t>]*(?:[-=*+_#|:][-=*+_#|: \t]*|`{1,2}|\d{1,9}[.)]?)$/;
 const TABLE_HEAD = /(?:^|\n)[ \t]*\|[^\n]*$/;
 const LINK = /!?\[([^[\]\n]*)(?:\](?:\([^()\n]*)?)?$/;
 const EMPHASIS = /(?:^|[\s([{"'“„«>:—–-])(\*|__?|~~)(?=[^\s*_~])(?:(?!\1).)*$/;
@@ -13,7 +14,7 @@ function closed(line: string): string {
     if (!code) return closed(before);
     return `${before}\`${code}\`${before.split("**").length % 2 === 0 ? "**" : ""}`;
   }
-  const text = line.replace(LINK, "$1").replace(/[*_~]+$/, "");
+  const text = line.replace(LINK, "$1").replace(/(?<![*_~])[*_~]+$/, "");
   const open = EMPHASIS.exec(text.replace(/\*\*/g, "  "))?.[1] ?? "";
   return `${text}${open}${text.split("**").length % 2 === 0 ? "**" : ""}`;
 }

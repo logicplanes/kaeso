@@ -54,4 +54,18 @@ describe("the end of a text that is still being written", () => {
     rerender(<Markdown text={reply} />);
     expect(container.innerHTML).toBe(live);
   });
+
+  it.each([
+    ["spaces before a word", `${" ".repeat(100_000)}x`],
+    ["spaces after a line", `One\n${" ".repeat(100_000)}two`],
+    ["quoted spaces", `>${" \t>".repeat(33_000)}x`],
+    ["marks", `${"*".repeat(100_000)}x`],
+    ["marks and spaces", `${"* ".repeat(50_000)}x`],
+    ["ticks", `${"`".repeat(99_999)}x`],
+    ["brackets", `${"[".repeat(100_000)}x`],
+  ])("ends a very long run of %s at once, whatever a model writes", (_, raw) => {
+    const start = performance.now();
+    finishBlock({ type: "paragraph", raw });
+    expect(performance.now() - start).toBeLessThan(250);
+  });
 });
