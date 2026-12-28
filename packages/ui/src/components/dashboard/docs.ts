@@ -95,16 +95,16 @@ export const docs = {
   },
   AboutHeader: {
     description:
-      "The head of an About page, centred and monochrome: the wordmark set large, a tagline, then the running version as a figure under its quiet label, its badge and date, and the actions.",
+      "The head of an About page, monochrome and on the page's left edge: the wordmark set large, a tagline, then the running version as a figure, a line on how it stands and its badge, and the actions.",
     props: {
       actions: "One or two buttons, such as What's new; none of them `primary`.",
       badge: 'A badge after the version, such as "Pre-release".',
-      meta: "One short line beside the badge, such as when the release was published.",
+      meta: "One short line under the version: whether it is up to date, or when it was published.",
       name: 'The wordmark\'s accessible name: "Kaeso" unless the app has another.',
       tagline: "What the app is, in one line under the wordmark.",
       version:
-        "The running version alone, set as a figure. Leave it out until it is known: the name draws alone, and the version, badge, date and actions come in together under it.",
-      versionLabel: 'The quiet label over the version: "Version".',
+        "The running version alone, set as a figure. Leave it out until it is known: the name draws alone, and the version, its line, badge and actions come in together under it.",
+      versionLabel: 'What the figure is, for screen readers: "Version".',
     },
   },
   Announcement: {
