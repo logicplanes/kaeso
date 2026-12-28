@@ -63,6 +63,7 @@ interface BaseProps extends FieldWrapProps {
   recent?: readonly string[] | undefined;
   groupByProvider?: boolean | undefined;
   allLabel?: string | undefined;
+  noneLabel?: string | undefined;
   placeholder?: string | undefined;
   "aria-label"?: string | undefined;
   appearance?: keyof typeof KAESO_MODEL_PICKER_VARIANTS.appearance | undefined;
@@ -389,6 +390,7 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
     providers = NO_PROVIDERS,
     recent = NONE,
     groupByProvider,
+    noneLabel,
     placeholder,
     "aria-label": ariaLabel,
     appearance = "ghost",
@@ -514,10 +516,10 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
   }, [opened, only, allLabel, searching, recent, byValue, kept, showDeprecated, columns, nameOf, t, whole, inOrder, providers, provider, covering]);
   const groups = useMemo(() => (head.length ? [...head, ...listed] : listed), [head, listed]);
   const ticked = useMemo(() => {
-    if (!kept.size && !covering.size) return allLabel ? [ALL] : [];
+    if (!kept.size && !covering.size) return allLabel && !noneLabel ? [ALL] : [];
     const covered = covering.size ? options.filter((o) => covering.has(o.provider)).map((o) => o.value) : [];
     return [...[...covering].map((id) => WHOLE + id), ...kept, ...covered];
-  }, [covering, kept, options, allLabel]);
+  }, [covering, kept, options, allLabel, noneLabel]);
 
   const change = (next: ModelScope) => {
     if (props.wholeProviders) {
@@ -578,7 +580,7 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
   const chipped = !!props.multiple && !!fullWidth;
   const still = !!disabled || !!readOnly;
   const summary = () => {
-    if (!names.length) return allLabel;
+    if (!names.length) return noneLabel ?? allLabel;
     if (chipped) return <span className="sr-only">{names.join(", ")}</span>;
     if (names.length > 1)
       return (

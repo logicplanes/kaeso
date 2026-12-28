@@ -41,6 +41,24 @@ describe("ModelAccessSection", () => {
     expect(await within(sheet).findByText("None")).toBeInTheDocument();
   });
 
+  it("doesn't give every model to someone whose list lost its last one, unless every model is pressed", async () => {
+    on("PATCH", `${MEMBER}/models`, access({ all: true, models: [], effective: ["cm_sonnet", "cm_gpt"] }));
+    const { user, sheet } = await memberSheet(access({ all: false, models: [], effective: [] }));
+    await within(sheet).findByText("None");
+    await user.click(within(sheet).getByRole("button", { name: "Edit" }));
+    const picker = within(sheet).getByRole("button", { description: "Models" });
+    expect(picker).toHaveTextContent("No model");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(requests("PATCH", `${MEMBER}/models`)).toHaveLength(0);
+    await user.click(picker);
+    const all = await screen.findByRole("option", { name: "Every model in the catalogue" });
+    expect(all).toHaveAttribute("aria-selected", "false");
+    await user.click(all);
+    await user.keyboard("{Escape}");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests("PATCH", `${MEMBER}/models`).map((r) => r.body)).toEqual([{ all: true }]));
+  });
+
   it("narrows a member to chosen models", async () => {
     on("PATCH", `${MEMBER}/models`, access({ all: false, models: ["cm_gpt"], effective: ["cm_gpt"] }));
     const { user, sheet } = await memberSheet();

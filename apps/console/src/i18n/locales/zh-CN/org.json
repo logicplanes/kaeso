@@ -948,5 +948,6 @@
   "org.ownership.transferShort": "转让",
   "org.sso.copyClientId": "复制客户端 ID",
   "org.ssoGroups.projectsHint": "规则还可以授予项目中的角色。",
-  "org.networks.note": "适用于 API 密钥；不检查登录。"
+  "org.networks.note": "适用于 API 密钥；不检查登录。",
+  "org.group.noModel": "没有模型"
 }

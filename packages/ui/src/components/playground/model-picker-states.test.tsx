@@ -27,7 +27,17 @@ const chips = () =>
     .map((c) => c.textContent);
 const cross = (name: string) => screen.getByRole("button", { name: `Remove ${name}` });
 
-function Several({ initial = [], onChange, ...rest }: { initial?: string[]; onChange?: (v: string[]) => void; disabled?: boolean; readOnly?: boolean }) {
+function Several({
+  initial = [],
+  onChange,
+  ...rest
+}: {
+  initial?: string[];
+  onChange?: (v: string[]) => void;
+  disabled?: boolean;
+  readOnly?: boolean;
+  noneLabel?: string;
+}) {
   const [value, setValue] = useState(initial);
   return (
     <ModelPicker
@@ -201,5 +211,21 @@ describe("a picker that can't be used, or not yet", () => {
     expect(button).toHaveAttribute("aria-busy", "true");
     await userEvent.click(button);
     expect(await screen.findByRole("listbox")).toHaveTextContent("Loading…");
+  });
+});
+
+describe("a list that lost every model it named", () => {
+  it("says so, ticks nothing, and gives every model only by a press on it", async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<Several noneLabel="No model" onChange={onChange} />);
+    expect(field()).toHaveTextContent("No model");
+    await userEvent.click(field());
+    const all = await screen.findByRole("option", { name: "All models" });
+    expect(all).toHaveAttribute("aria-selected", "false");
+    await userEvent.click(all);
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    rerender(<Several onChange={onChange} />);
+    expect(field()).toHaveTextContent("All models");
+    expect(screen.getByRole("option", { name: "All models" })).toHaveAttribute("aria-selected", "true");
   });
 });

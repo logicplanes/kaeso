@@ -707,5 +707,7 @@
   "kaeso.createKey.notNarrowed": "Alle, ohne Limit",
   "kaeso.usage.failed": "Fehler",
   "kaeso.usage.rows": "{count, plural, one {# Zeile} other {# Zeilen}}",
-  "kaeso.usage.csvAll": "Alle Zeilen mit allen Spalten, auch denen, für die hier kein Platz ist"
+  "kaeso.usage.csvAll": "Alle Zeilen mit allen Spalten, auch denen, für die hier kein Platz ist",
+  "kaeso.modelAccess.chooseFirst": "Wählen Sie zuerst Modelle oder alle Modelle.",
+  "kaeso.createKey.noneLeft": "Der Inhaber darf keines der gewählten Modelle aufrufen; wählen Sie andere oder alle Modelle"
 }

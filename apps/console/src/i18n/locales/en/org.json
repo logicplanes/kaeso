@@ -75,6 +75,7 @@
   "org.group.id": "Group id",
   "org.group.lastSync": "Last sync",
   "org.group.modelsHint": "A model list limits only people the group alone makes members of a project; with several groups, their lists add up.",
+  "org.group.noModel": "No model",
   "org.group.noModels": "No model: the models it listed left the catalogue. Choose some here.",
   "org.group.nobody": "Nobody in it yet",
   "org.group.nobodyIdpHint": "People appear here once your identity provider puts them in it.",

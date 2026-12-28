@@ -707,5 +707,7 @@
   "kaeso.createKey.notNarrowed": "全部，无限额",
   "kaeso.usage.failed": "失败",
   "kaeso.usage.rows": "{count, plural, other {# 行}}",
-  "kaeso.usage.csvAll": "所有行和所有列，包括此处放不下的列"
+  "kaeso.usage.csvAll": "所有行和所有列，包括此处放不下的列",
+  "kaeso.modelAccess.chooseFirst": "请先选择模型，或选择所有模型。",
+  "kaeso.createKey.noneLeft": "其所有者无权调用所选的任何模型；请选择其他模型，或选择所有模型"
 }

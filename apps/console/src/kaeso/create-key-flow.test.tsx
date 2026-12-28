@@ -458,6 +458,37 @@ describe("CreateKeyDialog", () => {
     ]);
   });
 
+  it("doesn't turn a list of models into every model when the new owner may call none of them", async () => {
+    signedIn();
+    projectData({ accounts: [serviceAccount()], models: [sonnet, model()] });
+    on("GET", "orgs/:org/projects/:project/members/:user/models", access({ effective: ["cm_sonnet", "cm_gpt"] }));
+    on("GET", "orgs/:org/projects/:project/service-accounts/:account/models", access({ all: false, effective: ["cm_sonnet"], models: ["cm_sonnet"] }));
+    on("POST", "orgs/:org/projects/:project/service-accounts/:account/keys", createdKey({ name: "deploy" }));
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "deploy");
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "For" })).not.toBeDisabled());
+    await narrow(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: "Models" }));
+    await user.click(await screen.findByRole("option", { name: /GPT-5 mini/ }));
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("combobox", { name: "For" }));
+    await user.click(await screen.findByRole("option", { name: "Service account ci-deploy" }));
+    await narrow(user, dialog);
+
+    const picker = within(dialog).getByRole("button", { name: "Models" });
+    await waitFor(() => expect(picker).toHaveTextContent("No model"));
+    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+    expect(requests("POST", "orgs/:org/projects/:project/service-accounts/:account/keys")).toHaveLength(0);
+    await user.click(picker);
+    const all = await screen.findByRole("option", { name: "All models" });
+    expect(all).toHaveAttribute("aria-selected", "false");
+    await user.click(all);
+    await user.keyboard("{Escape}");
+    expect(picker).toHaveTextContent("All models");
+    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+    await screen.findByRole("dialog", { name: "Key created" });
+  });
+
   it("drops a limit that was added by mistake", async () => {
     signedIn();
     projectData();

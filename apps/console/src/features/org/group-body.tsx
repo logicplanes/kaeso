@@ -364,6 +364,7 @@ function GroupModels({
         fullWidth
         disabled={disabled}
         allLabel={t("org.group.everyModel", "Every model in the catalogue")}
+        noneLabel={none ? t("org.group.noModel", "No model") : undefined}
         options={keepChosen(options, value)}
         providers={providers}
         value={value}

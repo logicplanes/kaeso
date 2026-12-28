@@ -407,9 +407,16 @@ describe("organization groups", () => {
     on("GET", "orgs/:org/projects", paged([project()]));
     on("GET", "orgs/:org/projects/:project/models", paged([catalogueModel()]));
     on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: { role: null, projects: [{ project: PROJECT, role: "developer", models: [] }] } }));
-    await renderApp(`${PATH}&group=grp_scim`);
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
     const sheet = await screen.findByRole("dialog", { name: "Engineering" });
     expect(await within(sheet).findByText("No model: the models it listed left the catalogue. Choose some here.")).toBeInTheDocument();
+    const picker = within(sheet).getByRole("button", { description: "Models in project 1" });
+    expect(picker).toHaveTextContent("No model");
+    await user.click(picker);
+    const every = await screen.findByRole("option", { name: "Every model in the catalogue" });
+    expect(every).toHaveAttribute("aria-selected", "false");
+    await user.click(every);
+    expect(picker).toHaveTextContent("Every model in the catalogue");
   });
 
   it("moves a project's grant to another project and takes the organization role away", async () => {

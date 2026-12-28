@@ -948,5 +948,6 @@
   "org.ownership.transferShort": "Übertragen",
   "org.sso.copyClientId": "Client-ID kopieren",
   "org.ssoGroups.projectsHint": "Eine Regel kann auch Rollen in Projekten vergeben.",
-  "org.networks.note": "Für API-Schlüssel; Anmeldungen werden nicht geprüft."
+  "org.networks.note": "Für API-Schlüssel; Anmeldungen werden nicht geprüft.",
+  "org.group.noModel": "Kein Modell"
 }
