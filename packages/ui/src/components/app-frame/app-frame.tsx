@@ -27,6 +27,7 @@ import { moveFocus } from "../../utils/move-focus.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { PageHeader } from "../page-header/page-header.js";
 import type { FrameBandProps } from "./frame-band.js";
+import { useKeptRow } from "./kept-row.js";
 import { createTops, FrameCtx, useAppFrame, useWide } from "./frame-context.js";
 
 export const KAESO_APP_FRAME_VARIANTS = {
@@ -575,6 +576,7 @@ export const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFr
   useLayoutEffect(() => (slot.current ? tops.body(slot.current) : undefined), [tops, wide]);
   const own = useRef<HTMLDivElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
+  useKeptRow(own);
   useEffect(() => {
     const el = own.current;
     if (!el) return;

@@ -193,12 +193,21 @@ test.describe("turning a tablet, across 1024 and 640px and back", () => {
     await tab.context().close();
   });
 
-  test("keeps a list where it was scrolled to", async ({ browser, answers }) => {
+  test("keeps a list on the row it was scrolled to", async ({ browser, answers }) => {
     const tab = await open(browser, answers, `${project}/keys`, TABLET);
     await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
     const body = pageBody(tab);
     await body.evaluate((el) => ((el as unknown as { scrollTop: number }).scrollTop = 900));
-    await turn(tab, async (at) => expect(await number(body, "scrollTop"), at).toBeGreaterThan(600));
+    const atTop = () =>
+      tab.evaluate<string>(`(() => {
+        const body = [...document.querySelectorAll("main [data-frame-body]")].find((el) => el.offsetParent);
+        const top = body.getBoundingClientRect().top;
+        return [...body.querySelectorAll("[data-row]")].find((row) => row.getBoundingClientRect().bottom > top + 1)?.dataset.index;
+      })()`);
+    const row = await atTop();
+    expect(Number(row)).toBeGreaterThan(10);
+    await turn(tab, async (at) => expect.poll(atTop, { message: `the row at the top ${at}` }).toBe(row));
+    expect(await number(body, "scrollTop")).toBe(900);
     await tab.context().close();
   });
 });
