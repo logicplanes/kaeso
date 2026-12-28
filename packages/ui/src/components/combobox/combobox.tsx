@@ -8,7 +8,7 @@ import { warnStylingClassName } from "../../utils/dev.js";
 import { useFieldControl, type FieldWrapProps } from "../field/use-field-control.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
-import { END_BUTTON, INPUT_ICON_SIZE, KAESO_INPUT_GROUP_VARIANTS, type InputSize } from "../input/sizes.js";
+import { END_BUTTON, FIELD_LG, FIELD_MD, FIELD_SM, FIELD_XL, INPUT_ICON_SIZE, type InputSize } from "../input/sizes.js";
 import { CHIP_FIELD, CHIP_ROWS, chipClass, chipCross } from "../input/chip.js";
 import { MENU_ICON, MENU_ITEM, MENU_POPUP } from "../menu/styles.js";
 import { Spinner, useDelayedLoading } from "../loader/loader.js";
@@ -26,19 +26,19 @@ import { useUiText } from "../../i18n/context.js";
 export const KAESO_COMBOBOX_VARIANTS = {
   size: {
     sm: {
-      classes: KAESO_INPUT_GROUP_VARIANTS.size.sm.classes,
+      classes: FIELD_SM,
       description: "32px",
     },
     md: {
-      classes: KAESO_INPUT_GROUP_VARIANTS.size.md.classes,
+      classes: FIELD_MD,
       description: "36px (default)",
     },
     lg: {
-      classes: KAESO_INPUT_GROUP_VARIANTS.size.lg.classes,
+      classes: FIELD_LG,
       description: "40px: for older code only",
     },
     xl: {
-      classes: KAESO_INPUT_GROUP_VARIANTS.size.xl.classes,
+      classes: FIELD_XL,
       description: "48px",
     },
   },

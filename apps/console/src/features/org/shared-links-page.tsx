@@ -5,7 +5,7 @@ import type { SharedLinkView } from "~/api/generated/types";
 import { securityQuery } from "~/api/queries/orgs";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { sharedLinksQuery } from "~/api/queries/shared-links";
-import { useOrgRights } from "~/auth/session";
+import { useOrgRights, useSession } from "~/auth/session";
 import { fullDayLabel } from "~/format/period";
 import { t } from "~/i18n";
 import { audienceLabel, endLabel, openedLabel, useLinkActions } from "~/kaeso/share-links";
@@ -45,6 +45,7 @@ function periodLabel(l: SharedLinkView): string | null {
 const has = (text: string, q: string) => text.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase());
 
 export function SharedLinksPage({ org }: { org: string }) {
+  const { demo } = useSession();
   const rights = useOrgRights(org);
   const links = useQuery({ ...sharedLinksQuery(org), enabled: rights.has("usage.share") });
   const policy = useQuery({ ...securityQuery(org), enabled: rights.has("usage.share") }).data?.shared_links;
@@ -120,7 +121,7 @@ export function SharedLinksPage({ org }: { org: string }) {
           density="comfortable"
           aria-label={t("org.shared.title", "Shared links")}
           {...(groups.length ? { groups } : { items: [] })}
-          onOpen={(row) => setChanging(all.find((l) => l.id === row.id))}
+          {...(demo ? {} : { onOpen: (row) => setChanging(all.find((l) => l.id === row.id)) })}
           loading={links.isPending}
           ghost={!links.isError && { meta: 1 }}
           empty={

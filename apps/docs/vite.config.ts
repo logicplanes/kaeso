@@ -210,8 +210,6 @@ export default defineConfig({
     manifest: true,
     modulePreload: { polyfill: false },
     rolldownOptions: {
-      // The library reads its tables of classes while it loads; that does nothing, so what nobody uses of them goes.
-      treeshake: { propertyReadSideEffects: false },
       output: {
         chunkFileNames: (chunk) => (chunk.isDynamicEntry || chunk.name === "framework" ? "assets/[name]-[hash:7].js" : "assets/[hash:7].js"),
         codeSplitting: {

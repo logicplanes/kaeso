@@ -5,6 +5,7 @@ import { api, data } from "~/api/client";
 import type { SharedLinkView } from "~/api/generated/types";
 import { sharedLinksKey } from "~/api/queries/shared-links";
 import { useApiMutation } from "~/auth/mutation";
+import { useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { toast } from "~/shell/toast";
@@ -34,6 +35,7 @@ export function useLinkActions(
   onChange: (link: SharedLinkView) => void,
   onAddress?: (link: SharedLinkView, url: string | null) => void,
 ): { of: (link: SharedLinkView, compact?: boolean) => ReactNode; dialogs: ReactNode } {
+  const { demo } = useSession();
   const [copied, say] = useCopied();
   const [renewing, setRenewing] = useState<SharedLinkView | null>(null);
   const [revoking, setRevoking] = useState<SharedLinkView | null>(null);
@@ -47,57 +49,59 @@ export function useLinkActions(
       () => undefined,
     );
   return {
-    of: (link, compact) => (
-      <span className="flex items-center gap-4">
-        {link.can_copy && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={copied === link.id ? icons.check : icons.copy}
-            aria-label={
-              copied === link.id ? t("kaeso.share.linkCopied", "Link copied") : t("kaeso.share.copyNamed", "Copy the link {title}", { title: link.title })
-            }
-            onClick={() => void press(link)}
-          />
-        )}
-        {!link.can_copy && (
-          <Tooltip content={t("kaeso.share.notKept", "From before Kaeso kept addresses; a new one can be copied again")}>
-            {compact ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={icons.refresh}
-                tooltip={false}
-                aria-label={t("kaeso.share.renewNamed", "New address for {title}", { title: link.title })}
-                onClick={() => setRenewing(link)}
-              />
-            ) : (
-              <Button size="sm" variant="quiet" onClick={() => setRenewing(link)}>
-                {t("kaeso.share.renew", "New address")}
-              </Button>
-            )}
-          </Tooltip>
-        )}
-        <Menu>
-          <Menu.Trigger>
-            <Button size="sm" variant="ghost" icon={icons.more} aria-label={t("kaeso.share.actions", "Actions for {title}", { title: link.title })} />
-          </Menu.Trigger>
-          <Menu.Content align="end">
-            <Menu.Item icon={icons.edit} onClick={() => onChange(link)}>
-              {t("kaeso.share.edit", "Change")}
-            </Menu.Item>
-            {link.can_copy && (
-              <Menu.Item icon={icons.refresh} onClick={() => setRenewing(link)}>
-                {t("kaeso.share.renew", "New address")}
+    // A read-only demo refuses each of them.
+    of: (link, compact) =>
+      !demo && (
+        <span className="flex items-center gap-4">
+          {link.can_copy && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={copied === link.id ? icons.check : icons.copy}
+              aria-label={
+                copied === link.id ? t("kaeso.share.linkCopied", "Link copied") : t("kaeso.share.copyNamed", "Copy the link {title}", { title: link.title })
+              }
+              onClick={() => void press(link)}
+            />
+          )}
+          {!link.can_copy && (
+            <Tooltip content={t("kaeso.share.notKept", "From before Kaeso kept addresses; a new one can be copied again")}>
+              {compact ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={icons.refresh}
+                  tooltip={false}
+                  aria-label={t("kaeso.share.renewNamed", "New address for {title}", { title: link.title })}
+                  onClick={() => setRenewing(link)}
+                />
+              ) : (
+                <Button size="sm" variant="quiet" onClick={() => setRenewing(link)}>
+                  {t("kaeso.share.renew", "New address")}
+                </Button>
+              )}
+            </Tooltip>
+          )}
+          <Menu>
+            <Menu.Trigger>
+              <Button size="sm" variant="ghost" icon={icons.more} aria-label={t("kaeso.share.actions", "Actions for {title}", { title: link.title })} />
+            </Menu.Trigger>
+            <Menu.Content align="end">
+              <Menu.Item icon={icons.edit} onClick={() => onChange(link)}>
+                {t("kaeso.share.edit", "Change")}
               </Menu.Item>
-            )}
-            <Menu.Item icon={icons.blocked} variant="danger" onClick={() => setRevoking(link)}>
-              {t("kaeso.share.revoke", "Revoke")}
-            </Menu.Item>
-          </Menu.Content>
-        </Menu>
-      </span>
-    ),
+              {link.can_copy && (
+                <Menu.Item icon={icons.refresh} onClick={() => setRenewing(link)}>
+                  {t("kaeso.share.renew", "New address")}
+                </Menu.Item>
+              )}
+              <Menu.Item icon={icons.blocked} variant="danger" onClick={() => setRevoking(link)}>
+                {t("kaeso.share.revoke", "Revoke")}
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>
+        </span>
+      ),
     dialogs: (
       <>
         <DialogScope open={!!renewing}>{renewing && <Renew org={org} link={renewing} onAddress={onAddress} onClose={() => setRenewing(null)} />}</DialogScope>

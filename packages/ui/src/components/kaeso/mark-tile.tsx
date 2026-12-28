@@ -6,12 +6,18 @@ import { Tooltip } from "../tooltip/tooltip.js";
 import { BrandPicture, tileFor, type BrandMark } from "./brand-mark.js";
 import type { ProviderMark } from "./provider-marks.js";
 
+// By name, as a table that reads another table's classes keeps both in every bundle, used or not.
+export const TILE_SM = "size-16 rounded-cell";
+export const TILE_MD = "size-20 rounded-avatar";
+export const TILE_LG = "size-28 rounded-org";
+export const TILE_XL = "size-40 rounded-textarea";
+
 export const MARK_TILE = {
-  sm: { px: 16, classes: "size-16 rounded-cell", icon: "size-10" },
-  md: { px: 20, classes: "size-20 rounded-avatar", icon: "size-12" },
-  lg: { px: 28, classes: "size-28 rounded-org", icon: "size-16" },
-  xl: { px: 40, classes: "size-40 rounded-textarea", icon: "size-24" },
-  page: { px: 40, classes: "size-40 rounded-textarea", icon: "size-24" },
+  sm: { px: 16, classes: TILE_SM, icon: "size-10" },
+  md: { px: 20, classes: TILE_MD, icon: "size-12" },
+  lg: { px: 28, classes: TILE_LG, icon: "size-16" },
+  xl: { px: 40, classes: TILE_XL, icon: "size-24" },
+  page: { px: 40, classes: TILE_XL, icon: "size-24" },
 } as const;
 
 export interface MarkTileProps {

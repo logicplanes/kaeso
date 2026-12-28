@@ -759,7 +759,15 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                   }}
                   footer={
                     !hasFirstColumns(columns) && (
-                      <Button size="sm" aria-label={t("logs.resetColumns", "Reset the columns")} onClick={() => setColumns(firstColumns())}>
+                      <Button
+                        size="sm"
+                        aria-label={t("logs.resetColumns", "Reset the columns")}
+                        onClick={(e) => {
+                          // The button goes with what it did; the keyboard stays in the options.
+                          e.currentTarget.closest<HTMLElement>("[role=dialog]")?.focus();
+                          setColumns(firstColumns());
+                        }}
+                      >
                         {t("logs.reset", "Reset")}
                       </Button>
                     )
