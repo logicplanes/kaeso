@@ -1872,3 +1872,61 @@ describe("what leaves and what stays", () => {
     expect(screen.getByRole("heading", { name: "What should it limit?" })).toHaveClass("text-title-sm");
   });
 });
+
+describe("a dialog under another one", () => {
+  function SignInOver() {
+    const [over, setOver] = useState(false);
+    const [renders, setRenders] = useState(0);
+    return (
+      <>
+        <Dialog open title="Create key">
+          <input aria-label="Name" />
+          <span>{renders}</span>
+        </Dialog>
+        <Dialog open={over} onOpenChange={setOver} title="Sign in again">
+          <input aria-label="Password" type="password" />
+        </Dialog>
+        <button type="button" data-testid="ask" onClick={() => setOver(true)} />
+        <button type="button" data-testid="again" onClick={() => setRenders((n) => n + 1)} />
+      </>
+    );
+  }
+  // Pressed by a script: the pointer never leaves the dialog, as when an answer from the server draws the lower one again.
+  const press = (id: string) => act(() => screen.getByTestId(id).click());
+
+  it("leaves the focus above when it draws again, also while nothing has it, so a password never lands in it", async () => {
+    render(<SignInOver />);
+    await frames();
+    expect(screen.getByLabelText("Name")).toHaveFocus();
+    press("ask");
+    await frames();
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveFocus();
+    press("again");
+    await frames();
+    expect(password).toHaveFocus();
+    act(() => password.blur());
+    press("again");
+    await frames();
+    expect(screen.getByLabelText("Name")).not.toHaveFocus();
+  });
+
+  it("isn't saved by Enter in a layer that was opened from it", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <Dialog open title="Add key" onSubmit={onSubmit} submitLabel="Add">
+        <Combobox
+          label="Owner"
+          options={[
+            { value: "ada", label: "Ada" },
+            { value: "lin", label: "Lin" },
+          ]}
+        />
+      </Dialog>,
+    );
+    await frames();
+    await userEvent.type(screen.getByRole("combobox", { name: "Owner" }), "li");
+    await userEvent.keyboard("{ArrowDown}{Control>}{Enter}{/Control}");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

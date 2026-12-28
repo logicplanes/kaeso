@@ -119,4 +119,23 @@ describe("TimeInput", () => {
     );
     expect(screen.getAllByRole("textbox", { name: /Reset at|Hours/ })[0]).toBeInTheDocument();
   });
+
+  it("takes an hour of one digit with Enter instead of leaving the form the old one", async () => {
+    const onChange = vi.fn();
+    const onForm = vi.fn();
+    render(
+      <div onKeyDown={(e) => e.key === "Enter" && onForm()} role="presentation">
+        <TimeInput defaultValue="09:30" onValueChange={onChange} />
+      </div>,
+    );
+    const hours = screen.getByRole("textbox", { name: "Hours" });
+    await userEvent.type(hours, "1{Enter}", { initialSelectionStart: 0, initialSelectionEnd: 2 });
+    expect(onChange).toHaveBeenLastCalledWith("01:30");
+    expect(onForm).not.toHaveBeenCalled();
+    await userEvent.type(hours, "{Backspace}{Backspace}{Enter}");
+    expect(hours).toHaveValue("01");
+    expect(onForm).not.toHaveBeenCalled();
+    await userEvent.type(hours, "{Enter}");
+    expect(onForm).toHaveBeenCalledOnce();
+  });
 });

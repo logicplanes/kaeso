@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { TagInput } from "./tag-input.js";
+import { Dialog } from "../dialog/dialog.js";
 
 describe("TagInput", () => {
   it("reports the text typed before it becomes a tag, and an empty draft once it does", async () => {
@@ -134,7 +135,8 @@ describe("TagInput", () => {
     expect(field().selectionStart).toBe(11);
     expect(screen.getByText("lin@example is not an email")).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(onChange).toHaveBeenLastCalledWith(["ada@example.com", "lin@example", "sam@example.com"]);
+    expect(onChange, "it never left the value").not.toHaveBeenCalled();
+    expect(names()).toEqual(["ada@example.com", "lin@example", "sam@example.com"]);
     expect(field()).toHaveValue("");
     await user.click(screen.getByRole("button", { name: "Change lin@example" }));
     await user.keyboard(".com");
@@ -262,5 +264,55 @@ describe("TagInput", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByRole("button")).toBeNull();
     expect(document.querySelector('input[type="hidden"]')).toBeDisabled();
+  });
+
+  describe("a tag that is being changed", () => {
+    function Limit({ onSave }: { onSave: (alerts: string[]) => void }) {
+      const [alerts, setAlerts] = useState(["50", "80", "100"]);
+      return (
+        <Dialog open title="Edit limit" onSubmit={() => onSave(alerts)} submitLabel="Save">
+          <TagInput aria-label="Alert at" value={alerts} onValueChange={setAlerts} />
+        </Dialog>
+      );
+    }
+
+    it("stays in the value until another takes its place in one step, so nothing saved meanwhile loses it", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const { container } = render(<TagInput aria-label="Emails" name="alerts" defaultValue={["50", "80", "100"]} onValueChange={onChange} />);
+      const saved = () => container.querySelector<HTMLInputElement>('input[name="alerts"]')?.value;
+      await user.click(screen.getByRole("button", { name: "Change 80" }));
+      await user.clear(field());
+      await user.keyboard("9");
+      expect(onChange).not.toHaveBeenCalled();
+      expect(saved()).toBe("50,80,100");
+      await user.keyboard("0{Enter}");
+      expect(onChange.mock.calls).toEqual([[["50", "90", "100"]]]);
+      expect(saved()).toBe("50,90,100");
+    });
+
+    it("keeps another one that is removed meanwhile out, and itself in", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<TagInput aria-label="Emails" defaultValue={["50", "80", "100"]} onValueChange={onChange} />);
+      await user.click(screen.getByRole("button", { name: "Change 80" }));
+      await user.click(screen.getByRole("button", { name: "Remove 50" }));
+      expect(onChange).toHaveBeenLastCalledWith(["80", "100"]);
+      await user.keyboard("{Escape}");
+      expect(names()).toEqual(["80", "100"]);
+    });
+
+    it.each(["Meta", "Control"])("takes %s and Enter itself, so the form is saved with the new one by the next press", async (key) => {
+      const user = userEvent.setup();
+      const onSave = vi.fn();
+      render(<Limit onSave={onSave} />);
+      await user.click(await screen.findByRole("button", { name: "Change 80" }));
+      const input = screen.getByRole("textbox", { name: "Alert at" });
+      await user.clear(input);
+      await user.keyboard(`90{${key}>}{Enter}{/${key}}`);
+      expect(onSave).not.toHaveBeenCalled();
+      await user.keyboard(`{${key}>}{Enter}{/${key}}`);
+      expect(onSave).toHaveBeenCalledExactlyOnceWith(["50", "90", "100"]);
+    });
   });
 });

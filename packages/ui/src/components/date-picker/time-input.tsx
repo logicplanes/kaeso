@@ -74,6 +74,15 @@ export const TimeInput = forwardRef<HTMLDivElement, TimeInputProps>(function Tim
       if (part === "h" && e.key === "ArrowRight" && to === text.length) return go(minutes.current);
       if (part === "m" && (e.key === "ArrowLeft" ? from === 0 : e.key === "Backspace" && !text)) return go(hours.current);
       if (readOnly) return;
+      const waits = pending.current[part];
+      if (e.key === "Enter" && waits !== undefined) {
+        // One digit still waits for its second: Enter takes it, and the next one is the form's.
+        e.preventDefault();
+        e.stopPropagation();
+        if (waits) commit(part, waits);
+        else setDraft({ ...pending.current, [part]: undefined });
+        return;
+      }
       const d = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0;
       if (d) {
         e.preventDefault();

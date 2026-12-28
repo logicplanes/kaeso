@@ -16,6 +16,7 @@ import {
   type ReactElement,
   type ReactNode,
   type Ref,
+  type SyntheticEvent,
 } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
@@ -77,9 +78,9 @@ function keepFocusOnBackdrop(e: MouseEvent<HTMLElement>) {
   if (e.target === e.currentTarget) e.preventDefault();
 }
 
-/** Where a dialog put the focus itself, until somebody presses or types: what loads meanwhile may be what they came for. */
-let placed: Element | null = null;
-const leaveFocus = () => void (placed = null);
+/** Where each dialog put the focus itself, until somebody presses or types in it: what loads meanwhile may be what they came for. */
+const placed = new WeakMap<Element, Element>();
+const leaveFocus = (e: SyntheticEvent) => void placed.delete(e.currentTarget);
 
 /** Keeps the focus in an open dialog when the control that had it goes, and takes it along when its first field arrives late. */
 function useKeepFocus(box: HTMLElement | null, inline: boolean | undefined) {
@@ -87,13 +88,15 @@ function useKeepFocus(box: HTMLElement | null, inline: boolean | undefined) {
   useEffect(() => {
     const active = document.activeElement;
     const lost = !active || active === document.body;
+    const frame = box?.querySelector<HTMLElement>("[data-dialog-frame]");
     // One that takes another's place waits for its own turn: the focus the other gives back comes after its first renders.
-    if (inline || !box || (lost ? !had.current : active !== placed) || box.matches("[data-ending-style], [data-closed]")) return;
-    const frame = box.querySelector<HTMLElement>("[data-dialog-frame]");
-    const first = frame && initialDialogControl(frame);
+    if (inline || !box || !frame || (lost ? !had.current : active !== placed.get(frame)) || box.matches("[data-ending-style], [data-closed]")) return;
+    // Under another dialog it leaves the focus alone: what somebody types, their password maybe, belongs to the one above.
+    if (box.closest('[inert], [aria-hidden="true"]')) return;
+    const first = initialDialogControl(frame);
     if (!first || first === active) return;
     moveFocus(first, { preventScroll: true });
-    if (!lost) placed = first;
+    if (!lost) placed.set(frame, first);
   });
   return () => void (had.current = true);
 }
@@ -220,7 +223,8 @@ function DialogFrame({
             onKeyDown={(e: KeyboardEvent) => {
               // A key held down answers one question, not the next ones too.
               if (e.key === "Enter" && e.repeat && !(e.target as HTMLElement).matches("textarea, [contenteditable]")) return e.preventDefault();
-              if (onSubmit && !busy && submitsOnEnter(e)) {
+              // A list or a calendar opened from it stands outside it: its keys are its own.
+              if (onSubmit && !busy && e.currentTarget.contains(e.target as Node) && submitsOnEnter(e)) {
                 e.preventDefault();
                 if (!refuse()) onSubmit();
               }
@@ -329,7 +333,7 @@ function focusFirstControl(): boolean {
   // Its content took the focus itself; Base UI's default, the first button, would take it away again.
   if (open?.contains(document.activeElement)) return false;
   moveFocus(first, { preventScroll: true });
-  placed = first;
+  if (frame) placed.set(frame, first);
   return false;
 }
 

@@ -135,8 +135,8 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
   const t = useUiText();
   const [inner, setInner] = useState<string[]>(defaultValue);
   const [draft, setDraftState] = useState("");
-  /** The tag that is being changed: what it was, and the place and the room its text has meanwhile. */
-  const [changing, setChanging] = useState<{ was: string; at: number; width: number } | null>(null);
+  /** The tag that is being changed: what it was, the place and the room its text has meanwhile, and whether another has taken its place. */
+  const [changing, setChanging] = useState<{ was: string; at: number; width: number; replaced?: boolean | undefined } | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
   const [status, setStatus] = useState("");
   const frame = useRef<HTMLDivElement>(null);
@@ -145,7 +145,10 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
   const finger = useRef(false);
   const caret = useRef<number | null>(null);
 
-  const tags = value ?? inner;
+  // What the form has: a tag being changed stays in it until another takes its place, so nothing saved meanwhile loses it.
+  const held = value ?? inner;
+  const holding = !!changing && !changing.replaced && held.includes(changing.was);
+  const tags = holding ? held.filter((tag) => tag !== changing.was) : held;
   const at = Math.min(changing?.at ?? tags.length, tags.length);
   const check = (tag: string) => validate?.(tag) ?? true;
   const messages = tags.map(check);
@@ -173,6 +176,7 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
   });
 
   const set = (next: string[]) => {
+    if (next.length === held.length && next.every((tag, i) => tag === held[i])) return;
     if (value === undefined) setInner(next);
     onValueChange?.(next);
   };
@@ -192,8 +196,8 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
   };
   const add = (raw: string, rest = "") => {
     const { all, fresh, next } = withText(raw);
-    if (fresh.length) set(next);
-    setChanging(rest && changing ? { ...changing, at: at + fresh.length } : null);
+    set(next);
+    setChanging(rest && changing ? { ...changing, at: at + fresh.length, replaced: true } : null);
     setDraft(rest);
     if (changing && all.join() === changing.was) setStatus("");
     else if (fresh.length) setStatus(t("tagInput.added", "{count, plural, one {Added {tag}} other {Added #}}", { count: fresh.length, tag: fresh[0] ?? "" }));
@@ -211,7 +215,7 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
   const remove = (index: number) => {
     const tag = tags[index];
     if (tag === undefined) return;
-    set(tags.filter((_, i) => i !== index));
+    set(held.filter((other) => other !== tag));
     if (changing && index < at) setChanging({ ...changing, at: at - 1 });
     setArmed(null);
     setStatus(t("tagInput.removed", "Removed {tag}", { tag }));
@@ -226,7 +230,7 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
     const was = tags[index];
     if (was === undefined) return;
     const { next } = withText(draft);
-    set(next.filter((tag) => tag !== was));
+    set(next);
     setChanging({ was, at: next.indexOf(was), width: frame.current?.children[index]?.clientWidth ?? 0 });
     setArmed(null);
     setDraft(was);
@@ -236,7 +240,7 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
   };
   const takeBack = () => {
     if (!changing) return;
-    set([...tags.slice(0, at), changing.was, ...tags.slice(at)]);
+    if (!holding && !tags.includes(changing.was)) set([...tags.slice(0, at), changing.was, ...tags.slice(at)]);
     setChanging(null);
     setDraft("");
     setStatus("");
@@ -249,6 +253,8 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
     const atStart = e.currentTarget.selectionStart === 0 && e.currentTarget.selectionEnd === 0;
     // Held down, Backspace empties the text and stops there.
     if (e.repeat && ((armed !== null && erases) || (e.key === "Backspace" && atStart))) return e.preventDefault();
+    // Enter with something to take is the field's own, also with Cmd or Ctrl: the form would save what stood here before it.
+    if (e.key === "Enter" && (armed !== null || draft.trim() || changing)) e.stopPropagation();
     if (armed !== null && e.key === "Enter") edit(armed);
     else if (armed !== null && erases) remove(armed);
     else if (e.key === "Enter" && (draft.trim() || changing)) add(draft);
@@ -337,7 +343,7 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
             {...(reason ? { "aria-disabled": true } : {})}
             disabled={!!disabled && !reason}
             readOnly={readOnly && !disabled}
-            required={required && tags.length === 0}
+            required={required && held.length === 0}
             {...(required ? { "aria-required": true } : {})}
             value={draft}
             placeholder={beside ? undefined : placeholder}
@@ -369,7 +375,7 @@ export const TagInput = forwardRef<HTMLInputElement, TagInputProps>(function Tag
           />
         </Tooltip>
       </span>
-      {name && <input type="hidden" name={name} value={tags.join(",")} {...(disabled ? { disabled: true } : {})} />}
+      {name && <input type="hidden" name={name} value={held.join(",")} {...(disabled ? { disabled: true } : {})} />}
       {holds.node}
       <span role="status" className="sr-only">
         {status}

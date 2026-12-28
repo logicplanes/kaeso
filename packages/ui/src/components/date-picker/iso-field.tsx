@@ -67,6 +67,8 @@ export function IsoField({
         onKeyDown={(e) => {
           if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
           e.preventDefault();
+          // The form under it would be saved without this day.
+          e.stopPropagation();
           if (commit()) onEnter();
         }}
       />

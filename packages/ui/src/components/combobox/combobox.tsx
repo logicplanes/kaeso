@@ -322,6 +322,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
         onKeyDown={(e: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler?: (() => void) | undefined }) => {
           // Base UI empties a closed field with Escape, which here gives up the search and never the choice.
           if (e.key === "Escape" && !open) e.preventBaseUIHandler?.();
+          // Enter takes the row it stands on, also with Cmd or Ctrl; the form would save what was chosen before it.
+          if (e.key === "Enter" && open && (e.currentTarget.getAttribute("aria-activedescendant") || (typed && !freeText))) e.stopPropagation();
           if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) replaceChosen();
         }}
         onPaste={() => replaceChosen()}
