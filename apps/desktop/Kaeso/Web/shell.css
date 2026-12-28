@@ -309,8 +309,18 @@
       /* Also while it slides, and over the page, it ends where the card does. */
       clip-path: inset(0 -100vw 0 0 round var(--shell-corner) 0 0 var(--shell-corner));
       &:not([data-panel-over]) > div {
+        position: relative;
         border-radius: 0;
-        box-shadow: inset -1px 0 0 var(--k-line);
+        box-shadow: none;
+        /* Over the pages, not under them: another area's pages come with a ground of their own. */
+        &::after {
+          content: "";
+          position: absolute;
+          inset: 0 0 0 auto;
+          width: 1px;
+          background-color: var(--k-line);
+          pointer-events: none;
+        }
       }
       &[data-panel-over] > div {
         border-start-start-radius: var(--shell-corner);
