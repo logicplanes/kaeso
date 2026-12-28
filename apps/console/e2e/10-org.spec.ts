@@ -270,13 +270,13 @@ test("custom providers: one is detected from its base URL and key, added with th
   const listed = dialog.getByRole("grid", { name: "Models Research vLLM lists" }).getByRole("gridcell").first();
   const model = ((await listed.textContent()) ?? "").trim();
   await listed.click();
-  const values = page.getByRole("dialog", { name: "Add a model from Research vLLM" });
+  const values = dialog.getByRole("region", { name: "Add a model from Research vLLM" });
   await expect(values.getByText(`Kaeso filled in what Research vLLM and KPMR say about ${model}; check it and set its prices.`)).toBeVisible();
   await expect(values.getByRole("spinbutton", { name: "Context" })).not.toHaveValue("");
   await expect(values.getByRole("spinbutton", { name: "Input price" })).toHaveValue("");
   await values.getByRole("spinbutton", { name: "Input price" }).fill("0.1");
   await values.getByRole("spinbutton", { name: "Output price" }).fill("0.2");
-  await values.getByRole("button", { name: "Add model" }).click();
+  await dialog.getByRole("button", { name: "Add model", exact: true }).click();
   await expect(toastText(page, `Added ${model}`)).toBeVisible();
 
   await page.goto(`/orgs/${org}/providers?tab=custom`);
