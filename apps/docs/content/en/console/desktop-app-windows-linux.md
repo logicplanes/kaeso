@@ -1,7 +1,7 @@
 ---
 title: Kaeso app for Windows and Linux
 nav: App for Windows and Linux
-description: Use the console in a window of its own on Windows or Linux, switch between your Kaeso installs, and sign in through your browser.
+description: Run Kaeso on your Windows or Linux computer without a terminal, and use the console of every install in a window of its own.
 order: 27
 ---
 
@@ -10,7 +10,7 @@ The Kaeso app for Windows and Linux shows the console of every install you use i
 ## Before you begin
 
 - A PC with Windows 10 or later on a 64-bit Intel or AMD processor, or a Linux desktop with GTK 3 and WebKitGTK 4.1, such as Ubuntu 22.04, Debian 12 or Fedora 38 or later, on x86_64 or aarch64.
-- The address of a Kaeso install, such as `kaeso.example.com`. Without one, try the demo.
+- The address of a Kaeso install, such as `kaeso.example.com`. Without one, the app [sets one up on this computer](#run-kaeso-on-this-computer), or opens the demo.
 
 ## Install the app
 
@@ -50,6 +50,37 @@ pnpm --filter kaeso-desktop app build
 
 The packages are in `apps/desktop-windows-linux/src-tauri/target/release/bundle`. An app you built yourself never checks for updates, so build each new release the same way.
 
+## Run Kaeso on this computer
+
+Without an install of your own, the app sets one up on this computer. It runs in Docker, and its data stays on this computer. It needs 4 GB of memory and 5 GB of free disk for Docker.
+
+1. Choose **Run Kaeso on this PC** on Windows or **Run Kaeso on this computer** on Linux. Later, **New Kaeso on this PC…** or **New Kaeso on this computer…** under the list of instances sets up another one.
+2. Choose **Set up**. Name and port have good defaults; **Options** changes them.
+3. Watch the steps, or do something else in the meantime. The app shows how much is downloaded, and its button on the taskbar or in the dock shows it too. A notification comes when Kaeso is ready and the app isn't in front.
+4. Create your account on the page that opens.
+
+**Docker** runs Kaeso and its databases. When it is missing, the app names the ways to get it, Docker Desktop on Windows and Docker Engine or Docker Desktop on Linux, and goes on by itself once it is there. When Docker is stopped, the app starts it. Docker Desktop may ask you to accept its terms or to restart the PC; answer it in its own window. On Linux, your system may ask for your password.
+
+**Cancel** stops the set-up. What was downloaded stays, and **Set up** goes on from there. If you close the app meanwhile, it asks first. Stopping, restarting and deleting always run to their end, so the app may take a moment longer to close.
+
+### Look after an install on this computer
+
+The list of instances shows what each install does: **Running**, **Stopped** or **Running, update available**. Opening a stopped one starts it, and Docker with it. Its **…** menu, and the **Instance** menu while it is in front, have:
+
+| Choose | To |
+| --- | --- |
+| **Stop**, **Start** and **Restart** | Take it down and bring it up again. Its data stays |
+| **Update to X.Y.Z** | Install the newest release. **What's new in X.Y.Z** shows its notes. When a release asks for steps by hand, the app shows them before it changes anything |
+| **Install updates automatically** | Let the app install updates by itself. It is off at first |
+| **Show logs** | Read what each service logs, search it, copy it or save it |
+| **Copy API address** | Copy the address your apps use, such as `http://localhost:8080/v1` |
+| **Show in File Explorer** or **Show in Files** | Open the folder with the install's settings |
+| **Delete…** | Delete the install with all of its data. The app asks you to type its name |
+
+With **Install updates automatically** on, the app installs an update once it has been in the background for 10 minutes and nothing else is under way. Kaeso restarts for it, and requests running at that moment end; the app can't see whether another program sends some. On Linux with Docker Engine, an install has an [updater of its own](../self-hosting/upgrades.md) instead, and the choice is in its console, under **Instance** › **Updates**.
+
+The app uses the [`kaeso` command](../cli/local.md) it carries, so both know the same installs: what you set up with `kaeso up` shows in the app, and the other way around. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
+
 ## Add an instance
 
 An instance is one Kaeso install in the app.
@@ -60,7 +91,7 @@ An instance is one Kaeso install in the app.
 
 An address without `https://` or `http://` uses HTTPS. Addresses on this computer or the local network, such as `localhost`, `kaeso.local` or `192.168.1.20`, use HTTP unless you type `https://`. The app names the instance after its address.
 
-Before you add your first instance, **Open the demo** at the foot of the selector adds Kaeso's read-only demo.
+Before you add your first instance, **Open the demo** adds Kaeso's read-only demo.
 
 ## Switch between instances
 
@@ -68,7 +99,7 @@ Press Ctrl+Shift+O, or choose **Switch** in the account menu at the foot of the 
 
 You can also open an instance from the **Instance** menu, or with Ctrl+1 to Ctrl+9 for the first nine. The app starts with the instance you used last, in the app or with `kaeso`.
 
-Each instance in the selector has a **…** button with a menu: **Rename…**, **Move up** and **Move down**, **Open in browser**, **Copy address** and **Remove…**. The name shows in the app and in `kaeso`, and two instances can't share one.
+Each instance in the selector has a **…** button with a menu: **Rename…**, **Move up** and **Move down**, **Open in browser**, **Copy address** and **Remove…**. An install on this computer [has more](#look-after-an-install-on-this-computer), and **Delete…** in place of **Remove…**. The name shows in the app and in `kaeso`, and two instances can't share one.
 
 ## Share instances with kaeso
 
@@ -173,9 +204,17 @@ Each instance keeps its own cookies, storage and cache, apart from the other ins
 
 Removing an instance, in the app or with `kaeso instance remove`, deletes its cookies and storage, and the app and `kaeso` forget its address. Removing it in the app also deletes the sign-in `kaeso` stored for it on this computer. The install and your account don't change. The app's and the command's sessions stay under **Account** › **Sessions** until they expire; end them there to sign them out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
 
-The app connects only to the instances you add, and to GitHub to check for updates. It keeps each instance's data in your user profile: under `%APPDATA%\app.kaeso.desktop` on Windows and `~/.local/share/app.kaeso.desktop` on Linux. The list of instances is the [file it shares with `kaeso`](../cli/instance-list.md#where-the-list-is).
+The app connects only to the instances you add, and to GitHub to check for updates. An install on this computer also comes from GitHub, and Docker downloads its images from the registries they are published in. The app keeps each instance's data in your user profile: under `%APPDATA%\app.kaeso.desktop` on Windows and `~/.local/share/app.kaeso.desktop` on Linux. The list of instances is the [file it shares with `kaeso`](../cli/instance-list.md#where-the-list-is).
 
 ## Fix problems
+
+### "Docker doesn't let Kaeso in"
+
+Your account may not use Docker. On Linux, add it to the group `docker` ([Docker's guide](https://docs.docker.com/engine/install/linux-postinstall/)). On Windows, an administrator adds it to the group `docker-users` ([Docker's guide](https://docs.docker.com/desktop/setup/install/windows-permission-requirements/)). Then sign out of your computer and in again, and choose **Try again**. A member of the group `docker` can do anything on the computer, so add only accounts you trust.
+
+### "Port 8080 is taken"
+
+Another program uses the port. **Use port 8081** takes the next free one, and **Choose another port…** lets you name one. An install that exists keeps its port: quit the other program, then try again.
 
 ### "No Kaeso install answers at this address."
 

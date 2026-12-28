@@ -56,6 +56,8 @@ pub(super) struct Engine {
     pub(super) version: String,
     // As images name it.
     pub(super) architecture: String,
+    // Docker on Windows runs either Windows or Linux containers.
+    pub(super) windows: bool,
     pub(super) desktop: bool,
     pub(super) root: String,
     pub(super) rootless: bool,
@@ -679,6 +681,7 @@ pub(super) fn info(ran: &Ran) -> Result<Info, Unasked> {
             root: text("DockerRootDir"),
             rootless: options.contains("rootless"),
             architecture: text("Architecture"),
+            windows: text("OSType") == "windows",
             id: text("ID"),
             system: text("OperatingSystem"),
             host: text("Name"),
@@ -718,6 +721,23 @@ pub(super) fn compose_checked(ran: &Ran) -> Outcome<()> {
         .details(json!({ "version": version })));
     }
     Ok(())
+}
+
+pub(super) fn linux_checked(engine: &Engine) -> Outcome<()> {
+    if !engine.windows {
+        return Ok(());
+    }
+    Err(Failure::failed(tr!(
+        "Docker runs Windows containers, and Kaeso needs Linux containers.",
+        "Docker führt Windows-Container aus, und Kaeso braucht Linux-Container.",
+        "Docker 正在运行 Windows 容器，而 Kaeso 需要 Linux 容器。"
+    ))
+    .hint(tr!(
+        "Choose “Switch to Linux containers…” in the menu of Docker Desktop's icon in the taskbar, then run this again.",
+        "Wählen Sie „Switch to Linux containers…“ im Menü des Symbols von Docker Desktop in der Taskleiste und führen Sie den Befehl erneut aus.",
+        "请在任务栏 Docker Desktop 图标的菜单中选择 “Switch to Linux containers…”，然后重新运行。"
+    ))
+    .because(Reason::WindowsContainers))
 }
 
 pub(super) fn architecture_checked(architecture: &str) -> Outcome<()> {
@@ -870,6 +890,7 @@ pub(super) async fn asked_quickly(limit: Duration) -> Result<Info, Unasked> {
                 || cfg!(target_os = "macos")
                 || cfg!(windows),
             architecture: text("/Server/Arch"),
+            windows: text("/Server/Os") == "windows",
             system,
             ..Engine::default()
         },
@@ -892,6 +913,7 @@ pub(super) async fn ready(ctx: &Ctx, stopped: Stopped) -> Outcome<Engine> {
         Err(Unasked::Hangs) if stopped == Stopped::Starts => engine::wait(&ctx.out).await?,
         asked => asked.map_err(Unasked::failure)?,
     };
+    linux_checked(&info.engine)?;
     compose_checked(&run(None, ["compose", "version", "--short"]).await?)?;
     architecture_checked(&info.engine.architecture)?;
     if let Some(concern) = low_memory(&info) {
@@ -1074,6 +1096,23 @@ mod tests {
         assert!(!at_least("", 2, 24));
         assert!(at_least("3.0", 2, 24));
         assert!(!at_least("1.29.2", 2, 24));
+    }
+
+    #[test]
+    fn a_docker_that_runs_windows_containers_is_refused_with_the_way_out() {
+        let on = |os: &str| {
+            let said =
+                format!(r#"{{"ServerVersion":"29.7.2","OSType":"{os}","Architecture":"x86_64"}}"#);
+            let engine = info(&ran(0, &said, ""))
+                .ok()
+                .unwrap_or_else(|| unreachable!())
+                .engine;
+            linux_checked(&engine)
+                .err()
+                .and_then(|failure| failure.reason)
+        };
+        assert_eq!(on("windows"), Some(Reason::WindowsContainers));
+        assert_eq!(on("linux"), None);
     }
 
     #[test]

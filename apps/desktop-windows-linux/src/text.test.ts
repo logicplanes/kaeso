@@ -15,10 +15,20 @@ describe("the app's words", () => {
   });
 
   it("puts values into a sentence and leaves an unknown placeholder as written", () => {
-    expect(translator("en")("connecting", { name: "Work" })).toBe("Connecting to Work…");
-    expect(translator("de")("connecting", { name: "Work" })).toBe("Verbindung mit Work wird hergestellt …");
-    expect(translator("zh-CN")("problem.gateway.hint", { status: 502 })).toContain("502");
-    expect(translator("en")("connecting")).toBe("Connecting to {name}…");
+    expect(translator("en", "linux")("connecting", { name: "Work" })).toBe("Connecting to Work…");
+    expect(translator("de", "linux")("connecting", { name: "Work" })).toBe("Verbindung mit Work wird hergestellt …");
+    expect(translator("zh-CN", "linux")("problem.gateway.hint", { status: 502 })).toContain("502");
+    expect(translator("en", "linux")("connecting")).toBe("Connecting to {name}…");
+  });
+
+  it("says “this PC” on Windows and “this computer” on Linux", () => {
+    expect(translator("en", "windows")("local.here")).toBe("On this PC");
+    expect(translator("en", "linux")("local.here")).toBe("On this computer");
+    expect(translator("de", "windows")("setUp.title")).toBe("Kaeso auf diesem PC einrichten");
+    const named = Object.entries({ ...en }).filter(([key, text]) => key.endsWith(".windows") && /computer|Mac/i.test(text));
+    expect(named).toEqual([]);
+    const other = [en, de, zh].flatMap((catalog) => Object.values(catalog)).filter((text) => /\bMac\b|OrbStack|Homebrew/.test(text));
+    expect(other).toEqual([]);
   });
 
   it.each([

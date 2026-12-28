@@ -259,7 +259,9 @@ async fn ask(app: &AppHandle, locale: Locale, update: Update, current: &str) {
             locale.with("update.install.body", &[("version", &version)]),
         );
     };
-    let downloaded = app.state::<Pending>().take_for(&version);
+    let pending = app.state::<Pending>();
+    let downloaded = pending.take_for(&version);
+    let held = downloaded.is_some();
     let bytes = match downloaded {
         Some(bytes) => bytes,
         None => match update.download(|_, _| {}, || {}).await {
@@ -267,8 +269,16 @@ async fn ask(app: &AppHandle, locale: Locale, update: Update, current: &str) {
             Err(_) => return installed_failed(app),
         },
     };
+    // Installing ends the app at once on Windows, so whatever works here ends before it, and nothing begins any more.
+    if !crate::local::may_leave(app, |_| {}).await {
+        if held {
+            pending.hold(&version, update.restart_after_install(false), bytes);
+        }
+        return;
+    }
     crate::app::remember_window(app);
     if update.install(bytes).is_err() {
+        crate::local::stays(app);
         return installed_failed(app);
     }
     app.restart();

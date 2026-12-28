@@ -107,6 +107,13 @@ async fn checked() -> Checked {
             None
         }
     };
+    // Then nothing else about this Docker matters, and Compose may not even be there.
+    let linux = info
+        .as_ref()
+        .map_or(Ok(()), |info| docker::linux_checked(&info.engine));
+    if let Err(failure) = linux {
+        problems.push(failure.into());
+    }
     let compose = match compose {
         Ok(Some(ran)) if state != "missing" => {
             if let Err(failure) = docker::compose_checked(&ran) {

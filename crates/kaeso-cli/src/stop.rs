@@ -150,6 +150,8 @@ pub struct Ends {
 // A thread of its own: the runtime waits for its own reads of standard input when it ends, and
 // this one may never return.
 fn input_closed() -> tokio::sync::oneshot::Receiver<()> {
+    #[cfg(windows)]
+    crate::programs::on_a_terminal();
     let (told, closed) = tokio::sync::oneshot::channel();
     std::thread::spawn(move || {
         let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());

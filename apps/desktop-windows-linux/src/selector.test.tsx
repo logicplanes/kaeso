@@ -3,17 +3,17 @@ import userEvent from "@testing-library/user-event";
 import { Toaster } from "@logicplanes/kaeso-ui";
 import { describe, expect, it } from "vitest";
 import { Selector } from "./selector";
-import { fakeShell, home, lab, snapshotOf, work } from "./test/shell";
+import { fakeShell, home, lab, snapshotOf, without, work } from "./test/shell";
 import { translator } from "./text";
 import type { Shell, Snapshot } from "./types";
 
-const t = translator("en");
+const t = translator("en", "linux");
 
 function show(snapshot: Partial<Snapshot> = {}, overrides: Partial<Shell> = {}) {
   const fake = fakeShell(overrides);
   render(
     <>
-      <Selector t={t} shell={fake.shell} snapshot={snapshotOf(snapshot)} />
+      <Selector t={t} shell={fake.shell} snapshot={snapshotOf(snapshot)} local={without} onSetUp={() => {}} onWork={() => {}} />
       <Toaster />
     </>,
   );

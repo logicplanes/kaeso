@@ -38,7 +38,7 @@ export function ProblemScreen({ t, shell, instance, problem }: { t: Translate; s
     const wait = () => {
       timer = setTimeout(
         () =>
-          void shell.retryInstance(instance.id).finally(() => {
+          void shell.retryInstance(instance.id, true).finally(() => {
             if (!left) wait();
           }),
         RETRY_AFTER,
@@ -54,7 +54,7 @@ export function ProblemScreen({ t, shell, instance, problem }: { t: Translate; s
   const retry = () => {
     if (asked) return;
     setAsked(true);
-    void shell.retryInstance(instance.id).finally(() => setAsked(false));
+    void shell.retryInstance(instance.id, true).finally(() => setAsked(false));
   };
 
   return (

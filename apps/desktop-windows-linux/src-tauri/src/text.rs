@@ -60,9 +60,12 @@ impl Locale {
             .unwrap_or_else(|| EMPTY.get_or_init(HashMap::new))
     }
 
+    // A sentence that Windows says in its own way, such as "this PC", stands beside the other one.
     pub fn text(self, key: &str) -> String {
-        self.catalog()
-            .get(key)
+        let own = cfg!(windows)
+            .then(|| self.catalog().get(&format!("{key}.windows")))
+            .flatten();
+        own.or_else(|| self.catalog().get(key))
             .or_else(|| Self::En.catalog().get(key))
             .cloned()
             .unwrap_or_else(|| key.to_owned())

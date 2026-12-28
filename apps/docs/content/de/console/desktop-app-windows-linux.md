@@ -1,7 +1,7 @@
 ---
 title: Kaeso-App für Windows und Linux
 nav: App für Windows und Linux
-description: Nutzen Sie die Konsole unter Windows oder Linux in einem eigenen Fenster und wechseln Sie zwischen Ihren Kaeso-Installationen.
+description: Betreiben Sie Kaeso ohne Terminal unter Windows oder Linux und nutzen Sie jede Konsole in einem eigenen Fenster.
 order: 27
 ---
 
@@ -10,7 +10,7 @@ Die Kaeso-App für Windows und Linux zeigt die Konsole jeder Installation, die S
 ## Bevor Sie beginnen
 
 - Ein PC mit Windows 10 oder neuer und einem 64-Bit-Prozessor von Intel oder AMD, oder ein Linux-Desktop mit GTK 3 und WebKitGTK 4.1, etwa Ubuntu 22.04, Debian 12 oder Fedora 38 oder neuer, auf x86_64 oder aarch64.
-- Die Adresse einer Kaeso-Installation, etwa `kaeso.example.com`. Ohne eine probieren Sie die Demo aus.
+- Die Adresse einer Kaeso-Installation, etwa `kaeso.example.com`. Ohne eine [richtet die App eine auf diesem Computer ein](#kaeso-auf-diesem-computer-betreiben) oder öffnet die Demo.
 
 ## App installieren
 
@@ -50,6 +50,37 @@ pnpm --filter kaeso-desktop app build
 
 Die Pakete liegen in `apps/desktop-windows-linux/src-tauri/target/release/bundle`. Eine selbst gebaute App sucht nie nach Updates; bauen Sie daher jedes neue Release auf dieselbe Weise.
 
+## Kaeso auf diesem Computer betreiben
+
+Ohne eigene Installation richtet die App eine auf diesem Computer ein. Sie läuft in Docker, und ihre Daten bleiben auf diesem Computer. Docker braucht dafür 4 GB Arbeitsspeicher und 5 GB freien Speicherplatz.
+
+1. Wählen Sie **Kaeso auf diesem PC betreiben** unter Windows oder **Kaeso auf diesem Computer betreiben** unter Linux. Später richtet **Neues Kaeso auf diesem PC …** oder **Neues Kaeso auf diesem Computer …** unter der Liste der Instanzen ein weiteres ein.
+2. Wählen Sie **Einrichten**. Name und Port sind sinnvoll vorbelegt; unter **Optionen** ändern Sie sie.
+3. Sehen Sie den Schritten zu oder tun Sie inzwischen etwas anderes. Die App zeigt, wie viel geladen ist, und ihre Schaltfläche in der Taskleiste oder im Dock zeigt es auch. Ist Kaeso bereit und die App nicht im Vordergrund, kommt eine Mitteilung.
+4. Legen Sie auf der Seite, die sich öffnet, Ihr Konto an.
+
+**Docker** betreibt Kaeso und seine Datenbanken. Fehlt es, nennt die App die Wege dorthin, Docker Desktop unter Windows und Docker Engine oder Docker Desktop unter Linux, und macht von selbst weiter, sobald es da ist. Ist Docker angehalten, startet die App es. Docker Desktop fragt vielleicht nach der Zustimmung zu seinen Bedingungen oder nach einem Neustart des PCs; antworten Sie in dessen Fenster. Unter Linux fragt Ihr System vielleicht nach Ihrem Passwort.
+
+**Abbrechen** hält das Einrichten an. Was geladen ist, bleibt, und **Einrichten** macht dort weiter. Schließen Sie die App währenddessen, fragt sie vorher nach. Anhalten, Neustarten und Löschen laufen immer zu Ende, daher schließt sich die App dann vielleicht einen Moment später.
+
+### Eine Installation auf diesem Computer verwalten
+
+Die Liste der Instanzen zeigt, was jede Installation tut: **Läuft**, **Angehalten** oder **Läuft, Update verfügbar**. Öffnen Sie eine angehaltene, startet sie, und Docker mit ihr. Ihr Menü **…** und das Menü **Instanz**, solange sie im Vordergrund ist, bieten:
+
+| Wählen Sie | Um |
+| --- | --- |
+| **Anhalten**, **Starten** und **Neu starten** | sie herunterzufahren und wieder zu starten. Ihre Daten bleiben |
+| **Auf X.Y.Z aktualisieren** | das neueste Release zu installieren. **Neu in X.Y.Z** zeigt dessen Hinweise. Verlangt ein Release Handarbeit, zeigt die App die Schritte, bevor sie etwas ändert |
+| **Updates automatisch installieren** | die App Updates von selbst installieren zu lassen. Anfangs ist das aus |
+| **Protokolle anzeigen** | zu lesen, was jeder Dienst protokolliert, es zu durchsuchen, zu kopieren oder zu speichern |
+| **API-Adresse kopieren** | die Adresse zu kopieren, die Ihre Apps nutzen, etwa `http://localhost:8080/v1` |
+| **Im Explorer anzeigen** oder **Im Dateimanager zeigen** | den Ordner mit den Einstellungen der Installation zu öffnen |
+| **Löschen …** | die Installation mit all ihren Daten zu löschen. Die App lässt Sie ihren Namen eingeben |
+
+Ist **Updates automatisch installieren** an, installiert die App ein Update, sobald sie 10 Minuten im Hintergrund war und nichts anderes im Gange ist. Kaeso startet dafür neu, und Anfragen, die gerade laufen, brechen ab; ob ein anderes Programm welche sendet, kann die App nicht sehen. Unter Linux mit Docker Engine hat eine Installation stattdessen einen [eigenen Updater](../self-hosting/upgrades.md), und die Wahl steht in ihrer Konsole unter **Instanz** › **Updates**.
+
+Die App nutzt den [Befehl `kaeso`](../cli/local.md), den sie mitbringt, daher kennen beide dieselben Installationen: Was Sie mit `kaeso up` einrichten, zeigt die App, und umgekehrt. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
+
 ## Instanz hinzufügen
 
 Eine Instanz ist eine Kaeso-Installation in der App.
@@ -60,7 +91,7 @@ Eine Instanz ist eine Kaeso-Installation in der App.
 
 Eine Adresse ohne `https://` oder `http://` verwendet HTTPS. Adressen auf diesem Computer oder im lokalen Netz, etwa `localhost`, `kaeso.local` oder `192.168.1.20`, verwenden HTTP, solange Sie nicht `https://` eingeben. Die App benennt die Instanz nach ihrer Adresse.
 
-Bevor Sie Ihre erste Instanz hinzufügen, fügt **Demo öffnen** am Fuß der Auswahl die schreibgeschützte Demo von Kaeso hinzu.
+Bevor Sie Ihre erste Instanz hinzufügen, fügt **Demo öffnen** die schreibgeschützte Demo von Kaeso hinzu.
 
 ## Zwischen Instanzen wechseln
 
@@ -68,7 +99,7 @@ Drücken Sie Strg+Umschalt+O oder wählen Sie **Wechseln** im Kontomenü am Fuß
 
 Sie öffnen eine Instanz auch über das Menü **Instanz** oder mit Strg+1 bis Strg+9 für die ersten neun. Die App startet mit der Instanz, die Sie zuletzt genutzt haben, in der App oder mit `kaeso`.
 
-Jede Instanz in der Auswahl hat eine Schaltfläche **…** mit einem Menü: **Umbenennen …**, **Nach oben** und **Nach unten**, **Im Browser öffnen**, **Adresse kopieren** und **Entfernen …**. Der Name erscheint in der App und in `kaeso`, und zwei Instanzen können nicht gleich heißen.
+Jede Instanz in der Auswahl hat eine Schaltfläche **…** mit einem Menü: **Umbenennen …**, **Nach oben** und **Nach unten**, **Im Browser öffnen**, **Adresse kopieren** und **Entfernen …**. Eine Installation auf diesem Computer [hat mehr](#eine-installation-auf-diesem-computer-verwalten) und **Löschen …** anstelle von **Entfernen …**. Der Name erscheint in der App und in `kaeso`, und zwei Instanzen können nicht gleich heißen.
 
 ## Instanzen mit kaeso teilen
 
@@ -173,9 +204,17 @@ Jede Instanz hat eigene Cookies, eigenen Speicher und Cache, getrennt von den an
 
 Wenn Sie eine Instanz entfernen, in der App oder mit `kaeso instance remove`, löscht die App ihre Cookies und ihren Speicher, und die App und `kaeso` vergessen ihre Adresse. Das Entfernen in der App löscht auch die Anmeldung, die `kaeso` auf diesem Computer für sie gespeichert hat. Die Installation und Ihr Konto ändern sich nicht. Die Sitzungen der App und des Befehls bleiben unter **Konto** › **Sitzungen**, bis sie ablaufen; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
 
-Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Die Daten jeder Instanz liegen in Ihrem Benutzerprofil: unter `%APPDATA%\app.kaeso.desktop` unter Windows und unter `~/.local/share/app.kaeso.desktop` unter Linux. Die Liste der Instanzen ist die [Datei, die sie mit `kaeso` teilt](../cli/instance-list.md#wo-die-liste-liegt).
+Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Auch eine Installation auf diesem Computer kommt von GitHub, und Docker lädt ihre Images aus den Registries, in denen sie veröffentlicht sind. Die Daten jeder Instanz liegen in Ihrem Benutzerprofil: unter `%APPDATA%\app.kaeso.desktop` unter Windows und unter `~/.local/share/app.kaeso.desktop` unter Linux. Die Liste der Instanzen ist die [Datei, die sie mit `kaeso` teilt](../cli/instance-list.md#wo-die-liste-liegt).
 
 ## Probleme beheben
+
+### „Docker lässt Kaeso nicht zu“
+
+Ihr Benutzerkonto darf Docker nicht nutzen. Unter Linux nehmen Sie es in die Gruppe `docker` auf ([Anleitung von Docker](https://docs.docker.com/engine/install/linux-postinstall/)). Unter Windows nimmt ein Administrator es in die Gruppe `docker-users` auf ([Anleitung von Docker](https://docs.docker.com/desktop/setup/install/windows-permission-requirements/)). Melden Sie sich dann am Computer ab und wieder an und wählen Sie **Erneut versuchen**. Wer in der Gruppe `docker` ist, darf auf dem Computer alles; nehmen Sie nur Konten auf, denen Sie vertrauen.
+
+### „Port 8080 ist belegt“
+
+Ein anderes Programm nutzt den Port. **Port 8081 nehmen** nimmt den nächsten freien, und mit **Anderen Port wählen …** nennen Sie einen. Eine vorhandene Installation behält ihren Port: Beenden Sie das andere Programm und versuchen Sie es erneut.
 
 ### „Unter dieser Adresse antwortet keine Kaeso-Installation.“
 

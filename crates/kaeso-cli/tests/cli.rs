@@ -872,3 +872,34 @@ async fn signing_in_to_a_read_only_demo_says_that_it_is_one() {
         );
     }
 }
+
+// An app keeps the command's input open, and the command asks Docker while it waits for that to close.
+#[test]
+fn a_command_whose_input_stays_open_goes_on() {
+    let folder = temp("input");
+    // A program that knows no `info` stands in for Docker.
+    let docker = folder.join(format!("docker{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(env!("CARGO_BIN_EXE_kaeso"), docker).unwrap();
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_kaeso"))
+        .args(["--json", "--events", "up", "local", "--no-open"])
+        .env("KAESO_CONFIG_DIR", &folder)
+        .env("KAESO_DOCKER_FOLDERS", &folder)
+        .env("KAESO_LANG", "en")
+        .env("PATH", &folder)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut output = child.stdout.take().unwrap();
+    let (said, heard) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = std::io::Read::read_to_string(&mut output, &mut text);
+        let _ = said.send(text);
+    });
+    let text = heard.recv_timeout(std::time::Duration::from_secs(30));
+    let _ = child.kill();
+    let _ = child.wait();
+    let text = text.unwrap();
+    assert!(text.contains(r#""event":"failed""#), "{text}");
+}

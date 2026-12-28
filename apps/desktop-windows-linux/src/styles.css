@@ -6,3 +6,26 @@ body {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* The pages of a set-up begin at the same height, whatever stands below, so nothing jumps from one step to the next. */
+.stage {
+  padding-top: clamp(24px, 17dvh, 168px);
+}
+.stage-mark {
+  margin-bottom: 20px;
+}
+@media (max-height: 599px) {
+  .stage {
+    padding-top: 32px;
+  }
+  .stage-mark {
+    display: none;
+  }
+}
+.step-ahead {
+  box-shadow: inset 0 0 0 1.25px var(--k-text-tertiary);
+}
+.log-block {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2000px;
+}
