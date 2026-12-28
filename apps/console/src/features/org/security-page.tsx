@@ -658,6 +658,7 @@ function SsoDialog({
                   value: INVITE_ONLY,
                   label: t("org.sso.inviteOnly", "Invite only"),
                   description: t("org.sso.inviteOnlyShort", "Only invited people can join"),
+                  apart: true,
                 },
                 ...roleOptions(cat, roles, giver).map((o) => ({ ...o, label: t("org.sso.joinAs", "Join as {role}", { role: o.label }) })),
               ]}

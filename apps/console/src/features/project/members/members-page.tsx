@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Avatar, Badge, Button, Empty, List, Select, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Avatar, Badge, Button, Empty, List, RolePicker, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { ProjectMemberView } from "~/api/generated/types";
 import { projectMembersQuery } from "~/api/queries/members";
 import { useSession } from "~/auth/session";
 import { userStateLabel } from "~/format/labels";
 import { grantLabel } from "~/kaeso/grant";
-import { rolesOfScope, useRoles } from "~/kaeso/roles";
+import { roleFilter, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { Reach, onPress } from "~/shell/on-press";
@@ -101,16 +101,13 @@ export function MembersPage({ org, project, search }: { org: string; project: st
               value={query}
               onValueChange={setQuery}
             />
-            <Select
+            <RolePicker
+              appearance="select"
               aria-label={common.role()}
               size="sm"
               value={search.role ?? "all"}
               onValueChange={(v) => setSearch({ role: v === "all" ? undefined : v })}
-              options={[
-                { value: "all", label: t("org.members.everyRole", "Every role") },
-                ...roles.map((r) => ({ value: r.id, label: r.name, textValue: r.name })),
-                ...(search.role && !roles.some((r) => r.id === search.role) ? [{ value: search.role, label: search.role }] : []),
-              ]}
+              roles={roleFilter(roles, search.role)}
             />
           </Toolbar>
         }

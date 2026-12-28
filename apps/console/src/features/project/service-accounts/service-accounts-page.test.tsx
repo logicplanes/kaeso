@@ -373,7 +373,7 @@ describe("ServiceAccountSheet", () => {
 
     const sheet = await screen.findByRole("dialog", { name: "old-batch" });
     expect(await within(sheet).findByText("Archived 1 Oct 2026. Its keys were archived with it.")).toBeInTheDocument();
-    expect(within(sheet).getByRole("combobox", { name: "Role" })).toBeDisabled();
+    expect(within(sheet).getByRole("combobox", { name: "Role" })).toHaveAttribute("aria-readonly", "true");
     expect(within(sheet).queryByRole("button", { name: "Rename" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("button", { name: "Save role" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("button", { name: "Create key" })).not.toBeInTheDocument();
@@ -410,7 +410,7 @@ describe("ServiceAccountSheet", () => {
     const { user } = await renderApp(projectPath("service-accounts?account=sa_deploy"));
 
     const sheet = await screen.findByRole("dialog", { name: "ci-deploy" });
-    expect(await within(sheet).findByRole("combobox", { name: "Role" })).toBeDisabled();
+    expect(await within(sheet).findByRole("combobox", { name: "Role" })).toHaveAttribute("aria-readonly", "true");
     expect(within(sheet).queryByRole("heading", { name: "Keys" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("heading", { name: "Limits" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("heading", { name: "Archive" })).not.toBeInTheDocument();

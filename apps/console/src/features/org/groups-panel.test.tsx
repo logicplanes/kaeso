@@ -182,7 +182,7 @@ describe("organization groups", () => {
     const { user, router } = await renderApp(`${PATH}&group=grp_sso`);
     const sheet = await screen.findByRole("dialog", { name: "data-team" });
     await user.click(await within(sheet).findByRole("combobox", { name: "Organization role" }));
-    await user.click(await screen.findByRole("option", { name: "Admin" }));
+    await user.click(await screen.findByRole("option", { name: /^Admin/ }));
     await user.keyboard("{Escape}");
     const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
     await user.click(within(question).getByRole("button", { name: "Go back" }));
@@ -351,10 +351,10 @@ describe("organization groups", () => {
     const { user } = await renderApp(`${PATH}&group=grp_scim`);
     const sheet = await screen.findByRole("dialog", { name: "Engineering" });
     await user.click(await within(sheet).findByRole("combobox", { name: "Organization role" }));
-    await user.click(await screen.findByRole("option", { name: "Developer" }));
+    await user.click(await screen.findByRole("option", { name: /^Developer/ }));
     await user.click(within(sheet).getByRole("button", { name: "Add a project" }));
     await user.click(within(sheet).getByRole("combobox", { name: "Role in project 1" }));
-    await user.click(await screen.findByRole("option", { name: "Viewer" }));
+    await user.click(await screen.findByRole("option", { name: /^Viewer/ }));
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("What Engineering gives is saved")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/groups/:group/grants").map((r) => r.body)).toEqual([

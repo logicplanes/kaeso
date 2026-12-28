@@ -1945,7 +1945,6 @@
   --choice-ring-disabled: none;
   --choice-ring-read: var(--k-shadow-ring);
   --choice-on-disabled: var(--k-text-disabled);
-  --choice-glyph-disabled: var(--k-bg-panel);
   --choice-invalid: inset 0 0 0 1px var(--k-danger);
   --choice-invalid-hover: inset 0 0 0 2px var(--k-danger);
   --choice-focus: var(--k-focus);
@@ -1977,7 +1976,6 @@
     --choice-ring-disabled: inset 0 0 0 1px GrayText;
     --choice-ring-read: inset 0 0 0 1px CanvasText;
     --choice-on-disabled: GrayText;
-    --choice-glyph-disabled: Canvas;
     --choice-invalid: inset 0 0 0 2px CanvasText;
     --choice-invalid-hover: inset 0 0 0 2px CanvasText;
     --choice-focus: Highlight;
@@ -2017,10 +2015,10 @@
       scale: 0.9;
     }
   }
-  :where([data-choice]:is([aria-disabled="true"], [data-force~="disabled"])) > & {
+  :where([data-choice][aria-disabled="true"]) > & {
     background-color: var(--choice-off-disabled);
     box-shadow: var(--choice-ring-disabled);
-    color: var(--choice-glyph-disabled);
+    color: var(--choice-center);
     --choice-tone: var(--choice-on-disabled);
   }
   :where([data-choice]:is([data-checked], [data-indeterminate])) > & {
@@ -2177,8 +2175,13 @@
 
 /* A lone checkbox in a field: its message hangs under the label's text, not under the box (18px box, 10px gap). */
 @utility field-notes {
-  &:has(> [data-choice-row]:first-child > :first-child [data-choice]) > p {
-    padding-inline-start: 28px;
+  &:has(> [data-choice-row]:first-child > :first-child [data-choice]) {
+    > p {
+      padding-inline-start: 28px;
+    }
+    > label {
+      margin-block-end: -6px;
+    }
   }
 }
 
@@ -2285,6 +2288,7 @@
 :root:not([data-k-pointer]) {
   --k-duration-disclosure: 0s;
   --k-duration-indicator: 0s;
+  --k-duration-check: 0s;
 }
 /* Text stands under the title it belongs to, past the arrow; fields share the edge of the form around them. */
 @utility collapse-body {

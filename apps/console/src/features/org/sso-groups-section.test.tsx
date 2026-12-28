@@ -44,11 +44,11 @@ describe("single sign-on groups", () => {
     await user.click(screen.getByRole("button", { name: "Add rule" }));
     await user.type(screen.getByRole("textbox", { name: "Group of rule 2" }), "everyone ");
     await user.click(screen.getByRole("combobox", { name: "Role of rule 2" }));
-    await user.click(await screen.findByRole("option", { name: "Developer" }));
+    await user.click(await screen.findByRole("option", { name: /^Developer/ }));
     await user.click(nth("Add project", 1));
     await user.click(nth("Add project", 1));
     await user.click(screen.getByRole("combobox", { name: "Role in project 2 of rule 2" }));
-    await user.click(await screen.findByRole("option", { name: "Viewer" }));
+    await user.click(await screen.findByRole("option", { name: /^Viewer/ }));
     await user.click(screen.getByRole("combobox", { name: "Project 1 of rule 2" }));
     await user.click(await screen.findByRole("option", { name: "Checkout assistant" }));
     await user.click(nth("Remove project", 2));

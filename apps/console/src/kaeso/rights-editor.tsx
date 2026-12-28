@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Collapsible, RightsMatrix, RolePicker, Skeleton, Text } from "@logicplanes/kaeso-ui";
+import { Collapsible, RightsMatrix, RolePicker, Skeleton } from "@logicplanes/kaeso-ui";
 import type { RoleView } from "~/api/generated/types";
 import { t } from "~/i18n";
 import { rightsGroups, type Catalogue, type Scope } from "./catalogue";
@@ -37,22 +37,17 @@ export function GrantEditor({
   const lockReason = readOnly ?? (owner ? t("kaeso.rights.ownerLocked", "Owners hold every right; give another role to hold fewer") : undefined);
   return (
     <div className="flex flex-col gap-16">
-      <div className="flex flex-col gap-6">
-        <RolePicker
-          appearance="select"
-          {...(labelled ? { label: t("common.role", "Role") } : { "aria-label": t("common.role", "Role") })}
-          fullWidth
-          disabled={!!readOnly}
-          roles={roleOptions(cat, roles, giver)}
-          value={value.role}
-          onValueChange={(next) => onChange({ role: next, rights_added: [], rights_removed: [] })}
-        />
-        {role?.description && (
-          <Text variant="small" tone="secondary">
-            {role.description}
-          </Text>
-        )}
-      </div>
+      <RolePicker
+        appearance="select"
+        {...(labelled ? { label: t("common.role", "Role") } : { "aria-label": t("common.role", "Role") })}
+        fullWidth
+        withDescription
+        readOnly={!!readOnly}
+        description={readOnly}
+        roles={roleOptions(cat, roles, giver)}
+        value={value.role}
+        onValueChange={(next) => onChange({ role: next, rights_added: [], rights_removed: [] })}
+      />
       <Collapsible
         flush
         keepMounted={false}

@@ -255,7 +255,7 @@ describe("a member's sheet", () => {
     const remove = within(sheet).getByRole("button", { name: "Remove from organization" });
     expect(remove).toHaveAttribute("aria-disabled", "true");
     await hoverReason(user, remove, "An organization keeps at least one owner; make someone else an owner first");
-    expect(within(sheet).getByRole("combobox", { name: "Role" })).toBeDisabled();
+    expect(within(sheet).getByRole("combobox", { name: "Role" })).toHaveAccessibleDescription(/An organization keeps at least one owner/);
   });
 
   it("lets only owners change an owner", async () => {

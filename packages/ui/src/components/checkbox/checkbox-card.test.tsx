@@ -12,7 +12,7 @@ describe("Checkbox cards", () => {
     const row = screen.getByText("Tools").closest("label");
     expect(row).toHaveClass("rounded-group", "bg-raised", "shadow-xs", "focus-ring-card-row-within", "hover:bg-raised-hover");
     expect(screen.getByText("Tools").compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText("Tools")).toHaveClass("text-body-lg", "font-medium");
+    expect(screen.getByText("Tools")).toHaveClass("text-body", "font-medium");
   });
   it("inside a cards group, the rows share the group's surface and a hairline between them", () => {
     render(
@@ -27,7 +27,7 @@ describe("Checkbox cards", () => {
     expect(row).toHaveClass("not-first:hairline-t");
     expect(row).not.toHaveClass("rounded-group");
     expect(screen.getByText("Audio").closest("label")).toHaveClass("cursor-not-allowed");
-    expect(screen.getByText("Audio")).toHaveClass("text-fg-disabled");
+    expect(screen.getByText("Audio")).toHaveClass("text-fg-tertiary");
   });
   it("inside a settings group, radio cards and a card checkbox share the group's surface as one box", () => {
     render(
@@ -49,5 +49,17 @@ describe("Checkbox cards", () => {
     expect(tools).toHaveClass("not-first:hairline-t");
     expect(tools).not.toHaveClass("rounded-group", "shadow-xs");
     expect(screen.getByRole("checkbox", { name: "Tools" })).toHaveAccessibleDescription("Also calls the project's tools.");
+  });
+  it("a cards group inside a settings group shares its surface, too", () => {
+    render(
+      <SettingsGroup aria-label="Source">
+        <CheckboxGroup variant="cards" aria-label="Options">
+          <Checkbox value="match" label="Match members by email" />
+        </CheckboxGroup>
+      </SettingsGroup>,
+    );
+    const group = screen.getByRole("group", { name: "Options" });
+    expect(group).toHaveClass("not-first:hairline-t");
+    expect(group).not.toHaveClass("rounded-group", "shadow-xs");
   });
 });

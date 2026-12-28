@@ -52,6 +52,15 @@ export function roleOptions(cat: Catalogue | undefined, roles: readonly RoleView
   });
 }
 
+/** The roles a list can be narrowed to, and `chosen` too where an address names one that is gone. */
+export function roleFilter(roles: readonly RoleView[], chosen: string | undefined): RoleOption[] {
+  return [
+    { value: "all", label: t("org.members.everyRole", "Every role"), apart: true },
+    ...(chosen && !roles.some((r) => r.id === chosen) ? [{ value: chosen, label: chosen, apart: true }] : []),
+    ...roles.map((r) => ({ value: r.id, label: r.name, custom: r.kind === "custom" })),
+  ];
+}
+
 export function holdsAll(mine: ReadonlySet<string>, theirs: readonly string[]): boolean {
   return theirs.every((r) => mine.has(r));
 }

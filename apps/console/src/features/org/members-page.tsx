@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Badge, Button, Empty, List, Select, Tabs, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { Avatar, Badge, Button, Empty, List, RolePicker, Tabs, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { invitesQuery, orgMembersQuery } from "~/api/queries/orgs";
 import { useMembership, useOrgRights, useSession } from "~/auth/session";
@@ -10,7 +10,7 @@ import { compareNames } from "~/format/collate";
 import { common } from "~/i18n/common";
 import { userStateLabel } from "~/format/labels";
 import { grantLabel } from "~/kaeso/grant";
-import { rolesOfScope, useRoles } from "~/kaeso/roles";
+import { roleFilter, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { GroupsPanel } from "./groups-panel";
 import { InvitesPanel } from "./invites-panel";
 import { CreateGroupDialog, InviteDialog, RoleDialog } from "./member-parts";
@@ -191,23 +191,13 @@ function MembersPanel({
           value={query}
           onValueChange={setQuery}
         />
-        <Select
+        <RolePicker
+          appearance="select"
           aria-label={common.role()}
           size="sm"
           value={role ?? "all"}
           onValueChange={(v) => onRole(v === "all" ? undefined : v)}
-          options={[
-            { value: "all", label: t("org.members.everyRole", "Every role") },
-            ...roles.map((r) => ({
-              value: r.id,
-              label: r.name,
-              textValue: r.name,
-              ...(roles.some((x) => x.kind === "custom")
-                ? { group: r.kind === "custom" ? t("org.members.customRoles", "Custom roles") : t("org.members.builtInRoles", "Built-in roles") }
-                : {}),
-            })),
-            ...(role && !roles.some((r) => r.id === role) ? [{ value: role, label: role }] : []),
-          ]}
+          roles={roleFilter(roles, role)}
         />
       </PageFilters>
       <Reach opens={[MemberBody]}>
