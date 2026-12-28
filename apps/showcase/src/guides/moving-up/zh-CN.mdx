@@ -99,6 +99,17 @@ import logCode from "~/guides/code/moving-log.tsx?raw";
 | `duration.screen`, `duration["close-screen"]`                                               | 无：手机菜单会立即打开和关闭       |
 | `providerMark` · Cartesia, Docker, OpenTelemetry, SiliconFlow, Standard Compute, Xinference | 无：标志改用所有者自己的文件       |
 
+## 外观变化
+
+| 组件                              | 无需改动即会出现                                                  |
+| --------------------------------- | ----------------------------------------------------------------- |
+| `Code`                            | 在文本行中与周围文字一样换行：`flow` 默认为 `text`，之前为 `box`  |
+| `DataTable density="comfortable"` | 行高为 56px，之前为 48px                                          |
+| `FlowCanvas`                      | 使用 `side` 底色，不再有圆点                                      |
+| `Meter thresholds`                | 仅在条形上绘制间隔；达到 80% 时变为琥珀色，之前在第一个阈值处变色 |
+| `SettingsRow`                     | 其中的 `Select` 或其他列表宽 240px                                |
+| `Sidebar`                         | 使用鼠标时行高为 30px                                             |
+
 ## 示例
 
 ### 并排的数字

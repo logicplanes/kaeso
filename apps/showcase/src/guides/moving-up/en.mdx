@@ -99,6 +99,17 @@ import logCode from "~/guides/code/moving-log.tsx?raw";
 | `duration.screen`, `duration["close-screen"]`                                               | nothing: a phone's menu opens and closes at once |
 | `providerMark` · Cartesia, Docker, OpenTelemetry, SiliconFlow, Standard Compute, Xinference | nothing: the marks are their owners' own files   |
 
+## What looks different
+
+| Component                         | Without a change of yours                                                         |
+| --------------------------------- | --------------------------------------------------------------------------------- |
+| `Code`                            | breaks in a line of text like the words beside it: `flow` is `text`, it was `box` |
+| `DataTable density="comfortable"` | rows are 56px high, they were 48px                                                |
+| `FlowCanvas`                      | stands on the ground `side`, without dots                                         |
+| `Meter thresholds`                | only draw gaps in the bar; it turns amber at 80%, it did at the first threshold   |
+| `SettingsRow`                     | a `Select` or another list in it is 240px wide                                    |
+| `Sidebar`                         | rows are 30px high with a pointer                                                 |
+
 ## Examples
 
 ### Figures side by side
