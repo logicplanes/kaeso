@@ -4,7 +4,7 @@ import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
 import { cn } from "../../utils/cn.js";
 import { useControllable } from "../../utils/use-controllable.js";
 import { useField } from "../field/field.js";
-import { GroupSurface } from "../settings/settings.js";
+import { useGroupSurface } from "../../utils/inset.js";
 import { CARD_ROWS, choiceRow, choices, choicesReason } from "./choice-row.js";
 import { labelled } from "./labelled.js";
 
@@ -65,7 +65,7 @@ const Group = forwardRef<HTMLDivElement, RadioGroupProps>(function RadioGroup(
   },
   ref,
 ) {
-  const surface = useContext(GroupSurface);
+  const surface = useGroupSurface();
   const field = useField();
   const reasonId = `k-radios-${useId()}-reason`;
   const [chosen, choose] = useControllable<string | undefined>(value, defaultValue, (next) => next !== undefined && onValueChange?.(next));

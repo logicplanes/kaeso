@@ -51,6 +51,18 @@ describe("a lone Checkbox", () => {
     await userEvent.click(screen.getByText("Platform API"));
     expect(onChange).not.toHaveBeenCalled();
   });
+  it("without words of its own shows the reason when it is reached or pointed at", async () => {
+    const onChange = vi.fn();
+    render(<Checkbox aria-label="Grace Hopper" disabled disabledReason="An owner keeps every right." onCheckedChange={onChange} />);
+    off("Grace Hopper");
+    await userEvent.tab();
+    const box = screen.getByRole("checkbox", { name: "Grace Hopper" });
+    expect(box).toHaveFocus();
+    expect(box).toHaveAccessibleDescription("An owner keeps every right.");
+    expect(await screen.findByText("An owner keeps every right.")).toBeInTheDocument();
+    await userEvent.keyboard(" ");
+    expect(onChange).not.toHaveBeenCalled();
+  });
   it("shows no reason while it is on", () => {
     render(<Checkbox label="Platform API" disabledReason="Ask an admin." />);
     expect(screen.queryByText("Ask an admin.")).toBeNull();

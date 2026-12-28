@@ -5,7 +5,8 @@ import { cn } from "../../utils/cn.js";
 import { choiceRow, choices, choicesReason, PLATE } from "../radio/choice-row.js";
 import { labelled } from "../radio/labelled.js";
 import { useField } from "../field/field.js";
-import { GroupSurface } from "../settings/settings.js";
+import { Tooltip } from "../tooltip/tooltip.js";
+import { useGroupSurface } from "../../utils/inset.js";
 
 export const KAESO_CHECKBOX_VARIANTS = {
   size: {
@@ -76,6 +77,7 @@ export const CheckboxBox = forwardRef<HTMLButtonElement, CheckboxProps>(function
     "aria-describedby": describedBy,
     "aria-labelledby": labelledBy,
     "data-force": force,
+    ...rest
   },
   ref,
 ) {
@@ -84,6 +86,7 @@ export const CheckboxBox = forwardRef<HTMLButtonElement, CheckboxProps>(function
   return (
     <BaseCheckbox.Root
       ref={ref}
+      {...rest}
       {...(checked !== undefined ? { checked } : {})}
       {...(defaultChecked !== undefined ? { defaultChecked } : {})}
       {...(onCheckedChange ? { onCheckedChange: (c: boolean) => onCheckedChange(c) } : {})}
@@ -133,7 +136,7 @@ const Root = forwardRef<HTMLButtonElement, CheckboxProps>(function Checkbox(
 ) {
   const auto = useId();
   const group = useContext(Ctx);
-  const surface = useContext(GroupSurface);
+  const surface = useGroupSurface();
   // In a group the field belongs to the group, which its label names and its notes describe.
   const field = useField();
   const lone = group ? null : field;
@@ -151,7 +154,13 @@ const Root = forwardRef<HTMLButtonElement, CheckboxProps>(function Checkbox(
     ...(describedBy ? { "aria-describedby": describedBy } : {}),
     ...(!named && lone?.labelId ? { "aria-labelledby": lone.labelId } : {}),
   };
-  if (!label) return <CheckboxBox {...box} className={className} />;
+  // The Tooltip stays when it has nothing to say: unwrapping would draw the box anew and drop its focus.
+  if (!label)
+    return (
+      <Tooltip content={reason ?? ""} disabled={!reason}>
+        <CheckboxBox {...box} disabledReason={reason} className={className} />
+      </Tooltip>
+    );
   const words = labelled(boxId, label, description ?? reason, box);
   const card = variant ? variant === "card" : !!group?.cards;
   return choiceRow({
@@ -213,7 +222,7 @@ const Group = forwardRef<HTMLDivElement, CheckboxGroupProps>(function CheckboxGr
   },
   ref,
 ) {
-  const surface = useContext(GroupSurface);
+  const surface = useGroupSurface();
   const field = useField();
   const reasonId = `k-boxes-${useId()}-reason`;
   const cards = variant === "cards";

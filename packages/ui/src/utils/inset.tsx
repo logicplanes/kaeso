@@ -30,7 +30,7 @@ export function RaisedContent({ children, dialog = false }: { children: ReactNod
   return (
     <RaisedContext.Provider value>
       <DialogContext.Provider value={dialog}>
-        <PlateContext.Provider value={false}>{children}</PlateContext.Provider>
+        <PlateContent on={false}>{children}</PlateContent>
       </DialogContext.Provider>
     </RaisedContext.Provider>
   );
@@ -44,11 +44,23 @@ export function useRaised(): boolean {
   return useContext(RaisedContext);
 }
 
+const SurfaceContext = createContext(false);
+
+/** A settings group: cards to choose from in it share its plate. A layer opened from there has none to share. */
+export function SurfaceContent({ children }: { children: ReactNode }) {
+  return <SurfaceContext.Provider value>{children}</SurfaceContext.Provider>;
+}
+
+export function useGroupSurface(): boolean {
+  return useContext(SurfaceContext);
+}
+
 const PlateContext = createContext(false);
 
 /** What stands in here lies on a soft fill already, so code in it draws no second one. `on={false}`: a layer of its own, opened from there. */
 export function PlateContent({ children, on = true }: { children: ReactNode; on?: boolean | undefined }) {
-  return <PlateContext.Provider value={on}>{children}</PlateContext.Provider>;
+  const drawn = <PlateContext.Provider value={on}>{children}</PlateContext.Provider>;
+  return on ? drawn : <SurfaceContext.Provider value={false}>{drawn}</SurfaceContext.Provider>;
 }
 
 export function useOnPlate(): boolean {

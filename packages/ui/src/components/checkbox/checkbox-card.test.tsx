@@ -1,8 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Checkbox, CheckboxGroup } from "./checkbox.js";
+import { Dialog } from "../dialog/dialog.js";
+import { Popover } from "../popover/popover.js";
 import { Radio, RadioGroup } from "../radio/radio.js";
 import { SettingsGroup } from "../settings/settings.js";
+import { Sheet } from "../sheet/sheet.js";
 
 describe("Checkbox cards", () => {
   it("as a card on its own, is a raised row with the label first and the box at the end", () => {
@@ -61,5 +64,35 @@ describe("Checkbox cards", () => {
     const group = screen.getByRole("group", { name: "Options" });
     expect(group).toHaveClass("not-first:hairline-t");
     expect(group).not.toHaveClass("rounded-group", "shadow-xs");
+  });
+
+  it("has a plate of its own in a window opened from a settings group", () => {
+    const cards = (name: string) => (
+      <>
+        <CheckboxGroup variant="cards" aria-label={`${name} boxes`}>
+          <Checkbox value="a" label="A" />
+        </CheckboxGroup>
+        <RadioGroup variant="cards" aria-label={`${name} choices`}>
+          <Radio value="a" label="A" />
+        </RadioGroup>
+      </>
+    );
+    render(
+      <SettingsGroup aria-label="Access">
+        <Dialog open title="In a dialog">
+          {cards("dialog")}
+        </Dialog>
+        <Sheet open title="In a sheet">
+          {cards("sheet")}
+        </Sheet>
+        <Popover inline>
+          <Popover.Content title="In a popover">{cards("popover")}</Popover.Content>
+        </Popover>
+      </SettingsGroup>,
+    );
+    for (const layer of ["dialog", "sheet", "popover"]) {
+      expect(screen.getByRole("group", { name: `${layer} boxes`, hidden: true }), layer).toHaveClass("rounded-group");
+      expect(screen.getByRole("radiogroup", { name: `${layer} choices`, hidden: true }), layer).toHaveClass("rounded-group");
+    }
   });
 });
