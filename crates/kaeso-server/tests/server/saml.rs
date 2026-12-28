@@ -805,12 +805,25 @@ async fn a_saml_connection_carries_require_sso_and_ends_with_its_sessions() {
     );
 
     let other = MockSamlIdp::start().await;
-    let r = save(
-        &t.app,
-        &t.owner,
-        json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "metadata_url": other.metadata_url() } }),
-    )
-    .await;
+    let another = json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "metadata_url": other.metadata_url() } });
+    let r = save(&t.app, &t.owner, another.clone()).await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"]["message"],
+        "SSO is required in this organization; stop requiring it first."
+    );
+    let r = t.app.get("/auth/session", &ada).await;
+    assert_eq!(r.status, StatusCode::OK, "nothing changed");
+    t.app
+        .call(
+            Method::PUT,
+            &format!("{security}/require-sso"),
+            Some(json!({ "enabled": false })),
+            Some(&t.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let r = save(&t.app, &t.owner, another).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     assert_eq!(r.body["sso"]["issuer"], other.entity_id());
     assert_eq!(

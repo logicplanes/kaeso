@@ -27,6 +27,8 @@ use crate::platform::params::Path;
 use crate::services::dns;
 use crate::state::AppState;
 
+const STOP_REQUIRING_FIRST: &str = "SSO is required in this organization; stop requiring it first.";
+
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(description = "The SSO connection, without its secret.")]
 pub struct SsoView {
@@ -613,7 +615,8 @@ async fn saml_target(
     document or SAML metadata is read first, so a mistake shows now, not at sign-in.",
     description = "A new `protocol`, `issuer` (for SAML, entity id) or `client_id` ends every \
     session the previous provider signed in to the org, and the agents and portal grants \
-    approved in them, since that provider no longer vouches for them.",
+    approved in them, since that provider no longer vouches for them. While SSO is required, a \
+    new `protocol` or `issuer` is refused.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
     request_body = SsoRequest,
@@ -724,9 +727,15 @@ pub async fn put_sso(
     let mut tx = state.pg.begin().await?;
     let mut row = lock_changeable(&mut tx, &ctx).await?;
     let before = oidc::get(&mut *tx, scope.org.id).await?;
-    let repointed = before
+    let same_provider = before
         .as_ref()
-        .is_some_and(|c| c.protocol != protocol || c.issuer != issuer || c.client_id != client_id);
+        .is_some_and(|c| c.protocol == protocol && c.issuer == issuer);
+    // Its sessions would end and its links no longer count, while no other sign-in is allowed.
+    if row.require_sso && before.is_some() && !same_provider {
+        return Err(ApiError::Conflict(STOP_REQUIRING_FIRST.into()));
+    }
+    let same_client = same_provider && before.as_ref().is_some_and(|c| c.client_id == client_id);
+    let repointed = before.is_some() && !same_client;
     let stored = oidc::upsert(
         &mut tx,
         &oidc::Connection {
@@ -761,9 +770,6 @@ pub async fn put_sso(
         // Kept metadata is read again here, under the locks the metadata refresh takes and in its
         // order (the connection row, then these settings), so a refresh that committed after the
         // read above isn't undone by the copy taken then.
-        let same_provider = before
-            .as_ref()
-            .is_some_and(|c| c.protocol == oidc::SAML && c.issuer == issuer);
         if keeps_metadata(&req)
             && same_provider
             && let Some(locked) = saml_store::lock(&mut *tx, scope.org.id).await?
@@ -958,9 +964,7 @@ pub async fn delete_sso(
     let mut tx = state.pg.begin().await?;
     let mut row = lock_changeable(&mut tx, &ctx).await?;
     if row.require_sso {
-        return Err(ApiError::Conflict(
-            "SSO is required in this organization; stop requiring it first.".into(),
-        ));
+        return Err(ApiError::Conflict(STOP_REQUIRING_FIRST.into()));
     }
     if !oidc::delete(&mut *tx, row.id).await? {
         return Err(ApiError::not_found("SSO connection"));
