@@ -51,6 +51,30 @@ const arrives = (page: Page, height: number) =>
     (body.lastElementChild ?? body).append(part);
   }, height);
 
+/** The same, with the dialog held `at` ms into the way it sets out on: a slow machine may paint no frame between its ends. */
+async function setsOut(page: Page, height: number, at: number) {
+  const held = box(page).evaluate(
+    (el, at) =>
+      new Promise<{ ways: { duration: unknown; heights: number[] }[]; height: number; off: number }>((resolve) => {
+        const out = new MutationObserver(() => {
+          out.disconnect();
+          const ways = el.getAnimations().map((way) => {
+            way.pause();
+            way.currentTime = at;
+            const effect = way.effect as KeyframeEffect;
+            return { duration: effect.getTiming().duration, heights: effect.getKeyframes().map((k) => parseFloat(String(k.height))) };
+          });
+          const r = el.getBoundingClientRect();
+          resolve({ ways, height: r.height, off: Math.abs(r.top + r.height / 2 - innerHeight / 2) });
+        });
+        out.observe(el, { attributeFilter: ["data-resizing"] });
+      }),
+    at,
+  );
+  await arrives(page, height);
+  return held;
+}
+
 for (const [component, id] of [
   ["alert-dialog", "delete"],
   ["dialog", "form"],
@@ -83,21 +107,26 @@ test("a dialog is in the middle in every frame while it grows and shrinks, after
   const opened = await place(page);
   await watch(page);
   await box(page).getByRole("textbox", { name: "Email address" }).pressSequentially("ana@northwind.example");
-  await arrives(page, 40);
-  // The next change comes while the first is on its way.
-  await page.waitForTimeout(80);
-  await arrives(page, 160);
+  let from = opened.height;
+  // The second comes while the first is on its way, and goes on from there.
+  for (const height of [40, 160]) {
+    const { ways, ...at } = await setsOut(page, height, 60);
+    expect(ways).toEqual([{ duration: 200, heights: [expect.closeTo(from, 0), expect.any(Number)] }]);
+    expect(at.height, "it moves there").toBeGreaterThan(from + 1);
+    expect(at.height, "it moves there").toBeLessThan(ways[0]!.heights[1]! - 1);
+    expect(at.off).toBeLessThanOrEqual(1);
+    from = at.height;
+  }
+  await box(page).evaluate((el) => el.getAnimations().forEach((way) => way.play()));
   const grown = await place(page);
+  const growing = (await seen(page)).map((f) => f.height);
+  expect(growing, "both changes are one way up").toEqual(growing.toSorted((a, b) => a - b));
   expect(grown.height).toBeGreaterThan(opened.height + 200);
   await box(page).getByRole("checkbox", { name: "Add them to projects now" }).click();
   expect((await place(page)).height).toBeGreaterThan(grown.height + 40);
   await box(page).getByRole("checkbox", { name: "Add them to projects now" }).click();
   expect((await place(page)).height).toBe(grown.height);
-  const frames = await seen(page);
-  expect(Math.max(...frames.map((f) => f.off))).toBeLessThanOrEqual(1);
-  const growing = frames.slice(0, frames.findIndex((f) => f.height >= grown.height) + 1).map((f) => f.height);
-  expect(new Set(growing.map(Math.round)).size, "it moves there").toBeGreaterThan(4);
-  expect(growing, "both changes are one way up").toEqual(growing.toSorted((a, b) => a - b));
+  expect(Math.max(...(await seen(page)).map((f) => f.off))).toBeLessThanOrEqual(1);
 
   for (const size of [
     { width: 1440, height: grown.height + 50 },

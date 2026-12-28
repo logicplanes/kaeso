@@ -23,6 +23,12 @@ const START = `(() => {
   painted.port2.postMessage(null);
 })()`;
 
+const FORWARD = `(() => {
+  const runs = [...document.querySelectorAll("[role=dialog] .collapse-motion")].flatMap((part) => part.getAnimations());
+  for (const run of runs) run.currentTime = 20000;
+  return runs.length;
+})()`;
+
 interface Opened {
   tab: Page;
   dialog: Locator;
@@ -89,18 +95,22 @@ test("creating a key: its window is in the middle in every frame while a part in
   await part.click();
   expectGrownInTheMiddle(await seen(), 40);
 
-  await tab.evaluate(`document.documentElement.style.setProperty("--k-duration-disclosure", "3s")`);
-  await part.click();
+  // Put forward to a third of a very slow way, so that its head is still under the pointer however late a busy machine presses.
+  await tab.evaluate(`document.documentElement.style.setProperty("--k-duration-disclosure", "60s")`);
   const height = async () => (await dialog.boundingBox())?.height ?? 0;
   const open = await height();
+  await part.click();
+  await expect.poll(() => tab.evaluate(FORWARD)).toBeGreaterThan(0);
   await expect.poll(height).toBeLessThan(open - 8);
+  const head = await part.boundingBox();
+  await tab.mouse.move((head?.x ?? 0) + 40, (head?.y ?? 0) + (head?.height ?? 0) / 2);
   await tab.mouse.down();
   const pressed = await height();
   await tab.waitForTimeout(300);
   expect(await height()).toBe(pressed);
+  await tab.evaluate(`document.documentElement.style.removeProperty("--k-duration-disclosure")`);
   await tab.mouse.up();
   await expect(part, "pressed again on its way, it opens again").toHaveAttribute("aria-expanded", "true");
-  await tab.evaluate(`document.documentElement.style.removeProperty("--k-duration-disclosure")`);
   await expect.poll(height).toBe(open);
   await tab.context().close();
 });

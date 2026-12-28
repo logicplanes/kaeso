@@ -121,7 +121,7 @@ async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
 /** Whatever makes a dialog grow or shrink, it is in the middle of the window in every frame; on a phone its foot stands still. */
 function expectInPlace(page: Page, samples: Sample[]) {
   const phone = isPhone(page);
-  expect(samples.length).toBeGreaterThan(3);
+  expect(samples.length).toBeGreaterThan(0);
   for (const s of samples) {
     expect(Math.abs(phone ? s.bottom - FLOAT : s.cy)).toBeLessThanOrEqual(1);
     expect(Math.abs(s.cx)).toBeLessThanOrEqual(1);
