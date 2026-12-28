@@ -22,6 +22,7 @@ use crate::codec::{
     Codec, EgressCtx, EncodeCtx, EncodedError, EncodedRequest, HeaderList, StreamDecoder,
     StreamEncoder,
 };
+use crate::read::Body;
 
 pub(crate) use blocks::{
     ToolChange, ToolHandle, ToolReferent, block_form, block_form_of, tool_change, tool_reference,
@@ -68,7 +69,7 @@ impl crate::codec::sealed::Sealed for stream_encoder::Encoder {}
 impl AnthropicMessages {
     pub(crate) fn decode_checked(
         kind: RequestKind,
-        body: &[u8],
+        body: Body<'_>,
         headers: &HeaderList,
     ) -> Result<Request, KppError> {
         request::decode_request(kind, body, headers)
@@ -84,7 +85,7 @@ impl Codec for AnthropicMessages {
         headers: &HeaderList,
     ) -> Result<Request, KppError> {
         crate::decisions::refuse_kind(kind, Self::DIALECT)?;
-        crate::limits::request_shape(Self::DIALECT, body)?;
+        let (_, body) = crate::limits::checked(Self::DIALECT, body)?;
         Self::decode_checked(kind, body, headers)
     }
 

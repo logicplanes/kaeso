@@ -20,6 +20,7 @@ use super::{ANTHROPIC_VERSION, COUNT_TOKENS_PATH, MESSAGES_PATH, RAW_PREDICT_VER
 use crate::codec::{EgressCtx, EncodedRequest, HeaderList, is_forwarded_header};
 use crate::cross::{self, reasoning_map};
 use crate::inline_media::Media;
+use crate::read::{self, Piece};
 use crate::wire::without_position;
 use crate::wire::{
     Ext, StringOr, add_nested_extra, extras_from, nested_extra_for, to_body_sized, type_tag,
@@ -38,18 +39,19 @@ fn invalid_body(detail: impl std::fmt::Display) -> KppError {
     ))
 }
 
-type Body<'a> = (
-    Ext<RequestW<Vec<&'a RawValue>>>,
-    Vec<Ext<MessageW<&'a RawValue>>>,
-);
+type Body<'a> = (Ext<RequestW<Vec<Piece<'a>>>>, Vec<Ext<MessageW<Piece<'a>>>>);
 
 // Messages are read borrowed from the body, after the request around them, and a message that
 // doesn't parse is reported as the one parse of the body reported it, its position included.
-fn parse_body(body: &[u8]) -> Result<Body<'_>, KppError> {
-    let parsed = std::str::from_utf8(body)
-        .ok()
-        .and_then(|text| Ext::<RequestW<Vec<&RawValue>>>::from_text(text).ok());
-    let w = match parsed {
+fn parse_body(body: read::Body<'_>) -> Result<Body<'_>, KppError> {
+    let parsed = match body.piece() {
+        Some(piece) => Ext::quick(piece),
+        None => std::str::from_utf8(body.bytes())
+            .ok()
+            .and_then(|text| Ext::from_text(text).ok()),
+    };
+    let body = body.bytes();
+    let w: Ext<RequestW<Vec<Piece<'_>>>> = match parsed {
         Some(w) => w,
         None => {
             let raw: &RawValue = serde_json::from_slice(body)
@@ -59,7 +61,7 @@ fn parse_body(body: &[u8]) -> Result<Body<'_>, KppError> {
     };
     let mut messages = Vec::with_capacity(w.known.messages.len());
     for m in &w.known.messages {
-        match Ext::from_raw(m) {
+        match Ext::from_raw(*m) {
             Ok(m) => messages.push(m),
             Err(e) => {
                 let raw: &RawValue = serde_json::from_slice(body)
@@ -174,7 +176,7 @@ pub(crate) fn decode_tool(
 
 pub(crate) fn decode_request(
     kind: RequestKind,
-    body: &[u8],
+    body: read::Body<'_>,
     headers: &HeaderList,
 ) -> Result<Request, KppError> {
     let origin = Origin::new(D);

@@ -33,6 +33,13 @@ pub(crate) fn first_of(bytes: &[u8], a: u8, b: u8) -> usize {
     first(bytes, |c| (c == a) | (c == b))
 }
 
+// Where the first quote or backslash is in a block.
+#[inline(always)]
+pub(crate) fn special_in(block: &[u8; 16]) -> Option<usize> {
+    let found = marks(block, |c| (c == b'"') | (c == b'\\'));
+    (found != 0).then(|| found.trailing_zeros() as usize)
+}
+
 // How many bytes of a string stand for themselves: those before a quote, a backslash or a control
 // character, which JSON doesn't allow in a string.
 pub(crate) fn plain_length(bytes: &[u8]) -> usize {
@@ -52,6 +59,7 @@ fn first(bytes: &[u8], is: impl Fn(u8) -> bool + Copy) -> usize {
 
 // A bit for each byte of the block that `is` holds for. The compiler makes a vector comparison of
 // this loop on x86-64 and arm64, unless `is` branches: `|` and not `||`.
+#[inline(always)]
 fn marks(block: &[u8; 16], is: impl Fn(u8) -> bool) -> u32 {
     let mut found = 0;
     for (i, &byte) in block.iter().enumerate() {
@@ -68,7 +76,7 @@ pub(crate) fn skip_whitespace(text: &[u8], mut at: usize) -> usize {
 }
 
 // Just past the value that starts at `at`, in valid JSON.
-fn value_end(text: &[u8], at: usize) -> usize {
+pub(crate) fn value_end(text: &[u8], at: usize) -> usize {
     match text.get(at) {
         Some(b'"') => string_end(text, at + 1),
         Some(b'{' | b'[') => {

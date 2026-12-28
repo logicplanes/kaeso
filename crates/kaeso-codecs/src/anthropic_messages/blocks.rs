@@ -17,6 +17,7 @@ use crate::codec::EgressCtx;
 use crate::cross::{ReplyPolicy, reasoning_replayable, reasoning_reply_policy};
 use crate::inline_media::Media;
 use crate::limits::{Form, Scope};
+use crate::read::Piece;
 use crate::wire::{
     Ext, StringOr, Text, add_nested_extra, extra_for, extras_from, type_tag, verbatim_from_form,
     verbatim_into_form,
@@ -73,7 +74,8 @@ impl<'a> Dec<'a> {
     }
 }
 
-pub(crate) fn decode_block(raw: &RawValue, dec: Dec<'_>) -> Result<Block, String> {
+pub(crate) fn decode_block<'a>(raw: impl Into<Piece<'a>>, dec: Dec<'_>) -> Result<Block, String> {
+    let raw = raw.into();
     let leading = leading_type(raw).map(|t| block_kind(Some(t))).filter(|k| {
         matches!(
             k,
@@ -92,7 +94,7 @@ pub(crate) fn decode_block(raw: &RawValue, dec: Dec<'_>) -> Result<Block, String
     })
 }
 
-fn decode_kind(raw: &RawValue, dec: Dec<'_>, kind: BlockKind) -> Result<Block, String> {
+fn decode_kind(raw: Piece<'_>, dec: Dec<'_>, kind: BlockKind) -> Result<Block, String> {
     let origin = dec.origin;
     let unknown = || Block::Unknown(RawItem::new(origin.clone(), RawJson::from(raw)));
     let block = match kind {
@@ -111,7 +113,7 @@ fn decode_kind(raw: &RawValue, dec: Dec<'_>, kind: BlockKind) -> Result<Block, S
             Block::Text(b)
         }
         BlockKind::Image => {
-            let w: Ext<ImageW<&RawValue>> = parse(raw, "image")?;
+            let w: Ext<ImageW<Piece<'_>>> = parse(raw, "image")?;
             let mut extras = extras_from(origin, w.extra, w.verbatim);
             let Some(source) = decode_source(w.known.source, origin, &mut extras, false)? else {
                 return Ok(unknown());
@@ -122,7 +124,7 @@ fn decode_kind(raw: &RawValue, dec: Dec<'_>, kind: BlockKind) -> Result<Block, S
             Block::Image(b)
         }
         BlockKind::Video => {
-            let w: Ext<ImageW<&RawValue>> = parse(raw, "video")?;
+            let w: Ext<ImageW<Piece<'_>>> = parse(raw, "video")?;
             let mut extras = extras_from(origin, w.extra, w.verbatim);
             let Some(source) = decode_source(w.known.source, origin, &mut extras, false)? else {
                 return Ok(unknown());
@@ -133,7 +135,7 @@ fn decode_kind(raw: &RawValue, dec: Dec<'_>, kind: BlockKind) -> Result<Block, S
             Block::Video(b)
         }
         BlockKind::Document => {
-            let w: Ext<DocumentW<&RawValue>> = parse(raw, "document")?;
+            let w: Ext<DocumentW<Piece<'_>>> = parse(raw, "document")?;
             let mut extras = extras_from(origin, w.extra, w.verbatim);
             let Some(source) = decode_source(w.known.source, origin, &mut extras, true)? else {
                 return Ok(unknown());
@@ -177,7 +179,7 @@ fn decode_kind(raw: &RawValue, dec: Dec<'_>, kind: BlockKind) -> Result<Block, S
             Block::ToolCall(b)
         }
         BlockKind::ToolResult => {
-            let w: Ext<ToolResultW<&RawValue>> = parse(raw, "tool_result")?;
+            let w: Ext<ToolResultW<Piece<'_>>> = parse(raw, "tool_result")?;
             let mut extras = extras_from(origin, w.extra, w.verbatim);
             let content = match w.known.content {
                 None => Vec::new(),
@@ -299,8 +301,8 @@ pub(crate) fn block_form(raw: &RawValue, depth: u8) -> Form {
     }
 }
 
-pub(crate) fn decode_content<C: std::ops::Deref<Target = RawValue>>(
-    content: StringOr<C>,
+pub(crate) fn decode_content(
+    content: StringOr<Piece<'_>>,
     dec: Dec<'_>,
     extras: &mut kaeso_kpp::Extras,
     scope: &str,
@@ -318,7 +320,7 @@ pub(crate) fn decode_content<C: std::ops::Deref<Target = RawValue>>(
                     .form
                     .insert(scoped(scope, CONTENT_FORM), "array".into());
             }
-            list.iter().map(|b| decode_block(b, dec)).collect()
+            list.iter().map(|b| decode_block(*b, dec)).collect()
         }
     }
 }
@@ -399,14 +401,14 @@ pub(crate) fn tool_change(item: &RawItem) -> Option<Result<ToolChange, String>> 
 }
 
 fn parse<'a, T: serde::Deserialize<'a> + serde::Serialize>(
-    raw: &'a RawValue,
+    raw: Piece<'a>,
     what: &str,
 ) -> Result<Ext<T>, String> {
     Ext::from_raw(raw).map_err(|e| format!("invalid `{what}` block: {}", without_position(&e)))
 }
 
 fn decode_source(
-    raw: &RawValue,
+    raw: Piece<'_>,
     origin: &Origin,
     extras: &mut kaeso_kpp::Extras,
     document: bool,

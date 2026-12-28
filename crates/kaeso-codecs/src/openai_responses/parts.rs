@@ -11,6 +11,7 @@ use super::overrides::{Key, Overrides, string_key, text_parts_key};
 use super::wire;
 use crate::cross::{ReplyPolicy, opaque_replayable, reply_policy};
 use crate::inline_media::Media;
+use crate::read::Piece;
 use crate::wire::{StringOr, type_tag};
 
 pub(super) const BREAKPOINT: &str = "breakpoint";
@@ -178,57 +179,52 @@ pub(super) fn is_content(block: &Block) -> bool {
     )
 }
 
-fn unknown(raw: &RawValue, origin: &Origin) -> Block {
+fn unknown(raw: Piece<'_>, origin: &Origin) -> Block {
     Block::Unknown(RawItem::new(origin.clone(), RawJson::from(raw)))
 }
 
-pub(super) fn decode_part(raw: &RawValue, kind: TextKind, origin: &Origin) -> Block {
+pub(super) fn decode_part<'a>(raw: impl Into<Piece<'a>>, kind: TextKind, origin: &Origin) -> Block {
+    let raw: Piece<'a> = raw.into();
     let tag = type_tag(raw).ok().flatten();
     let typed = match tag.as_deref() {
-        Some("input_text" | "output_text") => serde_json::from_str::<wire::TextPart>(raw.get())
-            .ok()
-            .map(|p| {
-                let mut t = TextBlock::new(p.text);
-                t.citations = p
-                    .annotations
-                    .unwrap_or_default()
-                    .iter()
-                    .map(|a| Citation::new(origin.clone(), RawJson::from(&**a)))
-                    .collect();
-                t.cache = breakpoint_from(p.prompt_cache_breakpoint.as_ref(), origin);
-                Block::Text(t)
-            }),
-        Some("refusal") => serde_json::from_str::<wire::RefusalPart>(raw.get())
-            .ok()
+        Some("input_text" | "output_text") => raw.read::<wire::TextPart>().map(|p| {
+            let mut t = TextBlock::new(p.text);
+            t.citations = p
+                .annotations
+                .unwrap_or_default()
+                .iter()
+                .map(|a| Citation::new(origin.clone(), RawJson::from(&**a)))
+                .collect();
+            t.cache = breakpoint_from(p.prompt_cache_breakpoint.as_ref(), origin);
+            Block::Text(t)
+        }),
+        Some("refusal") => raw
+            .read::<wire::RefusalPart>()
             .map(|p| Block::Refusal(RefusalBlock::new(p.refusal))),
-        Some("input_image") => serde_json::from_str::<wire::ImagePart>(raw.get())
-            .ok()
-            .and_then(|p| {
-                let source = match (p.image_url, p.file_id) {
-                    (Some(url), None) => match parse_data_url(&url) {
-                        Some(source) => source.ok()?,
-                        None => Source::Url(url),
-                    },
-                    (None, Some(id)) => Source::file_id(origin.clone(), id),
-                    _ => return None,
-                };
-                let mut b = ImageBlock::new(source);
-                b.cache = breakpoint_from(p.prompt_cache_breakpoint.as_ref(), origin);
-                Some(Block::Image(b))
-            }),
-        Some("input_file") => serde_json::from_str::<wire::FilePart>(raw.get())
-            .ok()
-            .and_then(|p| {
-                let source = match (p.file_data, p.file_url, p.file_id) {
-                    (Some(data), None, None) => parse_data_url(&data)?.ok()?,
-                    (None, Some(url), None) => Source::Url(url),
-                    (None, None, Some(id)) => Source::file_id(origin.clone(), id),
-                    _ => return None,
-                };
-                let mut b = DocumentBlock::new(source);
-                b.cache = breakpoint_from(p.prompt_cache_breakpoint.as_ref(), origin);
-                Some(Block::Document(b))
-            }),
+        Some("input_image") => raw.read::<wire::ImagePart>().and_then(|p| {
+            let source = match (p.image_url, p.file_id) {
+                (Some(url), None) => match parse_data_url(&url) {
+                    Some(source) => source.ok()?,
+                    None => Source::Url(url),
+                },
+                (None, Some(id)) => Source::file_id(origin.clone(), id),
+                _ => return None,
+            };
+            let mut b = ImageBlock::new(source);
+            b.cache = breakpoint_from(p.prompt_cache_breakpoint.as_ref(), origin);
+            Some(Block::Image(b))
+        }),
+        Some("input_file") => raw.read::<wire::FilePart>().and_then(|p| {
+            let source = match (p.file_data, p.file_url, p.file_id) {
+                (Some(data), None, None) => parse_data_url(&data)?.ok()?,
+                (None, Some(url), None) => Source::Url(url),
+                (None, None, Some(id)) => Source::file_id(origin.clone(), id),
+                _ => return None,
+            };
+            let mut b = DocumentBlock::new(source);
+            b.cache = breakpoint_from(p.prompt_cache_breakpoint.as_ref(), origin);
+            Some(Block::Document(b))
+        }),
         _ => None,
     };
     let Some(mut block) = typed else {
@@ -247,7 +243,7 @@ pub(super) fn decode_part(raw: &RawValue, kind: TextKind, origin: &Origin) -> Bl
 
 // In a request, `text_part` and `refusal_part` hold what the part's own keys hold, but for the
 // type, which follows the message's role, and the annotations, which only assistant text writes.
-fn part_keys(raw: &RawValue, block: &Block, kind: TextKind) -> Option<Overrides> {
+fn part_keys(raw: Piece<'_>, block: &Block, kind: TextKind) -> Option<Overrides> {
     let assistant = match kind {
         TextKind::Input => false,
         TextKind::AssistantInput => true,
@@ -309,13 +305,16 @@ fn set_extras(block: &mut Block, extras: Extras) {
 }
 
 pub(super) fn decode_parts(
-    content: &StringOr<&RawValue>,
+    content: &StringOr<Piece<'_>>,
     kind: TextKind,
     origin: &Origin,
 ) -> Vec<Block> {
     match content {
         StringOr::String(s) => vec![Block::Text(TextBlock::new(s.clone()))],
-        StringOr::List(parts) => parts.iter().map(|p| decode_part(p, kind, origin)).collect(),
+        StringOr::List(parts) => parts
+            .iter()
+            .map(|p| decode_part(*p, kind, origin))
+            .collect(),
     }
 }
 
@@ -392,12 +391,13 @@ pub(super) fn function_call_item(
         .with("name", Node::str(name))
 }
 
-pub(super) fn decode_function_call(
-    raw: &RawValue,
+pub(super) fn decode_function_call<'a>(
+    raw: impl Into<Piece<'a>>,
     origin: &Origin,
     id_status: Option<(&str, &str)>,
 ) -> Option<ToolCallBlock> {
-    let w: wire::FunctionCallItem = serde_json::from_str(raw.get()).ok()?;
+    let raw: Piece<'a> = raw.into();
+    let w: wire::FunctionCallItem = raw.read()?;
     let mut extras = Extras::new(origin.clone());
     let args = arguments_from(w.arguments.clone(), &mut extras);
     let keys = id_status.is_none().then(|| {
@@ -436,11 +436,12 @@ pub(super) fn function_call_output_item(
         .with("output", output)
 }
 
-pub(super) fn decode_function_call_output(
-    raw: &RawValue,
+pub(super) fn decode_function_call_output<'a>(
+    raw: impl Into<Piece<'a>>,
     origin: &Origin,
 ) -> Option<ToolResultBlock> {
-    let w: wire::FunctionCallOutputItem<'_> = serde_json::from_str(raw.get()).ok()?;
+    let raw: Piece<'a> = raw.into();
+    let w: wire::FunctionCallOutputItem<'_> = raw.read()?;
     let content = decode_parts(&w.output, TextKind::Input, origin);
     let mut result = ToolResultBlock::new(w.call_id, content);
     result.extras = Extras::new(origin.clone());
@@ -566,8 +567,12 @@ pub(super) fn carried_summaries(block: &ReasoningBlock) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn decode_reasoning(raw: &RawValue, origin: &Origin) -> Option<ReasoningBlock> {
-    let w: wire::ReasoningItem = serde_json::from_str(raw.get()).ok()?;
+pub(super) fn decode_reasoning<'a>(
+    raw: impl Into<Piece<'a>>,
+    origin: &Origin,
+) -> Option<ReasoningBlock> {
+    let raw: Piece<'a> = raw.into();
+    let w: wire::ReasoningItem = raw.read()?;
     if let Some(block) = w
         .encrypted_content
         .as_deref()

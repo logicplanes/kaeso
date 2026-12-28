@@ -26,6 +26,7 @@ pub mod orcarouter;
 mod output_schema;
 pub mod passthrough;
 pub mod raw_text;
+mod read;
 mod scan;
 pub mod sse;
 mod strict_tools;

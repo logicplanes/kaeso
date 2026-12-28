@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use serde_json::value::RawValue;
 
+use crate::read::{PIECE, Piece, Reader};
 use crate::struct_fields::{write_into, written_names};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -93,22 +94,22 @@ impl<'de: 'a, 'a> Deserialize<'de> for Key<'a> {
 
 // The keys of an object as written, borrowed where they need no unescaping; an object with a
 // repeated key is refused.
-struct Fields<'a>(Vec<(Cow<'a, str>, &'a RawValue)>);
+struct Fields<'a, R = &'a RawValue>(Vec<(Cow<'a, str>, R)>);
 
-impl<'de: 'a, 'a> Deserialize<'de> for Fields<'a> {
+impl<'de: 'a, 'a, R: Deserialize<'de>> Deserialize<'de> for Fields<'a, R> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct V;
-        impl<'de> Visitor<'de> for V {
-            type Value = Fields<'de>;
+        struct V<R>(std::marker::PhantomData<R>);
+        impl<'de, R: Deserialize<'de>> Visitor<'de> for V<R> {
+            type Value = Fields<'de, R>;
 
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str("a JSON object")
             }
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-                let mut out: Vec<(Cow<'de, str>, &'de RawValue)> = Vec::new();
+                let mut out: Vec<(Cow<'de, str>, R)> = Vec::new();
                 let mut seen: Option<HashSet<String>> = None;
-                while let Some((Key(key), value)) = map.next_entry::<Key<'de>, &'de RawValue>()? {
+                while let Some((Key(key), value)) = map.next_entry::<Key<'de>, R>()? {
                     let repeated = match &mut seen {
                         Some(seen) => !seen.insert(key.as_ref().to_owned()),
                         None => out.iter().any(|(k, _)| *k == key),
@@ -124,7 +125,7 @@ impl<'de: 'a, 'a> Deserialize<'de> for Fields<'a> {
                 Ok(Fields(out))
             }
         }
-        deserializer.deserialize_map(V)
+        deserializer.deserialize_map(V(std::marker::PhantomData))
     }
 }
 
@@ -148,18 +149,48 @@ pub(crate) fn entries_of(raw: &RawValue) -> Option<Vec<(Cow<'_, str>, &RawValue)
 
 // The pairs `entries_of` gives, with each value as text: a `RawValue` has been read whole
 // already, so its members are split by a scan instead of being checked again.
-pub(crate) fn members_of(raw: &RawValue) -> Option<Vec<(Cow<'_, str>, &str)>> {
-    crate::scan::members(raw.get())
+pub(crate) fn members_of<'a>(raw: impl Into<Piece<'a>>) -> Option<Vec<(Cow<'a, str>, &'a str)>> {
+    crate::scan::members(raw.into().get())
 }
 
 // The parses read `T` from the text they are given, so a `T` that borrows from it, such as one
 // with `&RawValue` fields, leaves a large value such as an image's base64 where it is.
 impl<T: Serialize> Ext<T> {
-    pub(crate) fn from_raw<'de>(raw: &'de RawValue) -> Result<Self, serde_json::Error>
+    pub(crate) fn from_raw<'de>(raw: impl Into<Piece<'de>>) -> Result<Self, serde_json::Error>
     where
         T: Deserialize<'de>,
     {
-        Ext::from_text(raw.get())
+        let piece = raw.into();
+        #[cfg(test)]
+        if crate::read::tests::only_serde_json() {
+            return Ext::from_text(piece.get());
+        }
+        Ext::quick(piece).map_or_else(|| Ext::two_passes(piece.get()), Ok)
+    }
+
+    // What `from_text` reads, by the reader for text that is known to be JSON. `None` leaves the
+    // text to serde_json, and with it every error; a text `T` refused isn't tried here again.
+    pub(crate) fn quick<'de>(piece: Piece<'de>) -> Option<Self>
+    where
+        T: Deserialize<'de>,
+    {
+        #[cfg(test)]
+        if crate::read::tests::only_serde_json() {
+            return None;
+        }
+        let mut reader = Reader::new(piece);
+        match one_pass::read_from::<T, _>(&mut reader) {
+            Ok((known, extra, verbatim)) if reader.ended() => Some(Ext {
+                known,
+                extra,
+                verbatim,
+            }),
+            Err(one_pass::Stop::Respelled) => {
+                let Fields(entries) = piece.quick::<Fields<'de, Piece<'de>>>()?;
+                Ext::sorted(piece.quick()?, entries).ok()
+            }
+            _ => None,
+        }
     }
 
     pub(crate) fn from_text<'de>(text: &'de str) -> Result<Self, serde_json::Error>
@@ -186,9 +217,20 @@ impl<T: Serialize> Ext<T> {
     where
         T: Deserialize<'de>,
     {
+        #[cfg(test)]
+        crate::read::tests::walks(2 * text.len());
+        let Fields(entries) = serde_json::from_str::<Fields<'de, Piece<'de>>>(text)?;
+        Ext::sorted(serde_json::from_str(text)?, entries)
+    }
+
+    fn sorted<'de>(
+        known: T,
+        entries: Vec<(Cow<'de, str>, Piece<'de>)>,
+    ) -> Result<Self, serde_json::Error>
+    where
+        T: Deserialize<'de>,
+    {
         let declared = struct_fields::<T>();
-        let Fields(entries) = serde_json::from_str(text)?;
-        let known: T = serde_json::from_str(text)?;
         let written = written_names(&known)?;
         let mut extra = IndexMap::new();
         let mut verbatim = IndexMap::new();
@@ -241,13 +283,13 @@ mod one_pass {
     use serde::de::value::CowStrDeserializer;
     use serde::de::{DeserializeSeed, MapAccess, Visitor};
     use serde::{Deserialize, Deserializer, Serialize};
-    use serde_json::value::RawValue;
 
     use super::{Key, LINEAR_KEYS, carriable, struct_fields, written_names};
+    use crate::read::{Piece, Reader};
 
     #[derive(Default)]
     struct Seen<'de> {
-        fields: Vec<(Cow<'de, str>, Option<&'de RawValue>, bool)>,
+        fields: Vec<(Cow<'de, str>, Option<Piece<'de>>, bool)>,
         // Their names, once there are more than comparing each of them is worth.
         names: Option<HashSet<Cow<'de, str>>>,
     }
@@ -272,13 +314,23 @@ mod one_pass {
     type Parsed<T> = (T, IndexMap<String, RawJson>, IndexMap<String, RawJson>);
 
     pub(super) fn read<'de, T: Deserialize<'de> + Serialize>(text: &'de str) -> Option<Parsed<T>> {
+        #[cfg(test)]
+        crate::read::tests::walks(text.len());
         let mut de = serde_json::Deserializer::from_str(text);
-        let parsed = read_from(&mut de)?;
+        let parsed = read_from(&mut de).ok()?;
         de.end().ok()?;
         Some(parsed)
     }
 
-    pub(super) fn read_from<'de, T, D>(deserializer: D) -> Option<Parsed<T>>
+    /// Why one pass didn't settle an object.
+    pub(super) enum Stop {
+        /// `T` read it, but wouldn't write back a value it declares.
+        Respelled,
+        /// Two passes refuse it too, or it is no struct.
+        Refused,
+    }
+
+    pub(super) fn read_from<'de, T, D>(deserializer: D) -> Result<Parsed<T>, Stop>
     where
         T: Deserialize<'de> + Serialize,
         D: Deserializer<'de>,
@@ -290,8 +342,8 @@ mod one_pass {
             declared,
             seen: &mut seen,
         })
-        .ok()?;
-        let written = written_names(&known).ok()?;
+        .map_err(|_| Stop::Refused)?;
+        let written = written_names(&known).map_err(|_| Stop::Refused)?;
         let mut extra = IndexMap::new();
         let mut verbatim = IndexMap::new();
         for (key, raw, is_null) in seen.fields {
@@ -302,16 +354,16 @@ mod one_pass {
                     if is_null {
                         verbatim.insert(key.into_owned(), RawJson::null());
                     } else {
-                        return None;
+                        return Err(Stop::Respelled);
                     }
                 }
-            } else if !carriable(&key) {
-                return None;
+            } else if let Some(raw) = raw.filter(|_| carriable(&key)) {
+                extra.insert(key.into_owned(), RawJson::from(raw));
             } else {
-                extra.insert(key.into_owned(), RawJson::from(raw?));
+                return Err(Stop::Refused);
             }
         }
-        Some((known, extra, verbatim))
+        Ok((known, extra, verbatim))
     }
 
     #[derive(Debug)]
@@ -440,9 +492,9 @@ mod one_pass {
                     })
                     .map_err(unsettled);
             }
-            let value: &'de RawValue = self.map.next_value().map_err(unsettled)?;
+            let value: Piece<'de> = self.map.next_value().map_err(unsettled)?;
             *raw = Some(value);
-            seed.deserialize(value).map_err(unsettled)
+            seed.deserialize(&mut Reader::new(value)).map_err(unsettled)
         }
     }
 
@@ -588,6 +640,8 @@ mod one_pass {
 
     #[cfg(test)]
     mod tests {
+        use serde_json::value::RawValue;
+
         use super::*;
 
         #[derive(Debug, Serialize, serde::Deserialize)]
@@ -662,8 +716,29 @@ mod one_pass {
 
 impl<'de, T: DeserializeOwned + Serialize> Deserialize<'de> for Ext<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let raw = <Box<RawValue>>::deserialize(deserializer)?;
-        Ext::from_raw(&raw).map_err(D::Error::custom)
+        struct V<T>(std::marker::PhantomData<T>);
+        impl<'de, T: DeserializeOwned + Serialize> Visitor<'de> for V<T> {
+            type Value = Ext<T>;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("any valid JSON value")
+            }
+
+            // The reader's: what it can't settle fails the text around it as well, which
+            // serde_json then reads whole.
+            fn visit_borrowed_str<E: serde::de::Error>(self, text: &'de str) -> Result<Ext<T>, E> {
+                Ext::quick(Piece::visited(text)).ok_or_else(|| E::custom("unsettled"))
+            }
+
+            fn visit_newtype_struct<D: Deserializer<'de>>(
+                self,
+                deserializer: D,
+            ) -> Result<Ext<T>, D::Error> {
+                let raw = <Box<RawValue>>::deserialize(deserializer)?;
+                Ext::from_text(raw.get()).map_err(D::Error::custom)
+            }
+        }
+        deserializer.deserialize_newtype_struct(PIECE, V(std::marker::PhantomData))
     }
 }
 
@@ -674,7 +749,7 @@ pub(crate) struct Entry<T>(pub(crate) Ext<T>);
 impl<'de, T: Deserialize<'de> + Serialize> Deserialize<'de> for Entry<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let (known, extra, verbatim) = one_pass::read_from(deserializer)
-            .ok_or_else(|| D::Error::custom("one pass can't settle this entry"))?;
+            .map_err(|_| D::Error::custom("one pass can't settle this entry"))?;
         Ok(Entry(Ext {
             known,
             extra,
@@ -866,13 +941,14 @@ pub(crate) fn spelled_number(
 
 // The `type` of an object that writes it first and plainly, as every SDK does, read without
 // parsing the rest; `None` for any other spelling, which `type_tag` then reads.
-pub(crate) fn leading_type(raw: &RawValue) -> Option<&str> {
-    let rest = raw.get().strip_prefix("{\"type\":\"")?;
+pub(crate) fn leading_type<'a>(raw: impl Into<Piece<'a>>) -> Option<&'a str> {
+    let rest = raw.into().get().strip_prefix("{\"type\":\"")?;
     let ty = rest.get(..rest.find('"')?)?;
     (!ty.contains('\\')).then_some(ty)
 }
 
-pub(crate) fn type_tag(raw: &RawValue) -> Result<Option<String>, serde_json::Error> {
+pub(crate) fn type_tag<'a>(raw: impl Into<Piece<'a>>) -> Result<Option<String>, serde_json::Error> {
+    let raw: Piece<'a> = raw.into();
     #[derive(Deserialize)]
     struct Tag {
         #[serde(rename = "type", default)]

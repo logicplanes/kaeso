@@ -9,7 +9,7 @@ use serde_json::value::RawValue;
 
 use super::DIALECT;
 use super::convert::{
-    AsRaw, PartContext, add_nested, decode_part, decode_tool_call, extras_of, form_str,
+    AsPiece, PartContext, add_nested, decode_part, decode_tool_call, extras_of, form_str,
     note_kept_call, parse_ext, to_raw,
 };
 use super::wire::{
@@ -18,6 +18,7 @@ use super::wire::{
 };
 use crate::codec::{HeaderList, is_forwarded_header};
 use crate::limits::{Form, Scope};
+use crate::read::{Body, Piece};
 use crate::wire::{Ext, StringOr, type_tag, verbatim_into_form};
 
 pub(crate) const FORM_MAX_TOKENS: &str = "max_tokens";
@@ -60,7 +61,7 @@ pub(crate) const MESSAGE_PREFIX: &str = "message";
 
 pub(crate) fn decode_request(
     kind: RequestKind,
-    body: &[u8],
+    body: Body<'_>,
     headers: &HeaderList,
 ) -> Result<Request, KppError> {
     if kind != RequestKind::Generate {
@@ -71,8 +72,11 @@ pub(crate) fn decode_request(
         ));
     }
     let origin = Origin::new(DIALECT);
-    let wire: Ext<ChatRequest<Vec<&RawValue>>> =
-        Ext::from_slice(body).map_err(|e| describe(body, &e))?;
+    let wire: Ext<ChatRequest<Vec<Piece<'_>>>> = match body.piece() {
+        Some(piece) => Ext::from_raw(piece),
+        None => Ext::from_slice(body.bytes()),
+    }
+    .map_err(|e| describe(body.bytes(), &e))?;
     let mut req = decode_generate(wire, &origin)?;
     for (name, value) in headers.iter() {
         if is_forwarded_header(DIALECT, name) {
@@ -178,7 +182,7 @@ fn describe(body: &[u8], err: &serde_json::Error) -> KppError {
 }
 
 fn decode_generate(
-    wire: Ext<ChatRequest<Vec<&RawValue>>>,
+    wire: Ext<ChatRequest<Vec<Piece<'_>>>>,
     origin: &Origin,
 ) -> Result<GenerateRequest, KppError> {
     let Ext {
@@ -709,7 +713,7 @@ fn decode_tool_choice(raw: &RawJson, origin: &Origin) -> Result<ToolChoice, KppE
 
 fn decode_messages(
     req: &mut GenerateRequest,
-    messages: &[&RawValue],
+    messages: &[Piece<'_>],
     origin: &Origin,
 ) -> Result<(), KppError> {
     let mut leading = true;
@@ -752,7 +756,7 @@ fn decode_messages(
             }
             "user" => {
                 leading = false;
-                let msg: Ext<UserMessage<&RawValue>> =
+                let msg: Ext<UserMessage<Piece<'_>>> =
                     parse_ext(raw, "user message", false).map_err(|e| e.with_param(param()))?;
                 let Ext {
                     known,
@@ -821,10 +825,10 @@ pub(crate) fn message_form(raw: &RawValue) -> Form {
     Form::Nests(Scope::Chat(parts))
 }
 
-fn previous_is_tool(messages: &[&RawValue], i: usize) -> bool {
+fn previous_is_tool(messages: &[Piece<'_>], i: usize) -> bool {
     i.checked_sub(1)
         .and_then(|p| messages.get(p))
-        .and_then(|m| role_tag(m).ok().flatten())
+        .and_then(|m| role_tag(*m).ok().flatten())
         .is_some_and(|r| r == "tool")
 }
 
@@ -905,7 +909,7 @@ fn content_spelling<T>(content: &StringOr<T>) -> &'static str {
     }
 }
 
-fn decode_content<C: AsRaw>(
+fn decode_content<C: AsPiece>(
     content: StringOr<C>,
     ctx: PartContext,
     origin: &Origin,
@@ -916,7 +920,7 @@ fn decode_content<C: AsRaw>(
         StringOr::List(parts) if parts.is_empty() => Ok(vec![text_block(String::new(), origin)]),
         StringOr::List(parts) => parts
             .iter()
-            .map(|p| decode_part(p.raw(), ctx, origin))
+            .map(|p| decode_part(p.piece(), ctx, origin))
             .collect(),
     }
 }
@@ -986,7 +990,7 @@ fn replayed_audio(extras: &mut Extras, origin: &Origin) -> Option<kaeso_kpp::Aud
 
 pub(crate) const AUDIO: &str = "audio";
 
-fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError> {
+fn decode_assistant(raw: Piece<'_>, origin: &Origin) -> Result<Message, KppError> {
     let msg: Ext<AssistantMessage> = parse_ext(raw, "assistant message", false)?;
     let Ext {
         known,
@@ -1013,7 +1017,7 @@ fn decode_assistant(raw: &RawValue, origin: &Origin) -> Result<Message, KppError
         }
         Some(StringOr::List(parts)) => {
             for part in &parts {
-                blocks.push(decode_part(part.as_raw(), PartContext::Assistant, origin)?);
+                blocks.push(decode_part(part.into(), PartContext::Assistant, origin)?);
             }
             extras
                 .form
@@ -1142,7 +1146,7 @@ fn readable(key: &str, value: &Value) -> Option<(Vec<String>, Vec<String>)> {
     }
 }
 
-fn decode_tool_message(raw: &RawValue, origin: &Origin) -> Result<Block, KppError> {
+fn decode_tool_message(raw: Piece<'_>, origin: &Origin) -> Result<Block, KppError> {
     let msg: Ext<ToolMessage> = parse_ext(raw, "tool message", false)?;
     let Ext {
         known,

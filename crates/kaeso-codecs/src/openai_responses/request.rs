@@ -16,6 +16,7 @@ use super::wire;
 use crate::codec::{EgressCtx, EncodedRequest, HeaderList, is_forwarded_header};
 use crate::cross::{Setting, app_field, at, check_foreign};
 use crate::inline_media::Media;
+use crate::read::Body;
 use crate::wire::{StringOr, to_body, type_tag};
 
 pub(super) const INPUT: &str = "input";
@@ -174,10 +175,15 @@ pub(super) fn read_whole(body: &[u8]) -> Result<(&str, wire::CreateResponse<'_>)
     Ok((raw.get(), w))
 }
 
-pub(super) fn read_once(body: &[u8]) -> Option<(&str, wire::CreateResponse<'_>)> {
-    let text = std::str::from_utf8(body)
+pub(super) fn read_once(body: Body<'_>) -> Option<(&str, wire::CreateResponse<'_>)> {
+    if let Some(piece) = body.piece() {
+        return Some((piece.get(), piece.quick()?));
+    }
+    let text = std::str::from_utf8(body.bytes())
         .ok()?
         .trim_matches([' ', '\t', '\n', '\r']);
+    #[cfg(test)]
+    crate::read::tests::walks(text.len());
     Some((text, serde_json::from_str(text).ok()?))
 }
 
@@ -187,7 +193,7 @@ fn stateful(feature: &str, hint: &str) -> KppError {
 
 pub(super) fn decode(
     kind: RequestKind,
-    body: &[u8],
+    body: Body<'_>,
     headers: &HeaderList,
 ) -> Result<Request, KppError> {
     if kind == RequestKind::Embed {
@@ -203,7 +209,7 @@ pub(super) fn decode(
     // then a repeated key or a value that isn't an object, then a field.
     let (raw, w) = match read_once(body) {
         Some(read) => read,
-        None => read_whole(body)?,
+        None => read_whole(body.bytes())?,
     };
     let Some(entries) = crate::scan::members(raw) else {
         return Err(not_one_object());

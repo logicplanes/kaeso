@@ -2,6 +2,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
 
+use crate::read::Piece;
 use crate::wire::StringOr;
 
 #[derive(Debug, Deserialize)]
@@ -9,7 +10,7 @@ pub(super) struct CreateResponse<'a> {
     #[serde(default)]
     pub model: Option<String>,
     #[serde(default, borrow)]
-    pub input: Option<StringOr<&'a RawValue>>,
+    pub input: Option<StringOr<Piece<'a>>>,
     #[serde(default)]
     pub instructions: Option<String>,
     #[serde(default)]
@@ -93,7 +94,7 @@ pub(super) struct ToolChoiceFunction {
 pub(super) struct MessageItem<'a> {
     pub role: String,
     #[serde(borrow)]
-    pub content: StringOr<&'a RawValue>,
+    pub content: StringOr<Piece<'a>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -143,7 +144,7 @@ pub(super) struct FunctionCallItem {
 pub(super) struct FunctionCallOutputItem<'a> {
     pub call_id: String,
     #[serde(borrow)]
-    pub output: StringOr<&'a RawValue>,
+    pub output: StringOr<Piece<'a>>,
 }
 
 #[derive(Debug, Deserialize)]

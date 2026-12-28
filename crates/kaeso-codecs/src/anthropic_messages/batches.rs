@@ -14,6 +14,7 @@ use super::common::D as DIALECT;
 use super::{ANTHROPIC_VERSION, error, request, response};
 use crate::codec::{EgressCtx, EncodeCtx, EncodedRequest, HeaderList};
 use crate::models::{bad_listing, none_or, percent_encode, query_pairs, record_none};
+use crate::read::Body;
 use crate::wire::{
     Ext, Maybe, add_nested_extra, extra_for, extras_from, nested_extra_for, to_body, type_tag,
     verbatim_from_form, without_position,
@@ -418,14 +419,18 @@ fn decode_line(
             "`params` is required: the body of a Messages request.",
         )
     })?;
-    let request = request::decode_request(RequestKind::Generate, params.get().as_bytes(), headers)
-        .map_err(|mut e| {
-            e.param = Some(match e.param.take() {
-                Some(p) => format!("params.{p}"),
-                None => "params".to_owned(),
-            });
-            e
-        })?;
+    let request = request::decode_request(
+        RequestKind::Generate,
+        Body::new(params.get().as_bytes(), true),
+        headers,
+    )
+    .map_err(|mut e| {
+        e.param = Some(match e.param.take() {
+            Some(p) => format!("params.{p}"),
+            None => "params".to_owned(),
+        });
+        e
+    })?;
     if let Request::Generate(r) = &request {
         if r.stream != StreamMode::Off {
             return Err(invalid(

@@ -15,6 +15,7 @@ use super::wire::{
 use crate::inline_media::Media;
 use crate::limits::Form;
 use crate::media::from_base64;
+use crate::read::Piece;
 use crate::wire::{
     Ext, Text, add_nested_extra, extra_for, extras_from, nested_extra_for, parse_data_url,
     type_tag, verbatim_from_form, verbatim_into_form, without_position,
@@ -92,7 +93,7 @@ pub(crate) fn ext_nested<T>(known: T, extras: &Extras, prefix: &str) -> Ext<T> {
 }
 
 pub(crate) fn parse_ext<'a, T: Deserialize<'a> + Serialize>(
-    raw: &'a RawValue,
+    raw: impl Into<Piece<'a>>,
     what: &str,
     from_provider: bool,
 ) -> Result<Ext<T>, KppError> {
@@ -189,24 +190,24 @@ pub(crate) enum PartContext {
 
 // Parts are read borrowed from the message: an image or a file is only decoded from its
 // base64, never copied as text first.
-pub(crate) trait AsRaw {
-    fn raw(&self) -> &RawValue;
+pub(crate) trait AsPiece {
+    fn piece(&self) -> Piece<'_>;
 }
 
-impl AsRaw for RawJson {
-    fn raw(&self) -> &RawValue {
-        self.as_raw()
+impl AsPiece for RawJson {
+    fn piece(&self) -> Piece<'_> {
+        self.into()
     }
 }
 
-impl AsRaw for &RawValue {
-    fn raw(&self) -> &RawValue {
-        self
+impl AsPiece for Piece<'_> {
+    fn piece(&self) -> Piece<'_> {
+        *self
     }
 }
 
 pub(crate) fn decode_part(
-    raw: &RawValue,
+    raw: Piece<'_>,
     ctx: PartContext,
     origin: &Origin,
 ) -> Result<Block, KppError> {
@@ -266,7 +267,7 @@ pub(crate) fn part_form(raw: &RawValue, ctx: PartContext) -> Form {
     }
 }
 
-fn decode_text_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError> {
+fn decode_text_part(raw: Piece<'_>, origin: &Origin) -> Result<Block, KppError> {
     let part: Ext<TextPart> = parse_ext(raw, "text part", false)?;
     let Ext {
         known,
@@ -307,7 +308,7 @@ pub(crate) fn cache_control_hint(value: &RawJson) -> Option<CacheHint> {
 // Nested objects are read as `&RawValue` and then as their own `Ext`, which reports what is
 // wrong with them in the words the one parse of the part used.
 fn nested<'a, T: Deserialize<'a> + Serialize>(
-    raw: &'a RawValue,
+    raw: Piece<'a>,
     what: &str,
 ) -> Result<Ext<T>, KppError> {
     Ext::from_raw(raw).map_err(|e| {
@@ -317,8 +318,8 @@ fn nested<'a, T: Deserialize<'a> + Serialize>(
     })
 }
 
-fn decode_image_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError> {
-    let part: Ext<ImagePart<&RawValue>> = parse_ext(raw, "image_url part", false)?;
+fn decode_image_part(raw: Piece<'_>, origin: &Origin) -> Result<Block, KppError> {
+    let part: Ext<ImagePart<Piece<'_>>> = parse_ext(raw, "image_url part", false)?;
     let Ext {
         known,
         extra,
@@ -350,9 +351,9 @@ fn decode_image_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError>
 
 // Mistral also takes the base64 string itself as `input_audio`, and OpenRouter any format
 // its providers take; a part whose format names no media type round-trips as written.
-fn decode_audio_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError> {
+fn decode_audio_part(raw: Piece<'_>, origin: &Origin) -> Result<Block, KppError> {
     let unknown = || Ok(Block::Unknown(RawItem::new(origin.clone(), raw.into())));
-    let Ok(part) = parse_ext::<AudioPart<&RawValue>>(raw, "input_audio part", false) else {
+    let Ok(part) = parse_ext::<AudioPart<Piece<'_>>>(raw, "input_audio part", false) else {
         return unknown();
     };
     let Ext {
@@ -416,8 +417,8 @@ pub(crate) fn written_audio_format(block: &AudioBlock) -> Option<&str> {
 }
 
 // OpenRouter's and Moonshot's `video_url` part, which OpenAI's API doesn't have.
-fn decode_video_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError> {
-    let part: Ext<VideoPart<&RawValue>> = parse_ext(raw, "video_url part", false)?;
+fn decode_video_part(raw: Piece<'_>, origin: &Origin) -> Result<Block, KppError> {
+    let part: Ext<VideoPart<Piece<'_>>> = parse_ext(raw, "video_url part", false)?;
     let Ext {
         known,
         extra,
@@ -444,8 +445,8 @@ fn decode_video_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError>
     Ok(Block::Video(block))
 }
 
-fn decode_file_part(raw: &RawValue, origin: &Origin) -> Result<Block, KppError> {
-    let part: Ext<FilePart<&RawValue>> = parse_ext(raw, "file part", false)?;
+fn decode_file_part(raw: Piece<'_>, origin: &Origin) -> Result<Block, KppError> {
+    let part: Ext<FilePart<Piece<'_>>> = parse_ext(raw, "file part", false)?;
     let Ext {
         known,
         extra,

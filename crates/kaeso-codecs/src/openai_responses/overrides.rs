@@ -7,6 +7,7 @@ use serde_json::value::RawValue;
 
 use super::node::Node;
 use crate::limits::MAX_DEPTH;
+use crate::read::Piece;
 
 pub(super) const SET: &str = "set";
 
@@ -80,20 +81,24 @@ pub(crate) fn values_equal(a: &Value, b: &Value) -> bool {
 }
 
 impl Overrides {
-    pub(crate) fn diff(canon: &Node, actual: &RawValue, managed: &[&str]) -> Overrides {
+    pub(crate) fn diff<'a>(
+        canon: &Node,
+        actual: impl Into<Piece<'a>>,
+        managed: &[&str],
+    ) -> Overrides {
         Overrides::diff_with(canon, actual, managed, &[])
     }
 
-    pub(crate) fn diff_with(
+    pub(crate) fn diff_with<'a>(
         canon: &Node,
-        actual: &RawValue,
+        actual: impl Into<Piece<'a>>,
         managed: &[&str],
         recurse: &[&str],
     ) -> Overrides {
         let mut out = Overrides::default();
         let mut path = Vec::new();
         let keys = Keys { managed, recurse };
-        diff_at(Some(canon), actual.get(), &mut path, &keys, &mut out);
+        diff_at(Some(canon), actual.into().get(), &mut path, &keys, &mut out);
         out
     }
 
@@ -125,11 +130,11 @@ impl Overrides {
     // alone: the canonical form is never built and no value is compared or copied. `None`, where
     // `key` can't tell or the object is not a plain one, leaves the item to `diff`.
     pub(crate) fn by_keys<'a>(
-        actual: &'a RawValue,
+        actual: impl Into<Piece<'a>>,
         required: &[&str],
         key: impl FnMut(&str, &'a str) -> Key,
     ) -> Option<Overrides> {
-        Overrides::by_members(&crate::scan::members(actual.get())?, required, key)
+        Overrides::by_members(&crate::scan::members(actual.into().get())?, required, key)
     }
 
     // `by_keys` for an object whose members the caller has already split.

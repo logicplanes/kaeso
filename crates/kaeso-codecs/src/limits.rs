@@ -7,6 +7,7 @@ use serde::de::{DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::value::RawValue;
 
 use crate::openai_chat::PartContext;
+use crate::read::Body;
 use crate::scan::string_end;
 
 /// The most messages (Anthropic Messages, OpenAI Chat Completions) or input items
@@ -716,16 +717,19 @@ pub struct Checked<B> {
     dialect: DialectId,
     body: B,
     shape: RequestShape,
+    is_json: bool,
 }
 
 impl<B: AsRef<[u8]>> Checked<B> {
     /// Checks `body` as a request in `dialect`, as [`request_shape`] does.
     pub fn new(dialect: DialectId, body: B) -> Result<Checked<B>, KppError> {
-        let shape = request_shape(dialect, body.as_ref())?;
+        let (shape, read) = checked(dialect, body.as_ref())?;
+        let is_json = read.is_json();
         Ok(Checked {
             dialect,
             body,
             shape,
+            is_json,
         })
     }
 
@@ -742,6 +746,10 @@ impl<B: AsRef<[u8]>> Checked<B> {
     /// The body.
     pub fn body(&self) -> &B {
         &self.body
+    }
+
+    pub(crate) fn read(&self) -> Body<'_> {
+        Body::new(self.body.as_ref(), self.is_json)
     }
 
     /// The body, giving up the check.
@@ -787,9 +795,17 @@ pub fn request_shape(dialect: DialectId, body: &[u8]) -> Result<RequestShape, Kp
             ..RequestShape::default()
         });
     }
+    Ok(checked(dialect, body)?.0)
+}
+
+// The shape, and the body for a decoder: what the scan counted is valid JSON.
+pub(crate) fn checked(
+    dialect: DialectId,
+    body: &[u8],
+) -> Result<(RequestShape, Body<'_>), KppError> {
     match compact::shape(dialect, body) {
-        Some(shape) => Ok(shape),
-        None => walked(dialect, body),
+        Some(shape) => Ok((shape, Body::new(body, true))),
+        None => Ok((walked(dialect, body)?, Body::new(body, false))),
     }
 }
 
