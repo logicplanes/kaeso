@@ -624,6 +624,28 @@ describe("an MCP server's sheet", () => {
     expect(await within(await sheet("Old")).findByText("proj_gone")).toBeInTheDocument();
   });
 
+  it("says once that a server is signed out, beside what signs it in", async () => {
+    signedIn();
+    const out = { status: "signed_out", last_error: "The server answered 401." } as const;
+    serve([
+      mcpServer({ ...out, auth_method: "header", connection: null }),
+      mcpServer({ ...out, id: "mcp_b", name: "Bravo", connection: mcpConnection({ signed_out: true }) }),
+    ]);
+    const { user } = await renderApp(`${PATH}?server=mcp_x`);
+    const x = await sheet("X");
+    expect(await within(x).findByText("Not signed in")).toBeInTheDocument();
+    for (const said of ["Signed out", "Last error", "The server answered 401."]) expect(within(x).queryByText(said)).not.toBeInTheDocument();
+    await user.click(within(x).getByRole("button", { name: "Add secret" }));
+    expect(await screen.findByRole("dialog", { name: "Add secret" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(within(x).getByRole("button", { name: "Close" }));
+    await user.click(within(await row("Bravo")).getByText("Bravo"));
+    const b = await sheet("Bravo");
+    expect(await within(b).findByText("Signed out")).toBeInTheDocument();
+    expect(within(b).getByText("The server answered 401.")).toBeInTheDocument();
+    expect(within(b).getByRole("button", { name: "Sign in again" })).toBeInTheDocument();
+  });
+
   it("replaces the secret header of a server", async () => {
     signedIn();
     const github = mcpServer({

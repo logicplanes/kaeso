@@ -212,8 +212,12 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
         actions={
           shared &&
           (s.auth_method === "oauth"
-            ? manage(t("orgHome.mcp.signInAgain", "Sign in again"), () => signIn.start(async () => s.id), { loading: signIn.starting })
-            : manage(t("orgHome.mcp.replaceSecret", "Replace secret"), () => setReplacing(true)))
+            ? manage(
+                s.connection ? t("orgHome.mcp.signInAgain", "Sign in again") : t("orgHome.mcp.signInOnce", "Sign in"),
+                () => signIn.start(async () => s.id),
+                { loading: signIn.starting },
+              )
+            : manage(secretLabel(s), () => setReplacing(true)))
         }
       >
         <div className="flex flex-col gap-12">
@@ -483,6 +487,9 @@ function changeWord(c: McpToolChangeEntry, partyName: (p: PartyRef) => string): 
   }
 }
 
+/** What the button at the connection does: there is nothing to replace until there is a secret. */
+const secretLabel = (s: McpServerView): string => (s.connection ? t("orgHome.mcp.replaceSecret", "Replace secret") : t("orgHome.mcp.addSecret", "Add secret"));
+
 const pretty = (v: unknown) => (v === undefined || v === null ? "" : JSON.stringify(valueWithUnseen(v), null, 2));
 
 type Definition = { title?: unknown; description?: unknown; inputSchema?: unknown; outputSchema?: unknown; annotations?: unknown };
@@ -749,7 +756,11 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
     invalidates: [SERVERS(org), projectToolViews(org)],
     onSuccess: (answer) => {
       setValue("");
-      toast.success(t("orgHome.mcp.secretReplaced", "The secret of {name} was replaced", { name: answer.server.name }));
+      toast.success(
+        server.connection
+          ? t("orgHome.mcp.secretReplaced", "The secret of {name} was replaced", { name: answer.server.name })
+          : t("orgHome.mcp.secretAdded", "{name} has its secret", { name: answer.server.name }),
+      );
       onClose();
     },
   });
@@ -765,12 +776,12 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
       size="sm"
-      title={t("orgHome.mcp.replaceTitle", "Replace secret")}
+      title={secretLabel(server)}
       description={tRich("orgHome.mcp.replaceHint", "Kaeso sends the new header with every call to {name} from now on.", {
         name: <Named>{server.name}</Named>,
       })}
       onSubmit={() => save.mutate()}
-      submitLabel={t("orgHome.mcp.replaceSecret", "Replace secret")}
+      submitLabel={secretLabel(server)}
       blockedReason={blocked}
     >
       <HeaderFields name={name} value={value} onName={setName} onValue={setValue} />
