@@ -157,9 +157,9 @@ export const RolePicker = forwardRef<HTMLDivElement, RolePickerProps>(function R
             data-force={r["data-force"]}
           />
         ));
-        if (!caption) return <Fragment key="plain">{rows}</Fragment>;
+        if (!caption) return <Fragment key={i}>{rows}</Fragment>;
         return (
-          <div key={caption} role="group" aria-labelledby={`${id}-${i}`} className="flex flex-col not-first:hairline-t">
+          <div key={i} role="group" aria-labelledby={`${id}-${i}`} className="flex flex-col not-first:hairline-t">
             <span id={`${id}-${i}`} className="px-20 pt-12 pb-4 text-caption font-medium text-fg-secondary">
               {caption}
             </span>

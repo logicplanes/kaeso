@@ -80,6 +80,16 @@ describe("RolePicker as a list", () => {
   });
 });
 
+describe("RolePicker without custom roles", () => {
+  it("keeps an answer that is no role apart from the roles, neither with a caption", () => {
+    const complaints = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<RolePicker roles={[{ value: "none", label: "Invite only", apart: true }, ...roles.filter((r) => !r.custom)]} value="none" />);
+    expect(screen.getAllByRole("radio")[0]).toHaveAccessibleName("Invite only");
+    expect(complaints).not.toHaveBeenCalled();
+    complaints.mockRestore();
+  });
+});
+
 describe("RolePicker as a field", () => {
   const field = () => screen.getByRole("combobox", { name: "Role" });
   it("says under it what the chosen role may do, and reads it with the field", async () => {
