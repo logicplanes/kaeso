@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Spinner, Text } from "@logicplanes/kaeso-ui";
+import { Button, Loader } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { toast } from "~/shell/toast";
 import { api } from "~/api/client";
@@ -28,10 +28,7 @@ function EmailConfirm() {
   if (state.kind === "working" || state.kind === "done") {
     return (
       <PublicPage title={t("public.confirmingEmail", "Confirming your email address…")}>
-        <div className="flex items-center justify-center gap-8 show-after-delay">
-          <Spinner label={t("public.confirming", "Confirming")} />
-          <Text tone="secondary">{t("public.oneMoment", "One moment.")}</Text>
-        </div>
+        <Loader size="lg" label={t("public.confirming", "Confirming")} hideLabel className="self-center" />
       </PublicPage>
     );
   }

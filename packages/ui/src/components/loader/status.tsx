@@ -34,19 +34,27 @@ export const Loader = forwardRef<HTMLSpanElement, LoaderProps>(function Loader(
 ) {
   const t = useUiText();
   const shown = useDelayedLoading(loading, delay === false ? 0 : delay === true ? undefined : delay, minDuration ?? (delay === false ? 0 : undefined));
-  const text = label ?? t("loader.loading", "Loading");
+  const words = label && !hideLabel;
+  // Beside words it stands on their first line, however many follow; the two large ones are taller than a line.
+  const onLine = words && size !== "lg" && size !== "xl";
   return (
     <span
       ref={ref}
       role="status"
-      className={cn("inline-flex items-center gap-8 text-body", KAESO_LOADER_VARIANTS.tone[tone ?? "secondary"].classes, className)}
+      className={cn("inline-flex max-w-full text-body", KAESO_LOADER_VARIANTS.tone[tone ?? "secondary"].classes, className)}
       {...props}
     >
-      <span aria-hidden className={shown ? "contents" : "contents invisible"}>
-        <Spinner size={size} />
-        {label && !hideLabel && <span>{label}</span>}
+      <span aria-hidden className={cn("flex min-w-0 gap-8", !onLine && "items-center", !shown ? "invisible" : delay !== false && "show-gently")}>
+        {onLine ? (
+          <span className="flex h-lh shrink-0 items-center">
+            <Spinner size={size} />
+          </span>
+        ) : (
+          <Spinner size={size} />
+        )}
+        {words && <span className="min-w-0 wrap-break-word">{label}</span>}
       </span>
-      <span className="sr-only">{shown ? text : ""}</span>
+      <span className="sr-only">{shown ? (label ?? t("loader.loading", "Loading")) : ""}</span>
     </span>
   );
 });

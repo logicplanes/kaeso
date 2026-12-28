@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Input, Spinner, Text } from "@logicplanes/kaeso-ui";
+import { Button, Input, Loader, Text } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -103,18 +103,14 @@ function Invitation({ token }: { token: string }) {
   if (accepted !== undefined) {
     return (
       <PublicPage title={t("public.invitationAccepted", "Invitation accepted")}>
-        <div className="flex justify-center show-after-delay">
-          <Spinner label={t("public.openingOrg", "Opening the organization")} />
-        </div>
+        <Loader size="lg" label={t("public.openingOrg", "Opening the organization")} hideLabel className="self-center" />
       </PublicPage>
     );
   }
   if (lookup.isPending || session.isPending) {
     return (
       <PublicPage title={t("public.openingInvitation", "Opening the invitation…")}>
-        <div className="flex justify-center show-after-delay">
-          <Spinner label={t("public.lookingUpInvitation", "Looking up the invitation")} />
-        </div>
+        <Loader size="lg" label={t("public.lookingUpInvitation", "Looking up the invitation")} hideLabel className="self-center" />
       </PublicPage>
     );
   }

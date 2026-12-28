@@ -11,6 +11,7 @@ import {
   KeyDisplay,
   KeyValue,
   List,
+  Loader,
   Section,
   Sheet,
   Skeleton,
@@ -241,10 +242,10 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
             ) : null
           }
         >
-          {activeKeys.length === 0 ? (
-            <Text tone="secondary">
-              {keys.isPending ? t("project.serviceAccounts.loadingKeys", "Loading keys…") : t("project.serviceAccounts.noKeys", "No keys yet.")}
-            </Text>
+          {keys.isPending ? (
+            <Loader label={t("project.serviceAccounts.loadingKeys", "Loading keys…")} />
+          ) : activeKeys.length === 0 ? (
+            <Text tone="secondary">{t("project.serviceAccounts.noKeys", "No keys yet.")}</Text>
           ) : (
             <List
               aria-label={t("project.serviceAccounts.keysOf", "Keys of {name}", { name: a.name })}

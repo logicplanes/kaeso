@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Spinner } from "@logicplanes/kaeso-ui";
+import { Button, Loader } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { UserView } from "~/api/generated/types";
 import { toastApiError } from "~/api/toast-error";
@@ -49,9 +49,7 @@ function SignedInFirst({ request }: { request: AppSignInRequest }) {
   if (!session.data?.user) {
     return (
       <PublicPage title={t("signIn.appTitle", "Sign in to the Kaeso app")}>
-        <div className="flex justify-center show-after-delay">
-          <Spinner label={t("signIn.appChecking", "Checking who's signed in")} />
-        </div>
+        <Loader size="lg" label={t("signIn.appChecking", "Checking who's signed in")} hideLabel className="self-center" />
       </PublicPage>
     );
   }

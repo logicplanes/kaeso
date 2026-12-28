@@ -139,7 +139,7 @@ export function RouteEditorPage({ org, project, alias, from }: { org: string; pr
     return (
       <Frame org={org} project={project} title={title}>
         <div className="flex flex-1 items-center justify-center">
-          <Loader />
+          <Loader size="lg" />
         </div>
       </Frame>
     );

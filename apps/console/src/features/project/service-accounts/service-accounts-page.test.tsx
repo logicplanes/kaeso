@@ -271,7 +271,13 @@ describe("ServiceAccountSheet", () => {
     await renderApp(projectPath("service-accounts?account=sa_deploy"));
 
     const sheet = await screen.findByRole("dialog", { name: "ci-deploy" });
-    expect(await within(sheet).findByText("Loading keys…")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(sheet)
+          .getAllByRole("status")
+          .map((status) => status.lastChild?.textContent),
+      ).toContain("Loading keys…"),
+    );
     waiting.forEach((go) => go());
     expect(await within(sheet).findByText("No keys yet.")).toBeInTheDocument();
   });

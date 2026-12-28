@@ -1031,11 +1031,6 @@
     opacity: 0;
   }
 }
-@keyframes k-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @keyframes k-indeterminate {
   from {
     transform: translateX(-100%);
@@ -1078,7 +1073,7 @@
   animation: k-caret 1s steps(1, end) infinite;
 }
 @utility animate-spin {
-  animation: k-spin calc(var(--k-spinner-turn) / 3) linear infinite;
+  animation: k-spinner calc(var(--k-spinner-turn) / 3) linear infinite;
 }
 @utility animate-indeterminate {
   animation: k-indeterminate var(--k-skeleton-duration) var(--k-ease-pulse) infinite;
@@ -1108,8 +1103,11 @@
     opacity: 0;
   }
 }
+@utility show-gently {
+  animation: k-hidden var(--k-duration-sheet) var(--k-ease-pulse);
+}
 @utility show-after-delay {
-  animation: k-hidden 1ms var(--k-spinner-delay) backwards;
+  animation: k-hidden var(--k-duration-sheet) var(--k-ease-pulse) var(--k-spinner-delay) backwards;
 }
 
 @keyframes k-spinner {

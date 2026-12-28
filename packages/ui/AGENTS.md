@@ -120,6 +120,7 @@ A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower tha
 | A key to press                           | `shortcut` of the button, menu item or tooltip it belongs to; elsewhere `Kbd` with `keys`, and `tone="plain"`, letters without a cap, in rows of a menu or a search                      |
 | Numbers at a glance                      | `Dashboard` with `DashboardCell` and `Readout`; several over their chart: `MetricTabs figures`                                                                                           |
 | Content still loading                    | `Skeleton` in the shape of what comes, its `text` where the words are known; `List`, `DataTable` and the charts draw their own with `loading`                                            |
+| Something under way, its result unknown  | `Loader` with a `label`; alone in a page or an area `size="lg"` with `hideLabel`. A button, a field and a banner show it by themselves with `loading`                                    |
 | Nothing to show yet                      | `Empty` with one action; as `List`/`DataTable` `empty` where the list would be; in a section or a card one line, `size="compact"`, the action on the heading's line                      |
 
 ## A screen

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Input, Spinner } from "@logicplanes/kaeso-ui";
+import { Button, Input, Loader } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import { sessionQuery } from "~/auth/session";
@@ -42,9 +42,7 @@ export function DevicePage() {
   if (!session.data?.user) {
     return (
       <PublicPage title={t("public.deviceTitle", "Sign in a device")}>
-        <div className="flex justify-center show-after-delay">
-          <Spinner label={t("public.deviceOpening", "Checking your sign-in")} />
-        </div>
+        <Loader size="lg" label={t("public.deviceOpening", "Checking your sign-in")} hideLabel className="self-center" />
       </PublicPage>
     );
   }

@@ -64,6 +64,7 @@ describe("opening an invitation", () => {
     on("POST", "auth/invites/lookup", () => new Promise(() => undefined));
     await renderApp("/invite#token=inv_tok");
     expect(await screen.findByText("Opening the invitation…")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Looking up the invitation"));
   });
 
   it("says when the invitation can't be used and forgets it", async () => {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Spinner, Text } from "@logicplanes/kaeso-ui";
+import { Button, Loader } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { api, data } from "~/api/client";
 import { toastApiError } from "~/api/toast-error";
@@ -25,10 +25,7 @@ type Totp = TotpChallenge & { recovery: boolean; failures: number };
 function Waiting() {
   return (
     <PublicPage title={t("public.signingYouInNow", "Signing you in…")}>
-      <div className="flex items-center justify-center gap-8 show-after-delay">
-        <Spinner label={t("public.signingYouIn", "Signing you in")} />
-        <Text tone="secondary">{t("public.oneMoment", "One moment.")}</Text>
-      </div>
+      <Loader size="lg" label={t("public.signingYouIn", "Signing you in")} hideLabel className="self-center" />
     </PublicPage>
   );
 }

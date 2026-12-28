@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Dialog, OTPInput, Input, Text } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, OTPInput, Input, Loader, Text } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
@@ -280,7 +280,7 @@ export default function RecentSignInDialog() {
       footer={footer}
     >
       <div className="flex flex-col gap-16">
-        {choosing && loading && <Text tone="secondary">{t("auth.recent.checking", "Checking how you can sign in…")}</Text>}
+        {choosing && loading && <Loader label={t("auth.recent.checking", "Checking how you can sign in…")} />}
         {step.kind === "choose" && viaBrowser && (
           <>
             <Text tone="secondary">

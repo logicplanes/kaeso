@@ -1,4 +1,4 @@
-import { Button, Spinner, Text } from "@logicplanes/kaeso-ui";
+import { Button, Loader } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { api } from "~/api/client";
 import { usePageTitle } from "~/shell/title";
@@ -13,10 +13,7 @@ export function EmailCancelPage() {
   if (state.kind === "working") {
     return (
       <PublicPage title={t("public.cancellingEmailChange", "Cancelling the email change…")}>
-        <div className="flex items-center justify-center gap-8 show-after-delay">
-          <Spinner label={t("public.cancelling", "Cancelling")} />
-          <Text tone="secondary">{t("public.oneMoment", "One moment.")}</Text>
-        </div>
+        <Loader size="lg" label={t("public.cancelling", "Cancelling")} hideLabel className="self-center" />
       </PublicPage>
     );
   }
