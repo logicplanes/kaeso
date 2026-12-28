@@ -22,7 +22,7 @@ export const docs = {
       rel: "The link's relationship, as on an `a` element.",
       reserveLabels: 'Every label this button can show ("Copy key", "Copied"). The button keeps the width of the widest, so a state change never resizes it.',
       shortcut: "A shortcut hint: after the label, or in the tooltip of an icon-only button.",
-      size: "The height: `sm` on a page, in bars and rows, `md` in forms and dialogs, `xl` on a page of its own such as sign-in, `xs` inside a row. `lg` is deprecated: the next minor release removes it.",
+      size: "The height: `sm` on a page, in bars and rows, `md` in forms and dialogs, `xl` on a page of its own such as sign-in, `xs` inside a row.",
       static: "Keeps the button still when pressed, for a control whose 0.96 press would distract; it still darkens.",
       target:
         'Where the link opens, as on an `a` element. An outside address opens in a new tab unless you set one. A button that opens a new tab says so to screen readers after its label, as `Link` does; an `aria-label` replaces that note, so put "(opens in a new tab)" into the label yourself.',
@@ -30,7 +30,7 @@ export const docs = {
       tooltipSide: "Where an icon-only button's tooltip appears.",
       trailingIcon: "An icon after the text.",
       variant:
-        "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for bars and rows, `selector` for a filter that is on or off, `danger-secondary` for what opens the question before something is lost and `danger` for its answer, `link` inside a sentence. At the end of a section's heading or a settings row, a ghost or quiet button ends on the edge with its word or icon. `soft` is deprecated: the next minor release removes it.",
+        "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for bars and rows, `selector` for a filter that is on or off, `danger-secondary` for what opens the question before something is lost and `danger` for its answer, `link` inside a sentence. At the end of a section's heading or a settings row, a ghost or quiet button ends on the edge with its word or icon.",
     },
   },
 } satisfies ComponentDocs;

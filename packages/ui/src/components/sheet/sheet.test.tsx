@@ -97,15 +97,6 @@ describe("Sheet", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("opens from the bottom without a backdrop when it is not modal", async () => {
-    render(
-      <Sheet defaultOpen modal={false} side="bottom" title="Menu">
-        <p>Items</p>
-      </Sheet>,
-    );
-    expect(await screen.findByRole("dialog", { name: "Menu" })).toHaveAttribute("data-side", "bottom");
-  });
-
   it("dims the page behind a confirmation opened from a sheet that isn't modal, and only once over a modal one", async () => {
     const { rerender } = render(
       <Sheet open modal={false} title="checkout-web">
@@ -174,7 +165,7 @@ describe("Sheet", () => {
     const onOpenChange = vi.fn();
     const ref = createRef<HTMLDivElement>();
     render(
-      <Sheet ref={ref} inline open onOpenChange={onOpenChange} title="Key" size="lg" side="left">
+      <Sheet ref={ref} inline open onOpenChange={onOpenChange} title="Key" size="lg">
         <p>Details</p>
       </Sheet>,
     );
@@ -184,7 +175,7 @@ describe("Sheet", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("from the bottom, watches its header, rows and footer so a change of height grows it upwards smoothly; from the side, only what scrolls", async () => {
+  it("watches only what scrolls for a change of height", async () => {
     const watched: Element[] = [];
     vi.stubGlobal(
       "ResizeObserver",
@@ -196,18 +187,9 @@ describe("Sheet", () => {
         disconnect() {}
       },
     );
-    const { unmount } = render(
-      <Sheet inline side="bottom" title="Menu" footer={<Button>Done</Button>}>
-        <p>Theme</p>
-        <p>Language</p>
-      </Sheet>,
-    );
     const parts = () => new Set(watched.filter((el) => !el.closest("button")).map((el) => el.textContent));
-    expect(parts()).toEqual(new Set(["Theme", "Language", "Menu", "Done"]));
-    unmount();
-    watched.length = 0;
     render(
-      <Sheet inline side="right" title="Key">
+      <Sheet inline title="Key">
         <p>Details</p>
       </Sheet>,
     );

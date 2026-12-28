@@ -107,12 +107,11 @@ describe("Kbd", () => {
       <>
         <Kbd>k</Kbd>
         <Kbd tone="inherit">k</Kbd>
-        <Kbd tone="onInk">k</Kbd>
         <Kbd tone="plain">k</Kbd>
       </>,
     );
-    const [page, button, ink, menu] = [...container.querySelectorAll("kbd")];
-    for (const cap of [page, button, ink]) expect(cap).toHaveClass("bg-current/10", "rounded-kbd");
+    const [page, button, menu] = [...container.querySelectorAll("kbd")];
+    for (const cap of [page, button]) expect(cap).toHaveClass("bg-current/10", "rounded-kbd");
     expect(menu).not.toHaveClass("rounded-kbd");
     expect(page).toHaveClass("text-fg-secondary");
     for (const own of [button, menu]) expect(own?.className).not.toMatch(/(^| )text-(?!caption)/);

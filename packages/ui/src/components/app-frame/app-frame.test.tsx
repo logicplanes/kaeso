@@ -1,4 +1,4 @@
-import { createRef, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -30,7 +30,7 @@ const setViewport = (width: number) =>
 beforeEach(() => setViewport(1280));
 afterEach(() => void vi.restoreAllMocks());
 
-function Page({ children = <p>Rows</p>, ...props }: { description?: string; place?: string; children?: ReactNode }) {
+function Page({ children = <p>Rows</p>, ...props }: { place?: string; children?: ReactNode }) {
   return (
     <Sidebar.Provider shortcut={false}>
       <AppFrame.Settings title="Members" actions={<Button size="sm">Invite member</Button>} {...props}>
@@ -54,43 +54,33 @@ describe("AppFrame.Settings", () => {
       screen.getByRole("button", { name: "Invite member" }).parentElement,
     ]);
   });
-  it("puts the actions on the title's line and the description below both", () => {
-    render(<Page description="People in the organization and their rights in it." />);
-    const title = screen.getByRole("heading", { level: 1, name: "Members" });
-    const actions = screen.getByRole("button", { name: "Invite member" }).parentElement!;
-    const description = screen.getByText("People in the organization and their rights in it.");
-    expect(title.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(actions.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(description).toHaveClass("basis-full");
-  });
   it("lets a long title take the room beside the actions instead of wrapping onto a line of its own above them", () => {
     render(<Page />);
     const title = screen.getByRole("heading", { level: 1, name: "Members" });
     expect(title).toHaveClass("flex-1", "min-w-0");
   });
   it("makes the actions' line no taller than the title's, so a header with actions is as tall as one without", () => {
-    render(<Page description="People in the organization and their rights in it." />);
+    render(<Page />);
     const actions = screen.getByRole("button", { name: "Invite member" }).parentElement!;
     expect(actions).toHaveClass("min-h-32");
     expect(actions.className.split(" ")).not.toContain("h-34");
   });
-  it("keeps the actions on the title's line without a description", () => {
+  it("keeps the actions on the title's line", () => {
     render(<Page />);
     const line = screen.getByRole("heading", { level: 1, name: "Members" }).parentElement!;
     expect(line).toContainElement(screen.getByRole("button", { name: "Invite member" }));
   });
-  it("on a phone, puts the title over its place and the actions in the page's bar, and starts the page with the description", () => {
+  it("on a phone, puts the title over its place and the actions in the page's bar, and the page has no head of its own", () => {
     phone();
-    render(<Page description="People in the organization and their rights in it." place="Northwind Labs" />);
+    render(<Page place="Northwind Labs" />);
     const bar = screen.getByRole("heading", { level: 1, name: "Members" }).closest<HTMLElement>("[data-page-bar]")!;
     expect(within(bar).getByText("Northwind Labs")).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Invite member" })).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByText("People in the organization and their rights in it.").closest("[data-frame-body]")).not.toBeNull();
     expect(document.querySelector("[data-settings-head]")).toBeNull();
   });
-  it("begins a first section 32px under the title, and keeps its room under the deprecated description as it was", () => {
+  it("begins a first section 32px under the title", () => {
     const first = (
       <Section spacing="settings" title="Details">
         Rows
@@ -100,18 +90,13 @@ describe("AppFrame.Settings", () => {
     const { rerender } = render(<Page>{first}</Page>);
     expect(section()).toHaveClass("first:mt-16");
     expect(section().parentElement).toHaveClass("pt-16");
-    rerender(<Page description="People in the organization and their rights in it.">{first}</Page>);
-    expect(section()).toHaveClass("first:mt-32");
-    expect(section().parentElement).toHaveClass("mt-24");
     rerender(first);
     expect(section(), "outside a settings page").toHaveClass("first:mt-32");
   });
-  it("on a phone, begins with the content under the bar, or with the deprecated description over it", () => {
+  it("on a phone, begins with the content under the bar", () => {
     phone();
-    const { rerender } = render(<Page />);
-    expect(screen.getByText("Rows").parentElement).not.toHaveClass("mt-8");
-    rerender(<Page description="People in the organization and their rights in it." />);
-    expect(screen.getByText("Rows").parentElement).toHaveClass("mt-8");
+    render(<Page />);
+    expect(screen.getByText("Rows").parentElement).not.toHaveClass("pt-16");
   });
   it("on a phone, runs a list from edge to edge instead of in a card", () => {
     const list = <List aria-label="Members" items={[{ id: "a", title: "Ada Okafor" }]} />;
@@ -158,23 +143,17 @@ function Shell({
   wordmark,
   phoneLead,
   phoneActions,
-  band,
-  bandStart,
   rail = false,
 }: {
   brandHref?: string;
   wordmark?: boolean;
   phoneLead?: ReactNode;
   phoneActions?: ReactNode;
-  band?: ReactNode;
-  bandStart?: number;
   rail?: boolean;
 }) {
   return (
     <Sidebar.Provider shortcut={false} defaultRail={rail}>
       <AppFrame
-        band={band}
-        bandStart={bandStart}
         brandHref={brandHref}
         brandLabel="Kaeso home"
         wordmark={wordmark}
@@ -362,26 +341,10 @@ describe("AppFrame's phone bar", () => {
     const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
     expect(within(bar).getByRole("button", { name: long })).toHaveAccessibleDescription(description);
   });
-  it("shows the switcher's name and a back link's words while the sidebar is a rail", () => {
-    render(
-      <Shell
-        rail
-        wordmark={false}
-        phoneLead={
-          <>
-            <OrgSwitcher name="Northwind Labs" />
-            <Sidebar.BackLink href="/">Back to app</Sidebar.BackLink>
-          </>
-        }
-      />,
-    );
+  it("shows the switcher's name while the sidebar is a rail", () => {
+    render(<Shell rail wordmark={false} phoneLead={<OrgSwitcher name="Northwind Labs" />} />);
     const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
     expect(within(within(bar).getByRole("button", { name: "Northwind Labs" })).getByText("Northwind Labs")).not.toHaveClass("sr-only");
-    const back = within(bar).getByRole("link", { name: "Back to app" });
-    expect(within(back).getByText("Back to app")).not.toHaveClass("sr-only");
-    expect(back).toHaveClass("max-w-full", "px-12");
-    expect(back).not.toHaveClass("w-full");
-    expect(back).not.toHaveClass("flex-1");
   });
   it("opens the sidebar sheet, says so, and gives the focus back to the toggle when it closes", async () => {
     render(<Shell brandHref="/" />);
@@ -979,73 +942,5 @@ describe("the page's own bar in a small window", () => {
     expect(screen.queryByRole("navigation", { name: "Console", hidden: true })).toBeNull();
     await userEvent.click(within(document.querySelector<HTMLElement>("[data-page-bar]")!).getByRole("button", { name: "Open navigation" }));
     expect(await screen.findByRole("navigation", { name: "Console" })).toBeInTheDocument();
-  });
-});
-
-describe("AppFrame's band", () => {
-  it("lies over the card above its top edge in a wide window, starting clear of the window's own buttons", async () => {
-    setViewport(1280);
-    const card = (left: number, top: number, width: number) => ({ offsetLeft: left, offsetTop: top, offsetWidth: width });
-    const measured = card(240, 40, 1032);
-    for (const name of ["offsetLeft", "offsetTop", "offsetWidth"] as const)
-      vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(function (this: HTMLElement) {
-        return this.tagName === "MAIN" ? measured[name] : 0;
-      });
-    render(<Shell band={<span>Tabs here</span>} bandStart={300} />);
-    await act(() => lazyModulesSettled());
-    const band = screen.getByText("Tabs here").closest<HTMLElement>("[data-frame-band]")!;
-    expect(band.closest("[data-phone-bar]")).toBeNull();
-    expect(band.style.left).toBe("240px");
-    expect(band.style.width).toBe("1032px");
-    expect(band.style.height).toBe("40px");
-    expect(band.style.paddingLeft).toBe("60px");
-    vi.restoreAllMocks();
-  });
-
-  it("is placed before what it holds first measures it, so a window that opens behind others draws its tabs right", async () => {
-    setViewport(1280);
-    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
-      return this.tagName === "MAIN" ? 1032 : 0;
-    });
-    const seen: string[] = [];
-    function Measures() {
-      const ref = useRef<HTMLSpanElement>(null);
-      useLayoutEffect(() => {
-        seen.push(ref.current?.closest<HTMLElement>("[data-frame-band]")?.style.width ?? "");
-      }, []);
-      return <span ref={ref}>Tabs here</span>;
-    }
-    render(<Shell band={<Measures />} />);
-    await act(() => lazyModulesSettled());
-    expect(seen).toEqual(["1032px"]);
-    vi.restoreAllMocks();
-  });
-
-  it("sits in the phone bar, before its buttons, in a narrow window", () => {
-    setViewport(700);
-    render(<Shell band={<span>Tabs here</span>} />);
-    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
-    const band = within(bar).getByText("Tabs here").closest<HTMLElement>("[data-frame-band]")!;
-    const toggle = within(bar).getByRole("button", { name: "Open navigation" });
-    expect(band.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.querySelectorAll("[data-frame-band]")).toHaveLength(1);
-  });
-
-  it("takes the place's switcher's place in the phone bar, which keeps it in the navigation sheet", () => {
-    setViewport(700);
-    render(<Shell wordmark={false} phoneLead={<OrgSwitcher name="Northwind Labs" />} band={<span>Tabs here</span>} />);
-    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
-    expect(within(bar).getByText("Tabs here")).toBeInTheDocument();
-    expect(
-      within(bar)
-        .getAllByRole("button")
-        .map((b) => b.textContent || b.getAttribute("aria-label")),
-    ).toEqual(["Open navigation"]);
-  });
-
-  it("is left out without a band", () => {
-    setViewport(1280);
-    render(<Shell />);
-    expect(document.querySelector("[data-frame-band]")).toBeNull();
   });
 });

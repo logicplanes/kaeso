@@ -9,7 +9,6 @@ import {
   Dashboard,
   DashboardCell,
   Empty,
-  Heading,
   Input,
   LinkProvider,
   List,
@@ -412,9 +411,9 @@ function DocsFrame({ children }: { children?: ReactNode }) {
             <AppFrame.Body tabIndex={0} role="region" aria-label={chapter.label}>
               <AppFrame.MenuButton floating />
               <article className="mx-auto flex max-w-480 flex-col gap-16 px-gutter py-56">
-                <Heading level={2} size="title-lg">
+                <Text as="h2" variant="title-lg">
                   {chapter.label}
-                </Heading>
+                </Text>
                 <Text variant="body-lg" tone="secondary">
                   {chapter.says}
                 </Text>

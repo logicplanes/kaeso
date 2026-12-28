@@ -35,10 +35,9 @@ describe("Icon", () => {
     }
   });
 
-  it("says once what each name stands for, the deprecated second names excepted", () => {
+  it("says once what each name stands for", () => {
     const said = Object.values(iconMeanings).flatMap((group) => Object.keys(group));
-    expect([...said, "reveal", "switcher"].sort()).toEqual(Object.keys(icons).sort());
-    expect([icons.reveal, icons.switcher]).toEqual([icons.show, icons.unfold]);
+    expect(said.sort()).toEqual(Object.keys(icons).sort());
   });
 
   it("draws every idea of Kaeso's differently: only a saved prompt and a PDF are the same page of text", () => {

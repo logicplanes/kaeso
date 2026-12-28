@@ -18,7 +18,6 @@ export function Stopped({ t, shell, platform, instance, install, local }: Page &
     >
       <Button
         fullWidth
-        size="lg"
         variant="primary"
         autoFocus
         loading={asked}

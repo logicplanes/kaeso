@@ -297,20 +297,3 @@ export const auditEvents = [
   { id: "a4", title: "Mira Sato disabled the key staging", time: "09:02", tone: "warning" as const },
   { id: "a5", title: "Jon Weber was removed from Support triage", time: "Yesterday", tone: "danger" as const },
 ];
-
-export const conversation = [
-  { role: "system" as const, content: "You help customers of Northwind finish checkout. Be brief and precise." },
-  { role: "user" as const, content: "Can I still change the delivery address on order 4471?" },
-  {
-    role: "assistant" as const,
-    content: [
-      { type: "reasoning" as const, text: "The customer asks about an existing order. I should look it up before answering." },
-      { type: "tool_call" as const, id: "call_9f2", name: "get_order", arguments: { order_id: "4471", fields: ["status", "shipping_address"] } },
-    ],
-  },
-  {
-    role: "tool" as const,
-    content: [{ type: "tool_result" as const, tool_call_id: "call_9f2", content: '{"status":"packed","shipping_address":"Hauptstraße 12, 10115 Berlin"}' }],
-  },
-  { role: "assistant" as const, content: "Yes. Order 4471 is packed but has not shipped, so the address can still change. What is the new address?" },
-];

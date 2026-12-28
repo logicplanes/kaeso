@@ -13,9 +13,6 @@ export const docs = {
       size: "The room around the bar. By default `inset` in a settings column, and on a phone in every page with a gutter of its own; `md` elsewhere.",
       tabs: 'The list\'s own views at the start of the bar (`Tabs variant="pill"`); the filters then stand at its end, and under the tabs on a narrow screen.',
     },
-    deprecated: {
-      overflow: "Lets the bar scroll sideways on a phone. The next minor release removes it; put a phone's many filters behind one button.",
-    },
   },
   "Toolbar.Search": {
     description:

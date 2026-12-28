@@ -7,7 +7,7 @@ export const meta = {
   description: "What a model's answer took: the time to its first token and in all, its tokens, its cost.",
   moved: { to: "response-view", says: "ResponseMetrics is a part of ResponseView: what an answer took, in time, tokens and money." },
   entry: "playground",
-  import: "ResponseMetrics, formatLatency",
+  import: "ResponseMetrics",
   barrel: false,
   a11y: ["A description list: each label is its term. Tokens read as “1,204 in, 856 out”."],
 };

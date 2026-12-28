@@ -24,14 +24,6 @@ test.describe("no zoom when a field takes focus on a phone", () => {
     });
   }
 
-  test("the time's hours and minutes still fit their segments at the larger size", async ({ page }) => {
-    await open(page, "/components/date-picker");
-    const segments = page.getByRole("textbox", { name: /^(Hours|Minutes)$/ });
-    expect(await segments.count()).toBeGreaterThan(0);
-    const clipped = await segments.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.getAttribute("aria-label")));
-    expect(clipped).toEqual([]);
-  });
-
   test("buttons and links take a quick second tap as a tap, not a zoom", async ({ page }) => {
     await open(page, "/components/button");
     const actions = await page.evaluate(() =>

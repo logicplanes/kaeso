@@ -1,0 +1,137 @@
+---
+title: 升级到 0.12.0
+description: 0.12.0 从组件库中移除了什么，以及现在该怎么写。
+---
+
+import CodeView from "~/components/CodeView.astro";
+import figuresCode from "~/guides/code/moving-figures.tsx?raw";
+import stepsCode from "~/guides/code/moving-steps.tsx?raw";
+import routeCode from "~/guides/code/moving-route.tsx?raw";
+import logCode from "~/guides/code/moving-log.tsx?raw";
+
+0.12.0 移除左列中的每个名称。TypeScript 会指出应用中仍在使用它们的每个位置：更新软件包，运行类型检查，然后在这里查找名称。没有示例时，右侧的名称接受与左侧相同的内容。
+
+## 组件
+
+| 已移除                                 | 替代写法                                                                                                                                                   |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Attachments`                          | `Composer` 和 `UserMessage` 的 `attachments`                                                                                                               |
+| `Autocomplete`                         | `<Combobox freeText options={…} />`；选项为 `{ value, label }`                                                                                             |
+| `ButtonGroup`                          | 单选用 `Segmented`，操作用并排的 `Button`                                                                                                                  |
+| `ClientButton`                         | `<Button size="sm" icon={<ClientLogo client="claude" />} aria-label="Add to Claude" />`                                                                    |
+| `ContextMenu`                          | `<Menu openOn="context">`，`Menu.Trigger` 中放一个元素                                                                                                     |
+| `ConversationView`                     | 对话用 `ResponseView`；已记录的请求用 `Markdown` 和 `JsonView`（[示例](#zh-cn-已记录的请求)）                                                              |
+| `FilterRow`                            | `Toolbar`；`filtersLabel` 改为 `aria-label`                                                                                                                |
+| `Flow`                                 | `flow-canvas` 中的 `<FlowCanvas readOnly background="plain" />`（[示例](#zh-cn-路由)）                                                                     |
+| `FlowWorkspace`, `FlowWorkspace.Panel` | `FlowCanvas` 的 `inspector`，其中放 `FlowCanvas.Panel`；`panelLabel` 改为 `inspectorLabel`，不再有 `width`                                                 |
+| `Heading`                              | `<Text as="h2" variant="title-sm">`                                                                                                                        |
+| `LayerDialog`                          | 带 `counted={false}` 的 `StepDialog`（[示例](#zh-cn-先显示列表)）                                                                                          |
+| `ModelCard`                            | `List` 或 `DataTable` 中的 `ModelLabel`；`Announcement` 保留                                                                                               |
+| `Pagination`                           | `DataTable` 和 `List` 的 `hasMore` 与 `onLoadMore`；不再提供页码                                                                                           |
+| `ScopePicker`                          | `<ModelPicker multiple wholeProviders fullWidth size="md" appearance="default" />`；`models` 改为 `options`，`everyLabel` 改为 `allLabel`                  |
+| `Sidebar.Action`, `Sidebar.Header`     | `Sidebar.Search`，或 `Sidebar.Footer` 中的 `Button`；顶部用带 `lead` 的 `Sidebar.Brand`                                                                    |
+| `Sidebar.BackLink`                     | `<Sidebar.Item icon={icons.chevronLeft} href="/">Back to app</Sidebar.Item>`                                                                               |
+| `Sidebar.Place`                        | `<Sidebar.Switcher side="bottom">`，其中放菜单行；作为链接的位置用带 `leading` 的 `Sidebar.Item`                                                           |
+| `Stat`, `StatGroup`                    | `Dashboard` 的 `DashboardCell` 中的 `Readout`（[示例](#zh-cn-并排的数字)）                                                                                 |
+| `ThemeMenu`                            | `Segmented` 搭配 `useTheme`（[示例](/zh-CN/theming#zh-cn-选择主题)）                                                                                       |
+| `TimeInput`                            | `<Input type="time" />`：值仍为 `"14:45"`，但由浏览器按自己的方式显示，在习惯的地区带 AM 和 PM；`utc` 改为 `suffix="UTC"`，`onValueChange` 改为 `onChange` |
+| `UsageBreakdown`                       | `<ShareBar tokens={…} />`                                                                                                                                  |
+| `WindowTabs`, `WindowTab`              | 应用的页面放在侧边栏，页面的视图用 `Tabs`                                                                                                                  |
+
+## 属性和取值
+
+| 已移除                                                        | 替代写法                                               |
+| ------------------------------------------------------------- | ------------------------------------------------------ |
+| `AppFrame band`, `bandStart`                                  | 无需设置：页面标题栏就是窗口的标题栏                   |
+| `AppFrame.Settings description`                               | 直接从内容开始；写在相关 `Section` 的 `description` 中 |
+| `Badge tone="outline"`, `"ink"`                               | 普通词用 `neutral`，新内容用 `info`                    |
+| `Button size="lg"`, `CopyButton size="lg"`                    | 表单中用 `md`，独立页面用 `xl`                         |
+| `Button variant="soft"`                                       | 已开启的用带 `pressed` 的 `ghost`，操作用 `secondary`  |
+| `Code shape`, `flow="box"`                                    | 无需设置                                               |
+| `Dialog anchor`, `headerStart`                                | 无需设置                                               |
+| `FlowCanvas background="dots"`                                | 默认的 `side`                                          |
+| `Kbd tone="onInk"`                                            | `inherit`                                              |
+| `Meter shape="gauge"`                                         | 无需设置：条形表达同样的信息                           |
+| `MetricTabs orientation`, `trend`, `trendColor`, `trendLabel` | `figures`                                              |
+| `PageHeader icon`                                             | 无需设置：侧边栏中的页面条目会显示图标                 |
+| `Popover.Content padding="list"`                              | 行列表用 `Menu`                                        |
+| `ResponseMetrics size`                                        | 无需设置                                               |
+| `Sheet side`                                                  | 无需设置：面板从右侧出现，在手机上占满屏幕             |
+| `Tag variant`                                                 | 无需设置；可开关的用 `pressed`，普通词用 `Badge`       |
+| `Text variant="micro"`, `"metric"`                            | `caption`；数字用 `Readout`                            |
+| `Toolbar overflow`                                            | 无需设置：放不下的控件会移到第二行                     |
+| `Tooltip shape`                                               | 无需设置                                               |
+
+## 辅助函数和常量
+
+| 已移除                                                        | 替代写法                                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `AGENT_MODELS`                                                | `agentModel(model)`                                                      |
+| `CLIENT_MARKS`                                                | `<ClientLogo client="claude" />`                                         |
+| `DEFAULT_RANGE_PRESETS`                                       | `<DateRangePicker />` 不设 `presets` 即自带                              |
+| `Badge` · `drawings`                                          | `ServiceAccount`                                                         |
+| `DialogLayer`                                                 | `DialogStep`                                                             |
+| `extendMarkdown`, `previewMarkdown`                           | `Markdown` 的 `streaming` 和 `collapseAfter`                             |
+| `FlowNode`                                                    | `FlowCanvasNode`，其 `children` 是连线列表（[示例](#zh-cn-路由)）        |
+| `formatLatency`                                               | `useFormatters().formatDuration(ms, { precise: true })`                  |
+| `groupSmall`                                                  | `Donut` 会自行合并小份额                                                 |
+| `icons.reveal`, `icons.switcher`                              | `icons.show`, `icons.unfold`                                             |
+| `initials`                                                    | `<Avatar name="Ada Okafor" />`                                           |
+| `KAESO_IDENTITY_VARIANTS`, `KAESO_IDENTITY_DEFAULT_VARIANTS`  | `KAESO_PROVIDER_BADGE_VARIANTS`, `KAESO_PROVIDER_BADGE_DEFAULT_VARIANTS` |
+| `keyLabel`                                                    | `<Kbd>mod</Kbd>`                                                         |
+| `MarkGlyph`, `PROVIDER_MARKS`, `VENDOR_MARK_KEYS`             | `<ProviderBadge provider="openai" />` 或 `useProviderTile`               |
+| `MODEL_MAKERS`                                                | `modelMaker("openai/gpt-6.2-sol")`                                       |
+| `ProviderMark` · `parts`, `viewBox`, `wide`                   | 图片用 `image`，或使用 24 网格上的 `d` 和 `color`                        |
+| `randomReleaseArt`, `RELEASE_ART_STYLES`                      | `nextReleaseArt(previous)`, `[...RELEASE_ART_FLAT_STYLES, "glow"]`       |
+| `ShareBar` · `charts/donut`                                   | 从包的根入口或 `charts/share-bar` 导入 `ShareBar`                        |
+| `ScopePickerModel`, `ScopePickerProvider`, `ScopePickerValue` | `ModelPickerOption`, `ModelPickerProvider`, `ModelScope`                 |
+| `shareLabel`, `wholeShares` · `charts/donut`                  | 从包的根入口导入 `wholeShares(values, formatters)`                       |
+| `SOURCE_MARKS`                                                | `<SourceBadge kind="codex" />`                                           |
+| `TagDot`                                                      | 无：标签不再带圆点                                                       |
+| `waterfallGuides`, `waterfallStep`                            | `Waterfall` 会自行绘制                                                   |
+| `withField`                                                   | `useFieldControl(props).wrap(control)`                                   |
+
+## 令牌和样式
+
+| 已移除                                                                                      | 替代写法                           |
+| ------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `width.settingsWide`, `width.settingsSplit`, `section-beside`                               | `width.settings`；标题位于各行上方 |
+| `duration.screen`, `duration["close-screen"]`                                               | 无：手机菜单会立即打开和关闭       |
+| `providerMark` · Cartesia, Docker, OpenTelemetry, SiliconFlow, Standard Compute, Xinference | 无：标志改用所有者自己的文件       |
+
+## 外观变化
+
+| 组件                              | 无需改动即会出现                                                  |
+| --------------------------------- | ----------------------------------------------------------------- |
+| `Code`                            | 在文本行中与周围文字一样换行：`flow` 默认为 `text`，之前为 `box`  |
+| `DataTable density="comfortable"` | 行高为 56px，之前为 48px                                          |
+| `FlowCanvas`                      | 使用 `side` 底色，不再有圆点                                      |
+| `Meter thresholds`                | 仅在条形上绘制间隔；达到 80% 时变为琥珀色，之前在第一个阈值处变色 |
+| `SettingsRow`                     | 其中的 `Select` 或其他列表宽 240px                                |
+| `Sidebar`                         | 使用鼠标时行高为 30px                                             |
+
+## 示例
+
+### 并排的数字
+
+`Readout` 显示一个数字及其变化；各单元格位于同一个 `Dashboard` 中。
+
+<CodeView code={figuresCode} />
+
+### 先显示列表
+
+第一步是列表，点击某一行后进入第二步。返回按钮在底部。
+
+<CodeView code={stepsCode} />
+
+### 路由
+
+路由是一棵树：每条连线通向一个步骤。
+
+<CodeView code={routeCode} />
+
+### 已记录的请求
+
+类型 `ConversationMessage` 和 `ContentBlock` 仍在包的根入口中。
+
+<CodeView code={logCode} />

@@ -45,7 +45,7 @@ test("the cells of a page's kinds fill every row, wide and on a phone", async ({
 });
 
 test("an address that moved says in a sentence what became of it and leads on, in the page's language", async ({ page, request }) => {
-  expect(movedPages.length).toBeGreaterThan(20);
+  expect(movedPages.length).toBeGreaterThan(10);
   for (const lang of ["", "/de", "/zh-CN"])
     for (const path of movedPages) {
       const html = await (await request.get(`${lang}${path}`)).text();
@@ -55,17 +55,17 @@ test("an address that moved says in a sentence what became of it and leads on, i
       expect(movedPages).not.toContain(target!.slice(lang.length));
       expect(html).toContain('<meta name="robots" content="noindex">');
     }
-  await page.goto("/de/components/button-group");
-  await expect(page).toHaveURL(/\/de\/components\/segmented$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Segmented" })).toBeVisible();
+  await page.goto("/de/components/swap-text");
+  await expect(page).toHaveURL(/\/de\/components\/button$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Button" })).toBeVisible();
 });
 
 test("the search finds a component that moved by its name, where it leads", async ({ page }) => {
   await open(page, "/installation");
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox").fill("ButtonGroup");
-  await expect(dialog.getByRole("option").first()).toHaveText(/^Segmented/);
+  await dialog.getByRole("combobox").fill("SwapText");
+  await expect(dialog.getByRole("option").first()).toHaveText(/^Button/);
   for (const words of ["ScrollArea", "sr-only"]) {
     await dialog.getByRole("combobox").fill(words);
     await expect(dialog.getByRole("option").first()).toHaveText(/^Overview/);

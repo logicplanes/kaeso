@@ -9,31 +9,11 @@ export const docs = {
       capabilities: "What the model can do.",
     },
   },
-  ClientButton: {
-    description:
-      "Deprecated: the next minor release removes it. Use a round `Button` with `ClientLogo` as its `icon`: an agent client's logo, or its name where Kaeso doesn't show the logo.",
-    props: {
-      "aria-label": "What the button does for the client, such as Add to Claude; it holds the visible name.",
-      client: "Which client it is; `cursor` is Grok Build, formerly Cursor.",
-      name: "The client's name, shown in place of a logo Kaeso doesn't show.",
-      onClick: "Opens how to connect the client.",
-    },
-  },
   ClientLogo: {
     description:
       "An agent client's own logo, such as Claude's, Grok Build's (formerly Cursor), GitHub Copilot's or ChatGPT's, for the `icon` of a round `Button`. The button's `aria-label` names the client, so the logo itself is silent; where `useHasClientLogo` says there is none, write the name instead.",
     props: {
       client: "Which client it is; `cursor` is Grok Build, formerly Cursor.",
-    },
-  },
-  ConversationView: {
-    description:
-      "Deprecated: the next minor release removes it. A model conversation from a request log: role captions, prose, tool calls and results, reasoning, images, refusals. Inline images show; remote ones are links, so viewing a log never fetches them.",
-    props: {
-      density: "How much room each message gets.",
-      footer: "Content after the last message, such as a composer.",
-      markdown: "Draws text, reasoning and prose tool results as Markdown (safe: raw HTML stays text). The renderer loads the first time it is needed.",
-      messages: "The conversation, message by message.",
     },
   },
   EffectiveAccess: {
@@ -118,6 +98,7 @@ export const docs = {
     description:
       "Choosing a provider from any number of them, connected ones first with their key counts, then the rest from A to Z, each with its mark. Tiles for a dialog's first step, a pill for forms and toolbars, or a list that is always open. More than nine can be searched, by name, by id and by what else people call them, such as Claude for Anthropic.",
     props: {
+      error: "The error message, shown under the control in the danger color; it marks the control invalid and is read out with its description.",
       description: "One sentence of help under the control.",
       label: "The visible label.",
       layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
@@ -143,10 +124,6 @@ export const docs = {
       ordered: "Keeps the providers in the order given instead of A to Z, for a list whose last entry, such as “Other”, must stay last.",
       size: "Select only: the height of the pill.",
       value: "The chosen provider's id, when you control it.",
-    },
-    deprecated: {
-      error:
-        "Errors are toasts, never text under a field: `error` marks the control invalid and stays its description for screen readers, but isn't drawn. Pass `invalid` and toast the message.",
     },
   },
   RequestTimeline: {
@@ -187,29 +164,6 @@ export const docs = {
       value: "The chosen role's id, when you control it.",
     },
   },
-  ScopePicker: {
-    description:
-      "Deprecated: a ModelPicker with `multiple`, `wholeProviders` and `fullWidth` is the same field. Every request, or any mix of providers and models.",
-    props: {
-      description: "One sentence of help under the control.",
-      error: "A message under the control that says what is wrong with the choice.",
-      label: "The visible label.",
-      layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
-      optional: "Adds “Optional” to the label, for forms where most fields are required.",
-      required: "Marks it as required in a form.",
-      "aria-label": "What the picker is for, when there is no visible label; it names the pill and the list.",
-      defaultValue: "The providers and models chosen at first, when you don't control the value.",
-      disabled: "Turns it off: the list doesn't open and the chips can't be removed.",
-      everyLabel: 'The first option and the pill\'s text while nothing is chosen, such as "Every provider and model"; choosing it clears the choice.',
-      models:
-        "The models to offer: their value, provider, model id, name and whether they are deprecated. Deprecated models show once chosen, or behind the list's Show deprecated switch.",
-      onValueChange: "Called with the chosen provider ids and model values. Choosing a provider drops its models, which it already covers.",
-      providers:
-        "The providers to offer: id, name, whether the organization has connected it, which lists it first, and whether it shows only once searched for.",
-      size: "The height of the pill.",
-      value: "The chosen provider ids and model values, when you control them.",
-    },
-  },
   SecretReveal: {
     description:
       "A secret that is shown once: the whole of it in a read-only field, the button that copies it, one line that says so, and what to paste where. Every way to copy it counts, with the button, by hand or with the code under it: the button then says Copied and steps back. The code shows the secret as Kaeso's lists do, with its middle left out, and copies all of it. Where the browser refuses to copy, the secret is selected and the line says so.",
@@ -241,13 +195,6 @@ export const docs = {
     props: {
       code: "The HTTP status code.",
       showText: "Writes the status's name next to its code.",
-    },
-  },
-  UsageBreakdown: {
-    description: "Deprecated: the next minor release removes it. `ShareBar` with `tokens` shows the same.",
-    props: {
-      tokens: "Tokens by kind, as in `ShareBar`.",
-      loading: "Keeps the bar and the kinds of `tokens` in their places while the counts load.",
     },
   },
 } satisfies ComponentDocs;

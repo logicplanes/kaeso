@@ -7,7 +7,6 @@ export const docs = {
     props: {
       actions:
         'At most one primary `Button`, last. Beside it the others are quiet (`variant="ghost"`), words first and icons after them; without it they keep their ring. Give buttons `size="sm"`.',
-      icon: "An icon before the title. The next minor release removes it; the page's entry in the sidebar shows its icon.",
       place:
         "Under the title, 12px and quiet, in the bar of a page without a sidebar beside it, as on a phone: the project or area the page belongs to, which a sidebar says itself.",
       start:

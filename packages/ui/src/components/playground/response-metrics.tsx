@@ -4,14 +4,8 @@ import { plainFormatters, type Formatters } from "../../format/index.js";
 import { useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 
-export const KAESO_RESPONSE_METRICS_VARIANTS = {
-  size: {
-    sm: { classes: "text-small gap-x-16 gap-y-2", description: "Under a response (default)" },
-    /** @deprecated The next minor release removes it; there is one size. */
-    md: { classes: "text-small gap-x-16 gap-y-2", description: "Deprecated: goes with the next minor release. The same as `sm`" },
-  },
-} as const;
-export const KAESO_RESPONSE_METRICS_DEFAULT_VARIANTS = { size: "sm" } as const;
+export const KAESO_RESPONSE_METRICS_VARIANTS = {} as const;
+export const KAESO_RESPONSE_METRICS_DEFAULT_VARIANTS = {} as const;
 
 export interface ResponseMetricsProps {
   timeToFirstToken?: number | null | undefined;
@@ -24,8 +18,6 @@ export interface ResponseMetricsProps {
   cost?: string | null | undefined;
   costKnown?: boolean | undefined;
   formatCost?: ((cost: string) => string) | undefined;
-  /** @deprecated The next minor release removes it; there is one size. */
-  size?: keyof typeof KAESO_RESPONSE_METRICS_VARIANTS.size | undefined;
   className?: string | undefined;
 }
 
@@ -64,20 +56,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 
 /** Used inside Kaeso; no component to choose: give `metrics` to `ResponseView`. */
 export const ResponseMetrics = forwardRef<HTMLDListElement, ResponseMetricsProps>(function ResponseMetrics(
-  {
-    timeToFirstToken,
-    duration,
-    inputTokens,
-    outputTokens,
-    reasoningTokens,
-    live = false,
-    startedAt,
-    cost,
-    costKnown = true,
-    formatCost,
-    size = "sm",
-    className,
-  },
+  { timeToFirstToken, duration, inputTokens, outputTokens, reasoningTokens, live = false, startedAt, cost, costKnown = true, formatCost, className },
   ref,
 ) {
   const t = useUiText();
@@ -88,7 +67,7 @@ export const ResponseMetrics = forwardRef<HTMLDListElement, ResponseMetricsProps
   const tokens = known(inputTokens) || known(outputTokens);
   const unknownCost = !costKnown && !live;
   const hasCost = unknownCost || (cost != null && cost !== "");
-  const line = cn("flex min-w-0 flex-wrap items-baseline", KAESO_RESPONSE_METRICS_VARIANTS.size[size].classes, className);
+  const line = cn("flex min-w-0 flex-wrap items-baseline gap-x-16 gap-y-2 text-small", className);
   if (!tokens && !hasCost && !known(timeToFirstToken) && !known(duration) && !known(reasoningTokens) && elapsed === undefined) {
     return <dl ref={ref} aria-label={t("responseMetrics.metrics", "Metrics")} className={cn(line, "min-h-18")} />;
   }

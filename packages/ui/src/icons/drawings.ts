@@ -4,10 +4,6 @@ export { ArrowDown } from "./drawings/arrow-down.js";
 export { ArrowRight } from "./drawings/arrow-right.js";
 export { ArrowUp } from "./drawings/arrow-up.js";
 export { ArrowUpRight } from "./drawings/arrow-up-right.js";
-export {
-  /** @deprecated It reads as a face at 16px: use ServiceAccount. The next minor release removes it. */
-  Badge,
-} from "./drawings/badge.js";
 export { Bars } from "./drawings/bars.js";
 export { Bell } from "./drawings/bell.js";
 export { Blocked } from "./drawings/blocked.js";

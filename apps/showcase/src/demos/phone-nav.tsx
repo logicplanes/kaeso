@@ -171,7 +171,7 @@ const pageNamed = (title: string) => ({ id: title, title, href: "#" });
 const pagesOf: SiteNavFamily[] = [
   { id: "start", pages: ["Overview", "Installation", "Theming", "Changelog"].map(pageNamed) },
   { id: "fields", title: "Fields", pages: ["Combobox", "DatePicker", "Input", "ModelPicker", "Select", "Slider", "Textarea"].map(pageNamed) },
-  { id: "tables", title: "Rows and tables", pages: ["DataTable", "KeyValue", "List", "Pagination"].map(pageNamed) },
+  { id: "tables", title: "Rows and tables", pages: ["DataTable", "KeyValue", "List", "Section"].map(pageNamed) },
   { id: "layers", title: "Layers", pages: ["Dialog", "Menu", "Popover", "Sheet", "Tooltip"].map(pageNamed) },
   { id: "messages", title: "Messages", pages: ["Banner", "Empty", "Toast"].map(pageNamed) },
 ];

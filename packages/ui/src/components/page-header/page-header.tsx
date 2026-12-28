@@ -1,7 +1,6 @@
 import { forwardRef, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../utils/cn.js";
-import { Icon, type IconData } from "../icon/icon.js";
 import { useAppFrame, useWide } from "../app-frame/frame-context.js";
 import { Text } from "../text/text.js";
 
@@ -19,20 +18,17 @@ export const KAESO_PAGE_HEADER_DEFAULT_VARIANTS = { size: "md" } as const;
 export interface PageHeaderProps {
   title?: ReactNode | undefined;
   place?: ReactNode | undefined;
-  /** @deprecated The next minor release removes it; the page's entry in the sidebar shows its icon. */
-  icon?: IconData | undefined;
   tabs?: ReactNode | undefined;
   actions?: ReactNode | undefined;
   start?: ReactNode | undefined;
   className?: string | undefined;
 }
 
-export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function PageHeader({ title, place, icon, tabs, actions, start, className }, ref) {
+export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function PageHeader({ title, place, tabs, actions, start, className }, ref) {
   const Heading = useAppFrame().embedded ? "h2" : "h1";
   const wide = useWide();
   const heading = (
     <Heading className="flex items-center gap-8 text-title-sm font-semibold text-fg">
-      {icon && <Icon icon={icon} size="sm" className="shrink-0 text-fg-secondary" />}
       <Text truncate variant="title-sm" tone="inherit">
         {title}
       </Text>

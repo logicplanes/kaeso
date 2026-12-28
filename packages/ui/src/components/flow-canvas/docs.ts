@@ -1,7 +1,5 @@
 import type { ComponentDocs } from "../../component-docs.js";
 
-const GONE = "The next minor release removes it with `FlowWorkspace`.";
-
 export const docs = {
   FlowCanvas: {
     description:
@@ -32,24 +30,6 @@ export const docs = {
     props: {
       actions: "Buttons beside the title, such as Remove step.",
       children: "The fields, 20px apart.",
-      description: "One sentence under the title.",
-      title: "The section's heading.",
-    },
-  },
-  FlowWorkspace: {
-    description: "Deprecated: pass `inspector` to `FlowCanvas`, with a `FlowCanvas.Panel` in it. The next minor release removes it.",
-    props: { children: "The canvas." },
-    deprecated: {
-      panel: `The inspector; \`inspector\` on \`FlowCanvas\`. ${GONE}`,
-      panelLabel: `The inspector's accessible name; \`inspectorLabel\` on \`FlowCanvas\`. ${GONE}`,
-      width: `The inspector's width from \`lg\`; on \`FlowCanvas\` it has one. ${GONE}`,
-    },
-  },
-  "FlowWorkspace.Panel": {
-    description: "Deprecated: `FlowCanvas.Panel` takes the same props. The next minor release removes it.",
-    props: {
-      actions: "Buttons beside the title.",
-      children: "The fields.",
       description: "One sentence under the title.",
       title: "The section's heading.",
     },

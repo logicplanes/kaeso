@@ -2,7 +2,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ScopePicker, type ScopePickerModel, type ScopePickerValue } from "./scope-picker.js";
+import { ModelPicker, type ModelPickerOption, type ModelScope } from "./model-picker.js";
 
 const providers = [
   { id: "openai", name: "OpenAI" },
@@ -11,7 +11,7 @@ const providers = [
   { id: "elevenlabs", name: "ElevenLabs", searchOnly: true },
 ];
 
-const models: ScopePickerModel[] = [
+const models: ModelPickerOption[] = [
   { value: "m-opus", provider: "anthropic", model: "claude-opus-5-5", name: "Claude Opus 5.5" },
   { value: "m-sonnet", provider: "anthropic", model: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
   { value: "m-flash", provider: "deepseek", model: "deepseek-flash" },
@@ -26,13 +26,17 @@ const open = async (user: ReturnType<typeof userEvent.setup>, trigger = () => sc
 
 const scope = () => screen.getByRole("button", { description: "Scope" });
 
-function Controlled({ initial, onChange }: { initial?: ScopePickerValue; onChange?: (v: ScopePickerValue) => void }) {
-  const [value, setValue] = useState<ScopePickerValue>(initial ?? { providers: [], models: [] });
+function Controlled({ initial, onChange }: { initial?: ModelScope; onChange?: (v: ModelScope) => void }) {
+  const [value, setValue] = useState<ModelScope>(initial ?? { providers: [], models: [] });
   return (
-    <ScopePicker
+    <ModelPicker
+      multiple
+      wholeProviders
+      fullWidth
+      appearance="default"
       label="Counts requests to"
       providers={providers}
-      models={models}
+      options={models}
       value={value}
       onValueChange={(v) => {
         setValue(v);
@@ -47,7 +51,7 @@ const groupNames = (list: HTMLElement) =>
     .getAllByRole("group")
     .map((g) => document.getElementById(g.getAttribute("aria-labelledby") ?? "")?.textContent ?? "");
 
-describe("ScopePicker, the deprecated name of a ModelPicker with whole providers", () => {
+describe("ModelPicker with whole providers, as a limit counts them", () => {
   it("reads every provider and model until something is chosen", () => {
     render(<Controlled />);
     expect(screen.getByRole("button", { name: /Counts requests to/ })).toHaveTextContent("Every provider and model");
@@ -128,14 +132,36 @@ describe("ScopePicker, the deprecated name of a ModelPicker with whole providers
 
   it("keeps its chips but offers no removal when turned off, and works uncontrolled", async () => {
     const { unmount } = render(
-      <ScopePicker aria-label="Scope" providers={providers} models={models} value={{ providers: ["deepseek"], models: [] }} disabled />,
+      <ModelPicker
+        multiple
+        wholeProviders
+        fullWidth
+        appearance="default"
+        aria-label="Scope"
+        providers={providers}
+        options={models}
+        value={{ providers: ["deepseek"], models: [] }}
+        disabled
+      />,
     );
     expect(scope()).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Remove DeepSeek" })).not.toBeInTheDocument();
     unmount();
     const user = userEvent.setup();
     const onValueChange = vi.fn();
-    render(<ScopePicker aria-label="Scope" everyLabel="Every request" providers={providers} models={models} onValueChange={onValueChange} />);
+    render(
+      <ModelPicker
+        multiple
+        wholeProviders
+        fullWidth
+        appearance="default"
+        aria-label="Scope"
+        allLabel="Every request"
+        providers={providers}
+        options={models}
+        onValueChange={onValueChange}
+      />,
+    );
     expect(scope()).toHaveTextContent("Every request");
     const list = await open(user, scope);
     await user.click(within(list).getByRole("option", { name: /^OpenAI/ }));

@@ -257,12 +257,12 @@ describe("Sidebar parts", () => {
     await userEvent.click(screen.getByRole("button", { name: "Keep sidebar open" }));
     expect(screen.getByRole("status")).toHaveTextContent("expanded");
   });
-  it("closes the phone's navigation when an action at the foot is pressed, and keeps a peeking sidebar", () => {
+  it("closes the phone's navigation when the search is pressed, and keeps a peeking sidebar", () => {
     let closed = 0;
     const view = render(
       <Sidebar.Provider shortcut={false}>
         <SidebarSheetContext.Provider value={{ close: () => (closed += 1), peek: false }}>
-          <Sidebar.Action icon={icons.search} label="Search" />
+          <Sidebar.Search label="Search" />
         </SidebarSheetContext.Provider>
       </Sidebar.Provider>,
     );
@@ -272,7 +272,7 @@ describe("Sidebar parts", () => {
     render(
       <Sidebar.Provider shortcut={false}>
         <SidebarSheetContext.Provider value={{ close: () => (closed += 1), peek: true }}>
-          <Sidebar.Action icon={icons.search} label="Search" />
+          <Sidebar.Search label="Search" />
         </SidebarSheetContext.Provider>
       </Sidebar.Provider>,
     );
@@ -280,36 +280,15 @@ describe("Sidebar parts", () => {
     expect(closed).toBe(1);
   });
 
-  it("shows a back link, a loading state and a brand without a link", () => {
+  it("shows a loading state and a brand without a link", () => {
     render(
       <Sidebar.Provider>
         <Sidebar.Brand label="Kaeso" />
-        <Sidebar.BackLink href="/" />
-        <Sidebar.BackLink href="/org">Back to Northwind</Sidebar.BackLink>
         <Sidebar.Loading rows={2} />
       </Sidebar.Provider>,
     );
-    expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Back to Northwind" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to app" })).toHaveClass("w-full");
     expect(document.querySelectorAll("[aria-busy] > div")).toHaveLength(2);
     expect(screen.getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
-  });
-
-  it("lets a back link in the brand row run to the row's buttons, as the items under it do", () => {
-    render(
-      <Sidebar.Provider shortcut={false}>
-        <Sidebar aria-label="Settings" resizable={false}>
-          <Sidebar.Brand lead={<Sidebar.BackLink href="/">Back to app</Sidebar.BackLink>}>
-            <Sidebar.CollapseToggle />
-          </Sidebar.Brand>
-        </Sidebar>
-      </Sidebar.Provider>,
-    );
-    const link = screen.getByRole("link", { name: "Back to app" });
-    expect(link).toHaveClass("w-full", "min-w-0");
-    expect(link.parentElement).toHaveClass("flex-1");
-    expect(screen.getByText("Back to app")).toHaveClass("truncate");
   });
 
   it("gives defaults outside a provider", () => {

@@ -24,20 +24,14 @@ export const KAESO_TOOLTIP_VARIANTS = {
     left: { classes: "", description: "Left of the trigger" },
     right: { classes: "", description: "Right of the trigger" },
   },
-  shape: {
-    pill: { classes: "", description: "Deprecated: a tooltip takes its shape from its text" },
-    multiline: { classes: "", description: "Deprecated: a tooltip takes its shape from its text" },
-  },
 } as const;
-export const KAESO_TOOLTIP_DEFAULT_VARIANTS = { side: "top", shape: "pill" } as const;
+export const KAESO_TOOLTIP_DEFAULT_VARIANTS = { side: "top" } as const;
 
 export interface TooltipProps {
   content: ReactNode;
   shortcut?: string[] | string[][] | undefined;
   children: ReactElement;
   side?: keyof typeof KAESO_TOOLTIP_VARIANTS.side | undefined;
-  /** @deprecated The next minor release removes it; leave it out, a tooltip takes its shape from its text. */
-  shape?: keyof typeof KAESO_TOOLTIP_VARIANTS.shape | undefined;
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;

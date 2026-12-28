@@ -205,7 +205,6 @@ function Browser({ groups }: { groups: IconGroup[] }) {
               setSheet(open);
               if (!open) address("");
             }}
-            side="bottom"
             title={chosen.name}
           >
             <Details icon={chosen} filled={filled} />

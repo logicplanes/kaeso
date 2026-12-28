@@ -14,7 +14,6 @@ export const docs = {
       pressed: "For what is on or off, with `onClick`: sets aria-pressed. On it is filled, off it has its ring alone; its size stays.",
       removeLabel: "The cross's accessible name. Defaults to \"Remove\" and the label in the provider's language.",
       size: "`md` in a field, a bar or on its own; `sm` in a row, or where there are many.",
-      variant: "Deprecated: the next minor release removes it. A tag looks like what it does.",
     },
   },
 } satisfies ComponentDocs;

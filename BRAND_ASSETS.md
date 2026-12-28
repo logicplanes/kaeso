@@ -62,7 +62,7 @@ An owner in `named` has to be brought back on purpose, with `--bring-back` in pl
 
 ## Take a mark out
 
-`node scripts/brand-assets.mjs --take-out <id or owner>` takes out every mark of that owner: the files go, an older drawing in the library's public API becomes a plain square, and their fingerprints stay in `named`, so that the checks find the mark if it comes back. The tables are written again. Wherever the mark stood, Kaeso's own icon and the owner's name stand. Then look for the owner in the running text of `NOTICE.md`.
+`node scripts/brand-assets.mjs --take-out <id or owner>` takes out every mark of that owner: the files go, and their fingerprints stay in `named`, so that the checks find the mark if it comes back. The tables are written again. Wherever the mark stood, Kaeso's own icon and the owner's name stand. Then look for the owner in the running text of `NOTICE.md`.
 
 ## How Kaeso presents marks
 

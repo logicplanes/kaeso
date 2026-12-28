@@ -73,17 +73,6 @@ describe("Code", () => {
     expect(code(container)).toHaveClass("wrap-anywhere");
     expect(container.querySelector("b")).toHaveTextContent("POST");
   });
-
-  it("still takes what is deprecated", () => {
-    render(
-      <>
-        <Code shape="pill">o3</Code>
-        <Code flow="box">gpt-5-mini</Code>
-      </>,
-    );
-    expect(screen.getByText("o3")).toHaveClass("rounded-pill");
-    expect(screen.getByText("gpt-5-mini")).toHaveClass("whitespace-nowrap", "rounded-code");
-  });
 });
 
 describe("CodeText", () => {

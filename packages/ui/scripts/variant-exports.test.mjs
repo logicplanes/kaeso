@@ -58,7 +58,7 @@ describe("constantName", () => {
 describe("pagesWithoutVariants", () => {
   const components = [
     { entry: "menu", variants: { MENU: { axes: {}, defaults: {} }, CONTEXT_MENU: { axes: {}, defaults: {} } } },
-    { entry: "kaeso", variants: { CONVERSATION: { axes: { density: {} }, defaults: { density: "default" } } } },
+    { entry: "kaeso", variants: { MOMENTS: { axes: { copied: {} }, defaults: {} } } },
   ];
 
   it("accepts a page whose component exports its own pair, or names the shared pair it uses", () => {
@@ -66,7 +66,7 @@ describe("pagesWithoutVariants", () => {
       pagesWithoutVariants(
         [
           { file: "src/demos/context-menu.tsx", entry: "menu", component: "ContextMenu" },
-          { file: "src/demos/conversation-view.tsx", entry: "kaeso", component: "ConversationView", variants: "CONVERSATION" },
+          { file: "src/demos/secret-reveal.tsx", entry: "kaeso", component: "SecretReveal", variants: "MOMENTS" },
         ],
         components,
       ),

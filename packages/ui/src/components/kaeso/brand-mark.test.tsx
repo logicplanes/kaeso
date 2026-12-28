@@ -3,12 +3,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Button } from "../button/button.js";
 import { TooltipProvider } from "../tooltip/tooltip-provider.js";
-import { CLIENT_MARK_COLORS, CLIENT_MARKS, ClientButton } from "./client-button.js";
 import { ClientLogo } from "./client-logo.js";
 import { useHasClientLogo, type ClientMark } from "./client-marks.js";
 import { KAESO_PROVIDER_BADGE_VARIANTS, ProviderBadge } from "./identity.js";
-import { SOURCE_MARK_LOOKS, SourceBadge } from "./source-badge.js";
-import { VENDOR_MARKS } from "./vendor-marks.js";
+import { SourceBadge } from "./source-badge.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 
@@ -261,7 +259,7 @@ describe("a site that shows no company's logo", () => {
       <ProviderBadge provider="never" name="Chosen" mark="square" />
       <ProviderBadge provider="square" name="Square" model="llama-4-maverick" />
       <SourceBadge kind="gemini_cli" />
-      <ClientButton client="chatgpt" aria-label="Add to ChatGPT" name="ChatGPT" />
+      <ClientLogo client="chatgpt" />
     </>
   );
 
@@ -273,7 +271,6 @@ describe("a site that shows no company's logo", () => {
     await loaded();
     expect(pictures(document)).toEqual([]);
     expect(brandMarks).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Add to ChatGPT" })).toHaveTextContent("ChatGPT");
   });
 
   it("shows every logo where markOf answers undefined, which is no opinion", async () => {
@@ -300,10 +297,6 @@ describe("an owner's mark on a source and a client", () => {
     render(<SourceBadge kind="own-icon" size="md" />);
     await loaded();
     expect(pictures(screen.getByRole("img", { name: "own-icon" }))[0]).toHaveAttribute("src", "/favicon.png");
-  });
-
-  it("keeps the deprecated tables of drawings, empty, until the next minor release", () => {
-    expect([CLIENT_MARKS, CLIENT_MARK_COLORS, SOURCE_MARK_LOOKS, VENDOR_MARKS]).toEqual([{}, {}, {}, {}]);
   });
 
   it("draws a client's logo alone in a round button, which its label and tooltip name", async () => {
@@ -365,33 +358,5 @@ describe("an owner's mark on a source and a client", () => {
       </>,
     );
     expect([...document.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["true false", "false false"]);
-  });
-});
-
-describe("ClientButton, until the next minor release removes it", () => {
-  it("shows the client's logo in an ordinary round button", async () => {
-    const onClick = vi.fn();
-    render(<ClientButton client="chatgpt" aria-label="Add to ChatGPT" name="ChatGPT" onClick={onClick} className="ml-8" data-force="hover" />);
-    await loaded();
-    const button = screen.getByRole("button", { name: "Add to ChatGPT" });
-    expect(pictures(button)).toHaveLength(1);
-    expect(button).toHaveTextContent(/^$/);
-    expect(button).toHaveClass("size-32", "tap-target", "ml-8");
-    expect(button).toHaveAttribute("data-client", "chatgpt");
-    expect(button).toHaveAttribute("data-force", "hover");
-    await userEvent.click(button);
-    expect(onClick).toHaveBeenCalledExactlyOnceWith();
-  });
-
-  it("shows the client's name, or its label, where there is no logo", () => {
-    render(
-      <>
-        <ClientButton client="cursor" aria-label="Add to Grok Build" name="Grok Build" />
-        <ClientButton client="github-copilot" aria-label="Add to GitHub Copilot" />
-      </>,
-    );
-    expect(screen.getByRole("button", { name: "Add to Grok Build" })).toHaveTextContent(/^Grok Build$/);
-    expect(screen.getByRole("button", { name: "Add to GitHub Copilot" })).toHaveTextContent(/^Add to GitHub Copilot$/);
-    expect(pictures(document)).toHaveLength(0);
   });
 });

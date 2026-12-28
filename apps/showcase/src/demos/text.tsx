@@ -194,7 +194,7 @@ export function States() {
         <div className="flex w-640 flex-col gap-8">
           {SIZES.map((v) => (
             <Text key={v} variant={v}>
-              {v === "metric" ? "$1,284.20" : `${v}: Route each request to the model you choose`}
+              {`${v}: Route each request to the model you choose`}
             </Text>
           ))}
         </div>

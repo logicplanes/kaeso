@@ -24,7 +24,7 @@ export const meta = {
   description: "Shows at a glance how things stand: the figures of a period, the chart behind each and what used the most.",
   group: "Charts and numbers",
   entry: "dashboard",
-  import: "Dashboard, DashboardCell, CellHeader, CellInset, MetricTabs, Readout, RankList, Legend",
+  import: "Dashboard, DashboardCell, CellHeader, CellInset, MetricTabs, Readout, Delta, RollingNumber, RankList, Legend",
   a11y: [
     "The figures over a chart are tabs: one stop, arrow keys, Home and End choose, and the chosen one says which chart it drives.",
     "A change says “better” or “worse” to screen readers where its color does.",

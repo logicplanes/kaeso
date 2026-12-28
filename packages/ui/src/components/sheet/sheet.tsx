@@ -1,6 +1,6 @@
 import { GutterContent, InsetContent, PlateContent } from "../../utils/inset.js";
 import { usePortalContainer } from "../../utils/portal-context.js";
-import { createContext, forwardRef, isValidElement, use, useCallback, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, forwardRef, isValidElement, use, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { OverNonModalSheet } from "../../utils/over-sheet.js";
@@ -15,7 +15,6 @@ import { useScopedDialog } from "../../utils/dialog-scope.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
 import { useUiText } from "../../i18n/context.js";
-import { useResizeMotion } from "../../utils/resize-motion.js";
 import { usePhone } from "../../hooks/use-compact.js";
 import { useSidebar } from "../sidebar/sidebar-state.js";
 import { useScrolledUnder } from "../../hooks/use-scrolled-under.js";
@@ -26,22 +25,8 @@ export const KAESO_SHEET_VARIANTS = {
     md: { classes: "w-640", description: "640px: a key, a member, a model" },
     lg: { classes: "w-800", description: "800px: a request, a role's rights" },
   },
-  side: {
-    right: {
-      classes: "top-8 right-8 bottom-8 sheet-limits-x foot:phone-whole",
-      description: "From the right (default); fills a phone's screen",
-    },
-    left: {
-      classes: "top-8 bottom-8 left-8 sheet-limits-x foot:phone-whole",
-      description: "From the left. The next minor release removes it",
-    },
-    bottom: {
-      classes: "right-8 bottom-(--k-foot) left-8 sheet-limits-y foot:phone-plate",
-      description: "From the bottom. The next minor release removes it",
-    },
-  },
 } as const;
-export const KAESO_SHEET_DEFAULT_VARIANTS = { size: "sm", side: "right" } as const;
+export const KAESO_SHEET_DEFAULT_VARIANTS = { size: "sm" } as const;
 
 export interface SheetProps {
   open?: boolean | undefined;
@@ -52,8 +37,6 @@ export interface SheetProps {
   subtitle?: ReactNode | undefined;
   actions?: ReactNode | undefined;
   size?: keyof typeof KAESO_SHEET_VARIANTS.size | undefined;
-  /** @deprecated The next minor release removes it; leave it out, every sheet comes from the right. */
-  side?: keyof typeof KAESO_SHEET_VARIANTS.side | undefined;
   modal?: boolean | undefined;
   children: ReactNode;
   footer?: ReactNode | undefined;
@@ -62,14 +45,10 @@ export interface SheetProps {
 
 const Slots = createContext<{ actions: HTMLElement | null; footer: HTMLElement | null }>({ actions: null, footer: null });
 
-function Frame({ title, subtitle, actions, children, footer, inline, onOpenChange, side }: SheetProps) {
+function Frame({ title, subtitle, actions, children, footer, inline, onOpenChange }: SheetProps) {
   const Title = inline ? "h2" : BaseDialog.Title;
   const t = useUiText();
-  const [box, setBox] = useState<HTMLElement | null>(null);
-  const grows = side === "bottom";
-  const headRef = useCallback((el: HTMLElement | null) => setBox(grows ? (el?.parentElement ?? null) : null), [grows]);
-  const { ref, under, scrolled, check } = useScrolledUnder<HTMLDivElement>();
-  useResizeMotion(box, check);
+  const { ref, under, scrolled } = useScrolledUnder<HTMLDivElement>();
   const quiet = useNoKeyboardYet();
   const bodyRef = useMemo(() => mergeRefs(quiet.arrived, ref), [quiet.arrived, ref]);
   // Another row fills the sheet with content of another key: it is read from its beginning.
@@ -93,14 +72,8 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
   return (
     <>
       <div
-        ref={headRef}
         data-sheet-header=""
-        {...(grows ? { "data-layer-handle": "" } : {})}
-        className={cn(
-          "flex shrink-0 flex-wrap items-start gap-x-8 px-20 pt-20 pb-16 transition-control",
-          scrolled && "hairline-b-strong",
-          grows && !inline && "foot:phone-layer-grip",
-        )}
+        className={cn("flex shrink-0 flex-wrap items-start gap-x-8 px-20 pt-20 pb-16 transition-control", scrolled && "hairline-b-strong")}
       >
         <Title className="min-w-0 flex-1 pe-4 text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
         <div ref={setActionsSlot} className="-my-4 flex h-32 shrink-0 items-center gap-8 empty:hidden">
@@ -145,11 +118,11 @@ function useShownContent(props: SheetProps): SheetProps {
 
 const Root = forwardRef<HTMLDivElement, SheetProps>(function Sheet(current, ref) {
   const props = useShownContent(current);
-  const { open, defaultOpen, onOpenChange, trigger, size = "sm", side = "right", modal = true, inline } = props;
+  const { open, defaultOpen, onOpenChange, trigger, size = "sm", modal = true, inline } = props;
   const box = cn(
     "flex flex-col overflow-hidden rounded-sheet bg-raised text-fg shadow-dialog outline-none",
     // One as tall as the window is a page of its own: it keeps the surface of the page's cards, where a small plate stands out.
-    side === "bottom" ? "layer-tone" : KAESO_SHEET_VARIANTS.size[size].classes,
+    KAESO_SHEET_VARIANTS.size[size].classes,
   );
   const focus = useRestoreFocus(open, () => modal);
   const { railed } = useSidebar();
@@ -158,7 +131,7 @@ const Root = forwardRef<HTMLDivElement, SheetProps>(function Sheet(current, ref)
   const settled = useScopedDialog(inline ? false : open);
   const shown = useArrives(open);
   const look = useLastLook();
-  const layer = usePhoneLayer<HTMLDivElement>(side === "bottom");
+  const layer = usePhoneLayer<HTMLDivElement>(false);
   const refs = useMemo(() => mergeRefs(ref, look, layer.ref), [ref, look, layer.ref]);
   if (inline)
     return (
@@ -180,16 +153,15 @@ const Root = forwardRef<HTMLDivElement, SheetProps>(function Sheet(current, ref)
         {modal && <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-40 bg-overlay backdrop-motion away" />}
         <BaseDialog.Popup
           ref={refs}
-          data-side={side}
+          data-side="right"
           data-phone-layer=""
           initialFocus={focus.initialFocus}
           finalFocus={focus.finalFocus}
           className={cn(
-            "fixed z-40 sheet-motion away",
+            "fixed top-8 right-8 bottom-8 z-40 sheet-limits-x sheet-motion away foot:phone-whole",
             railed && !phone && "sheet-beside-rail",
             box,
-            KAESO_SHEET_VARIANTS.side[side].classes,
-            !modal && side !== "bottom" && "sheet-inspector",
+            !modal && "sheet-inspector",
           )}
         >
           <InsetContent inset={false}>

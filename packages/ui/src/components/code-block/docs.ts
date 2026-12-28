@@ -11,13 +11,15 @@ export const docs = {
       highlightLines: "1-based line numbers to highlight.",
       lang: "The language to highlight (`ts` by default), or `text` to show the code plain. `resolveCodeLang` turns a Markdown fence name such as `py` or `sh` into one.",
       lineNumbers: "Shows line numbers.",
-      surface: "On a flat plate (`well`) or on the panel itself (`plain`), such as inside a plate of your own.",
       onCopy: "Called with the code once the copy circle copied it.",
       onTabChange: "Called with the label of the tab a person chooses, to remember it.",
       tab: "The label of the tab to show, such as a language the reader chose before. A label the block lacks leaves its own choice.",
       tabs: "Several versions: \"Python · Node · curl\", shown as pill tabs in the title bar, the chosen one raised on the plate as in a segmented control. Labels stay on one line and the bar scrolls sideways when they don't fit; a tab's `title` names its file beside them. Tabs of similar length share the height of the one with the most lines, so the page below stays where it is; a block that opens on a much shorter tab grows once and keeps that height, and a tab of more than 24 lines takes its own only while it is shown. Lines count before they wrap. A tab's `copies` is what its copy circle copies where the code shown shortens something, such as a long key.",
       title: "A file name in the title bar.",
       wrap: "Long lines wrap instead of scrolling sideways: code in a narrow column (a model's response). They break at spaces, never inside a flag or a name unless it is wider than the line, and then after a separator such as / or _. `phone` wraps them only below 640px, with wrapped parts indented, and scrolls from there up.",
+    },
+    deprecated: {
+      surface: "Leave it out: on the panel it has a plate, inside one it has none. The next minor release removes it.",
     },
   },
   DiffView: {
@@ -30,9 +32,11 @@ export const docs = {
       copy: "Hide the copy circle, which copies the diff with + and - markers.",
       lang: "The language of both versions to highlight (`text` by default). `resolveCodeLang` turns a fence name such as `py` or `sh` into one.",
       lineNumbers: "Shows the old and the new line numbers.",
-      surface: "On a flat plate (`well`) or on the panel itself (`plain`).",
       title: "A name in the title bar, beside the count of added and removed lines.",
       wrap: "Long lines wrap instead of scrolling sideways, keeping their indent: values in a narrow column such as a sheet.",
+    },
+    deprecated: {
+      surface: "Leave it out: on the panel it has a plate, inside one it has none. The next minor release removes it.",
     },
   },
   JsonView: {
@@ -41,8 +45,10 @@ export const docs = {
     props: {
       defaultDepth: "Levels open at first (2 by default).",
       query: "Marks this text in keys and values, and opens what has it.",
-      surface: "On a flat plate (`well`) or on the panel itself (`plain`).",
       value: "The data to show as formatted JSON.",
+    },
+    deprecated: {
+      surface: "Leave it out: on the panel it has a plate, inside one it has none. The next minor release removes it.",
     },
   },
 } satisfies ComponentDocs;

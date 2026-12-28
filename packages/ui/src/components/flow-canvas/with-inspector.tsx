@@ -5,14 +5,10 @@ interface WithInspectorProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
   inspector: ReactNode;
   label: string | undefined;
-  width?: string | undefined;
 }
 
 /** The body of a route editor: the canvas, and at its side, or under it where the page is narrow, what edits the selected step. */
-export const WithInspector = forwardRef<HTMLDivElement, WithInspectorProps>(function WithInspector(
-  { children, inspector, label, width = "lg:w-400", className, ...props },
-  ref,
-) {
+export const WithInspector = forwardRef<HTMLDivElement, WithInspectorProps>(function WithInspector({ children, inspector, label, className, ...props }, ref) {
   return (
     <div
       ref={ref}
@@ -27,7 +23,7 @@ export const WithInspector = forwardRef<HTMLDivElement, WithInspectorProps>(func
         <aside
           {...(label ? { "aria-label": label } : {})}
           data-flow-workspace-panel=""
-          className={cn("relative shrink-0 max-lg:divider-t lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:scrollbar-quiet lg:divider-l", width)}
+          className="relative shrink-0 max-lg:divider-t lg:min-h-0 lg:w-400 lg:overflow-y-auto lg:overscroll-contain lg:scrollbar-quiet lg:divider-l"
         >
           {inspector}
         </aside>

@@ -27,7 +27,6 @@ export const KAESO_COPY_BUTTON_VARIANTS = {
     xs: { classes: "size-24", description: "24px circle: inside rows and chips" },
     sm: { classes: "size-32", description: "32px circle: toolbars and headers (default)" },
     md: { classes: "size-36", description: "36px circle: beside md controls" },
-    lg: { classes: "size-40", description: "40px circle" },
     xl: { classes: "size-48", description: "48px circle" },
   },
 } as const;
@@ -85,11 +84,10 @@ const FIELD_SIZE: Record<ButtonSize, string> = {
   xs: "h-32 pl-12 pr-4 text-small",
   sm: "h-32 pl-12 pr-4 text-small",
   md: "h-36 pl-16 pr-2 text-small",
-  lg: "h-40 pl-18 pr-4 text-small",
-  xl: "h-48 pl-22 pr-4 text-small",
+  xl: "h-48 pl-22 pr-6 text-small",
 };
 
-const FIELD_CIRCLE: Record<ButtonSize, ButtonSize> = { xs: "xs", sm: "xs", md: "sm", lg: "sm", xl: "lg" };
+const FIELD_CIRCLE: Record<ButtonSize, ButtonSize> = { xs: "xs", sm: "xs", md: "sm", xl: "md" };
 
 const CopyField = forwardRef<HTMLDivElement, Omit<CopyButtonProps, "display">>(function CopyField(
   { value, children: display, label, size = "sm", variant: _variant, onCopy, className, ...props },

@@ -66,16 +66,6 @@ export function isReleaseArtSpec(value: unknown): value is ReleaseArtSpec {
   );
 }
 
-export function randomReleaseArt(next: () => number = Math.random): ReleaseArtSpec {
-  const pick = (n: number) => Math.min(n - 1, Math.floor(next() * n));
-  return {
-    version: 1,
-    seed: Math.min(0xffffffff, Math.floor(next() * 0x100000000)),
-    style: RELEASE_ART_STYLES[pick(RELEASE_ART_STYLES.length)] ?? "glow",
-    palette: pick(art.palettes.length),
-  };
-}
-
 // A new release's artwork: a glow whose light differs from the last four releases', with a seed no release had.
 export function nextReleaseArt(previous: readonly ReleaseArtSpec[], next: () => number = Math.random): ReleaseArtSpec {
   const palettes = art.palettes.map((_, i) => i).filter((i) => !previous.slice(-4).some((p) => p.palette === i));

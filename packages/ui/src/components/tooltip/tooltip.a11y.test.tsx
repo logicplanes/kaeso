@@ -13,7 +13,7 @@ describe("Tooltip for a screen reader", () => {
   it("describes its trigger when it says more than the trigger's name, and opens as a tooltip", async () => {
     render(
       <TooltipProvider>
-        <Tooltip content="Requests over a hard limit are refused with 429." shape="multiline">
+        <Tooltip content="Requests over a hard limit are refused with 429.">
           <Button>Hard limit</Button>
         </Tooltip>
       </TooltipProvider>,

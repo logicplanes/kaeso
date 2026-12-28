@@ -9,7 +9,8 @@ export const KAESO_SEPARATOR_VARIANTS = {
   tone: {
     subtle: { classes: "bg-line-subtle", description: "Inside groups and tables (default)" },
     default: { classes: "bg-line", description: "Between regions that tone and space cannot separate" },
-    strong: { classes: "bg-line-strong", description: "A section head's rule, as kaeso.app draws it" },
+    /** @deprecated The next minor release removes it; `default` is the line between regions. */
+    strong: { classes: "bg-line-strong", description: "Deprecated: goes with the next minor release. Darker than `default`" },
     marker: { classes: "bg-fg-tertiary", description: "A list item's short hairline marker, as kaeso.app's articles draw it" },
     ink: {
       classes: "bg-fg",

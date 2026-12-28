@@ -5,11 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { ProviderPicker } from "./provider-picker.js";
 import { RolePicker } from "./role-picker.js";
 import { Select } from "../select/select.js";
-import { Combobox, Autocomplete } from "../combobox/combobox.js";
+import { Combobox } from "../combobox/combobox.js";
 import { FilterChip } from "../filter-chip/filter-chip.js";
-import { FilterRow } from "../filter-row/filter-row.js";
-import { ThemeMenu } from "../theme-menu/theme-menu.js";
-import { ThemeProvider } from "../../theme/theme-provider.js";
+import { Toolbar } from "../toolbar/toolbar.js";
 import { DisplayOptions } from "../display-options/display-options.js";
 import { Segmented } from "../segmented/segmented.js";
 import { Slider } from "../slider/slider.js";
@@ -102,7 +100,7 @@ describe("Combobox", () => {
     expect(screen.getByRole("combobox", { name: "Models" }).closest(".material-field")).toHaveClass("min-h-32");
   });
   it("pads a leading icon by the field's size", () => {
-    const { container } = render(<Autocomplete aria-label="Path" size="sm" leadingIcon={icons.search} suggestions={[]} />);
+    const { container } = render(<Combobox freeText aria-label="Path" size="sm" leadingIcon={icons.search} options={[]} />);
     expect(container.querySelector(".material-field")).toHaveClass("ps-10");
   });
 });
@@ -162,10 +160,10 @@ describe("FilterChip", () => {
   });
 });
 
-describe("FilterRow", () => {
+describe("Toolbar", () => {
   it("moves through every part of its chips with the arrows", async () => {
     render(
-      <FilterRow>
+      <Toolbar>
         <FilterChip
           property="Model"
           operator="is"
@@ -175,7 +173,7 @@ describe("FilterRow", () => {
           onRemove={() => {}}
         />
         <FilterChip property="Key" operator="is" value="checkout" values={[{ value: "checkout", label: "checkout" }]} />
-      </FilterRow>,
+      </Toolbar>,
     );
     screen.getByRole("button", { name: "is" }).focus();
     await userEvent.keyboard("{ArrowRight}");
@@ -184,21 +182,6 @@ describe("FilterRow", () => {
     expect(screen.getByRole("button", { name: "checkout" })).toHaveFocus();
     await userEvent.keyboard("{ArrowLeft}");
     expect(screen.getByRole("button", { name: /Remove/ })).toHaveFocus();
-  });
-});
-
-describe("ThemeMenu", () => {
-  it("closes when a theme is chosen with Enter", async () => {
-    render(
-      <ThemeProvider>
-        <ThemeMenu />
-      </ThemeProvider>,
-    );
-    screen.getByRole("button", { name: "Theme" }).focus();
-    await userEvent.keyboard("{Enter}");
-    await screen.findByRole("menu");
-    await userEvent.keyboard("{ArrowDown}{Enter}");
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
 

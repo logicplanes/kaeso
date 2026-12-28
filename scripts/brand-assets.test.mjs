@@ -7,10 +7,8 @@ import { test } from "node:test";
 import {
   builds,
   IDENTIFIES,
-  DRAWINGS,
   LOGO_HOSTS,
   PERMITTED,
-  PLAIN,
   SCAN_SKIPS,
   add,
   checkBuilt,
@@ -192,24 +190,12 @@ test("a build carries no picture of a mark that isn't on record", () => {
   assert.match(checkBuilt(book(), ["/dist/assets/stranger-dark.12345678-Bx1IXYjj.svg"], read).join(), /no entry/);
 });
 
-const DRAWN = `export const PROVIDER_MARKS = {
-  other: {
-    d: "M9 9h1v1H9z",
-  },
-  example: {
-    viewBox: "0 0 9 9",
-    parts: [{ d: "M1 1h2v3H1z", color: "a" }, { d: "M4 4h2v3H4z", color: "b" }],
-  },
-};
-`;
-const readMark = (file) => Buffer.from(file.endsWith(".ts") ? DRAWN : SVG);
-
-test("taking out one mark takes out all of its owner's, its older drawings too, and remembers what they looked like", () => {
+test("taking out one mark takes out all of its owner's, and remembers what they looked like", () => {
   const second = mark({ id: "example-app", shownFor: { client: ["example"] } });
-  const { registry: after, drawings } = takeOut(
+  const { registry: after } = takeOut(
     book({ marks: [mark(), second, mark({ id: "other", owner: "Other", shownFor: { provider: ["other"] } })] }),
     "Example, Inc.",
-    readMark,
+    () => Buffer.from(SVG),
   );
   assert.deepEqual(
     after.marks.map(({ id }) => id),
@@ -219,31 +205,22 @@ test("taking out one mark takes out all of its owner's, its older drawings too, 
     after.named.map(({ id }) => id),
     ["example", "example-app"],
   );
-  assert.deepEqual(after.named[0].fingerprints, [sha256(SVG), sha256(LONG_PATH), sha256("M1 1h2v3H1z"), sha256("M4 4h2v3H4z")]);
-  const [text] = Object.values(drawings);
-  assert.equal(text, DRAWN.replace("M1 1h2v3H1z", PLAIN).replace("M4 4h2v3H4z", PLAIN));
+  assert.deepEqual(after.named[0].fingerprints, [sha256(SVG), sha256(LONG_PATH)]);
   assert.equal(scan(after, ["/a.svg"], () => SVG).length, 1);
-  assert.equal(scan(after, ["/a.ts"], () => DRAWN).length, 1);
-  assert.deepEqual(
-    scan(after, ["/a.ts"], () => text),
-    [],
-  );
   assert.match(validate({ ...after, marks: [mark()], named: after.named.slice(1) }).join(), /so it shows none of its marks/);
   assert.throws(() => takeOut(book(), "nobody"), /shows no mark called nobody/);
 });
 
 test("every owner can be taken out: what is left is valid and draws none of its marks", () => {
-  const files = [...new Set(registry.marks.flatMap((entry) => Object.values(entry.files).map(({ file }) => `packages/ui/${file}`)))].concat(
-    Object.values(DRAWINGS),
-  );
+  const files = [...new Set(registry.marks.flatMap((entry) => Object.values(entry.files).map(({ file }) => `packages/ui/${file}`)))];
   const text = Object.fromEntries(files.map((file) => [file, readFileSync(join(root, file))]));
   for (const owner of new Set(registry.marks.map((entry) => entry.owner))) {
-    const { registry: after, taken, drawings } = takeOut(registry, owner, (file) => text[file]);
+    const { registry: after, taken } = takeOut(registry, owner, (file) => text[file]);
     assert.deepEqual(validate(after), [], owner);
     const gone = new Set(taken.flatMap((entry) => Object.values(entry.files).map(({ file }) => `packages/ui/${file}`)));
     const left = files.filter((file) => !gone.has(file)).map((file) => join(root, file));
     assert.deepEqual(
-      scan(after, left, (path) => drawings[path.slice(root.length + 1)] ?? text[path.slice(root.length + 1)]),
+      scan(after, left, (path) => text[path.slice(root.length + 1)]),
       [],
       owner,
     );

@@ -1,16 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { LimitMeter, UsageBreakdown } from "./usage.js";
-
-describe("UsageBreakdown", () => {
-  it("is ShareBar with its tokens until it leaves", () => {
-    const { container, rerender } = render(<UsageBreakdown loading className="mt-20" tokens={{ input: 0 }} />);
-    expect(container.firstElementChild).toHaveAttribute("aria-busy", "true");
-    expect(container.firstElementChild).toHaveClass("mt-20");
-    rerender(<UsageBreakdown tokens={{ input: 8 }} />);
-    expect(screen.getByRole("img", { name: "Tokens: Input 8 (100%)" })).toBeInTheDocument();
-  });
-});
+import { LimitMeter } from "./usage.js";
 
 describe("LimitMeter", () => {
   it("shows a hard limit with its window and reset", () => {

@@ -14,10 +14,12 @@ export const KAESO_LOADER_VARIANTS = {
 export const KAESO_LOADER_DEFAULT_VARIANTS = { size: "sm", tone: "secondary" } as const;
 
 export type LoaderSize = keyof typeof KAESO_LOADER_VARIANTS.size;
+/** @deprecated The next minor release removes it with `tone`. */
 export type LoaderTone = keyof typeof KAESO_LOADER_VARIANTS.tone;
 
 export interface LoaderProps extends HTMLAttributes<HTMLSpanElement> {
   size?: LoaderSize | undefined;
+  /** @deprecated The next minor release removes it; leave it out, a loader has the color of secondary text. */
   tone?: LoaderTone | undefined;
   label?: string | undefined;
   hideLabel?: boolean | undefined;

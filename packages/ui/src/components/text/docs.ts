@@ -13,8 +13,7 @@ export const docs = {
       tone: "The color: `secondary` for what one reads second, `tertiary` only for what says nothing by itself, such as a dash or never, a status tone only where the words say the same.",
       truncate:
         "One line with an ellipsis. Once it is cut, a tooltip shows all of it, under the pointer and by keyboard; inside a button or a link it is no stop of its own.",
-      variant:
-        "The size and what it is for. A title that wraps has lines of about one length. `micro` and `metric` are deprecated: the next minor release removes them.",
+      variant: "The size and what it is for. A title that wraps has lines of about one length.",
       weight: "The weight, when it differs from the type style's.",
     },
   },

@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { DataTable } from "./data-table.js";
 import { col } from "./columns.js";
 import { InsetContent } from "../../utils/inset.js";
-import { ContextMenu } from "../menu/index.js";
+import { Menu } from "../menu/index.js";
 
 type Row = { id: string; key: string; at: string; cost: string };
 const rows: Row[] = [
@@ -198,7 +198,7 @@ describe("DataTable keyboard model", () => {
           columns={columns.filter((c) => c.id !== "open")}
           getRowId={(r) => r.id}
           onRowClick={() => undefined}
-          rowMenu={(r) => <ContextMenu.Item>Copy id of {r.key}</ContextMenu.Item>}
+          rowMenu={(r) => <Menu.Item>Copy id of {r.key}</Menu.Item>}
         />
         <button type="button">After</button>
       </>,

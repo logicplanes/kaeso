@@ -14,13 +14,11 @@ import {
   type InputHTMLAttributes,
   type MouseEvent,
   type ReactNode,
-  type Ref,
 } from "react";
 import { cn } from "../../utils/cn.js";
 import { RaisedContent } from "../../utils/inset.js";
 import { observeResize } from "../../utils/observe-resize.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
-import { showsText, useHiddenDescription } from "../../utils/hidden-description.js";
 import { useStoredState } from "../../hooks/use-stored-state.js";
 import { SidebarFloatingContext, SidebarSheetContext } from "./sidebar-context.js";
 import { Icon, type IconData } from "../icon/icon.js";
@@ -30,8 +28,8 @@ import { Tooltip } from "../tooltip/tooltip.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { useUiText } from "../../i18n/context.js";
-import { BrandWordmark, LazyMenu, Provider, SIDEBAR_ROW, SlideCtx, useCut, useLayout, useShowsCurrent, useSidebar } from "./sidebar-state.js";
-import { BackLink, KAESO_SIDEBAR_VARIANTS, Switcher } from "./sidebar-parts.js";
+import { BrandWordmark, Provider, SIDEBAR_ROW, SlideCtx, useCut, useLayout, useShowsCurrent, useSidebar } from "./sidebar-state.js";
+import { KAESO_SIDEBAR_VARIANTS, Switcher } from "./sidebar-parts.js";
 import { ResizeEdge } from "./sidebar-edge.js";
 import { reducedMotion, slideColumn } from "./sidebar-slide.js";
 import { CollapseToggle } from "./sidebar-toggle.js";
@@ -123,7 +121,7 @@ const Header = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(functi
     />
   );
 });
-Header.displayName = "Sidebar.Header";
+Header.displayName = "SidebarHeader";
 
 export interface SidebarBrandProps {
   /** What stands in the wordmark's place, such as the switcher of the place the app is in. */
@@ -161,98 +159,6 @@ const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBran
   );
 });
 Brand.displayName = "Sidebar.Brand";
-
-/** @deprecated The next minor release removes it with `Sidebar.Place`; use `SidebarSwitcherProps`. */
-export interface SidebarPlaceProps {
-  avatar: ReactNode;
-  label: string;
-  children?: ReactNode | undefined;
-  href?: string | undefined;
-  header?: ReactNode | undefined;
-  footer?: ReactNode | undefined;
-  "aria-label"?: string | undefined;
-  className?: string | undefined;
-  "data-force"?: string | undefined;
-}
-
-const Place = forwardRef<HTMLElement, SidebarPlaceProps>(function SidebarPlace(
-  { avatar, label, children, href, header, footer, "aria-label": ariaLabel, className, "data-force": force },
-  ref,
-) {
-  const { rail } = useLayout();
-  const t = useUiText();
-  const LinkComp = useLinkComponent();
-  const named = showsText(label);
-  const hint = children ? (ariaLabel ?? t("sidebar.switchPlace", "Switch project")) : ariaLabel;
-  const purpose = useHiddenDescription(named ? hint : undefined);
-  const naming = named ? (purpose.id ? { "aria-describedby": purpose.id } : {}) : hint ? { "aria-label": hint } : {};
-  const classes = cn(
-    "group/place flex h-36 w-full min-w-0 items-center gap-8 rounded-sidebar px-8 text-start text-body font-medium text-fg",
-    (children || href) && "cursor-pointer transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-3 focus-ring-inset coarse:h-44",
-    rail && "justify-center px-0",
-    className,
-  );
-  const inner = (
-    <>
-      <span className="flex size-16 shrink-0 items-center justify-center">{avatar}</span>
-      {rail ? <span className="sr-only">{label}</span> : <PlaceName label={label} />}
-    </>
-  );
-  const common = { className: classes, ...(force ? { "data-force": force } : {}) };
-  if (children) {
-    return (
-      <>
-        <LazyMenu
-          side="bottom"
-          header={header}
-          footer={footer}
-          trigger={
-            <button ref={ref as Ref<HTMLButtonElement>} type="button" {...naming} {...common}>
-              {inner}
-            </button>
-          }
-        >
-          {children}
-        </LazyMenu>
-        {purpose.node}
-      </>
-    );
-  }
-  const el = href ? (
-    <LinkComp ref={ref as Ref<HTMLAnchorElement>} href={href} {...naming} {...common}>
-      {inner}
-    </LinkComp>
-  ) : (
-    <div ref={ref as Ref<HTMLDivElement>} {...common}>
-      {inner}
-    </div>
-  );
-  return (
-    <>
-      {rail ? (
-        <Tooltip content={label} side="right">
-          {el}
-        </Tooltip>
-      ) : (
-        el
-      )}
-      {href && purpose.node}
-    </>
-  );
-});
-Place.displayName = "Sidebar.Place";
-
-function PlaceName({ label }: { label: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const cut = useCut(ref, true);
-  return (
-    <Tooltip content={label} side="right" disabled={!cut}>
-      <span ref={ref} className="min-w-0 flex-1 truncate">
-        {label}
-      </span>
-    </Tooltip>
-  );
-}
 
 const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarContent({ className, ...props }, ref) {
   const own = useRef<HTMLDivElement | null>(null);
@@ -502,7 +408,7 @@ const Loading = forwardRef<HTMLDivElement, { rows?: number | undefined }>(functi
 });
 Loading.displayName = "Sidebar.Loading";
 
-export type SidebarActionProps = {
+type SidebarActionProps = {
   /** The action's icon; it stands alone, so the label names it. */
   icon: IconData;
   /** The action's name, read by screen readers and shown in its tooltip. */
@@ -538,7 +444,7 @@ const Action = forwardRef<HTMLButtonElement, SidebarActionProps>(function Sideba
     </Tooltip>
   );
 });
-Action.displayName = "Sidebar.Action";
+Action.displayName = "SidebarAction";
 
 const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(function SidebarSearch({ label, shortcut, onClick, className }, ref) {
   const { rail } = useLayout();
@@ -624,18 +530,12 @@ RailToggle.displayName = "Sidebar.RailToggle";
 
 export const Sidebar = Object.assign(Root, {
   Provider,
-  Header,
   Brand,
   Switcher,
-  /** @deprecated The next minor release removes it; `Sidebar.Switcher` names the place at the head and shows that it opens a list. */
-  Place,
   Content,
   Footer,
   Group,
   Item,
-  /** @deprecated The next minor release removes it; a `Sidebar.Item` with `icons.chevronLeft` leads back like any other page. */
-  BackLink,
-  Action,
   Search,
   Filter,
   Loading,

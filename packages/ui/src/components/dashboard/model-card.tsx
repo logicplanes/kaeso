@@ -1,46 +1,8 @@
 import { forwardRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { figures } from "../../utils/figures.js";
 import { Icon } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { useUiText } from "../../i18n/context.js";
-
-export interface ModelCardProps {
-  mark: ReactNode;
-  name: string;
-  model: string;
-  badge?: ReactNode | undefined;
-  detail?: ReactNode | undefined;
-  facts?: { label: ReactNode; value: ReactNode }[] | undefined;
-  action?: ReactNode | undefined;
-  className?: string | undefined;
-}
-
-export const ModelCard = forwardRef<HTMLElement, ModelCardProps>(function ModelCard({ mark, name, model, badge, detail, facts, action, className }, ref) {
-  return (
-    <article ref={ref} className={cn("flex min-w-0 flex-col bg-raised p-20 foot:bg-transparent foot:p-0", className)}>
-      <div className="flex items-start justify-between gap-12">
-        {mark}
-        {badge}
-      </div>
-      <h3 className="mt-16 truncate text-title-sm font-semibold text-fg">{name}</h3>
-      <p className="mt-2 truncate mono text-small text-fg-tertiary">{model}</p>
-      {detail && <p className="mt-8 line-clamp-2 text-small text-fg-secondary">{detail}</p>}
-      {facts && facts.length > 0 && (
-        <dl className="mt-16 grid grid-cols-2 gap-x-16 gap-y-8 pt-12 hairline-t">
-          {facts.map((f, i) => (
-            <div key={i} className="flex min-w-0 flex-col gap-2">
-              <dt className="truncate text-caption text-fg-tertiary">{f.label}</dt>
-              <dd className={cn("text-small font-medium wrap-break-word text-fg", figures(f.value))}>{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {action && <div className="mt-auto flex pt-20">{action}</div>}
-    </article>
-  );
-});
-ModelCard.displayName = "ModelCard";
 
 // Kaeso's squares, nested toward the light in the lower right, in a release's hue: tinted fills on a light card, faint
 // light on a dark one. The words never lie on them: they keep their own flat surface to the left. The view's right

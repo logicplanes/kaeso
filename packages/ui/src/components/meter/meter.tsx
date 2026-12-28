@@ -2,7 +2,6 @@ import { forwardRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
-import { MeterGauge } from "./gauge.js";
 import { meterColor, meterState } from "./state.js";
 import { TruncatedText } from "../text/truncated.js";
 import { Tooltip } from "../tooltip/tooltip.js";
@@ -16,12 +15,8 @@ export const KAESO_METER_VARIANTS = {
     },
     neutral: { classes: "bg-fg-secondary forced-line", description: "A plain share, where more is neither good nor bad" },
   },
-  shape: {
-    bar: { classes: "", description: "A 6px bar under its label and value, cut square like a plate (default)" },
-    gauge: { classes: "w-180", description: "Deprecated: a 180px half circle with the value in its middle" },
-  },
 } as const;
-export const KAESO_METER_DEFAULT_VARIANTS = { tone: "auto", shape: "bar" } as const;
+export const KAESO_METER_DEFAULT_VARIANTS = { tone: "auto" } as const;
 
 export interface MeterProps {
   value: number;
@@ -32,8 +27,6 @@ export interface MeterProps {
   thresholds?: number[] | undefined;
   hard?: boolean | undefined;
   tone?: keyof typeof KAESO_METER_VARIANTS.tone | undefined;
-  /** @deprecated The next minor release removes it with the `gauge`; the bar says the same in less room. */
-  shape?: keyof typeof KAESO_METER_VARIANTS.shape | undefined;
   leading?: ReactNode | undefined;
   trailing?: ReactNode | undefined;
   "aria-label"?: string | undefined;
@@ -62,40 +55,12 @@ function BarHead({
 }
 
 export const Meter = forwardRef<HTMLDivElement, MeterProps>(function Meter(
-  {
-    value: given,
-    label,
-    valueLabel,
-    valueText,
-    caption,
-    thresholds,
-    hard = true,
-    tone = "auto",
-    shape = "bar",
-    leading,
-    trailing,
-    className,
-    "aria-label": ariaLabel,
-  },
+  { value: given, label, valueLabel, valueText, caption, thresholds, hard = true, tone = "auto", leading, trailing, className, "aria-label": ariaLabel },
   ref,
 ) {
   const t = useUiText();
   const { formatPercent } = useFormatters();
   const name = ariaLabel ?? (typeof label === "string" ? label : undefined);
-  if (shape === "gauge") {
-    return (
-      <MeterGauge
-        ref={ref}
-        value={given}
-        label={label}
-        valueLabel={valueLabel}
-        valueText={valueText}
-        className={className}
-        {...(thresholds ? { thresholds } : {})}
-        {...(name ? { "aria-label": name } : {})}
-      />
-    );
-  }
   const known = Number.isFinite(given);
   const value = known ? Math.max(0, given) : 0;
   const now = Math.round(value * 100);

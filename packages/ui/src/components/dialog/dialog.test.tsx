@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AlertDialog, Dialog, LayerDialog } from "./dialog.js";
+import { AlertDialog, Dialog } from "./dialog.js";
 import { StepDialog, useStepDialog } from "./step-dialog.js";
 import { Button } from "../button/button.js";
 import { icons } from "../../icons/vocabulary.js";
-import { List } from "../list/list.js";
 import { TagInput } from "../input/tag-input.js";
 import { Combobox } from "../combobox/combobox.js";
 import { createRef, useState } from "react";
@@ -435,68 +434,6 @@ describe("Dialog", () => {
   });
 });
 
-type View = "search" | "review" | "custom" | "all";
-
-function AddModels({ onSubmit, onOpenChange }: { onSubmit: (view: View) => void; onOpenChange?: (open: boolean) => void }) {
-  const [view, setView] = useState<View>("search");
-  const [model, setModel] = useState("");
-  const search = {
-    title: "Add models",
-    content: (
-      <>
-        <input aria-label="Search models" data-autofocus />
-        <List
-          aria-label="Models in KPMR"
-          items={[
-            { id: "gpt-5-mini", title: "gpt-5-mini" },
-            { id: "claude-haiku-4-5", title: "claude-haiku-4-5" },
-          ]}
-          onOpen={(item) => {
-            setModel(item.id);
-            setView("review");
-          }}
-        />
-        <Button variant="link" onClick={() => setView("custom")}>
-          Add a custom model
-        </Button>
-      </>
-    ),
-    footer: (
-      <>
-        <Button onClick={() => setView("all")}>Add every current model</Button>
-        <Button variant="primary">Add models</Button>
-      </>
-    ),
-  };
-  const layers = {
-    review: { title: `Review ${model}`, content: <input aria-label="Input price" />, footer: <Button variant="primary">Add model</Button> },
-    custom: { title: "Add a custom model", content: <input aria-label="Model id" />, footer: <Button variant="primary">Continue</Button> },
-    all: { title: "Add every current model", content: <p>Skips models already here.</p> },
-  };
-  return (
-    <LayerDialog
-      trigger={<Button>New models</Button>}
-      onOpenChange={(o) => {
-        if (!o) setView("search");
-        onOpenChange?.(o);
-      }}
-      layer={view === "search" ? 0 : 1}
-      onLayerChange={(l) => l === 0 && setView("search")}
-      onSubmit={() => onSubmit(view)}
-      layers={view === "search" ? [search] : [search, layers[view]]}
-    />
-  );
-}
-
-async function openAddModels(onSubmit: (view: View) => void = () => undefined) {
-  render(<AddModels onSubmit={onSubmit} />);
-  await userEvent.click(screen.getByRole("button", { name: "New models" }));
-  await frames();
-  expect(screen.getByRole("textbox", { name: "Search models" })).toHaveFocus();
-}
-
-const submit = () => userEvent.keyboard("{Meta>}{Enter}{/Meta}");
-
 function TwoFactor() {
   const [codes, setCodes] = useState(false);
   return (
@@ -762,27 +699,6 @@ describe("busy dialogs", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
-  it("include a layer dialog, whose Back waits so no other layer can start a second request", async () => {
-    const onLayerChange = vi.fn();
-    render(
-      <LayerDialog
-        open
-        busy
-        layer={1}
-        onLayerChange={onLayerChange}
-        layers={[
-          { title: "Add models", content: <p>Search</p> },
-          { title: "Review values", content: <p>Prices</p> },
-        ]}
-      />,
-    );
-    await frames();
-    const back = screen.getByRole("button", { name: "Back" });
-    expect(back).toBeDisabled();
-    await userEvent.click(back);
-    expect(onLayerChange).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Review values");
-  });
   it("keep an uncontrolled dialog open too", async () => {
     render(
       <Dialog defaultOpen busy title="Rename key">
@@ -834,145 +750,6 @@ describe("busy dialogs", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     await act(async () => finish());
     expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
-});
-
-describe("LayerDialog", () => {
-  it("keeps one header height and goes back a layer", async () => {
-    function Wizard() {
-      return (
-        <LayerDialog
-          defaultOpen
-          layers={[
-            { title: "Add model", content: <p>Search</p> },
-            { title: "Review values", content: <p>Prices</p> },
-          ]}
-          layer={1}
-        />
-      );
-    }
-    render(<Wizard />);
-    await frames();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
-    expect(screen.getByText("Review values")).toBeInTheDocument();
-  });
-  it("opened from a List row with Enter, moves the focus into the new layer, and Back returns it to the row", async () => {
-    const onSubmit = vi.fn();
-    await openAddModels(onSubmit);
-    await userEvent.tab();
-    await userEvent.keyboard("{ArrowDown}");
-    const row = screen.getByRole("gridcell", { name: /claude-haiku-4-5/ });
-    expect(row).toHaveFocus();
-    await userEvent.keyboard("{Enter}");
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Review claude-haiku-4-5");
-    expect(screen.getByRole("textbox", { name: "Input price" })).toHaveFocus();
-    await submit();
-    expect(onSubmit).toHaveBeenLastCalledWith("review");
-    act(() => screen.getByRole("button", { name: "Back" }).focus());
-    await userEvent.keyboard("{Enter}");
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Add models");
-    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
-    expect(row).toHaveFocus();
-    await submit();
-    expect(onSubmit).toHaveBeenLastCalledWith("search");
-    expect(onSubmit).toHaveBeenCalledTimes(2);
-  });
-  it("opened from a button, lands on the new layer's first field, and Back returns to the button", async () => {
-    const onSubmit = vi.fn();
-    await openAddModels(onSubmit);
-    const opener = screen.getByRole("button", { name: "Add a custom model" });
-    await userEvent.click(opener);
-    expect(screen.getByRole("textbox", { name: "Model id" })).toHaveFocus();
-    await submit();
-    expect(onSubmit).toHaveBeenLastCalledWith("custom");
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(opener).toHaveFocus();
-    await submit();
-    expect(onSubmit).toHaveBeenLastCalledWith("search");
-  });
-  it("on a layer without a field, lands on its primary action, and Back returns to the footer button that opened it", async () => {
-    const onSubmit = vi.fn();
-    function Review() {
-      const [layer, setLayer] = useState(0);
-      return (
-        <LayerDialog
-          defaultOpen
-          layer={layer}
-          onLayerChange={setLayer}
-          onSubmit={() => onSubmit(layer)}
-          layers={[
-            { title: "Add models", content: <input aria-label="Search models" />, footer: <Button onClick={() => setLayer(1)}>Review values</Button> },
-            { title: "Review values", content: <p>Prices come from KPMR.</p>, footer: <Button variant="primary">Add model</Button> },
-          ]}
-        />
-      );
-    }
-    render(<Review />);
-    await frames();
-    const opener = screen.getByRole("button", { name: "Review values" });
-    act(() => opener.focus());
-    await userEvent.keyboard("{Enter}");
-    expect(screen.getByRole("button", { name: "Add model" })).toHaveFocus();
-    await submit();
-    expect(onSubmit).toHaveBeenLastCalledWith(1);
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(opener).toHaveFocus();
-    await submit();
-    expect(onSubmit).toHaveBeenLastCalledWith(0);
-  });
-  it("returns to the first control of the layer it shows when the opener is gone", async () => {
-    const onSubmit = vi.fn();
-    await openAddModels(onSubmit);
-    await userEvent.click(screen.getByRole("button", { name: "Add every current model" }));
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Add every current model");
-    expect(screen.getByRole("button", { name: "Back" })).toHaveFocus();
-    await submit();
-    expect(onSubmit).toHaveBeenLastCalledWith("all");
-    await userEvent.keyboard("{Enter}");
-    expect(screen.getByRole("textbox", { name: "Search models" })).toHaveFocus();
-    await submit();
-    expect(onSubmit).toHaveBeenLastCalledWith("search");
-  });
-  it("starts a new layer at the top and gives the layer below its scroll position back", async () => {
-    await openAddModels();
-    const body = screen.getByRole("dialog").querySelector<HTMLElement>("[data-dialog-body]")!;
-    body.scrollTop = 120;
-    await userEvent.click(screen.getByRole("button", { name: "Add a custom model" }));
-    expect(body.scrollTop).toBe(0);
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(body.scrollTop).toBe(120);
-  });
-  it("closed from a layer, leaves the layers below alone and gives the focus back to its trigger", async () => {
-    const onOpenChange = vi.fn();
-    render(<AddModels onSubmit={() => undefined} onOpenChange={onOpenChange} />);
-    const trigger = screen.getByRole("button", { name: "New models" });
-    await userEvent.click(trigger);
-    await frames();
-    const opener = screen.getByRole("button", { name: "Add a custom model" });
-    await userEvent.click(opener);
-    expect(screen.getByRole("textbox", { name: "Model id" })).toHaveFocus();
-    const focusedBelow = vi.fn();
-    opener.addEventListener("focus", focusedBelow);
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
-    await frames();
-    expect(focusedBelow).not.toHaveBeenCalled();
-    expect(onOpenChange).toHaveBeenLastCalledWith(false);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(trigger).toHaveFocus();
-  });
-  it("closes on Escape from a second layer, as a cancel of the whole task", async () => {
-    const onOpenChange = vi.fn();
-    render(<AddModels onSubmit={() => undefined} onOpenChange={onOpenChange} />);
-    const trigger = screen.getByRole("button", { name: "New models" });
-    await userEvent.click(trigger);
-    await frames();
-    await userEvent.click(screen.getByRole("button", { name: "Add a custom model" }));
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Add a custom model");
-    await userEvent.keyboard("{Escape}");
-    await frames();
-    expect(onOpenChange).toHaveBeenLastCalledWith(false);
-    expect(trigger).toHaveFocus();
   });
 });
 
@@ -1402,23 +1179,16 @@ describe("StepDialog", () => {
   });
 });
 
-describe("Dialog anchor", () => {
-  it("stands in the middle of the window, and with anchor top on a line of its own", () => {
-    const { rerender } = render(
+describe("a dialog's place", () => {
+  it("is the middle of the window", () => {
+    render(
       <Dialog open title="Rename key">
         <p>Body</p>
       </Dialog>,
     );
-    expect(screen.getByRole("dialog").parentElement).not.toHaveClass("dialog-line");
-    rerender(
-      <Dialog open anchor="top" title="Rename key">
-        <p>Body</p>
-      </Dialog>,
-    );
-    expect(screen.getByRole("dialog").parentElement).toHaveClass("dialog-line");
-    expect(screen.getByRole("dialog").parentElement!.style.getPropertyValue("--k-head")).toBe("");
+    expect(screen.getByRole("dialog").parentElement).toHaveClass("dialog-middle");
   });
-  it("is in the middle for a question too", () => {
+  it("is the middle for a question too", () => {
     render(<AlertDialog open title="Delete this key?" description="Apps that use it stop working." confirmLabel="Delete key" onConfirm={() => undefined} />);
     expect(screen.getByRole("alertdialog").parentElement).toHaveClass("dialog-middle");
   });
@@ -1445,12 +1215,6 @@ describe("dialog refs", () => {
     render(<AlertDialog ref={ref} inline title="Revoke key?" description="Requests with it fail at once." confirmLabel="Revoke key" onConfirm={vi.fn()} />);
     expect(ref.current).toContainElement(screen.getByRole("heading", { name: "Revoke key?" }));
     expect(ref.current).toContainElement(screen.getByRole("button", { name: "Revoke key" }));
-  });
-  it("reach LayerDialog's dialog", async () => {
-    const ref = createRef<HTMLDivElement>();
-    render(<LayerDialog ref={ref} open layers={[{ title: "Add a provider", content: <p>Choose one to connect.</p> }]} />);
-    const dialog = await screen.findByRole("dialog", { name: "Add a provider" });
-    expect(ref.current).toBe(dialog);
   });
   it("reach StepDialog's dialog when open, and its frame when inline", async () => {
     const ref = createRef<HTMLDivElement>();
@@ -1509,38 +1273,6 @@ describe("dialog toolbar and footer start", () => {
   it("shows a footer start on its own, without other actions", () => {
     render(<Dialog open title="Add models" footerStart={<Button>Add a custom model</Button>} />);
     expect(screen.getByRole("button", { name: "Add a custom model" }).closest("[data-dialog-footer]")).not.toBeNull();
-  });
-
-  it("shows a layer's own toolbar only on that layer", async () => {
-    const user = userEvent.setup();
-    function Layers() {
-      const [layer, setLayer] = useState(0);
-      return (
-        <LayerDialog
-          open
-          layer={layer}
-          onLayerChange={setLayer}
-          layers={[
-            {
-              title: "Add models",
-              toolbar: <input aria-label="Search models" />,
-              content: <Button onClick={() => setLayer(1)}>Review</Button>,
-              footerStart: <Button onClick={() => setLayer(1)}>Add a custom model</Button>,
-            },
-            { title: "Review", content: <input aria-label="Display name" /> },
-          ]}
-        />
-      );
-    }
-    render(<Layers />);
-    expect(screen.getByRole("textbox", { name: "Search models" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Review" }));
-    expect(screen.queryByRole("textbox", { name: "Search models" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("button", { name: "Review" })).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Add a custom model" }));
-    await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("button", { name: "Add a custom model" })).toHaveFocus();
   });
 });
 
@@ -1738,34 +1470,6 @@ describe("StepDialog Continue", () => {
     rerender(<StepDialog open title="Create key" submitLabel="Create key" onSubmit={() => undefined} steps={steps("Enter a name")} />);
     expect(document.activeElement).toBe(next);
     expect(next).toHaveAttribute("aria-disabled", "true");
-  });
-});
-
-describe("LayerDialog header", () => {
-  it("keeps Back, the title and the close circle on one line from the second layer on", async () => {
-    render(
-      <LayerDialog
-        inline
-        layer={1}
-        layers={[
-          { title: "Add models", content: <p>Catalogue</p> },
-          { title: "Add a custom model", content: <input aria-label="Model id" /> },
-        ]}
-      />,
-    );
-    const header = screen.getByRole("heading", { name: "Add a custom model" }).closest("[data-dialog-header]")!;
-    expect(header.firstElementChild).toHaveAttribute("data-dialog-start");
-    expect(header.lastElementChild).toHaveAttribute("data-dialog-close");
-    expect(header.querySelector("[data-dialog-start]")).toContainElement(screen.getByRole("button", { name: "Back" }));
-    expect(header.querySelector("[data-dialog-close]")).toContainElement(screen.getByRole("button", { name: "Close" }));
-  });
-});
-
-describe("LayerDialog on a phone", () => {
-  // The height itself is measured in a browser (apps/console/first-load/small-window.spec.ts).
-  it("marks the bar it searches with, by which it keeps one height while its rows change", () => {
-    render(<LayerDialog open layers={[{ title: "Add models", toolbar: <input aria-label="Search models" />, content: <p>Rows</p> }]} />);
-    expect(screen.getByRole("textbox", { name: "Search models" }).closest("[data-dialog-toolbar]")).not.toBeNull();
   });
 });
 
