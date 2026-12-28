@@ -374,8 +374,6 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
     modulePreload: { polyfill: false, resolveDependencies: resolvePreloads },
     rolldownOptions: {
-      // The library reads its tables of classes while it loads; that does nothing, so what nobody uses of them goes.
-      treeshake: { propertyReadSideEffects: false },
       output: {
         chunkFileNames: (chunk) =>
           chunk.isDynamicEntry || chunk.name === "framework" || chunk.name === "ui" ? "assets/[name]-[hash:7].js" : "assets/[hash:7].js",

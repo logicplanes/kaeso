@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { Component, forwardRef, useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { cn } from "../../utils/cn.js";
 import { useInDialog } from "../../utils/inset.js";
 import { Skeleton } from "../skeleton/skeleton.js";
@@ -33,6 +33,48 @@ export const KAESO_RANK_LIST_DEFAULT_VARIANTS = {} as const;
 
 const SKELETON_WIDTHS = ["w-160", "w-120", "w-140", "w-96", "w-112"];
 
+const GLIDE = "k-rank-glide";
+
+const ms = (duration: string) => (parseFloat(duration) || 0) * (/\ds\s*$/.test(duration) ? 1000 : 1);
+
+function rowsOf(list: HTMLElement | null) {
+  const top = list?.getBoundingClientRect().top ?? 0;
+  return [...(list?.querySelectorAll<HTMLElement>(":scope > li[data-id]") ?? [])].map((row) => ({ row, top: row.getBoundingClientRect().top - top }));
+}
+
+type Seen = ReadonlyMap<string | undefined, number>;
+
+// Glides the rows from where they are seen to their new places. Only a class hears of a change before the page has it, and only
+// then can that be read: places kept from the last change are wrong once the rows have grown, or are still on their way.
+class RowGlide extends Component<{ order: string; list: RefObject<HTMLOListElement | null> }> {
+  override getSnapshotBeforeUpdate(last: { order: string }): Seen | null {
+    if (last.order === this.props.order) return null;
+    return new Map(rowsOf(this.props.list.current).map(({ row, top }) => [row.dataset.id, top]));
+  }
+  override componentDidUpdate(_props: unknown, _state: unknown, seen: Seen | null) {
+    const list = this.props.list.current;
+    if (!seen?.size || typeof list?.animate !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const { row } of rowsOf(list)) for (const motion of row.getAnimations()) if (motion.id === GLIDE) motion.cancel();
+    const style = getComputedStyle(list);
+    const timing = {
+      id: GLIDE,
+      duration: ms(style.getPropertyValue("--k-duration-chart")),
+      easing: style.getPropertyValue("--k-ease-move").trim() || "ease",
+      // WebKit shows a row whose glide is over where it began, until the next frame; one that holds its end stays there.
+      fill: "forwards",
+    } as const;
+    for (const { row, top } of rowsOf(list)) {
+      const way = (seen.get(row.dataset.id) ?? top) - top;
+      if (Math.abs(way) < 1) continue;
+      const motion = row.animate({ translate: [`0 ${way}px`, "0 0"] }, timing);
+      motion.onfinish = () => motion.cancel();
+    }
+  }
+  override render() {
+    return null;
+  }
+}
+
 export const RankList = forwardRef<
   HTMLOListElement,
   {
@@ -53,7 +95,6 @@ export const RankList = forwardRef<
   // The words stand under the title, in a dialog as in a phone's page, and the rows reach out beside them.
   const outset = useInDialog() ? "-mx-12" : "foot:-mx-12";
   const list = useRef<HTMLOListElement | null>(null);
-  const tops = useRef(new Map<string, number>());
   const seen = useRef<Set<string> | null>(null);
   const arrived = useRef(new Set<string>());
   if (seen.current) for (const i of items) if (!seen.current.has(i.id)) arrived.current.add(i.id);
@@ -61,26 +102,6 @@ export const RankList = forwardRef<
   useEffect(() => {
     if (!loading) seen.current = new Set(items.map((i) => i.id));
   });
-  useLayoutEffect(() => {
-    const el = list.current;
-    if (!el) return;
-    const rowsNow = [...el.querySelectorAll<HTMLElement>(":scope > li[data-id]")];
-    const before = tops.current;
-    const next = new Map(rowsNow.map((r) => [r.dataset.id!, r.offsetTop]));
-    tops.current = next;
-    if (before.size === 0 || typeof matchMedia === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const moved = rowsNow.filter((r) => before.has(r.dataset.id!) && before.get(r.dataset.id!) !== r.offsetTop);
-    for (const r of moved) {
-      r.style.transition = "none";
-      r.style.translate = `0 ${before.get(r.dataset.id!)! - r.offsetTop}px`;
-    }
-    if (!moved.length) return;
-    void el.offsetHeight;
-    for (const r of moved) {
-      r.style.transition = "translate var(--k-duration-chart) var(--k-ease-move)";
-      r.style.translate = "";
-    }
-  }, [order]);
   const line = cn("flex min-h-36 coarse:min-h-44", fill && "max-h-56 flex-1");
   const rowList = cn("flex flex-col gap-2", outset, fill && "flex-1", className);
   if (loading)
@@ -202,6 +223,7 @@ export const RankList = forwardRef<
           );
         })}
       </ol>
+      <RowGlide order={order} list={list} />
       {kept}
     </>
   );

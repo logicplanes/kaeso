@@ -242,6 +242,75 @@ async fn the_demo_says_what_a_limit_would_have_used_and_stores_nothing() {
 }
 
 #[tokio::test]
+async fn the_demo_shows_what_a_shared_page_would_and_makes_no_link() {
+    let (s, app, owner, demo) = demo().await;
+    let project = common::first_project(&app, &owner).await;
+    let links = format!("/orgs/{}/shared-links", owner.org_id);
+    let made = app
+        .post(
+            &links,
+            json!({ "kind": "analytics", "expires_in_days": 7 }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let link = made.body["link"]["id"].as_str().unwrap().to_owned();
+    app.state.in_flight.settled().await;
+    let cookie = visit(&demo).await;
+    demo.get(&links, &cookie)
+        .await
+        .expect_status(StatusCode::OK);
+
+    let before = stored(&s).await;
+    for kind in [
+        json!({ "kind": "analytics" }),
+        json!({ "kind": "analytics", "project": project, "days": 400, "show_costs": true }),
+        json!({ "kind": "budget", "project": project }),
+        json!({ "kind": "project_card", "project": project }),
+        json!({ "kind": "member", "member": owner.user_id }),
+    ] {
+        let mut asked = kind.clone();
+        asked["expires_in_days"] = json!(7);
+        let shown = demo
+            .post(&format!("{links}/preview"), asked.clone(), Some(&cookie))
+            .await
+            .expect_status(StatusCode::OK);
+        assert_eq!(shown.body["kind"], kind["kind"], "{:?}", shown.body);
+        assert!(!shown.body.to_string().contains('@'), "{:?}", shown.body);
+        assert!(is_refused(&demo.post(&links, asked, Some(&cookie)).await));
+    }
+    demo.get(&format!("{links}/{link}/preview"), &cookie)
+        .await
+        .expect_status(StatusCode::OK);
+    for action in ["copy", "renew"] {
+        let r = demo
+            .post(
+                &format!("{links}/{link}/{action}"),
+                json!({}),
+                Some(&cookie),
+            )
+            .await;
+        assert!(is_refused(&r), "{action}: {} {:?}", r.status, r.body);
+    }
+    demo.post(&format!("{links}/preview"), json!({}), Some(&cookie))
+        .await
+        .expect_status(StatusCode::BAD_REQUEST);
+    demo.state.in_flight.settled().await;
+    let after = stored(&s).await;
+    for (what, was) in &before {
+        assert_eq!(after.get(what), Some(was), "{what} changed");
+    }
+    assert_eq!(before.len(), after.len(), "a key was added in Valkey");
+    demo.post(
+        &format!("{links}/preview"),
+        json!({ "kind": "analytics" }),
+        None,
+    )
+    .await
+    .expect_status(StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
 async fn the_demo_refuses_every_route_it_does_not_name() {
     let (_s, app, owner, demo) = demo().await;
     let project = common::first_project(&app, &owner).await;
@@ -276,6 +345,7 @@ async fn the_demo_refuses_every_route_it_does_not_name() {
         "POST /platform/v1/me/whats-new/seen",
         "POST /platform/v1/orgs/{org}/limits/preview",
         "POST /platform/v1/orgs/{org}/projects/{project}/limits/preview",
+        "POST /platform/v1/orgs/{org}/shared-links/preview",
     ];
     assert_eq!(open, named.map(str::to_owned).into());
     assert!(refused > 200, "only {refused} changes were tried");

@@ -1,7 +1,7 @@
 import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ALL_ORG_RIGHTS, ORG, USER, signedIn, withRights, without } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ORG, USER, signedIn, whoAmI, withRights, without } from "~/test/fixtures";
 import type { SharedLinkView, SharedView } from "~/api/generated/types";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { SHARE_URL, sharedLink, sharedRow, sharedView } from "~/test/fixtures/share";
@@ -252,6 +252,29 @@ describe("sharing a page as a read-only link", () => {
     expect(within(dialog).queryByRole("button", { name: "Link copied" })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("switch", { name: "Show what it cost" }));
     expect(within(dialog).queryByText(SHARE_URL), "other choices have no link yet").not.toBeInTheDocument();
+  });
+
+  it("shows the page on a read-only demo, says why it makes no link there, and offers nothing it refuses", async () => {
+    signedIn({ session: whoAmI({ demo: true }) });
+    projectData();
+    usageApi();
+    policy("anyone", null);
+    sharing({ links: [sharedLink()] });
+    Object.defineProperty(navigator, "share", { value: vi.fn(), configurable: true });
+    const { user, dialog } = await openWindow(projectPath(`analytics?${PERIOD}`));
+    expect(await within(miniature(dialog)).findByText("Checkout assistant usage")).toBeInTheDocument();
+    const button = within(dialog).getByRole("button", { name: "Copy link" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("This demo is read-only; install Kaeso to share a page");
+    expect(within(dialog).getByText("This demo is read-only; install Kaeso to share a page")).toBeInTheDocument();
+    for (const name of ["Email", "Send with another app"]) expect(within(dialog).queryByRole("button", { name })).not.toBeInTheDocument();
+    const list = await within(dialog).findByRole("grid", { name: "Links to this page" });
+    expect(within(list).getByText(/October spend/)).toBeInTheDocument();
+    expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("switch", { name: "Show what it cost" }));
+    await more(user, dialog);
+    await user.type(within(dialog).getByRole("textbox", { name: "Title" }), "{Enter}");
+    expect(requests("POST", LINKS)).toHaveLength(0);
   });
 
   it("sends nothing where no link could be made, and says so", async () => {

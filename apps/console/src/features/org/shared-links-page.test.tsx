@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import type { SharedLinkView } from "~/api/generated/types";
 import { SHARE_URL, sharedLink, sharedView } from "~/test/fixtures/share";
 import { asPhone } from "~/test/phone";
-import { ADMIN_ORG_RIGHTS, ORG, signedIn, withRights } from "~/test/fixtures";
+import { ADMIN_ORG_RIGHTS, ORG, signedIn, whoAmI, withRights } from "~/test/fixtures";
 import { member, notifications, paged, security } from "~/test/fixtures/org";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -123,6 +123,16 @@ describe("the organization's shared links", () => {
     await waitFor(() => expect(within(change).getByText(/^What the other person sees/)).toBeInTheDocument());
     await user.click(within(change).getByRole("checkbox", { name }));
     expect(within(change).getByRole("textbox", { name: "Title" })).toHaveValue(title);
+  });
+
+  it("only lists the links on a read-only demo", async () => {
+    signedIn({ session: whoAmI({ demo: true }) });
+    linksApi([sharedLink()]);
+    const { user } = await renderApp(PATH);
+    const list = await screen.findByRole("grid", { name: "Shared links" });
+    await user.click(await within(list).findByText("October spend"));
+    expect(within(list).queryByRole("button", { name: /October spend/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("finds one of many by its title, its project or who made it, and offers no search for a few", async () => {
