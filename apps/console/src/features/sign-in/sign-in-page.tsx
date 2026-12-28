@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Input, Link, Text } from "@logicplanes/kaeso-ui";
+import { Button, Input, Text } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { toast } from "~/shell/toast";
 import { toastApiError } from "~/api/toast-error";
@@ -235,9 +235,9 @@ export function SignInPage({
         </Button>
         {page?.password && (
           <Text variant="small" tone="secondary" className="text-center">
-            <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), setPasswordInApp(true))}>
+            <Button variant="link" onClick={() => setPasswordInApp(true)}>
               {t("signIn.passwordInstead", "Sign in with a password instead")}
-            </Link>
+            </Button>
           </Text>
         )}
       </PublicPage>
@@ -269,9 +269,9 @@ export function SignInPage({
       </form>
       {inApp ? (
         <Text variant="small" tone="secondary" className="text-center">
-          <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), toBrowser())}>
+          <Button variant="link" onClick={toBrowser}>
             {t("signIn.browserInstead", "Continue in browser instead")}
-          </Link>
+          </Button>
         </Text>
       ) : (
         SignUp && <SignUp />

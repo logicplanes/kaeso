@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Link, Spinner } from "@logicplanes/kaeso-ui";
+import { Button, Spinner } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { UserView } from "~/api/generated/types";
 import { toastApiError } from "~/api/toast-error";
@@ -126,9 +126,9 @@ function Confirm({ request, user }: { request: AppSignInRequest; user: UserView 
             : t("signIn.appConfirmLead", "It signs in as {email}; continue only if you started this in the app.", { email: user.email })
       }
       footer={
-        <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), void otherAccount())}>
+        <Button variant="link" onClick={() => void otherAccount()}>
           {t("signIn.appOtherAccount", "Use another account")}
-        </Link>
+        </Button>
       }
     >
       <div className="flex flex-col gap-8">

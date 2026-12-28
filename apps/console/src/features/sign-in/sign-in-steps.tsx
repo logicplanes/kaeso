@@ -109,17 +109,17 @@ export function MethodsStep({
               {" · "}
             </>
           )}
-          <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), onOtherEmail())}>
+          <Button variant="link" onClick={onOtherEmail}>
             {t("signIn.otherEmail", "Use another email")}
-          </Link>
+          </Button>
         </Text>
         {m.sign_up && !inApp && (
           <Text variant="small" tone="secondary" className="text-center">
             {tRich("signIn.newHere", "New here? {link}", {
               link: (
-                <Link href="#" variant="action" aria-disabled={busy === "sign_up"} onClick={(e) => (e.preventDefault(), busy ? undefined : onSignUp())}>
+                <Button variant="link" disabled={busy === "sign_up"} onClick={() => !busy && onSignUp()}>
                   {t("signIn.createAccount", "Create an account")}
-                </Link>
+                </Button>
               ),
             })}
           </Text>
@@ -203,9 +203,9 @@ export function TotpStep({
             : tRich("signIn.challengeExpires", "The challenge expires {when}. {link}", {
                 when: formatRelative(expiresAt),
                 link: (
-                  <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), onToggleRecovery())}>
+                  <Button variant="link" onClick={onToggleRecovery}>
                     {recovery ? t("signIn.useApp", "Use the authenticator app") : t("signIn.useRecovery", "Use a recovery code")}
-                  </Link>
+                  </Button>
                 ),
               })}
         </Text>

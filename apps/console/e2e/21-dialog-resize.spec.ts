@@ -378,7 +378,7 @@ for (const [viewport, colorScheme] of [
       await expect(codes).toBeHidden();
       await page.getByRole("button", { name: "Turn off" }).click();
       const off = page.getByRole("dialog", { name: "Turn off two-factor authentication?" });
-      await off.getByRole("link", { name: "Use a recovery code" }).click();
+      await off.getByRole("button", { name: "Use a recovery code" }).click();
       await off.getByLabel("Recovery code").fill(recovery);
       await off.getByRole("button", { name: "Turn off" }).click();
       await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();

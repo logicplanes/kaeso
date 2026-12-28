@@ -18,7 +18,7 @@ async function atMethods(path: string, offered = methods()) {
   const view = await renderApp(path);
   await view.user.type(await screen.findByRole("textbox", { name: "Email" }), "  ada@example.com ");
   await view.user.click(screen.getByRole("button", { name: "Continue" }));
-  await screen.findByRole("link", { name: "Use another email" });
+  await screen.findByRole("button", { name: "Use another email" });
   return view;
 }
 
@@ -48,7 +48,7 @@ describe("the email step", () => {
     const password = screen.getByLabelText("Password");
     expect(password).not.toHaveAttribute("placeholder");
     expect(screen.getByText("Password", { selector: "label" })).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Use another email" }));
+    await user.click(screen.getByRole("button", { name: "Use another email" }));
     const email = await screen.findByRole("textbox", { name: "Email" });
     expect(email).not.toHaveAttribute("placeholder");
     expect(screen.getByText("Email", { selector: "label" })).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("the email step", () => {
   it("gives the links under the form a hit area a finger can reach on a phone", async () => {
     await atMethods("/sign-in");
     expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveClass("tap-target");
-    expect(screen.getByRole("link", { name: "Use another email" })).toHaveClass("tap-target");
+    expect(screen.getByRole("button", { name: "Use another email" })).toHaveClass("tap-target");
   });
 
   it("offers to create an account when the install allows it", async () => {
@@ -154,7 +154,7 @@ describe("the email step", () => {
   it("goes back to the email field with the address it used", async () => {
     const { user } = await atMethods("/sign-in");
     expect(screen.getByText("ada@example.com")).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Use another email" }));
+    await user.click(screen.getByRole("button", { name: "Use another email" }));
     expect(await screen.findByRole("textbox", { name: "Email" })).toHaveValue("ada@example.com");
   });
 });
@@ -309,11 +309,17 @@ describe("signing in with a password", () => {
     expect(screen.getByRole("textbox", { name: "Email" })).toHaveValue("ada@example.com");
   });
 
-  it("underlines every link on the page alike", async () => {
+  it("draws what leads away and what happens here alike, in the sentence's own letters", async () => {
     await atMethods("/sign-in", methods({ sign_up: true }));
-    const links = screen.getAllByRole("link");
-    expect(links.length).toBeGreaterThan(2);
-    for (const link of links) expect(link).toHaveClass("underline");
+    const alike = [
+      screen.getByRole("link", { name: "Forgot your password?" }),
+      screen.getByRole("button", { name: "Use another email" }),
+      screen.getByRole("button", { name: "Create an account" }),
+    ];
+    for (const words of alike) {
+      expect(words).toHaveClass("underline", "text-inherit");
+      expect(words).not.toHaveClass("font-medium");
+    }
   });
 });
 
@@ -399,8 +405,8 @@ describe("two-step verification", () => {
 
   it("takes a recovery code instead, and can switch back", async () => {
     const { user } = await atCode();
-    expect(screen.getByRole("link", { name: "Use a recovery code" })).toHaveClass("tap-target");
-    await user.click(screen.getByRole("link", { name: "Use a recovery code" }));
+    expect(screen.getByRole("button", { name: "Use a recovery code" })).toHaveClass("tap-target");
+    await user.click(screen.getByRole("button", { name: "Use a recovery code" }));
     expect(screen.getByText("Enter one of your recovery codes; each works once.")).toBeInTheDocument();
     on("POST", "auth/totp", () => {
       signedIn();
@@ -416,8 +422,8 @@ describe("two-step verification", () => {
 
   it("goes back to the authenticator app", async () => {
     const { user } = await atCode();
-    await user.click(screen.getByRole("link", { name: "Use a recovery code" }));
-    await user.click(screen.getByRole("link", { name: "Use the authenticator app" }));
+    await user.click(screen.getByRole("button", { name: "Use a recovery code" }));
+    await user.click(screen.getByRole("button", { name: "Use the authenticator app" }));
     expect(screen.getByLabelText("Code from your authenticator app")).toBeInTheDocument();
   });
 
@@ -444,7 +450,7 @@ describe("two-step verification", () => {
     expect(await (await notifications()).findByText("Too many wrong codes in a row; sign in with a recovery code or reset your password.")).toBeInTheDocument();
     expect(await screen.findByText("Too many wrong codes locked your authenticator app; enter a recovery code.")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Recovery code" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Use the authenticator app" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use the authenticator app" })).not.toBeInTheDocument();
     expect(screen.getByText("The challenge expires in 5 min.")).toBeInTheDocument();
   });
 
@@ -505,7 +511,7 @@ describe("other ways in", () => {
       await held;
       return emailSent("We sent a link to ada@example.com to finish your account.");
     });
-    const create = screen.getByRole("link", { name: "Create an account" });
+    const create = screen.getByRole("button", { name: "Create an account" });
     await user.click(create);
     await waitFor(() => expect(create).toHaveAttribute("aria-disabled", "true"));
     await user.click(create);
@@ -517,7 +523,7 @@ describe("other ways in", () => {
   it("creates an account for a new address", async () => {
     const { user } = await atMethods("/sign-in", methods({ password: false, magic_link: false, sign_up: true }));
     on("POST", "auth/signup", emailSent("We sent a link to ada@example.com to finish your account."));
-    await user.click(screen.getByRole("link", { name: "Create an account" }));
+    await user.click(screen.getByRole("button", { name: "Create an account" }));
     expect(await screen.findByText("We sent a link to ada@example.com to finish your account.")).toBeInTheDocument();
     expect(requests("POST", "auth/signup").map((r) => r.body)).toEqual([{ email: "ada@example.com" }]);
   });

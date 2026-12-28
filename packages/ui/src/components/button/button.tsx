@@ -26,8 +26,8 @@ export const KAESO_BUTTON_VARIANTS = {
     "danger-secondary": { classes: "material-danger-secondary", description: "Raised with danger text; tints on hover. Destructive triggers." },
     link: {
       classes:
-        "bg-transparent text-fg underline decoration-fg-tertiary decoration-1 underline-offset-3 hover:decoration-current active:decoration-current open:decoration-current disabled:text-fg-disabled disabled:decoration-current",
-      description: "Text with an underline, for actions inside sentences",
+        "bg-transparent text-fg underline decoration-fg-tertiary decoration-1 underline-offset-3 hover:decoration-current active:opacity-60 open:decoration-current disabled:text-fg-disabled disabled:decoration-current",
+      description: "Text with an underline, for actions inside sentences: without a `size`, in the letters and the color of the sentence",
     },
   },
   size: {
@@ -113,7 +113,7 @@ function ariaKeyShortcuts(keys: string[] | string[][]): string | undefined {
 
 export function buttonClasses({
   variant = KAESO_BUTTON_DEFAULT_VARIANTS.variant,
-  size = KAESO_BUTTON_DEFAULT_VARIANTS.size,
+  size: given,
   shape = KAESO_BUTTON_DEFAULT_VARIANTS.shape,
   leading = false,
   trailing = false,
@@ -126,10 +126,13 @@ export function buttonClasses({
   trailing?: boolean | undefined;
   fullWidth?: boolean | undefined;
 } = {}) {
+  const size = given ?? KAESO_BUTTON_DEFAULT_VARIANTS.size;
+  // Without a size of its own, a link has the letters and the color of the sentence it stands in.
+  const inSentence = variant === "link" && !given;
   return cn(
     "relative inline-flex max-w-full shrink-0 select-none ghost-start:max-w-none ghost-end:max-w-none items-center justify-center whitespace-nowrap no-underline",
     "cursor-pointer transition-control tap-target disabled:cursor-not-allowed",
-    KAESO_BUTTON_VARIANTS.size[size].classes,
+    !inSentence && KAESO_BUTTON_VARIANTS.size[size].classes,
     KAESO_BUTTON_VARIANTS.shape[shape].classes,
     shape === "circle" && CIRCLE[size],
     shape === "pill" && leading && variant !== "link" && LEADING_ICON_PADDING[size],
@@ -138,6 +141,7 @@ export function buttonClasses({
     variant !== "selector" && "focus-ring",
     variant === "link" && "-mx-2 h-auto rounded-code px-2 align-baseline outline-offset-0",
     KAESO_BUTTON_VARIANTS.variant[variant].classes,
+    inSentence && "gap-6 text-inherit",
     // Under a thumb a full-width button in a layer is as high as the buttons at its foot.
     fullWidth && (variant === "selector" ? "w-full justify-start" : "w-full foot:in-data-phone-layer:min-h-48"),
   );
@@ -192,7 +196,7 @@ type EveryProp = CommonProps &
 export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(function Button(props, ref) {
   const {
     variant = KAESO_BUTTON_DEFAULT_VARIANTS.variant,
-    size = KAESO_BUTTON_DEFAULT_VARIANTS.size,
+    size: given,
     loading = false,
     disabled = false,
     disabledReason,
@@ -220,6 +224,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
     tooltipSide = "top",
     ...rest
   } = props as EveryProp;
+  const size = given ?? KAESO_BUTTON_DEFAULT_VARIANTS.size;
   const LinkComp = useLinkComponent();
   const [focused, setFocused] = useState(false);
   const labelRef = useRef<HTMLSpanElement>(null);
@@ -244,7 +249,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
   const classes = cn(
     buttonClasses({
       variant,
-      size,
+      size: given,
       shape: isCircle ? "circle" : "pill",
       leading: !!leadingIcon || ticks,
       trailing: !!trailingIcon || !!shortcut || count !== undefined,
@@ -280,7 +285,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
         <span
           className={cn(
             "inline-flex h-20 min-w-20 items-center justify-center rounded-pill px-6 text-caption font-medium tabular",
-            variant === "primary" ? "bg-on-ink/15 text-on-ink" : variant === "danger" ? "bg-on-danger/20 text-on-danger" : "bg-fill-2 text-fg-secondary",
+            variant === "primary" || variant === "danger" ? "bg-current/15" : "bg-fill-2 text-fg-secondary",
           )}
         >
           {count}

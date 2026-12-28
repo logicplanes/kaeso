@@ -1,4 +1,4 @@
-import { Field, Input, Link, OTPInput, Text } from "@logicplanes/kaeso-ui";
+import { Button, Field, Input, OTPInput, Text } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 
 export interface SecondFactorValue {
@@ -32,9 +32,9 @@ export function SecondFactorField({
 }) {
   const toggle = (
     <Text variant="small" tone="secondary">
-      <Link href="#" onClick={(e) => (e.preventDefault(), onChange({ recovery: !value.recovery, code: "" }))}>
+      <Button variant="link" onClick={() => onChange({ recovery: !value.recovery, code: "" })}>
         {value.recovery ? t("account.useAppCode", "Use the authenticator app") : t("account.useRecoveryCode", "Use a recovery code")}
-      </Link>
+      </Button>
     </Text>
   );
   if (value.recovery) {

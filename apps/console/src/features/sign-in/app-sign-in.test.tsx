@@ -46,9 +46,9 @@ describe("the sign-in page in the Kaeso app", () => {
     on("GET", "auth/methods", methods({ app_handoff: true }));
     on("POST", "auth/methods", methods({ app_handoff: true, provider: { ...PROVIDER, auto_redirect: false } }));
     const { user } = await renderApp("/sign-in");
-    await user.click(await screen.findByRole("link", { name: "Sign in with a password instead" }));
+    await user.click(await screen.findByRole("button", { name: "Sign in with a password instead" }));
     await user.type(await screen.findByRole("textbox", { name: "Email" }), "ada@example.com");
-    expect(screen.getByRole("link", { name: "Continue in browser instead" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue in browser instead" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByLabelText("Password")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continue with Northwind ID" })).not.toBeInTheDocument();
@@ -62,7 +62,7 @@ describe("the sign-in page in the Kaeso app", () => {
     on("POST", "auth/methods", methods({ app_handoff: true, password: false, magic_link: false, sso_required: true, provider: PROVIDER }));
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
     const { user } = await renderApp("/sign-in");
-    await user.click(await screen.findByRole("link", { name: "Sign in with a password instead" }));
+    await user.click(await screen.findByRole("button", { name: "Sign in with a password instead" }));
     await user.type(await screen.findByRole("textbox", { name: "Email" }), "ada@northwind.example");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(await screen.findByRole("button", { name: "Continue in browser" }));
@@ -87,8 +87,8 @@ describe("the sign-in page in the Kaeso app", () => {
   it("goes back to the browser from the email step", async () => {
     on("GET", "auth/methods", methods({ app_handoff: true }));
     const { user } = await renderApp("/sign-in");
-    await user.click(await screen.findByRole("link", { name: "Sign in with a password instead" }));
-    await user.click(await screen.findByRole("link", { name: "Continue in browser instead" }));
+    await user.click(await screen.findByRole("button", { name: "Sign in with a password instead" }));
+    await user.click(await screen.findByRole("button", { name: "Continue in browser instead" }));
     expect(posted).toEqual([{ type: "browser-sign-in" }]);
   });
 
@@ -219,7 +219,7 @@ describe("confirming the app's sign-in in the browser", () => {
     signedIn();
     on("POST", "auth/logout", () => (signedOut(), new Response(null, { status: 204 })));
     const { user } = await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}`);
-    await user.click(await screen.findByRole("link", { name: "Use another account" }));
+    await user.click(await screen.findByRole("button", { name: "Use another account" }));
     await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
     expect(requests("POST", "auth/logout")).toHaveLength(1);
     expect(JSON.parse(window.sessionStorage.getItem("kaeso:app-sign-in") ?? "null")).toEqual({ challenge: CHALLENGE, state: STATE, recent: false });
@@ -228,7 +228,7 @@ describe("confirming the app's sign-in in the browser", () => {
     signedIn();
     on("POST", "auth/logout", apiError(409, "conflict", "Your session changed; reload the page."));
     const { user } = await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}`);
-    await user.click(await screen.findByRole("link", { name: "Use another account" }));
+    await user.click(await screen.findByRole("button", { name: "Use another account" }));
     expect((await notifications().findAllByText("Your session changed; reload the page.")).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Open the Kaeso app as Ada Okafor?" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/sign-in/app");

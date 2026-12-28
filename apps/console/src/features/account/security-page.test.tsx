@@ -418,7 +418,7 @@ describe("with two-factor authentication on", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Turn off" }));
     const confirm = await screen.findByRole("dialog", { name: "Turn off two-factor authentication?" });
-    await user.click(within(confirm).getByRole("link", { name: "Use a recovery code" }));
+    await user.click(within(confirm).getByRole("button", { name: "Use a recovery code" }));
     await user.type(within(confirm).getByRole("textbox", { name: "Recovery code" }), " abcd-efgh ");
     await user.click(within(confirm).getByRole("button", { name: "Turn off" }));
     await waitFor(() => expect(requests("DELETE", "me/totp").map((r) => r.body)).toEqual([{ recovery_code: "abcd-efgh" }]));
@@ -490,7 +490,7 @@ describe("with two-factor authentication on", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Regenerate" }));
     const confirm = await screen.findByRole("dialog", { name: "Regenerate recovery codes?" });
-    await user.click(within(confirm).getByRole("link", { name: "Use a recovery code" }));
+    await user.click(within(confirm).getByRole("button", { name: "Use a recovery code" }));
     await user.type(within(confirm).getByRole("textbox", { name: "Recovery code" }), " abcd-efgh ");
     await user.click(within(confirm).getByRole("button", { name: "Regenerate" }));
     expect(await screen.findByRole("dialog", { name: "Store your recovery codes" })).toBeInTheDocument();

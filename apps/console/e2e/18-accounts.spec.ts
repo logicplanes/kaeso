@@ -29,7 +29,7 @@ test("invitation only: no address is offered an account", async ({ page, browser
   await expect(page.getByRole("combobox", { name: "Account creation" })).toHaveText(/Invitation only/);
   await expect(page.getByText("Allowed domains", { exact: true })).toHaveCount(0);
   const { context, page: visitor } = await methodsFor(browser, "ada@example.org");
-  await expect(visitor.getByRole("link", { name: "Create an account" })).toHaveCount(0);
+  await expect(visitor.getByRole("button", { name: "Create an account" })).toHaveCount(0);
   await visitor.goto("/sign-up");
   await expect(visitor.getByRole("heading", { name: "Accounts here are by invitation" })).toBeVisible();
   await context.close();
@@ -49,7 +49,7 @@ test("allowed email domains: those addresses sign up, others are refused with th
 
   await clearMail();
   const { context, page: visitor } = await methodsFor(browser, "ada@eu.example.net");
-  await visitor.getByRole("link", { name: "Create an account" }).click();
+  await visitor.getByRole("button", { name: "Create an account" }).click();
   await expect(visitor.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await expect(visitor.getByText("Open the link we sent to ada@eu.example.net to continue.")).toBeVisible();
   const link = await mailLink("ada@eu.example.net", /\/auth\/signup#token=/);
@@ -61,7 +61,7 @@ test("allowed email domains: those addresses sign up, others are refused with th
   await context.close();
 
   const other = await methodsFor(browser, "bob@example.net");
-  await expect(other.page.getByRole("link", { name: "Create an account" })).toHaveCount(0);
+  await expect(other.page.getByRole("button", { name: "Create an account" })).toHaveCount(0);
   await other.page.goto("/sign-up");
   await other.page.getByLabel("Email").fill("bob@example.net");
   await other.page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -97,7 +97,7 @@ test("anyone: every address is offered an account; invitation only closes it aga
   await choose(page, "Account creation", "Anyone");
   await expect(toastText(page, "Anyone can create an account")).toBeVisible();
   const visitor = await methodsFor(browser, "grace@example.org");
-  await expect(visitor.page.getByRole("link", { name: "Create an account" })).toBeVisible();
+  await expect(visitor.page.getByRole("button", { name: "Create an account" })).toBeVisible();
   await visitor.context.close();
 
   await choose(page, "Organization creation", "Instance admins only");

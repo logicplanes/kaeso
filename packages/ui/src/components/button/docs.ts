@@ -30,7 +30,7 @@ export const docs = {
       tooltipSide: "Where an icon-only button's tooltip appears.",
       trailingIcon: "An icon after the text.",
       variant:
-        "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for bars and rows, `selector` for a filter that is on or off, `danger-secondary` for what opens the question before something is lost and `danger` for its answer, `link` inside a sentence. At the end of a section's heading or a settings row, a ghost or quiet button ends on the edge with its word or icon.",
+        "`primary` for the one main action of a view, `secondary` for others, `ghost` and `quiet` for bars and rows, `selector` for a filter that is on or off, `danger-secondary` for what opens the question before something is lost and `danger` for its answer, `link` for an action inside a sentence, which it matches in letters and color unless it has a `size` (what leads to an address is a `Link`). At the end of a section's heading or a settings row, a ghost or quiet button ends on the edge with its word or icon.",
     },
   },
 } satisfies ComponentDocs;

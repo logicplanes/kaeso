@@ -95,7 +95,7 @@ describe("signing in with an emailed link", () => {
       signedIn();
       return signedInReply();
     });
-    await user.click(screen.getByRole("link", { name: "Use a recovery code" }));
+    await user.click(screen.getByRole("button", { name: "Use a recovery code" }));
     await user.type(screen.getByRole("textbox", { name: "Recovery code" }), "abcd-efgh");
     await user.click(screen.getByRole("button", { name: "Verify" }));
     await waitFor(() => expect(window.location.pathname).toMatch(new RegExp(`^/orgs/${ORG}`)));
