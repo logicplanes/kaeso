@@ -393,7 +393,7 @@ function OrgSwitcher({ deletion = false, force, name = org.name }: { deletion?: 
     >
       <DeletionOrgs />
       <Menu.Separator />
-      <Menu.Item icon={icons.settings}>Organization settings</Menu.Item>
+      <Menu.Item icon={icons.settings}>Settings</Menu.Item>
     </Sidebar.Switcher>
   );
 }
@@ -430,7 +430,7 @@ export function States() {
             <Menu.Content>
               <DeletionOrgs />
               <Menu.Separator />
-              <Menu.Item icon={icons.settings}>Organization settings</Menu.Item>
+              <Menu.Item icon={icons.settings}>Settings</Menu.Item>
             </Menu.Content>
           </Menu>
         </div>

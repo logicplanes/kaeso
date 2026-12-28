@@ -305,7 +305,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
         )}
         {method !== "none" && mode === "per_user" && (
           <Text variant="small" tone="secondary">
-            {t("orgHome.mcp.perUserHint", "Each person connects their own account under Account › Connections.")}
+            {t("orgHome.mcp.perUserHint", "Each person connects their own account under Settings › Account › Connections.")}
           </Text>
         )}
         {method === "header" && shared && (

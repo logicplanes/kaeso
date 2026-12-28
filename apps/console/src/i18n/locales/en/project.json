@@ -199,7 +199,7 @@
   "project.evals.title": "Evals",
   "project.evals.version": "Version",
   "project.evals.withPrompt": "{model} with {prompt} {version}",
-  "project.guardrails.addFirst": "Add one under Organization settings › Guardrails first.",
+  "project.guardrails.addFirst": "Add one under Settings › {org} › Guardrails first.",
   "project.guardrails.allowsOnError": "Lets requests through when it fails",
   "project.guardrails.blocksOnError": "Refuses requests when it fails",
   "project.guardrails.choose": "Choose guardrails",

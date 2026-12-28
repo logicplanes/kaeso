@@ -140,7 +140,7 @@ sequenceDiagram
   K-->>A: Eine neue Sitzung für die App
 ```
 
-Der Code gilt einmal, 60 Sekunden lang, und nur zusammen mit einem Geheimnis, das die App nie verlässt. Die Sitzung der App ist eine eigene: Sie erscheint unter **Konto** › **Sitzungen**, und eine Abmeldung im Browser meldet die App nicht ab. **Abbrechen** im Browser oder das Schließen des Tabs lässt die App, wie sie war.
+Der Code gilt einmal, 60 Sekunden lang, und nur zusammen mit einem Geheimnis, das die App nie verlässt. Die Sitzung der App ist eine eigene: Sie erscheint unter **Einstellungen** › **Konto** › **Sitzungen**, und eine Abmeldung im Browser meldet die App nicht ab. **Abbrechen** im Browser oder das Schließen des Tabs lässt die App, wie sie war.
 
 Auf Installationen mit Anmeldung im Browser läuft Single Sign-on nie in der App. Wenn eine Seite zu einem Identitätsanbieter wechselt, startet die App stattdessen die Anmeldung im Browser.
 
@@ -170,7 +170,7 @@ Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Li
 
 ## Aussehen der Seitenleiste wählen
 
-In der App hat **Konto** › **Darstellung** zwei weitere Zeilen, die Browser nicht zeigen:
+In der App hat **Einstellungen** › **Konto** › **Darstellung** zwei weitere Zeilen, die Browser nicht zeigen:
 
 - **Seitenleiste**: wie die schmale Leiste und der Rand des Fensters aussehen, die den Inhalt einrahmen. **Durchscheinend** lässt den Schreibtisch hindurchscheinen, wie durch die Seitenleiste im Finder. **Deckend** verwendet die eigenen Farben der Konsole.
 - **Transparenz**: wie viel vom Schreibtisch hindurchscheint, von 0 bis 100 %, anfangs 50 %. **Deckend** zeigt nichts davon.
@@ -183,7 +183,7 @@ Mit ⌘, öffnen Sie die Seite. Die App speichert beides auf diesem Mac für jed
 
 Die App sucht einmal am Tag nach einer neuen Version. **Kaeso** › **Nach Updates suchen …** sucht sofort und meldet, wenn es nichts Neueres gibt.
 
-In der App zeigt **Konto** › **Desktop**, das Browser nicht zeigen, die Version der App, **Nach Updates suchen**, das wie der Menübefehl sofort sucht, und einen Schalter, **Updates automatisch installieren**:
+In der App zeigt **Einstellungen** › **Konto** › **Desktop**, das Browser nicht zeigen, die Version der App, **Nach Updates suchen**, das wie der Menübefehl sofort sucht, und einen Schalter, **Updates automatisch installieren**:
 
 - **Ein**, anfangs: Die App lädt eine neue Version im Hintergrund und installiert sie, wenn Sie die App beenden. Bleibt die App offen, installiert sie die neue Version, sobald sie 10 Minuten im Hintergrund war und einige Minuten niemand den Mac benutzt hat. Danach öffnet sie sich wieder mit derselben Instanz, Seite und demselben Fenster, und die App, die Sie zuletzt benutzt haben, bleibt vorne. Sie wartet, solange auf einer Seite ein Dialog offen ist oder Text steht, den Sie getippt haben, und solange ein Download läuft.
 - **Aus**: Die App fragt zuerst. Ein Fenster zeigt die neue Version und was neu ist. **Installieren** lädt und installiert sie und öffnet die App wieder, **Später erinnern** fragt am nächsten Tag erneut, und **Diese Version überspringen** fragt erst bei einer späteren Version wieder, oder wenn Sie **Nach Updates suchen …** wählen. Kreuzen Sie in diesem Fenster **Updates in Zukunft automatisch laden und installieren** an, schaltet das den Schalter ein.
@@ -242,7 +242,7 @@ Die eigenen Tastenkürzel der Konsole, etwa ⌘K, funktionieren auch in der App 
 
 Jede Instanz hat eigene Cookies, eigenen Speicher und Cache, getrennt von den anderen Instanzen und Ihren Browsern. Sie können bei mehreren Installationen gleichzeitig angemeldet sein, auch als verschiedene Personen.
 
-Wenn Sie eine Instanz entfernen, löscht die App ihre Cookies und ihren Speicher und vergisst ihre Adresse. Die Installation und Ihr Konto ändern sich nicht. Die Sitzung der App bleibt unter **Konto** › **Sitzungen**, bis sie abläuft; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
+Wenn Sie eine Instanz entfernen, löscht die App ihre Cookies und ihren Speicher und vergisst ihre Adresse. Die Installation und Ihr Konto ändern sich nicht. Die Sitzung der App bleibt unter **Einstellungen** › **Konto** › **Sitzungen**, bis sie abläuft; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
 
 Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Beim Einrichten oder Aktualisieren eines Kaeso auf diesem Mac lädt sie außerdem Kaeso von GitHub und seine Datenbanken von Docker Hub. Nur die eigenen Seiten einer Instanz dürfen das Mikrofon nutzen, um im Playground einen Prompt aufzunehmen, nachdem macOS Sie gefragt hat.
 

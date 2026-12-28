@@ -120,6 +120,7 @@ test.describe("on a phone", () => {
     // Come to from elsewhere, a page shows its own family alone, and its row.
     await page.goBack();
     await expect(page).toHaveURL(/\/components\/segmented$/);
+    await settle(page);
     await openMenu(page);
     await expect(menu(page).locator('[data-site-nav-list] [aria-expanded="true"]')).toHaveCount(1);
     await expect(menu(page).getByRole("link", { name: "Segmented" })).toBeInViewport();

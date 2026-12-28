@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import { ORG_AREA_PAGES, PROJECT_PAGES } from "./pages";
 import { ABOUT_PAGES, ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES } from "./settings-pages";
 
@@ -20,6 +21,13 @@ function navigationPage(pathname: string): NavigationPage | undefined {
   if (id === "orgs" && section) return pageOf(ORG_SETTINGS_PAGES, inside ?? "general");
   if (id === "about") return pageOf(ABOUT_PAGES, "about");
   return undefined;
+}
+
+/** Whose settings the page at `pathname` belongs to, as far as its address says; an organization's name comes with the page and has its room until then. */
+export function settingsOwner(pathname: string): string | undefined {
+  const [, area, id] = pathname.split("/");
+  if (area !== "settings") return undefined;
+  return id === "account" ? t("shell.account", "Account") : id === "instance" ? t("shell.instance", "Instance") : id === "orgs" ? "\u00a0" : undefined;
 }
 
 /** The navigation's name for the page at `pathname` in the current language; none outside the navigation's pages. */

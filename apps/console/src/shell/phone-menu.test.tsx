@@ -44,7 +44,7 @@ describe("the console's menu on a phone", () => {
     expect(within(list().getByRole("group", { name: "Gateway" })).getAllByRole("link")).toHaveLength(5);
     expect(list().queryByRole("link", { name: "API keys" })).not.toBeInTheDocument();
     expect(menu().getByRole("button", { name: "Checkout assistant" })).toHaveAttribute("aria-expanded", "false");
-    expect(areas()).toEqual(["Home", "Project", "Settings", "Help", "Account"]);
+    expect(areas()).toEqual(["Home", "Project", "Settings", "Help"]);
   });
 
   it("changes the pages with the area and leaves the page alone", async () => {
@@ -57,9 +57,70 @@ describe("the console's menu on a phone", () => {
     expect(within(list().getByRole("group", { name: "Projects" })).getByRole("link", { name: "Support triage" })).toBeInTheDocument();
     // They stand in Settings alone, as beside the rail: a page in two areas makes one ask where one is.
     for (const name of ["Members", "Limits", "Audit log"]) expect(list().queryByRole("link", { name })).not.toBeInTheDocument();
-    await user.click(menu().getByRole("button", { name: "Account" }));
-    expect(list().getByRole("link", { name: "Profile" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(LIMITS);
+  });
+
+  it("lists every setting under whose it is, with the person at the top and signing out at the end", async () => {
+    signedIn({ session: whoAmI({ feedback: true }) });
+    const { router, user } = await open();
+    await user.click(menu().getByRole("button", { name: "Settings" }));
+    expect(menu().getByText("Ada Okafor")).toBeInTheDocument();
+    expect(menu().queryByRole("button", { name: "Checkout assistant" })).not.toBeInTheDocument();
+    const groups = list().getAllByRole("group");
+    expect(groups.map((g) => (g.getAttribute("aria-labelledby") ? document.getElementById(g.getAttribute("aria-labelledby") ?? "")?.textContent : ""))).toEqual(
+      ["Account", "Northwind Labs", "Instance", ""],
+    );
+    expect(
+      within(defined(groups[1]))
+        .getAllByRole("link")
+        .map((l) => l.textContent)
+        .slice(0, 3),
+    ).toEqual(["General", "Members", "Security"]);
+    expect(
+      within(defined(groups[3]))
+        .getAllByRole("listitem")
+        .map((i) => i.textContent),
+    ).toEqual(["About", "Send feedback", "Sign out"]);
+    await user.click(within(defined(groups[2])).getByRole("link", { name: "Logging" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/instance/logging"));
+    await user.click(await button());
+    expect(
+      list()
+        .getAllByRole("link", { current: "page" })
+        .map((l) => l.getAttribute("href")),
+    ).toEqual(["/settings/instance/logging"]);
+  });
+
+  it("leads from the settings of one organization straight to another's, and stays there on the person's own pages", async () => {
+    const globex = { org_id: "org_globex", org_name: "Globex" };
+    signedIn({
+      session: whoAmI({ memberships: [membership(), membership({ ...globex, rights: ["members.view"] })] }),
+      memberships: [myMembership(), myMembership(globex)],
+    });
+    on("GET", "orgs/:org/members", page([]));
+    const { router, user } = await open(`/settings/orgs/${ORG}/general`);
+    const own = within(list().getByRole("group", { name: "Northwind Labs" }));
+    await user.click(own.getByRole("button", { name: "Switch organization" }));
+    expect(document.querySelector("[data-nav-sheet][data-open]")).not.toBeNull();
+    expect(list().getAllByRole("group")).toHaveLength(1);
+    expect(list().getByRole("link", { name: "Northwind Labs" })).toHaveAttribute("aria-current", "page");
+    await user.click(list().getByRole("link", { name: "Globex" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/orgs/org_globex/members"));
+    await act(() => router.navigate({ to: "/settings/account/appearance" }));
+    await user.click(await button());
+    expect(
+      within(list().getByRole("group", { name: "Globex" }))
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Members"]);
+    expect(list().queryByRole("group", { name: "Northwind Labs" })).not.toBeInTheDocument();
+  });
+
+  it("offers no switch in the settings to a person in one organization", async () => {
+    signedIn();
+    await open(`/settings/orgs/${ORG}/general`);
+    expect(list().getByRole("link", { name: "Webhooks" })).toBeInTheDocument();
+    expect(list().queryByRole("button", { name: "Switch organization" })).not.toBeInTheDocument();
   });
 
   it("closes with a page, and stands ready at the area of the page when it opens again", async () => {
@@ -201,7 +262,7 @@ describe("the console's menu on a phone", () => {
     signedIn({ projects: [] });
     await open(`/orgs/${ORG}`);
     expect(await list().findByRole("link", { name: "Create project" })).toHaveAttribute("href", `/orgs/${ORG}/projects?create=true`);
-    expect(areas()).toEqual(["Home", "Settings", "Help", "Account"]);
+    expect(areas()).toEqual(["Home", "Settings", "Help"]);
   });
 
   it("leaves out what a person with few rights can't open, and the way elsewhere where there is none", async () => {
@@ -220,13 +281,13 @@ describe("the console's menu on a phone", () => {
     await waitFor(() => expect(links()).toEqual(["Limits"]));
     expect(menu().queryByRole("button", { name: "Checkout assistant" })).not.toBeInTheDocument();
     expect(menu().getByText("Checkout assistant")).toBeInTheDocument();
-    expect(areas()).toEqual(["Home", "Project", "Help", "Account"]);
+    expect(areas()).toEqual(["Home", "Project", "Settings", "Help"]);
   });
 
-  it("links the installation guide on a demo, under the account", async () => {
+  it("links the installation guide on a demo, after the settings", async () => {
     signedIn({ session: whoAmI({ demo: true }) });
     const { user } = await open();
-    await user.click(menu().getByRole("button", { name: "Account" }));
+    await user.click(menu().getByRole("button", { name: "Settings" }));
     const guide = list().getByRole("link", { name: /^Install Kaeso/ });
     expect(guide.getAttribute("href")).toMatch(/^https:\/\/docs\.kaeso\.app\/.*self-hosting\/installation/);
     expect(guide).toHaveAttribute("target", "_blank");
@@ -235,7 +296,7 @@ describe("the console's menu on a phone", () => {
   it("shows no installation guide on an install that isn't a demo", async () => {
     signedIn();
     const { user } = await open();
-    await user.click(menu().getByRole("button", { name: "Account" }));
+    await user.click(menu().getByRole("button", { name: "Settings" }));
     expect(list().getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     expect(list().queryByRole("link", { name: /^Install Kaeso/ })).not.toBeInTheDocument();
   });
@@ -250,22 +311,27 @@ describe("the console's menu on a phone", () => {
     expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
   });
 
-  it("leads an instance admin without an organization to the instance's pages", async () => {
+  it("lists the person's and the instance's settings for an instance admin without an organization", async () => {
     signedIn({ session: whoAmI({ memberships: [] }), memberships: [], projects: [] });
     const { user } = await open("/settings/account/profile");
-    expect(areas()).toEqual(["Settings", "Help", "Account"]);
+    expect(areas()).toEqual(["Settings", "Help"]);
     await user.click(menu().getByRole("button", { name: "Settings" }));
     expect(within(list().getByRole("group", { name: "Instance" })).getByRole("link", { name: "Users" })).toHaveAttribute("href", "/settings/instance/users");
   });
 
-  it("leads a role that may open one page of the settings alone to it", async () => {
+  it("lists only the settings a person may open", async () => {
     signedIn({
       session: whoAmI({ user: person({ is_instance_admin: false }), can_administer_instance: false, memberships: [membership({ rights: ["webhooks.view"] })] }),
       memberships: [myMembership()],
     });
     const { user } = await open();
     await user.click(menu().getByRole("button", { name: "Settings" }));
-    expect(links()).toEqual(["Webhooks"]);
+    expect(
+      within(list().getByRole("group", { name: "Northwind Labs" }))
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Webhooks"]);
+    expect(list().queryByRole("group", { name: "Instance" })).not.toBeInTheDocument();
   });
 
   const TEAMS = Array.from({ length: 30 }, (_, i) => project({ id: `proj_${i}`, name: `Team ${String(i).padStart(2, "0")}` }));
@@ -357,12 +423,12 @@ describe("the console's menu on a phone", () => {
     on("GET", "orgs/:org/projects", async () => (await held, page([project()])));
     const { user } = await renderApp("/settings/account/profile");
     await user.click(await button());
-    await waitFor(() => expect(areas()).toEqual(["Home", "Project", "Settings", "Help", "Account"]));
+    await waitFor(() => expect(areas()).toEqual(["Home", "Project", "Settings", "Help"]));
     await user.click(menu().getByRole("button", { name: "Project" }));
     expect(list().getByRole("status", { name: "Loading navigation" })).toBeInTheDocument();
     act(() => answer());
     expect(await list().findByRole("link", { name: "API keys" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}/keys`);
-    expect(areas()).toEqual(["Home", "Project", "Settings", "Help", "Account"]);
+    expect(areas()).toEqual(["Home", "Project", "Settings", "Help"]);
   });
 
   it("settles before it opens whether the name leads elsewhere, and changes that only while it is closed", async () => {
@@ -438,11 +504,11 @@ describe("the console's menu on a phone", () => {
     expect(await list().findByRole("link", { name: "Globex" })).toHaveAttribute("href", "/orgs/org_globex");
   });
 
-  it("signs out from the account's pages", async () => {
+  it("signs out at the end of the settings", async () => {
     signedIn();
     on("POST", "auth/logout", noContent);
     const { user } = await open();
-    await user.click(menu().getByRole("button", { name: "Account" }));
+    await user.click(menu().getByRole("button", { name: "Settings" }));
     await user.click(list().getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(requests("POST", "auth/logout")).toHaveLength(1));
   });

@@ -218,7 +218,7 @@
   "orgHome.mcp.connection": "连接",
   "orgHome.mcp.signInAgain": "重新登录",
   "orgHome.mcp.replaceSecret": "替换密钥",
-  "orgHome.mcp.perUserHint": "每个人在“账户 › 连接”下连接自己的账户。",
+  "orgHome.mcp.perUserHint": "每个人在“设置 › 账户 › 连接”下连接自己的账户。",
   "orgHome.mcp.header": "请求头",
   "orgHome.mcp.signedIn": "登录时间",
   "orgHome.mcp.signedInTo": "已登录 {name}",

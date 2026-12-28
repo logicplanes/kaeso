@@ -427,9 +427,9 @@ impl Watch {
             return Some(to);
         }
         ctx.out.note(None, &tr!(
-            "The updater's update to Kaeso {to} didn't end well; Instance › Updates in the console says why. Going on…",
-            "Das Update des Updaters auf Kaeso {to} ist nicht gut ausgegangen; Instanz › Updates in der Konsole nennt den Grund. Es geht weiter …",
-            "更新器更新到 Kaeso {to} 时未能顺利完成；控制台的“实例 › 更新”中说明了原因。继续执行…"
+            "The updater's update to Kaeso {to} didn't end well; Settings › Instance › Updates in the console says why. Going on…",
+            "Das Update des Updaters auf Kaeso {to} ist nicht gut ausgegangen; Einstellungen › Instanz › Updates in der Konsole nennt den Grund. Es geht weiter …",
+            "更新器更新到 Kaeso {to} 时未能顺利完成；控制台的“设置 › 实例 › 更新”中说明了原因。继续执行…"
         ), None, &Value::Null);
         None
     }

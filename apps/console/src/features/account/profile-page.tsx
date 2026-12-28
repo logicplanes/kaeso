@@ -31,7 +31,6 @@ export function ProfilePage() {
         <SettingsLoading
           sections={[
             {
-              title: t("account.title", "Account"),
               rows: [
                 { title: t("account.picture", "Picture"), control: "field" },
                 { title: t("common.name", "Name"), control: "field" },
@@ -44,7 +43,7 @@ export function ProfilePage() {
         />
       ) : (
         <>
-          <Section spacing="settings" title={t("account.title", "Account")}>
+          <Section spacing="settings">
             <SettingsGroup>
               <PictureRow name={m.name} src={m.avatar_url} />
               <NameRow name={m.name} />

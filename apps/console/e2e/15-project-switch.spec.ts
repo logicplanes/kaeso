@@ -145,7 +145,7 @@ async function openFrames(page: Page, trigger: ReturnType<Page["getByRole"]>): P
 test("the organization's switcher opens whole the first time: the menu's box in its first frame is its box after", async ({ page }) => {
   await signInAsOwner(page);
   const org = orgOf(page);
-  const orgSwitcher = page.getByRole("button", { description: "Switch or open settings" });
+  const orgSwitcher = page.getByRole("button", { description: "Switch or create an organization" });
 
   await page.goto(`/orgs/${org}`);
   const first = await openFrames(page, orgSwitcher);

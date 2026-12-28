@@ -4,7 +4,7 @@ import { t } from "~/i18n";
 import { readLast } from "./last";
 import { orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
-import { ORG_SETTINGS_PAGES } from "./settings-pages";
+import { useLastSettings } from "./settings-groups";
 import { useShellParams } from "./params";
 
 /** A page `g` and a letter opens from where the person is. */
@@ -28,6 +28,7 @@ export function useGoKeys(): GoKey[] {
   const project = params.project;
   const pages = useProjectPages(org ?? "", project ?? "");
   const orgRights = useOrgRights(org ?? "");
+  const settings = useLastSettings(org);
   return useMemo(() => {
     const keys: GoKey[] = [];
     if (org && project) {
@@ -53,18 +54,7 @@ export function useGoKeys(): GoKey[] {
         scope: "org",
       });
     }
-    const settings = org ? ORG_SETTINGS_PAGES.find((p) => !p.right || orgRights.has(p.right)) : undefined;
-    keys.push(
-      settings
-        ? {
-            id: "settings",
-            key: "s",
-            label: t("shell.orgSettings", "Organization settings"),
-            to: `/settings/orgs/${org}/${settings.path}`,
-            scope: "org",
-          }
-        : { id: "settings", key: "s", label: t("shell.shortcut.accountSettings", "Account settings"), to: "/settings/account/profile", scope: "org" },
-    );
+    keys.push({ id: "settings", key: "s", label: t("common.settings", "Settings"), to: settings, scope: "org" });
     return keys;
-  }, [org, orgRights, pages, project]);
+  }, [org, orgRights, pages, project, settings]);
 }

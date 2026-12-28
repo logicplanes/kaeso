@@ -99,8 +99,8 @@ function Rail({ force }: { force?: string }) {
       foot={
         <>
           <AppSidebar.RailItem icon={icons.help} label="Documentation" href="https://docs.kaeso.app" external />
-          <AppSidebar.RailSwitcher at="bottom" avatar={<Avatar name={me.name} size={24} decorative />} label={me.name} aria-label="Account and sign out">
-            <Menu.Item icon={icons.member}>Account</Menu.Item>
+          <AppSidebar.RailSwitcher at="bottom" avatar={<Avatar name={me.name} size={24} decorative />} label={me.name} aria-label="Settings and sign out">
+            <Menu.Item icon={icons.settings}>Settings</Menu.Item>
             <Menu.Item icon={icons.signOut}>Sign out</Menu.Item>
           </AppSidebar.RailSwitcher>
         </>

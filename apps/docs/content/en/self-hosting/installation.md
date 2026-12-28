@@ -40,7 +40,7 @@ These options change what it does:
 
 Run the installer again in the install's folder to start Kaeso again. It keeps the settings, the master key and your choice about the updater, and has the gateway check the settings before it starts Kaeso. A different domain, address or release isn't taken over; the installer says how to change it. A machine runs one Kaeso, so the installer refuses a second install in another folder.
 
-The installer turns on the updater, so new releases install by themselves in the [update window](upgrades.md#the-update-window), daily at 03:00 unless you change it under **Instance** › **Updates**, where you can also choose to install each one yourself. Until you [add your SMTP server](email.md), the gateway sends no email, so sign-in links and invitations reach nobody. The installer says so at the end; until then, [print the links on the server](email.md#print-a-link-instead-of-an-email).
+The installer turns on the updater, so new releases install by themselves in the [update window](upgrades.md#the-update-window), daily at 03:00 unless you change it under **Settings** › **Instance** › **Updates**, where you can also choose to install each one yourself. Until you [add your SMTP server](email.md), the gateway sends no email, so sign-in links and invitations reach nobody. The installer says so at the end; until then, [print the links on the server](email.md#print-a-link-instead-of-an-email).
 
 ## Install by hand
 
@@ -175,7 +175,7 @@ services:
       KAESO_AUTH_DEMO_USER: owner@example.com
 ```
 
-Apply it with `docker compose up -d --wait`. Every visitor then goes straight into the console, signed in as that user, and the account menu links to this guide (**Install Kaeso**). Someone who signs out stays on the sign-in page, which offers **Explore the demo** to go back in. Each visitor sees only their own session under **Account** › **Sessions**, never another visitor's address or browser. The install refuses every change with a message that it's a read-only demo, and the model API and MCP are off, so nothing can be sent through it. Remove the setting to make the install usable again.
+Apply it with `docker compose up -d --wait`. Every visitor then goes straight into the console, signed in as that user, and the account menu links to this guide (**Install Kaeso**). Someone who signs out stays on the sign-in page, which offers **Explore the demo** to go back in. Each visitor sees only their own session under **Settings** › **Account** › **Sessions**, never another visitor's address or browser. The install refuses every change with a message that it's a read-only demo, and the model API and MCP are off, so nothing can be sent through it. Remove the setting to make the install usable again.
 
 A public demo usually needs a legal notice and a privacy policy. Set `KAESO_LEGAL_IMPRINT_URL` and `KAESO_LEGAL_PRIVACY_URL` beside the demo user, and the sign-in page and the account menu link them ([legal pages](configuration.md#legal-pages)).
 

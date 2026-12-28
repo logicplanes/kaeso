@@ -109,10 +109,13 @@ describe("the sidebar in a project", () => {
   it("shows the organization's pages instead of a nameless project when the project doesn't exist", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project", apiError(404, "not_found", "No project proj_gone in this organization."));
+    window.localStorage.setItem("kaeso:areas", JSON.stringify({ settings: "org/webhooks" }));
     await renderApp(`/orgs/${ORG}/projects/proj_gone`);
     expect(await screen.findByText("This doesn't exist or was removed")).toBeInTheDocument();
     expect(await within(sidebar()).findByRole("link", { name: "Overview" })).toHaveAttribute("href", `/orgs/${ORG}`);
     expect(within(sidebar()).queryByRole("link", { name: "Playground" })).not.toBeInTheDocument();
+    // The other areas still open where they were left.
+    await waitFor(() => expect(within(sidebar()).getByRole("link", { name: "Settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/webhooks`));
   });
 
   it("shows the organization's pages on a project the person can't open", async () => {
@@ -163,13 +166,13 @@ describe("the sidebar in an organization", () => {
     expect(within(nav).getByRole("link", { name: "Checkout assistant" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
   });
 
-  it("leads to the organization's settings, and hides the way there from a person who may open none", async () => {
+  it("leads a person without a right in the organization to their own settings, and shows no projects", async () => {
     signedIn({ session: whoAmI({ memberships: [membership({ rights: [] })], user: { ...whoAmI().user, is_instance_admin: false } }), projects: [] });
     await renderApp(`/orgs/${ORG}`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
     expect(names(railOf(nav))[0]).toBe("Home");
     await waitFor(() => expect(within(railOf(nav)).queryByRole("link", { name: "Project" })).not.toBeInTheDocument());
-    expect(within(nav).queryByRole("link", { name: "Organization settings" })).not.toBeInTheDocument();
+    expect(within(railOf(nav)).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings/account/profile");
     await waitFor(() => expect(within(nav).queryByRole("status")).not.toBeInTheDocument());
     expect(within(nav).queryByText("Projects")).not.toBeInTheDocument();
   });
@@ -236,8 +239,9 @@ describe("the sidebar in an organization", () => {
     expect(window.localStorage.getItem("kaeso:recent-projects")).toBe('["proj_17"]');
   });
 
-  it("leads a role that may open one page of the settings alone to it, and a preview not to the instance", async () => {
+  it("lists for a preview only what its role may open, and never opens where one was oneself", async () => {
     signedIn({ session: whoAmI({ memberships: [membership({ rights: ["org.view", "webhooks.view"] })] }) });
+    window.localStorage.setItem("kaeso:areas", JSON.stringify({ settings: "instance/users" }));
     setViewAs({
       org: ORG,
       kind: "role",
@@ -251,8 +255,14 @@ describe("the sidebar in an organization", () => {
     onTestFinished(() => setViewAs(null));
     await renderApp("/settings/account/profile");
     const rail = within(defined(document.querySelector<HTMLElement>("[data-sidebar-rail]")));
-    expect(await rail.findByRole("link", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/webhooks`);
-    expect(rail.queryByRole("link", { name: "Instance" })).not.toBeInTheDocument();
+    expect(await rail.findByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings/account/profile");
+    const panel = within(defined(document.querySelector<HTMLElement>("[data-sidebar-panel]")));
+    expect(
+      within(await panel.findByRole("group", { name: "Northwind Labs" }))
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Webhooks"]);
+    expect(panel.queryByRole("group", { name: "Instance" })).not.toBeInTheDocument();
   });
 
   it("holds the rows the projects took last time while they load, so nothing below them moves", async () => {
@@ -294,7 +304,7 @@ describe("the sidebar in an organization", () => {
 });
 
 describe("the organization switcher", () => {
-  it("switches organization by each one's picture and name, and links to its settings", async () => {
+  it("switches organization by each one's picture and name, and holds nothing else but making one", async () => {
     const second = membership({ org_id: "org_globex", org_name: "Globex" });
     signedIn({
       session: whoAmI({ memberships: [membership(), second] }),
@@ -304,12 +314,15 @@ describe("the organization switcher", () => {
     await user.click(
       await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
         name: "Northwind Labs",
-        description: "Switch or open settings",
+        description: "Switch or create an organization",
       }),
     );
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
-    expect(within(menu).queryByRole("menuitem", { name: "Sign out" })).not.toBeInTheDocument();
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Create organization"]);
     expect(within(menu).getByRole("menuitemradio", { name: "Globex" })).toHaveTextContent(/^GGlobex$/);
     await user.click(within(menu).getByRole("menuitemradio", { name: "Globex" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/orgs/org_globex"));
@@ -327,7 +340,7 @@ describe("the organization switcher", () => {
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     const switcher = await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
       name: "Northwind Labs: Deletion on 20 Oct",
-      description: "Switch or open settings",
+      description: "Switch organization",
     });
     await user.click(switcher);
     const menu = await screen.findByRole("menu");
@@ -341,12 +354,12 @@ describe("the organization switcher", () => {
     const nav = await screen.findByRole("navigation", { name: "Console" });
     expect(within(railOf(nav)).queryByRole("button", { name: "Northwind Labs" })).not.toBeInTheDocument();
     expect(within(railOf(nav)).getByRole("img", { name: "Northwind Labs" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
+    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings/account/profile");
   });
 });
 
 describe("the rail", () => {
-  it("leads to the organization, the project people were in last and the organization's settings, and marks where they are", async () => {
+  it("leads to the organization, the project people were in last and the settings, and marks where they are", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     const { router } = await renderApp(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`);
@@ -357,7 +370,7 @@ describe("the rail", () => {
     await waitFor(() => expect(area("Home")).toHaveAttribute("aria-current"));
     expect(area("Project")).toHaveAttribute("href", `/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`);
     expect(area("Project")).not.toHaveAttribute("aria-current");
-    expect(area("Organization settings")).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
+    expect(area("Settings")).toHaveAttribute("href", "/settings/account/profile");
     expect(within(rail).getByRole("link", { name: /^Documentation/ })).toHaveAttribute("href", "https://docs.kaeso.app/");
   });
 
@@ -400,9 +413,9 @@ describe("the rail", () => {
     await act(() => router.navigate({ to: "/orgs/$org/projects", params: { org: ORG } }));
     await waitFor(() => expect(area("Home")).toHaveAttribute("aria-current"));
     expect(area("Project")).toHaveAttribute("href", `/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`);
-    expect(area("Organization settings")).toHaveAttribute("href", `/settings/orgs/${ORG}/members`);
+    expect(area("Settings")).toHaveAttribute("href", `/settings/orgs/${ORG}/members`);
     await act(() => router.history.back());
-    await waitFor(() => expect(area("Organization settings")).toHaveAttribute("aria-current"));
+    await waitFor(() => expect(area("Settings")).toHaveAttribute("aria-current"));
     expect(area("Home")).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 
@@ -482,7 +495,7 @@ describe("the rail", () => {
 
 describe("what each area was left on", () => {
   const AREAS = "kaeso:areas";
-  const kept = () => JSON.parse(window.localStorage.getItem(AREAS) ?? "{}") as Record<string, Record<string, unknown>>;
+  const kept = () => JSON.parse(window.localStorage.getItem(AREAS) ?? "{}") as Record<string, unknown>;
   const rail = async () => railOf(await screen.findByRole("navigation", { name: "Console" }));
 
   it("keeps the names of the console's own pages, never an address or something opened on a page", async () => {
@@ -491,23 +504,57 @@ describe("what each area was left on", () => {
     await waitFor(() => expect(kept()[ORG]).toMatchObject({ home: "analytics" }));
     await act(() => router.navigate({ href: `/orgs/${ORG}/nonsense` }));
     await act(() => router.navigate({ href: "/settings/instance/orgs/org_acme" }));
-    await waitFor(() => expect(kept()[ORG]).toMatchObject({ home: "analytics", settings: "instance/orgs" }));
+    await waitFor(() => expect(kept()).toMatchObject({ [ORG]: { home: "analytics" }, settings: "instance/orgs" }));
     expect(window.localStorage.getItem(AREAS)).not.toContain("org_acme");
+    await act(() => router.navigate({ href: `/settings/orgs/${ORG}/webhooks` }));
+    await waitFor(() => expect(kept()).toMatchObject({ settings: "org/webhooks" }));
   });
 
   it("leads only to pages the person may open today", async () => {
     signedIn({
       session: whoAmI({ user: person({ is_instance_admin: false }), can_administer_instance: false, memberships: [membership({ rights: ["org.view"] })] }),
     });
-    window.localStorage.setItem(AREAS, JSON.stringify({ [ORG]: { home: "providers", settings: "instance/users" } }));
+    window.localStorage.setItem(AREAS, JSON.stringify({ [ORG]: { home: "providers" }, settings: "instance/users" }));
     await renderApp(`/orgs/${ORG}/projects`);
     const areas = await rail();
     await waitFor(() => expect(kept()[ORG]).toMatchObject({ home: "projects" }));
     expect(within(areas).getByRole("link", { name: "Home" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
-    expect(within(areas).getByRole("link", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
+    expect(within(areas).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings/account/profile");
   });
 
-  it.each(["5", '"x"', "[]", "null", `{"${ORG}":5}`, `{"${ORG}":{"home":5,"project":{},"settings":["a"],"projects":{"a":1}}}`])(
+  it.each([
+    ["account/agents", "/settings/account/agents"],
+    ["org/logging", `/settings/orgs/${ORG}/logging`],
+    ["instance/updates", "/settings/instance/updates"],
+    ["about/about", "/settings/about"],
+    ["org/nonsense", "/settings/account/profile"],
+    ["https://example.com", "/settings/account/profile"],
+  ])("opens Settings from the rail, the account's menu and g s where it was left: %s", async (last, href) => {
+    signedIn();
+    window.localStorage.setItem(AREAS, JSON.stringify({ settings: last }));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
+    const areas = await rail();
+    await waitFor(() => expect(within(areas).getByRole("link", { name: "Settings" })).toHaveAttribute("href", href));
+    await user.click(screen.getByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
+    expect(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Settings" })).toHaveAttribute("href", href);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await user.keyboard("gs");
+    await waitFor(() => expect(router.state.location.pathname).toBe(href));
+  });
+
+  it("opens the same page of the organization people changed to", async () => {
+    const globex = { org_id: "org_globex", org_name: "Globex" };
+    signedIn({ session: whoAmI({ memberships: [membership(), membership(globex)] }), memberships: [myMembership(), myMembership(globex)] });
+    window.localStorage.setItem(AREAS, JSON.stringify({ settings: "org/webhooks" }));
+    const { router } = await renderApp(`/orgs/${ORG}`);
+    const settings = async () => within(await rail()).getByRole("link", { name: "Settings" });
+    await waitFor(async () => expect(await settings()).toHaveAttribute("href", `/settings/orgs/${ORG}/webhooks`));
+    await act(() => router.navigate({ to: "/orgs/$org", params: { org: "org_globex" } }));
+    await waitFor(async () => expect(await settings()).toHaveAttribute("href", "/settings/orgs/org_globex/webhooks"));
+  });
+
+  it.each(["5", '"x"', "[]", "null", `{"${ORG}":5}`, `{"${ORG}":{"home":5,"project":{},"projects":{"a":1}},"settings":["a"]}`])(
     "reads %s as nothing",
     async (value) => {
       signedIn();
@@ -515,7 +562,7 @@ describe("what each area was left on", () => {
       await renderApp(`/orgs/${ORG}`);
       const areas = await rail();
       await waitFor(() => expect(kept()[ORG]).toMatchObject({ home: "" }));
-      expect(within(areas).getByRole("link", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
+      expect(within(areas).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings/account/profile");
     },
   );
 
@@ -567,7 +614,7 @@ describe("what the sidebar says needs the person", () => {
     on("GET", "orgs/:org/credentials", page([credential({ auth_error: "signed_out" })]));
     await renderApp(`/orgs/${ORG}/projects`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    expect(await within(nav).findByRole("link", { name: "Organization settings: a new version is ready" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await within(nav).findByRole("link", { name: "Settings: a new version is ready" }, { timeout: 4000 })).toBeInTheDocument();
     expect(await within(nav).findByRole("link", { name: "Providers: a provider account is signed out" })).toBeInTheDocument();
   });
 
@@ -859,14 +906,18 @@ describe("the project's name", () => {
 });
 
 describe("the account switcher", () => {
-  it("names the person and links to the account and the instance", async () => {
+  it("names the person and leads to every setting by one word", async () => {
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     const menu = await screen.findByRole("menu");
     expect(screen.getByText("owner@example.com")).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Account" })).toHaveAttribute("href", "/settings/account/profile");
-    expect(within(menu).getByRole("menuitem", { name: "Instance" })).toHaveAttribute("href", "/settings/instance/general");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Settings", "Sign out"]);
+    expect(within(menu).getByRole("menuitem", { name: "Settings" })).toHaveAttribute("href", "/settings/account/profile");
     expect(within(menu).queryByRole("menuitemradio")).not.toBeInTheDocument();
   });
 
@@ -876,7 +927,7 @@ describe("the account switcher", () => {
     try {
       signedIn();
       const { user } = await renderApp(`/orgs/${ORG}/projects`);
-      await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+      await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
       const menu = await screen.findByRole("menu");
       const items = within(menu)
         .getAllByRole("menuitem")
@@ -892,18 +943,9 @@ describe("the account switcher", () => {
   it("offers no instance switch in a browser", async () => {
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).queryByRole("menuitem", { name: "Switch" })).not.toBeInTheDocument();
-  });
-
-  it("leaves out the instance for a person who doesn't run it", async () => {
-    signedIn({ session: whoAmI({ user: { ...whoAmI().user, is_instance_admin: false } }) });
-    const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).queryByRole("menuitem", { name: "Instance" })).not.toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
   });
 
   it("creates an organization and opens it", async () => {
@@ -920,7 +962,7 @@ describe("the account switcher", () => {
     await user.click(
       await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
         name: "Northwind Labs",
-        description: "Switch or open settings",
+        description: "Switch or create an organization",
       }),
     );
     await user.click(await screen.findByRole("menuitem", { name: "Create organization" }));
@@ -941,7 +983,7 @@ describe("the account switcher", () => {
     await user.click(
       await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
         name: "Northwind Labs",
-        description: "Switch or open settings",
+        description: "Switch or create an organization",
       }),
     );
     await user.click(await screen.findByRole("menuitem", { name: "Create organization" }));
@@ -963,7 +1005,7 @@ describe("the account switcher", () => {
     await user.click(
       await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
         name: "Northwind Labs",
-        description: "Switch or open settings",
+        description: "Switch or create an organization",
       }),
     );
     await user.click(await screen.findByRole("menuitem", { name: "Create organization" }));
@@ -978,7 +1020,7 @@ describe("the account switcher", () => {
     const legal = { imprint_url: "https://example.com/imprint", privacy_url: "https://example.com/privacy" };
     signedIn({ session: whoAmI({ demo: true, legal }) });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Legal notice" })).toHaveAttribute("href", legal.imprint_url);
     expect(within(menu).getByRole("menuitem", { name: "Privacy" })).toHaveAttribute("href", legal.privacy_url);
@@ -991,7 +1033,7 @@ describe("the account switcher", () => {
   it("links the installation guide from a demo's account menu, in the console's language", async () => {
     signedIn({ session: whoAmI({ demo: true }) });
     const { user } = await renderApp(`/orgs/${ORG}/projects`, { locale: "de" });
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Konto und Abmelden" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Einstellungen und Abmelden" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Kaeso installieren" })).toHaveAttribute("href", "https://docs.kaeso.app/de/self-hosting/installation");
   });
@@ -999,7 +1041,7 @@ describe("the account switcher", () => {
   it("shows no installation guide and no demo notice on an install that isn't a demo", async () => {
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).queryByRole("menuitem", { name: "Install Kaeso" })).not.toBeInTheDocument();
     expect(screen.queryByText(/read-only demo/)).not.toBeInTheDocument();
@@ -1008,7 +1050,7 @@ describe("the account switcher", () => {
   it("links no legal pages on an install that sets none, even a demo", async () => {
     signedIn({ session: whoAmI({ demo: true }) });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
     expect(within(menu).queryByRole("menuitem", { name: /Legal notice|Privacy/ })).not.toBeInTheDocument();
@@ -1019,7 +1061,7 @@ describe("the account switcher", () => {
     const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
     signedOut();
     on("POST", "auth/logout", apiError(401, "authentication", "Sign in to continue."));
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
   });
@@ -1094,7 +1136,7 @@ describe("the account switcher", () => {
     window.localStorage.setItem("kaeso:playground-draft:proj_checkout", "Where is order 4471?");
     window.localStorage.setItem("kaeso:theme", "dark");
     const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
     expect(window.localStorage.getItem("kaeso:recent")).toBeNull();
@@ -1106,7 +1148,7 @@ describe("the account switcher", () => {
     signedIn();
     on("POST", "auth/logout", () => new Response("<!doctype html><title>Portal</title>", { status: 200, headers: { "content-type": "text/html" } }));
     const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     expect((await notifications().findAllByText("Can't reach the gateway; try again.")).length).toBeGreaterThan(0);
     expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects`);
@@ -1119,7 +1161,7 @@ describe("the account switcher", () => {
       return noContent();
     });
     const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
     expect(requests("POST", "auth/logout")).toHaveLength(1);
@@ -1130,7 +1172,7 @@ describe("the account switcher", () => {
     signedIn();
     on("POST", "auth/logout", apiError(500, "internal", "The gateway hit an error."));
     const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     expect((await screen.findAllByText("The gateway hit an error.")).length).toBeGreaterThan(0);
     expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects`);
@@ -1161,7 +1203,7 @@ describe("organization pictures in the switcher's menu", () => {
     await user.click(
       await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
         name: "Northwind Labs",
-        description: "Switch or open settings",
+        description: "Switch or create an organization",
       }),
     );
     const menu = await screen.findByRole("menu");
@@ -1176,14 +1218,13 @@ describe("the switcher for a person outside every organization", () => {
   it("shows the person's picture and offers only to create an organization", async () => {
     signedIn({ session: whoAmI({ memberships: [], user: person({ avatar_url: "/avatars/ada.webp" }) }), memberships: [] });
     const { user } = await renderApp("/");
-    const switcher = await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" });
+    const switcher = await screen.findByRole("button", { name: "Ada Okafor", description: "Settings and sign out" });
     await waitFor(() => expect(switcher.querySelector('img[src="/avatars/ada.webp"]')).not.toBeNull());
     await user.click(switcher);
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Create organization" })).toBeInTheDocument();
     expect(within(menu).queryByRole("menuitemradio")).not.toBeInTheDocument();
-    expect(within(menu).queryByRole("menuitem", { name: "Organization settings" })).not.toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Account" })).toHaveAttribute("href", "/settings/account/profile");
+    expect(within(menu).getByRole("menuitem", { name: "Settings" })).toHaveAttribute("href", "/settings/account/profile");
   });
 });
 

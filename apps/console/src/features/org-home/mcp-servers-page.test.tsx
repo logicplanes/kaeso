@@ -631,7 +631,7 @@ describe("an MCP server's sheet", () => {
     );
     const { user } = await renderApp(`${PATH}?server=mcp_x`);
     let s = await sheet("X");
-    expect(await within(s).findByText("Each person connects their own account under Account › Connections.")).toBeInTheDocument();
+    expect(await within(s).findByText("Each person connects their own account under Settings › Account › Connections.")).toBeInTheDocument();
     expect(await within(s).findByText("Tools appear once someone connects an account.")).toBeInTheDocument();
     expect(within(s).queryByRole("button", { name: "Sign in again" })).not.toBeInTheDocument();
     await user.click(await row("Docs"));

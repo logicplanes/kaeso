@@ -109,7 +109,7 @@ describe("the sidebar on every page of the console", () => {
     act(() => app.toggleSidebar());
     expect(panel()).toHaveAttribute("data-panel-hidden");
     expect(app.sendFrame()).toMatchObject({ present: true, collapsed: true });
-    expect(within(rail()).getByRole("link", { name: "Organization settings" })).toHaveAttribute("aria-current");
+    expect(within(rail()).getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current");
     act(() => app.toggleSidebar());
     expect(panel()).not.toHaveAttribute("data-panel-hidden");
     expect(app.sendFrame()).toMatchObject({ collapsed: false });

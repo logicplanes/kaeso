@@ -73,9 +73,10 @@ describe("the console's menu on a phone, as installs and people differ", () => {
     expect(await menu().findByRole("link", { name: "API keys: one of your keys expires within 7 days" })).toBeInTheDocument();
     await user.click(area(/^Settings/));
     expect(menu().getByRole("link", { name: "Updates: a new version is ready" })).toBeInTheDocument();
-    expect(document.querySelectorAll(`[data-nav-sheet] img[src="${picture}"]`).length).toBeGreaterThanOrEqual(2);
+    expect(document.querySelectorAll(`[data-nav-sheet] img[src="${picture}"]`).length).toBeGreaterThanOrEqual(1);
+    await user.click(area("Home"));
     await user.click(menu().getByRole("button", { name: "Northwind Labs" }));
-    expect(document.querySelectorAll(`[data-nav-sheet] img[src="${picture}"]`).length).toBeGreaterThanOrEqual(3);
+    expect(document.querySelectorAll(`[data-nav-sheet] img[src="${picture}"]`).length).toBeGreaterThanOrEqual(2);
   }, 15_000);
 
   it("says which providers have no access where there is no project to look at", async () => {

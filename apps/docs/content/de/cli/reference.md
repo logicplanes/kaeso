@@ -421,7 +421,7 @@ Eine Anmeldung des Befehls ist ein Agent Ihres Kontos, und eine Instanz lehnt Ag
 - Single Sign-on und erlaubte Netze einer Organisation.
 - Das SCIM-Token.
 - Das Ernennen von Instanz-Admins und das Löschen von Benutzern der Instanz.
-- Das Hinzufügen, Ändern, Testen und Löschen von Webhooks und das Ersetzen ihres Signaturgeheimnisses, unter **Organisationseinstellungen** › **Webhooks**.
+- Das Hinzufügen, Ändern, Testen und Löschen von Webhooks und das Ersetzen ihres Signaturgeheimnisses, unter **Einstellungen** › Ihre Organisation › **Webhooks**.
 - Das Hinzufügen eines Anbieter-Schlüssels, der sich als die eigene AWS-Identität des Gateways anmeldet, und das Ersetzen seines Geheimnisses, unter **Anbieter**.
 - Das Vergeben der Organisationsrolle Admin und das Ändern von Mitgliedern, Dienstkonten oder Rollen mit einem Recht, das kein Agent bekommt, etwa `tools.use` der eingebauten Projektrollen ([Rechte](../concepts/rights.md#nie-für-agenten)).
 

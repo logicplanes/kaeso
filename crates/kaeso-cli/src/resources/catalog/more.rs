@@ -187,9 +187,9 @@ pub fn webhook() -> Group {
         cmd.in_console(
             "settings/orgs/{org}/webhooks",
             t(
-                "Organization settings › Webhooks",
-                "Organisationseinstellungen › Webhooks",
-                "组织设置 › Webhook",
+                "Settings › your organization › Webhooks",
+                "Einstellungen › Ihre Organisation › Webhooks",
+                "设置 › 您的组织 › Webhook",
             ),
         )
     };

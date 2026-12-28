@@ -5,51 +5,49 @@ import { readStoredJson, writeStored } from "~/storage";
 import type { LeftPages } from "./app-sidebar";
 import { AREAS_KEY, placeOf } from "./areas";
 import { ORG_AREA_PAGES, PROJECT_PAGES, orgPath, projectPath } from "./pages";
-import { INSTANCE_PAGES, ORG_SETTINGS_PAGES } from "./settings-pages";
+import { FIRST_SETTINGS, lastSettings, settingsPageAt, useSettingsGroups, type SettingsGroup } from "./settings-groups";
 
-const INSTANCE = "instance/";
-
-// Names of the console's own pages, a project's behind its id, never addresses. What the browser hands back may be anything, so it only counts where it
-// names a page that exists and that the person may open today.
-type Stored = Record<string, Partial<Record<"home" | "project" | "settings", unknown>> | null> | null;
+// Names of the console's own pages, a project's behind its id, never addresses: an organization's two areas under its id, the
+// settings once for all of them. What the browser hands back may be anything, so it only counts where it names a page that
+// exists and that the person may open today.
+type Stored = Record<string, Partial<Record<"home" | "project", unknown>> | string | null> | null;
 
 const stored = () => readStoredJson(AREAS_KEY) as Stored;
+const storedOf = (org: string) => {
+  const own = stored()?.[org];
+  return own && typeof own === "object" ? own : undefined;
+};
 
-function pageOf(pathname: string): { area: "home" | "project" | "settings"; page: string } | undefined {
-  const { area, org, project } = placeOf(pathname);
-  const [, , first, second = "", third = "", fifth = ""] = pathname.split("/");
-  if (area === "home" && org && ORG_AREA_PAGES.some((p) => p.path === second)) return { area, page: second };
-  if (area === "project" && PROJECT_PAGES.some((p) => p.path === fifth)) return { area, page: `${project}/${fifth}` };
-  if (area !== "settings") return undefined;
-  if (first === "instance") return INSTANCE_PAGES.some((p) => p.path === second) ? { area, page: INSTANCE + second } : undefined;
-  return ORG_SETTINGS_PAGES.some((p) => p.path === third) ? { area, page: third } : undefined;
-}
-
-function leave(org: string, pathname: string): void {
-  const at = pageOf(pathname);
-  if (!at) return;
-  const next = { ...stored()?.[org], [at.area]: at.page };
-  writeStored(AREAS_KEY, JSON.stringify({ ...stored(), [org]: next }));
+function leave(org: string | undefined, project: string | undefined, groups: SettingsGroup[], pathname: string): void {
+  const at = placeOf(pathname);
+  const [, , , second = "", , fifth = ""] = pathname.split("/");
+  const keep = (next: NonNullable<Stored>) => writeStored(AREAS_KEY, JSON.stringify({ ...stored(), ...next }));
+  if (at.area === "settings") {
+    const page = settingsPageAt(groups, pathname);
+    if (page) keep({ settings: page });
+  } else if (org && at.area === "project") {
+    // Of a project that is gone nothing is kept.
+    if (at.project === project && PROJECT_PAGES.some((p) => p.path === fifth)) keep({ [org]: { ...storedOf(org), project: `${at.project}/${fifth}` } });
+  } else if (org && at.org && ORG_AREA_PAGES.some((p) => p.path === second)) keep({ [org]: { ...storedOf(org), home: second } });
 }
 
 /** Keeps the page as the last one of its area, and says where each area was left, for the pages that may still be opened. */
-export function useLeftPages(org: string, project: string | undefined, pathname: string, onLeft: (left: LeftPages) => void): void {
+export function useLeftPages(org: string | undefined, project: string | undefined, pathname: string, onLeft: (left: LeftPages) => void): void {
   const session = useSession();
-  const rights = useOrgRights(org);
+  const rights = useOrgRights(org ?? "");
+  const groups = useSettingsGroups(org);
   // Read, never asked for: until they are known, the page itself says when it may no longer be opened.
-  const may = useQuery({ ...projectRightsQuery(session, org, project ?? ""), enabled: false }).data?.rights;
-  const admin = session.user.is_instance_admin;
+  const may = useQuery({ ...projectRightsQuery(session, org ?? "", project ?? ""), enabled: false }).data?.rights;
   useEffect(() => {
-    leave(org, pathname);
-    const own = stored()?.[org];
+    leave(org, project, groups, pathname);
+    const own = org ? storedOf(org) : undefined;
     const home = ORG_AREA_PAGES.find((p) => p.path === own?.home && rights.has(p.right));
     const page = PROJECT_PAGES.find((p) => `${project}/${p.path}` === own?.project && (!may || may.has(p.right)));
-    const settings = ORG_SETTINGS_PAGES.find((p) => p.path === own?.settings && (!p.right || rights.has(p.right)));
-    const instance = admin ? INSTANCE_PAGES.find((p) => INSTANCE + p.path === own?.settings) : undefined;
+    const settings = lastSettings(groups, pathname);
     onLeft({
-      ...(home?.path ? { home: `${orgPath(org)}/${home.path}` } : {}),
-      ...(project && page?.path ? { project: `${projectPath(org, project)}/${page.path}` } : {}),
-      ...(settings ? { settings: `/settings/orgs/${org}/${settings.path}` } : instance ? { settings: `/settings/instance/${instance.path}` } : {}),
+      ...(org && home?.path ? { home: `${orgPath(org)}/${home.path}` } : {}),
+      ...(org && project && page?.path ? { project: `${projectPath(org, project)}/${page.path}` } : {}),
+      ...(settings !== FIRST_SETTINGS ? { settings } : {}),
     });
-  }, [org, project, pathname, rights, may, admin, onLeft]);
+  }, [org, project, pathname, rights, may, groups, onLeft]);
 }

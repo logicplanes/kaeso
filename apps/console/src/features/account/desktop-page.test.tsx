@@ -72,7 +72,7 @@ describe("desktop in the Kaeso app for Mac", () => {
     signedIn();
     await renderApp(PATH);
     await screen.findByRole("heading", { name: "Desktop", level: 1 });
-    const links = within(settingsNav())
+    const links = within(within(settingsNav()).getByRole("group", { name: "Account" }))
       .getAllByRole("link")
       .map((l) => l.getAttribute("href"));
     expect(links.indexOf("/settings/account/desktop")).toBe(links.indexOf("/settings/account/appearance") + 1);

@@ -23,7 +23,7 @@ KAESO_SMTP_FROM="Kaeso <kaeso@example.com>"
 
 ## Test-E-Mail senden
 
-1. Öffnen Sie in der Konsole **Instanz** › **System**. Der Abschnitt **E-Mail** zeigt den Transport, den SMTP-Host und den Absender.
+1. Öffnen Sie in der Konsole **Einstellungen** › **Instanz** › **System**. Der Abschnitt **E-Mail** zeigt den Transport, den SMTP-Host und den Absender.
 2. Wählen Sie **Test-E-Mail senden**. Sie geht an Sie oder an die Adresse, die Sie eingeben.
 3. Scheitert sie oder kommt sie nicht an, lesen Sie die Antwort des SMTP-Servers im Protokoll des Gateways mit `docker compose logs gateway`.
 
@@ -75,9 +75,9 @@ Wer einen Link hat, tritt als diese Person bei oder meldet sich als sie an; schi
 | Budgetwarnung | Ein Budget eine seiner Warnschwellen erreicht |
 | Benachrichtigungen | Etwas passiert, wofür eine Person verantwortlich ist, etwa ein Mitglied tritt bei, ein Anbieter-Schlüssel wird immer wieder abgelehnt oder eine neue Version von Kaeso erscheint ([die E-Mails und wer sie erhält](../console/account.md#e-mails-wählen)) |
 | Tägliche Zusammenfassung | Um 8:31 Uhr in der Zeitzone der Installation, wenn Benachrichtigungen auf sie warten |
-| Test | Ein Instanz-Admin unter **Instanz** › **System** eine Test-E-Mail sendet |
+| Test | Ein Instanz-Admin unter **Einstellungen** › **Instanz** › **System** eine Test-E-Mail sendet |
 
-Sicherheits- und Organisationshinweise werden immer gesendet. Für jede andere Benachrichtigung wählt jede Person unter **Konto** › **Benachrichtigungen** sofort, täglich oder aus. Kaeso sendet zum selben Thema höchstens eine E-Mail pro Tag und höchstens 20 sofort pro Stunde; der Rest wartet auf die Zusammenfassung. Jede Benachrichtigung nennt das Recht, wegen dessen die Person sie erhält, und verlinkt ihre Einstellungen. Alle außer Sicherheits-E-Mails tragen einen Ein-Klick-Abmeldelink, auch im Header `List-Unsubscribe` (RFC 8058).
+Sicherheits- und Organisationshinweise werden immer gesendet. Für jede andere Benachrichtigung wählt jede Person unter **Einstellungen** › **Konto** › **Benachrichtigungen** sofort, täglich oder aus. Kaeso sendet zum selben Thema höchstens eine E-Mail pro Tag und höchstens 20 sofort pro Stunde; der Rest wartet auf die Zusammenfassung. Jede Benachrichtigung nennt das Recht, wegen dessen die Person sie erhält, und verlinkt ihre Einstellungen. Alle außer Sicherheits-E-Mails tragen einen Ein-Klick-Abmeldelink, auch im Header `List-Unsubscribe` (RFC 8058).
 
 Jede E-Mail hat einen HTML- und einen Textteil, hell und dunkel. Ihre Bilder sind in die E-Mail eingebettet, sodass sie nichts von Ihrer Installation lädt und keine Tracking-Pixel enthält. Ankündigungen wie eine Einladung, eine neue Version, die Wochenübersicht und der monatliche Kostenbericht beginnen mit einem Titelbild aus der Release-Grafik von Kaeso; Warnungen und Sicherheits-E-Mails bleiben kurz. Die E-Mail zu einer neuen Version führt ihre ersten Änderungen auf und sagt, ob sie sich im Update-Fenster selbst installiert, über die Update-Seite oder von Hand.
 
@@ -87,7 +87,7 @@ Jede E-Mail gibt es auf Englisch, Deutsch und vereinfachtem Chinesisch. Kaeso w�
 
 | Empfänger | Sprache |
 | --- | --- |
-| Eine Person mit Konto | Ihre Wahl unter **Konto** › **Darstellung**. Bei Automatisch die Sprache des Browsers, der die E-Mail ausgelöst hat, sonst Englisch |
+| Eine Person mit Konto | Ihre Wahl unter **Einstellungen** › **Konto** › **Darstellung**. Bei Automatisch die Sprache des Browsers, der die E-Mail ausgelöst hat, sonst Englisch |
 | Jemand ohne Konto, für eine Einladung oder einen Registrierungslink | Die Sprache der Person, die eingeladen oder angefragt hat, sonst Englisch |
 | Empfänger von Ablaufwarnungen, Budgetwarnungen und Löschhinweisen | Die Wahl jedes Empfängers, sonst Englisch |
 

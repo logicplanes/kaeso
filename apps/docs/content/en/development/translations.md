@@ -147,7 +147,7 @@ When a product Kaeso works with takes a new name, every word people read uses th
 
 ### Which language
 
-- A person chooses under **Account** › **Appearance** › **Language**: Automatic, English, Deutsch or 简体中文. The choice is stored on their account (`PATCH me` with `locale`, read from `auth/session`), so it follows them to every browser.
+- A person chooses under **Settings** › **Account** › **Appearance** › **Language**: Automatic, English, Deutsch or 简体中文. The choice is stored on their account (`PATCH me` with `locale`, read from `auth/session`), so it follows them to every browser.
 - **Automatic**, the default, takes the first of the browser's languages the console has (`navigator.languages`; `de-AT` is German, any Chinese is Simplified Chinese), falls back to English, and follows the browser when its language changes.
 - The browser keeps a copy of the choice (`kaeso:locale`), so the first paint, sign-in included, is already in that language. In a browser that has none yet, the first page after sign-in waits for the account's language. English loads nothing more. German and Chinese load the console's first texts and the library's catalog before the first paint, and each page's own texts with the page ([catalogs by route](#catalogs-by-route)).
 - When the session reports a choice made in another browser, `src/i18n/sync.tsx` switches to it. Switching draws the console again in the new language; the page, its data and its place stay.

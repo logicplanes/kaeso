@@ -4,7 +4,7 @@ description: Schützen Sie Ihr Konto, melden Sie andere Browser ab und wählen S
 order: 24
 ---
 
-Ihr Konto finden Sie unter **Konto** im Menü Ihres Bildes, unten in der Seitenleiste, oder auf einem Smartphone unten im Menü. Es hat diese Seiten:
+Ihr Konto steht in den **Einstellungen** an erster Stelle, unter **Konto**: Öffnen Sie die **Einstellungen** in der Seitenleiste oder im Menü Ihres Bildes, auf einem Smartphone im Menü. Es hat diese Seiten:
 
 | Seite | Inhalt |
 | --- | --- |
@@ -104,7 +104,7 @@ Eine Anmeldung über den Anbieter einer Organisation, die Ihr Konto nicht verwal
 
 Verlangt die Organisation, die Ihr Konto verwaltet, Single Sign-on, melden Sie sich nur über ihren Anbieter an, und er bestätigt auch kürzliche Anmeldungen ([verwaltete Konten](../self-hosting/single-sign-on-accounts.md#verwaltete-konten)).
 
-Ohne Passwort wählen Sie **Link per E-Mail senden** unter **Konto** › **Sicherheit** oder **Passwort vergessen?** auf der Anmeldeseite und legen eines über die E-Mail fest. Denselben Link bietet die Konsole an, wenn eine Aktion eine weitere Anmeldung verlangt und nichts anderes funktioniert.
+Ohne Passwort wählen Sie **Link per E-Mail senden** unter **Einstellungen** › **Konto** › **Sicherheit** oder **Passwort vergessen?** auf der Anmeldeseite und legen eines über die E-Mail fest. Denselben Link bietet die Konsole an, wenn eine Aktion eine weitere Anmeldung verlangt und nichts anderes funktioniert.
 
 ## E-Mails wählen
 
@@ -150,7 +150,7 @@ Die Wochenübersicht und der monatliche Kostenbericht gehen nach ihrem eigenen Z
 
 Die [Webhooks](webhooks.md) einer Organisation bekommen ihre Benachrichtigungen ebenfalls, was immer hier jemand wählt.
 
-Sendet die Installation keine E-Mails, sagt die Seite das und bietet keine Auswahl. Ob E-Mails ankommen, prüft ein Instanz-Admin mit einer Test-E-Mail unter **Instanz** › **System** ([Test-E-Mail senden](../self-hosting/email.md#test-e-mail-senden)).
+Sendet die Installation keine E-Mails, sagt die Seite das und bietet keine Auswahl. Ob E-Mails ankommen, prüft ein Instanz-Admin mit einer Test-E-Mail unter **Einstellungen** › **Instanz** › **System** ([Test-E-Mail senden](../self-hosting/email.md#test-e-mail-senden)).
 
 Um alle E-Mails zu einer Organisation außer Sicherheits-E-Mails zu stoppen, schalten Sie unter **Mitgliedschaften** für sie **Mir E-Mails zu dieser Organisation senden** aus. Solange die Organisation zur Löschung vorgemerkt ist, bleibt der Schalter, wie er ist, und er verlangt eine Anmeldung, die die Anforderungen der Organisation erfüllt.
 

@@ -9,7 +9,7 @@ Choose what a project's request logs keep and for how long, keep the media insid
 
 ## Retention
 
-Each organization chooses what it keeps, and for how long, under **Organization settings** › **Logging**:
+Each organization chooses what it keeps, and for how long, under **Settings** › your organization › **Logging**:
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ A project can turn content logging off for itself in its **Settings**, with the 
 
 By default, request logs keep no media. An image, an audio clip, a video or a file inside a request or a reply is logged as its media type, its size and, for an image, its dimensions. The tabs show it as a line such as **Image (PNG, 1,024 × 768, 1.2 MB), not kept**. Media in a tool call's arguments or answer is logged the same way. Inside longer text, such as Markdown or a tool's answer, a `data:` URL gives way to a note like `[kaeso_media: image/png, 1258291 bytes, not_kept]`. A request body that isn't JSON, or is nested more than 128 levels deep, is logged as one file. Base64 counts as a file even when it is wrapped into lines or not quite valid.
 
-Turn on **Keep media** to keep these files with the content: under **Organization settings** › **Logging** for the organization, and in a project's **Settings** for the project. Both must be on, and content logging too. Kaeso then keeps what apps send inline or upload, and the images and speech that models return.
+Turn on **Keep media** to keep these files with the content: under **Settings** › your organization › **Logging** for the organization, and in a project's **Settings** for the project. Both must be on, and content logging too. Kaeso then keeps what apps send inline or upload, and the images and speech that models return.
 
 A request keeps at most 10 MiB of media, counted in the order the files appear across the request and its reply. A file that no longer fits shows as **too large to keep**. A streamed image or speech reply is logged the same way as one that arrives whole. Kaeso never keeps the video a video model makes, which the app fetches in a later request, or the audio of a realtime session.
 

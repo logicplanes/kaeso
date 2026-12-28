@@ -13,7 +13,7 @@ When an organization connects its identity provider, Kaeso decides at every sign
 - Over OpenID Connect, only addresses the provider marks as verified with `email_verified`. For a provider that never sends the claim, a connection can turn off **Require verified addresses**; an address marked unverified is still refused.
 - Someone new to Kaeso joins the organization with an invitation to their address, or with the connection's role for people without one. Without either, they get no access. Kaeso creates their account even where the [account creation setting](../console/instance-administration.md#change-install-settings) allows no sign-ups, because the organization's provider vouches for them.
 - Kaeso links each account to its identity at the provider: the issuer and subject, or over SAML the entity id and name id. Later sign-ins follow that link, not the email address.
-- An existing account signs in through single sign-on only where it is a member, and only once its owner links it. The owner links it from **Account** › **Security** after signing in another way ([link single sign-on](../console/account.md#link-single-sign-on)). To accept an invitation, the account signs in another way first.
+- An existing account signs in through single sign-on only where it is a member, and only once its owner links it. The owner links it from **Settings** › **Account** › **Security** after signing in another way ([link single sign-on](../console/account.md#link-single-sign-on)). To accept an invitation, the account signs in another way first.
 - An address at another domain, such as a public mail provider's, can't sign in through the organization's provider, not even with an invitation.
 
 What a sign-in through a provider opens depends on whether its organization manages the account ([managed accounts](#managed-accounts)).
@@ -39,7 +39,7 @@ When a sign-in through the provider brings another address at one of the organiz
 
 Kaeso never takes an address that another account holds, and the provider of an organization that doesn't manage the account never changes it.
 
-**Account** › **Profile** shows **Managed by** and the organization's name, and an organization's **Members** page marks guests ([after signing in through single sign-on](../console/account.md#after-signing-in-through-single-sign-on)).
+**Settings** › **Account** › **Profile** shows **Managed by** and the organization's name, and an organization's **Members** page marks guests ([after signing in through single sign-on](../console/account.md#after-signing-in-through-single-sign-on)).
 
 The organization's identity provider can also add and remove the accounts it manages through SCIM, so a leaver's membership and keys end when the provider deactivates them. SCIM never touches a guest ([SCIM provisioning](../api/scim.md)).
 
@@ -55,7 +55,7 @@ Guests keep their own sign-in and open the organization with it, under its two-f
 
 ### Instance admins
 
-No organization's identity provider administers the instance by default, so an organization's provider admin can't make themselves the instance's admin. To let one, choose the organization under **Instance** › **General** › **Single sign-on for instance admins** ([change install settings](../console/instance-administration.md#change-install-settings)). An instance admin's sign-in through that organization's provider then administers the instance, while the organization manages their account.
+No organization's identity provider administers the instance by default, so an organization's provider admin can't make themselves the instance's admin. To let one, choose the organization under **Settings** › **Instance** › **General** › **Single sign-on for instance admins** ([change install settings](../console/instance-administration.md#change-install-settings)). An instance admin's sign-in through that organization's provider then administers the instance, while the organization manages their account.
 
 Choosing it needs an instance admin's recent sign-in with a password or a sign-in link, never one through single sign-on. The instance's audit log records the choice as `instance.admin_sso_update`. You can choose only an organization with a connection. If it later loses its connection, the setting has no effect, and **General** says so.
 

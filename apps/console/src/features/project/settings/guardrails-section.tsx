@@ -6,7 +6,7 @@ import { api, data } from "~/api/client";
 import type { GuardrailView, ProjectGuardrailView } from "~/api/generated/types";
 import { guardrailsKey, guardrailsQuery, projectGuardrailsKey, projectGuardrailsQuery } from "~/api/queries/guardrails";
 import { useApiMutation } from "~/auth/mutation";
-import { useOrgRights } from "~/auth/session";
+import { useMembership, useOrgRights } from "~/auth/session";
 import { phaseWords } from "~/features/org/guardrails-page";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -82,6 +82,7 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
 
 function ChooseDialog({ org, project, current, onClose }: { org: string; project: string; current: ProjectGuardrailView[]; onClose: () => void }) {
   const all = useQuery(guardrailsQuery(org));
+  const membership = useMembership(org);
   const [chosen, setChosen] = useState<string[]>(current.map((g) => g.id));
   const unsaved = useEdited([chosen]);
   const list = all.data ?? [];
@@ -126,7 +127,9 @@ function ChooseDialog({ org, project, current, onClose }: { org: string; project
         <Empty
           size="compact"
           title={t("org.guardrails.none", "No guardrails yet")}
-          description={t("project.guardrails.addFirst", "Add one under Organization settings › Guardrails first.")}
+          description={t("project.guardrails.addFirst", "Add one under Settings › {org} › Guardrails first.", {
+            org: membership?.org_name ?? t("common.organization", "Organization"),
+          })}
         />
       ) : (
         <div className="flex flex-col">

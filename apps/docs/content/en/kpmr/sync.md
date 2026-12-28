@@ -45,7 +45,7 @@ KAESO_KPMR_INTERVAL (kpmr.interval) is 1m, and it must be `auto` or at least 5m:
 
 ## Sync now
 
-To fetch the catalogue at once, such as after KPMR fixed a price, choose **Sync now** on the **Model data** card under **Instance** › **System** ([instance administration](../console/instance-administration.md#check-the-system)), or run this on the server:
+To fetch the catalogue at once, such as after KPMR fixed a price, choose **Sync now** on the **Model data** card under **Settings** › **Instance** › **System** ([instance administration](../console/instance-administration.md#check-the-system)), or run this on the server:
 
 ```bash
 docker compose exec gateway kaeso-instance kpmr sync
@@ -69,7 +69,7 @@ When the gateway applies a new catalogue:
 - **Price changes and models no longer listed** go into the instance [audit log](../console/instance-administration.md#read-the-audit-log), and a price change also into the [audit log](../console/organizations-and-projects.md#read-the-audit-log) of each organization whose project pays the new price. A project keeps a model that KPMR stops listing, with its last known values.
 - **A model entry it can't read** keeps the values the gateway had for it, and the gateway logs a warning that names it. Projects keep the model listed, and no webhook says it is gone. A model it can't read and never held stays out. The rest of the catalogue still applies.
 
-If an attempt fails, the data in use stays, and **Instance** › **System** shows the error under **Model data**, with the status and KPMR's reason. To hear about a sync that keeps failing, alert on `kaeso_kpmr_last_attempt_failed` ([monitoring](../self-hosting/monitoring.md#metrics)).
+If an attempt fails, the data in use stays, and **Settings** › **Instance** › **System** shows the error under **Model data**, with the status and KPMR's reason. To hear about a sync that keeps failing, alert on `kaeso_kpmr_last_attempt_failed` ([monitoring](../self-hosting/monitoring.md#metrics)).
 
 ## Signatures and trusted keys
 

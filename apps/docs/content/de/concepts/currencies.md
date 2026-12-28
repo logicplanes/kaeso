@@ -17,7 +17,7 @@ flowchart LR
 
 ## Die Währung der Organisation wählen
 
-Unter **Organisationseinstellungen** › **Allgemein** listet **Währung** US-Dollar und jede Währung, für die die Installation einen Kurs hat, jeweils mit ihrem Namen. Sie zu ändern braucht **Organisation bearbeiten** und landet im Audit-Log; alle Mitglieder sehen die neue Währung sofort. Eine Installation ohne Kurse bietet nur US-Dollar an und sagt, warum.
+Unter **Einstellungen** › Ihre Organisation › **Allgemein** listet **Währung** US-Dollar und jede Währung, für die die Installation einen Kurs hat, jeweils mit ihrem Namen. Sie zu ändern braucht **Organisation bearbeiten** und landet im Audit-Log; alle Mitglieder sehen die neue Währung sofort. Eine Installation ohne Kurse bietet nur US-Dollar an und sagt, warum.
 
 ## Woher die Kurse kommen
 

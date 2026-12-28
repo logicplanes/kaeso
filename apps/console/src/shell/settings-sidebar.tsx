@@ -1,71 +1,53 @@
-import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { AppSidebar, AppSidebarFilter, Badge } from "@logicplanes/kaeso-ui";
 import { updatesQuery } from "~/api/queries/instance";
 import { prefetchSettingsLink } from "~/api/queries/settings-prefetch";
 import { waitsForAdmin } from "~/features/instance/update-status";
-import { useMemberships, useOrgRights, useSession } from "~/auth/session";
+import { useMemberships, useSession } from "~/auth/session";
 import { t } from "~/i18n";
-import type { Area } from "./areas";
 import { readLast } from "./last";
-import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages, type SettingsPage } from "./settings-pages";
+import { isUnder, lastSettings, settingsPath, useSettingsGroups, type SettingsGroup } from "./settings-groups";
+import type { SettingsPage } from "./settings-pages";
 import { useShellParams } from "./params";
 
-interface Group {
-  area: Area;
-  base: string;
-  /** Whose pages these are: a heading, or the panel's title over the first ones. */
-  owner: string | undefined;
-  label?: string;
-  pages: SettingsPage[];
-}
+/** Every word stands in the page's name or its owner's, so "instance updates" finds the one and "instance" all of them; Chinese writes both as one word. */
+const matches = (query: string[], group: SettingsGroup, page: SettingsPage) => {
+  const [name, owner] = [page.label(), group.owner ?? ""];
+  const own = `${name} ${owner} ${owner}${name}`.toLowerCase();
+  return query.every((word) => own.includes(word));
+};
 
-// What people open most in an organization's settings, above the rest.
-const FIRST = new Set(["members", "limits", "audit-log"]);
-
-/** The settings of the organization and the instance, or the person's account. A search finds a page in all of them. */
-export function SettingsPanel({ area }: { area: Area }) {
+/** The person's settings, the organization's and the instance's in one list. */
+export function SettingsPanel() {
   const params = useShellParams();
   const session = useSession();
   const memberships = useMemberships();
-  const org = params.org ?? readLast()?.org ?? memberships[0]?.org_id ?? "";
-  const orgRights = useOrgRights(org);
+  const all = useSettingsGroups(params.org ?? readLast()?.org ?? memberships[0]?.org_id);
   const [query, setQuery] = useState("");
   const pathname = useLocation({ select: (l) => l.pathname });
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = list.current;
+    // Shown while the pointer rests on Settings, it stands already where the press will lead.
+    const row = el?.querySelector("[aria-current=page]") ? undefined : el?.querySelector(`a[href="${lastSettings(all, pathname)}"]`);
+    if (!el || !row) return;
+    const [box, own] = [el.getBoundingClientRect(), row.getBoundingClientRect()];
+    if (own.bottom + own.height > box.bottom) el.scrollTop = own.top - box.top - (box.height - own.height) / 2;
+    // Only as it is brought up: from then on it is the person's to scroll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const updates = useQuery({ ...updatesQuery, enabled: session.can_administer_instance });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const words = query.trim().toLowerCase();
-  const orgName = org ? (session.memberships.find((m) => m.org_id === org)?.org_name ?? t("common.organization", "Organization")) : undefined;
-  const orgPages = org ? ORG_SETTINGS_PAGES.filter((p) => !p.right || orgRights.has(p.right)) : [];
-  const orgBase = `/settings/orgs/${org}`;
-  const instance = t("shell.instance", "Instance");
-  const account = t("shell.account", "Account");
-  // A search lists each owner's pages once, under one heading.
-  const all: Group[] = [
-    ...(words
-      ? [{ area: "settings" as const, base: orgBase, owner: orgName, pages: orgPages }]
-      : [
-          { area: "settings" as const, base: orgBase, owner: orgName, pages: orgPages.filter((p) => FIRST.has(p.id)) },
-          {
-            area: "settings" as const,
-            base: orgBase,
-            owner: orgName,
-            label: t("common.settings", "Settings"),
-            pages: orgPages.filter((p) => !FIRST.has(p.id)),
-          },
-        ]),
-    { area: "settings", base: "/settings/instance", owner: instance, label: instance, pages: session.user.is_instance_admin ? INSTANCE_PAGES : [] },
-    { area: "account", base: "/settings/account", owner: account, pages: accountPages() },
-    { area: "account", base: "/settings", owner: undefined, pages: ABOUT_PAGES },
-  ];
-  const title = area === "account" ? account : orgPages.length ? orgName : instance;
-  const groups = all
-    .filter((g) => words || g.area === area)
-    .map((g) => ({ ...g, pages: g.pages.filter((p) => p.label().toLowerCase().includes(words)) }))
-    .filter((g) => g.pages.length);
-  const first = groups[0]?.pages[0] && `${groups[0].base}/${groups[0].pages[0].path}`;
+  const groups = all.map((g) => ({ ...g, pages: g.pages.filter((p) => matches(words.split(/\s+/), g, p)) })).filter((g) => g.pages.length);
+  const open = () => {
+    const found = groups.flatMap((g) => g.pages.map((p) => ({ href: settingsPath(g, p), name: p.label().toLowerCase() })));
+    const best = found.find((f) => f.name === words) ?? found[0];
+    if (words && best) void navigate({ href: best.href });
+  };
   const trailing = (p: SettingsPage): ReactNode =>
     p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
   const prefetch = (e: SyntheticEvent) => {
@@ -74,28 +56,28 @@ export function SettingsPanel({ area }: { area: Area }) {
   };
   return (
     <>
-      <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{title}</AppSidebar.Title>
+      <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{t("common.settings", "Settings")}</AppSidebar.Title>
       <AppSidebarFilter
         label={t("shell.searchSettings", "Search settings")}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onClear={() => setQuery("")}
-        onKeyDown={(e) => e.key === "Enter" && words && first && void navigate({ href: first })}
+        onKeyDown={(e) => e.key === "Enter" && open()}
       />
-      <AppSidebar.Content onPointerOver={prefetch} onFocus={prefetch}>
+      <AppSidebar.Content ref={list} onPointerOver={prefetch} onFocus={prefetch}>
         {groups.map((g) => (
-          <AppSidebar.Section key={`${g.base} ${g.label ?? ""}`} label={words ? g.owner : g.label === title ? undefined : g.label}>
+          <AppSidebar.Section key={g.id} label={g.owner}>
             {g.pages.map((p) => {
-              const href = `${g.base}/${p.path}`;
+              const href = settingsPath(g, p);
               return (
-                <AppSidebar.Item key={p.id} icon={p.icon} href={href} active={pathname === href || pathname.startsWith(`${href}/`)} trailing={trailing(p)}>
+                <AppSidebar.Item key={p.id} icon={p.icon} href={href} active={isUnder(pathname, href)} trailing={trailing(p)}>
                   {p.label()}
                 </AppSidebar.Item>
               );
             })}
           </AppSidebar.Section>
         ))}
-        {words && !groups.length && (
+        {!groups.length && (
           <AppSidebar.Section>
             <AppSidebar.Note>{t("shell.noSettingsMatch", "No settings match")}</AppSidebar.Note>
           </AppSidebar.Section>

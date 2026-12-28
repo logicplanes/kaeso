@@ -320,13 +320,28 @@ LazyMenu.displayName = "SidebarMenu";
 /** A page's row, in both sidebars: its icon and the headings over it share one column. */
 export const SIDEBAR_ROW = "flex h-30 min-w-0 items-center gap-8 rounded-sidebar px-8 text-start text-body transition-control focus-ring-inset coarse:h-36";
 
-/** A page opened by its address, a link in a text or a search may have its row outside the list's view. */
+/**
+ * A page opened by its address, a link in a text or a search may have its row outside the list's view: it is brought there before
+ * the list is seen. A row that is pressed stays where it is, also one the list's edge cuts.
+ */
 export function useShowsCurrent(row: React.RefObject<HTMLElement | null>, active: boolean) {
+  const pressed = useRef(false);
   useEffect(() => {
+    const el = row.current;
+    const press = () => void (pressed.current = true);
+    el?.addEventListener("click", press);
+    return () => el?.removeEventListener("click", press);
+  }, [row]);
+  useLayoutEffect(() => {
+    const own = pressed.current;
+    pressed.current = false;
     const list = active && row.current?.closest<HTMLElement>("[data-sidebar-list]");
     if (!list || !row.current) return;
-    const [box, own] = [list.getBoundingClientRect(), row.current.getBoundingClientRect()];
-    if (own.top < box.top || own.bottom > box.bottom) list.scrollTop += own.top - box.top - (box.height - own.height) / 2;
+    const [box, at] = [list.getBoundingClientRect(), row.current.getBoundingClientRect()];
+    // The last row's room fades where the list goes on.
+    const whole = at.top >= box.top && at.bottom + at.height <= box.bottom;
+    const seen = at.bottom > box.top && at.top < box.bottom;
+    if (!whole && !(own && seen)) list.scrollTop += at.top - box.top - (box.height - at.height) / 2;
   }, [row, active]);
 }
 

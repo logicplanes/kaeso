@@ -4,7 +4,7 @@ description: What Send feedback sends, how the gateway signs it, what update.kae
 order: 20
 ---
 
-Everyone signed in to the console can tell Kaeso's maintainers about a problem or an idea: **Send feedback** in the account menu, under your name. The console hands the message to your gateway, and the gateway forwards it to `update.kaeso.app`. Nothing goes out until the person presses **Send feedback**, and the dialog shows them the exact text first.
+Everyone signed in to the console can tell Kaeso's maintainers about a problem or an idea: **Send feedback** in the account menu, under your name, or on a phone at the end of **Settings**. The console hands the message to your gateway, and the gateway forwards it to `update.kaeso.app`. Nothing goes out until the person presses **Send feedback**, and the dialog shows them the exact text first.
 
 ## What a feedback holds
 
@@ -86,7 +86,7 @@ Kaeso is open source, so nobody can prove a request comes from an unchanged gate
 
 Any of these hides **Send feedback** for everyone:
 
-- **In the console:** an instance admin turns off **Let people send feedback** under **Instance** › **Updates** › **Feedback from the console**. The instance audit log records the change.
+- **In the console:** an instance admin turns off **Let people send feedback** under **Settings** › **Instance** › **Updates** › **Feedback from the console**. The instance audit log records the change.
 - **In the configuration:** set `KAESO_FEEDBACK=off` in `.env`, or `feedback = false` in the TOML file ([configuration](configuration.md#updates)), then restart the gateway. It overrides the console.
 - **Without release checks:** with `KAESO_UPDATES_CHECK=false` the gateway talks to no release server, so feedback is off too.
 - **With a mirror:** when `KAESO_UPDATES_RELEASES_URL` points at your own mirror, feedback goes to that mirror's `/v1/feedback` instead. With GitHub's API there, it is off.
@@ -100,7 +100,7 @@ Turning off the [usage report](usage-report.md) leaves feedback on: a person sen
 
 ## What your install records
 
-The instance audit log records **Feedback sent to Kaeso's maintainers** with who sent it, its kind, and whether a reply address and details were attached; never the message. **Instance** › **Updates** › **Feedback from the console** shows the key's fingerprint and when feedback last went out.
+The instance audit log records **Feedback sent to Kaeso's maintainers** with who sent it, its kind, and whether a reply address and details were attached; never the message. **Settings** › **Instance** › **Updates** › **Feedback from the console** shows the key's fingerprint and when feedback last went out.
 
 ## What update.kaeso.app keeps
 

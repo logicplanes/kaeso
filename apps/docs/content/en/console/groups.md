@@ -8,7 +8,7 @@ Groups bring your identity provider's structure into Kaeso, so you don't rebuild
 
 ## Where groups come from
 
-Open **Organization settings** › **Members** › **Groups**. The list shows each group's name, where it comes from, how many people are in it and when it last synced.
+Open **Settings** › your organization › **Members** › **Groups**. The list shows each group's name, where it comes from, how many people are in it and when it last synced.
 
 | Source | Members come from | Changed in Kaeso |
 | --- | --- | --- |

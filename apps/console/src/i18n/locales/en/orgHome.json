@@ -272,7 +272,7 @@
   "orgHome.mcp.part.input": "Input schema",
   "orgHome.mcp.part.output": "Output schema",
   "orgHome.mcp.part.title": "Title",
-  "orgHome.mcp.perUserHint": "Each person connects their own account under Account › Connections.",
+  "orgHome.mcp.perUserHint": "Each person connects their own account under Settings › Account › Connections.",
   "orgHome.mcp.problem.headerRefused": "The server refused the header; check its name and value.",
   "orgHome.mcp.problem.notMcp": "The server's answer isn't MCP; check the address.",
   "orgHome.mcp.problem.refused": "This install doesn't allow this address.",

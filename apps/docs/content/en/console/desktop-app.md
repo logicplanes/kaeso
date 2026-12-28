@@ -140,7 +140,7 @@ sequenceDiagram
   K-->>A: A new session for the app
 ```
 
-The code works once, within 60 seconds, and only with a secret that never leaves the app. The app's session is its own: it shows under **Account** › **Sessions**, and signing out in the browser doesn't sign out the app. **Cancel** in the browser, or closing the tab, leaves the app as it was.
+The code works once, within 60 seconds, and only with a secret that never leaves the app. The app's session is its own: it shows under **Settings** › **Account** › **Sessions**, and signing out in the browser doesn't sign out the app. **Cancel** in the browser, or closing the tab, leaves the app as it was.
 
 On installs with browser sign-in, single sign-on never runs inside the app. When a page heads for an identity provider, the app starts the browser sign-in instead.
 
@@ -170,7 +170,7 @@ Hold the back or forward button to pick a page from a list, or swipe with two fi
 
 ## Choose how the sidebar looks
 
-In the app, **Account** › **Appearance** has two more rows, which browsers don't show:
+In the app, **Settings** › **Account** › **Appearance** has two more rows, which browsers don't show:
 
 - **Sidebar**: how the sidebar's rail and the window's edge look, which frame the panel and the page. **Translucent** lets the desktop show through them, as through Finder's sidebar. **Solid** uses the console's own colors.
 - **Transparency**: how much of the desktop shows through, from 0 to 100%, and 50% at first. **Solid** shows none.
@@ -183,7 +183,7 @@ Press ⌘, to open the page. The app keeps both on this Mac for every instance. 
 
 The app looks for a new version once a day. **Kaeso** › **Check for Updates…** looks at once, and says "You're up to date!" when there's nothing newer.
 
-In the app, **Account** › **Desktop**, which browsers don't show, has the app's version, **Check for updates**, which looks at once as the menu item does, and one switch, **Install updates automatically**:
+In the app, **Settings** › **Account** › **Desktop**, which browsers don't show, has the app's version, **Check for updates**, which looks at once as the menu item does, and one switch, **Install updates automatically**:
 
 - **On**, at first: the app downloads a new version in the background and installs it when you quit the app. When the app stays open, it installs the new version once it has been in the background for 10 minutes and nobody has used the Mac for a few minutes. It then opens again with the same instance, page and window, and the app you used last stays in front. It waits while a page has a dialog open or text you typed, and while a download runs.
 - **Off**: the app asks first. A window shows the new version and what's new in it. **Install Update** downloads and installs it and opens the app again, **Remind Me Later** asks again the next day, and **Skip This Version** asks again only for a later version, or when you choose **Check for Updates…**. Ticking **Automatically download and install updates in the future** in that window turns the switch on.
@@ -242,7 +242,7 @@ The console's own shortcuts, such as ⌘K, work in the app too ([find your way a
 
 Each instance keeps its own cookies, storage and cache, apart from the other instances and your browsers. You can be signed in to several installs at once, even as different people.
 
-Removing an instance deletes its cookies and storage, and the app forgets its address. The install and your account don't change. The app's session stays under **Account** › **Sessions** until it expires; end it there to sign it out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
+Removing an instance deletes its cookies and storage, and the app forgets its address. The install and your account don't change. The app's session stays under **Settings** › **Account** › **Sessions** until it expires; end it there to sign it out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
 
 The app connects only to the instances you add, and to GitHub to check for updates. Setting up or updating a Kaeso on this Mac also downloads Kaeso from GitHub and its databases from Docker Hub. Only an instance's own pages may use the microphone, to record a prompt in the playground, after macOS asks you.
 

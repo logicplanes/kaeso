@@ -610,7 +610,18 @@ export const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function A
       <div className={cn("settings-column w-full px-gutter pb-96", wide && "mx-auto max-w-settings pt-56", className)} {...props}>
         {wide && (
           <header data-settings-head="" className="flex flex-wrap items-start gap-x-16 gap-y-8">
-            <Heading className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</Heading>
+            {/* The apps for Mac find it as the head's own h1, so the place stands in it; the page is named by its title alone. */}
+            <Heading className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">
+              {title}
+              {place && (
+                <>
+                  {" "}
+                  <span aria-hidden className="ms-4 text-body-lg font-regular text-fg-tertiary">
+                    {place}
+                  </span>
+                </>
+              )}
+            </Heading>
             {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
           </header>
         )}

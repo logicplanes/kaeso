@@ -33,7 +33,8 @@ export const docs = {
       "A settings page or a form: its title, its action and its sections in one column in the middle of the panel. Without a sidebar beside the page, title and action stand in the page's bar and the column fills the panel; on a phone its lists run from edge to edge.",
     props: {
       title: "The page's name, its only h1.",
-      place: "What the page belongs to, such as the organization: a small line under the title where the title stands in the bar.",
+      place:
+        "What the page belongs to, such as the organization: a small line under the title where the title stands in the bar, and quietly beside it everywhere else.",
       actions: "The one thing the page is for doing, on the title's line. What adds to a list stands over that list instead (`Toolbar`, `Section`).",
     },
   },

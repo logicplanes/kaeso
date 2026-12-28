@@ -24,7 +24,7 @@ import { ORG_AREA_PAGES, orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
 import { readRecent, recentHint, type RecentEntity, type RecentIcons } from "./recent";
 import { samePage } from "./same-page";
-import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages } from "./settings-pages";
+import { settingsPath, useLastSettings, useSettingsGroups } from "./settings-groups";
 import { openShortcutSheet } from "./shortcuts-store";
 import { useProjectRights } from "~/auth/rights";
 import { portalUrl } from "~/kaeso/mcp-servers";
@@ -314,10 +314,13 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
   const searching = query !== "";
   const { data: projectList, isLoading: projectsLoading } = projects;
   const orgName = memberships.find((m) => m.org_id === org)?.org_name;
+  const settings = useSettingsGroups(org);
+  const lastSettings = useLastSettings(org);
 
   const places = useMemo((): CommandItem[] => {
     const projectName = projectList?.find((p) => p.id === project)?.name ?? t("common.project", "Project");
     const words = pageWords();
+    const settingsName = t("common.settings", "Settings");
     const page = (id: string, p: { id: string; label: () => string; icon: IconData }, hint: string, href: string): CommandItem => ({
       id: `${id}:${p.id}`,
       label: p.label(),
@@ -336,16 +339,25 @@ export function usePaletteGroups(close: () => void, open: boolean, query: string
       ...ORG_AREA_PAGES.filter((p) => org && orgRights.has(p.right)).map((p) =>
         page("org", p, orgName ?? t("common.organization", "Organization"), p.path ? `${orgPath(org)}/${p.path}` : orgPath(org)),
       ),
-      ...ORG_SETTINGS_PAGES.filter((p) => org && (!p.right || orgRights.has(p.right))).map((p) =>
-        page("org-settings", p, t("shell.orgSettings", "Organization settings"), `/settings/orgs/${org}/${p.path}`),
+      {
+        id: "settings:all",
+        label: settingsName,
+        // A project has settings, too.
+        hint: t("shell.allSettings", "All settings"),
+        icon: icons.settings,
+        keywords: words["settings"],
+        shortcut: [["g"], ["s"]],
+        onSelect: go(lastSettings),
+      },
+      ...settings.flatMap((g) =>
+        g.pages.map((p) => ({
+          ...page(g.id === "org" ? "org-settings" : g.id, p, g.owner ?? settingsName, settingsPath(g, p)),
+          // Found by what they are, too: their hint says only whose.
+          keywords: [...(words[p.id] ?? []), settingsName, ...(g.id === "org" ? [t("common.organization", "Organization")] : [])],
+        })),
       ),
-      ...accountPages().map((p) => page("account", p, t("shell.account", "Account"), `/settings/account/${p.path}`)),
-      ...(session.user.is_instance_admin
-        ? INSTANCE_PAGES.map((p) => page("instance", p, t("shell.instance", "Instance"), `/settings/instance/${p.path}`))
-        : []),
-      ...ABOUT_PAGES.map((p) => page("settings", p, t("common.settings", "Settings"), `/settings/${p.path}`)),
     ];
-  }, [projectList, project, org, orgName, orgContext, projectPages, orgRights, session.user.is_instance_admin, go]);
+  }, [projectList, project, org, orgName, orgContext, projectPages, orgRights, settings, lastSettings, go]);
 
   const otherProjects = useMemo((): CommandItem[] => {
     const lately = readRecentProjects();

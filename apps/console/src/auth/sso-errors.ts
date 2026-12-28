@@ -19,7 +19,7 @@ const MESSAGES: Record<string, (provider?: string) => string> = {
   no_access: () => t("signIn.ssoError.noAccess", "You have no access to this organization yet; ask an admin to invite you."),
   accept_invite: () => t("signIn.ssoError.acceptInvite", "You already have an account; sign in another way to accept the invitation."),
   link_required: () =>
-    t("signIn.ssoError.linkRequired", "Your account isn't linked to this single sign-on; sign in another way and link it under Account › Security."),
+    t("signIn.ssoError.linkRequired", "Your account isn't linked to this single sign-on; sign in another way and link it under Settings › Account › Security."),
   linked_elsewhere: () => t("signIn.ssoError.linkedElsewhere", "This identity is already linked to another Kaeso account."),
   other_account: () => t("signIn.ssoError.otherAccount", "You signed in at the identity provider as someone else; sign in there as yourself."),
   signed_in_as_other: () =>

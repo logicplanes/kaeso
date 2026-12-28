@@ -4,7 +4,7 @@ import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
 import { SsoErrorHost } from "~/auth/sso-error-host";
 import { ConsoleSidebar } from "./app-sidebar";
-import type { Area } from "./areas";
+import { t } from "~/i18n";
 import { CommandPaletteHost } from "./palette";
 import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
@@ -24,14 +24,13 @@ const settingsSidebar = lazyModule(() => import("./settings-sidebar"), { base: (
 
 if (location.pathname.startsWith("/settings")) preload(settingsSidebar);
 
-function SettingsPanelSlot({ area }: { area: Area }) {
+function SettingsPanelSlot() {
   const [, arrived] = useReducer((n: number) => n + 1, 0);
   const loaded = settingsSidebar.current();
   useEffect(() => {
-    // Each area's pages stand in it, so another area asks again.
     if (!loaded) settingsSidebar.load().then(arrived, sayPartIsMissing);
-  }, [loaded, area]);
-  return loaded ? <loaded.SettingsPanel area={area} /> : <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{undefined}</AppSidebar.Title>;
+  }, [loaded]);
+  return loaded ? <loaded.SettingsPanel /> : <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{t("common.settings", "Settings")}</AppSidebar.Title>;
 }
 
 export function AppShell() {
@@ -44,7 +43,7 @@ export function AppShell() {
       <ShownPlace>
         <CreateActionProvider>
           <AppSidebar.Provider storageKey="kaeso:sidebar" hideBelow={PANEL_FROM}>
-            <AppFrame sidebar={<ConsoleSidebar settings={(area) => <SettingsPanelSlot area={area} />} />} wordmark={false} phoneScreen>
+            <AppFrame sidebar={<ConsoleSidebar settings={<SettingsPanelSlot />} />} wordmark={false} phoneScreen>
               <ViewAsHost />
               <ShownPage />
             </AppFrame>

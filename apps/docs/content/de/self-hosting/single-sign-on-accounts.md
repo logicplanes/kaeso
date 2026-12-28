@@ -13,7 +13,7 @@ Wenn eine Organisation ihren Identitätsanbieter verbindet, entscheidet Kaeso be
 - Per OpenID Connect nur Adressen, die der Anbieter mit `email_verified` als bestätigt kennzeichnet. Für einen Anbieter, der den Claim nie sendet, kann eine Verbindung **Bestätigte Adressen verlangen** abschalten; eine als unbestätigt gekennzeichnete Adresse bleibt abgewiesen.
 - Wer neu bei Kaeso ist, tritt der Organisation mit einer Einladung an seine Adresse bei oder mit der Rolle, die die Verbindung Personen ohne Einladung gibt. Ohne beides erhält er keinen Zugang. Kaeso legt das Konto auch an, wo die [Einstellung zur Kontoerstellung](../console/instance-administration.md#installationseinstellungen-ändern) keine Registrierungen erlaubt, denn der Anbieter der Organisation bürgt für die Person.
 - Kaeso verknüpft jedes Konto mit seiner Identität beim Anbieter: dem Aussteller und dem Subjekt, oder per SAML der Entitäts-ID und der Name-ID. Spätere Anmeldungen folgen dieser Verknüpfung, nicht der E-Mail-Adresse.
-- Ein bestehendes Konto meldet sich über Single Sign-on nur dort an, wo es Mitglied ist, und erst, wenn seine Inhaberin oder sein Inhaber es verknüpft. Dazu meldet sich die Person auf anderem Weg an und verknüpft es unter **Konto** › **Sicherheit** ([Single Sign-on verknüpfen](../console/account.md#single-sign-on-verknüpfen)). Um eine Einladung anzunehmen, meldet sich das Konto zuerst auf anderem Weg an.
+- Ein bestehendes Konto meldet sich über Single Sign-on nur dort an, wo es Mitglied ist, und erst, wenn seine Inhaberin oder sein Inhaber es verknüpft. Dazu meldet sich die Person auf anderem Weg an und verknüpft es unter **Einstellungen** › **Konto** › **Sicherheit** ([Single Sign-on verknüpfen](../console/account.md#single-sign-on-verknüpfen)). Um eine Einladung anzunehmen, meldet sich das Konto zuerst auf anderem Weg an.
 - Eine Adresse unter einer anderen Domain, etwa der eines öffentlichen Mail-Anbieters, kann sich nicht über den Anbieter der Organisation anmelden, auch nicht mit Einladung.
 
 Was eine Anmeldung über einen Anbieter öffnet, hängt davon ab, ob seine Organisation das Konto verwaltet ([verwaltete Konten](#verwaltete-konten)).
@@ -39,7 +39,7 @@ Bringt eine Anmeldung über den Anbieter eine andere Adresse an einer der bestä
 
 Kaeso übernimmt nie eine Adresse, die ein anderes Konto hat, und der Anbieter einer Organisation, die das Konto nicht verwaltet, ändert sie nie.
 
-**Konto** › **Profil** zeigt **Verwaltet von** und den Namen der Organisation, und die Seite **Mitglieder** einer Organisation kennzeichnet Gäste ([nach einer Anmeldung über Single Sign-on](../console/account.md#nach-einer-anmeldung-über-single-sign-on)).
+**Einstellungen** › **Konto** › **Profil** zeigt **Verwaltet von** und den Namen der Organisation, und die Seite **Mitglieder** einer Organisation kennzeichnet Gäste ([nach einer Anmeldung über Single Sign-on](../console/account.md#nach-einer-anmeldung-über-single-sign-on)).
 
 Der Identitätsanbieter der Organisation kann die Konten, die sie verwaltet, auch über SCIM hinzufügen und entfernen, sodass Mitgliedschaft und Schlüssel einer Person enden, wenn der Anbieter sie deaktiviert. SCIM berührt nie einen Gast ([SCIM-Bereitstellung](../api/scim.md)).
 
@@ -55,7 +55,7 @@ Gäste behalten ihre eigene Anmeldung und öffnen die Organisation damit, unter 
 
 ### Instanz-Admins
 
-Standardmäßig verwaltet der Identitätsanbieter keiner Organisation die Instanz; wer den Anbieter einer Organisation verwaltet, kann sich also nicht selbst zum Admin der Instanz machen. Um es einer Organisation zu erlauben, wählen Sie sie unter **Instanz** › **Allgemein** › **Single Sign-on für Instanz-Admins** ([Installationseinstellungen ändern](../console/instance-administration.md#installationseinstellungen-ändern)). Die Anmeldung eines Instanz-Admins über den Anbieter dieser Organisation verwaltet dann die Instanz, solange die Organisation sein Konto verwaltet.
+Standardmäßig verwaltet der Identitätsanbieter keiner Organisation die Instanz; wer den Anbieter einer Organisation verwaltet, kann sich also nicht selbst zum Admin der Instanz machen. Um es einer Organisation zu erlauben, wählen Sie sie unter **Einstellungen** › **Instanz** › **Allgemein** › **Single Sign-on für Instanz-Admins** ([Installationseinstellungen ändern](../console/instance-administration.md#installationseinstellungen-ändern)). Die Anmeldung eines Instanz-Admins über den Anbieter dieser Organisation verwaltet dann die Instanz, solange die Organisation sein Konto verwaltet.
 
 Die Wahl verlangt die kürzliche Anmeldung eines Instanz-Admins mit Passwort oder Anmeldelink, nie eine über Single Sign-on. Das Audit-Log der Instanz hält die Wahl als `instance.admin_sso_update` fest. Sie können nur eine Organisation mit Verbindung wählen. Verliert sie ihre Verbindung später, bleibt die Einstellung wirkungslos, und **Allgemein** weist darauf hin.
 

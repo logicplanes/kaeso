@@ -24,7 +24,7 @@ export function OrgSwitcher({ org }: { org: string }) {
   const menus = useSidebarMenus();
   useEffect(() => preloadPictures(session.memberships.map((m) => m.org_avatar_url)), [session.memberships]);
 
-  // With one organization and no right to create another the menu would only repeat the rail's settings.
+  // With one organization and no right to create another there is nothing to choose.
   const switches = session.memberships.length > 1 || session.can_create_orgs;
   return (
     <OpensWhenReady ready={!!menus}>
@@ -32,7 +32,9 @@ export function OrgSwitcher({ org }: { org: string }) {
         avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={24} decorative />}
         label={name}
         {...(caption ? { caption, captionTone: "danger" as const } : {})}
-        aria-label={t("shell.orgSwitcher.description", "Switch or open settings")}
+        aria-label={
+          session.can_create_orgs ? t("shell.orgSwitcher.description", "Switch or create an organization") : t("shell.palette.switchOrg", "Switch organization")
+        }
         switches
       >
         {switches ? menus ? <menus.OrgMenu org={org} onCreate={openCreateOrg} /> : null : undefined}
@@ -41,7 +43,7 @@ export function OrgSwitcher({ org }: { org: string }) {
   );
 }
 
-export function AccountSwitcher({ active }: { active: boolean }) {
+export function AccountSwitcher({ org }: { org: string | undefined }) {
   const session = useSession();
   const picture = session.user.avatar_url ? { src: session.user.avatar_url } : {};
   const menus = useSidebarMenus();
@@ -51,13 +53,12 @@ export function AccountSwitcher({ active }: { active: boolean }) {
     <OpensWhenReady ready={!!menus}>
       <AppSidebar.RailSwitcher
         at="bottom"
-        active={active}
         avatar={<Avatar name={session.user.name} {...picture} size={24} decorative />}
         label={session.user.name}
-        aria-label={t("shell.orgSwitcher.personDescription", "Account and sign out")}
+        aria-label={t("shell.orgSwitcher.personDescription", "Settings and sign out")}
         header={menus && <menus.AccountHead />}
       >
-        {menus ? <menus.AccountMenu onCreate={openCreateOrg} /> : null}
+        {menus ? <menus.AccountMenu org={org} onCreate={openCreateOrg} /> : null}
       </AppSidebar.RailSwitcher>
     </OpensWhenReady>
   );

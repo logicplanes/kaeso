@@ -101,7 +101,7 @@ Under **Requests**, choose **Clear** beside **Clear cache**. Stored replies stop
 
 ## Allow or forbid it for the organization
 
-An organization admin decides whether projects may use the cache at all. Open **Organization settings**, then **Logging**, and turn **Response cache** off or on. Off stops the cache in every project at once and clears their entries. Turning it back on leaves each project's own switch as it was. This needs the **Edit organization** right.
+An organization admin decides whether projects may use the cache at all. Open **Settings** › your organization › **Logging** and turn **Response cache** off or on. Off stops the cache in every project at once and clears their entries. Turning it back on leaves each project's own switch as it was. This needs the **Edit organization** right.
 
 Operators can turn the cache off for the whole install, or tune it, with [the response cache settings](../self-hosting/configuration.md#response-cache).
 

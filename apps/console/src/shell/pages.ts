@@ -19,21 +19,6 @@ export const ORG_AREA_PAGES: OrgAreaPage[] = [
   { id: "mcp-servers", label: () => t("shell.page.mcpServers", "MCP servers"), icon: icons.mcpServer, path: "mcp-servers", right: "mcp_servers.view" },
 ];
 
-/**
- * Each page of the organization's settings by its path, with the right that opens it, in the order Settings leads to them.
- * The pages themselves are in `settings-pages.ts`, which the first load leaves out.
- */
-export const ORG_SETTINGS_RIGHTS: readonly (readonly [path: string, right: string])[] = [
-  ["general", "org.view"],
-  ["members", "members.view"],
-  ["limits", "org.limits.view"],
-  ["audit-log", "audit_log.view"],
-  ["guardrails", "guardrails.view"],
-  ["platform-keys", "platform_keys.view"],
-  ["webhooks", "webhooks.view"],
-  ["shared-links", "usage.share"],
-];
-
 export const orgPath = (org: string) => `/orgs/${org}`;
 
 export interface ProjectPage {

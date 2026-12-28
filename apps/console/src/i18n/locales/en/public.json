@@ -167,7 +167,7 @@
   "public.unsubscribeFrom": "Unsubscribe from “{kind}”?",
   "public.unsubscribeFromHint": "Kaeso stops sending these to {email}; security emails still arrive.",
   "public.unsubscribeInvalid": "This unsubscribe link is invalid",
-  "public.unsubscribeInvalidHint": "Sign in and choose your emails under Account › Notifications.",
+  "public.unsubscribeInvalidHint": "Sign in and choose your emails under Settings › Account › Notifications.",
   "public.unsubscribed": "You're unsubscribed",
   "public.unsubscribedHint": "Kaeso no longer sends “{kind}” to {email}.",
   "public.withoutPassword": "Without a password, you sign in with a link by email. The invitation for {email} expires {when}."

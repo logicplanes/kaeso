@@ -6,11 +6,11 @@ order: 10
 
 A guardrail is an HTTP service of your organization that Kaeso asks before a request goes to a model and, if you choose, before the model's reply goes back. It can let the request through, block it or rewrite its text. [Built-in rules](#built-in-rules) do the most common checks inside Kaeso, without a service of yours. Kaeso knows which key, member and project sent each request, and the request log keeps every verdict.
 
-You need `guardrails.view` to see **Organization settings** › **Guardrails** (with each address's path and query masked, since an address can hold your service's key) and `guardrails.manage` to see full addresses or change it.
+You need `guardrails.view` to see **Settings** › your organization › **Guardrails** (with each address's path and query masked, since an address can hold your service's key) and `guardrails.manage` to see full addresses or change it.
 
 ## Add a guardrail
 
-1. Open **Organization settings** › **Guardrails** and choose **Add guardrail**.
+1. Open **Settings** › your organization › **Guardrails** and choose **Add guardrail**.
 2. Keep **Your service**, and enter a name and the address Kaeso posts to, such as `https://guardrail.example.com/check`. Apps see the name when the guardrail blocks them.
 3. Choose what it checks: **Requests**, **Replies** or both. For replies, choose whether streamed replies go out unchecked (**Stream unchecked**) or wait for the check (**Hold and check**).
 4. Set the timeout, 2000 milliseconds unless you change it, at most 10000.

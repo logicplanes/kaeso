@@ -46,9 +46,9 @@ irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps
 
 The command checks that Kaeso answers at the address, adds the instance to your list and makes it the current one. It keeps the sign-in in your operating system's credential store ([where sign-ins are kept](instance-list.md#where-sign-ins-are-kept)).
 
-The sign-in is an agent of your account, named Kaeso CLI. It can never do more than you can, and you revoke it under **Account** › **Agents** in the console ([agents](../api/mcp.md)).
+The sign-in is an agent of your account, named Kaeso CLI. It can never do more than you can, and you revoke it under **Settings** › **Account** › **Agents** in the console ([agents](../api/mcp.md)).
 
-You can copy the sign-in command for this instance from **Account** › **Agents**. The CLI calls the Platform API directly. Its entry shows no model, and its commands do not appear in the list of MCP tool calls.
+You can copy the sign-in command for this instance from **Settings** › **Account** › **Agents**. The CLI calls the Platform API directly. Its entry shows no model, and its commands do not appear in the list of MCP tool calls.
 
 ### Sign in without a browser
 

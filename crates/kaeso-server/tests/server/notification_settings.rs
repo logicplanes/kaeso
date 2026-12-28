@@ -465,7 +465,7 @@ async fn an_unsubscribe_link_turns_one_kind_off_without_a_session() {
         assert_eq!(r.status, StatusCode::NOT_FOUND, "{bad}: {:?}", r.body);
         assert_eq!(
             r.body["error"]["message"],
-            "This unsubscribe link is invalid; choose your emails under Account › Notifications."
+            "This unsubscribe link is invalid; choose emails under Settings › Account › Notifications."
         );
     }
 }

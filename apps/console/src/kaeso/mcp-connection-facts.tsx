@@ -3,7 +3,7 @@ import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { McpConnectionView } from "~/api/generated/types";
 import { t } from "~/i18n";
 
-/** A connection to an MCP server, read the same way on the org's server sheet and under Account › Connections. */
+/** A connection to an MCP server, read the same way on the org's server sheet and under Settings › Account › Connections. */
 export function McpConnectionFacts({ connection: c }: { connection: McpConnectionView }) {
   return (
     <KeyValue

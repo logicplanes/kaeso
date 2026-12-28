@@ -126,7 +126,8 @@ const Place = forwardRef<HTMLElement, PhoneNavPlaceProps>(function PhoneNavPlace
   const inner = (
     <>
       {avatar}
-      <span className="min-w-0 truncate text-touch font-semibold">{children}</span>
+      {/* A last letter such as "r" leans past its own width, where the clipping would shave it. */}
+      <span className="-me-2 min-w-0 truncate pe-2 text-touch font-semibold">{children}</span>
     </>
   );
   const box = "flex h-44 min-w-0 items-center gap-10 rounded-sidebar px-8 text-left";

@@ -47,7 +47,11 @@ describe("unsubscribing from an email", () => {
 
   it("says when the link is invalid", async () => {
     signedOut();
-    on("GET", "notifications/unsubscribe", apiError(404, "not_found", "This unsubscribe link is invalid; choose your emails under Account › Notifications."));
+    on(
+      "GET",
+      "notifications/unsubscribe",
+      apiError(404, "not_found", "This unsubscribe link is invalid; choose emails under Settings › Account › Notifications."),
+    );
     await renderApp(LINK);
     expect(await screen.findByRole("heading", { name: "This unsubscribe link is invalid", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open notification settings" })).toHaveAttribute("href", "/settings/account/notifications");

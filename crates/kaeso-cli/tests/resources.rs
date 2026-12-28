@@ -659,7 +659,9 @@ async fn what_no_sign_in_can_do_is_said_before_any_request() {
         assert_eq!(ran.code, 5, "{args:?}: {}", ran.err);
         assert!(
             ran.err.contains("it's done in the console")
-                && ran.err.contains("(Organization settings › Webhooks)")
+                && ran
+                    .err
+                    .contains("(Settings › your organization › Webhooks)")
                 && ran.err.contains("KAESO_TOKEN to a platform key"),
             "{args:?}: {}",
             ran.err

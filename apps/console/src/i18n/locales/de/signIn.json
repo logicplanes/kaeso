@@ -37,7 +37,7 @@
   "signIn.ssoError.incomplete": "Die Antwort des Identitätsanbieters war unvollständig; beginnen Sie neu.",
   "signIn.ssoError.invalidEmail": "Der Identitätsanbieter hat eine ungültige E-Mail-Adresse geschickt.",
   "signIn.ssoError.invalidLink": "Dieser Anmeldelink ist ungültig; beginnen Sie auf der Anmeldeseite neu.",
-  "signIn.ssoError.linkRequired": "Ihr Konto ist nicht mit diesem Single Sign-on verknüpft; melden Sie sich anders an und verknüpfen Sie es unter Konto › Sicherheit.",
+  "signIn.ssoError.linkRequired": "Ihr Konto ist nicht mit diesem Single Sign-on verknüpft; melden Sie sich anders an und verknüpfen Sie es unter Einstellungen › Konto › Sicherheit.",
   "signIn.ssoError.linkedElsewhere": "Diese Identität ist bereits mit einem anderen Kaeso-Konto verknüpft.",
   "signIn.ssoError.noAccess": "Sie haben noch keinen Zugang zu dieser Organisation; bitten Sie einen Admin um eine Einladung.",
   "signIn.ssoError.noSso": "Für diese Anmeldung nutzt keine Organisation Single Sign-on; melden Sie sich anders an.",

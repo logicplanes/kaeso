@@ -10,9 +10,9 @@ The guides follow the order a new team needs them: providers, models and keys fi
 
 ## Find your way around the console
 
-The sidebar has two parts. The narrow rail leads to the console's areas: **Home** for the organization, **Project** for the project you were in last, and **Organization settings**. Each opens where you left it. The organization's picture at the top switches organization, and **Search** under it opens the command palette. At the foot are the documentation and your picture, whose menu opens your **Account** and, for instance admins, **Instance**.
+The sidebar has two parts. The narrow rail leads to the console's areas: **Home** for the organization, **Project** for the project you were in last, and **Settings** for your account, the organization and the instance. Each opens where you left it. The organization's picture at the top switches organization, and **Search** under it opens the command palette. At the foot are the documentation and your picture, whose menu leads to **Settings**, too, and signs you out.
 
-The panel beside it lists the pages of the area you are in; rest the pointer on another area to see its pages without leaving yours. **Home** holds the organization's own pages and its projects. With more than 20 projects, it lists the five you opened last in this browser, and all of them behind **All projects**. A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings. The project's name above them switches to another project and keeps the page. The **+** beside a heading creates what belongs under it.
+The panel beside it lists the pages of the area you are in; rest the pointer on another area to see its pages without leaving yours. **Home** holds the organization's own pages and its projects. With more than 20 projects, it lists the five you opened last in this browser, and all of them behind **All projects**. A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings. The project's name above them switches to another project and keeps the page. **Settings** is one list with a search over it: your account's pages first, then the organization's under its name, then the instance's for instance admins. A search such as `instance updates` finds a page by whose it is, too. The **+** beside a heading creates what belongs under it.
 
 **Recent** lists the keys, models, members, service accounts and requests you opened last. The menu behind a project's or an entry's **…**, or a right click, pins it to the top or copies its link.
 
@@ -20,7 +20,7 @@ A small mark beside a page says that something there needs you, and its tooltip 
 
 Click the area you are in, or press `[`, to hide the panel or show it again; while it is hidden, resting on an area brings its pages over the page. Drag the panel's edge to resize it, and double-click it for the usual width. ⌥1 to ⌥3, or Alt+1 to Alt+3, open the areas, except in a browser on Linux, where those keys change its tabs. In a window under 1,080 pixels the panel starts hidden, and under 960 it only ever opens over the page: with the button before the page's name, `[` or a click on the area you are in. Choose a page, click beside it or press Escape, and it goes. On a tablet, tap an area to see its pages and tap it again to open it. What the sidebar lists depends on your [rights](members-and-roles.md).
 
-On a phone, the button at the top left opens the same pages as a menu that fills the screen. The areas stand at its foot, with **Help** and your **Account**, and the field at the top finds what the command palette finds. Press the project's name to see what you opened last, your other projects and your organizations. Swipe to the left, or go back, to close the menu.
+On a phone, the button at the top left opens the same pages as a menu that fills the screen. The areas stand at its foot, with **Help**, and the field at the top finds what the command palette finds. **Settings** ends with **Sign out**. Press the project's name to see what you opened last, your other projects and your organizations. Swipe to the left, or go back, to close the menu.
 
 A page's main button at the top is round there and shows only its picture, such as **+** for **Create key**. Several others stand behind **…**.
 
@@ -38,7 +38,7 @@ A list, such as API keys or members, is a single Tab stop. Move between its rows
 
 **About**, the last page of the settings, is open to everyone. It shows the version your install runs, whether it is a pre-release and when it came out. **What's new in Kaeso** there shows that release's notes again.
 
-**Details for a bug report** lists the version, the console's own version, and your browser and system; instance admins also see how Kaeso was installed. **Copy details** copies them for an issue, and **Report a problem** opens Kaeso's issue form on GitHub. Instance admins also see how updates install, when Kaeso last updated, when the next update window opens, and whether a release waits for them. With manual updates, **Open Updates** leads to **Instance** › **Updates** to install a waiting release.
+**Details for a bug report** lists the version, the console's own version, and your browser and system; instance admins also see how Kaeso was installed. **Copy details** copies them for an issue, and **Report a problem** opens Kaeso's issue form on GitHub. Instance admins also see how updates install, when Kaeso last updated, when the next update window opens, and whether a release waits for them. With manual updates, **Open Updates** leads to **Settings** › **Instance** › **Updates** to install a waiting release.
 
 The page ends with links to the website, the documentation, the changelog and the source code, and to the license, notices and security policy.
 

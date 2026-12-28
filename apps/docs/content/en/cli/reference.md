@@ -421,7 +421,7 @@ A sign-in of the command is an agent of your account, and an instance refuses ag
 - An organization's single sign-on and allowed networks.
 - The SCIM token.
 - Making instance admins or deleting users of the instance.
-- Adding, changing, testing and deleting webhooks, and replacing their signing secret, under **Organization settings** › **Webhooks**.
+- Adding, changing, testing and deleting webhooks, and replacing their signing secret, under **Settings** › your organization › **Webhooks**.
 - Adding a provider key that signs in as the gateway's own AWS identity, and replacing its secret, under **Providers**.
 - Giving someone the organization role Admin, and changing members, service accounts or roles that hold a right no agent gets, such as `tools.use` of the built-in project roles ([rights](../concepts/rights.md#never-given-to-agents)).
 

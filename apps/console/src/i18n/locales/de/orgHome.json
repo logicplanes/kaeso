@@ -218,7 +218,7 @@
   "orgHome.mcp.connection": "Verbindung",
   "orgHome.mcp.signInAgain": "Erneut anmelden",
   "orgHome.mcp.replaceSecret": "Geheimnis ersetzen",
-  "orgHome.mcp.perUserHint": "Jede Person verbindet ihr eigenes Konto unter Konto › Verbindungen.",
+  "orgHome.mcp.perUserHint": "Jede Person verbindet ihr eigenes Konto unter Einstellungen › Konto › Verbindungen.",
   "orgHome.mcp.header": "Header",
   "orgHome.mcp.signedIn": "Angemeldet",
   "orgHome.mcp.signedInTo": "Bei {name} angemeldet",

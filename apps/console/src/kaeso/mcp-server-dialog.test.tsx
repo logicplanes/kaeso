@@ -383,7 +383,7 @@ describe("Add MCP server", () => {
     await within(dialog).findByText("Listed after the sign-in");
     await next(user, dialog);
     await user.click(await within(dialog).findByRole("radio", { name: "Each person signs in" }));
-    expect(within(dialog).getByText("Each person connects their own account under Account › Connections.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Each person connects their own account under Settings › Account › Connections.")).toBeInTheDocument();
     expect(within(dialog).getByText("Step 2 of 3")).toBeInTheDocument();
     await next(user, dialog);
     expect(await within(dialog).findByText("Each project chooses its tools once the server lists them.")).toBeInTheDocument();

@@ -17,7 +17,7 @@ flowchart LR
 
 ## Choose the organization's currency
 
-Under **Organization settings** › **General**, **Currency** lists US dollars and every currency the install has a rate for, each with its name. Changing it needs **Edit organization** and is written to the audit log; every member sees the new currency at once. An install without rates offers US dollars only and says why.
+Under **Settings** › your organization › **General**, **Currency** lists US dollars and every currency the install has a rate for, each with its name. Changing it needs **Edit organization** and is written to the audit log; every member sees the new currency at once. An install without rates offers US dollars only and says why.
 
 ## Where the rates come from
 

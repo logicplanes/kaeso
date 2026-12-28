@@ -23,7 +23,7 @@ Apply it with `docker compose up -d --wait`. Without `KAESO_SMTP_FROM`, Kaeso se
 
 ## Send a test email
 
-1. In the console, open **Instance** › **System**. The **Mail** section shows the transport, the SMTP host and the sender.
+1. In the console, open **Settings** › **Instance** › **System**. The **Mail** section shows the transport, the SMTP host and the sender.
 2. Choose **Send test email**. It goes to you, or to the address you enter.
 3. If it fails or doesn't arrive, read the SMTP server's answer in the gateway's log with `docker compose logs gateway`.
 
@@ -75,9 +75,9 @@ Whoever holds a link joins or signs in as that person, so send it only to them. 
 | Budget alert | A budget reaches one of its alert thresholds |
 | Notifications | Something a person is responsible for happens, such as a member joining, a provider key that keeps being refused or a new version of Kaeso ([the emails and who gets them](../console/account.md#choose-your-emails)) |
 | Daily digest | At 8:31 in the install's time zone, when notifications wait for it |
-| Test | An instance admin sends a test email under **Instance** › **System** |
+| Test | An instance admin sends a test email under **Settings** › **Instance** › **System** |
 
-Security and organization notices are always sent. For every other notification, each person chooses now, daily or off under **Account** › **Notifications**. Kaeso sends at most one email about the same thing a day and at most 20 at once an hour; the rest wait for the digest. Every notification names the right that made the person get it and links to their settings. All but security emails carry a one-click unsubscribe link, also in the `List-Unsubscribe` header (RFC 8058).
+Security and organization notices are always sent. For every other notification, each person chooses now, daily or off under **Settings** › **Account** › **Notifications**. Kaeso sends at most one email about the same thing a day and at most 20 at once an hour; the rest wait for the digest. Every notification names the right that made the person get it and links to their settings. All but security emails carry a one-click unsubscribe link, also in the `List-Unsubscribe` header (RFC 8058).
 
 Every email has an HTML and a plain-text part, in light and dark. Its images travel inside the email, so it loads nothing from your install and carries no tracking pixels. Announcements, such as an invitation, a new version, the weekly summary and the monthly cost report, open with a cover drawn from Kaeso's release art; alerts and security emails stay short. The email about a new version lists its first changes and says whether it installs by itself in the update window, from the updates page or by hand.
 
@@ -87,7 +87,7 @@ Every email exists in English, German and Simplified Chinese. Kaeso picks the la
 
 | Recipient | Language |
 | --- | --- |
-| A person with an account | Their choice under **Account** › **Appearance**. On Automatic, the language of the browser that caused the email, otherwise English |
+| A person with an account | Their choice under **Settings** › **Account** › **Appearance**. On Automatic, the language of the browser that caused the email, otherwise English |
 | Someone without an account, for an invitation or a sign-up link | The language of the person who invited them or asked, otherwise English |
 | Recipients of key expiry warnings, budget alerts and deletion notices | Each recipient's choice, otherwise English |
 

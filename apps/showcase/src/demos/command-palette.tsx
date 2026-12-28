@@ -13,10 +13,10 @@ const pages: CommandItem[] = [
   { id: "models", label: "Models", icon: icons.model, hint: here, shortcut: [["g"], ["m"]] },
   { id: "limits", label: "Limits", icon: icons.limit, hint: here, shortcut: [["g"], ["i"]], keywords: ["budgets", "quota"] },
   { id: "members", label: "Members", icon: icons.members, hint: here, shortcut: [["g"], ["e"]], keywords: ["users", "people", "team"] },
-  { id: "org-members", label: "Members", icon: icons.members, hint: "Organization settings", keywords: ["users", "people", "team"] },
-  { id: "org-limits", label: "Limits", icon: icons.limit, hint: "Organization settings", keywords: ["budgets", "quota"] },
-  { id: "logging", label: "Logging", icon: icons.requestLog, hint: "Organization settings", keywords: ["retention"] },
-  { id: "audit-log", label: "Audit log", icon: icons.audit, hint: "Organization settings", keywords: ["history", "changes"] },
+  { id: "org-members", label: "Members", icon: icons.members, hint: "Northwind Labs", keywords: ["users", "people", "team"] },
+  { id: "org-limits", label: "Limits", icon: icons.limit, hint: "Northwind Labs", keywords: ["budgets", "quota"] },
+  { id: "logging", label: "Logging", icon: icons.requestLog, hint: "Northwind Labs", keywords: ["retention"] },
+  { id: "audit-log", label: "Audit log", icon: icons.audit, hint: "Northwind Labs", keywords: ["history", "changes"] },
   { id: "appearance", label: "Appearance", icon: icons.themeSystem, hint: "Account", keywords: ["theme", "dark mode"] },
 ];
 

@@ -157,7 +157,7 @@ describe("project guardrails", () => {
     await screen.findByText("No guardrails; requests go to models unchecked.");
     await user.click(screen.getByRole("button", { name: "Choose guardrails" }));
     const dialog = await screen.findByRole("dialog", { name: "Choose guardrails" });
-    expect(await within(dialog).findByText("Add one under Organization settings › Guardrails first.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Add one under Settings › Northwind Labs › Guardrails first.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog", { name: "Choose guardrails" })).not.toBeInTheDocument();
   });

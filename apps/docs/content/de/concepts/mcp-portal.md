@@ -33,9 +33,9 @@ Kaeso meldet sich auf eine von drei Arten bei einem Server an:
 | Geheimer Header | Kaeso sendet bei jedem Aufruf einen Header wie `Authorization: Bearer …` |
 | OAuth | Kaeso meldet sich wie eine App an. Es stellt sich mit seinem Client-Metadatendokument vor, registriert sich selbst oder nutzt einen von Hand registrierten Client |
 
-Eine Verbindung ist gemeinsam, sodass jeder Aufrufer ein Konto nutzt, oder jede Person meldet sich mit ihrem eigenen unter **Konto** › **Verbindungen** an. Kaeso versiegelt Geheimnisse und Tokens mit dem Hauptschlüssel und erneuert OAuth-Tokens, bevor sie ablaufen. Lehnt ein Server eine Verbindung ab, markiert Kaeso sie einmal als abgemeldet und nutzt sie nicht mehr, bis sich jemand erneut anmeldet.
+Eine Verbindung ist gemeinsam, sodass jeder Aufrufer ein Konto nutzt, oder jede Person meldet sich mit ihrem eigenen unter **Einstellungen** › **Konto** › **Verbindungen** an. Kaeso versiegelt Geheimnisse und Tokens mit dem Hauptschlüssel und erneuert OAuth-Tokens, bevor sie ablaufen. Lehnt ein Server eine Verbindung ab, markiert Kaeso sie einmal als abgemeldet und nutzt sie nicht mehr, bis sich jemand erneut anmeldet.
 
-Unter **Konto** › **Verbindungen** sagt jede Ihrer Verbindungen, wann Sie sie zuletzt verwendet haben. **Details** zeigt, wann Sie sich angemeldet haben, wann Kaeso den Zugang erneuert, wann Sie die Verbindung zuletzt verwendet haben und, bei einem geheimen Header, seinen Namen und seine letzten vier Zeichen. Eine gemeinsame Verbindung zeigt dasselbe im Blatt des Servers.
+Unter **Einstellungen** › **Konto** › **Verbindungen** sagt jede Ihrer Verbindungen, wann Sie sie zuletzt verwendet haben. **Details** zeigt, wann Sie sich angemeldet haben, wann Kaeso den Zugang erneuert, wann Sie die Verbindung zuletzt verwendet haben und, bei einem geheimen Header, seinen Namen und seine letzten vier Zeichen. Eine gemeinsame Verbindung zeigt dasselbe im Blatt des Servers.
 
 ## Geänderte Tools
 

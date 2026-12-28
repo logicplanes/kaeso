@@ -72,7 +72,7 @@ export default function UsageReportNotice({ onClose }: { onClose: () => void }) 
           </Text>
           <CodeBlock title={t("shell.usageReport.preview", "This is all it would send")} lang="json" code={reportJson(r)} collapseAfter={0} wrap="phone" />
           <Text variant="small" tone="secondary">
-            {t("shell.usageReport.later", "You can change this any time under Instance › Updates.")}
+            {t("shell.usageReport.later", "You can change this any time under Settings › Instance › Updates.")}
           </Text>
         </div>
       </Dialog>
