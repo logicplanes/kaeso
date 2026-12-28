@@ -107,6 +107,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 | 每次打开都重新开始的对话框 | 用 `DialogScope` 包住保存其状态的组件                                                                                                                         |
 | 操作后的反馈               | `toast()`，可撤销的操作提供撤销                                                                                                                               |
 | 只显示一次的机密           | `SecretReveal`                                                                                                                                                |
+| 通向别处的文字             | `Link`：句子中直接使用，单独成行用 `action`，列表或表格中的名称用 `standalone`，页脚用 `quiet`；句子中的操作用 `Button variant="link"`             |
 | 一目了然的数字             | `Dashboard` 搭配 `DashboardCell` 和 `Readout`；多个数字位于图表上方：`MetricTabs figures`                                                                     |
 | 尚无内容可显示             | 带一个操作的 `Empty`                                                                                                                                          |
 

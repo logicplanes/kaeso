@@ -107,9 +107,18 @@ export function previewMarkdown(text: string, limit: number): string {
   return `${text.slice(0, space > limit / 2 ? space : limit).trimEnd()}…`;
 }
 
+// Every link in such a text leads outside, so an arrow behind each of them says nothing.
 function ExternalLink({ href, title, children }: { href: string; title?: string | null | undefined; children: ReactNode }) {
   return (
-    <Link href={href} external target="_blank" rel="noopener noreferrer nofollow" {...(title ? { title } : {})} className="max-w-full wrap-anywhere">
+    <Link
+      href={href}
+      external
+      mark={false}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      {...(title ? { title } : {})}
+      className="max-w-full wrap-anywhere"
+    >
       {children}
     </Link>
   );

@@ -4,25 +4,26 @@ import { isExternalHref, NewTabNote, useLinkComponent } from "../../utils/link-p
 import { Icon } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 
-const UNDERLINED = "text-inherit underline decoration-fg-tertiary decoration-1 underline-offset-3 hover:decoration-current";
+const LINE = "underline decoration-1 underline-offset-3 hover:decoration-current";
+const UNDERLINED = `${LINE} text-inherit decoration-fg-tertiary`;
 
 export const KAESO_LINK_VARIANTS = {
   variant: {
     inline: {
       classes: UNDERLINED,
-      description: "Inside prose: text color with a grey underline that turns to the text color on hover",
+      description: "In a sentence: the sentence's own color with a grey underline that turns to the text color on hover",
     },
     action: {
       classes: UNDERLINED,
-      description: "Under a form, on its own line or ending its sentence (“Forgot your password?”): inline's underline, with a touch target a finger can hit",
+      description: "On a line of its own, under a form or beside a button (“Forgot your password?”): inline's underline, with a touch target a finger can hit",
     },
     quiet: {
-      classes: "text-fg-secondary no-underline hover:text-fg",
-      description: "Navigation-style links in footers and metadata; no underline until hover",
+      classes: `${LINE} text-fg-secondary decoration-transparent hover:text-fg`,
+      description: "In a foot, beside facts or on a heading's line, where it isn't what one came for: grey, underlined on hover",
     },
     standalone: {
-      classes: "font-medium text-fg no-underline hover:opacity-60",
-      description: "A link on its own line (“Team overview”): full text that steps back to 60% on hover",
+      classes: `${LINE} font-medium text-fg decoration-transparent`,
+      description: "The name of a thing that leads to its page, in a list, a table or alone: full text, underlined on hover",
     },
     heading: {
       classes: "group/heading text-inherit no-underline",
@@ -30,9 +31,8 @@ export const KAESO_LINK_VARIANTS = {
     },
     card: {
       classes:
-        "mx-0 flex flex-col gap-4 rounded-group bg-fill-1 p-16 text-body font-medium text-fg no-underline outline-offset-2 hover:shadow-control-hover active:bg-fill-2",
-      description:
-        "A page to read next: a flat plate with the page's name in medium weight and one sentence about it in secondary text; a hairline rings it on hover",
+        "mx-0 flex flex-col gap-4 rounded-group bg-fill-1 p-16 text-body font-medium text-fg no-underline outline-offset-2 hover:bg-fill-2 active:bg-fill-3 forced-colors:outline forced-colors:-outline-offset-1 second-line-regular",
+      description: "A page to read next: a flat plate with the page's name in medium weight and one sentence about it in secondary text; darker on hover",
     },
   },
 } as const;
@@ -42,12 +42,17 @@ export interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>,
   href: string;
   variant?: keyof typeof KAESO_LINK_VARIANTS.variant | undefined;
   external?: boolean | undefined;
+  mark?: boolean | undefined;
   children: ReactNode;
 }
 
-export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link({ href, variant = "inline", external, className, children, ...props }, ref) {
+export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
+  { href, variant = "inline", external, mark = true, className, children, ...props },
+  ref,
+) {
   const LinkComp = useLinkComponent();
-  const isExternal = external ?? isExternalHref(href);
+  // A mail address opens the mail app, and a tab opened for it would stay behind empty.
+  const isExternal = external ?? (isExternalHref(href) && !href.startsWith("mailto:"));
   return (
     <LinkComp
       ref={ref}
@@ -56,8 +61,9 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link({ hre
         "relative -mx-2 box-decoration-clone rounded-code px-2 outline-offset-0 transition-control focus-ring",
         variant !== "inline" && "tap-target",
         // The padding sits inside the negative margins: measured with it, a width limit such as a row of actions'
-        // max-w-full would take the padding from the text and wrap its last word.
-        variant !== "card" && "box-content",
+        // max-w-full would take the padding from the text and wrap its last word. In a column a link is as wide as its
+        // words, or an empty half of the page would lead away.
+        variant !== "card" && "box-content w-fit active:opacity-60",
         KAESO_LINK_VARIANTS.variant[variant].classes,
         variant === "card" && isExternal && "pe-36",
         className,
@@ -66,8 +72,8 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link({ hre
       {...props}
     >
       {children}
-      {isExternal && (
-        <span aria-hidden="true" className={cn("whitespace-nowrap", variant === "card" && "absolute end-16 top-16 flex h-20 items-center")}>
+      {isExternal && mark && (
+        <span aria-hidden="true" className={cn("whitespace-nowrap select-none", variant === "card" && "absolute end-16 top-16 flex h-20 items-center")}>
           {"\u2060"}
           <Icon icon={icons.externalLink} size="xs" className={cn("inline-block align-middle", variant === "inline" ? "ms-2" : "ms-4")} />
         </span>
@@ -75,7 +81,9 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link({ hre
       {variant === "heading" && (
         <span
           aria-hidden="true"
-          className="ms-8 inline-block text-fg-tertiary opacity-0 transition-control group-hover/heading:opacity-100 group-focus-visible/heading:opacity-100"
+          // Inline, not a block, so that it stays on the last word's line. A finger never sees it, and room kept for it
+          // would break a heading that fits.
+          className="ms-8 text-fg-tertiary opacity-0 coarse:hidden transition-control select-none group-hover/heading:opacity-100 group-focus-visible/heading:opacity-100"
         >
           #
         </span>

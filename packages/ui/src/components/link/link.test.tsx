@@ -17,6 +17,41 @@ describe("Link", () => {
     expect(link.querySelector("svg")).toBeNull();
   });
 
+  it("hands a mail address to the mail app, without a tab that stays behind empty", () => {
+    render(<Link href="mailto:owner@example.com">owner@example.com</Link>);
+    const link = screen.getByRole("link", { name: "owner@example.com" });
+    expect(link).not.toHaveAttribute("target");
+    expect(link.querySelector("svg")).toBeNull();
+  });
+
+  it("leaves its mark out in a text whose links all lead outside, and still says that a tab opens", () => {
+    render(
+      <Link href="https://github.com/logicplanes/kaeso/pull/2317" mark={false}>
+        #2317
+      </Link>,
+    );
+    const link = screen.getByRole("link", { name: "#2317 (opens in a new tab)" });
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.querySelector("svg")).toBeNull();
+  });
+
+  it("gives whoever copies it its words alone, without the mark, the sign or the note for screen readers", () => {
+    render(
+      <>
+        <Link href="https://docs.kaeso.example.com/keys">Provider keys</Link>
+        <Link href="#create-a-key" variant="heading">
+          Create a key
+        </Link>
+      </>,
+    );
+    for (const link of screen.getAllByRole("link")) for (const part of link.children) expect(part).toHaveClass("select-none");
+  });
+
+  it("is as wide as its words in a column, so that nothing beside them leads away", () => {
+    render(<Link href="/docs/backups">How to back up</Link>);
+    expect(screen.getByRole("link", { name: "How to back up" })).toHaveClass("w-fit");
+  });
+
   it("keeps the external mark on the line of the last word when the text wraps", () => {
     render(<Link href="https://github.com/logicplanes/kaeso">Read the gateway setup guide</Link>);
     const mark = screen.getByRole("link").querySelector("svg")!.parentElement!;
@@ -34,12 +69,14 @@ describe("Link", () => {
     );
     const link = screen.getByRole("link", { name: "Create a key" });
     expect(link).toHaveAttribute("href", "#create-a-key");
+    expect(link.lastElementChild).toHaveClass("coarse:hidden");
+    expect(link.lastElementChild).not.toHaveClass("inline-block");
     expect(link).toHaveTextContent("Create a key#");
     expect(link.lastElementChild).toHaveAttribute("aria-hidden", "true");
     expect(link).toHaveClass("text-inherit", "no-underline");
   });
 
-  it("draws a page to read next as a cut plate with its name and sentence, ringed by a hairline on hover", () => {
+  it("draws a page to read next as a cut plate with its name and sentence, darker on hover", () => {
     render(
       <Link href="/console/api-keys" variant="card">
         <span>API keys</span>
@@ -47,8 +84,9 @@ describe("Link", () => {
       </Link>,
     );
     const card = screen.getByRole("link", { name: "API keys Limit a key to the models an app needs." });
-    expect(card).toHaveClass("bg-fill-1", "rounded-group", "flex-col", "p-16", "font-medium", "hover:shadow-control-hover");
-    expect(card).not.toHaveClass("hover:bg-fill-2", "px-2");
+    expect(card).toHaveClass("bg-fill-1", "rounded-group", "flex-col", "p-16", "font-medium", "hover:bg-fill-2");
+    expect(card).toHaveClass("second-line-regular");
+    expect(card).not.toHaveClass("px-2");
     expect(card).not.toHaveTextContent("#");
   });
 
@@ -116,6 +154,20 @@ describe("Link with an external icon", () => {
     expect(screen.getByRole("link", { name: "Changelog" })).toHaveClass("tap-target");
   });
 
+  it("shows no line at rest where it is a name in a list or a note in a foot, and the same line as in text on hover", () => {
+    render(
+      <>
+        <Link href="/projects/checkout" variant="standalone">
+          Checkout assistant
+        </Link>
+        <Link href="/changelog" variant="quiet">
+          Changelog
+        </Link>
+      </>,
+    );
+    for (const link of screen.getAllByRole("link")) expect(link).toHaveClass("underline", "decoration-transparent", "hover:decoration-current");
+  });
+
   it("underlines a link on a line of its own under a form like one in text, with a hit area a finger can reach", () => {
     render(
       <>
@@ -132,5 +184,6 @@ describe("Link with an external icon", () => {
       expect(action).toHaveClass(look);
     }
     expect(action).toHaveClass("relative", "tap-target");
+    for (const link of [action, inline]) expect(link).toHaveClass("hover:decoration-current", "active:opacity-60");
   });
 });

@@ -206,6 +206,13 @@
   }
 }
 
+/* A plate that leads somewhere has its name in medium weight, and what is said about it under that in regular. */
+@utility second-line-regular {
+  & .text-fg-secondary {
+    font-weight: var(--k-weight-regular);
+  }
+}
+
 @utility transition-arrive {
   transition-property: opacity;
   transition-duration: var(--k-duration-dialog);
