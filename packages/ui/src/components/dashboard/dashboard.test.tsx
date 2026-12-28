@@ -501,7 +501,6 @@ describe("RankList", () => {
     rerender(<RankList aria-label="Keys" items={items} loading={false} rows={5} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(room(container)).toBe(5);
-    expect(container.querySelector("div[aria-hidden]"), "no hole under a short list in a dashboard of one column").toHaveClass("@max-dashboard-2:hidden");
     rerender(<RankList aria-label="Keys" items={items} rows={5} />);
     expect(room(container)).toBe(2);
   });

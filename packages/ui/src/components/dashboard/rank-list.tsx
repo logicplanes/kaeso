@@ -112,10 +112,9 @@ export const RankList = forwardRef<
         />
       </div>
     );
-  // A list that loads keeps the room of its rows whatever it holds, so an empty or a short one moves nothing under it. In a
-  // dashboard of one column no cell stands beside it, and that room would stay a hole in the page.
+  // A list that loads keeps the room of its rows whatever it holds, so an empty or a short one moves nothing under it.
   const kept = loading !== undefined && !fill && Math.max(items.length, 1) < rows && (
-    <div aria-hidden className="mt-2 flex flex-col gap-2 @max-dashboard-2:hidden">
+    <div aria-hidden className="mt-2 flex flex-col gap-2">
       {Array.from({ length: rows - Math.max(items.length, 1) }, (_, i) => (
         <div key={i} className={line} />
       ))}

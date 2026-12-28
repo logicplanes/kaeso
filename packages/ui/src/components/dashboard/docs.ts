@@ -92,7 +92,7 @@ export const docs = {
         "Called with a row's id when it is chosen, for a row that changes something in place, such as a filter; one that leads to a page takes an `href`. Without either, or with `opens: false`, a row is plain text.",
       fill: "Shares the cell's height among the rows, up to 56px each, so a short list ends with the cells beside it.",
       onRetry: "Loads the rows again; shows Try again under a failure.",
-      rows: "How many lines the list holds room for: the loading state shows that many, and while it can load (`loading` is passed) a short or empty list keeps that room, so nothing under it moves; in a `Dashboard` of one column it doesn't.",
+      rows: "How many lines the list holds room for: the loading state shows that many, and while it can load (`loading` is passed) a short or empty list keeps that room, so nothing under it moves.",
     },
   },
   ModelCard: {

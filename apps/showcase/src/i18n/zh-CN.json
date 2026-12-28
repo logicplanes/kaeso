@@ -2151,7 +2151,7 @@
   "The rows: `id`, `label` (plain text cuts itself and shows whole on hover), `value`, `secondary` (the share or a time), `change` against the previous period (a fraction with its `better` side, or a word such as \"New\"; in a narrow list it takes the place of `secondary`, so the name keeps its room), `share` for the bar, and `href` for the page a row leads to.": "各行：`id`、`label`（纯文本会自动截断，悬停时显示全文）、`value`、`secondary`（占比或时间）、`change`（与上一时段相比的变化：带 `better` 方向的比例，或“新”之类的词；列表较窄时它会取代 `secondary`，为名称留出空间）、用于条形的 `share`，以及该行通往的页面 `href`。",
   "While the rows load: `rows` lines of their shape.": "各行加载期间：显示 `rows` 行相同形状的占位。",
   "Called with a row's id when it is chosen, for a row that changes something in place, such as a filter; one that leads to a page takes an `href`. Without either, or with `opens: false`, a row is plain text.": "选择某一行时以其 id 调用，用于就地改变内容（例如筛选条件）的行；通往页面的行使用 `href`。两者都没有，或设置了 `opens: false` 时，该行为纯文本。",
-  "How many lines the list holds room for: the loading state shows that many, and while it can load (`loading` is passed) a short or empty list keeps that room, so nothing under it moves; in a `Dashboard` of one column it doesn't.": "列表预留多少行的空间：加载时显示这么多行；只要列表可能加载（传入了 `loading`），较短或为空的列表也会保留该空间，使下方内容不会移动；在单列的 `Dashboard` 中则不保留。",
+  "How many lines the list holds room for: the loading state shows that many, and while it can load (`loading` is passed) a short or empty list keeps that room, so nothing under it moves.": "列表预留多少行的空间：加载时显示这么多行；只要列表可能加载（传入了 `loading`），较短或为空的列表也会保留该空间，使下方内容不会移动。",
   "Several figures": "多个数字",
   "on one surface, to be read together": "放在同一个面板上，一起阅读",
   "A piece of news": "一条新消息",
