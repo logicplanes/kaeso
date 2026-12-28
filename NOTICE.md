@@ -209,7 +209,7 @@ The `mark-github` icon of Octicons 19.43.0 is under the MIT License (text below)
 
 ## Fonts and icons
 
-- [Inter](https://rsms.me/inter/), Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), and [Geist Mono](https://vercel.com/font), Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git), both under the SIL Open Font License 1.1: the Latin and Latin Extended subsets that Fontsource builds, self-hosted by `@logicplanes/kaeso-ui` with their licence files (`packages/ui/src/styles/fonts/`). Neither font has a Reserved Font Name.
+- [Inter](https://rsms.me/inter/), Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), and [Geist Mono](https://vercel.com/font), Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git), both under the SIL Open Font License 1.1: the Latin and Latin Extended subsets that Fontsource builds, self-hosted by `@logicplanes/kaeso-ui` with their licence files (`packages/ui/src/styles/fonts/`). Neither font has a Reserved Font Name. The gateway letters the picture of a shared link in one weight of Inter, which `scripts/picture-font.py` makes from those subsets (`crates/kaeso-server/assets/`, with its licence file).
 - The icons of every Kaeso interface are Kaeso's own drawings, in `packages/ui/src/icons/drawings/`, under Kaeso's licence. One is not: `mark-github` is GitHub's Invertocat from [Octicons](https://primer.style/octicons) 19.43.0, MIT, Copyright (c) 2026 GitHub Inc.; the library offers it unmodified, in the text colour, for links to GitHub, as GitHub's logo policy allows.
 
 ## Data
@@ -245,7 +245,7 @@ Every release file built from dependencies carries their notices in `THIRD-PARTY
 - **The repository** holds everything above.
 - **`@logicplanes/kaeso-ui` on npm** ships its own `NOTICE.md`, `LICENSE`, `LICENSE-Apache-2.0.txt`, the fonts' licence files and `brand-assets.json`.
 - **The console image** ships `LICENSE`, this file, the Apache License 2.0, the fonts' licence files, `brand-assets.json`, `THIRD-PARTY-NOTICES.txt` for its npm packages and `THIRD-PARTY-NOTICES-caddy.txt` for Caddy in `/usr/share/doc/kaeso-console/`, and its About page links this file for the running version.
-- **The gateway and updater images** ship `LICENSE`, this file and `THIRD-PARTY-NOTICES.txt` in `/usr/share/doc/kaeso-gateway/` and `/usr/share/doc/kaeso-updater/`; the updater's image also carries Docker Compose's licence and notice in `/usr/share/doc/docker-compose/`.
+- **The gateway and updater images** ship `LICENSE`, this file and `THIRD-PARTY-NOTICES.txt` in `/usr/share/doc/kaeso-gateway/` and `/usr/share/doc/kaeso-updater/`; the gateway's also ships Inter's licence file, and the updater's Docker Compose's licence and notice in `/usr/share/doc/docker-compose/`.
 - **The `kaeso` command** ships `LICENSE` and `THIRD-PARTY-NOTICES.txt` in every archive, and in `/usr/share/doc/kaeso-cli/` from its .deb and .rpm.
 - **The app for Windows and Linux** bundles Inter and Geist Mono for its own window and ships this file, the fonts' licence files, `THIRD-PARTY-NOTICES.txt` for its crates and `THIRD-PARTY-NOTICES-npm.txt` for its npm packages in its `licenses` folder.
 - **The app for Mac** ships `LICENSE`, this file and `Sparkle-LICENSE.txt` in its resources.

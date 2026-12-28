@@ -454,6 +454,10 @@ async fn objects(app: &App, cookie: &str, org: &str, project: &str) -> BTreeMap<
             format!("{o}/invites"),
             json!({ "email": format!("invitee-{org}@example.com"), "role": "member" }),
         ),
+        (
+            format!("{o}/shared-links"),
+            json!({ "kind": "analytics", "expires_in_days": 7 }),
+        ),
     ] {
         made.push(
             app.post(&path, body, Some(cookie))
@@ -464,16 +468,24 @@ async fn objects(app: &App, cookie: &str, org: &str, project: &str) -> BTreeMap<
     }
     let mut ids = BTreeMap::new();
     for object in &made {
-        let id = ["", "key", "source", "guardrail", "webhook", "account"]
-            .iter()
-            .find_map(|wrapper| {
-                let inner = if wrapper.is_empty() {
-                    object
-                } else {
-                    &object[*wrapper]
-                };
-                inner["id"].as_str()
-            });
+        let id = [
+            "",
+            "key",
+            "source",
+            "guardrail",
+            "webhook",
+            "account",
+            "link",
+        ]
+        .iter()
+        .find_map(|wrapper| {
+            let inner = if wrapper.is_empty() {
+                object
+            } else {
+                &object[*wrapper]
+            };
+            inner["id"].as_str()
+        });
         assert!(id.is_some(), "no id in {object}");
         let id = id.unwrap();
         let (prefix, _) = id.split_once('_').unwrap();

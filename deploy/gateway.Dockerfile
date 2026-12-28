@@ -28,7 +28,7 @@ RUN --mount=type=bind,from=profile,target=/profile gateway-profile cargo build -
  && cp "target/${PROFILE}/kaeso-instance" /bin-out/kaeso-instance \
  && cargo metadata --format-version 1 --locked --filter-platform "$(rustc -vV | sed -n 's/^host: //p')" \
   | cargo run --quiet --profile "${PROFILE}" --locked -p kaeso-notices -- "Kaeso gateway: third-party notices" kaeso-instance > /doc/THIRD-PARTY-NOTICES.txt \
- && cp LICENSE NOTICE.md /doc/ \
+ && cp LICENSE NOTICE.md crates/kaeso-server/assets/LICENSE-Inter.txt /doc/ \
  && mkdir -p /state/kaeso/spool \
  && rm -rf target
 
@@ -79,7 +79,7 @@ LABEL org.opencontainers.image.title="Kaeso gateway" \
       org.opencontainers.image.source="https://github.com/logicplanes/kaeso" \
       org.opencontainers.image.url="https://kaeso.app" \
       org.opencontainers.image.documentation="https://docs.kaeso.app" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="MIT AND OFL-1.1"
 COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/
 COPY --from=build --chmod=0444 /doc/ /usr/share/doc/kaeso-gateway/
 # The usage spool's folder, the gateway's own, so a volume mounted on it starts out writable.

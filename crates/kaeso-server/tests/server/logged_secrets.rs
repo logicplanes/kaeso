@@ -216,6 +216,29 @@ async fn setup_links_and_sign_in_secrets_never_reach_the_log() {
             .to_owned()
     }));
 
+    let links = format!("/orgs/{org}/shared-links");
+    let made = app
+        .post(
+            &links,
+            json!({ "kind": "analytics", "expires_in_days": 7 }),
+            Some(&owner),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let id = made.body["link"]["id"].as_str().unwrap();
+    let copied = app
+        .post(&format!("{links}/{id}/copy"), json!({}), Some(&owner))
+        .await;
+    let renewed = app
+        .post(&format!("{links}/{id}/renew"), json!({}), Some(&owner))
+        .await;
+    assert_eq!(copied.body["url"], made.body["url"]);
+    for r in [&made, &renewed] {
+        let (_, token) = r.body["url"].as_str().unwrap().rsplit_once('/').unwrap();
+        app.get(&format!("/share/{token}"), &owner).await;
+        secrets.push(token.to_owned());
+    }
+
     let logged = logs.text();
     assert!(!logged.is_empty());
     for secret in &secrets {

@@ -112,7 +112,8 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::ModelTokenUpdate
         | A::PlatformKeyCreate
         | A::PlatformKeyRotate
-        | A::SharedLinkCreate => &[Kind::OrgSecurity],
+        | A::SharedLinkCreate
+        | A::SharedLinkUpdate => &[Kind::OrgSecurity],
         A::InviteAccept => &[Kind::OrgMembers, Kind::InviteAccepted],
         A::MemberJoinBySso | A::MemberProvision => &[Kind::OrgMembers],
         A::MemberRemove | A::MemberDeprovision => &[Kind::OrgMembers, Kind::AccessChanged],
@@ -292,7 +293,9 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::WebhookSecretRotate
         | A::WebhookUpdate
         | A::SecuritySharedLinks
+        | A::SharedLinkCopy
         | A::SharedLinkOpen
+        | A::SharedLinkRenew
         | A::SharedLinkRevoke => &[],
     }
 }

@@ -1029,6 +1029,47 @@ pub fn shared_link() -> Group {
             "已创建；链接：",
         )),
     )
+    .cmd(
+        with_body(
+            update(LINK, "orgs/{org}/shared-links/{link}", link_fields()),
+            ", which keeps its address; --body can hold every other field",
+            ", der seine Adresse behält; --body kann jedes weitere Feld enthalten",
+            "，其地址保持不变；--body 可包含其他所有字段",
+        )
+        .param(ident("link"))
+        .param(text(
+            "title",
+            "title",
+            t("TEXT", "TEXT", "文本"),
+            t("A new title", "Ein neuer Titel", "新标题"),
+        ))
+        .param(
+            text(
+                "audience",
+                "audience",
+                t("WHO", "WER", "对象"),
+                t(
+                    "Who can open it: signed-in members (members) or anyone with the link (anyone)",
+                    "Wer ihn öffnen kann: angemeldete Mitglieder (members) oder alle mit dem Link (anyone)",
+                    "谁可以打开：已登录的成员（members）或任何拥有链接的人（anyone）",
+                ),
+            )
+            .choices(&["members", "anyone"]),
+        )
+        .param(
+            text(
+                "show-costs",
+                "show_costs",
+                on_off(),
+                t(
+                    "Show what it cost (true) or not (false)",
+                    "Kosten zeigen (true) oder nicht (false)",
+                    "显示费用（true）或不显示（false）",
+                ),
+            )
+            .bool(),
+        ),
+    )
     .cmd(delete(LINK, "orgs/{org}/shared-links/{link}").param(ident("link")))
 }
 

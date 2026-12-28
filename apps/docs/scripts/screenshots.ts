@@ -17,6 +17,7 @@ const OWNER = { email: "owner@example.com", password: "correct horse battery sta
 const PROJECT = "Checkout assistant";
 const MEMBER = "Lin Park";
 const ALIAS = "sturdy";
+const SHARE = /^(Share|Teilen|分享)$/;
 const BROWSER_LOCALES: Record<Locale, string> = { en: "en-US", de: "de-DE", "zh-CN": "zh-CN" };
 
 type Theme = (typeof THEMES)[number];
@@ -38,7 +39,7 @@ function api(request: APIRequestContext) {
   return async <T>(method: string, path: string, data?: unknown): Promise<T> => {
     const res = await request.fetch(`${CONSOLE}/platform/v1/${path}`, { method, headers: { origin: CONSOLE }, ...(data ? { data } : {}) });
     if (!res.ok()) throw new Error(`screenshots: ${method} ${path} answered ${res.status()} ${await res.text()}`);
-    return (await res.json()) as T;
+    return (res.status() === 204 ? undefined : await res.json()) as T;
   };
 }
 
@@ -134,6 +135,27 @@ const SHOTS: Shot[] = [
     },
   ),
   shot("console/images/project-settings", (s) => project(s, "/settings")),
+  shot(
+    "console/images/share-window",
+    (s) => project(s, "/analytics"),
+    async (page) => {
+      await page.getByRole("button", { name: SHARE }).click();
+      await page.getByRole("dialog").getByRole("switch").click();
+      await page.locator(".shared-miniature h1").waitFor();
+    },
+  ),
+  {
+    file: "console/images/shared-page",
+    async take(page, s) {
+      const link = { kind: "analytics", project: s.project, title: "Checkout usage", days: 30, show_costs: true, metric: "cost", audience: "anyone" };
+      const call = api(page.context().request);
+      const made = await call<{ link: { id: string }; url: string }>("POST", `orgs/${s.org}/shared-links`, link);
+      await page.setViewportSize({ ...VIEWPORT, height: 1400 });
+      await open(page, new URL(made.url).pathname);
+      // The next picture's window lists the links there are.
+      await call("DELETE", `orgs/${s.org}/shared-links/${made.link.id}`);
+    },
+  },
 ];
 
 async function webp(browser: Browser, png: Buffer): Promise<Buffer> {

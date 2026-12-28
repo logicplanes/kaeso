@@ -89,10 +89,12 @@ const cell = (v: string | number | null | undefined): string => {
   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 
+export const csvText = (rows: readonly (readonly (string | number | null | undefined)[])[]): string =>
+  `${rows.map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
+
 /** The rows as CSV, one line per row in the given order, with a header line. */
 export function usageCsv(columns: readonly CsvColumn[], rows: readonly UsageRow[]): string {
-  const lines = [columns.map((c) => cell(c.header)), ...rows.map((r) => columns.map((c) => cell(c.value(r))))];
-  return `${lines.map((l) => l.join(",")).join("\r\n")}\r\n`;
+  return csvText([columns.map((c) => c.header), ...rows.map((r) => columns.map((c) => c.value(r)))]);
 }
 
 /** Saves the CSV through the browser; nothing is sent anywhere. */

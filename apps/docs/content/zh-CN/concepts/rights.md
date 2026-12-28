@@ -170,8 +170,8 @@ order: 4
 | --- | --- | --- | --- |
 | `usage.org.view` | 查看组织用量 | 查看所有项目的用量。 |  |
 | `costs.org.view` | 查看组织费用 | 查看所有项目的费用。 | 需要 `usage.org.view` |
-| `usage.share` | 分享用量 | 分享自己可见的用量、成员统计和预算的只读链接，并撤销自己的链接。 |  |
-| `usage.share.manage` | 管理共享链接 | 查看并撤销所有人的共享链接，并决定链接可以面向谁、有效多久。 | 敏感；需要 `usage.share` |
+| `usage.share` | 分享用量 | 分享自己可见的用量、成员统计和预算的只读链接，并更改和撤销自己的链接。 |  |
+| `usage.share.manage` | 管理共享链接 | 查看、更改并撤销所有人的共享链接，并决定链接可以面向谁、有效多久。 | 敏感；需要 `usage.share` |
 | `billing.view` | 查看账单 | 查看套餐、发票和付款状态（Kaeso Cloud）。 | 仅限 Kaeso Cloud |
 | `billing.manage` | 管理账单 | 更改套餐和付款方式（Kaeso Cloud）。 | 仅限 Kaeso Cloud；需要 `billing.view` |
 

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, audience, views, last_opened_at FROM shared_links WHERE token_hash = $1",
+  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, token_key_id FROM shared_links WHERE org_id = $1 AND id = $2",
   "describe": {
     "columns": [
       {
@@ -225,6 +225,17 @@
       },
       {
         "ordinal": 20,
+        "name": "hide_organization",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "hide_organization"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
         "name": "audience",
         "type_info": "Text",
         "origin": {
@@ -235,7 +246,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "views",
         "type_info": "Int8",
         "origin": {
@@ -246,7 +257,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "last_opened_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -255,11 +266,34 @@
             "name": "last_opened_at"
           }
         }
+      },
+      {
+        "ordinal": 24,
+        "name": "kept",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "kept"
+          }
+        }
+      },
+      {
+        "ordinal": 25,
+        "name": "token_key_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "token_key_id"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Bytea"
+        "Uuid",
+        "Uuid"
       ]
     },
     "nullable": [
@@ -285,8 +319,11 @@
       false,
       false,
       false,
+      false,
+      true,
+      true,
       true
     ]
   },
-  "hash": "a7ca418fd4b550f7955f36ea73c5b512af372c1014dd541d2018695080eb921f"
+  "hash": "6205ff21689aee5ae542eaede4848fa98368171fef747ce8eb2246ba4a14dba2"
 }

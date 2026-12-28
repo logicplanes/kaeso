@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE shared_links SET revoked_at = $3, revoked_by = $2, token_ciphertext = NULL, token_nonce = NULL, token_wrapped_key = NULL, token_key_id = NULL WHERE id = $1 AND revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "80880f00aa5d5578004d4d5a803d5797591759d33a11b42df5e66483878a4665"
+}

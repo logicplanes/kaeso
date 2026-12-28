@@ -170,8 +170,8 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | --- | --- | --- | --- |
 | `usage.org.view` | Gesamtnutzung ansehen | Die Nutzung aller Projekte sehen. |  |
 | `costs.org.view` | Gesamtkosten ansehen | Die Kosten aller Projekte sehen. | erfordert `usage.org.view` |
-| `usage.share` | Nutzung teilen | Schreibgeschützte Links zu sichtbarer Nutzung, Mitgliedsstatistiken und Budgets teilen und die eigenen widerrufen. |  |
-| `usage.share.manage` | Geteilte Links verwalten | Alle geteilten Links sehen und widerrufen und festlegen, wen Links erreichen dürfen und wie lange. | sensibel; erfordert `usage.share` |
+| `usage.share` | Nutzung teilen | Schreibgeschützte Links zu sichtbarer Nutzung, Mitgliedsstatistiken und Budgets teilen und die eigenen ändern und widerrufen. |  |
+| `usage.share.manage` | Geteilte Links verwalten | Alle geteilten Links sehen, ändern und widerrufen und festlegen, wen Links erreichen dürfen und wie lange. | sensibel; erfordert `usage.share` |
 | `billing.view` | Abrechnung ansehen | Tarif, Rechnungen und Zahlungsstatus sehen (Kaeso Cloud). | nur Kaeso Cloud |
 | `billing.manage` | Abrechnung verwalten | Tarif und Zahlungsmethode ändern (Kaeso Cloud). | nur Kaeso Cloud; erfordert `billing.view` |
 
